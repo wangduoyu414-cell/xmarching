@@ -1,28 +1,34 @@
 # 后端执行检查点
 
-- 目标：完成05§1.2全部P1后端和§2.2 A1-1…40验收，写backend-P1.md后停下等确认。仍在开发，不能因单模块完成结束任务。
-- 授权/边界：仅server/、deploy/后端、docs/handoff/、contracts/；不改apps/packages/其他docs，不push、不提交.env。Claude共享目录；每模块明确文件清单git add/commit --only。Docker本地验收已获授权，无生产操作。无待用户问题。
-- Git：最新50c1d25用户模块，前6b7dfdb配置/字典、2faf8d5汇率、adee1df商品/搜索/seasonId关系；更早阶段见backend-P1-progress.md。用户已明确批准Article.seasonId可空，增量迁移完成；event_results.divisionCode非空留P3。
-- 已交付模块：DTO/OpenAPI统一、账号/me/验证码/协议/注销、Site、文件、会员、文章/单页/翻译、营销/关于/专家/客服、赛事、商品/SKU库存、搜索、汇率、设置23项/语言币种国家、后台用户/统计/导出。模板以下尚未交付。
+- 目标：完成05§1.2全部P1后端、§2.2 A1-1…40验收，写backend-P1.md后停下等确认。P1尚未完成，不因一个模块完成而结束。
+- 范围：只写server/、后端deploy/、docs/handoff/、contracts/；不改apps/packages/其他docs，不push、不提交.env。共享目录保留Claude改动，每模块明确路径add/commit --only。本地Docker验收已授权，无生产操作、无待用户问题。
+- 用户已批准Article.seasonId可空，已在adee1df完成；event_results.divisionCode改动留P3。
+- Git：HEAD cd187b9首页/sitemap；046e843通知模板；50c1d25后台用户；6b7dfdb配置字典；2faf8d5汇率；adee1df商品搜索。先前模块详见backend-P1-progress.md。
+- 开发API3000已部署cd187b9，健康四项正常。前端允许3001/3002。MySQL3307，开发Redis0，测试xmarching_test/Redis15、Meili test_content_前缀。所有DB/Redis/Meili写验收由root串行。
+- 已交付：P0 DTO迁移、账号/me/协议/注销、Site、文件、会员、内容/翻译、营销/关于/专家/客服、赛事、商品/库存/搜索、汇率、配置/字典、后台用户/统计/导出、通知模板、home/sitemap。
+- 用户50c1d25原生120+Linux120及70单元通过；通知046e843受影响38原生+38Linux及72单元通过。聚合cd187b9新增3真实集成及72单元/类型/lint/OpenAPI273通过，最后types/lint会话99083退出0。首次聚合测试假定JSON键顺序错误已修正为集合断言。
 
-## 运行与验证
+## 当前：Dashboard未提交
 
-- API端口3000、前端允许3001/3002保持不变。Docker MySQL宿主3307；开发Redis0，测试独立xmarching_test/Redis15。Meili测试test_content_前缀。所有写DB/Redis/Meili测试仅root串行。
-- 配置6b7dfdb：112原生+112Linux、62单元、类型/lint/OpenAPI258通过。
-- 用户50c1d25：120原生、70单元、类型/lint/OpenAPI265全部通过。日志server/.local/p1-users-{types-5,lint-4,unit-2,e2e-5,openapi}.log，相应session2364/9397/91297/2621/4774均已退出0。
-- 50c1d25 immutable git archive构建session24136退出0，compose更新session67746退出0，健康4项ok。该提交Linux120已全部通过，session11684退出0，日志p1-users-linux-e2e.log。
-- 用户并发修复已验收：contactLocks原子目标锁后按ID锁owner+所有待清理未验证账号，覆盖注册/自助验证/改绑/后台改绑。旧竞态测试暂停点移到新首次用户加锁入口，保持原断言。只读auth_security_review确认锁环闭合，目前idle；无其他未解决review发现。
+- 新增dashboard DTO/service/controller；P1用户/会员/SMS/FX和已公开内容翻译统计，P2/P3字段0。日期按上海日界，显式datetime须有时区，dashboard:view权限。
+- 第6迁移给page_versions增加内部translation_meta，发布快照保存，历史版本API明确排除此字段；仅内容仍匹配的当前版本回填旧元数据，无法可靠还原的旧快照不伪造outdated。
+- 新增测试发现audit_logs.resource_id的CHAR(26)容不下合法page key/分类code（40/30）；第7迁移扩至VARCHAR(64)，保留完整审计，不截断。数据模型规格需交接Claude同步。
+- 第6/7迁移仅已在测试库应用，开发容器cd187b9仍5迁移，提交Dashboard后更新。
+- 最终类型/lint/export已通过（91164/50490/86829）；72unit通过（73210）。受影响dashboard/content/translation/aggregates共28 e2e第二次全部通过session7454退出0，日志p1-dashboard-e2e-2.log；首轮1失败27通过，原因audit资源键长度，已修复并留回归。
+- 当前git改动只有本模块：schema、迁移006/007、pages.ts、AppModule、新dashboard文件、test/dashboard-e2e.spec.ts、contracts/openapi.json；checkpoint本记录。不要提交其他人的文件。
+- 下一步收e2e→必要修复→progress和明确路径提交→不可变提交构建更新API。随后retention/alerts、demo、完整验收。
 
-## 当前工作：通知模板待提交
+## 剩余
 
-- 模板6操作已完成，契约271操作；保存校验/HTML清洗/权限/事务审计、EMAIL本地化Logo页脚、SMS服务商模板码、INBOX跳过。详细前端约定见progress最新记录。
-- 最终types-3空日志且进程已结束，lint-2成功，unit-2共72通过，e2e-2共4通过；此前受影响38项e2e-1通过，OpenAPI导出成功。最后一次工具输出被压缩截断session ID，但日志完整且ps无相应活动进程。
-- 下一步明确文件清单提交模板→不可变提交构建更新容器→继续home/sitemap/dashboard。所有共享服务写验收仅root串行。
+1. retention.cleanup每日04:00：P1过期verification/audit/notification数据、FX快照引用保护；P2交易/P3视频不做。
+2. alerts.check每10分钟：SMS阈值（复用code-limit:SMS:global:业务日期及sms-alert:日期去重）、FX过期、连续任务失败。revalidate.web只日志，不能触发邮件。Jobs尚无失败计数；实施时增加有界按任务名计数/恢复清除，通知恢复tick不掩盖发送失败。
+3. 开发/测试SEED_DEMO=true幂等种子（05§3.2）。设计文案可读apps/web/src/lib/mock.ts；当前仅含首页资讯/赛事/客服部分，需继续定位商品/领导/专家原始设计。价格规格明确6件199/899/79/359/129/499元；不可猜名字。2026历史赛事按真实时钟，另加未来ONLINE。
+4. 完整A1-1…40验收+最终backend-P1.md，目前不能宣称完成。
 
-## 后续未完成
+## 操作参考
 
-- Dashboard见03行810…824：users(total,newInRange)、memberships(pending,approved)、registrations/orders/revenue(P1无流程先0)、messages.pending、votes(validToday,flaggedPending)、sms(sentToday,dailyCap)、fx(updatedAt,stale,locked)、translations(locale,missing,outdated仅已发布)。TranslationStore.scan分批200、textFields/translationStatus可复用；PAGE用已发布版本而非草稿。
-- Home：banners、未结束已发布赛事startAt升序3、NEWS置顶优先6、LEARNING最新3、featuredExperts6、stats、partners，P3 featuredWorks[]/currentVote null/topRanking[]。sitemap仅公开可见实体和Page发布快照，type/key/updatedAt/availableLocales。注意缓存与时间窗边界。
-- retention.cleanup每天04:00，alerts.check每10分钟；清P1过期数据+FX引用保护，SMS阈值/FX过期/任务连续失败告警。revalidate.web最终失败只日志，不能触发邮件告警。
-- 05§3.2 demo：SEED_DEMO=true且开发/测试时幂等导入；需从设计稿读取6商品价格、人名等。历史2026赛事按真实时钟展示，另造未来ONLINE用例，不改规则伪造“报名中”。P2/P3样本不做。
-- 完整A1-1…40对照验收、最终backend-P1.md仍未完成。
+- pnpm --dir server exec tsc --noEmit；pnpm --dir server lint；pnpm --dir server test；pnpm --dir server test:e2e；pnpm --dir server openapi:export。
+- Docker绝对目录/Applications/Docker.app/Contents/Resources/bin加入PATH；compose --env-file server/.env -f deploy/docker-compose.yml。
+- build从git archive COMMIT:server管道到docker build，避免正在开发文件污染部署。健康/api/v1/health，文档/api/docs。首次启动空响应时先看API started日志，再重试。
+- Linux e2e用容器环境DATABASE_URL改数据库名xmarching_test、REDIS_URL路径改15，STORAGE_PUBLIC_ENDPOINT=STORAGE_ENDPOINT，再require('./scripts/e2e.cjs')。进程参数可push --runTestsByPath和测试文件。一次只跑一套数据库命令。
+- 现有auth_security_review为闲置只读复核代理，已复核用户并发和导出，无未解决发现；无新子代理。维护清理涉及数据保留风险可复用作独立只读建议复核，root负责实际验收。

@@ -1,6 +1,142 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/admin/v1/dashboard": {
+      "get": {
+        "operationId": "DashboardController_view",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
     "/api/v1/home": {
       "get": {
         "operationId": "SiteAggregatesController_home",
@@ -40337,6 +40473,235 @@
       }
     },
     "schemas": {
+      "DashboardUsersDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "newInRange": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "newInRange"
+        ]
+      },
+      "DashboardMembershipsDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer"
+          },
+          "approved": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "approved"
+        ]
+      },
+      "DashboardRegistrationsDto": {
+        "type": "object",
+        "properties": {
+          "submitted": {
+            "type": "integer"
+          },
+          "awaitingPayment": {
+            "type": "integer"
+          },
+          "confirmedInRange": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "submitted",
+          "awaitingPayment",
+          "confirmedInRange"
+        ]
+      },
+      "DashboardOrdersDto": {
+        "type": "object",
+        "properties": {
+          "pendingConfirm": {
+            "type": "integer"
+          },
+          "awaitingPayment": {
+            "type": "integer"
+          },
+          "paidInRange": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pendingConfirm",
+          "awaitingPayment",
+          "paidInRange"
+        ]
+      },
+      "DashboardRevenueDto": {
+        "type": "object",
+        "properties": {
+          "ordersNetBase": {
+            "type": "integer"
+          },
+          "registrationsNetBase": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ordersNetBase",
+          "registrationsNetBase"
+        ]
+      },
+      "DashboardMessagesDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending"
+        ]
+      },
+      "DashboardVotesDto": {
+        "type": "object",
+        "properties": {
+          "validToday": {
+            "type": "integer"
+          },
+          "flaggedPending": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "validToday",
+          "flaggedPending"
+        ]
+      },
+      "DashboardSmsDto": {
+        "type": "object",
+        "properties": {
+          "sentToday": {
+            "type": "integer"
+          },
+          "dailyCap": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sentToday",
+          "dailyCap"
+        ]
+      },
+      "DashboardFxDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "updatedAt",
+          "stale",
+          "locked"
+        ]
+      },
+      "DashboardTranslationDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "integer"
+          },
+          "outdated": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "locale",
+          "missing",
+          "outdated"
+        ]
+      },
+      "DashboardDto": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "$ref": "#/components/schemas/DashboardUsersDto"
+          },
+          "memberships": {
+            "$ref": "#/components/schemas/DashboardMembershipsDto"
+          },
+          "registrations": {
+            "$ref": "#/components/schemas/DashboardRegistrationsDto"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/DashboardOrdersDto"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/DashboardRevenueDto"
+          },
+          "messages": {
+            "$ref": "#/components/schemas/DashboardMessagesDto"
+          },
+          "votes": {
+            "$ref": "#/components/schemas/DashboardVotesDto"
+          },
+          "sms": {
+            "$ref": "#/components/schemas/DashboardSmsDto"
+          },
+          "fx": {
+            "$ref": "#/components/schemas/DashboardFxDto"
+          },
+          "translations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardTranslationDto"
+            }
+          }
+        },
+        "required": [
+          "users",
+          "memberships",
+          "registrations",
+          "orders",
+          "revenue",
+          "messages",
+          "votes",
+          "sms",
+          "fx",
+          "translations"
+        ]
+      },
+      "DashboardDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ImageDto": {
         "type": "object",
         "properties": {

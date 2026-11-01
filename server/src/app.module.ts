@@ -1,3 +1,5 @@
+import { Dashboard } from './domain/site/dashboard';
+import { DashboardController } from './api/admin/dashboard.controller';
 import { SiteAggregates } from './domain/site/aggregates';
 import { SiteAggregatesController } from './api/public/aggregates.controller';
 import { AdminNotificationTemplatesController } from './api/admin/notification-templates.controller';
@@ -108,6 +110,7 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    DashboardController,
     SiteAggregatesController,
     AdminNotificationTemplatesController,
     AdminUsersController,
@@ -159,6 +162,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Dashboard,
     SiteAggregates,
     NotificationTemplates,
     AdminUsers,

@@ -1,0 +1,1 @@
+ALTER TABLE audit_logs MODIFY COLUMN resource_id VARCHAR(64) NULL;

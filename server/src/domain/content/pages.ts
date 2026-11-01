@@ -128,6 +128,7 @@ export class Pages {
             pageKey: key,
             versionNo: version,
             title: old.title as Prisma.InputJsonValue,
+            translationMeta: old.translationMeta ?? Prisma.DbNull,
             content: this.rich.localized(old.content as LText),
             changeNote: input.changeNote,
             requireReconsent: input.requireReconsent,
@@ -167,10 +168,11 @@ export class Pages {
   async versions(key: string) {
     if (!(await this.db.client.page.findUnique({ where: { key } })))
       throw new BizException('NOT_FOUND');
-    return this.db.client.pageVersion.findMany({
+    const versions = await this.db.client.pageVersion.findMany({
       where: { pageKey: key },
       orderBy: { versionNo: 'desc' },
     });
+    return versions.map(({ translationMeta: _meta, ...version }) => version);
   }
   async publicView(key: string, lang: string, version?: number, preview = false) {
     const page = await this.db.client.page.findUnique({ where: { key } });
