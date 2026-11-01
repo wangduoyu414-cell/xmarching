@@ -187,3 +187,10 @@
 - 最后核对公有桶策略发现演示路径没有以公开用途开头，虽然认证HEAD通过，但匿名浏览器读取会被拒绝。修正为content_image/demo/v1等规范用途路径；测试保持content_image/demo/test/v1等隔离目录，不扩大桶公开策略。
 - 新增真实匿名GET和图片字节数校验，最终2项demo原生集成、类型、lint通过（p1-final-assets-{e2e,types,lint}.log）。此前096c672镜像完整17套137项Linux集成已通过（p1-final-linux-e2e.log），该修正仅影响显式演示种子的文件路径；提交后对新镜像复验受影响demo套件。
 - 开发库尚未导入旧路径演示素材，无开发数据迁移或覆盖；接下来导入开发种子并检查实际首页/商品/专家、全部可见图片、搜索及3个账号。
+
+## 2026-11-01：P1 完整交接
+
+- 代码候选607495e已通过不可变Docker构建并更新本地3000；健康db/redis/search/storage四项ok，运行Swagger的paths/components与contracts/openapi.json完全一致（199路径、274操作、446 schema）。
+- 全量证据：原生137项、Linux096c672的137项均通过；最终607495e只修复演示文件用途路径，受影响原生2项和同镜像Linux2项通过，含真实匿名下载。74单元、最终类型/lint、OpenAPI导出通过，无跳过；完整命令、日志及40条映射见backend-P1.md。
+- 显式NODE_ENV=development SEED_DEMO=true导入开发库成功，未改变.env。实际HTTP确认6商品、9专家、3基地、8领导、2轮播、7合作方，29个图片URL匿名200，中文搜索命中，3个演示账号登录与会员/未成年状态正确。日志p1-final-demo-import.log、p1-final-live.json。
+- 已完成05§1.2和§2.2的P1后端交付，未修改apps/packages及非handoff规划，未push或远程部署。前端联调、生产供应商/资质/法务和后续期次的边界在交接单列明。按负责人要求停止，等下一期确认。

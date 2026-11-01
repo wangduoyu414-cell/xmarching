@@ -44,3 +44,14 @@
 - 负责人已在本会话确认：新增可选 seasonId，文章可关联赛季。现有文章保持 NULL。
 - 实现采用增量迁移、后台 ArticleInput/Patch/Admin DTO 和筛选参数；引用必须为未删除赛季，按事务行锁保护赛季删除与关联写入。赛事详情只取同赛季、NEWS 频道、已发布且发布时间已到、未删除的最新 3 篇。
 - 请 Claude 同步 02 的 articles 字段/索引、03 的后台文章 DTO，并在文章编辑界面增加可清空的赛季选择。本轮实现与验收证据见 backend-P1-progress.md（模块测试完成后追加）。
+
+## P1 最终同步事项（2026-11-01）
+
+原有答复均已按期次落实，无阻塞P1的待答问题。以下是实现中补齐的存储契约，请Claude同步02/03，实际迁移与API已验收：
+
+- events.priceOverrides、product_skus.priceOverrides按Price规范存JSON币价映射；非零旧整数会阻止迁移以免丢失无法解释的价格。
+- page_versions.translation_meta保存发布版本翻译状态，草稿变更不影响公开内容工作台统计；历史无法还原的来源不伪造。
+- audit_logs.resource_id扩为VARCHAR(64)，支持规格允许的单页key和分类code，消除审计写入截断造成的事务回滚。
+- 演示赛事保持设计日期，但阶段按当前时钟计算；历史场次已结束，另加未来ONLINE场次供联调。来源未提供的正文/城市/库存等明确为开发占位。
+
+P1完整交接见backend-P1.md；生产供应商与P3空组别唯一性仍保留为后续工作。

@@ -2,6 +2,17 @@
 
 规则见协作文档 §4.3：任何字段变更先记在这里，再改 docs/03 和实现。最新的写在最上面。
 
+## 2026-11-01 P1 最终契约与增量同步
+
+- 最终导出199路径、274操作、446 schema；P0/P1全部业务响应采用模块DTO生成。新增配置/字典20操作、后台用户7、通知模板6、home/sitemap2、dashboard1。字段细节以openapi.json为准，验收与前端注意事项见docs/handoff/backend-P1.md和backend-P1-progress.md。
+- settings.value按key使用独立DTO联合类型；PUT携带完整value和version。locales/currencies/countries使用自然code，sort.items[].id填code，无version；国家没有删除接口。语言启停已接入真实搜索重建，汇率配置更新已重排调度，关闭此前记录的待接入项。
+- 后台用户列表始终脱敏；详情和xlsx导出受user:view_contact控制。匿名化后的birthDate为null；人工改绑可指定markVerified，改绑/禁用/强制下线均立即撤销会话；真实50001行导出返回EXPORT_TOO_LARGE。
+- 通知模板测试返回{jobId,skipped}；EMAIL/SMS保存后异步发送，P1 INBOX为null/true。邮件页脚含本地化站名，正文变量转义，SMS使用providerTemplateCode。
+- home保持P3聚合为空；sitemap只列实际公开内容及真实可用语言。dashboard使用P1实际数据，P2/P3指标暂为0；日期参数按上海整日，时间戳须带时区。
+- 第6个迁移新增page_versions.translation_meta nullable JSON，发布时保存翻译元数据，防止未发布草稿污染统计。历史版本API不增加此内部字段；仅能可靠还原的旧快照才回填。
+- 第7个迁移将audit_logs.resource_id由CHAR(26)扩为VARCHAR(64)，保留合法40字符page key/30字符category code。已通过真实事务和审计长度回归；请Claude同步02数据模型。
+- Article.seasonId关系已按负责人批准完成；此前赛事记录中的相关新闻空占位已经移除。P3 event_results.divisionCode变更仍未提前实施。
+
 ## 2026-11-01 机器翻译、术语表与翻译元数据
 
 - 新增翻译发起/任务查询/校对/工作清单及术语表 CRUD 共 9 个操作，当前共 105 个；返回仍由 DTO 生成。
