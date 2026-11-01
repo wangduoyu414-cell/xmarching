@@ -1,3 +1,4 @@
+import { BizException } from './errors/biz.exception';
 export type LText = Record<string, string>;
 export interface Locale {
   code: string;
@@ -53,4 +54,27 @@ export function resolveText(field: unknown, lang: string, locales: Locale[]) {
     if (typeof value === 'string' && value.trim()) return { value, locale };
   }
   return { value: '', locale: null };
+}
+
+export function validateLText(
+  value: unknown,
+  locales: Locale[],
+  required = false,
+  field = 'text',
+): asserts value is LText {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new BizException('VALIDATION_FAILED');
+  for (const [code, text] of Object.entries(value)) {
+    if (!locales.some((l) => l.code === code && l.enabled))
+      throw new BizException('LOCALE_NOT_SUPPORTED');
+    if (typeof text !== 'string')
+      throw new BizException('VALIDATION_FAILED', 400, [
+        { field: field + '.' + code, message: 'Text required' },
+      ]);
+  }
+  const defaultLocale = locales.find((l) => l.isDefault)!.code;
+  if (required && !(value as LText)[defaultLocale]?.trim())
+    throw new BizException('VALIDATION_FAILED', 400, [
+      { field: field + '.' + defaultLocale, message: 'Default language text required' },
+    ]);
 }

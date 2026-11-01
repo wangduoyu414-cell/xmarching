@@ -12,6 +12,7 @@ import { sha256, token } from '../../common/crypto';
 import { redact } from '../../common/logging';
 import { resolveText } from '../../common/i18n';
 import { lockAccount } from './account-state';
+import { Files } from '../files/files';
 import { Sessions } from './sessions';
 import { Verification, CodeTarget } from './verification';
 import { Consents, REGISTRATION_CONSENTS } from './consents';
@@ -41,6 +42,7 @@ export class UserAuth {
     private readonly consents: Consents,
     private readonly settings: Settings,
     private readonly notifications: Notifications,
+    private readonly files: Files,
   ) {}
   async user(id: string, tx: Prisma.TransactionClient = this.db.client) {
     const user = await tx.user.findUnique({ where: { id } });
@@ -429,20 +431,12 @@ export class UserAuth {
     await this.db.client.$transaction(
       async (tx) => {
         await this.lockUser(tx, id, true, req.principal?.sessionId);
-        if (
-          input.avatarFileId &&
-          !(await tx.file.findFirst({
-            where: {
-              id: input.avatarFileId,
-              ownerType: 'USER',
-              ownerId: id,
-              purpose: 'AVATAR',
-              status: 'READY',
-              bucket: 'PUBLIC',
-            },
-          }))
-        )
-          throw new BizException('FILE_NOT_READY');
+        if (input.avatarFileId) {
+          const avatar = await this.files.reference(tx, req.principal!, input.avatarFileId, [
+            'AVATAR',
+          ]);
+          if (avatar.bucket !== 'PUBLIC') throw new BizException('FILE_NOT_READY');
+        }
         const guardian = profile
           ? await this.guardian(input.guardian, profile.isMinor, lang, tx)
           : {};

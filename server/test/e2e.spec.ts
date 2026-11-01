@@ -351,7 +351,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
   test('MinIO signed upload, public/private access, range and deletion', async () => {
     const storage = app.get(Providers).storage;
     for (const bucket of ['PUBLIC', 'PRIVATE'] as const) {
-      const key = `p0-test/${randomUUID()}.txt`;
+      const key = `document/p0-test/${randomUUID()}.txt`;
       try {
         const policy = await storage.createPostPolicy({
           bucket,
@@ -367,6 +367,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
         expect(await storage.headObject(bucket, key)).toEqual({
           size: 10,
           contentType: 'text/plain',
+          etag: expect.any(String),
         });
         expect((await storage.readRange(bucket, key, 0, 1)).toString()).toBe('P0');
         const signed = await storage.signGetUrl(bucket, key, 60);

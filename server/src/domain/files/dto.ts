@@ -1,0 +1,67 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { FilePurpose } from '../../generated/prisma/client';
+import { PaginationDto } from '../../common/pagination';
+export const USER_PURPOSES = ['AVATAR', 'REGISTRATION_ATTACHMENT'] as const;
+export const ADMIN_PURPOSES = [
+  'CONTENT_IMAGE',
+  'BANNER_IMAGE',
+  'QR_CODE',
+  'DOCUMENT',
+  'RESULT_IMPORT',
+] as const;
+export class UploadInputDto {
+  @ApiProperty() @IsString() @Length(1, 255) fileName!: string;
+  @ApiProperty() @IsString() @Length(1, 100) contentType!: string;
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) size!: number;
+}
+export class UserUploadDto extends UploadInputDto {
+  @ApiProperty({ enum: USER_PURPOSES }) @IsIn(USER_PURPOSES) purpose!: FilePurpose;
+}
+export class AdminUploadDto extends UploadInputDto {
+  @ApiProperty({ enum: ADMIN_PURPOSES }) @IsIn(ADMIN_PURPOSES) purpose!: FilePurpose;
+}
+export class FileQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: [...USER_PURPOSES, ...ADMIN_PURPOSES] })
+  @IsOptional()
+  @IsIn([...USER_PURPOSES, ...ADMIN_PURPOSES])
+  purpose?: FilePurpose;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) q?: string;
+}
+export class FileAltDto {
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  alt!: Record<string, string>;
+}
+export class UploadPolicyDto {
+  @ApiProperty() fileId!: string;
+  @ApiProperty() uploadUrl!: string;
+  @ApiProperty({ enum: ['POST'] }) method!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) fields!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: Date;
+}
+export class FileViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, nullable: true }) url!: string | null;
+  @ApiProperty() name!: string;
+  @ApiProperty() mime!: string;
+  @ApiProperty({ type: 'integer' }) size!: number;
+  @ApiProperty({ type: 'integer', nullable: true }) width!: number | null;
+  @ApiProperty({ type: 'integer', nullable: true }) height!: number | null;
+}
+export class FileUrlDto {
+  @ApiProperty() url!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: Date;
+}

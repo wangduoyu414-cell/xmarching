@@ -4,6 +4,7 @@ import { createTransport } from 'nodemailer';
 import {
   S3Client,
   HeadObjectCommand,
+  CopyObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
   HeadBucketCommand,
@@ -45,8 +46,15 @@ export interface StorageProvider {
   headObject(
     bucket: Bucket,
     objectKey: string,
-  ): Promise<{ size: number; contentType: string } | null>;
-  readRange(bucket: Bucket, objectKey: string, start: number, end: number): Promise<Buffer>;
+  ): Promise<{ size: number; contentType: string; etag: string } | null>;
+  readRange(
+    bucket: Bucket,
+    objectKey: string,
+    start: number,
+    end: number,
+    ifMatch?: string,
+  ): Promise<Buffer>;
+  copyObject(bucket: Bucket, sourceKey: string, targetKey: string, ifMatch: string): Promise<void>;
   signGetUrl(bucket: Bucket, objectKey: string, expiresInSec: number): Promise<string>;
   publicUrl(objectKey: string): string;
   deleteObject(bucket: Bucket, objectKey: string): Promise<void>;
@@ -162,18 +170,37 @@ export class Providers {
       headObject: async (b, k) => {
         try {
           const r = await this.s3.send(new HeadObjectCommand({ Bucket: bucket(b), Key: k }));
-          return { size: r.ContentLength ?? 0, contentType: r.ContentType ?? '' };
+          return {
+            size: r.ContentLength ?? 0,
+            contentType: r.ContentType ?? '',
+            etag: r.ETag ?? '',
+          };
         } catch (e) {
           if ((e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
             return null;
           throw e;
         }
       },
-      readRange: async (b, k, start, end) => {
+      readRange: async (b, k, start, end, ifMatch) => {
         const r = await this.s3.send(
-          new GetObjectCommand({ Bucket: bucket(b), Key: k, Range: `bytes=${start}-${end}` }),
+          new GetObjectCommand({
+            Bucket: bucket(b),
+            Key: k,
+            Range: `bytes=${start}-${end}`,
+            IfMatch: ifMatch,
+          }),
         );
         return Buffer.from(await r.Body!.transformToByteArray());
+      },
+      copyObject: async (b, sourceKey, targetKey, ifMatch) => {
+        await this.s3.send(
+          new CopyObjectCommand({
+            Bucket: bucket(b),
+            Key: targetKey,
+            CopySource: bucket(b) + '/' + sourceKey.split('/').map(encodeURIComponent).join('/'),
+            CopySourceIfMatch: ifMatch,
+          }),
+        );
       },
       signGetUrl: async (b, k, ttl) =>
         getSignedUrl(signingClient, new GetObjectCommand({ Bucket: bucket(b), Key: k }), {

@@ -1,0 +1,53 @@
+import { imageSize } from 'image-size';
+export const MIME_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+};
+export function sniffFile(
+  data: Buffer,
+  mime: string,
+): { width: number | null; height: number | null } | null {
+  if (mime.startsWith('image/')) {
+    // Restrict the parser to the four allowed formats before invoking any decoder.
+    const type = data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
+      ? 'png'
+      : data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
+        ? 'jpg'
+        : ['GIF87a', 'GIF89a'].includes(data.subarray(0, 6).toString('ascii'))
+          ? 'gif'
+          : data.subarray(0, 4).toString('ascii') === 'RIFF' &&
+              data.subarray(8, 12).toString('ascii') === 'WEBP'
+            ? 'webp'
+            : null;
+    if (!type || MIME_EXT[mime] !== type) return null;
+    try {
+      const size = imageSize(data);
+      if (
+        size.type !== type ||
+        !Number.isSafeInteger(size.width) ||
+        !Number.isSafeInteger(size.height) ||
+        size.width <= 0 ||
+        size.height <= 0 ||
+        size.width > 2147483647 ||
+        size.height > 2147483647
+      )
+        return null;
+      return { width: size.width, height: size.height };
+    } catch {
+      return null;
+    }
+  }
+  if (mime === 'application/pdf' && data.subarray(0, 5).toString('ascii') === '%PDF-')
+    return { width: null, height: null };
+  if (
+    ['xlsx', 'docx'].includes(MIME_EXT[mime]) &&
+    data.subarray(0, 4).equals(Buffer.from([80, 75, 3, 4]))
+  )
+    return { width: null, height: null };
+  return null;
+}

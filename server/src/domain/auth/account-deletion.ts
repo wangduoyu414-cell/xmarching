@@ -7,6 +7,7 @@ import { Jobs } from '../../jobs/jobs';
 import { Providers } from '../../infra/providers';
 import { Settings, AuthPolicy } from '../site/settings';
 import { Notifications } from '../notifications/notifications';
+import { pendingObjectKey } from '../files/files';
 import { UserAuth } from './user-auth';
 import { Verification } from './verification';
 import { DeleteAccountDto } from './user.dto';
@@ -209,11 +210,10 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { id: d.id },
             data: { status: 'COMPLETED', completedAt: new Date(), reason: null },
           });
-          if (user.avatarFileId)
-            await tx.file.updateMany({
-              where: { id: user.avatarFileId, ownerType: 'USER', ownerId: user.id },
-              data: { status: 'DELETED' },
-            });
+          await tx.file.updateMany({
+            where: { ownerType: 'USER', ownerId: user.id, purpose: 'AVATAR' },
+            data: { status: 'DELETED' },
+          });
           return { user, postponed: false, scheduledAt: current.scheduledAt };
         },
         { isolationLevel: 'ReadCommitted' },
@@ -230,8 +230,9 @@ export class AccountDeletion implements OnApplicationBootstrap {
       take: 100,
     });
     for (const f of avatars) {
+      await this.providers.storage.deleteObject(f.bucket, pendingObjectKey(f.objectKey));
       await this.providers.storage.deleteObject(f.bucket, f.objectKey);
-      await this.db.client.file.delete({ where: { id: f.id } });
+      await this.db.client.file.deleteMany({ where: { id: f.id, status: 'DELETED' } });
     }
   }
 }

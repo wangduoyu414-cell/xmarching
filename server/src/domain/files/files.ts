@@ -1,0 +1,388 @@
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { Db } from '../../infra/prisma';
+import { Providers } from '../../infra/providers';
+import { File as StoredFile, FilePurpose, Prisma } from '../../generated/prisma/client';
+import { Settings, businessDate } from '../site/settings';
+import { Jobs } from '../../jobs/jobs';
+import { Principal } from '../auth/sessions';
+import { AdminAuth } from '../auth/admin-auth';
+import { lockAccount } from '../auth/account-state';
+import { BizException } from '../../common/errors/biz.exception';
+import { Audit, AuditActor } from '../../common/audit';
+import { logger } from '../../common/logging';
+import { parseSort, pageResult } from '../../common/pagination';
+import { validateLText } from '../../common/i18n';
+import { ADMIN_PURPOSES, USER_PURPOSES, UploadInputDto, FileQueryDto } from './dto';
+import { MIME_EXT, sniffFile } from './sniff';
+interface Limit {
+  mime: string[];
+  maxBytes: number;
+  bucket: 'PUBLIC' | 'PRIVATE';
+}
+export const pendingObjectKey = (key: string) => 'pending/' + key;
+@Injectable()
+export class Files implements OnApplicationBootstrap {
+  constructor(
+    private readonly db: Db,
+    private readonly providers: Providers,
+    private readonly settings: Settings,
+    private readonly jobs: Jobs,
+    private readonly admins: AdminAuth,
+    private readonly audit: Audit,
+  ) {
+    this.jobs.register('files.cleanupPending', () => this.cleanup());
+  }
+  async onApplicationBootstrap() {
+    if (process.env.OPENAPI_EXPORT !== 'true')
+      await this.jobs.schedule('files.cleanupPending', 3600000);
+  }
+  private async writer(tx: Prisma.TransactionClient, p: Principal) {
+    if (p.typ === 'user') {
+      await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
+      return;
+    }
+    await tx.$queryRaw`SELECT id FROM admins WHERE id=${p.id} FOR UPDATE`;
+    const [admin, session] = await Promise.all([
+      tx.admin.findUnique({ where: { id: p.id } }),
+      tx.adminSession.findUnique({ where: { id: p.sessionId } }),
+    ]);
+    if (
+      !admin ||
+      admin.deletedAt ||
+      admin.status !== 'ACTIVE' ||
+      !session ||
+      session.adminId !== p.id ||
+      session.revokedAt ||
+      session.expiresAt <= new Date()
+    )
+      throw new BizException('UNAUTHENTICATED');
+    if (admin.mustChangePassword) throw new BizException('FORBIDDEN');
+  }
+  private async limit(purpose: FilePurpose) {
+    return (await this.settings.get<Record<FilePurpose, Limit>>('upload.limits'))[purpose];
+  }
+  async policy(p: Principal, purpose: FilePurpose, input: UploadInputDto, actor?: AuditActor) {
+    const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
+    if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
+    const limit = await this.limit(purpose);
+    if (!limit || !limit.mime.includes(input.contentType) || !MIME_EXT[input.contentType])
+      throw new BizException('FILE_TYPE_NOT_ALLOWED');
+    if (input.size > limit.maxBytes) throw new BizException('FILE_TOO_LARGE');
+    const fileId = ulid(),
+      day = businessDate();
+    const objectKey = `${purpose.toLowerCase()}/${day.slice(0, 4)}/${day.slice(5, 7)}/${fileId}.${MIME_EXT[input.contentType]}`;
+    const policy = await this.providers.storage.createPostPolicy({
+      bucket: limit.bucket,
+      objectKey: pendingObjectKey(objectKey),
+      contentType: input.contentType,
+      maxBytes: limit.maxBytes,
+      expiresInSec: 600,
+    });
+    await this.db.client.$transaction(
+      async (tx) => {
+        await this.writer(tx, p);
+        await tx.file.create({
+          data: {
+            id: fileId,
+            bucket: limit.bucket,
+            objectKey,
+            purpose,
+            originalName: input.fileName,
+            mime: input.contentType,
+            size: input.size,
+            ownerType: p.typ === 'user' ? 'USER' : 'ADMIN',
+            ownerId: p.id,
+            status: 'PENDING',
+          },
+        });
+        if (actor)
+          await this.audit.write(
+            {
+              ...actor,
+              action: 'file.create',
+              resourceType: 'files',
+              resourceId: fileId,
+              after: { purpose, mime: input.contentType, size: input.size },
+            },
+            tx,
+          );
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return {
+      fileId,
+      uploadUrl: policy.url,
+      method: 'POST',
+      fields: policy.fields,
+      expiresAt: new Date(Date.now() + 600000),
+    };
+  }
+  private view(file: StoredFile) {
+    return {
+      id: file.id,
+      url: file.bucket === 'PUBLIC' ? this.providers.storage.publicUrl(file.objectKey) : null,
+      name: file.originalName,
+      mime: file.mime,
+      size: file.size,
+      width: file.width,
+      height: file.height,
+    };
+  }
+  async complete(p: Principal, id: string, actor?: AuditActor) {
+    let attemptedCopy = false;
+    try {
+      const result = await this.db.client.$transaction(
+        async (tx) => {
+          await this.writer(tx, p);
+          await tx.$queryRaw`SELECT id FROM files WHERE id=${id} FOR UPDATE`;
+          const file = await tx.file.findUnique({ where: { id } });
+          if (
+            !file ||
+            file.ownerType !== (p.typ === 'user' ? 'USER' : 'ADMIN') ||
+            file.ownerId !== p.id
+          )
+            throw new BizException('NOT_FOUND');
+          if (file.status !== 'PENDING') throw new BizException('FILE_NOT_READY');
+          const limit = await this.limit(file.purpose),
+            pending = pendingObjectKey(file.objectKey);
+          const head = await this.providers.storage.headObject(file.bucket, pending);
+          if (!head) throw new BizException('FILE_NOT_READY');
+          let dimensions: { width: number | null; height: number | null } | null = null;
+          if (
+            head.size > 0 &&
+            head.size <= limit.maxBytes &&
+            head.contentType === file.mime &&
+            limit.mime.includes(file.mime) &&
+            head.etag
+          ) {
+            try {
+              dimensions = sniffFile(
+                await this.providers.storage.readRange(file.bucket, pending, 0, 65535, head.etag),
+                file.mime,
+              );
+            } catch (e) {
+              if (
+                (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 412
+              )
+                throw new BizException('FILE_NOT_READY');
+              throw e;
+            }
+          }
+          if (!dimensions) {
+            await this.providers.storage.deleteObject(file.bucket, pending);
+            await this.providers.storage.deleteObject(file.bucket, file.objectKey);
+            await tx.file.delete({ where: { id } });
+            if (actor)
+              await this.audit.write(
+                {
+                  ...actor,
+                  action: 'file.reject',
+                  resourceType: 'files',
+                  resourceId: id,
+                  after: { reason: 'FILE_TYPE_NOT_ALLOWED' },
+                },
+                tx,
+              );
+            return { invalid: true as const };
+          }
+          // Promote exactly the inspected version. The old POST policy can only rewrite pending/.
+          attemptedCopy = true;
+          try {
+            await this.providers.storage.copyObject(
+              file.bucket,
+              pending,
+              file.objectKey,
+              head.etag,
+            );
+          } catch (e) {
+            if (
+              (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 412
+            )
+              throw new BizException('FILE_NOT_READY');
+            throw e;
+          }
+          const ready = await tx.file.update({
+            where: { id },
+            data: { status: 'READY', size: head.size, ...dimensions, readyAt: new Date() },
+          });
+          if (actor)
+            await this.audit.write(
+              {
+                ...actor,
+                action: 'file.complete',
+                resourceType: 'files',
+                resourceId: id,
+                after: { status: ready.status, mime: ready.mime, size: ready.size },
+              },
+              tx,
+            );
+          return { file: ready };
+        },
+        { isolationLevel: 'ReadCommitted', timeout: 15000 },
+      );
+      if ('invalid' in result) throw new BizException('FILE_TYPE_NOT_ALLOWED');
+      return this.finish(result.file);
+    } catch (error) {
+      if (attemptedCopy) {
+        try {
+          // Reconcile uncertain commits under the same file lock before compensating.
+          const committed = await this.db.client.$transaction(
+            async (tx) => {
+              await tx.$queryRaw`SELECT id FROM files WHERE id=${id} FOR UPDATE`;
+              const current = await tx.file.findUnique({ where: { id } });
+              if (
+                !current ||
+                current.ownerType !== (p.typ === 'user' ? 'USER' : 'ADMIN') ||
+                current.ownerId !== p.id
+              )
+                return null;
+              if (current.status === 'READY') return current;
+              if (current.status === 'PENDING')
+                await this.providers.storage.deleteObject(current.bucket, current.objectKey);
+              return null;
+            },
+            { isolationLevel: 'ReadCommitted', timeout: 15000 },
+          );
+          if (committed) return this.finish(committed);
+        } catch {
+          logger.error({ fileId: id }, 'Upload recovery deferred to cleanup worker');
+        }
+      }
+      throw error;
+    }
+  }
+  private async finish(file: StoredFile) {
+    // Only discard the retry source once READY and its audit have committed.
+    try {
+      await this.providers.storage.deleteObject(file.bucket, pendingObjectKey(file.objectKey));
+    } catch {
+      logger.warn({ fileId: file.id }, 'Pending object cleanup deferred to storage lifecycle');
+    }
+    return this.view(file);
+  }
+  async reference(tx: Prisma.TransactionClient, p: Principal, id: string, purposes: FilePurpose[]) {
+    const file = await tx.file.findFirst({
+      where: {
+        id,
+        status: 'READY',
+        purpose: { in: purposes },
+        ownerType: p.typ === 'user' ? 'USER' : 'ADMIN',
+        ...(p.typ === 'user' ? { ownerId: p.id } : {}),
+      },
+    });
+    if (!file) throw new BizException('FILE_NOT_READY');
+    return file;
+  }
+  async url(p: Principal, id: string) {
+    const file = await this.db.client.file.findFirst({ where: { id, status: 'READY' } });
+    if (!file) throw new BizException('NOT_FOUND');
+    if (p.typ === 'user' && (file.ownerType !== 'USER' || file.ownerId !== p.id))
+      throw new BizException('NOT_FOUND');
+    if (p.typ === 'admin') {
+      const permission =
+        file.purpose === 'REGISTRATION_ATTACHMENT'
+          ? 'registration:read'
+          : file.purpose === 'RESULT_IMPORT'
+            ? 'result:write'
+            : 'file:read';
+      if (!(await this.admins.me(p.id)).permissions.includes(permission))
+        throw new BizException('FORBIDDEN');
+    }
+    if (file.bucket !== 'PRIVATE') throw new BizException('VALIDATION_FAILED');
+    return {
+      url: await this.providers.storage.signGetUrl(file.bucket, file.objectKey, 300),
+      expiresAt: new Date(Date.now() + 300000),
+    };
+  }
+  async list(q: FileQueryDto) {
+    const where: Prisma.FileWhereInput = {
+      ownerType: 'ADMIN',
+      status: 'READY',
+      purpose: q.purpose,
+      ...(q.q ? { originalName: { contains: q.q } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.client.file.findMany({
+        where,
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        orderBy: parseSort(q.sort, ['createdAt', 'originalName'], '-createdAt'),
+      }),
+      this.db.client.file.count({ where }),
+    ]);
+    return pageResult(
+      rows.map((f) => this.view(f)),
+      total,
+      q,
+    );
+  }
+  async alt(p: Principal, id: string, alt: Record<string, string>, actor?: AuditActor) {
+    validateLText(alt, await this.db.client.locale.findMany(), false, 'alt');
+    const file = await this.db.client.$transaction(
+      async (tx) => {
+        await this.writer(tx, p);
+        const existing = await tx.file.findFirst({
+          where: { id, status: 'READY', ownerType: 'ADMIN' },
+        });
+        if (!existing) throw new BizException('NOT_FOUND');
+        const changed = await tx.file.update({ where: { id }, data: { alt } });
+        if (actor)
+          await this.audit.write(
+            {
+              ...actor,
+              action: 'file.alt',
+              resourceType: 'files',
+              resourceId: id,
+              before: { alt: existing.alt },
+              after: { alt },
+            },
+            tx,
+          );
+        return changed;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.view(file);
+  }
+  async cleanup() {
+    const { pendingUploadHours } = await this.settings.get<{ pendingUploadHours: number }>(
+      'retention.config',
+    );
+    const cutoff = new Date(Date.now() - pendingUploadHours * 3600000);
+    // Bound this sweep to the rows present at its start; later uploads belong to the next sweep.
+    const last = await this.db.client.file.findFirst({
+      orderBy: { id: 'desc' },
+      select: { id: true },
+    });
+    if (!last) return;
+    let cursor = '';
+    for (;;) {
+      const rows = await this.db.client.file.findMany({
+        where: { status: { in: ['PENDING', 'DELETED'] }, id: { gt: cursor, lte: last.id } },
+        take: 200,
+        orderBy: { id: 'asc' },
+      });
+      if (!rows.length) return;
+      for (const f of rows)
+        await this.db.client.$transaction(
+          async (tx) => {
+            await tx.$queryRaw`SELECT id FROM files WHERE id=${f.id} FOR UPDATE`;
+            const current = await tx.file.findUnique({ where: { id: f.id } });
+            if (!current || current.status === 'READY') return;
+            // A PENDING row cannot own a published object: repair failed/uncertain promotions.
+            await this.providers.storage.deleteObject(current.bucket, current.objectKey);
+            if (current.status === 'DELETED' || current.createdAt < cutoff) {
+              await this.providers.storage.deleteObject(
+                current.bucket,
+                pendingObjectKey(current.objectKey),
+              );
+              await tx.file.delete({ where: { id: current.id } });
+            }
+          },
+          { isolationLevel: 'ReadCommitted', timeout: 15000 },
+        );
+      cursor = rows[rows.length - 1].id;
+    }
+  }
+}

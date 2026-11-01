@@ -25,6 +25,9 @@ import { Consents } from './domain/auth/consents';
 import { UserAuth } from './domain/auth/user-auth';
 import { AccountDeletion } from './domain/auth/account-deletion';
 import { MeController } from './api/public/me.controller';
+import { Files } from './domain/files/files';
+import { UserFilesController } from './api/public/files.controller';
+import { AdminFilesController } from './api/admin/files.controller';
 import { Jobs } from './jobs/jobs';
 @Module({
   controllers: [
@@ -35,6 +38,8 @@ import { Jobs } from './jobs/jobs';
     AuditController,
     UserSessionController,
     MeController,
+    UserFilesController,
+    AdminFilesController,
   ],
   providers: [
     Env,
@@ -56,6 +61,7 @@ import { Jobs } from './jobs/jobs';
     Consents,
     UserAuth,
     AccountDeletion,
+    Files,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
