@@ -131,6 +131,8 @@ export class Search implements OnApplicationBootstrap {
       th: 'tha',
       vi: 'vie',
       id: 'ind',
+      it: 'ita',
+      nl: 'nld',
     };
     return {
       searchableAttributes: ['title', 'summary', 'tags', 'body'],

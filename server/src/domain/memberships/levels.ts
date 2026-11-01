@@ -94,7 +94,7 @@ export class MembershipLevels {
           throw new BizException('VALIDATION_FAILED', 400, [
             { field: 'code', message: 'Code already exists' },
           ]);
-        if (old && input.code && old.code !== input.code) {
+        if (old && ((input.code && old.code !== input.code) || input.enabled === false)) {
           const setting = await tx.siteSetting.findUniqueOrThrow({
             where: { key: 'membership.config' },
           });
@@ -102,7 +102,7 @@ export class MembershipLevels {
             throw new BizException('VALIDATION_FAILED', 400, [
               {
                 field: 'code',
-                message: 'Change the configured default level before renaming its code',
+                message: 'Change the configured default level before renaming or disabling it',
               },
             ]);
         }
@@ -170,6 +170,11 @@ export class MembershipLevels {
         await tx.$queryRaw`SELECT id FROM membership_levels WHERE id=${id} FOR UPDATE`;
         const row = await tx.membershipLevel.findUnique({ where: { id } });
         if (!row) throw new BizException('NOT_FOUND');
+        const setting = await tx.siteSetting.findUniqueOrThrow({
+          where: { key: 'membership.config' },
+        });
+        if ((setting.value as { defaultLevelCode: string }).defaultLevelCode === row.code)
+          throw new BizException('INVALID_STATE_TRANSITION');
         if (await tx.membership.count({ where: { levelId: id } }))
           throw new BizException('INVALID_STATE_TRANSITION');
         const after = await tx.membershipLevel.update({

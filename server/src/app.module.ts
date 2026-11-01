@@ -1,3 +1,11 @@
+import {
+  AdminLocalesController,
+  AdminCurrenciesController,
+  AdminCountriesController,
+} from './api/admin/dictionaries.controller';
+import { Dictionaries } from './domain/site/dictionaries';
+import { AdminSettingsController } from './api/admin/settings.controller';
+import { SettingsManagement } from './domain/site/settings-management';
 import { ExchangeRates } from './domain/site/fx';
 import { ExchangeRatesController, AdminExchangeRatesController } from './api/fx.controller';
 import { Search } from './domain/search/search';
@@ -94,6 +102,10 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminLocalesController,
+    AdminCurrenciesController,
+    AdminCountriesController,
+    AdminSettingsController,
     ExchangeRatesController,
     AdminExchangeRatesController,
     SearchController,
@@ -137,6 +149,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Dictionaries,
+    SettingsManagement,
     ExchangeRates,
     Search,
     Products,

@@ -192,7 +192,14 @@ export class SiteService {
     };
     return authenticated
       ? load()
-      : this.cache.remember('/api/v1/site', { ...query, schema: 1 }, lang, ['site'], 600, load);
+      : this.cache.remember(
+          '/api/v1/site',
+          { ...query, schema: 2, localeRevisions: locales.map((l) => [l.code, l.updatedAt]) },
+          lang,
+          ['site'],
+          600,
+          load,
+        );
   }
 }
 @ApiTags('Site')

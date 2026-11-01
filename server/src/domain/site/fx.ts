@@ -94,7 +94,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
     ]);
     return pageResult(rows, total, q);
   }
-  private async validate(raw: Record<string, string>, tx: Prisma.TransactionClient) {
+  async validate(raw: Record<string, string>, tx: Prisma.TransactionClient) {
     const currencies = await tx.currency.findMany(),
       rates: Record<string, string> = {};
     for (const [code, value] of Object.entries(raw)) {
