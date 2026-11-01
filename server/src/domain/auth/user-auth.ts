@@ -53,18 +53,38 @@ export class UserAuth {
   async lockUser(tx: Prisma.TransactionClient, id: string, active = false, sessionId?: string) {
     return lockAccount(tx, id, { active, sessionId });
   }
-  private async contactLocks(tx: Prisma.TransactionClient, targets: CodeTarget[]) {
+  async contactLocks(tx: Prisma.TransactionClient, targets: CodeTarget[], userId?: string) {
     // Serialize both verified claims and unverified assignments for the same contact.
     for (const name of [
       ...new Set(targets.map((t) => 'contact:' + sha256(t.value).slice(0, 56))),
     ].sort())
-      await tx.sequence.upsert({
-        where: { name },
-        create: { name, value: 0 },
-        update: { value: { increment: 0 } },
-      });
+      await tx.$executeRaw`INSERT INTO sequences (name,value,created_at,updated_at) VALUES (${name},0,NOW(3),NOW(3)) ON DUPLICATE KEY UPDATE value=value`;
+    // A verified claim can also clear another account's unverified contact.
+    // Lock the owner and every affected account in the same order before callers
+    // lock their own row, so reciprocal claims cannot form a user-row lock cycle.
+    // The contact locks above prevent new assignments to these targets meanwhile.
+    const affected = await tx.user.findMany({
+      where: {
+        OR: [
+          ...(userId ? [{ id: userId }] : []),
+          ...targets.map((t) =>
+            t.channel === 'SMS'
+              ? {
+                  phoneCountryCode: t.phone!.countryCode,
+                  phone: t.phone!.number,
+                  verifiedPhoneKey: null,
+                }
+              : { email: t.value, verifiedEmailKey: null },
+          ),
+        ],
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    for (const user of affected)
+      await tx.$queryRaw`SELECT id FROM users WHERE id=${user.id} FOR UPDATE`;
   }
-  private async available(tx: Prisma.TransactionClient, t: CodeTarget, userId?: string) {
+  async available(tx: Prisma.TransactionClient, t: CodeTarget, userId?: string) {
     const owner = await tx.user.findFirst({
       where: {
         ...(t.channel === 'SMS' ? { verifiedPhoneKey: t.value } : { verifiedEmailKey: t.value }),
@@ -73,7 +93,7 @@ export class UserAuth {
     });
     if (owner) throw new BizException(t.channel === 'SMS' ? 'PHONE_TAKEN' : 'EMAIL_TAKEN');
   }
-  private async clearUnverified(tx: Prisma.TransactionClient, t: CodeTarget, userId: string) {
+  async clearUnverified(tx: Prisma.TransactionClient, t: CodeTarget, userId: string) {
     const where: Prisma.UserWhereInput = {
       id: { not: userId },
       ...(t.channel === 'SMS'
@@ -90,7 +110,7 @@ export class UserAuth {
     });
     return affected;
   }
-  private async notifyRemoved(users: User[]) {
+  async notifyRemoved(users: User[]) {
     for (const u of users) await this.notifications.user('CONTACT_REMOVED', u);
   }
   private password(
@@ -562,7 +582,7 @@ export class UserAuth {
     await this.codes.consume(t, 'VERIFY_NEW', code);
     const cleared = await this.db.client.$transaction(
       async (tx) => {
-        await this.contactLocks(tx, [t]);
+        await this.contactLocks(tx, [t], id);
         const current = await this.lockUser(tx, id, true, sessionId);
         const currentOldChannel: Channel = (
           t.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey
@@ -603,7 +623,7 @@ export class UserAuth {
     await this.codes.consume(t, 'VERIFY_CONTACT', input.code);
     const cleared = await this.db.client.$transaction(
       async (tx) => {
-        await this.contactLocks(tx, [t]);
+        await this.contactLocks(tx, [t], id);
         const current = await this.lockUser(tx, id, true, sessionId);
         if (this.codes.own(current, input.channel, false).value !== t.value)
           throw new BizException('VERIFY_CODE_INVALID');

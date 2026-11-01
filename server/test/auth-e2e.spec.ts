@@ -9,6 +9,7 @@ import { Providers } from '../src/infra/providers';
 import { AccountDeletion } from '../src/domain/auth/account-deletion';
 import { Verification } from '../src/domain/auth/verification';
 import * as accountState from '../src/domain/auth/account-state';
+import { UserAuth } from '../src/domain/auth/user-auth';
 import { Notifications } from '../src/domain/notifications/notifications';
 import { Jobs } from '../src/jobs/jobs';
 import { Consents } from '../src/domain/auth/consents';
@@ -725,9 +726,10 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
         gate = new Promise<void>((r) => {
           release = r;
         });
-      const original = accountState.lockAccount;
+      const auth = app.get(UserAuth);
+      const original = auth.contactLocks.bind(auth);
       const intercepted = jest
-        .spyOn(accountState, 'lockAccount')
+        .spyOn(auth, 'contactLocks')
         .mockImplementationOnce(async (...args) => {
           reached();
           await gate;

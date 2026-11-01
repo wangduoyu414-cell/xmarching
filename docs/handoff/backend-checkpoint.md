@@ -11,11 +11,14 @@
 - 既有约定：translationMeta可选fields保留混合来源；Page翻译只写草稿；priceOverrides JSON迁移已完成；event_results.divisionCode NOT NULL DEFAULT ''留P3；供应商开发MOCK、生产待选；端口API3000、前端3001/3002不变。
 - 环境：Docker授权运行；MySQL宿主3307，独立测试库xmarching_test/Redis15（禁止并行写测试）；Meili7700、MinIO9000/9001、Mailpit8025。无生产操作授权。
 
-## 当前模块：配置和字典（准备提交）
+## 当前模块：后台用户（准备提交）
 
-- 汇率已提交2faf8d5；git archive构建/部署API3000成功，健康4项正常，不可变提交105项Linux集成通过（p1-fx-linux-e2e.log，session1103退出0）。
-- 设置/字典新增20操作、OpenAPI258；功能与前端注意项已追加backend-P1-progress.md。自然code不可修改、默认语言原子镜像、停用/删除引用保护、嵌套DTO验证、缓存/搜索/汇率周期联动；新币种未锁定允许无汇率等待刷新。默认会员等级规范化并保护改名/禁用/删除。
-- 最终检查：types-5 session86394退出0；lint-2 session39215退出0；62单元session84984退出0；完整112原生集成session17572退出0；openapi session48067退出0。日志server/.local/p1-settings-*。无仍在运行的DB测试。
-- 只读auth_security_review已结束；其最后消息的会员等级canonical问题与最终消息交错，现已修复并在第7项真实集成中验证。其余所有已报告问题也已修复并验收。
-- 下一步明确文件清单提交配置/字典，再git archive构建并更新3000容器，可并行只读准备后台用户（不要并行写DB/Redis/Meili验收）。之后后台用户、通知模板/dashboard、home/sitemap、retention/alerts、demo与全套验收。P1仍未完成。
-- 下一模块已读：03§3.4 users七接口及AdminUserDetail/UserStats；04§1.7联系方式唯一性、§2.3人工改绑、§20导出13列；已有UserAuth.contactLocks/available/clearUnverified为private可小范围复用/提取，contact操作先联系方式排他锁再用户行锁，与原前台逻辑保持一致。强制下线用UserAuth.revoke。联系方式受user:view_contact控制，包括detail内membership的phone/email。export50001限额、xlsx中英头、业务时区；统计按注册日期，年龄以业务日期计算。
+- 配置/字典已提交6b7dfdb；部署3000/健康4项ok；112项Linux集成通过，session60406退出0，日志p1-settings-linux-e2e.log。
+- 用户实现已完整：新增7操作/契约265；详情及嵌套会员联系按权限脱敏、状态与人工改绑/强退、SQL筛选统计、13列xlsx和真实50001上限。8集成+8单元已加，前端事项见progress。
+- 最终全部通过：types-5 session2364、lint-4 session9397、70unit-2 session91297、完整120 e2e-5 session2621、openapi session4774均退出0；日志p1-users-*。没有任何仍在运行的DB测试。
+- 修复了首次联系方式锁创建竞争及相互清未验证联系的用户行锁环；共享UserAuth.contactLocks原子目标锁后，owner+所有待清理用户按ID逐个锁。注册/自助验证/改绑/后台改绑统一。旧auth竞态测试改暂停点为更早的contactLocks，保持全部原断言；28项受影响真实用例通过后完整120通过。只读reviewer复核闭合，无未解决发现。
+- 下一步用明确文件清单提交用户模块（含UserAuth/helper和auth竞态测试、contracts、handoff），git archive构建、compose更新3000并Linux120；再继续通知模板/dashboard、home/sitemap、retention/alerts、demo与A1-1…40交接。P1未完成。
+- 下一模块只读已知：通知模板CRUD无version/无sort、物理删，GET过滤key/channel/locale，POST :id/test {to:string}发送测试；03未规定test响应，拟用200任务回执并明确handoff。04§19 P2前INBOX忽略，P1实际仅EMAIL/SMS。Notifications.send当前只生成站点名称+页脚，需补logo以满足04§19.4；测试应选指定模板而非语言回落到另一条。SMS供应商接口templateKey仍业务key（MOCK阶段），providerTemplateCode只是存储字段，生产待供应商。
+- Home精确字段：banners、未结束已发布赛事startAt升序3、NEWS置顶优先6、LEARNING最新3、featuredExperts6、stats、partners，P3 featuredWorks[]/currentVote null/topRanking[]；sitemap仅已发布可见实体+Page已发布快照，type/key/updatedAt/availableLocales。
+- Dashboard字段见03行810…824：users(total,newInRange)、memberships(pending,approved)、registrations/orders/revenue(P1无流程先0)、messages.pending、votes(validToday,flaggedPending)、sms(sentToday,dailyCap)、fx(updatedAt,stale,locked)、translations(locale,missing,outdated仅已发布)。TranslationStore.scan分批200，textFields/translationStatus可复用；PAGE需用当前已发布版本而非草稿。
+- 维护任务01§20：retention.cleanup每日04:00，alerts.check10分钟检查SMS阈值/FX过期/任务连续失败；revalidate.web最终失败只日志勿邮件。Notification P1忽略INBOX。未来演示数据05§3.2，需读取设计稿精确6商品价格/人名，不改apps。日期2026历史赛事按真实phase，不为展示“报名中”绕过规则，另有未来ONLINE样本。

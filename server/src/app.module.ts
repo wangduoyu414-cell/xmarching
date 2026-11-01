@@ -1,3 +1,5 @@
+import { AdminUsersController, UserStatsController } from './api/admin/users.controller';
+import { AdminUsers } from './domain/auth/admin-users';
 import {
   AdminLocalesController,
   AdminCurrenciesController,
@@ -102,6 +104,8 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminUsersController,
+    UserStatsController,
     AdminLocalesController,
     AdminCurrenciesController,
     AdminCountriesController,
@@ -149,6 +153,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    AdminUsers,
     Dictionaries,
     SettingsManagement,
     ExchangeRates,
