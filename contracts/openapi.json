@@ -7,19 +7,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Health"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/HealthDtoResponse"
                 }
               }
             }
@@ -29,7 +21,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -39,7 +31,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -49,7 +41,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -59,7 +51,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -69,7 +61,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -79,7 +71,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -89,7 +81,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -99,34 +91,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
           },
           "503": {
-            "description": "One or more dependencies unavailable",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Health"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/HealthDtoResponse"
                 }
               }
             }
           }
         },
+        "security": [],
         "tags": [
           "Site"
-        ],
-        "security": []
+        ]
       }
     },
     "/api/v1/site": {
@@ -144,19 +128,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/SiteP0"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/SiteP0DtoResponse"
                 }
               }
             }
@@ -166,7 +142,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -176,7 +152,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -186,7 +162,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -196,7 +172,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -206,7 +182,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -216,7 +192,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -226,7 +202,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -236,7 +212,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -246,16 +222,16 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
           }
         },
+        "security": [],
         "tags": [
           "Site"
-        ],
-        "security": []
+        ]
       }
     },
     "/api/admin/v1/auth/login": {
@@ -277,7 +253,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -295,49 +271,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "admin": {
-                              "$ref": "#/components/schemas/AdminMe"
-                            }
-                          },
-                          "required": [
-                            "admin"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "mfaRequired": {
-                              "type": "boolean",
-                              "enum": [
-                                true
-                              ]
-                            },
-                            "mfaTicket": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "mfaRequired",
-                            "mfaTicket"
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminLoginResultDtoOrMfaRequiredDtoResponse"
                 }
               }
             }
@@ -347,7 +285,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -357,7 +295,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -367,7 +305,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -377,7 +315,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -387,7 +325,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -397,7 +335,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -407,7 +345,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -417,7 +355,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -427,13 +365,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
           }
         },
         "security": [],
+        "summary": "",
         "tags": [
           "Admin authentication"
         ]
@@ -458,7 +397,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -476,27 +415,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "admin": {
-                          "$ref": "#/components/schemas/AdminMe"
-                        }
-                      },
-                      "required": [
-                        "admin"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminLoginResultDtoResponse"
                 }
               }
             }
@@ -506,7 +429,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -516,7 +439,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -526,7 +449,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -536,7 +459,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -546,7 +469,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -556,7 +479,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -566,7 +489,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -576,7 +499,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -586,13 +509,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
           }
         },
         "security": [],
+        "summary": "",
         "tags": [
           "Admin authentication"
         ]
@@ -617,7 +541,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -625,30 +549,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        }
-                      },
-                      "required": [
-                        "ok"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/OkDtoResponse"
                 }
               }
             }
@@ -658,7 +563,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -668,7 +573,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -678,7 +583,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -688,7 +593,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -698,7 +603,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -708,7 +613,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -718,7 +623,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -728,7 +633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -738,7 +643,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -749,6 +654,7 @@
             "xm_admin_rt": []
           }
         ],
+        "summary": "",
         "tags": [
           "Admin authentication"
         ]
@@ -773,7 +679,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -781,14 +687,14 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -798,7 +704,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -808,7 +714,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -818,7 +724,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -828,7 +734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -838,7 +744,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -848,7 +754,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -858,7 +764,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -868,7 +774,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -893,19 +799,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/AdminMe"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminMeDtoResponse"
                 }
               }
             }
@@ -915,7 +813,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -925,7 +823,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -935,7 +833,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -945,7 +843,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -955,7 +853,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -965,7 +863,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -975,7 +873,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -985,7 +883,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -995,7 +893,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1033,7 +931,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -1051,14 +949,14 @@
         },
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1068,7 +966,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1078,7 +976,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1088,7 +986,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1098,7 +996,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1108,7 +1006,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1118,7 +1016,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1128,7 +1026,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1138,7 +1036,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1176,7 +1074,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -1184,31 +1082,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "secret": {
-                          "type": "string"
-                        },
-                        "otpauthUrl": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "secret",
-                        "otpauthUrl"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/TotpSetupDtoResponse"
                 }
               }
             }
@@ -1218,7 +1096,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1228,7 +1106,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1238,7 +1116,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1248,7 +1126,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1258,7 +1136,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1268,7 +1146,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1278,7 +1156,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1288,7 +1166,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1298,7 +1176,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1336,7 +1214,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -1354,14 +1232,14 @@
         },
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1371,7 +1249,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1381,7 +1259,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1391,7 +1269,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1401,7 +1279,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1411,7 +1289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1421,7 +1299,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1431,7 +1309,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1441,7 +1319,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1479,7 +1357,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -1497,14 +1375,14 @@
         },
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1514,7 +1392,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1524,7 +1402,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1534,7 +1412,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1544,7 +1422,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1554,7 +1432,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1564,7 +1442,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1574,7 +1452,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1584,7 +1462,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1676,42 +1554,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/AdminListItem"
-                          }
-                        },
-                        "total": {
-                          "type": "integer"
-                        },
-                        "page": {
-                          "type": "integer"
-                        },
-                        "pageSize": {
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "total",
-                        "page",
-                        "pageSize"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminListItemDtoPageResponse"
                 }
               }
             }
@@ -1721,7 +1568,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1731,7 +1578,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1741,7 +1588,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1751,7 +1598,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1761,7 +1608,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1771,7 +1618,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1781,7 +1628,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1791,7 +1638,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1801,7 +1648,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1837,7 +1684,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -1855,19 +1702,11 @@
         },
         "responses": {
           "201": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/AdminDetail"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminDetailDtoResponse"
                 }
               }
             }
@@ -1877,7 +1716,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1887,7 +1726,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1897,7 +1736,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1907,7 +1746,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1917,7 +1756,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1927,7 +1766,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1937,7 +1776,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1947,7 +1786,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1957,7 +1796,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -1991,19 +1830,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/AdminDetail"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminDetailDtoResponse"
                 }
               }
             }
@@ -2013,7 +1844,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2023,7 +1854,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2033,7 +1864,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2043,7 +1874,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2053,7 +1884,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2063,7 +1894,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2073,7 +1904,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2083,7 +1914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2093,7 +1924,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2137,7 +1968,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -2155,19 +1986,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/AdminDetail"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminDetailDtoResponse"
                 }
               }
             }
@@ -2177,7 +2000,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2187,7 +2010,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2197,7 +2020,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2207,7 +2030,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2217,7 +2040,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2227,7 +2050,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2237,7 +2060,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2247,7 +2070,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2257,7 +2080,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2301,7 +2124,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -2309,14 +2132,14 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2326,7 +2149,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2336,7 +2159,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2346,7 +2169,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2356,7 +2179,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2366,7 +2189,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2376,7 +2199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2386,7 +2209,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2396,7 +2219,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2442,7 +2265,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -2450,19 +2273,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/AdminDetail"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AdminDetailDtoResponse"
                 }
               }
             }
@@ -2472,7 +2287,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2482,7 +2297,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2492,7 +2307,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2502,7 +2317,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2512,7 +2327,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2522,7 +2337,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2532,7 +2347,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2542,7 +2357,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2552,7 +2367,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2598,7 +2413,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -2606,27 +2421,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "temporaryPassword": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "temporaryPassword"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/TemporaryPasswordDtoResponse"
                 }
               }
             }
@@ -2636,7 +2435,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2646,7 +2445,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2656,7 +2455,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2666,7 +2465,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2676,7 +2475,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2686,7 +2485,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2696,7 +2495,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2706,7 +2505,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2716,7 +2515,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2762,7 +2561,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -2770,14 +2569,14 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2787,7 +2586,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2797,7 +2596,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2807,7 +2606,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2817,7 +2616,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2827,7 +2626,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2837,7 +2636,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2847,7 +2646,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2857,7 +2656,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2920,42 +2719,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/Role"
-                          }
-                        },
-                        "total": {
-                          "type": "integer"
-                        },
-                        "page": {
-                          "type": "integer"
-                        },
-                        "pageSize": {
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "total",
-                        "page",
-                        "pageSize"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/RoleDtoPageResponse"
                 }
               }
             }
@@ -2965,7 +2733,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2975,7 +2743,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2985,7 +2753,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -2995,7 +2763,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3005,7 +2773,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3015,7 +2783,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3025,7 +2793,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3035,7 +2803,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3045,7 +2813,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3081,7 +2849,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -3099,19 +2867,11 @@
         },
         "responses": {
           "201": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Role"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/RoleDtoResponse"
                 }
               }
             }
@@ -3121,7 +2881,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3131,7 +2891,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3141,7 +2901,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3151,7 +2911,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3161,7 +2921,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3171,7 +2931,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3181,7 +2941,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3191,7 +2951,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3201,7 +2961,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3235,19 +2995,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Role"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/RoleDtoResponse"
                 }
               }
             }
@@ -3257,7 +3009,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3267,7 +3019,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3277,7 +3029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3287,7 +3039,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3297,7 +3049,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3307,7 +3059,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3317,7 +3069,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3327,7 +3079,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3337,7 +3089,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3381,7 +3133,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -3399,19 +3151,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Role"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/RoleDtoResponse"
                 }
               }
             }
@@ -3421,7 +3165,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3431,7 +3175,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3441,7 +3185,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3451,7 +3195,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3461,7 +3205,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3471,7 +3215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3481,7 +3225,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3491,7 +3235,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3501,7 +3245,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3545,7 +3289,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -3553,14 +3297,14 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3570,7 +3314,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3580,7 +3324,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3590,7 +3334,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3600,7 +3344,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3610,7 +3354,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3620,7 +3364,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3630,7 +3374,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3640,7 +3384,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3751,42 +3495,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/AuditLog"
-                          }
-                        },
-                        "total": {
-                          "type": "integer"
-                        },
-                        "page": {
-                          "type": "integer"
-                        },
-                        "pageSize": {
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "total",
-                        "page",
-                        "pageSize"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/AuditLogDtoPageResponse"
                 }
               }
             }
@@ -3796,7 +3509,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3806,7 +3519,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3816,7 +3529,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3826,7 +3539,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3836,7 +3549,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3846,7 +3559,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3856,7 +3569,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3866,7 +3579,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3876,7 +3589,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3914,7 +3627,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -3922,30 +3635,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        }
-                      },
-                      "required": [
-                        "ok"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/OkDtoResponse"
                 }
               }
             }
@@ -3955,7 +3649,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3965,7 +3659,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3975,7 +3669,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3985,7 +3679,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -3995,7 +3689,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4005,7 +3699,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4015,7 +3709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4025,7 +3719,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4035,19 +3729,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
           }
         },
-        "tags": [
-          "User session foundation"
-        ],
         "security": [
           {
             "xm_rt": []
           }
+        ],
+        "summary": "",
+        "tags": [
+          "User session foundation"
         ]
       }
     },
@@ -4070,7 +3765,7 @@
             "in": "header",
             "name": "Origin",
             "required": false,
-            "description": "Required for cookie authentication (Referer is accepted as fallback). Bearer requests are exempt.",
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
             "schema": {
               "type": "string"
             }
@@ -4078,14 +3773,14 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No content"
           },
           "400": {
             "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4095,7 +3790,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4105,7 +3800,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4115,7 +3810,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4125,7 +3820,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4135,7 +3830,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4145,7 +3840,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4155,7 +3850,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4165,7 +3860,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -4173,21 +3868,13 @@
         },
         "tags": [
           "User session foundation"
-        ],
-        "security": [
-          {
-            "xm_at": []
-          },
-          {
-            "bearer": []
-          }
         ]
       }
     }
   },
   "info": {
     "title": "xmarching backend",
-    "description": "P0 foundation. /site returns the P0 subset.",
+    "description": "xmarching backend API",
     "version": "0.1.0",
     "contact": {}
   },
@@ -4205,11 +3892,6 @@
         "in": "cookie",
         "name": "xm_at"
       },
-      "bearer": {
-        "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "type": "http"
-      },
       "xm_admin_rt": {
         "type": "apiKey",
         "in": "cookie",
@@ -4219,9 +3901,288 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "xm_rt"
+      },
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
       }
     },
     "schemas": {
+      "HealthDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "db": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "redis": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "db",
+          "redis",
+          "search",
+          "storage"
+        ]
+      },
+      "HealthDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HealthDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SiteLocaleDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nativeName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "LTR",
+              "RTL"
+            ]
+          },
+          "defaultCurrency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "nativeName",
+          "englishName",
+          "direction",
+          "defaultCurrency"
+        ]
+      },
+      "SiteCurrencyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "symbol",
+          "name",
+          "exponent"
+        ]
+      },
+      "SiteShopDto": {
+        "type": "object",
+        "properties": {
+          "orderMode": {
+            "type": "string",
+            "enum": [
+              "CONTACT_ONLY",
+              "OFFLINE_CONFIRM",
+              "ONLINE_PAYMENT"
+            ]
+          }
+        },
+        "required": [
+          "orderMode"
+        ]
+      },
+      "SiteP0Dto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "defaultLocale": {
+            "type": "string"
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteLocaleDto"
+            }
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteCurrencyDto"
+            }
+          },
+          "features": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "shop": {
+            "$ref": "#/components/schemas/SiteShopDto"
+          }
+        },
+        "required": [
+          "name",
+          "defaultLocale",
+          "locales",
+          "currencies",
+          "features",
+          "shop"
+        ]
+      },
+      "SiteP0DtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SiteP0Dto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminRoleRefDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "AdminMeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRoleRefDto"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totpEnabled": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "roles",
+          "permissions",
+          "totpEnabled",
+          "mustChangePassword"
+        ]
+      },
+      "AdminLoginResultDto": {
+        "type": "object",
+        "properties": {
+          "admin": {
+            "$ref": "#/components/schemas/AdminMeDto"
+          }
+        },
+        "required": [
+          "admin"
+        ]
+      },
+      "MfaRequiredDto": {
+        "type": "object",
+        "properties": {
+          "mfaRequired": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "mfaTicket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mfaRequired",
+          "mfaTicket"
+        ]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -4241,6 +4202,24 @@
           "captchaTicket"
         ]
       },
+      "AdminLoginResultDtoOrMfaRequiredDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminLoginResultDto"
+              },
+              {
+                "$ref": "#/components/schemas/MfaRequiredDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "MfaDto": {
         "type": "object",
         "properties": {
@@ -4254,6 +4233,68 @@
         "required": [
           "mfaTicket",
           "code"
+        ]
+      },
+      "AdminLoginResultDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLoginResultDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OkDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "OkDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminMeDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminMeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PasswordDto": {
@@ -4271,6 +4312,37 @@
           "newPassword"
         ]
       },
+      "TotpSetupDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "otpauthUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUrl"
+        ]
+      },
+      "TotpSetupDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TotpSetupDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CodeDto": {
         "type": "object",
         "properties": {
@@ -4282,9 +4354,248 @@
           "code"
         ]
       },
+      "AdminListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ]
+          },
+          "totpEnabled": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "failedLoginCount": {
+            "type": "integer"
+          },
+          "lockedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastLoginIp": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "email",
+          "phone",
+          "status",
+          "totpEnabled",
+          "mustChangePassword",
+          "failedLoginCount",
+          "lockedUntil",
+          "lastLoginAt",
+          "lastLoginIp",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "Object": {
         "type": "object",
         "properties": {}
+      },
+      "AdminListItemDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminListItemDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "AdminListItemDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminListItemDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminRoleDetailRefDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "id"
+        ]
+      },
+      "AdminDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ]
+          },
+          "totpEnabled": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "failedLoginCount": {
+            "type": "integer"
+          },
+          "lockedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastLoginIp": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRoleDetailRefDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "email",
+          "phone",
+          "status",
+          "totpEnabled",
+          "mustChangePassword",
+          "failedLoginCount",
+          "lockedUntil",
+          "lastLoginAt",
+          "lastLoginIp",
+          "createdAt",
+          "updatedAt",
+          "roles"
+        ]
+      },
+      "AdminDetailDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminDetailDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "AdminCreateDto": {
         "type": "object",
@@ -4345,179 +4656,34 @@
           }
         }
       },
-      "RoleCreateDto": {
+      "TemporaryPasswordDto": {
         "type": "object",
         "properties": {
-          "code": {
+          "temporaryPassword": {
             "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
         "required": [
-          "code",
-          "name",
-          "permissions"
+          "temporaryPassword"
         ]
       },
-      "RoleUpdateDto": {
+      "TemporaryPasswordDtoResponse": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "ErrorResponse": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": [
-                  "VALIDATION_FAILED",
-                  "CAPTCHA_REQUIRED",
-                  "CAPTCHA_FAILED",
-                  "VERIFY_CODE_INVALID",
-                  "FILE_TYPE_NOT_ALLOWED",
-                  "FILE_TOO_LARGE",
-                  "LOCALE_NOT_SUPPORTED",
-                  "CURRENCY_NOT_SUPPORTED",
-                  "UNAUTHENTICATED",
-                  "LOGIN_FAILED",
-                  "FORBIDDEN",
-                  "ACCOUNT_DISABLED",
-                  "ACCOUNT_DELETION_PENDING",
-                  "CONSENT_REQUIRED",
-                  "FEATURE_DISABLED",
-                  "NOT_FOUND",
-                  "PHONE_TAKEN",
-                  "EMAIL_TAKEN",
-                  "SLUG_TAKEN",
-                  "ALREADY_REGISTERED",
-                  "ALREADY_VOTED",
-                  "MEMBERSHIP_EXISTS",
-                  "ID_NUMBER_IN_USE",
-                  "VERSION_CONFLICT",
-                  "PRICE_CHANGED",
-                  "IDEMPOTENCY_CONFLICT",
-                  "IDEMPOTENCY_IN_PROGRESS",
-                  "CONSENT_OUTDATED",
-                  "MINOR_CONSENT_REQUIRED",
-                  "MINOR_NOT_ALLOWED",
-                  "CONTACT_NOT_VERIFIED",
-                  "REGISTRATION_CLOSED",
-                  "REGISTRATION_FULL",
-                  "MEMBER_NO_INVALID",
-                  "OUT_OF_STOCK",
-                  "PRODUCT_UNAVAILABLE",
-                  "INVALID_STATE_TRANSITION",
-                  "VOTE_NOT_ACTIVE",
-                  "VOTE_LIMIT_REACHED",
-                  "FILE_NOT_READY",
-                  "ACCOUNT_DELETION_BLOCKED",
-                  "EXPORT_TOO_LARGE",
-                  "CODE_SEND_TOO_FREQUENT",
-                  "TOO_MANY_LOGIN_ATTEMPTS",
-                  "RATE_LIMITED",
-                  "INTERNAL_ERROR",
-                  "UPSTREAM_UNAVAILABLE"
-                ]
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {}
-            },
-            "required": [
-              "code",
-              "message"
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemporaryPasswordDto"
+              }
             ]
-          },
-          "requestId": {
-            "type": "string"
           }
         },
         "required": [
-          "error",
-          "requestId"
+          "data"
         ]
       },
-      "AdminMe": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "code",
-                "name"
-              ]
-            }
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "totpEnabled": {
-            "type": "boolean"
-          },
-          "mustChangePassword": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "username",
-          "displayName",
-          "roles",
-          "permissions",
-          "totpEnabled",
-          "mustChangePassword"
-        ]
-      },
-      "Role": {
+      "RoleDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -4562,330 +4728,110 @@
           "updatedAt"
         ]
       },
-      "AdminListItem": {
+      "RoleDtoPageDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
+          "total": {
+            "type": "integer",
+            "minimum": 0
           },
-          "username": {
-            "type": "string"
+          "page": {
+            "type": "integer",
+            "minimum": 1
           },
-          "displayName": {
-            "type": "string"
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
           },
-          "email": {
-            "type": "string",
-            "nullable": true
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "DISABLED"
-            ]
-          },
-          "totpEnabled": {
-            "type": "boolean"
-          },
-          "mustChangePassword": {
-            "type": "boolean"
-          },
-          "failedLoginCount": {
-            "type": "integer"
-          },
-          "lockedUntil": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lastLoginAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lastLoginIp": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "username",
-          "displayName",
-          "email",
-          "phone",
-          "status",
-          "totpEnabled",
-          "mustChangePassword",
-          "failedLoginCount",
-          "lockedUntil",
-          "lastLoginAt",
-          "lastLoginIp",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "AdminDetail": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string",
-            "nullable": true
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "DISABLED"
-            ]
-          },
-          "totpEnabled": {
-            "type": "boolean"
-          },
-          "mustChangePassword": {
-            "type": "boolean"
-          },
-          "failedLoginCount": {
-            "type": "integer"
-          },
-          "lockedUntil": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lastLoginAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lastLoginIp": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "roles": {
+          "items": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "code": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "code",
-                "name"
-              ]
+              "$ref": "#/components/schemas/RoleDto"
             }
           }
         },
         "required": [
-          "id",
-          "username",
-          "displayName",
-          "email",
-          "phone",
-          "status",
-          "totpEnabled",
-          "mustChangePassword",
-          "failedLoginCount",
-          "lockedUntil",
-          "lastLoginAt",
-          "lastLoginIp",
-          "createdAt",
-          "updatedAt",
-          "roles"
+          "total",
+          "page",
+          "pageSize",
+          "items"
         ]
       },
-      "Health": {
+      "RoleDtoPageResponse": {
         "type": "object",
         "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "error"
-            ]
-          },
-          "db": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "error"
-            ]
-          },
-          "redis": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "error"
-            ]
-          },
-          "search": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "error"
-            ]
-          },
-          "storage": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "error"
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoleDtoPageDto"
+              }
             ]
           }
         },
         "required": [
-          "status",
-          "db",
-          "redis",
-          "search",
-          "storage"
+          "data"
         ]
       },
-      "SiteP0": {
+      "RoleDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RoleCreateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "permissions"
+        ]
+      },
+      "RoleUpdateDto": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string"
           },
-          "defaultLocale": {
+          "description": {
             "type": "string"
           },
-          "locales": {
+          "permissions": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "nativeName": {
-                  "type": "string"
-                },
-                "englishName": {
-                  "type": "string"
-                },
-                "direction": {
-                  "type": "string",
-                  "enum": [
-                    "LTR",
-                    "RTL"
-                  ]
-                },
-                "defaultCurrency": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "code",
-                "nativeName",
-                "englishName",
-                "direction",
-                "defaultCurrency"
-              ]
+              "type": "string"
             }
-          },
-          "currencies": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "symbol": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "exponent": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "code",
-                "symbol",
-                "name",
-                "exponent"
-              ]
-            }
-          },
-          "features": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "boolean"
-            }
-          },
-          "shop": {
-            "type": "object",
-            "properties": {
-              "orderMode": {
-                "type": "string",
-                "enum": [
-                  "CONTACT_ONLY",
-                  "OFFLINE_CONFIRM",
-                  "ONLINE_PAYMENT"
-                ]
-              }
-            },
-            "required": [
-              "orderMode"
-            ]
           }
-        },
-        "required": [
-          "name",
-          "defaultLocale",
-          "locales",
-          "currencies",
-          "features",
-          "shop"
-        ]
+        }
       },
-      "AuditLog": {
+      "AuditLogDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -4906,10 +4852,14 @@
             "nullable": true
           },
           "before": {
-            "nullable": true
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
           },
           "after": {
-            "nullable": true
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
           },
           "reason": {
             "type": "string",
@@ -4944,7 +4894,155 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "AuditLogDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "AuditLogDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditLogDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_FAILED",
+              "CAPTCHA_REQUIRED",
+              "CAPTCHA_FAILED",
+              "VERIFY_CODE_INVALID",
+              "FILE_TYPE_NOT_ALLOWED",
+              "FILE_TOO_LARGE",
+              "LOCALE_NOT_SUPPORTED",
+              "CURRENCY_NOT_SUPPORTED",
+              "UNAUTHENTICATED",
+              "LOGIN_FAILED",
+              "FORBIDDEN",
+              "ACCOUNT_DISABLED",
+              "ACCOUNT_DELETION_PENDING",
+              "CONSENT_REQUIRED",
+              "FEATURE_DISABLED",
+              "NOT_FOUND",
+              "PHONE_TAKEN",
+              "EMAIL_TAKEN",
+              "SLUG_TAKEN",
+              "ALREADY_REGISTERED",
+              "ALREADY_VOTED",
+              "MEMBERSHIP_EXISTS",
+              "ID_NUMBER_IN_USE",
+              "VERSION_CONFLICT",
+              "PRICE_CHANGED",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_IN_PROGRESS",
+              "CONSENT_OUTDATED",
+              "MINOR_CONSENT_REQUIRED",
+              "MINOR_NOT_ALLOWED",
+              "CONTACT_NOT_VERIFIED",
+              "REGISTRATION_CLOSED",
+              "REGISTRATION_FULL",
+              "MEMBER_NO_INVALID",
+              "OUT_OF_STOCK",
+              "PRODUCT_UNAVAILABLE",
+              "INVALID_STATE_TRANSITION",
+              "VOTE_NOT_ACTIVE",
+              "VOTE_LIMIT_REACHED",
+              "FILE_NOT_READY",
+              "ACCOUNT_DELETION_BLOCKED",
+              "EXPORT_TOO_LARGE",
+              "CODE_SEND_TOO_FREQUENT",
+              "TOO_MANY_LOGIN_ATTEMPTS",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            ],
+            "description": "Error-specific object or validation field list"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetailDto"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "requestId"
+        ]
       }
     }
-  }
+  },
+  "security": [
+    {
+      "xm_at": []
+    },
+    {
+      "bearer": []
+    }
+  ]
 }

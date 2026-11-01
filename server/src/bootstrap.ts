@@ -1,4 +1,5 @@
-import { describeP0 } from './common/openapi';
+import { documentTransport } from './common/openapi';
+import { ErrorResponseDto } from './common/response.dto';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -13,17 +14,20 @@ import { ErrorsFilter, HttpRequest, ResponseInterceptor, validationPipe } from '
 import { Response, NextFunction } from 'express';
 import { logger } from './common/logging';
 export function document(app: INestApplication) {
-  return describeP0(
+  return documentTransport(
     SwaggerModule.createDocument(
       app,
       new DocumentBuilder()
         .setTitle('xmarching backend')
         .setVersion('0.1.0')
-        .setDescription('P0 foundation. /site returns the P0 subset.')
+        .setDescription('xmarching backend API')
         .addCookieAuth('xm_admin_at', { type: 'apiKey', in: 'cookie' }, 'xm_admin_at')
         .addCookieAuth('xm_at', { type: 'apiKey', in: 'cookie' }, 'xm_at')
+        .addCookieAuth('xm_admin_rt', { type: 'apiKey', in: 'cookie' }, 'xm_admin_rt')
+        .addCookieAuth('xm_rt', { type: 'apiKey', in: 'cookie' }, 'xm_rt')
         .addBearerAuth()
         .build(),
+      { extraModels: [ErrorResponseDto] },
     ),
   );
 }

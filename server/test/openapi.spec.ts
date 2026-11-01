@@ -1,3 +1,4 @@
+import { ResponseContract } from './support/openapi-contract';
 import 'reflect-metadata';
 import request from 'supertest';
 import { INestApplication } from '@nestjs/common';
@@ -16,6 +17,22 @@ describe('A0-10 Swagger and generated contract without dependency connections', 
   });
   test('Swagger UI can be served', async () => {
     await request(app.getHttpServer()).get('/api/docs/').expect(200);
+  });
+  test('contract rejects missing, mistyped and unexpected response fields', () => {
+    const contract = new ResponseContract(document(app));
+    const data = { status: 'ok', db: 'ok', redis: 'ok', search: 'ok', storage: 'ok' };
+    expect(() =>
+      contract.assert('get', '/api/v1/health', { status: 200, body: { data }, text: '' }),
+    ).not.toThrow();
+    for (const wrong of [
+      { ...data, db: 1 },
+      { ...data, storage: undefined },
+      { ...data, extra: 'leak' },
+    ]) {
+      expect(() =>
+        contract.assert('get', '/api/v1/health', { status: 200, body: { data: wrong }, text: '' }),
+      ).toThrow('violates OpenAPI');
+    }
   });
   test('response and authentication schemas have valid references', () => {
     const doc = document(app);
@@ -36,6 +53,6 @@ describe('A0-10 Swagger and generated contract without dependency connections', 
       for (const child of Object.values(value)) walk(child);
     };
     walk(doc);
-    expect(doc.components?.schemas?.SiteP0).toBeDefined();
+    expect(doc.components?.schemas?.SiteP0Dto).toBeDefined();
   });
 });

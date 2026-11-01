@@ -1,6 +1,7 @@
 import 'reflect-metadata';
-import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { INestApplication } from '@nestjs/common';
+import { contractRequest } from './support/openapi-contract';
 import { randomUUID } from 'node:crypto';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
@@ -19,6 +20,7 @@ import { Jobs } from '../src/jobs/jobs';
 
 describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
   let app: INestApplication;
+  let api: ReturnType<typeof contractRequest>;
   let db: Db;
   let redis: RedisStore;
   let cookies: string[];
@@ -38,7 +40,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
   const changed = 'P0changedPassword456';
   const headers = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
   const login = (password: string) =>
-    request(app.getHttpServer())
+    api
       .post('/api/admin/v1/auth/login')
       .set(headers)
       .send({ username, password, captchaTicket: 'dev-pass' });
@@ -55,6 +57,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     process.env.ADMIN_BOOTSTRAP_PASSWORD = original;
     app = await createApp();
     await app.init();
+    api = contractRequest(app);
     db = app.get(Db);
     redis = app.get(RedisStore);
     await redis.client.flushdb();
@@ -65,7 +68,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     if (callback) await new Promise<void>((resolve) => callback.close(() => resolve()));
   });
   test('A0-1 health probes real dependencies', async () => {
-    const r = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    const r = await api.get('/api/v1/health').expect(200);
     expect(r.body.data).toEqual({
       status: 'ok',
       db: 'ok',
@@ -105,20 +108,14 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     const r = await login(original).expect(200);
     expect(r.body.data.admin.mustChangePassword).toBe(true);
     cookies = r.headers['set-cookie'] as unknown as string[];
-    await request(app.getHttpServer())
-      .get('/api/admin/v1/roles')
-      .set('Cookie', cookies)
-      .expect(403);
-    await request(app.getHttpServer())
+    await api.get('/api/admin/v1/roles').set('Cookie', cookies).expect(403);
+    await api
       .put('/api/admin/v1/auth/password')
       .set(headers)
       .set('Cookie', cookies)
       .send({ oldPassword: original, newPassword: changed })
       .expect(204);
-    const me = await request(app.getHttpServer())
-      .get('/api/admin/v1/auth/me')
-      .set('Cookie', cookies)
-      .expect(200);
+    const me = await api.get('/api/admin/v1/auth/me').set('Cookie', cookies).expect(200);
     expect(me.body.data.permissions).toEqual([...PERMISSIONS]);
     expect(me.body.data.mustChangePassword).toBe(false);
   });
@@ -134,13 +131,13 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     if (keys.length) await redis.client.del(keys);
   });
   test('role changes take effect on existing sessions and audit masks credentials', async () => {
-    const role = await request(app.getHttpServer())
+    const role = await api
       .post('/api/admin/v1/roles')
       .set(headers)
       .set('Cookie', cookies)
       .send({ code: `P0_${runId.toUpperCase()}`, name: 'P0 test', permissions: ['audit:read'] })
       .expect(201);
-    const member = await request(app.getHttpServer())
+    const member = await api
       .post('/api/admin/v1/admins')
       .set(headers)
       .set('Cookie', cookies)
@@ -151,52 +148,43 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
         roleIds: [role.body.data.id],
       })
       .expect(201);
-    const auth = await request(app.getHttpServer())
+    const auth = await api
       .post('/api/admin/v1/auth/login')
       .set(headers)
       .send({ username: memberUsername, password: original, captchaTicket: 'dev-pass' })
       .expect(200);
     const memberCookies = auth.headers['set-cookie'] as unknown as string[];
-    await request(app.getHttpServer())
+    await api
       .put('/api/admin/v1/auth/password')
       .set(headers)
       .set('Cookie', memberCookies)
       .send({ oldPassword: original, newPassword: changed })
       .expect(204);
-    await request(app.getHttpServer())
-      .get('/api/admin/v1/audit-logs')
-      .set('Cookie', memberCookies)
-      .expect(200);
-    await request(app.getHttpServer())
+    await api.get('/api/admin/v1/audit-logs').set('Cookie', memberCookies).expect(200);
+    await api
       .patch(`/api/admin/v1/roles/${role.body.data.id}`)
       .set(headers)
       .set('Cookie', cookies)
       .send({ permissions: [] })
       .expect(200);
-    await request(app.getHttpServer())
-      .get('/api/admin/v1/audit-logs')
-      .set('Cookie', memberCookies)
-      .expect(403);
+    await api.get('/api/admin/v1/audit-logs').set('Cookie', memberCookies).expect(403);
     const audit = await db.client.auditLog.findFirstOrThrow({
       where: { action: 'admin.create', resourceId: member.body.data.id },
     });
     expect(JSON.stringify(audit.after)).not.toContain(original);
     expect(audit.after).toMatchObject({ password: '***' });
-    await request(app.getHttpServer())
+    await api
       .delete(`/api/admin/v1/admins/${member.body.data.id}`)
       .set(headers)
       .set('Cookie', cookies)
       .expect(204);
-    await request(app.getHttpServer())
-      .get('/api/admin/v1/auth/me')
-      .set('Cookie', memberCookies)
-      .expect(401);
-    const trash = await request(app.getHttpServer())
+    await api.get('/api/admin/v1/auth/me').set('Cookie', memberCookies).expect(401);
+    const trash = await api
       .get('/api/admin/v1/admins?deleted=true')
       .set('Cookie', cookies)
       .expect(200);
     expect(trash.body.data.items.map((a: { id: string }) => a.id)).toContain(member.body.data.id);
-    const restored = await request(app.getHttpServer())
+    const restored = await api
       .post(`/api/admin/v1/admins/${member.body.data.id}/restore`)
       .set(headers)
       .set('Cookie', cookies)
@@ -204,13 +192,13 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     expect(restored.body.data.status).toBe('DISABLED');
   });
   test('A0-6 TOTP setup, invalid code format and one-use login ticket', async () => {
-    const setup = await request(app.getHttpServer())
+    const setup = await api
       .post('/api/admin/v1/auth/2fa/setup')
       .set(headers)
       .set('Cookie', cookies)
       .expect(200);
     const code = await generate({ secret: setup.body.data.secret });
-    await request(app.getHttpServer())
+    await api
       .post('/api/admin/v1/auth/2fa/enable')
       .set(headers)
       .set('Cookie', cookies)
@@ -219,18 +207,18 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     const mfa = await login(changed).expect(200);
     expect(mfa.body.data.mfaRequired).toBe(true);
     expect(mfa.headers['set-cookie']).toBeUndefined();
-    await request(app.getHttpServer())
+    await api
       .post('/api/admin/v1/auth/login/mfa')
       .set(headers)
       .send({ mfaTicket: mfa.body.data.mfaTicket, code: 'invalid' })
       .expect(400);
-    const completed = await request(app.getHttpServer())
+    const completed = await api
       .post('/api/admin/v1/auth/login/mfa')
       .set(headers)
       .send({ mfaTicket: mfa.body.data.mfaTicket, code })
       .expect(200);
     cookies = completed.headers['set-cookie'] as unknown as string[];
-    await request(app.getHttpServer())
+    await api
       .post('/api/admin/v1/auth/login/mfa')
       .set(headers)
       .send({ mfaTicket: mfa.body.data.mfaTicket, code })
@@ -238,21 +226,14 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
   });
   test('refresh replay invalidates the whole family', async () => {
     const old = cookies;
-    const rotated = await request(app.getHttpServer())
+    const rotated = await api
       .post('/api/admin/v1/auth/refresh')
       .set(headers)
       .set('Cookie', old)
       .expect(200);
     const fresh = rotated.headers['set-cookie'] as unknown as string[];
-    await request(app.getHttpServer())
-      .post('/api/admin/v1/auth/refresh')
-      .set(headers)
-      .set('Cookie', old)
-      .expect(401);
-    await request(app.getHttpServer())
-      .get('/api/admin/v1/auth/me')
-      .set('Cookie', fresh)
-      .expect(401);
+    await api.post('/api/admin/v1/auth/refresh').set(headers).set('Cookie', old).expect(401);
+    await api.get('/api/admin/v1/auth/me').set('Cookie', fresh).expect(401);
   });
   test('A0-9 idempotency, conflict and concurrent processing', async () => {
     const service = app.get(Idempotency);
@@ -315,6 +296,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
   });
   test('A0-10 Swagger is accessible', async () => {
     await request(app.getHttpServer()).get('/api/docs/').expect(200);
+    await api.get('/api/v1/site').expect(200);
   });
   test('MinIO signed upload, public/private access, range and deletion', async () => {
     const storage = app.get(Providers).storage;

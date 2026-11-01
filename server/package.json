@@ -59,6 +59,8 @@
     "@types/node": "26.6.6",
     "@types/nodemailer": "8.0.2",
     "@types/supertest": "7.2.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "eslint": "10.13.0",
     "jest": "30.5.2",
     "node": "24.22.1",

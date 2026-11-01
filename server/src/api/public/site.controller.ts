@@ -1,3 +1,5 @@
+import { ApiDataResponse } from '../../common/openapi';
+import { HealthDto, SiteP0Dto } from '../../domain/site/response.dto';
 import { Controller, Get, Injectable, Query, Req, Res } from '@nestjs/common';
 import { ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
@@ -93,13 +95,18 @@ export class SiteService {
 @Controller('api/v1')
 export class SiteController {
   constructor(private readonly service: SiteService) {}
-  @Get('health') async health(@Res({ passthrough: true }) res: Response) {
+  @ApiDataResponse(HealthDto)
+  @ApiDataResponse(HealthDto, { status: 503 })
+  @Get('health')
+  async health(@Res({ passthrough: true }) res: Response) {
     const value = await this.service.health();
     res.setHeader('Cache-Control', 'no-store');
     if (value.status !== 'ok') res.status(503);
     return value;
   }
-  @Get('site') site(@Query() query: SiteQuery, @Req() req: HttpRequest) {
+  @ApiDataResponse(SiteP0Dto)
+  @Get('site')
+  site(@Query() query: SiteQuery, @Req() req: HttpRequest) {
     return this.service.site(query, req.get('accept-language'), Boolean(req.principal));
   }
 }

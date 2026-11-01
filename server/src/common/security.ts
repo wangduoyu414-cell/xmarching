@@ -1,4 +1,12 @@
-import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiSecurity } from '@nestjs/swagger';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  SetMetadata,
+  Type,
+  applyDecorators,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Response } from 'express';
 import { Env } from '../config/env';
@@ -8,8 +16,19 @@ import { Db } from '../infra/prisma';
 import { BizException } from './errors/biz.exception';
 import { HttpRequest } from './http';
 import { RateLimit } from './redis-tools';
-export const AdminAudience = () => SetMetadata('audience', 'admin');
-export const Public = () => SetMetadata('public', true);
+export const AdminAudience = () =>
+  applyDecorators(SetMetadata('audience', 'admin'), ApiCookieAuth('xm_admin_at'), ApiBearerAuth());
+export function Public(): ClassDecorator & MethodDecorator {
+  return ((target: object, key?: string | symbol, descriptor?: PropertyDescriptor) => {
+    if (descriptor) {
+      SetMetadata('public', true)(target, key!, descriptor);
+      ApiOperation({ security: [] })(target, key!, descriptor);
+    } else {
+      SetMetadata('public', true)(target as Type<unknown>);
+      ApiSecurity({})(target as Type<unknown>);
+    }
+  }) as ClassDecorator & MethodDecorator;
+}
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata('permissions', permissions);
 @Injectable()
