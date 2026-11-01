@@ -105,60 +105,78 @@ export class Sessions {
   async rotate(typ: Audience, refresh: string | undefined, res: Response, ip: string, ua: string) {
     if (!refresh) throw new BizException('UNAUTHENTICATED');
     const hash = sha256(refresh);
-    const result = await this.db.client.$transaction(async (tx) => {
-      const table = typ === 'admin' ? Prisma.sql`admin_sessions` : Prisma.sql`user_sessions`;
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM ${table} WHERE refresh_token_hash=${hash} FOR UPDATE`,
-      );
-      const old =
-        typ === 'admin'
-          ? await tx.adminSession.findUnique({ where: { refreshTokenHash: hash } })
-          : await tx.userSession.findUnique({ where: { refreshTokenHash: hash } });
-      if (!old) return null;
-      if (old.revokedAt) {
+    const initial =
+      typ === 'admin'
+        ? await this.db.client.adminSession.findUnique({ where: { refreshTokenHash: hash } })
+        : await this.db.client.userSession.findUnique({ where: { refreshTokenHash: hash } });
+    if (!initial) {
+      this.clear(typ, res);
+      throw new BizException('UNAUTHENTICATED');
+    }
+    const ownerId = 'adminId' in initial ? initial.adminId : initial.userId;
+    const result = await this.db.client.$transaction(
+      async (tx) => {
+        // Account-before-session lock order matches credential changes and account deletion.
         if (typ === 'admin')
-          await tx.adminSession.updateMany({
-            where: { familyId: old.familyId },
-            data: { revokedAt: new Date() },
+          await tx.$queryRaw`SELECT id FROM admins WHERE id=${ownerId} FOR UPDATE`;
+        else await tx.$queryRaw`SELECT id FROM users WHERE id=${ownerId} FOR UPDATE`;
+        const table = typ === 'admin' ? Prisma.sql`admin_sessions` : Prisma.sql`user_sessions`;
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM ${table} WHERE refresh_token_hash=${hash} FOR UPDATE`,
+        );
+        const old =
+          typ === 'admin'
+            ? await tx.adminSession.findUnique({ where: { refreshTokenHash: hash } })
+            : await tx.userSession.findUnique({ where: { refreshTokenHash: hash } });
+        if (!old) return null;
+        if (old.revokedAt) {
+          if (typ === 'admin')
+            await tx.adminSession.updateMany({
+              where: { familyId: old.familyId },
+              data: { revokedAt: new Date() },
+            });
+          else
+            await tx.userSession.updateMany({
+              where: { familyId: old.familyId },
+              data: { revokedAt: new Date(), revokeReason: 'REUSE_DETECTED' },
+            });
+          return null;
+        }
+        if (old.expiresAt <= new Date()) return null;
+        const owner = 'adminId' in old ? old.adminId : old.userId;
+        const account =
+          typ === 'admin'
+            ? await tx.admin.findUnique({ where: { id: owner } })
+            : await tx.user.findUnique({ where: { id: owner } });
+        if (
+          !account ||
+          account.status === 'DISABLED' ||
+          account.status === 'DELETED' ||
+          ('deletedAt' in account && account.deletedAt)
+        )
+          return null;
+        if (account.status === 'DELETION_PENDING')
+          throw new BizException('ACCOUNT_DELETION_PENDING');
+        if ('mustChangePassword' in account && account.mustChangePassword)
+          throw new BizException('FORBIDDEN', 403, { reason: 'MUST_CHANGE_PASSWORD' });
+        const v = this.values(typ, owner, ip, ua, old.familyId);
+        if (typ === 'admin') {
+          await tx.adminSession.create({ data: { ...v.row, adminId: owner } });
+          await tx.adminSession.update({
+            where: { id: old.id },
+            data: { revokedAt: new Date(), replacedById: v.row.id },
           });
-        else
-          await tx.userSession.updateMany({
-            where: { familyId: old.familyId },
-            data: { revokedAt: new Date(), revokeReason: 'REUSE_DETECTED' },
+        } else {
+          await tx.userSession.create({ data: { ...v.row, userId: owner } });
+          await tx.userSession.update({
+            where: { id: old.id },
+            data: { revokedAt: new Date(), replacedById: v.row.id, revokeReason: 'ROTATED' },
           });
-        return null;
-      }
-      if (old.expiresAt <= new Date()) return null;
-      const owner = 'adminId' in old ? old.adminId : old.userId;
-      const account =
-        typ === 'admin'
-          ? await tx.admin.findUnique({ where: { id: owner } })
-          : await tx.user.findUnique({ where: { id: owner } });
-      if (
-        !account ||
-        account.status === 'DISABLED' ||
-        account.status === 'DELETED' ||
-        ('deletedAt' in account && account.deletedAt)
-      )
-        return null;
-      if ('mustChangePassword' in account && account.mustChangePassword)
-        throw new BizException('FORBIDDEN', 403, { reason: 'MUST_CHANGE_PASSWORD' });
-      const v = this.values(typ, owner, ip, ua, old.familyId);
-      if (typ === 'admin') {
-        await tx.adminSession.create({ data: { ...v.row, adminId: owner } });
-        await tx.adminSession.update({
-          where: { id: old.id },
-          data: { revokedAt: new Date(), replacedById: v.row.id },
-        });
-      } else {
-        await tx.userSession.create({ data: { ...v.row, userId: owner } });
-        await tx.userSession.update({
-          where: { id: old.id },
-          data: { revokedAt: new Date(), replacedById: v.row.id, revokeReason: 'ROTATED' },
-        });
-      }
-      return v;
-    });
+        }
+        return v;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
     if (!result) {
       this.clear(typ, res);
       throw new BizException('UNAUTHENTICATED');

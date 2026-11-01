@@ -8,6 +8,7 @@ import { countries } from 'countries-list';
 import { createPrisma } from '../../src/infra/prisma';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { DEFAULT_SETTINGS, LOCALES } from './defaults';
+import { seedAccountFoundation } from './account-foundation';
 import { ROLES } from './roles';
 
 export async function seed(db: PrismaClient) {
@@ -155,13 +156,15 @@ export async function seed(db: PrismaClient) {
     });
     await tx.adminRole.create({ data: { adminId: id, roleId: role.id } });
   });
+  const admin = await db.admin.findUniqueOrThrow({ where: { username } });
+  await seedAccountFoundation(db, admin.id);
 }
 if (require.main === module) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL required');
   const db = createPrisma(url);
   seed(db)
-    .then(() => process.stdout.write('P0 seed completed\n'))
+    .then(() => process.stdout.write('Foundation seed completed\n'))
     .catch((e) => {
       process.stderr.write(String(e) + '\n');
       process.exitCode = 1;

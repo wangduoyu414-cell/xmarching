@@ -1,0 +1,237 @@
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { Db } from '../../infra/prisma';
+import { Prisma } from '../../generated/prisma/client';
+import { BizException } from '../../common/errors/biz.exception';
+import { Jobs } from '../../jobs/jobs';
+import { Providers } from '../../infra/providers';
+import { Settings, AuthPolicy } from '../site/settings';
+import { Notifications } from '../notifications/notifications';
+import { UserAuth } from './user-auth';
+import { Verification } from './verification';
+import { DeleteAccountDto } from './user.dto';
+@Injectable()
+export class AccountDeletion implements OnApplicationBootstrap {
+  constructor(
+    private readonly db: Db,
+    private readonly users: UserAuth,
+    private readonly codes: Verification,
+    private readonly settings: Settings,
+    private readonly notifications: Notifications,
+    private readonly providers: Providers,
+    private readonly jobs: Jobs,
+  ) {
+    this.jobs.register('auth.completeDeletion', () => this.completeDue());
+  }
+  async onApplicationBootstrap() {
+    if (process.env.OPENAPI_EXPORT !== 'true')
+      await this.jobs.schedule('auth.completeDeletion', 3600000);
+  }
+  async blockers(id: string, tx: Prisma.TransactionClient = this.db.client) {
+    const [orders, registrations] = await Promise.all([
+      tx.order.findMany({
+        where: {
+          userId: id,
+          status: { in: ['PENDING_CONFIRM', 'AWAITING_PAYMENT', 'PAID', 'SHIPPED'] },
+        },
+        select: { orderNo: true, status: true },
+      }),
+      tx.registration.findMany({
+        where: { userId: id, status: { in: ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] } },
+        select: { no: true, status: true, targetId: true, targetType: true },
+      }),
+    ]);
+    const result = orders.map((o) => ({
+      type: 'ORDER',
+      refNo: o.orderNo,
+      status: String(o.status),
+    }));
+    for (const r of registrations) {
+      const end =
+        r.status === 'CONFIRMED'
+          ? r.targetType === 'EVENT'
+            ? await tx.event.findUnique({ where: { id: r.targetId }, select: { endAt: true } })
+            : null
+          : null;
+      if (r.status !== 'CONFIRMED' || !end || end.endAt > new Date())
+        result.push({ type: 'REGISTRATION', refNo: r.no, status: r.status });
+    }
+    return result;
+  }
+  async state(id: string) {
+    const pending = await this.db.client.accountDeletion.findFirst({
+      where: { userId: id, status: 'PENDING' },
+      orderBy: { requestedAt: 'desc' },
+    });
+    return {
+      status: pending ? 'PENDING' : 'NONE',
+      scheduledAt: pending?.scheduledAt ?? null,
+      blockers: await this.blockers(id),
+    };
+  }
+  async request(id: string, input: DeleteAccountDto, sessionId: string) {
+    const user = await this.users.user(id),
+      t = this.codes.own(user, input.channel);
+    await this.codes.consume(t, 'DELETE_ACCOUNT', input.code);
+    const policy = await this.settings.get<AuthPolicy>('auth.policy');
+    const scheduledAt = new Date(Date.now() + policy.deletionCoolingOffDays * 86400000);
+    await this.db.client.$transaction(
+      async (tx) => {
+        const current = await this.users.lockUser(tx, id, true, sessionId);
+        if (current.status !== 'ACTIVE') throw new BizException('ACCOUNT_DELETION_PENDING');
+        if (this.codes.own(current, input.channel).value !== t.value)
+          throw new BizException('VERIFY_CODE_INVALID');
+        const blockers = await this.blockers(id, tx);
+        if (blockers.length) throw new BizException('ACCOUNT_DELETION_BLOCKED', 422, blockers);
+        await tx.accountDeletion.create({
+          data: {
+            id: ulid(),
+            userId: id,
+            status: 'PENDING',
+            reason: input.reason,
+            requestedAt: new Date(),
+            scheduledAt,
+          },
+        });
+        await tx.user.update({ where: { id }, data: { status: 'DELETION_PENDING' } });
+        await this.users.revoke(tx, id, 'DELETION_PENDING');
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    await this.notifications.user('ACCOUNT_DELETION_SCHEDULED', user, {
+      scheduledAt: scheduledAt.toISOString(),
+    });
+    return { scheduledAt };
+  }
+  async cancel(id: string, sessionId: string) {
+    const user = await this.db.client.$transaction(
+      async (tx) => {
+        const user = await this.users.lockUser(tx, id, false, sessionId),
+          pending = await tx.accountDeletion.findFirst({
+            where: { userId: id, status: 'PENDING' },
+          });
+        if (!pending || pending.scheduledAt <= new Date())
+          throw new BizException('INVALID_STATE_TRANSITION');
+        await tx.accountDeletion.update({
+          where: { id: pending.id },
+          data: { status: 'CANCELLED', cancelledAt: new Date() },
+        });
+        await tx.user.update({ where: { id }, data: { status: 'ACTIVE' } });
+        return user;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    await this.notifications.user('ACCOUNT_DELETION_CANCELLED', user);
+  }
+  async completeDue() {
+    const due = await this.db.client.accountDeletion.findMany({
+      where: { status: 'PENDING', scheduledAt: { lte: new Date() } },
+      orderBy: { scheduledAt: 'asc' },
+      take: 100,
+    });
+    for (const d of due) {
+      const result = await this.db.client.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE id=${d.userId} FOR UPDATE`;
+          const current = await tx.accountDeletion.findUniqueOrThrow({ where: { id: d.id } });
+          if (current.status !== 'PENDING' || current.scheduledAt > new Date()) return null;
+          const user = await this.users.user(d.userId, tx);
+          if ((await this.blockers(user.id, tx)).length) {
+            const scheduledAt = new Date(Date.now() + 86400000);
+            await tx.accountDeletion.update({ where: { id: d.id }, data: { scheduledAt } });
+            return { user, postponed: true, scheduledAt };
+          }
+          // Persist encrypted delivery in this transaction before removing contact data.
+          await this.notifications.user('ACCOUNT_DELETION_COMPLETED', user, {}, tx);
+          await tx.user.update({
+            where: { id: user.id },
+            data: {
+              status: 'DELETED',
+              nickname: 'deleted_' + user.id.slice(-6),
+              realName: null,
+              phoneCountryCode: null,
+              phone: null,
+              phoneVerifiedAt: null,
+              verifiedPhoneKey: null,
+              email: null,
+              emailVerifiedAt: null,
+              verifiedEmailKey: null,
+              birthDate: null,
+              occupation: null,
+              country: null,
+              region: null,
+              avatarFileId: null,
+              passwordHash: null,
+              guardianName: null,
+              guardianPhone: null,
+              guardianConsentAt: null,
+              lastLoginIp: null,
+              registeredIp: '',
+              disabledReason: null,
+            },
+          });
+          await tx.userSession.deleteMany({ where: { userId: user.id } });
+          await tx.userIdentity.deleteMany({ where: { userId: user.id } });
+          await tx.userAddress.deleteMany({ where: { userId: user.id } });
+          await tx.favorite.deleteMany({ where: { userId: user.id } });
+          await tx.notification.deleteMany({ where: { userId: user.id } });
+          await tx.membership.updateMany({
+            where: { userId: user.id, status: 'PENDING' },
+            data: { status: 'WITHDRAWN' },
+          });
+          await tx.membership.updateMany({
+            where: { userId: user.id, status: 'APPROVED' },
+            data: { status: 'REVOKED', revokeReason: 'ACCOUNT_DELETED' },
+          });
+          await tx.membership.updateMany({
+            where: { userId: user.id },
+            data: {
+              realName: null,
+              idNumberCipher: null,
+              idNumberHash: null,
+              idNumberMasked: null,
+              activeIdHash: null,
+              activeKey: null,
+              phone: null,
+              phoneCountryCode: null,
+              email: null,
+              region: '',
+              occupation: '',
+              organizationName: null,
+              remark: null,
+            },
+          });
+          await tx.message.updateMany({
+            where: { userId: user.id },
+            data: { contactName: null, contactPhone: null, contactEmail: null },
+          });
+          await tx.accountDeletion.update({
+            where: { id: d.id },
+            data: { status: 'COMPLETED', completedAt: new Date(), reason: null },
+          });
+          if (user.avatarFileId)
+            await tx.file.updateMany({
+              where: { id: user.avatarFileId, ownerType: 'USER', ownerId: user.id },
+              data: { status: 'DELETED' },
+            });
+          return { user, postponed: false, scheduledAt: current.scheduledAt };
+        },
+        { isolationLevel: 'ReadCommitted' },
+      );
+      if (result?.postponed)
+        await this.notifications.user('ACCOUNT_DELETION_SCHEDULED', result.user, {
+          scheduledAt: result.scheduledAt.toISOString(),
+        });
+    }
+    await this.jobs.recoverNotifications();
+    // Deleted avatar rows remain discoverable, so object deletion is retried after storage outages.
+    const avatars = await this.db.client.file.findMany({
+      where: { purpose: 'AVATAR', ownerType: 'USER', status: 'DELETED' },
+      take: 100,
+    });
+    for (const f of avatars) {
+      await this.providers.storage.deleteObject(f.bucket, f.objectKey);
+      await this.db.client.file.delete({ where: { id: f.id } });
+    }
+  }
+}

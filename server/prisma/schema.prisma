@@ -514,7 +514,7 @@ model StatusLog {
   createdAt  DateTime            @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt  DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
   entityType StatusLogEntityType @map("entity_type")
-  entityId   String              @map("entity_id") @db.Char(26)
+  entityId   String              @map("entity_id") @db.VarChar(64)
   fromStatus String?             @map("from_status") @db.VarChar(30)
   toStatus   String              @map("to_status") @db.VarChar(30)
   action     String              @db.VarChar(40)
@@ -1327,6 +1327,7 @@ model NotificationDelivery {
   attempts          Int                         @default(0)
   error             String?                     @db.VarChar(500)
   providerMessageId String?                     @map("provider_message_id") @db.VarChar(100)
+  payloadCipher     String?                     @map("payload_cipher") @db.Text
   sentAt            DateTime?                   @map("sent_at") @db.DateTime(3)
 
   @@index([status, createdAt])

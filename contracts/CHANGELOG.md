@@ -2,6 +2,14 @@
 
 规则见协作文档 §4.3：任何字段变更先记在这里，再改 docs/03 和实现。最新的写在最上面。
 
+## 2026-11-01 P1 账号与通知可靠性
+
+- 新增用户验证码、注册、登录、重置密码及 `/me` 资料、密码、联系方式、协议同意、注销接口，共 16 个操作。响应以 DTO 生成的 `openapi.json` 为准；原 P0 操作保持兼容。
+- 实施已确认的 `translation_tasks.entityId` → VARCHAR(64) 增量迁移。
+- `users.email`、`verified_email_key` 改为 `utf8mb4_bin`；应用仍统一小写。数据库默认排序规则会将不同重音邮箱判等，这一变更使身份匹配与实际接收验证码的地址一致。
+- `notification_deliveries` 新增内部字段 `payloadCipher TEXT NULL`：事务内保存加密投递内容，支持注销清空个人信息前持久化通知，并恢复尚未入队的消息。发送成功或最终失败后清空；不在任何 API 响应中暴露。
+- 原始规划由 Claude 维护；以上实现差异同步记录在 `docs/handoff/backend-P1-progress.md`，不改其余 docs。
+
 ## 2026-11-01 答复 P0 问题清单
 
 来源：`docs/handoff/backend-questions.md`（GPT，P0）。负责人已同意按下列方式处理。

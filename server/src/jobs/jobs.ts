@@ -1,7 +1,8 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnModuleDestroy, OnApplicationBootstrap } from '@nestjs/common';
 import { Queue, Worker, Job } from 'bullmq';
 import { createHmac } from 'node:crypto';
 import { ulid } from 'ulid';
+import { Prisma } from '../generated/prisma/client';
 import { Env } from '../config/env';
 import { Db } from '../infra/prisma';
 import { Providers } from '../infra/providers';
@@ -20,9 +21,32 @@ export interface NotificationInput {
   params?: Record<string, string>;
 }
 @Injectable()
-export class Jobs implements OnModuleInit, OnModuleDestroy {
+export class Jobs
+  implements OnModuleInit, OnModuleDestroy, OnApplicationBootstrap, OnApplicationBootstrap
+{
   private queue?: Queue;
   private worker?: Worker;
+  private readonly handlers = new Map<string, () => Promise<unknown>>();
+  register(name: string, handler: () => Promise<unknown>) {
+    this.handlers.set(name, handler);
+  }
+  async schedule(name: string, every: number) {
+    if (!this.queue) throw new Error('Queue not started');
+    await this.queue.upsertJobScheduler(
+      name,
+      { every },
+      {
+        name,
+        data: {},
+        opts: {
+          attempts: 4,
+          backoff: { type: 'exponential', delay: 1000 },
+          removeOnComplete: 100,
+          removeOnFail: 100,
+        },
+      },
+    );
+  }
   constructor(
     private readonly env: Env,
     private readonly db: Db,
@@ -66,10 +90,12 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
       },
     );
   }
-  async notify(p: NotificationInput) {
-    if (!this.queue) throw new Error('Queue not started');
+  async onApplicationBootstrap() {
+    if (process.env.OPENAPI_EXPORT !== 'true') await this.schedule('notify.deliver', 60000);
+  }
+  async prepare(p: NotificationInput, tx: Prisma.TransactionClient = this.db.client) {
     const id = ulid();
-    await this.db.client.notificationDelivery.create({
+    await tx.notificationDelivery.create({
       data: {
         id,
         key: p.key,
@@ -80,11 +106,16 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
         toHash: createHmac('sha256', this.env.get('HASH_PEPPER')).update(p.to).digest('hex'),
         status: 'QUEUED',
         attempts: 0,
+        payloadCipher: encrypt(JSON.stringify(p), this.env),
       },
     });
+    return { jobId: id };
+  }
+  private async enqueue(id: string) {
+    if (!this.queue) throw new Error('Queue not started');
     await this.queue.add(
       'notify.deliver',
-      { deliveryId: id, payload: encrypt(JSON.stringify(p), this.env) },
+      { deliveryId: id },
       {
         jobId: id,
         attempts: 4,
@@ -93,7 +124,33 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
         removeOnFail: { age: 86400, count: 1000 },
       },
     );
-    return { jobId: id };
+  }
+  async notify(p: NotificationInput) {
+    const prepared = await this.prepare(p);
+    try {
+      await this.enqueue(prepared.jobId);
+    } catch (error) {
+      if (p.key === 'AUTH_CODE')
+        await this.db.client.notificationDelivery.update({
+          where: { id: prepared.jobId },
+          data: { status: 'FAILED', error: 'ENQUEUE_FAILED', payloadCipher: null },
+        });
+      throw error;
+    }
+    return prepared;
+  }
+  async recoverNotifications() {
+    if (!this.queue) throw new Error('Queue not started');
+    const pending = await this.db.client.notificationDelivery.findMany({
+      where: {
+        status: { in: ['QUEUED', 'FAILED'] },
+        attempts: { lt: 4 },
+        payloadCipher: { not: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+    });
+    for (const row of pending) if (!(await this.queue.getJob(row.id))) await this.enqueue(row.id);
   }
   async process(job: Job) {
     if (job.name === 'revalidate.web') {
@@ -110,13 +167,24 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
       if (!res.ok) throw new Error('Revalidation upstream unavailable');
       return;
     }
+    const handler = this.handlers.get(job.name);
+    if (handler) return handler();
     if (job.name !== 'notify.deliver') throw new Error('Job has no active handler in this phase');
-    const { deliveryId, payload } = job.data as { deliveryId: string; payload: string };
+    const { deliveryId, payload } = job.data as { deliveryId?: string; payload?: string };
+    if (!deliveryId) return this.recoverNotifications();
     const d = await this.db.client.notificationDelivery.findUniqueOrThrow({
       where: { id: deliveryId },
     });
     if (d.status === 'SENT') return;
-    const p = JSON.parse(decrypt(payload, this.env)) as NotificationInput;
+    const encrypted = d.payloadCipher ?? payload;
+    if (!encrypted || (d.key === 'AUTH_CODE' && Date.now() - d.createdAt.getTime() >= 300000)) {
+      await this.db.client.notificationDelivery.update({
+        where: { id: deliveryId },
+        data: { status: 'FAILED', error: 'PAYLOAD_EXPIRED', payloadCipher: null },
+      });
+      return;
+    }
+    const p = JSON.parse(decrypt(encrypted, this.env)) as NotificationInput;
     await this.db.client.notificationDelivery.update({
       where: { id: deliveryId },
       data: { attempts: { increment: 1 } },
@@ -143,12 +211,17 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
           sentAt: new Date(),
           providerMessageId: sent.messageId,
           error: null,
+          payloadCipher: null,
         },
       });
     } catch {
       await this.db.client.notificationDelivery.update({
         where: { id: deliveryId },
-        data: { status: 'FAILED', error: 'PROVIDER_UNAVAILABLE' },
+        data: {
+          status: 'FAILED',
+          error: 'PROVIDER_UNAVAILABLE',
+          ...(job.attemptsMade >= 3 ? { payloadCipher: null } : {}),
+        },
       });
       throw new Error('Notification provider unavailable');
     }

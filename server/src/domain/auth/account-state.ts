@@ -1,0 +1,20 @@
+import { Prisma } from '../../generated/prisma/client';
+import { BizException } from '../../common/errors/biz.exception';
+export async function lockAccount(
+  tx: Prisma.TransactionClient,
+  id: string,
+  options: { active?: boolean; sessionId?: string } = {},
+) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id=${id} FOR UPDATE`;
+  const user = await tx.user.findUnique({ where: { id } });
+  if (!user || user.status === 'DELETED') throw new BizException('UNAUTHENTICATED');
+  if (user.status === 'DISABLED') throw new BizException('ACCOUNT_DISABLED');
+  if (options.active && user.status !== 'ACTIVE')
+    throw new BizException('ACCOUNT_DELETION_PENDING');
+  if (options.sessionId) {
+    const session = await tx.userSession.findUnique({ where: { id: options.sessionId } });
+    if (!session || session.userId !== id || session.revokedAt || session.expiresAt <= new Date())
+      throw new BizException('UNAUTHENTICATED');
+  }
+  return user;
+}

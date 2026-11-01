@@ -14,6 +14,8 @@ import { Sessions } from '../domain/auth/sessions';
 import { AdminAuth } from '../domain/auth/admin-auth';
 import { Db } from '../infra/prisma';
 import { BizException } from './errors/biz.exception';
+import { Consents } from '../domain/auth/consents';
+import { Settings } from '../domain/site/settings';
 import { HttpRequest } from './http';
 import { RateLimit } from './redis-tools';
 export const AdminAudience = () =>
@@ -29,6 +31,7 @@ export function Public(): ClassDecorator & MethodDecorator {
     }
   }) as ClassDecorator & MethodDecorator;
 }
+export const RequireConsents = () => SetMetadata('consents', true);
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata('permissions', permissions);
 @Injectable()
@@ -40,6 +43,8 @@ export class SecurityGuard implements CanActivate {
     private readonly env: Env,
     private readonly db: Db,
     private readonly rate: RateLimit,
+    private readonly consents: Consents,
+    private readonly settings: Settings,
   ) {}
   async canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<HttpRequest>();
@@ -115,6 +120,14 @@ export class SecurityGuard implements CanActivate {
       ];
       if (user?.status === 'DELETION_PENDING' && !allowed.includes(`${req.method} ${req.path}`))
         throw new BizException('ACCOUNT_DELETION_PENDING');
+      if (
+        this.reflector.getAllAndOverride<boolean>('consents', [
+          context.getHandler(),
+          context.getClass(),
+        ]) &&
+        (await this.consents.pending(p.id, await this.settings.language(req))).length
+      )
+        throw new BizException('CONSENT_REQUIRED');
     }
     if (!admin && req.path !== '/api/v1/health')
       await this.rate.check(`public:${req.ip}`, 300, 60000);

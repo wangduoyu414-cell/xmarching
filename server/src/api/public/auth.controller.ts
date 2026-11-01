@@ -1,15 +1,69 @@
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { OkDto } from '../../common/response.dto';
-import { Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Public } from '../../common/security';
 import { HttpRequest } from '../../common/http';
 import { Sessions } from '../../domain/auth/sessions';
-@ApiTags('User session foundation')
+import { UserAuth } from '../../domain/auth/user-auth';
+import { Verification } from '../../domain/auth/verification';
+import { Settings } from '../../domain/site/settings';
+import {
+  SendCodeDto,
+  UserLoginDto,
+  RegisterDto,
+  ResetPasswordDto,
+} from '../../domain/auth/user.dto';
+import {
+  CodeCooldownDto,
+  UserLoginResultDto,
+  NeedRegisterDto,
+} from '../../domain/auth/user-response.dto';
+@ApiTags('User authentication')
 @Controller('api/v1/auth')
 export class UserSessionController {
-  constructor(private readonly sessions: Sessions) {}
+  constructor(
+    private readonly sessions: Sessions,
+    private readonly users: UserAuth,
+    private readonly codes: Verification,
+    private readonly settings: Settings,
+  ) {}
+  @Public()
+  @Post('codes')
+  @HttpCode(200)
+  @ApiDataResponse(CodeCooldownDto)
+  async sendCode(@Body() input: SendCodeDto, @Req() req: HttpRequest) {
+    return this.codes.send(input, req, await this.settings.language(req));
+  }
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  @ApiDataResponse([UserLoginResultDto, NeedRegisterDto])
+  async login(
+    @Body() input: UserLoginDto,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.users.login(input, req, res, await this.settings.language(req));
+  }
+  @Public()
+  @Post('register')
+  @ApiDataResponse(UserLoginResultDto, { status: 201 })
+  async register(
+    @Body() input: RegisterDto,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.users.register(input, req, res, await this.settings.language(req));
+  }
+  @Public()
+  @Post('password/reset')
+  @HttpCode(204)
+  @ApiEmptyResponse()
+  reset(@Body() input: ResetPasswordDto) {
+    return this.users.reset(input);
+  }
   @ApiDataResponse(OkDto)
   @ApiOperation({ security: [{ xm_rt: [] }] })
   @Public()

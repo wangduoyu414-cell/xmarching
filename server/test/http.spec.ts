@@ -7,13 +7,21 @@ import { IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import request from 'supertest';
 import type { Response, NextFunction } from 'express';
-import { Public, SecurityGuard, AdminAudience, RequirePermissions } from '../src/common/security';
+import {
+  Public,
+  SecurityGuard,
+  AdminAudience,
+  RequirePermissions,
+  RequireConsents,
+} from '../src/common/security';
 import { ErrorsFilter, HttpRequest, ResponseInterceptor, validationPipe } from '../src/common/http';
 import { Env } from '../src/config/env';
 import { Db } from '../src/infra/prisma';
 import { RateLimit } from '../src/common/redis-tools';
 import { Sessions } from '../src/domain/auth/sessions';
 import { AdminAuth } from '../src/domain/auth/admin-auth';
+import { Consents } from '../src/domain/auth/consents';
+import { Settings } from '../src/domain/site/settings';
 import { testEnv } from './env';
 import { logger } from '../src/common/logging';
 class Contact {
@@ -42,12 +50,22 @@ class TestController {
     return input;
   }
 }
+@Controller('api/v1/consent-probe')
+class ConsentProbe {
+  @Get() read() {
+    return { ok: true };
+  }
+  @RequireConsents() @Post() write() {
+    return { ok: true };
+  }
+}
 describe('P0 HTTP contracts (in-process; no infrastructure)', () => {
   let app: INestApplication;
+  const pendingConsents = jest.fn().mockResolvedValue([]);
   beforeAll(async () => {
     Object.assign(process.env, testEnv());
     const module = await Test.createTestingModule({
-      controllers: [TestController, AdminProbe],
+      controllers: [TestController, AdminProbe, ConsentProbe],
       providers: [
         Env,
         {
@@ -64,6 +82,8 @@ describe('P0 HTTP contracts (in-process; no infrastructure)', () => {
           },
         },
         { provide: AdminAuth, useValue: {} },
+        { provide: Consents, useValue: { pending: pendingConsents } },
+        { provide: Settings, useValue: { language: async () => 'en' } },
         { provide: RateLimit, useValue: { check: async () => {} } },
         { provide: APP_GUARD, useClass: SecurityGuard },
       ],
@@ -79,6 +99,25 @@ describe('P0 HTTP contracts (in-process; no infrastructure)', () => {
     await app.init();
   });
   afterAll(() => app.close());
+  test('pending reconsent blocks consent-required writes but not reads', async () => {
+    pendingConsents.mockResolvedValue([{ key: 'PRIVACY_POLICY', version: 2 }]);
+    await request(app.getHttpServer())
+      .get('/api/v1/consent-probe')
+      .set('Authorization', 'Bearer test')
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/api/v1/consent-probe')
+      .set('Authorization', 'Bearer test')
+      .set('X-Requested-With', 'xmarching-web')
+      .expect(403)
+      .expect((r) => expect(r.body.error.code).toBe('CONSENT_REQUIRED'));
+    pendingConsents.mockResolvedValue([]);
+    await request(app.getHttpServer())
+      .post('/api/v1/consent-probe')
+      .set('Authorization', 'Bearer test')
+      .set('X-Requested-With', 'xmarching-web')
+      .expect(201);
+  });
   test('A0-2 missing route has the standard 404 envelope', async () => {
     const r = await request(app.getHttpServer()).get('/missing').expect(404);
     expect(r.body).toMatchObject({ error: { code: 'NOT_FOUND' }, requestId: 'test-request' });

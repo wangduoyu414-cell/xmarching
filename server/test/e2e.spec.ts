@@ -56,12 +56,12 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     process.env.ADMIN_BOOTSTRAP_USERNAME = username;
     process.env.ADMIN_BOOTSTRAP_PASSWORD = original;
     app = await createApp();
-    await app.init();
-    api = contractRequest(app);
     db = app.get(Db);
     redis = app.get(RedisStore);
     await redis.client.flushdb();
     await seed(db.client);
+    await app.init();
+    api = contractRequest(app);
   });
   afterAll(async () => {
     await app?.close();

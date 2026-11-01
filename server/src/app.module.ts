@@ -18,6 +18,13 @@ import {
 } from './api/admin/management.controller';
 import { SiteController, SiteService } from './api/public/site.controller';
 import { UserSessionController } from './api/public/auth.controller';
+import { Settings } from './domain/site/settings';
+import { Notifications } from './domain/notifications/notifications';
+import { Verification } from './domain/auth/verification';
+import { Consents } from './domain/auth/consents';
+import { UserAuth } from './domain/auth/user-auth';
+import { AccountDeletion } from './domain/auth/account-deletion';
+import { MeController } from './api/public/me.controller';
 import { Jobs } from './jobs/jobs';
 @Module({
   controllers: [
@@ -27,6 +34,7 @@ import { Jobs } from './jobs/jobs';
     RolesController,
     AuditController,
     UserSessionController,
+    MeController,
   ],
   providers: [
     Env,
@@ -42,6 +50,12 @@ import { Jobs } from './jobs/jobs';
     AdminManagement,
     SiteService,
     Jobs,
+    Settings,
+    Notifications,
+    Verification,
+    Consents,
+    UserAuth,
+    AccountDeletion,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
