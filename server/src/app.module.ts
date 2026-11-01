@@ -1,4 +1,14 @@
 import {
+  AdminSeasonsController,
+  AdminEventsController,
+  AdminEventChildrenController,
+} from './api/admin/events.controller';
+import { EventsController } from './api/public/events.controller';
+import { Seasons } from './domain/events/seasons';
+import { Events } from './domain/events/events';
+import { EventChildren } from './domain/events/event-children';
+import { PublicEvents } from './domain/events/events-public';
+import {
   AdminBannerController,
   AdminPartnerController,
   AdminAboutStatController,
@@ -71,6 +81,10 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminSeasonsController,
+    AdminEventsController,
+    AdminEventChildrenController,
+    EventsController,
     AdminBannerController,
     AdminPartnerController,
     AdminAboutStatController,
@@ -102,6 +116,10 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Seasons,
+    Events,
+    EventChildren,
+    PublicEvents,
     ContentCatalog,
     PublicCatalog,
     ExpertSpecialties,

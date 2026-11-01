@@ -40,7 +40,7 @@ export class CatalogController {
     const lang = await this.settings.language(req);
     return req.principal
       ? load(lang)
-      : this.cache.remember(path, q, lang, tags, 300, () => load(lang));
+      : this.cache.remember(path, q, lang, tags, 60, () => load(lang));
   }
   // Time-window filtering must be evaluated at request time, including when no editor writes occur.
   @Get('banners')

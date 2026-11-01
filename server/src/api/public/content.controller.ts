@@ -70,7 +70,7 @@ export class ContentController {
       load = () => this.pages.publicView(key, lang, q.version);
     return req.principal
       ? load()
-      : this.cache.remember('/pages/' + key, q, lang, ['pages', 'page:' + key], 300, load);
+      : this.cache.remember('/pages/' + key, q, lang, ['pages', 'page:' + key], 60, load);
   }
   @Get('customer-services')
   @ApiDataResponse(CustomerServiceItemDto, { array: true })

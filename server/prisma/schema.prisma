@@ -892,7 +892,7 @@ model Event {
   mapUrl                     String?                          @map("map_url") @db.VarChar(500)
   divisions                  Json
   priceBase                  Int?                             @map("price_base")
-  priceOverrides             Int                              @map("price_overrides")
+  priceOverrides             Json                              @map("price_overrides")
   feeUnit                    EventFeeUnit                     @default(PER_TEAM) @map("fee_unit")
   feeNote                    Json?                            @map("fee_note")
   memberDiscountRate         Decimal?                         @map("member_discount_rate") @db.Decimal(4, 3)
@@ -1397,7 +1397,7 @@ model ProductSku {
   specValues     Json     @map("spec_values")
   specKey        String   @map("spec_key") @db.VarChar(200)
   priceBase      Int      @map("price_base")
-  priceOverrides Int      @map("price_overrides")
+  priceOverrides Json      @map("price_overrides")
   stock          Int
   enabled        Boolean
   sort           Int      @default(0)

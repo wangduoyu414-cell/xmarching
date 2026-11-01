@@ -1,0 +1,279 @@
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import {
+  AdminContentDto,
+  ContentFileRefDto,
+  SeoInputDto,
+  PublicContentQueryDto,
+} from '../content/shared.dto';
+import { CatalogQueryDto } from '../content/catalog.dto';
+export const EVENT_PHASES = ['UPCOMING', 'ONGOING', 'ENDED'] as const;
+export const REGISTRATION_STATES = ['NOT_OPEN', 'COMING_SOON', 'OPEN', 'FULL', 'CLOSED'] as const;
+export const REGISTRATION_OVERRIDES = ['NOT_OPEN', 'OPEN', 'CLOSED', 'FULL'] as const;
+export class EventVenueDto {
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  name!: Record<string, string>;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  address!: Record<string, string>;
+  @ApiProperty({ type: Number, nullable: true })
+  @ValidateIf((_o, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(-90)
+  @Max(90)
+  lat!: number | null;
+  @ApiProperty({ type: Number, nullable: true })
+  @ValidateIf((_o, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(-180)
+  @Max(180)
+  lng!: number | null;
+}
+export class EventDivisionDto {
+  @ApiProperty() @Matches(/^[A-Za-z0-9_-]{1,30}$/) code!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  name!: Record<string, string>;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  priceBase?: number;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'integer', minimum: 0 } })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsObject()
+  priceOverrides?: Record<string, number>;
+}
+export class EventInputDto {
+  @ApiProperty() @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) @Length(3, 80) slug!: string;
+  @ApiProperty() @IsString() @Length(26, 26) seasonId!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  name!: Record<string, string>;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  summary!: Record<string, string>;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  description!: Record<string, string>;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Length(26, 26)
+  coverFileId?: string | null;
+  @ApiProperty({ format: 'date-time' }) @IsISO8601({ strict: true }) startAt!: string;
+  @ApiProperty({ format: 'date-time' }) @IsISO8601({ strict: true }) endAt!: string;
+  @ApiProperty() @IsString() @Length(1, 40) timezone!: string;
+  @ApiProperty() @Matches(/^[A-Z]{2}$/) country!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  city!: Record<string, string>;
+  @ApiProperty({ type: EventVenueDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EventVenueDto)
+  venue!: EventVenueDto;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsUrl({ protocols: ['https', 'http'], require_protocol: true, require_tld: false })
+  @MaxLength(500)
+  mapUrl?: string | null;
+  @ApiProperty({ type: [EventDivisionDto] })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique((v: EventDivisionDto) => v.code)
+  @ValidateNested({ each: true })
+  @Type(() => EventDivisionDto)
+  divisions!: EventDivisionDto[];
+  @ApiPropertyOptional({ type: 'integer', minimum: 0, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  priceBase?: number | null;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'integer', minimum: 0 } })
+  @IsObject()
+  priceOverrides!: Record<string, number>;
+  @ApiPropertyOptional({ enum: ['PER_TEAM', 'PER_PERSON'], default: 'PER_TEAM' })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(['PER_TEAM', 'PER_PERSON'])
+  feeUnit?: 'PER_TEAM' | 'PER_PERSON';
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  @IsOptional()
+  @IsObject()
+  feeNote?: Record<string, string> | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: 1 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(1)
+  memberDiscountRate?: number | null;
+  @ApiPropertyOptional({ enum: ['CONTACT', 'ONLINE'], default: 'CONTACT' })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(['CONTACT', 'ONLINE'])
+  registrationMode?: 'CONTACT' | 'ONLINE';
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  registrationOpensAt?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  registrationClosesAt?: string | null;
+  @ApiPropertyOptional({ type: 'integer', nullable: true, minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  quota?: number | null;
+  @ApiPropertyOptional({ enum: REGISTRATION_OVERRIDES, nullable: true })
+  @IsOptional()
+  @IsIn(REGISTRATION_OVERRIDES)
+  registrationStatusOverride?: (typeof REGISTRATION_OVERRIDES)[number] | null;
+  @ApiProperty() @IsBoolean() allowInvitationLetter!: boolean;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  notes!: Record<string, string>;
+  @ApiProperty() @IsBoolean() featured!: boolean;
+  @ApiProperty({ type: SeoInputDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SeoInputDto)
+  seo!: SeoInputDto;
+  @ApiPropertyOptional({ type: 'integer', default: 0 })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsInt()
+  sort?: number;
+}
+export class EventPatchDto extends PartialType(EventInputDto, { skipNullProperties: false }) {
+  @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
+}
+export class AdminEventQueryDto extends CatalogQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
+  @ApiPropertyOptional({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
+  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  @ApiPropertyOptional({ enum: ['CONTACT', 'ONLINE'] })
+  @IsOptional()
+  @IsIn(['CONTACT', 'ONLINE'])
+  registrationMode?: 'CONTACT' | 'ONLINE';
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
+  @ApiPropertyOptional({ format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  from?: string;
+  @ApiPropertyOptional({ format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  to?: string;
+}
+export class EventQueryDto extends PublicContentQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
+  @ApiPropertyOptional({ type: 'integer', minimum: 1900, maximum: 2200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1900)
+  @Max(2200)
+  year?: number;
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 4 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  quarter?: number;
+  @ApiPropertyOptional({ enum: EVENT_PHASES })
+  @IsOptional()
+  @IsIn(EVENT_PHASES)
+  phase?: (typeof EVENT_PHASES)[number];
+  @ApiPropertyOptional({ enum: REGISTRATION_STATES })
+  @IsOptional()
+  @IsIn(REGISTRATION_STATES)
+  registrationStatus?: (typeof REGISTRATION_STATES)[number];
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
+  @ApiPropertyOptional({ type: Boolean })
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  featured?: boolean;
+}
+export class AdminEventDto extends AdminContentDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty() seasonId!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) name!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) summary!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) description!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: ContentFileRefDto, nullable: true }) coverFileId!: ContentFileRefDto | null;
+  @ApiProperty({ type: String, format: 'date-time' }) startAt!: Date;
+  @ApiProperty({ type: String, format: 'date-time' }) endAt!: Date;
+  @ApiProperty() timezone!: string;
+  @ApiProperty() country!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) city!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: EventVenueDto }) venue!: EventVenueDto;
+  @ApiProperty({ type: String, nullable: true }) mapUrl!: string | null;
+  @ApiProperty({ type: [EventDivisionDto] }) divisions!: EventDivisionDto[];
+  @ApiProperty({ type: 'integer', nullable: true }) priceBase!: number | null;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'integer' } })
+  priceOverrides!: Record<string, number>;
+  @ApiProperty({ enum: ['PER_TEAM', 'PER_PERSON'] }) feeUnit!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  feeNote!: Record<string, string> | null;
+  @ApiProperty({ type: Number, nullable: true }) memberDiscountRate!: number | null;
+  @ApiProperty({ enum: ['CONTACT', 'ONLINE'] }) registrationMode!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  registrationOpensAt!: Date | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  registrationClosesAt!: Date | null;
+  @ApiProperty({ type: 'integer', nullable: true }) quota!: number | null;
+  @ApiProperty({ enum: REGISTRATION_OVERRIDES, nullable: true }) registrationStatusOverride!:
+    string | null;
+  @ApiProperty() allowInvitationLetter!: boolean;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) notes!: Record<
+    string,
+    string
+  >;
+  @ApiProperty() featured!: boolean;
+  @ApiProperty({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] }) status!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
+  @ApiProperty({ type: SeoInputDto }) seo!: SeoInputDto;
+  @ApiProperty({ enum: EVENT_PHASES }) phase!: string;
+  @ApiProperty({ enum: REGISTRATION_STATES }) registrationStatus!: string;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 4 }) quarter!: number;
+}

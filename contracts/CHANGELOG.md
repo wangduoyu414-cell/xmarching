@@ -67,3 +67,11 @@
 - Banner 输入 imagePc/imageMobile 为语言到 fileId 的映射，后台输出展开 FileRef；省略语言使用默认图，空 fileId 拒绝。基地 gallery 输入 ID 数组，后台输出 FileRef 数组，公开输出 Image 数组。
 - 专业分类使用自然键 code，无 version/软删除；被专家引用时不能删除或改 code，含回收站专家。专家 specialties 和筛选 specialty 使用大写规范代码。
 - 写入对象各字段、可空性、返回包装由 DTO 生成；真实集成测试逐响应校验 OpenAPI。分页、布尔及版本仍沿用既有公共契约。
+
+## 2026-11-01 赛季与赛事主流程
+
+- 新增 32 个操作，累计 206 个；赛季/赛事后台、日程/媒体子资源及对应公开展示，预览扩展 event。
+- events.priceOverrides 和 product_skus.priceOverrides 按既有 Price 规格增量改为 JSON 币种金额表；非零旧整数会阻止迁移，需要明确原币种后再处理。
+- 日程/媒体后台列表为数组，子表没有 version；写入后父赛事 version 递增。媒体 fileId 输入 ID、后台展开 FileRef。事件发布要求赛季已发布。
+- year/quarter 查询依据赛事当地时区；归档赛事仍有详情，不进入列表。首次赛季自动设为当前；切换当前会更新相关赛季 version。
+- relatedArticles 的同赛季关联仍待负责人答复：02 的文章模型没有关联字段，当前响应为空占位，不代表该项完成。详见 docs/handoff/backend-questions.md；后续决议将补充契约和验收。
