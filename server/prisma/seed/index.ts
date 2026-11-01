@@ -158,6 +158,22 @@ export async function seed(db: PrismaClient) {
   });
   const admin = await db.admin.findUniqueOrThrow({ where: { username } });
   await seedAccountFoundation(db, admin.id);
+  await db.membershipLevel.upsert({
+    where: { code: 'REGULAR' },
+    update: {},
+    create: {
+      id: ulid(),
+      code: 'REGULAR',
+      name: { 'zh-CN': '普通会员', en: 'Standard Member' },
+      description: { 'zh-CN': '普通会员', en: 'Standard membership' },
+      registrationDiscountRate: '0.850',
+      validityMonths: 12,
+      requiresReview: true,
+      enabled: true,
+      createdBy: admin.id,
+      updatedBy: admin.id,
+    },
+  });
 }
 if (require.main === module) {
   const url = process.env.DATABASE_URL;

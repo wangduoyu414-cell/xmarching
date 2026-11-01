@@ -22,15 +22,21 @@ export class ResponseContract {
   private readonly ajv = addFormats(new Ajv({ allErrors: true, strict: false }));
   private readonly validators = new Map<string, ValidateFunction>();
   constructor(private readonly doc: OpenAPIObject) {}
-  assert(method: string, url: string, response: Pick<Response, 'status' | 'body' | 'text'>) {
+  assert(
+    method: string,
+    url: string,
+    response: Pick<Response, 'status' | 'body' | 'text'> & Partial<Pick<Response, 'headers'>>,
+  ) {
     const pathname = new URL(url, 'http://localhost').pathname;
-    const path = Object.keys(this.doc.paths).find((p) => {
-      const pattern = p
-        .split('/')
-        .map((s) => (s.startsWith('{') ? '[^/]+' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-        .join('/');
-      return new RegExp('^' + pattern + '$').test(pathname);
-    });
+    const path = Object.keys(this.doc.paths)
+      .sort((a, b) => (a.match(/\{/g)?.length ?? 0) - (b.match(/\{/g)?.length ?? 0))
+      .find((p) => {
+        const pattern = p
+          .split('/')
+          .map((s) => (s.startsWith('{') ? '[^/]+' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+          .join('/');
+        return new RegExp('^' + pattern + '$').test(pathname);
+      });
     if (!path) throw new Error(`Undocumented path: ${method} ${pathname}`);
     const operation = this.doc.paths[path][method as 'get'];
     const spec = operation?.responses[String(response.status)];
@@ -38,6 +44,13 @@ export class ResponseContract {
       throw new Error(`Undocumented status: ${method} ${path} ${response.status}`);
     if (response.status === 204) {
       if (response.text) throw new Error('204 response contains a body');
+      return;
+    }
+    const mime = response.headers?.['content-type']?.split(';')[0];
+    const media = mime ? spec.content?.[mime]?.schema : undefined;
+    if (media && 'format' in media && media.format === 'binary') {
+      if (!Buffer.isBuffer(response.body) || !response.body.length)
+        throw new Error('Binary response must contain bytes');
       return;
     }
     const schema = spec.content?.['application/json']?.schema;

@@ -79,6 +79,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     const keys = JSON.parse(env.ID_ENCRYPTION_KEYS ?? '{}') as Record<string, string>;
     if (
       !keys[env.ID_ENCRYPTION_ACTIVE_KEY] ||
+      Object.keys(keys).some((v) => !/^[1-9]\d*$/.test(v) || Number(v) > 2147483647) ||
       Object.values(keys).some(
         (v) => typeof v !== 'string' || Buffer.from(v, 'base64').length !== 32,
       )

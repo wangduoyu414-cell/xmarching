@@ -22,6 +22,12 @@ export const auditActor = (req: HttpRequest): AuditActor => ({
   ip: req.ip ?? '',
   ua: req.get('user-agent') ?? '',
 });
+export function auditValue(value: unknown): Prisma.InputJsonValue {
+  const json = JSON.parse(
+    JSON.stringify(value, (_key, child) => (typeof child === 'bigint' ? child.toString() : child)),
+  );
+  return redact(json) as Prisma.InputJsonValue;
+}
 export const TransactionalAudit = () => SetMetadata('transactionalAudit', true);
 interface AuditInput {
   adminId: string | null;
@@ -57,9 +63,8 @@ export class Audit {
         action: p.action,
         resourceType: p.resourceType,
         resourceId: p.resourceId ?? null,
-        before:
-          p.before === undefined ? Prisma.JsonNull : (redact(p.before) as Prisma.InputJsonValue),
-        after: p.after === undefined ? Prisma.JsonNull : (redact(p.after) as Prisma.InputJsonValue),
+        before: p.before === undefined ? Prisma.JsonNull : auditValue(p.before),
+        after: p.after === undefined ? Prisma.JsonNull : auditValue(p.after),
         reason: p.reason,
         ip: p.ip.slice(0, 45),
         ua: p.ua.slice(0, 255),

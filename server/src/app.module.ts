@@ -29,6 +29,11 @@ import { Files } from './domain/files/files';
 import { UserFilesController } from './api/public/files.controller';
 import { AdminFilesController } from './api/admin/files.controller';
 import { Jobs } from './jobs/jobs';
+import { MembershipLevels } from './domain/memberships/levels';
+import { AdminMembershipLevelsController } from './api/admin/membership-levels.controller';
+import { Memberships } from './domain/memberships/memberships';
+import { MembershipsController } from './api/public/memberships.controller';
+import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
     SiteController,
@@ -38,6 +43,9 @@ import { Jobs } from './jobs/jobs';
     AuditController,
     UserSessionController,
     MeController,
+    MembershipsController,
+    AdminMembershipLevelsController,
+    AdminMembershipsController,
     UserFilesController,
     AdminFilesController,
   ],
@@ -62,6 +70,8 @@ import { Jobs } from './jobs/jobs';
     UserAuth,
     AccountDeletion,
     Files,
+    Memberships,
+    MembershipLevels,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
+import { Env } from '../config/env';
 import { RedisStore } from '../infra/redis';
 import { BizException } from './errors/biz.exception';
 import { sha256 } from './crypto';
@@ -43,7 +44,10 @@ export class RateLimit {
 }
 @Injectable()
 export class Idempotency {
-  constructor(private readonly store: RedisStore) {}
+  constructor(
+    private readonly store: RedisStore,
+    private readonly env: Env,
+  ) {}
   async execute<T>(
     scope: string,
     key: string,
@@ -55,7 +59,10 @@ export class Idempotency {
         { field: 'Idempotency-Key', message: 'UUID v4 required' },
       ]);
     const redisKey = `idem:${scope}:${key}`;
-    const requestHash = sha256(canonical(body));
+    const requestHash = createHmac('sha256', this.env.get('HASH_PEPPER'))
+      .update('idempotency:v1:')
+      .update(canonical(body))
+      .digest('hex');
     const owner = randomUUID();
     const entry = JSON.stringify({ requestHash, status: 'PROCESSING', owner });
     const result = await this.store.client.set(redisKey, entry, 'EX', 86400, 'NX');
