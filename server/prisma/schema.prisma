@@ -1,0 +1,1648 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum LocaleDirection {
+  LTR
+  RTL
+}
+
+enum FileBucket {
+  PUBLIC
+  PRIVATE
+}
+
+enum FilePurpose {
+  AVATAR
+  REGISTRATION_ATTACHMENT
+  CONTENT_IMAGE
+  BANNER_IMAGE
+  QR_CODE
+  DOCUMENT
+  RESULT_IMPORT
+}
+
+enum FileOwnerType {
+  USER
+  ADMIN
+}
+
+enum FileStatus {
+  PENDING
+  READY
+  DELETED
+}
+
+enum StatusLogEntityType {
+  REGISTRATION
+  ORDER
+  MEMBERSHIP
+}
+
+enum StatusLogActorType {
+  USER
+  ADMIN
+  SYSTEM
+}
+
+enum AdminStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum TranslationTaskStatus {
+  QUEUED
+  RUNNING
+  DONE
+  PARTIAL
+  FAILED
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  DELETION_PENDING
+  DELETED
+}
+
+enum UserRegisterChannel {
+  SMS
+  EMAIL
+  WECHAT_OPEN
+  WECHAT_MP
+  QQ
+  XHS
+  GOOGLE
+  APPLE
+}
+
+enum UserIdentityProvider {
+  WECHAT_OPEN
+  WECHAT_MP
+  QQ
+  XHS
+  GOOGLE
+  APPLE
+}
+
+enum VerificationLogChannel {
+  SMS
+  EMAIL
+}
+
+enum VerificationLogScene {
+  LOGIN
+  REGISTER
+  RESET_PASSWORD
+  VERIFY_OLD
+  VERIFY_NEW
+  VERIFY_CONTACT
+  DELETE_ACCOUNT
+  BIND
+}
+
+enum VerificationLogResult {
+  SENT
+  FAILED
+  BLOCKED
+  MOCK
+}
+
+enum ConsentDocKey {
+  USER_AGREEMENT
+  PRIVACY_POLICY
+  MEMBERSHIP_NOTICE
+  ID_INFO_NOTICE
+  GUARDIAN_NOTICE
+}
+
+enum AccountDeletionStatus {
+  PENDING
+  CANCELLED
+  COMPLETED
+}
+
+enum MembershipType {
+  INDIVIDUAL
+  ORGANIZATION
+}
+
+enum MembershipRole {
+  ENTHUSIAST
+  COACH_JUDGE
+  TEAM_LEADER
+  OTHER
+}
+
+enum MembershipIdType {
+  ID_CARD
+  PASSPORT
+  OTHER
+}
+
+enum MembershipStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  REVOKED
+  WITHDRAWN
+}
+
+enum SeasonStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum EventFeeUnit {
+  PER_TEAM
+  PER_PERSON
+}
+
+enum EventRegistrationMode {
+  CONTACT
+  ONLINE
+}
+
+enum EventRegistrationStatusOverride {
+  NOT_OPEN
+  OPEN
+  CLOSED
+  FULL
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EventMediaType {
+  PHOTO
+  DOCUMENT
+}
+
+enum RegistrationTargetType {
+  EVENT
+  TRAINING
+}
+
+enum RegistrationStatus {
+  SUBMITTED
+  AWAITING_PAYMENT
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  REFUNDED
+}
+
+enum RegistrationPaymentMethod {
+  OFFLINE_WECHAT
+  OFFLINE_ALIPAY
+  BANK_TRANSFER
+  CASH
+  PAYPAL_MANUAL
+  OTHER
+}
+
+enum RegistrationCancelledBy {
+  USER
+  ADMIN
+  SYSTEM
+}
+
+enum BannerPosition {
+  HOME_HERO
+}
+
+enum BannerLinkType {
+  NONE
+  EVENT
+  ARTICLE
+  PRODUCT
+  WORK
+  PAGE
+  URL
+}
+
+enum ArticleCategoryChannel {
+  NEWS
+  LEARNING
+}
+
+enum ArticleCategoryCustomerServiceScene {
+  GENERAL
+  EVENT
+  TRAINING
+  SHOP
+  MEMBERSHIP
+}
+
+enum ArticleStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  OFFLINE
+}
+
+enum BaseStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum LeaderPosition {
+  PRESIDENT
+  VICE_PRESIDENT
+  SECRETARY_GENERAL
+  DEPUTY_SECRETARY_GENERAL
+  COUNCIL
+  OTHER
+}
+
+enum ExpertStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum MessageCategory {
+  GENERAL
+  EVENT
+  TRAINING
+  SHOP
+  MEMBERSHIP
+  OTHER
+}
+
+enum MessageRelatedType {
+  EVENT
+  ARTICLE
+  PRODUCT
+  ORDER
+  REGISTRATION
+}
+
+enum MessageStatus {
+  PENDING
+  REPLIED
+  CLOSED
+}
+
+enum NewsletterSubscriberStatus {
+  PENDING
+  ACTIVE
+  UNSUBSCRIBED
+}
+
+enum NotificationTemplateChannel {
+  SMS
+  EMAIL
+  INBOX
+}
+
+enum NotificationDeliveryChannel {
+  SMS
+  EMAIL
+}
+
+enum NotificationDeliveryStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum ProductStatus {
+  DRAFT
+  ON_SALE
+  OFF_SALE
+}
+
+enum InventoryLogReason {
+  ADMIN_ADJUST
+  ORDER_CONFIRM
+  ORDER_CANCEL
+  ORDER_REFUND_RESTOCK
+}
+
+enum OrderStatus {
+  PENDING_CONFIRM
+  AWAITING_PAYMENT
+  PAID
+  SHIPPED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum OrderPaymentMethod {
+  OFFLINE_WECHAT
+  OFFLINE_ALIPAY
+  BANK_TRANSFER
+  CASH
+  PAYPAL_MANUAL
+  OTHER
+  WECHAT_PAY
+  ALIPAY
+  PAYPAL
+}
+
+enum OrderCancelledBy {
+  USER
+  ADMIN
+  SYSTEM
+}
+
+enum TeamType {
+  SCHOOL
+  COMMUNITY
+  PROFESSIONAL
+  OTHER
+}
+
+enum TeamStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum WorkStatus {
+  DRAFT
+  PUBLISHED
+  OFFLINE
+}
+
+enum FavoriteTargetType {
+  WORK
+}
+
+enum VoteCampaignStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+enum VoteRecordStatus {
+  VALID
+  FLAGGED
+  INVALIDATED
+}
+
+model Locale {
+  createdAt       DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+  code            String          @id @db.VarChar(10)
+  nativeName      String          @map("native_name") @db.VarChar(50)
+  englishName     String          @map("english_name") @db.VarChar(50)
+  enabled         Boolean
+  isDefault       Boolean         @map("is_default")
+  fallbackChain   Json            @map("fallback_chain")
+  defaultCurrency String          @map("default_currency") @db.Char(3)
+  direction       LocaleDirection @default(LTR)
+  sort            Int             @default(0)
+
+  @@map("locales")
+}
+
+model Currency {
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  code         String   @id @db.Char(3)
+  symbol       String   @db.VarChar(8)
+  name         Json
+  exponent     Int      @db.TinyInt
+  roundingUnit Int      @map("rounding_unit")
+  enabled      Boolean
+  sort         Int      @default(0)
+
+  @@map("currencies")
+}
+
+model ExchangeRateSnapshot {
+  id        String   @id @db.Char(26)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  base      String   @db.Char(3)
+  rates     Json
+  source    String   @db.VarChar(30)
+  asOf      DateTime @map("as_of") @db.DateTime(3)
+  isManual  Boolean  @map("is_manual")
+  createdBy String?  @map("created_by") @db.Char(26)
+
+  @@index([createdAt])
+  @@index([isManual, createdAt])
+  @@map("exchange_rate_snapshots")
+}
+
+model SiteSetting {
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  key       String   @id @db.VarChar(64)
+  value     Json
+  version   Int      @default(0)
+  updatedBy String?  @map("updated_by") @db.Char(26)
+
+  @@map("site_settings")
+}
+
+model GlossaryTerm {
+  id           String   @id @db.Char(26)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  sourceLocale String   @map("source_locale") @db.VarChar(10)
+  term         String   @db.VarChar(100)
+  translations Json
+  note         String?  @db.VarChar(200)
+  enabled      Boolean
+
+  @@unique([sourceLocale, term])
+  @@map("glossary_terms")
+}
+
+model Country {
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  code        String   @id @db.Char(2)
+  name        Json
+  callingCode String   @map("calling_code") @db.VarChar(6)
+  lat         Decimal  @db.Decimal(9, 6)
+  lng         Decimal  @db.Decimal(9, 6)
+  enabled     Boolean
+  sort        Int      @default(0)
+
+  @@map("countries")
+}
+
+model File {
+  id           String        @id @db.Char(26)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  bucket       FileBucket
+  objectKey    String        @unique @map("object_key") @db.VarChar(255)
+  purpose      FilePurpose
+  originalName String        @map("original_name") @db.VarChar(255)
+  mime         String        @db.VarChar(100)
+  size         Int
+  width        Int?
+  height       Int?
+  ownerType    FileOwnerType @map("owner_type")
+  ownerId      String        @map("owner_id") @db.Char(26)
+  status       FileStatus
+  alt          Json?
+  readyAt      DateTime?     @map("ready_at") @db.DateTime(3)
+
+  @@index([ownerType, ownerId])
+  @@index([status, createdAt])
+  @@index([purpose])
+  @@map("files")
+}
+
+model Sequence {
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  name      String   @id @db.VarChar(64)
+  value     BigInt
+
+  @@map("sequences")
+}
+
+model StatusLog {
+  id         String              @id @db.Char(26)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  entityType StatusLogEntityType @map("entity_type")
+  entityId   String              @map("entity_id") @db.Char(26)
+  fromStatus String?             @map("from_status") @db.VarChar(30)
+  toStatus   String              @map("to_status") @db.VarChar(30)
+  action     String              @db.VarChar(40)
+  actorType  StatusLogActorType  @map("actor_type")
+  actorId    String?             @map("actor_id") @db.Char(26)
+  remark     String?             @db.VarChar(500)
+  data       Json?
+
+  @@index([entityType, entityId, createdAt])
+  @@map("status_logs")
+}
+
+model Admin {
+  id                 String      @id @db.Char(26)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+  username           String      @unique @db.VarChar(50)
+  passwordHash       String      @map("password_hash") @db.VarChar(255)
+  displayName        String      @map("display_name") @db.VarChar(50)
+  email              String?     @db.VarChar(254)
+  phone              String?     @db.VarChar(20)
+  status             AdminStatus
+  totpSecretCipher   String?     @map("totp_secret_cipher") @db.VarChar(255)
+  totpEnabled        Boolean     @map("totp_enabled")
+  mustChangePassword Boolean     @map("must_change_password")
+  failedLoginCount   Int         @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?   @map("locked_until") @db.DateTime(3)
+  lastLoginAt        DateTime?   @map("last_login_at") @db.DateTime(3)
+  lastLoginIp        String?     @map("last_login_ip") @db.VarChar(45)
+  deletedAt          DateTime?   @map("deleted_at") @db.DateTime(3)
+  roles              AdminRole[]
+
+  @@map("admins")
+}
+
+model Role {
+  id          String      @id @db.Char(26)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+  code        String      @unique @db.VarChar(40)
+  name        String      @db.VarChar(50)
+  description String?     @db.VarChar(200)
+  permissions Json
+  builtIn     Boolean     @map("built_in")
+  admins      AdminRole[]
+
+  @@map("roles")
+}
+
+model AdminRole {
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  adminId   String   @map("admin_id") @db.Char(26)
+  roleId    String   @map("role_id") @db.Char(26)
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([adminId, roleId])
+  @@map("admin_roles")
+}
+
+model AdminSession {
+  id               String    @id @db.Char(26)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  adminId          String    @map("admin_id") @db.Char(26)
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.Char(64)
+  familyId         String    @map("family_id") @db.Char(26)
+  ip               String    @db.VarChar(45)
+  ua               String    @db.VarChar(255)
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(3)
+  replacedById     String?   @map("replaced_by_id") @db.Char(26)
+
+  @@index([familyId, revokedAt])
+  @@index([expiresAt])
+  @@index([adminId, revokedAt])
+  @@map("admin_sessions")
+}
+
+model AuditLog {
+  id           String   @id @db.Char(26)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  adminId      String?  @map("admin_id") @db.Char(26)
+  action       String   @db.VarChar(60)
+  resourceType String   @map("resource_type") @db.VarChar(40)
+  resourceId   String?  @map("resource_id") @db.Char(26)
+  before       Json?
+  after        Json?
+  reason       String?  @db.VarChar(200)
+  ip           String   @db.VarChar(45)
+  ua           String   @db.VarChar(255)
+
+  @@index([resourceType, resourceId])
+  @@index([adminId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+model TranslationTask {
+  id            String                @id @db.Char(26)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
+  entityType    String                @map("entity_type") @db.VarChar(40)
+  entityId      String                @map("entity_id") @db.Char(26)
+  sourceLocale  String                @map("source_locale") @db.VarChar(10)
+  targetLocales Json                  @map("target_locales")
+  fields        Json?
+  overwrite     Boolean
+  status        TranslationTaskStatus
+  charCount     Int                   @default(0) @map("char_count")
+  result        Json?
+  requestedBy   String?               @map("requested_by") @db.Char(26)
+  finishedAt    DateTime?             @map("finished_at") @db.DateTime(3)
+
+  @@map("translation_tasks")
+}
+
+model User {
+  id                String              @id @db.Char(26)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  nickname          String              @db.VarChar(30)
+  avatarFileId      String?             @map("avatar_file_id") @db.Char(26)
+  realName          String?             @map("real_name") @db.VarChar(50)
+  phoneCountryCode  String?             @map("phone_country_code") @db.VarChar(6)
+  phone             String?             @db.VarChar(20)
+  phoneVerifiedAt   DateTime?           @map("phone_verified_at") @db.DateTime(3)
+  verifiedPhoneKey  String?             @unique @map("verified_phone_key") @db.VarChar(20)
+  email             String?             @db.VarChar(254)
+  emailVerifiedAt   DateTime?           @map("email_verified_at") @db.DateTime(3)
+  verifiedEmailKey  String?             @unique @map("verified_email_key") @db.VarChar(254)
+  birthDate         DateTime?           @map("birth_date") @db.Date
+  occupation        String?             @db.VarChar(50)
+  country           String?             @db.Char(2)
+  region            String?             @db.VarChar(100)
+  passwordHash      String?             @map("password_hash") @db.VarChar(255)
+  locale            String              @db.VarChar(10)
+  currency          String?             @db.Char(3)
+  status            UserStatus
+  isMinor           Boolean             @map("is_minor")
+  guardianName      String?             @map("guardian_name") @db.VarChar(50)
+  guardianPhone     String?             @map("guardian_phone") @db.VarChar(20)
+  guardianConsentAt DateTime?           @map("guardian_consent_at") @db.DateTime(3)
+  disabledReason    String?             @map("disabled_reason") @db.VarChar(200)
+  registerChannel   UserRegisterChannel @map("register_channel")
+  registeredIp      String              @map("registered_ip") @db.VarChar(45)
+  lastLoginAt       DateTime?           @map("last_login_at") @db.DateTime(3)
+  lastLoginIp       String?             @map("last_login_ip") @db.VarChar(45)
+
+  @@index([phoneCountryCode, phone])
+  @@index([email])
+  @@index([status, createdAt])
+  @@map("users")
+}
+
+model UserSession {
+  id               String    @id @db.Char(26)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  userId           String    @map("user_id") @db.Char(26)
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.Char(64)
+  familyId         String    @map("family_id") @db.Char(26)
+  ip               String    @db.VarChar(45)
+  ua               String    @db.VarChar(255)
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  lastUsedAt       DateTime? @map("last_used_at") @db.DateTime(3)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(3)
+  revokeReason     String?   @map("revoke_reason") @db.VarChar(30)
+  replacedById     String?   @map("replaced_by_id") @db.Char(26)
+
+  @@index([userId, revokedAt])
+  @@index([familyId, revokedAt])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model UserIdentity {
+  id        String               @id @db.Char(26)
+  createdAt DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
+  userId    String               @map("user_id") @db.Char(26)
+  provider  UserIdentityProvider
+  openId    String               @map("open_id") @db.VarChar(128)
+  unionId   String?              @map("union_id") @db.VarChar(128)
+  profile   Json
+
+  @@unique([provider, openId])
+  @@index([unionId])
+  @@map("user_identities")
+}
+
+model VerificationLog {
+  id                String                 @id @db.Char(26)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.DateTime(3)
+  channel           VerificationLogChannel
+  targetMasked      String                 @map("target_masked") @db.VarChar(64)
+  targetHash        String                 @map("target_hash") @db.Char(64)
+  scene             VerificationLogScene
+  ip                String                 @db.VarChar(45)
+  deviceId          String?                @map("device_id") @db.VarChar(64)
+  result            VerificationLogResult
+  blockReason       String?                @map("block_reason") @db.VarChar(40)
+  provider          String                 @db.VarChar(20)
+  providerMessageId String?                @map("provider_message_id") @db.VarChar(100)
+
+  @@index([targetHash, createdAt])
+  @@index([ip, createdAt])
+  @@index([createdAt])
+  @@map("verification_logs")
+}
+
+model Consent {
+  id         String        @id @db.Char(26)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  userId     String        @map("user_id") @db.Char(26)
+  docKey     ConsentDocKey @map("doc_key")
+  version    Int           @default(0)
+  locale     String        @db.VarChar(10)
+  acceptedAt DateTime      @map("accepted_at") @db.DateTime(3)
+  ip         String        @db.VarChar(45)
+  ua         String        @db.VarChar(255)
+
+  @@index([userId, docKey])
+  @@map("consents")
+}
+
+model AccountDeletion {
+  id          String                @id @db.Char(26)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
+  userId      String                @map("user_id") @db.Char(26)
+  status      AccountDeletionStatus
+  reason      String?               @db.VarChar(500)
+  requestedAt DateTime              @map("requested_at") @db.DateTime(3)
+  scheduledAt DateTime              @map("scheduled_at") @db.DateTime(3)
+  cancelledAt DateTime?             @map("cancelled_at") @db.DateTime(3)
+  completedAt DateTime?             @map("completed_at") @db.DateTime(3)
+
+  @@index([status, scheduledAt])
+  @@map("account_deletions")
+}
+
+model UserAddress {
+  id               String   @id @db.Char(26)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  userId           String   @map("user_id") @db.Char(26)
+  receiverName     String   @map("receiver_name") @db.VarChar(50)
+  phoneCountryCode String   @map("phone_country_code") @db.VarChar(6)
+  phone            String   @db.VarChar(20)
+  country          String   @db.Char(2)
+  province         String   @db.VarChar(50)
+  city             String   @db.VarChar(50)
+  district         String?  @db.VarChar(50)
+  addressLine      String   @map("address_line") @db.VarChar(200)
+  postcode         String?  @db.VarChar(20)
+  isDefault        Boolean  @map("is_default")
+
+  @@map("user_addresses")
+}
+
+model MembershipLevel {
+  id                       String    @id @db.Char(26)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  sort                     Int       @default(0)
+  version                  Int       @default(0)
+  createdBy                String?   @map("created_by") @db.Char(26)
+  updatedBy                String?   @map("updated_by") @db.Char(26)
+  deletedAt                DateTime? @map("deleted_at") @db.DateTime(3)
+  translationMeta          Json?     @map("translation_meta")
+  code                     String    @unique @db.VarChar(30)
+  name                     Json
+  description              Json
+  registrationDiscountRate Decimal?  @map("registration_discount_rate") @db.Decimal(4, 3)
+  validityMonths           Int?      @map("validity_months")
+  requiresReview           Boolean   @map("requires_review")
+  enabled                  Boolean
+
+  @@map("membership_levels")
+}
+
+model Membership {
+  id                 String           @id @db.Char(26)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  userId             String           @map("user_id") @db.Char(26)
+  levelId            String           @map("level_id") @db.Char(26)
+  type               MembershipType
+  role               MembershipRole
+  realName           String?          @map("real_name") @db.VarChar(50)
+  idType             MembershipIdType @map("id_type")
+  idNumberCipher     String?          @map("id_number_cipher") @db.VarChar(512)
+  idNumberKeyVersion Int              @map("id_number_key_version")
+  idNumberHash       String?          @map("id_number_hash") @db.Char(64)
+  idNumberMasked     String?          @map("id_number_masked") @db.VarChar(40)
+  phoneCountryCode   String?          @map("phone_country_code") @db.VarChar(6)
+  phone              String?          @db.VarChar(20)
+  email              String?          @db.VarChar(254)
+  country            String           @db.Char(2)
+  region             String           @db.VarChar(100)
+  occupation         String           @db.VarChar(50)
+  organizationName   String?          @map("organization_name") @db.VarChar(100)
+  remark             String?          @db.VarChar(500)
+  status             MembershipStatus
+  activeKey          String?          @unique @map("active_key") @db.Char(26)
+  activeIdHash       String?          @unique @map("active_id_hash") @db.Char(64)
+  memberNo           String?          @unique @map("member_no") @db.VarChar(20)
+  validFrom          DateTime?        @map("valid_from") @db.DateTime(3)
+  validTo            DateTime?        @map("valid_to") @db.DateTime(3)
+  expiryRemindedAt   DateTime?        @map("expiry_reminded_at") @db.DateTime(3)
+  reviewedBy         String?          @map("reviewed_by") @db.Char(26)
+  reviewedAt         DateTime?        @map("reviewed_at") @db.DateTime(3)
+  rejectReason       String?          @map("reject_reason") @db.VarChar(200)
+  revokeReason       String?          @map("revoke_reason") @db.VarChar(200)
+  consentVersions    Json             @map("consent_versions")
+  submittedAt        DateTime         @map("submitted_at") @db.DateTime(3)
+
+  @@index([status, submittedAt])
+  @@index([userId])
+  @@index([idNumberHash])
+  @@map("memberships")
+}
+
+model Season {
+  id              String       @id @db.Char(26)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int          @default(0)
+  version         Int          @default(0)
+  createdBy       String?      @map("created_by") @db.Char(26)
+  updatedBy       String?      @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?    @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?        @map("translation_meta")
+  year            Int          @unique
+  name            Json
+  isCurrent       Boolean      @map("is_current")
+  notice          Json
+  scheduleNote    Json         @map("schedule_note")
+  status          SeasonStatus
+
+  @@map("seasons")
+}
+
+model Event {
+  id                         String                           @id @db.Char(26)
+  createdAt                  DateTime                         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                  DateTime                         @updatedAt @map("updated_at") @db.DateTime(3)
+  sort                       Int                              @default(0)
+  version                    Int                              @default(0)
+  createdBy                  String?                          @map("created_by") @db.Char(26)
+  updatedBy                  String?                          @map("updated_by") @db.Char(26)
+  deletedAt                  DateTime?                        @map("deleted_at") @db.DateTime(3)
+  translationMeta            Json?                            @map("translation_meta")
+  slug                       String                           @unique @db.VarChar(80)
+  seasonId                   String                           @map("season_id") @db.Char(26)
+  name                       Json
+  summary                    Json
+  description                Json
+  coverFileId                String?                          @map("cover_file_id") @db.Char(26)
+  startAt                    DateTime                         @map("start_at") @db.DateTime(3)
+  endAt                      DateTime                         @map("end_at") @db.DateTime(3)
+  timezone                   String                           @db.VarChar(40)
+  country                    String                           @db.Char(2)
+  city                       Json
+  venue                      Json
+  mapUrl                     String?                          @map("map_url") @db.VarChar(500)
+  divisions                  Json
+  priceBase                  Int?                             @map("price_base")
+  priceOverrides             Int                              @map("price_overrides")
+  feeUnit                    EventFeeUnit                     @default(PER_TEAM) @map("fee_unit")
+  feeNote                    Json?                            @map("fee_note")
+  memberDiscountRate         Decimal?                         @map("member_discount_rate") @db.Decimal(4, 3)
+  registrationMode           EventRegistrationMode            @default(CONTACT) @map("registration_mode")
+  registrationOpensAt        DateTime?                        @map("registration_opens_at") @db.DateTime(3)
+  registrationClosesAt       DateTime?                        @map("registration_closes_at") @db.DateTime(3)
+  quota                      Int?
+  registrationStatusOverride EventRegistrationStatusOverride? @map("registration_status_override")
+  allowInvitationLetter      Boolean                          @map("allow_invitation_letter")
+  notes                      Json
+  featured                   Boolean
+  status                     EventStatus
+  publishedAt                DateTime?                        @map("published_at") @db.DateTime(3)
+  seo                        Json
+
+  @@index([seasonId, startAt])
+  @@index([status, startAt])
+  @@map("events")
+}
+
+model EventScheduleItem {
+  id          String    @id @db.Char(26)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  eventId     String    @map("event_id") @db.Char(26)
+  startAt     DateTime  @map("start_at") @db.DateTime(3)
+  endAt       DateTime? @map("end_at") @db.DateTime(3)
+  title       Json
+  description Json?
+  teamId      String?   @map("team_id") @db.Char(26)
+  sort        Int       @default(0)
+
+  @@map("event_schedule_items")
+}
+
+model EventMedia {
+  id        String         @id @db.Char(26)
+  createdAt DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  eventId   String         @map("event_id") @db.Char(26)
+  type      EventMediaType
+  fileId    String         @map("file_id") @db.Char(26)
+  caption   Json?
+  sort      Int            @default(0)
+
+  @@map("event_media")
+}
+
+model Registration {
+  id                     String                     @id @db.Char(26)
+  createdAt              DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime                   @updatedAt @map("updated_at") @db.DateTime(3)
+  no                     String                     @unique @db.VarChar(20)
+  targetType             RegistrationTargetType     @map("target_type")
+  targetId               String                     @map("target_id") @db.Char(26)
+  userId                 String                     @map("user_id") @db.Char(26)
+  teamId                 String?                    @map("team_id") @db.Char(26)
+  teamName               String                     @map("team_name") @db.VarChar(100)
+  teamNameKey            String                     @map("team_name_key") @db.VarChar(100)
+  organization           String?                    @db.VarChar(100)
+  country                String                     @db.Char(2)
+  city                   String                     @db.VarChar(50)
+  leaderName             String                     @map("leader_name") @db.VarChar(50)
+  leaderPhoneCountryCode String                     @map("leader_phone_country_code") @db.VarChar(6)
+  leaderPhone            String                     @map("leader_phone") @db.VarChar(20)
+  leaderEmail            String                     @map("leader_email") @db.VarChar(254)
+  memberCount            Int                        @map("member_count")
+  divisionCode           String?                    @map("division_code") @db.VarChar(30)
+  programTitle           String?                    @map("program_title") @db.VarChar(100)
+  needInvitationLetter   Boolean                    @map("need_invitation_letter")
+  attachments            Json
+  memberNo               String?                    @map("member_no") @db.VarChar(20)
+  membershipId           String?                    @map("membership_id") @db.Char(26)
+  quote                  Json
+  status                 RegistrationStatus
+  activeKey              String?                    @unique @map("active_key") @db.VarChar(80)
+  teamActiveKey          String?                    @unique @map("team_active_key") @db.VarChar(160)
+  approvedAt             DateTime?                  @map("approved_at") @db.DateTime(3)
+  paymentDeadlineAt      DateTime?                  @map("payment_deadline_at") @db.DateTime(3)
+  paymentRemindedAt      DateTime?                  @map("payment_reminded_at") @db.DateTime(3)
+  paidAmount             Int?                       @map("paid_amount")
+  paidCurrency           String?                    @map("paid_currency") @db.Char(3)
+  paidAmountBase         Int?                       @map("paid_amount_base")
+  paymentMethod          RegistrationPaymentMethod? @map("payment_method")
+  paymentRemark          String?                    @map("payment_remark") @db.VarChar(200)
+  paidAt                 DateTime?                  @map("paid_at") @db.DateTime(3)
+  refundAmount           Int?                       @map("refund_amount")
+  refundAmountBase       Int?                       @map("refund_amount_base")
+  refundRemark           String?                    @map("refund_remark") @db.VarChar(200)
+  refundedAt             DateTime?                  @map("refunded_at") @db.DateTime(3)
+  rejectReason           String?                    @map("reject_reason") @db.VarChar(200)
+  cancelReason           String?                    @map("cancel_reason") @db.VarChar(200)
+  cancelledBy            RegistrationCancelledBy?   @map("cancelled_by")
+  remark                 String?                    @db.VarChar(500)
+  adminRemark            String?                    @map("admin_remark") @db.VarChar(500)
+  locale                 String                     @db.VarChar(10)
+  submittedAt            DateTime                   @map("submitted_at") @db.DateTime(3)
+
+  @@index([targetType, targetId, status])
+  @@index([userId, createdAt])
+  @@index([status, paymentDeadlineAt])
+  @@index([paidAt])
+  @@index([refundedAt])
+  @@map("registrations")
+}
+
+model Banner {
+  id              String         @id @db.Char(26)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int            @default(0)
+  version         Int            @default(0)
+  createdBy       String?        @map("created_by") @db.Char(26)
+  updatedBy       String?        @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?      @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?          @map("translation_meta")
+  position        BannerPosition
+  title           Json
+  subtitle        Json?
+  imagePc         Json           @map("image_pc")
+  imageMobile     Json           @map("image_mobile")
+  linkType        BannerLinkType @map("link_type")
+  linkTarget      String?        @map("link_target") @db.VarChar(500)
+  openInNewTab    Boolean        @map("open_in_new_tab")
+  startAt         DateTime?      @map("start_at") @db.DateTime(3)
+  endAt           DateTime?      @map("end_at") @db.DateTime(3)
+  enabled         Boolean
+
+  @@map("banners")
+}
+
+model Partner {
+  id              String    @id @db.Char(26)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int       @default(0)
+  version         Int       @default(0)
+  createdBy       String?   @map("created_by") @db.Char(26)
+  updatedBy       String?   @map("updated_by") @db.Char(26)
+  deletedAt       DateTime? @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?     @map("translation_meta")
+  name            Json
+  logoFileId      String    @map("logo_file_id") @db.Char(26)
+  url             String?   @db.VarChar(500)
+  enabled         Boolean
+
+  @@map("partners")
+}
+
+model ArticleCategory {
+  createdAt            DateTime                            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime                            @updatedAt @map("updated_at") @db.DateTime(3)
+  code                 String                              @id @db.VarChar(30)
+  channel              ArticleCategoryChannel
+  name                 Json
+  customerServiceScene ArticleCategoryCustomerServiceScene @map("customer_service_scene")
+  showAutoReply        Boolean                             @map("show_auto_reply")
+  enabled              Boolean
+  sort                 Int                                 @default(0)
+
+  @@map("article_categories")
+}
+
+model Article {
+  id              String        @id @db.Char(26)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int           @default(0)
+  version         Int           @default(0)
+  createdBy       String?       @map("created_by") @db.Char(26)
+  updatedBy       String?       @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?     @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?         @map("translation_meta")
+  slug            String        @unique @db.VarChar(80)
+  categoryCode    String        @map("category_code") @db.VarChar(30)
+  title           Json
+  summary         Json
+  coverFileId     String?       @map("cover_file_id") @db.Char(26)
+  content         Json
+  author          String?       @db.VarChar(50)
+  tags            Json
+  pinned          Boolean
+  activity        Json?
+  status          ArticleStatus
+  scheduledAt     DateTime?     @map("scheduled_at") @db.DateTime(3)
+  publishedAt     DateTime?     @map("published_at") @db.DateTime(3)
+  viewCount       Int           @default(0) @map("view_count")
+  seo             Json
+
+  @@index([categoryCode, status, pinned, publishedAt])
+  @@index([status, scheduledAt])
+  @@map("articles")
+}
+
+model Page {
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  key             String    @id @db.VarChar(40)
+  title           Json
+  content         Json
+  requiresConsent Boolean   @map("requires_consent")
+  currentVersion  Int       @default(0) @map("current_version")
+  publishedAt     DateTime? @map("published_at") @db.DateTime(3)
+  version         Int       @default(0)
+  translationMeta Json?     @map("translation_meta")
+  updatedBy       String?   @map("updated_by") @db.Char(26)
+
+  @@map("pages")
+}
+
+model PageVersion {
+  id               String   @id @db.Char(26)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  pageKey          String   @map("page_key") @db.VarChar(40)
+  versionNo        Int      @map("version_no")
+  title            Json
+  content          Json
+  changeNote       String?  @map("change_note") @db.VarChar(200)
+  requireReconsent Boolean  @map("require_reconsent")
+  publishedAt      DateTime @map("published_at") @db.DateTime(3)
+  publishedBy      String   @map("published_by") @db.Char(26)
+
+  @@unique([pageKey, versionNo])
+  @@map("page_versions")
+}
+
+model AboutStat {
+  id              String    @id @db.Char(26)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int       @default(0)
+  version         Int       @default(0)
+  createdBy       String?   @map("created_by") @db.Char(26)
+  updatedBy       String?   @map("updated_by") @db.Char(26)
+  deletedAt       DateTime? @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?     @map("translation_meta")
+  label           Json
+  value           String    @db.VarChar(20)
+  enabled         Boolean
+
+  @@map("about_stats")
+}
+
+model Base {
+  id              String     @id @db.Char(26)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int        @default(0)
+  version         Int        @default(0)
+  createdBy       String?    @map("created_by") @db.Char(26)
+  updatedBy       String?    @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?  @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?      @map("translation_meta")
+  slug            String     @unique @db.VarChar(80)
+  name            Json
+  region          Json
+  coverFileId     String     @map("cover_file_id") @db.Char(26)
+  gallery         Json
+  summary         Json
+  content         Json
+  address         Json
+  lat             Decimal?   @db.Decimal(9, 6)
+  lng             Decimal?   @db.Decimal(9, 6)
+  status          BaseStatus
+
+  @@map("bases")
+}
+
+model Leader {
+  id              String         @id @db.Char(26)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int            @default(0)
+  version         Int            @default(0)
+  createdBy       String?        @map("created_by") @db.Char(26)
+  updatedBy       String?        @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?      @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?          @map("translation_meta")
+  name            Json
+  avatarFileId    String?        @map("avatar_file_id") @db.Char(26)
+  country         String         @db.Char(2)
+  position        LeaderPosition
+  positionLabel   Json?          @map("position_label")
+  bio             Json?
+  enabled         Boolean
+
+  @@map("leaders")
+}
+
+model ExpertSpecialty {
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  code      String   @id @db.VarChar(30)
+  name      Json
+  enabled   Boolean
+  sort      Int      @default(0)
+
+  @@map("expert_specialties")
+}
+
+model Expert {
+  id              String       @id @db.Char(26)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int          @default(0)
+  version         Int          @default(0)
+  createdBy       String?      @map("created_by") @db.Char(26)
+  updatedBy       String?      @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?    @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?        @map("translation_meta")
+  name            Json
+  photoFileId     String       @map("photo_file_id") @db.Char(26)
+  country         String       @db.Char(2)
+  city            Json
+  lat             Decimal?     @db.Decimal(9, 6)
+  lng             Decimal?     @db.Decimal(9, 6)
+  specialties     Json
+  title           Json
+  bio             Json?
+  featured        Boolean
+  status          ExpertStatus
+
+  @@map("experts")
+}
+
+model CustomerService {
+  id              String    @id @db.Char(26)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int       @default(0)
+  version         Int       @default(0)
+  createdBy       String?   @map("created_by") @db.Char(26)
+  updatedBy       String?   @map("updated_by") @db.Char(26)
+  deletedAt       DateTime? @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?     @map("translation_meta")
+  name            Json
+  avatarFileId    String?   @map("avatar_file_id") @db.Char(26)
+  phone           String?   @db.VarChar(30)
+  wechatId        String?   @map("wechat_id") @db.VarChar(50)
+  wechatQrFileId  String?   @map("wechat_qr_file_id") @db.Char(26)
+  email           String?   @db.VarChar(254)
+  languages       Json
+  scenes          Json
+  workingHours    Json      @map("working_hours")
+  autoReply       Json      @map("auto_reply")
+  enabled         Boolean
+
+  @@map("customer_services")
+}
+
+model Message {
+  id           String              @id @db.Char(26)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  userId       String              @map("user_id") @db.Char(26)
+  category     MessageCategory
+  subject      String              @db.VarChar(100)
+  content      String              @db.Text
+  contactName  String?             @map("contact_name") @db.VarChar(50)
+  contactPhone String?             @map("contact_phone") @db.VarChar(30)
+  contactEmail String?             @map("contact_email") @db.VarChar(254)
+  relatedType  MessageRelatedType? @map("related_type")
+  relatedId    String?             @map("related_id") @db.Char(26)
+  status       MessageStatus
+  reply        String?             @db.Text
+  repliedBy    String?             @map("replied_by") @db.Char(26)
+  repliedAt    DateTime?           @map("replied_at") @db.DateTime(3)
+  locale       String              @db.VarChar(10)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("messages")
+}
+
+model NewsletterSubscriber {
+  id               String                     @id @db.Char(26)
+  createdAt        DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime                   @updatedAt @map("updated_at") @db.DateTime(3)
+  email            String                     @unique @db.VarChar(254)
+  locale           String                     @db.VarChar(10)
+  status           NewsletterSubscriberStatus
+  confirmTokenHash String?                    @map("confirm_token_hash") @db.Char(64)
+  unsubscribeToken String                     @unique @map("unsubscribe_token") @db.Char(32)
+  source           String?                    @db.VarChar(50)
+  userId           String?                    @map("user_id") @db.Char(26)
+  confirmedAt      DateTime?                  @map("confirmed_at") @db.DateTime(3)
+  unsubscribedAt   DateTime?                  @map("unsubscribed_at") @db.DateTime(3)
+
+  @@map("newsletter_subscribers")
+}
+
+model NotificationTemplate {
+  id                   String                      @id @db.Char(26)
+  createdAt            DateTime                    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime                    @updatedAt @map("updated_at") @db.DateTime(3)
+  key                  String                      @db.VarChar(60)
+  channel              NotificationTemplateChannel
+  locale               String                      @db.VarChar(10)
+  subject              String?                     @db.VarChar(200)
+  body                 String                      @db.Text
+  providerTemplateCode String?                     @map("provider_template_code") @db.VarChar(50)
+  enabled              Boolean
+
+  @@unique([key, channel, locale])
+  @@map("notification_templates")
+}
+
+model Notification {
+  id        String    @id @db.Char(26)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  userId    String    @map("user_id") @db.Char(26)
+  key       String    @db.VarChar(60)
+  title     String    @db.VarChar(200)
+  body      String    @db.Text
+  link      String?   @db.VarChar(500)
+  data      Json?
+  readAt    DateTime? @map("read_at") @db.DateTime(3)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id                String                      @id @db.Char(26)
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime                    @updatedAt @map("updated_at") @db.DateTime(3)
+  key               String                      @db.VarChar(60)
+  channel           NotificationDeliveryChannel
+  locale            String                      @db.VarChar(10)
+  userId            String?                     @map("user_id") @db.Char(26)
+  toMasked          String                      @map("to_masked") @db.VarChar(64)
+  toHash            String                      @map("to_hash") @db.Char(64)
+  status            NotificationDeliveryStatus
+  attempts          Int                         @default(0)
+  error             String?                     @db.VarChar(500)
+  providerMessageId String?                     @map("provider_message_id") @db.VarChar(100)
+  sentAt            DateTime?                   @map("sent_at") @db.DateTime(3)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("notification_deliveries")
+}
+
+model ProductCategory {
+  id              String    @id @db.Char(26)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int       @default(0)
+  version         Int       @default(0)
+  createdBy       String?   @map("created_by") @db.Char(26)
+  updatedBy       String?   @map("updated_by") @db.Char(26)
+  deletedAt       DateTime? @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?     @map("translation_meta")
+  slug            String    @unique @db.VarChar(80)
+  name            Json
+  enabled         Boolean
+
+  @@map("product_categories")
+}
+
+model Product {
+  id              String        @id @db.Char(26)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int           @default(0)
+  version         Int           @default(0)
+  createdBy       String?       @map("created_by") @db.Char(26)
+  updatedBy       String?       @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?     @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?         @map("translation_meta")
+  slug            String        @unique @db.VarChar(80)
+  categoryId      String        @map("category_id") @db.Char(26)
+  name            Json
+  subtitle        Json?
+  images          Json
+  description     Json
+  badges          Json
+  specs           Json
+  status          ProductStatus
+  minPriceBase    Int           @map("min_price_base")
+  salesCount      Int           @default(0) @map("sales_count")
+  seo             Json
+
+  @@index([categoryId, status, sort])
+  @@index([status, createdAt])
+  @@map("products")
+}
+
+model ProductSku {
+  id             String   @id @db.Char(26)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  productId      String   @map("product_id") @db.Char(26)
+  skuCode        String   @unique @map("sku_code") @db.VarChar(50)
+  specValues     Json     @map("spec_values")
+  specKey        String   @map("spec_key") @db.VarChar(200)
+  priceBase      Int      @map("price_base")
+  priceOverrides Int      @map("price_overrides")
+  stock          Int
+  enabled        Boolean
+  sort           Int      @default(0)
+  version        Int      @default(0)
+
+  @@unique([productId, specKey])
+  @@map("product_skus")
+}
+
+model InventoryLog {
+  id         String             @id @db.Char(26)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  skuId      String             @map("sku_id") @db.Char(26)
+  delta      Int
+  stockAfter Int                @map("stock_after")
+  reason     InventoryLogReason
+  refType    String?            @map("ref_type") @db.VarChar(20)
+  refId      String?            @map("ref_id") @db.Char(26)
+  adminId    String?            @map("admin_id") @db.Char(26)
+  remark     String?            @db.VarChar(200)
+
+  @@index([skuId, createdAt])
+  @@map("inventory_logs")
+}
+
+model Order {
+  id                String              @id @db.Char(26)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  orderNo           String              @unique @map("order_no") @db.VarChar(20)
+  userId            String              @map("user_id") @db.Char(26)
+  status            OrderStatus
+  subtotalBase      Int                 @map("subtotal_base")
+  shippingFeeBase   Int                 @map("shipping_fee_base")
+  discountBase      Int                 @map("discount_base")
+  totalBase         Int                 @map("total_base")
+  displayCurrency   String              @map("display_currency") @db.Char(3)
+  displayTotal      Int                 @map("display_total")
+  rateSnapshotId    String              @map("rate_snapshot_id") @db.Char(26)
+  contact           Json
+  shipping          Json
+  buyerRemark       String?             @map("buyer_remark") @db.VarChar(500)
+  stockLocked       Boolean             @map("stock_locked")
+  confirmedAt       DateTime?           @map("confirmed_at") @db.DateTime(3)
+  paymentDeadlineAt DateTime?           @map("payment_deadline_at") @db.DateTime(3)
+  paymentRemindedAt DateTime?           @map("payment_reminded_at") @db.DateTime(3)
+  paymentMethod     OrderPaymentMethod? @map("payment_method")
+  paidAmount        Int?                @map("paid_amount")
+  paidAmountBase    Int?                @map("paid_amount_base")
+  paidCurrency      String?             @map("paid_currency") @db.Char(3)
+  paidAt            DateTime?           @map("paid_at") @db.DateTime(3)
+  paymentRemark     String?             @map("payment_remark") @db.VarChar(200)
+  shippingCarrier   String?             @map("shipping_carrier") @db.VarChar(50)
+  trackingNo        String?             @map("tracking_no") @db.VarChar(50)
+  shippedAt         DateTime?           @map("shipped_at") @db.DateTime(3)
+  completedAt       DateTime?           @map("completed_at") @db.DateTime(3)
+  cancelledAt       DateTime?           @map("cancelled_at") @db.DateTime(3)
+  cancelReason      String?             @map("cancel_reason") @db.VarChar(200)
+  cancelledBy       OrderCancelledBy?   @map("cancelled_by")
+  refundAmount      Int?                @map("refund_amount")
+  refundAmountBase  Int?                @map("refund_amount_base")
+  refundedAt        DateTime?           @map("refunded_at") @db.DateTime(3)
+  refundRemark      String?             @map("refund_remark") @db.VarChar(200)
+  restocked         Boolean
+  adminRemark       String?             @map("admin_remark") @db.VarChar(500)
+  locale            String              @db.VarChar(10)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([paidAt])
+  @@index([refundedAt])
+  @@index([status, paymentDeadlineAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id            String   @id @db.Char(26)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  orderId       String   @map("order_id") @db.Char(26)
+  productId     String   @map("product_id") @db.Char(26)
+  skuId         String   @map("sku_id") @db.Char(26)
+  productName   Json     @map("product_name")
+  specText      Json     @map("spec_text")
+  imageFileId   String?  @map("image_file_id") @db.Char(26)
+  unitPriceBase Int      @map("unit_price_base")
+  quantity      Int
+  subtotalBase  Int      @map("subtotal_base")
+
+  @@map("order_items")
+}
+
+model Team {
+  id              String     @id @db.Char(26)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int        @default(0)
+  version         Int        @default(0)
+  createdBy       String?    @map("created_by") @db.Char(26)
+  updatedBy       String?    @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?  @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?      @map("translation_meta")
+  slug            String     @unique @db.VarChar(80)
+  name            Json
+  logoFileId      String?    @map("logo_file_id") @db.Char(26)
+  country         String     @db.Char(2)
+  city            Json
+  type            TeamType
+  foundedYear     Int?       @map("founded_year")
+  intro           Json?
+  website         String?    @db.VarChar(500)
+  socials         Json
+  status          TeamStatus
+
+  @@map("teams")
+}
+
+model Work {
+  id              String     @id @db.Char(26)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int        @default(0)
+  version         Int        @default(0)
+  createdBy       String?    @map("created_by") @db.Char(26)
+  updatedBy       String?    @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?  @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?      @map("translation_meta")
+  title           Json
+  teamId          String?    @map("team_id") @db.Char(26)
+  eventId         String?    @map("event_id") @db.Char(26)
+  seasonId        String     @map("season_id") @db.Char(26)
+  description     Json?
+  coverFileId     String?    @map("cover_file_id") @db.Char(26)
+  video           Json
+  likeCount       Int        @default(0) @map("like_count")
+  favoriteCount   Int        @default(0) @map("favorite_count")
+  viewCount       Int        @default(0) @map("view_count")
+  featured        Boolean
+  status          WorkStatus
+  publishedAt     DateTime?  @map("published_at") @db.DateTime(3)
+
+  @@index([seasonId, status, publishedAt])
+  @@index([eventId])
+  @@index([teamId])
+  @@map("works")
+}
+
+model WorkLike {
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  userId    String   @map("user_id") @db.Char(26)
+  workId    String   @map("work_id") @db.Char(26)
+
+  @@id([userId, workId])
+  @@map("work_likes")
+}
+
+model Favorite {
+  createdAt  DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  targetType FavoriteTargetType @map("target_type")
+  targetId   String             @map("target_id") @db.Char(26)
+  userId     String             @map("user_id") @db.Char(26)
+
+  @@id([userId, targetType, targetId])
+  @@map("favorites")
+}
+
+model VoteCampaign {
+  id              String             @id @db.Char(26)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  sort            Int                @default(0)
+  version         Int                @default(0)
+  createdBy       String?            @map("created_by") @db.Char(26)
+  updatedBy       String?            @map("updated_by") @db.Char(26)
+  deletedAt       DateTime?          @map("deleted_at") @db.DateTime(3)
+  translationMeta Json?              @map("translation_meta")
+  title           Json
+  description     Json?
+  seasonId        String?            @map("season_id") @db.Char(26)
+  coverFileId     String?            @map("cover_file_id") @db.Char(26)
+  startAt         DateTime           @map("start_at") @db.DateTime(3)
+  endAt           DateTime           @map("end_at") @db.DateTime(3)
+  rules           Json
+  status          VoteCampaignStatus
+
+  @@map("vote_campaigns")
+}
+
+model VoteItem {
+  id           String   @id @db.Char(26)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  campaignId   String   @map("campaign_id") @db.Char(26)
+  workId       String   @map("work_id") @db.Char(26)
+  sort         Int      @default(0)
+  voteCount    Int      @default(0) @map("vote_count")
+  flaggedCount Int      @default(0) @map("flagged_count")
+
+  @@unique([campaignId, workId])
+  @@map("vote_items")
+}
+
+model VoteRecord {
+  id         String           @id @db.Char(26)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  campaignId String           @map("campaign_id") @db.Char(26)
+  itemId     String           @map("item_id") @db.Char(26)
+  userId     String           @map("user_id") @db.Char(26)
+  voteDate   DateTime         @map("vote_date") @db.Date
+  ip         String?          @db.VarChar(45)
+  deviceId   String?          @map("device_id") @db.VarChar(64)
+  ua         String?          @db.VarChar(255)
+  status     VoteRecordStatus
+  flagReason String?          @map("flag_reason") @db.VarChar(100)
+  reviewedBy String?          @map("reviewed_by") @db.Char(26)
+  reviewedAt DateTime?        @map("reviewed_at") @db.DateTime(3)
+
+  @@index([campaignId, userId, voteDate])
+  @@index([campaignId, ip, voteDate])
+  @@index([campaignId, deviceId, voteDate])
+  @@index([campaignId, status])
+  @@map("vote_records")
+}
+
+model VoteDailyCounter {
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  total      Int      @default(0)
+  perItem    Json     @map("per_item")
+  campaignId String   @map("campaign_id") @db.Char(26)
+  userId     String   @map("user_id") @db.Char(26)
+  voteDate   DateTime @map("vote_date") @db.Date
+
+  @@id([campaignId, userId, voteDate])
+  @@map("vote_daily_counters")
+}
+
+model EventResult {
+  id           String   @id @db.Char(26)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  eventId      String   @map("event_id") @db.Char(26)
+  divisionCode String?  @map("division_code") @db.VarChar(30)
+  teamId       String   @map("team_id") @db.Char(26)
+  place        Int
+  totalScore   Decimal  @map("total_score") @db.Decimal(6, 3)
+  captions     Json
+  published    Boolean
+  sort         Int      @default(0)
+
+  @@unique([eventId, divisionCode, teamId])
+  @@map("event_results")
+}

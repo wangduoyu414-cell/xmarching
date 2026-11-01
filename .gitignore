@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.vite/
+.turbo/
+next-env.d.ts
+
+# 本地环境与密钥（只提交 *.example 模板）
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# 本地临时文件
+.local/
+.DS_Store
+*.log

@@ -1,0 +1,22 @@
+# 后端规格问题与处理记录
+
+1. 02 数据模型 §1.10–1.14 等省略若干字段类型；采用同名字段已定义类型（IP VARCHAR(45)、UA VARCHAR(255)、email VARCHAR(254)、phone VARCHAR(20)、时间 DATETIME(3)、引用 CHAR(26)），均为技术映射，不改变 API。
+2. 03 §3.2 通用 CRUD 与 admins/roles 结构不完全适配：roles 无软删除/version/sort，admins 无 version/sort。按各表实际字段实现，roles 内置角色不可删除；不向数据库添加业务字段。管理员创建密码、角色关联字段的 DTO 未明确：将明确记录实际 DTO 供前端核对，不改变既有具名接口。
+3. 02 §7.9 可空 divisionCode 参与 MySQL 唯一约束，NULL 不能防重复：先保留文档模型；P3 前需明确无组别的唯一性方案。
+4. 02 §1.15 translation_tasks.entityId CHAR(26) 但注明可存 pages.key（最长 40），存在长度矛盾：先保留类型，P1 翻译单页前需确认扩宽。
+5. 01 §19 同时要求真实与 MOCK 适配器，但短信/翻译/汇率供应商尚未确定。P0 提供完整接口与本地 MOCK，SMTP/S3 使用实际协议；未实现的生产供应商配置启动失败，不能静默走 MOCK。生产供应商实现待明确供应商后推进。
+6. 01 §20 任务先注册、P0 只实现 notify.deliver/revalidate.web：其他任务登记在任务目录但不激活调度，避免未实现任务被误报执行成功。
+
+## 本次落地说明（2026-10-31）
+
+- 管理员 DTO 已在 OpenAPI 明确为创建 `{username,password,displayName,email?,phone?,roleIds}`；更新 `{displayName?,email?,phone?,status?,roleIds?}`。管理员支持软删除、回收站列表和恢复，恢复后保持 DISABLED，再由管理员显式启用；角色物理删除仅允许未被引用的非内置角色。没有不存在的 version/sort 字段。
+- 开发环境 Cookie 不设 Secure，以允许 localhost HTTP 联调；生产强制 Secure。生产 MOCK 配置被拒绝。
+- 管理员权限 P0 每请求查询数据库，不缓存。这样角色修改即时生效；后续若增加缓存必须保留同一验收语义。
+- P0 `/site` 只返回文档允许的最小字段，不假造 P1 内容；完整 SiteConfig、内容、用户注册、会员等属于 P1。
+- 全部 19 个任务在任务目录登记，只激活 P0 的通知发送和前端刷新。`search:rebuild` P0 返回退出码 2 并说明处理器属于 P1。
+- 原文 §10 写“限流均可配置”，但 §17 没有全站 API/后台登录的配置字段。当前实现使用文档明确的默认值；若需要后台修改这些数值，先补充配置契约。
+- 机器翻译、点播等 MOCK 是基础服务接口，不等于 P1 翻译工作流、P3 实际视频上传已交付。SMTP/S3 有真实协议适配；生产短信、汇率、翻译、点播待选择服务商与提供必要配置后接入。
+- `world-countries` 用于中心坐标，`countries-list` 用于电话区号，`i18n-iso-countries` 用于名称；排除数据源附带的非 ISO 正式分配 XK 项后导入 249 项。zh-TW 名称使用运行时 Intl 的繁体中文名称；TW/HK/MO 按规划覆盖全部 14 种语言。
+- 初始迁移为管理员角色关联添加外键，防止并发删除角色产生悬空授权关系；其他业务关联和 P1–P3 业务状态约束待各模块实现验证。
+
+- 本机已有 MySQL 占用 3306，独立 Compose 数据库宿主机映射为 3307。MinIO 官方镜像在实际拉取时返回 401；本地改为从 [上游最终安全修复版本](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z) 的固定提交构建，许可证随镜像保留。上游仓库已归档，P5 生产存储方案需单独选型。

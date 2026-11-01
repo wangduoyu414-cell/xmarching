@@ -1,0 +1,126 @@
+import 'dotenv/config';
+import { Injectable } from '@nestjs/common';
+
+const required = [
+  'DATABASE_URL',
+  'REDIS_URL',
+  'MEILI_HOST',
+  'MEILI_MASTER_KEY',
+  'JWT_USER_SECRET',
+  'JWT_ADMIN_SECRET',
+  'PREVIEW_SECRET',
+  'HASH_PEPPER',
+  'ID_ENCRYPTION_KEYS',
+  'ID_ENCRYPTION_ACTIVE_KEY',
+  'APP_BASE_URL',
+  'WEB_ORIGIN',
+  'ADMIN_ORIGIN',
+  'REVALIDATE_URL',
+  'REVALIDATE_SECRET',
+  'STORAGE_ENDPOINT',
+  'STORAGE_REGION',
+  'STORAGE_ACCESS_KEY_ID',
+  'STORAGE_ACCESS_KEY_SECRET',
+  'STORAGE_PUBLIC_BUCKET',
+  'STORAGE_PRIVATE_BUCKET',
+  'CDN_BASE_URL',
+  'SMTP_HOST',
+  'EMAIL_FROM',
+] as const;
+export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
+  const errors: string[] = [];
+  const env: Record<string, string> = Object.fromEntries(
+    Object.entries(input).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  for (const key of required) if (!env[key]?.trim()) errors.push(`${key}: required`);
+  for (const key of [
+    'JWT_USER_SECRET',
+    'JWT_ADMIN_SECRET',
+    'PREVIEW_SECRET',
+    'HASH_PEPPER',
+    'REVALIDATE_SECRET',
+  ])
+    if (env[key] && env[key].length < 32) errors.push(`${key}: minimum 32 characters`);
+  if (env.JWT_USER_SECRET && env.JWT_USER_SECRET === env.JWT_ADMIN_SECRET)
+    errors.push('JWT_ADMIN_SECRET: must differ from JWT_USER_SECRET');
+  for (const key of [
+    'APP_BASE_URL',
+    'WEB_ORIGIN',
+    'ADMIN_ORIGIN',
+    'MEILI_HOST',
+    'REVALIDATE_URL',
+    'STORAGE_ENDPOINT',
+    'CDN_BASE_URL',
+  ])
+    if (env[key]) {
+      try {
+        const url = new URL(env[key]);
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+        if (['WEB_ORIGIN', 'ADMIN_ORIGIN'].includes(key) && url.origin !== env[key])
+          throw new Error();
+      } catch {
+        errors.push(`${key}: invalid HTTP URL/origin`);
+      }
+    }
+  for (const [key, protocol] of [
+    ['DATABASE_URL', 'mysql:'],
+    ['REDIS_URL', 'redis:'],
+  ])
+    if (env[key]) {
+      try {
+        const u = new URL(env[key]);
+        if (u.protocol !== protocol && !(key === 'REDIS_URL' && u.protocol === 'rediss:'))
+          throw new Error();
+      } catch {
+        errors.push(`${key}: invalid connection URL`);
+      }
+    }
+  try {
+    const keys = JSON.parse(env.ID_ENCRYPTION_KEYS ?? '{}') as Record<string, string>;
+    if (
+      !keys[env.ID_ENCRYPTION_ACTIVE_KEY] ||
+      Object.values(keys).some(
+        (v) => typeof v !== 'string' || Buffer.from(v, 'base64').length !== 32,
+      )
+    )
+      throw new Error();
+  } catch {
+    errors.push('ID_ENCRYPTION_KEYS: valid JSON with active 32-byte key required');
+  }
+  env.NODE_ENV ??= 'development';
+  env.PORT ??= '3000';
+  env.LOG_LEVEL ??= 'info';
+  env.SMTP_PORT ??= '1025';
+  for (const k of ['PORT', 'SMTP_PORT'])
+    if (!/^\d+$/.test(env[k]) || +env[k] < 1 || +env[k] > 65535) errors.push(`${k}: invalid port`);
+  for (const k of ['SMS', 'CAPTCHA', 'FX', 'TRANSLATE', 'VOD']) {
+    env[`${k}_PROVIDER`] ??= 'MOCK';
+    if (env[`${k}_PROVIDER`] !== 'MOCK')
+      errors.push(`${k}_PROVIDER: production adapter not configured in P0`);
+  }
+  env.STORAGE_PROVIDER ??= 'MOCK';
+  env.EMAIL_PROVIDER ??= 'MOCK';
+  if (!['MOCK', 'S3'].includes(env.STORAGE_PROVIDER))
+    errors.push('STORAGE_PROVIDER: use MOCK (MinIO) or S3');
+  if (!['MOCK', 'SMTP'].includes(env.EMAIL_PROVIDER))
+    errors.push('EMAIL_PROVIDER: use MOCK (Mailpit) or SMTP');
+  env.SWAGGER_ENABLED ??= env.NODE_ENV === 'production' ? 'false' : 'true';
+  if (env.NODE_ENV === 'production') {
+    if (Object.entries(env).some(([k, v]) => k.endsWith('_PROVIDER') && v === 'MOCK'))
+      errors.push('MOCK providers are prohibited in production');
+    if (env.DEV_FIXED_VERIFY_CODE) errors.push('DEV_FIXED_VERIFY_CODE is prohibited in production');
+    if (env.SWAGGER_ENABLED === 'true') errors.push('SWAGGER_ENABLED must be false in production');
+  }
+  if (errors.length) throw new Error(`Configuration invalid:\n${errors.join('\n')}`);
+  return env;
+}
+@Injectable()
+export class Env {
+  readonly values = validateEnv(process.env);
+  get(key: string): string {
+    return this.values[key] ?? '';
+  }
+  get isProduction(): boolean {
+    return this.get('NODE_ENV') === 'production';
+  }
+}

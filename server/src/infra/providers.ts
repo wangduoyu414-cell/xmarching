@@ -1,0 +1,230 @@
+import { Injectable } from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createTransport } from 'nodemailer';
+import {
+  S3Client,
+  HeadObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+  HeadBucketCommand,
+} from '@aws-sdk/client-s3';
+import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { ulid } from 'ulid';
+import { Env } from '../config/env';
+import { BizException } from '../common/errors/biz.exception';
+
+export interface SmsProvider {
+  send(p: {
+    phoneE164: string;
+    templateKey: string;
+    locale: string;
+    params: Record<string, string>;
+  }): Promise<{ messageId: string }>;
+}
+export interface EmailProvider {
+  send(p: {
+    to: string;
+    subject: string;
+    html: string;
+    text?: string;
+  }): Promise<{ messageId: string }>;
+}
+export interface CaptchaProvider {
+  verify(p: { ticket: string; ip: string; scene: string }): Promise<boolean>;
+}
+export type Bucket = 'PUBLIC' | 'PRIVATE';
+export interface StorageProvider {
+  createPostPolicy(p: {
+    bucket: Bucket;
+    objectKey: string;
+    contentType: string;
+    maxBytes: number;
+    expiresInSec: number;
+  }): Promise<{ url: string; fields: Record<string, string> }>;
+  headObject(
+    bucket: Bucket,
+    objectKey: string,
+  ): Promise<{ size: number; contentType: string } | null>;
+  readRange(bucket: Bucket, objectKey: string, start: number, end: number): Promise<Buffer>;
+  signGetUrl(bucket: Bucket, objectKey: string, expiresInSec: number): Promise<string>;
+  publicUrl(objectKey: string): string;
+  deleteObject(bucket: Bucket, objectKey: string): Promise<void>;
+}
+export interface FxProvider {
+  fetchRates(p: {
+    base: 'CNY';
+    symbols: string[];
+  }): Promise<{ rates: Record<string, string>; asOf: Date }>;
+}
+export interface TranslateProvider {
+  translate(p: {
+    texts: string[];
+    from: string;
+    to: string;
+    format: 'text' | 'html';
+    glossary: { source: string; target: string }[];
+  }): Promise<string[]>;
+}
+export interface VodProvider {
+  createUploadAuth(p: {
+    title: string;
+    fileName: string;
+    size: number;
+  }): Promise<{ videoId: string; uploadAddress: string; uploadAuth: string; expiresAt: Date }>;
+  getVideoInfo(videoId: string): Promise<{
+    status: 'UPLOADING' | 'TRANSCODING' | 'READY' | 'FAILED';
+    durationSec?: number;
+    snapshotUrl?: string;
+  }>;
+  signPlayUrl(videoId: string, ttlSec: number): Promise<{ hlsUrl: string; expiresAt: Date }>;
+  verifyCallback(headers: Record<string, string>, rawBody: string): boolean;
+  deleteVideo(videoId: string): Promise<void>;
+}
+export const MOCK_RATES: Record<string, string> = {
+  CNY: '1',
+  USD: '0.13889',
+  EUR: '0.12821',
+  JPY: '21.0',
+  KRW: '190.5',
+  TWD: '4.5',
+  HKD: '1.08',
+  GBP: '0.10989',
+};
+@Injectable()
+export class Providers {
+  readonly sms: SmsProvider = { send: async () => ({ messageId: 'mock-' + ulid() }) };
+  readonly captcha: CaptchaProvider = { verify: async (p) => p.ticket === 'dev-pass' };
+  readonly fx: FxProvider = {
+    fetchRates: async (p) => ({
+      rates: Object.fromEntries(
+        p.symbols.filter((s) => MOCK_RATES[s]).map((s) => [s, MOCK_RATES[s]]),
+      ),
+      asOf: new Date(),
+    }),
+  };
+  readonly translate: TranslateProvider = {
+    translate: async (p) => p.texts.map((t) => `[${p.to}] ${t}`),
+  };
+  readonly email: EmailProvider;
+  readonly s3: S3Client;
+  readonly storage: StorageProvider;
+  readonly vod: VodProvider;
+  constructor(private readonly env: Env) {
+    const transport = createTransport({
+      host: env.get('SMTP_HOST'),
+      port: +env.get('SMTP_PORT'),
+      secure: env.get('SMTP_PORT') === '465',
+      auth: env.get('SMTP_USER')
+        ? { user: env.get('SMTP_USER'), pass: env.get('SMTP_PASS') }
+        : undefined,
+      connectionTimeout: 5000,
+    });
+    this.email = {
+      send: async (p) => {
+        const r = await transport.sendMail({ ...p, from: env.get('EMAIL_FROM') });
+        return { messageId: String(r.messageId) };
+      },
+    };
+    this.s3 = new S3Client({
+      endpoint: env.get('STORAGE_ENDPOINT'),
+      region: env.get('STORAGE_REGION'),
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: env.get('STORAGE_ACCESS_KEY_ID'),
+        secretAccessKey: env.get('STORAGE_ACCESS_KEY_SECRET'),
+      },
+    });
+    const signingClient = new S3Client({
+      endpoint: env.get('STORAGE_PUBLIC_ENDPOINT') || env.get('STORAGE_ENDPOINT'),
+      region: env.get('STORAGE_REGION'),
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: env.get('STORAGE_ACCESS_KEY_ID'),
+        secretAccessKey: env.get('STORAGE_ACCESS_KEY_SECRET'),
+      },
+    });
+    const bucket = (b: Bucket) =>
+      env.get(b === 'PUBLIC' ? 'STORAGE_PUBLIC_BUCKET' : 'STORAGE_PRIVATE_BUCKET');
+    this.storage = {
+      createPostPolicy: async (p) =>
+        createPresignedPost(signingClient, {
+          Bucket: bucket(p.bucket),
+          Key: p.objectKey,
+          Expires: p.expiresInSec,
+          Fields: { 'Content-Type': p.contentType },
+          Conditions: [
+            ['eq', '$key', p.objectKey],
+            ['eq', '$Content-Type', p.contentType],
+            ['content-length-range', 1, p.maxBytes],
+          ],
+        }),
+      headObject: async (b, k) => {
+        try {
+          const r = await this.s3.send(new HeadObjectCommand({ Bucket: bucket(b), Key: k }));
+          return { size: r.ContentLength ?? 0, contentType: r.ContentType ?? '' };
+        } catch (e) {
+          if ((e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+            return null;
+          throw e;
+        }
+      },
+      readRange: async (b, k, start, end) => {
+        const r = await this.s3.send(
+          new GetObjectCommand({ Bucket: bucket(b), Key: k, Range: `bytes=${start}-${end}` }),
+        );
+        return Buffer.from(await r.Body!.transformToByteArray());
+      },
+      signGetUrl: async (b, k, ttl) =>
+        getSignedUrl(signingClient, new GetObjectCommand({ Bucket: bucket(b), Key: k }), {
+          expiresIn: ttl,
+        }),
+      publicUrl: (k) =>
+        env.get('CDN_BASE_URL').replace(/\/$/, '') +
+        '/' +
+        k.split('/').map(encodeURIComponent).join('/'),
+      deleteObject: async (b, k) => {
+        await this.s3.send(new DeleteObjectCommand({ Bucket: bucket(b), Key: k }));
+      },
+    };
+    const videos = new Set<string>();
+    this.vod = {
+      createUploadAuth: async () => {
+        const videoId = ulid();
+        videos.add(videoId);
+        return {
+          videoId,
+          uploadAddress: env.get('STORAGE_ENDPOINT'),
+          uploadAuth: 'mock-' + videoId,
+          expiresAt: new Date(Date.now() + 3600000),
+        };
+      },
+      getVideoInfo: async (id) => ({ status: videos.has(id) ? 'READY' : 'FAILED' }),
+      signPlayUrl: async (id, ttl) => {
+        if (!videos.has(id)) throw new BizException('NOT_FOUND');
+        if (!env.get('VOD_MOCK_HLS_URL')) throw new BizException('UPSTREAM_UNAVAILABLE');
+        return {
+          hlsUrl: env.get('VOD_MOCK_HLS_URL'),
+          expiresAt: new Date(Date.now() + ttl * 1000),
+        };
+      },
+      verifyCallback: (h, body) => {
+        const secret = env.get('VOD_CALLBACK_SECRET');
+        if (!secret) return false;
+        const actual = Buffer.from(h['x-signature'] ?? '', 'hex');
+        const expected = createHmac('sha256', secret).update(body).digest();
+        return actual.length === expected.length && timingSafeEqual(actual, expected);
+      },
+      deleteVideo: async (id) => {
+        videos.delete(id);
+      },
+    };
+  }
+  async storageHealthy() {
+    await Promise.all(
+      ['STORAGE_PUBLIC_BUCKET', 'STORAGE_PRIVATE_BUCKET'].map((k) =>
+        this.s3.send(new HeadBucketCommand({ Bucket: this.env.get(k) })),
+      ),
+    );
+  }
+}

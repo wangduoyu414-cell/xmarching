@@ -1,0 +1,88 @@
+name: xmarching-local
+services:
+  mysql:
+    image: mysql:8.0.44
+    environment:
+      MYSQL_DATABASE: xmarching
+      MYSQL_USER: xmarching
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run server/scripts/init-local.cjs}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run server/scripts/init-local.cjs}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    ports: ["127.0.0.1:3307:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/10-test.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: redis:7.4.7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  meilisearch:
+    image: getmeili/meilisearch:v1.56.0
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?Run server/scripts/init-local.cjs}
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: 'true'
+    ports: ["127.0.0.1:7700:7700"]
+    volumes: ["meili-data:/meili_data"]
+  minio:
+    build: ./minio
+    image: xmarching-minio:2025-10-15-local
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY_ID:?Run server/scripts/init-local.cjs}
+      MINIO_ROOT_PASSWORD: ${STORAGE_ACCESS_KEY_SECRET:?Run server/scripts/init-local.cjs}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["minio-data:/data"]
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  storage-init:
+    build: ../server
+    env_file: ../server/.env
+    environment:
+      STORAGE_ENDPOINT: http://minio:9000
+    entrypoint: ["node", "scripts/storage-init.cjs"]
+    depends_on:
+      minio: {condition: service_started}
+  server:
+    build: ../server
+    env_file: ../server/.env
+    environment:
+      DATABASE_URL: mysql://xmarching:${MYSQL_PASSWORD}@mysql:3306/xmarching
+      REDIS_URL: redis://redis:6379/0
+      MEILI_HOST: http://meilisearch:7700
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+      SMTP_HOST: mailpit
+      REVALIDATE_URL: http://host.docker.internal:3001/api/revalidate
+    command: ["sh", "-c", "pnpm db:migrate && pnpm db:seed && pnpm start"]
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      meilisearch: {condition: service_started}
+      mailpit: {condition: service_started}
+      storage-init: {condition: service_completed_successfully}
+volumes:
+  mysql-data:
+  redis-data:
+  meili-data:
+  minio-data:

@@ -1,0 +1,11 @@
+const {readFileSync,writeFileSync,existsSync}=require('node:fs');
+const {randomBytes}=require('node:crypto');
+const {resolve}=require('node:path');
+const root=resolve(__dirname,'..');const output=resolve(root,'.env');
+if(existsSync(output))throw new Error('.env already exists; refusing to overwrite credentials');
+const random=()=>randomBytes(32).toString('hex');
+const dbPassword=random();
+const values={DATABASE_URL:`mysql://xmarching:${dbPassword}@localhost:3307/xmarching`,TEST_DATABASE_URL:`mysql://xmarching:${dbPassword}@localhost:3307/xmarching_test`,ID_ENCRYPTION_KEYS:JSON.stringify({'1':randomBytes(32).toString('base64')}),ADMIN_BOOTSTRAP_PASSWORD:'Aa1'+randomBytes(24).toString('hex'),STORAGE_ACCESS_KEY_ID:'xmarching-local',STORAGE_ACCESS_KEY_SECRET:random(),MEILI_MASTER_KEY:random(),JWT_USER_SECRET:random(),JWT_ADMIN_SECRET:random(),PREVIEW_SECRET:random(),HASH_PEPPER:random(),REVALIDATE_SECRET:random(),VOD_CALLBACK_SECRET:random(),MYSQL_PASSWORD:dbPassword,MYSQL_ROOT_PASSWORD:random()};
+let content=readFileSync(resolve(root,'.env.example'),'utf8').replace(/^([A-Z_]+)=(.*)$/gm,(line,key)=>Object.hasOwn(values,key)?`${key}=${values[key]}`:line);
+content+=`\nMYSQL_PASSWORD=${values.MYSQL_PASSWORD}\nMYSQL_ROOT_PASSWORD=${values.MYSQL_ROOT_PASSWORD}\n`;
+writeFileSync(output,content,{mode:0o600,flag:'wx'});console.log('Created server/.env (mode 0600); credentials were not printed.');

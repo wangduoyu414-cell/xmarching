@@ -1,0 +1,108 @@
+import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Response } from 'express';
+import { Env } from '../config/env';
+import { Sessions } from '../domain/auth/sessions';
+import { AdminAuth } from '../domain/auth/admin-auth';
+import { Db } from '../infra/prisma';
+import { BizException } from './errors/biz.exception';
+import { HttpRequest } from './http';
+import { RateLimit } from './redis-tools';
+export const AdminAudience = () => SetMetadata('audience', 'admin');
+export const Public = () => SetMetadata('public', true);
+export const RequirePermissions = (...permissions: string[]) =>
+  SetMetadata('permissions', permissions);
+@Injectable()
+export class SecurityGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly sessions: Sessions,
+    private readonly admins: AdminAuth,
+    private readonly env: Env,
+    private readonly db: Db,
+    private readonly rate: RateLimit,
+  ) {}
+  async canActivate(context: ExecutionContext) {
+    const req = context.switchToHttp().getRequest<HttpRequest>();
+    const res = context.switchToHttp().getResponse<Response>();
+    const admin =
+      this.reflector.getAllAndOverride<string>('audience', [
+        context.getHandler(),
+        context.getClass(),
+      ]) === 'admin';
+    const typ = admin ? 'admin' : 'user';
+    const isPublic = this.reflector.getAllAndOverride<boolean>('public', [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const bearer = req.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
+    const cookie = req.cookies?.[admin ? 'xm_admin_at' : 'xm_at'] as string | undefined;
+    const access = bearer ?? cookie;
+    if (access) {
+      try {
+        req.principal = await this.sessions.verify(typ, access);
+      } catch (e) {
+        if (!isPublic || bearer) throw e;
+      }
+    }
+    if (!isPublic && !req.principal) throw new BizException('UNAUTHENTICATED');
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      if (req.get('x-requested-with') !== (admin ? 'xmarching-admin' : 'xmarching-web'))
+        throw new BizException('FORBIDDEN');
+      if (!bearer) {
+        let origin = req.get('origin');
+        if (!origin && req.get('referer')) {
+          try {
+            origin = new URL(req.get('referer')!).origin;
+          } catch {}
+        }
+        if (!origin || ![this.env.get('WEB_ORIGIN'), this.env.get('ADMIN_ORIGIN')].includes(origin))
+          throw new BizException('FORBIDDEN');
+      }
+    }
+    const p = req.principal;
+    const required =
+      this.reflector.getAllAndOverride<string[]>('permissions', [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+    if (required.length && p?.typ !== 'admin') throw new BizException('FORBIDDEN');
+    if (p?.typ === 'admin') {
+      const allowed = [
+        'GET /api/admin/v1/auth/me',
+        'PUT /api/admin/v1/auth/password',
+        'POST /api/admin/v1/auth/logout',
+      ];
+      if (p.mustChangePassword && !allowed.includes(`${req.method} ${req.path}`))
+        throw new BizException('FORBIDDEN', 403, { reason: 'MUST_CHANGE_PASSWORD' });
+      const permissions =
+        this.reflector.getAllAndOverride<string[]>('permissions', [
+          context.getHandler(),
+          context.getClass(),
+        ]) ?? [];
+      if (permissions.length) {
+        p.permissions = (await this.admins.me(p.id)).permissions;
+        if (!permissions.every((v) => p.permissions.includes(v)))
+          throw new BizException('FORBIDDEN');
+      }
+    }
+    if (p?.typ === 'user') {
+      const user = await this.db.client.user.findUnique({ where: { id: p.id } });
+      const allowed = [
+        'GET /api/v1/me',
+        'GET /api/v1/me/deletion',
+        'POST /api/v1/me/deletion/cancel',
+        'POST /api/v1/auth/logout',
+      ];
+      if (user?.status === 'DELETION_PENDING' && !allowed.includes(`${req.method} ${req.path}`))
+        throw new BizException('ACCOUNT_DELETION_PENDING');
+    }
+    if (!admin && req.path !== '/api/v1/health')
+      await this.rate.check(`public:${req.ip}`, 300, 60000);
+    res.setHeader(
+      'Cache-Control',
+      p || admin || req.method !== 'GET' ? 'private, no-store' : 'public, max-age=30',
+    );
+    return true;
+  }
+}
