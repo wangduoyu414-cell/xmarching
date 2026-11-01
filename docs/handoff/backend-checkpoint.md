@@ -8,15 +8,15 @@
 - 已交付：P0 DTO迁移、账号/me/协议/注销、Site、文件、会员、内容/翻译、营销/关于/专家/客服、赛事、商品/库存/搜索、汇率、配置/字典、后台用户/统计/导出、通知模板、home/sitemap。
 - 用户50c1d25原生120+Linux120及70单元通过；通知046e843受影响38原生+38Linux及72单元通过。聚合cd187b9新增3真实集成及72单元/类型/lint/OpenAPI273通过，最后types/lint会话99083退出0。首次聚合测试假定JSON键顺序错误已修正为集合断言。
 
-## 当前：Dashboard未提交
+## 当前：维护告警待提交
 
-- 新增dashboard DTO/service/controller；P1用户/会员/SMS/FX和已公开内容翻译统计，P2/P3字段0。日期按上海日界，显式datetime须有时区，dashboard:view权限。
-- 第6迁移给page_versions增加内部translation_meta，发布快照保存，历史版本API明确排除此字段；仅内容仍匹配的当前版本回填旧元数据，无法可靠还原的旧快照不伪造outdated。
-- 新增测试发现audit_logs.resource_id的CHAR(26)容不下合法page key/分类code（40/30）；第7迁移扩至VARCHAR(64)，保留完整审计，不截断。数据模型规格需交接Claude同步。
-- 第6/7迁移仅已在测试库应用，开发容器cd187b9仍5迁移，提交Dashboard后更新。
-- 最终类型/lint/export已通过（91164/50490/86829）；72unit通过（73210）。受影响dashboard/content/translation/aggregates共28 e2e第二次全部通过session7454退出0，日志p1-dashboard-e2e-2.log；首轮1失败27通过，原因audit资源键长度，已修复并留回归。
-- 当前git改动只有本模块：schema、迁移006/007、pages.ts、AppModule、新dashboard文件、test/dashboard-e2e.spec.ts、contracts/openapi.json；checkpoint本记录。不要提交其他人的文件。
-- 下一步收e2e→必要修复→progress和明确路径提交→不可变提交构建更新API。随后retention/alerts、demo、完整验收。
+- HEAD2cfda0a Dashboard已部署，7迁移应用、健康4ok。Dashboard28受影响e2e+72unit/type/lint/OpenAPI274通过。
+- 未提交maintenance.ts/Jobs失败统计、Notifications严格告警事务outbox/alertOnce、Verification和FX共用去重、AppModule、jobs.spec和maintenance-e2e。43真实e2e最终全通过（13905退出0）、类型/lint/export最终链42169退出0，72unit通过（87567）。独立只读复核三项问题已闭合。
+- 演示seed资产和demo-assets.ts已开始但未校验，必须排除在维护提交之外；仅后续demo模块提交。
+- 下一步明确路径提交维护→不可变构建更新→演示seed+验证→全P1验收。
+- 设计PDF已找到并按PDF技能渲染阅读五页：/Users/zj/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_4o1u6ibnjhtn12_ee32/temp/drag/网站页面展示图.pdf。渲染server/.local/tmp/pdfs/design-1…5.png，源无文本层。顺序关于/名人堂/首页/商品/赛季。
+- server/prisma/seed/assets已有28张开发资产（来源裁图、代码灰色合作方占位和中性头像），联系表已目视通过；assets/README写来源和仅开发用途。demo-assets.ts还未format/类型检查；下一步编写demo.ts和接入seed/index.ts。
+- 设计人员/商品/须知信息在本轮图像和源PDF；如压缩后需要再看png。不要猜来源未给出的细节；专家城市/文章正文/库存等注明测试填充即可。
 
 ## 剩余
 

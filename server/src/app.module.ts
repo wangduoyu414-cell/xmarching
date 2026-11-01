@@ -1,3 +1,4 @@
+import { Maintenance } from './jobs/maintenance';
 import { Dashboard } from './domain/site/dashboard';
 import { DashboardController } from './api/admin/dashboard.controller';
 import { SiteAggregates } from './domain/site/aggregates';
@@ -162,6 +163,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Maintenance,
     Dashboard,
     SiteAggregates,
     NotificationTemplates,

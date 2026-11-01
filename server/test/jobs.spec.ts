@@ -3,12 +3,21 @@ import { AddressInfo } from 'node:net';
 import { Job } from 'bullmq';
 import { Jobs } from '../src/jobs/jobs';
 import { Db } from '../src/infra/prisma';
+import { RedisStore } from '../src/infra/redis';
 import { Providers } from '../src/infra/providers';
 import { Env } from '../src/config/env';
 import { TaggedCache } from '../src/common/redis-tools';
 import { encrypt } from '../src/common/crypto';
 import { testEnv } from './env';
 
+const redis = {
+  client: {
+    multi: () => {
+      const chain = { hdel: () => chain, del: () => chain, exec: async () => [] };
+      return chain;
+    },
+  },
+} as unknown as RedisStore;
 describe('P0 active job handlers', () => {
   let server: Server | undefined;
   afterEach(async () => {
@@ -37,7 +46,7 @@ describe('P0 active job handlers', () => {
       REVALIDATE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/revalidate`,
     });
     const env = new Env();
-    const jobs = new Jobs(env, {} as Db, {} as Providers, {} as TaggedCache);
+    const jobs = new Jobs(env, {} as Db, {} as Providers, {} as TaggedCache, redis);
     await jobs.process({ name: 'revalidate.web', data: { tags: ['site'] } } as Job);
     expect(calls).toEqual([{ tags: ['site'], secret: env.get('REVALIDATE_SECRET') }]);
   });
@@ -67,6 +76,7 @@ describe('P0 active job handlers', () => {
       db as unknown as Db,
       { email } as unknown as Providers,
       {} as TaggedCache,
+      redis,
     );
     const payload = encrypt(
       JSON.stringify({

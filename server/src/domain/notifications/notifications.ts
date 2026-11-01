@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { RedisStore } from '../../infra/redis';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
 import { NotificationTemplate } from '../../generated/prisma/client';
@@ -27,6 +29,7 @@ export class Notifications {
     private readonly jobs: Jobs,
     private readonly settings: Settings,
     private readonly providers: Providers,
+    private readonly redis: RedisStore,
   ) {}
   async send(
     key: string,
@@ -143,7 +146,22 @@ export class Notifications {
       logger.error({ key, userId: user.id }, 'Notification enqueue failed');
     }
   }
-  async adminAlert(message: string) {
+  async alertOnce(key: string, seconds: number, message: string) {
+    const owner = ulid();
+    if (!(await this.redis.client.set(key, owner, 'EX', seconds, 'NX'))) return;
+    try {
+      await this.adminAlert(message, true);
+    } catch (error) {
+      await this.redis.client.eval(
+        "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0",
+        1,
+        key,
+        owner,
+      );
+      throw error;
+    }
+  }
+  async adminAlert(message: string, strict = false) {
     const settings = await this.db.client.siteSetting.findMany();
     const emails = new Set(
       settings.flatMap((s) => {
@@ -153,6 +171,29 @@ export class Notifications {
           : [];
       }),
     );
+    if (strict) {
+      // Persist the whole alert atomically. Queue recovery is independent of durability,
+      // so a Redis enqueue failure cannot produce duplicate recipient deliveries.
+      await this.db.client.$transaction(
+        async (tx) => {
+          for (const email of emails) {
+            const prepared = await this.send(
+              'ADMIN_ALERT',
+              'EMAIL',
+              email,
+              'zh-CN',
+              { message },
+              undefined,
+              undefined,
+              tx,
+            );
+            if (!prepared) throw new Error('Admin alert could not be prepared');
+          }
+        },
+        { timeout: 30000 },
+      );
+      return;
+    }
     for (const email of emails) {
       try {
         await this.send('ADMIN_ALERT', 'EMAIL', email, 'zh-CN', { message });

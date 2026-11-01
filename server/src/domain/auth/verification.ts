@@ -222,15 +222,20 @@ export class Verification {
     }
     if (t.channel === 'SMS' && limits.globalDaily) {
       const used = await this.redis.client.zcard(`code-limit:SMS:global:${day}`);
-      if (
-        used >= limits.globalDaily * (limits.alertRatio ?? 0.8) &&
-        (await this.redis.client.set('sms-alert:' + day, '1', 'EX', 129600, 'NX'))
-      ) {
+      if (used >= limits.globalDaily * (limits.alertRatio ?? 0.8)) {
         logger.warn(
           { channel: 'SMS', day, used, limit: limits.globalDaily },
           'SMS daily usage threshold reached',
         );
-        await this.notifications.adminAlert(`SMS daily usage: ${used}/${limits.globalDaily}`);
+        try {
+          await this.notifications.alertOnce(
+            'sms-alert:' + day,
+            129600,
+            `SMS daily usage: ${used}/${limits.globalDaily}`,
+          );
+        } catch {
+          logger.error({ channel: 'SMS' }, 'SMS usage alert could not be queued');
+        }
       }
     }
   }

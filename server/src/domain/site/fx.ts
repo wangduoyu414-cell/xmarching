@@ -44,10 +44,8 @@ export class ExchangeRates implements OnApplicationBootstrap {
   }
   private async staleAlert() {
     try {
-      if (await this.redis.client.set('fx-stale-alert', '1', 'EX', 600, 'NX')) {
-        logger.error({ service: 'fx' }, 'Exchange rates are stale');
-        await this.notifications.adminAlert('Exchange rates are stale');
-      }
+      await this.notifications.alertOnce('fx-stale-alert', 600, 'Exchange rates are stale');
+      logger.error({ service: 'fx' }, 'Exchange rates are stale');
     } catch {
       // Alert delivery must not hide the last usable rates or replace a provider error.
       logger.error({ service: 'fx' }, 'Exchange rate alert delivery failed');

@@ -5,6 +5,7 @@ import { ulid } from 'ulid';
 import { Prisma } from '../generated/prisma/client';
 import { Env } from '../config/env';
 import { Db } from '../infra/prisma';
+import { RedisStore } from '../infra/redis';
 import { Providers } from '../infra/providers';
 import { encrypt, decrypt } from '../common/crypto';
 import { redact, logger } from '../common/logging';
@@ -63,6 +64,7 @@ export class Jobs
     private readonly db: Db,
     private readonly providers: Providers,
     private readonly cache: TaggedCache,
+    private readonly redis: RedisStore,
   ) {}
   async onModuleInit() {
     if (process.env.OPENAPI_EXPORT === 'true') return;
@@ -163,7 +165,40 @@ export class Jobs
     });
     for (const row of pending) if (!(await this.queue.getJob(row.id))) await this.enqueue(row.id);
   }
+  async failures() {
+    const values = await this.redis.client.hgetall('jobs:consecutive-failures');
+    return Object.fromEntries(Object.entries(values).map(([name, count]) => [name, Number(count)]));
+  }
   async process(job: Job) {
+    const track =
+      job.name !== 'revalidate.web' &&
+      (job.name !== 'notify.deliver' || Boolean(job.data?.deliveryId));
+    try {
+      const result = await this.execute(job);
+      if (track) {
+        try {
+          await this.redis.client
+            .multi()
+            .hdel('jobs:consecutive-failures', job.name)
+            .del('job-alert:' + job.name)
+            .exec();
+        } catch {
+          logger.error({ name: job.name }, 'Job success counter unavailable');
+        }
+      }
+      return result;
+    } catch (error) {
+      if (track && job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)) {
+        try {
+          await this.redis.client.hincrby('jobs:consecutive-failures', job.name, 1);
+        } catch {
+          logger.error({ name: job.name }, 'Job failure counter unavailable');
+        }
+      }
+      throw error;
+    }
+  }
+  private async execute(job: Job) {
     if (job.name === 'revalidate.web') {
       const data = job.data as { tags: string[] };
       const res = await fetch(this.env.get('REVALIDATE_URL'), {
