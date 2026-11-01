@@ -30,6 +30,19 @@ export class Jobs
   register(name: string, handler: () => Promise<unknown>) {
     this.handlers.set(name, handler);
   }
+  async kick(name: string) {
+    if (!this.queue || !this.handlers.has(name)) throw new Error('Job handler not started');
+    await this.queue.add(
+      name,
+      {},
+      {
+        attempts: 4,
+        backoff: { type: 'exponential', delay: 1000 },
+        removeOnComplete: 100,
+        removeOnFail: 100,
+      },
+    );
+  }
   async schedule(name: string, every: number) {
     if (!this.queue) throw new Error('Queue not started');
     await this.queue.upsertJobScheduler(

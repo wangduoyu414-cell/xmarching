@@ -2,6 +2,13 @@
 
 规则见协作文档 §4.3：任何字段变更先记在这里，再改 docs/03 和实现。最新的写在最上面。
 
+## 2026-11-01 机器翻译、术语表与翻译元数据
+
+- 新增翻译发起/任务查询/校对/工作清单及术语表 CRUD 共 9 个操作，当前共 105 个；返回仍由 DTO 生成。
+- 01 §3.6 要求可翻译内容记录持久化 translationMeta，但 02 明细与 P0 schema 的 article_categories、expert_specialties、currencies、countries 漏列此字段。P1 增量增加 nullable JSON translation_meta，用于机器/人工校对与过期状态；不加 version、不改变自然主键。表数仍为 61。
+- translationMeta[locale] 保留 source/reviewed/outdated/updatedAt 四个聚合字段，并增加可选 fields 字典，按具体字段路径保存相同四项元数据。混合人工和机器内容时，补译摘要不能撤销标题的人工保护，局部刷新也不能清除其他字段的过期状态。
+- 对应后台 DTO 将返回 translationMeta/translationStatus；缺少作者字段的字典表仍不新增作者字段。原始规格由 Claude 维护，本记录用于同步实现补齐。
+
 ## 2026-11-01 文章、单页与预览
 
 - 新增 27 个操作，共 96 个。所有返回由领域 DTO 生成，包括公开内容与后台全字段、分页、版本记录和预览。

@@ -1,9 +1,35 @@
 import { LText, Locale } from '../../common/i18n';
-export interface TranslationMeta {
+export interface TranslationFieldMeta {
   source: 'MANUAL' | 'MACHINE';
   reviewed: boolean;
   outdated: boolean;
   updatedAt: string;
+}
+export interface TranslationMeta extends TranslationFieldMeta {
+  fields?: Record<string, TranslationFieldMeta>;
+}
+export function fieldMeta(meta: TranslationMeta | undefined, field: string): TranslationFieldMeta {
+  return (
+    meta?.fields?.[field] ?? {
+      source: meta?.source ?? 'MANUAL',
+      reviewed: meta?.reviewed ?? true,
+      outdated: meta?.outdated ?? false,
+      updatedAt: meta?.updatedAt ?? new Date().toISOString(),
+    }
+  );
+}
+export function aggregateMeta(
+  fields: Record<string, TranslationFieldMeta>,
+  now = new Date().toISOString(),
+): TranslationMeta {
+  const values = Object.values(fields);
+  return {
+    source: values.some((f) => f.source === 'MACHINE') ? 'MACHINE' : 'MANUAL',
+    reviewed: values.every((f) => f.reviewed),
+    outdated: values.some((f) => f.outdated),
+    updatedAt: now,
+    fields,
+  };
 }
 export function translationStatus(fields: unknown[], meta: unknown, locales: Locale[]) {
   const m = (meta ?? {}) as Record<string, TranslationMeta>;
@@ -31,22 +57,33 @@ export function manualTranslationMeta(
 ) {
   const result = structuredClone(meta ?? {}) as Record<string, TranslationMeta>,
     now = new Date().toISOString();
-  const changed = (locale: string) =>
-    fields.some(
-      (f) => ((before[f] ?? {}) as LText)[locale] !== ((after[f] ?? {}) as LText)[locale],
-    );
   const defaultLocale = locales.find((l) => l.isDefault)!.code;
-  if (changed(defaultLocale))
-    for (const l of locales)
-      if (l.code !== defaultLocale && fields.some((f) => ((after[f] ?? {}) as LText)[l.code]))
-        result[l.code] = {
-          source: result[l.code]?.source ?? 'MANUAL',
-          reviewed: result[l.code]?.reviewed ?? true,
-          outdated: true,
-          updatedAt: now,
-        };
-  for (const l of locales)
-    if (changed(l.code))
-      result[l.code] = { source: 'MANUAL', reviewed: true, outdated: false, updatedAt: now };
+  for (const locale of locales) {
+    const old = result[locale.code],
+      detail = { ...old?.fields };
+    for (const field of fields) {
+      const previous = ((before[field] ?? {}) as LText)[locale.code],
+        next = ((after[field] ?? {}) as LText)[locale.code];
+      if (!next?.trim()) {
+        delete detail[field];
+        continue;
+      }
+      detail[field] = fieldMeta(old, field);
+      if (previous !== next)
+        detail[field] = { source: 'MANUAL', reviewed: true, outdated: false, updatedAt: now };
+      else if (
+        locale.code !== defaultLocale &&
+        ((before[field] ?? {}) as LText)[defaultLocale] !==
+          ((after[field] ?? {}) as LText)[defaultLocale]
+      )
+        detail[field] = { ...detail[field], outdated: true, updatedAt: now };
+    }
+    if (Object.keys(detail).length)
+      result[locale.code] =
+        old && JSON.stringify(old.fields) === JSON.stringify(detail)
+          ? old
+          : aggregateMeta(detail, now);
+    else delete result[locale.code];
+  }
   return result;
 }

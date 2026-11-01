@@ -418,6 +418,8 @@ model Currency {
   enabled      Boolean
   sort         Int      @default(0)
 
+  translationMeta Json? @map("translation_meta")
+
   @@map("currencies")
 }
 
@@ -472,6 +474,8 @@ model Country {
   lng         Decimal  @db.Decimal(9, 6)
   enabled     Boolean
   sort        Int      @default(0)
+
+  translationMeta Json? @map("translation_meta")
 
   @@map("countries")
 }
@@ -1049,6 +1053,8 @@ model ArticleCategory {
   enabled              Boolean
   sort                 Int                                 @default(0)
 
+  translationMeta Json? @map("translation_meta")
+
   @@map("article_categories")
 }
 
@@ -1186,6 +1192,8 @@ model ExpertSpecialty {
   name      Json
   enabled   Boolean
   sort      Int      @default(0)
+
+  translationMeta Json? @map("translation_meta")
 
   @@map("expert_specialties")
 }

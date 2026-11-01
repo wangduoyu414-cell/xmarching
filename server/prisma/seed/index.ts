@@ -201,6 +201,23 @@ export async function seed(db: PrismaClient) {
       },
     });
   }
+  for (const [term, en] of [
+    ['行进乐团', 'marching band'],
+    ['鼓号队', 'drum corps'],
+    ['旗队', 'color guard'],
+    ['行进编排', 'drill design'],
+    ['打击乐', 'percussion'],
+    ['管乐', 'brass and woodwinds'],
+    ['视觉', 'visual'],
+    ['评审', 'judge'],
+    ['名人堂', 'Hall of Fame'],
+    ['赛季', 'season'],
+  ])
+    await db.glossaryTerm.upsert({
+      where: { sourceLocale_term: { sourceLocale: 'zh-CN', term } },
+      update: {},
+      create: { id: ulid(), sourceLocale: 'zh-CN', term, translations: { en }, enabled: true },
+    });
   await db.membershipLevel.upsert({
     where: { code: 'REGULAR' },
     update: {},

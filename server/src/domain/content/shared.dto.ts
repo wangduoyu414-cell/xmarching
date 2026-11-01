@@ -14,11 +14,19 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
-export class TranslationMetaDto {
+export class TranslationFieldMetaDto {
   @ApiProperty({ enum: ['MANUAL', 'MACHINE'] }) source!: string;
   @ApiProperty() reviewed!: boolean;
   @ApiProperty() outdated!: boolean;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+@ApiExtraModels(TranslationFieldMetaDto)
+export class TranslationMetaDto extends TranslationFieldMetaDto {
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { $ref: getSchemaPath(TranslationFieldMetaDto) },
+  })
+  fields?: Record<string, TranslationFieldMetaDto>;
 }
 export class PublicContentQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(35) lang?: string;
@@ -99,4 +107,19 @@ export class ContentSortDto {
   @ValidateNested({ each: true })
   @Type(() => ContentSortItemDto)
   items!: ContentSortItemDto[];
+}
+
+@ApiExtraModels(TranslationMetaDto)
+export class DictionaryTranslationDto {
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { $ref: getSchemaPath(TranslationMetaDto) },
+    nullable: true,
+  })
+  translationMeta!: Record<string, TranslationMetaDto> | null;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string', enum: ['MISSING', 'MACHINE', 'REVIEWED', 'OUTDATED'] },
+  })
+  translationStatus!: Record<string, string>;
 }

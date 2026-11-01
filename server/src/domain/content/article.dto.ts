@@ -1,5 +1,11 @@
 import { CustomerServiceItemDto } from './customer-services.dto';
-import { ApiProperty, ApiPropertyOptional, PartialType, OmitType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  PartialType,
+  OmitType,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -23,6 +29,7 @@ import { PaginationDto } from '../../common/pagination';
 import { ImageDto } from '../auth/user-response.dto';
 import {
   AdminContentDto,
+  DictionaryTranslationDto,
   ContentFileRefDto,
   I18nInfoDto,
   PriceViewDto,
@@ -49,7 +56,10 @@ export class ArticleCategoryInputDto {
 export class ArticleCategoryPatchDto extends PartialType(ArticleCategoryInputDto, {
   skipNullProperties: false,
 }) {}
-export class AdminArticleCategoryDto extends ArticleCategoryInputDto {
+export class AdminArticleCategoryDto extends IntersectionType(
+  ArticleCategoryInputDto,
+  DictionaryTranslationDto,
+) {
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ type: 'integer' }) declare sort: number;

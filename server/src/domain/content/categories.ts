@@ -1,6 +1,11 @@
+import { manualTranslationMeta, translationStatus } from './translation-meta';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
-import { Prisma, ArticleCategoryCustomerServiceScene } from '../../generated/prisma/client';
+import {
+  Prisma,
+  ArticleCategory,
+  ArticleCategoryCustomerServiceScene,
+} from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { LText, resolveText, validateLText } from '../../common/i18n';
@@ -14,6 +19,13 @@ export class ArticleCategories {
     private readonly audit: Audit,
     private readonly jobs: Jobs,
   ) {}
+  private async view(row: ArticleCategory) {
+    const locales = await this.db.client.locale.findMany();
+    return {
+      ...row,
+      translationStatus: translationStatus([row.name], row.translationMeta, locales),
+    };
+  }
   async publicList(channel: 'NEWS' | 'LEARNING' | undefined, lang: string) {
     const [rows, locales] = await Promise.all([
       this.db.client.articleCategory.findMany({
@@ -51,12 +63,12 @@ export class ArticleCategories {
       }),
       this.db.client.articleCategory.count({ where }),
     ]);
-    return pageResult(rows, total, q);
+    return pageResult(await Promise.all(rows.map((row) => this.view(row))), total, q);
   }
   async detail(code: string) {
     const row = await this.db.client.articleCategory.findUnique({ where: { code } });
     if (!row) throw new BizException('NOT_FOUND');
-    return row;
+    return this.view(row);
   }
   async save(
     input: ArticleCategoryInputDto | ArticleCategoryPatchDto,
@@ -85,6 +97,13 @@ export class ArticleCategories {
           const data = {
             ...input,
             name,
+            translationMeta: manualTranslationMeta(
+              { name: old?.name },
+              { name },
+              ['name'],
+              old?.translationMeta,
+              locales,
+            ) as unknown as Prisma.InputJsonValue,
             customerServiceScene: input.customerServiceScene as
               ArticleCategoryCustomerServiceScene | undefined,
           };
@@ -114,7 +133,7 @@ export class ArticleCategories {
       throw e;
     }
     await this.jobs.revalidate(['articles', 'home']);
-    return row;
+    return this.view(row);
   }
   async remove(code: string, actor: AuditActor) {
     await this.db.client.$transaction(

@@ -1,3 +1,4 @@
+import { Translations } from './translations';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -21,6 +22,7 @@ export class Pages {
     private readonly settings: Settings,
     private readonly rich: RichText,
     private readonly presentation: ContentPresentation,
+    private readonly translations: Translations,
   ) {}
   private async adminView(page: Page) {
     return { ...page, ...(await this.presentation.metadata(page, [page.title, page.content])) };
@@ -153,11 +155,13 @@ export class Pages {
           },
           tx,
         );
+        await this.translations.prepareAuto(tx, 'PAGE', key, actor);
         return saved;
       },
       { isolationLevel: 'ReadCommitted' },
     );
     await this.changed(key);
+    await this.translations.wake();
     return this.adminView(row);
   }
   async versions(key: string) {

@@ -1,3 +1,8 @@
+import { Translations } from './domain/content/translations';
+import { TranslationStore } from './domain/content/translation-store';
+import { Glossary } from './domain/content/glossary';
+import { AdminTranslationsController } from './api/admin/translations.controller';
+import { AdminGlossaryController } from './api/admin/glossary.controller';
 import { ContentPresentation } from './domain/content/presentation';
 import { Prices } from './domain/site/prices';
 import { CustomerServices } from './domain/content/customer-services';
@@ -52,6 +57,8 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminTranslationsController,
+    AdminGlossaryController,
     AdminArticlesController,
     AdminArticleCategoriesController,
     AdminPagesController,
@@ -72,6 +79,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Translations,
+    TranslationStore,
+    Glossary,
     ContentPresentation,
     Prices,
     CustomerServices,

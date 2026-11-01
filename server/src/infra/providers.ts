@@ -1,3 +1,4 @@
+import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createTransport } from 'nodemailer';
@@ -112,7 +113,7 @@ export class Providers {
     }),
   };
   readonly translate: TranslateProvider = {
-    translate: async (p) => p.texts.map((t) => `[${p.to}] ${t}`),
+    translate: async (p) => p.texts.map((t) => mockTranslation(t, p.to, p.format, p.glossary)),
   };
   readonly email: EmailProvider;
   readonly s3: S3Client;

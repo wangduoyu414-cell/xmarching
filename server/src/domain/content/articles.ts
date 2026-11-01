@@ -1,3 +1,4 @@
+import { Translations } from './translations';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -60,6 +61,7 @@ export class Articles implements OnApplicationBootstrap {
     private readonly presentation: ContentPresentation,
     private readonly prices: Prices,
     private readonly cs: CustomerServices,
+    private readonly translations: Translations,
   ) {
     jobs.register('content.publishScheduled', () => this.publishScheduled());
   }
@@ -298,11 +300,13 @@ export class Articles implements OnApplicationBootstrap {
           },
           tx,
         );
+        if (!at) await this.translations.prepareAuto(tx, 'ARTICLE', id, actor);
         return saved;
       },
       { isolationLevel: 'ReadCommitted' },
     );
     await this.changed(row);
+    await this.translations.wake();
     return this.adminView(row);
   }
   async action(id: string, action: 'offline' | 'delete' | 'restore', actor: AuditActor) {
@@ -561,11 +565,15 @@ export class Articles implements OnApplicationBootstrap {
             },
             tx,
           );
+          await this.translations.prepareAuto(tx, 'ARTICLE', row.id, null);
           return result;
         },
         { isolationLevel: 'ReadCommitted' },
       );
-      if (published) await this.changed(published);
+      if (published) {
+        await this.changed(published);
+        await this.translations.wake();
+      }
     }
   }
 }

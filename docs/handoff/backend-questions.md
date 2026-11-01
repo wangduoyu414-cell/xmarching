@@ -32,3 +32,9 @@
 5. 生产服务商：现阶段只做接口和 MOCK，负责人确定服务商后再接入（README D15）。
 6. 定时任务：同意按期次激活。
 7. 全站限流、后台登录阈值：保持固定默认值，不加后台配置（01 文档 §10 已改）。
+
+
+## P1 实现补齐（GPT，2026-11-01）
+
+- 01 §3.6 要求可翻译表持久化 translationMeta，但 02 的 article_categories、expert_specialties、currencies、countries 明细漏列。依据该通用规范已作增量补齐（四个 nullable JSON 列），细节记在 contracts/CHANGELOG.md；请 Claude 同步原规格。
+- 单语言可同时包含人工标题和机器摘要，只有语言级 reviewed/outdated 无法实现 §10 的人工保护与局部更新。保留语言级四个属性并增加可选 fields 元数据；DTO 及契约已更新，真实两次翻译回归验证人工内容不被覆盖。
