@@ -6866,7 +6866,6 @@ export interface components {
             requiresReview: boolean;
             enabled: boolean;
         };
-        Object: Record<string, never>;
         AdminMemberLevelDtoPageDto: {
             total: number;
             page: number;
