@@ -28,6 +28,13 @@ export function legalHref(key: string): string {
   return slug ? `/legal/${slug}` : '/legal/user-agreement';
 }
 
+/** 单页 key 对应的官网地址：协议类在 /legal 下，联盟介绍是“关于我们”页；没有单独页面的返回 null */
+export function pagePath(key: string): string | null {
+  if (key === 'ABOUT_INTRO') return '/about';
+  const slug = (LEGAL_PAGES as Record<string, string>)[key];
+  return slug ? `/legal/${slug}` : null;
+}
+
 export function legalKeyOf(slug: string): LegalKey | null {
   const entry = Object.entries(LEGAL_PAGES).find(([, value]) => value === slug);
   return entry ? (entry[0] as LegalKey) : null;

@@ -7,6 +7,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
+import { pagePath } from '@/lib/legal';
 import type { BannerItem } from '@/lib/types';
 
 /** 轮播图点击后跳到的地址（03 文档 BannerItem.link） */
@@ -24,8 +25,11 @@ export function bannerHref(link: BannerItem['link']): { href: string; external: 
       return { href: `/shop/${target}`, external: false };
     case 'WORK':
       return { href: `/works/${target}`, external: false };
-    case 'PAGE':
-      return { href: `/legal/${target}`, external: false };
+    case 'PAGE': {
+      // target 是单页 key（如 PRIVACY_POLICY），换成官网地址
+      const path = pagePath(target);
+      return path ? { href: path, external: false } : null;
+    }
   }
 }
 
