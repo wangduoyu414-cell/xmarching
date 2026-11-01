@@ -22,3 +22,12 @@
 ## 最新进展
 
 - 原生完整137项退出0；隔离修改后demo2项退出0；最终74单元、类型/lint均退出0。日志p1-final-native-e2e-1、demo-e2e-2、unit、types-3、lint-3。将提交演示模块后运行Linux全套。
+
+## 最后候选更新
+
+- 096c672演示模块已提交；不可变镜像构建/compose成功，3000健康4ok且Swagger paths/components与contracts完全相同。Linux全套会话52889进行中，日志p1-final-linux-e2e.log。
+- 最后源码核对发现demo/v1路径不符合公有桶目的前缀策略；未影响正式上传。已改为content_image/demo/v1、测试content_image/demo/test/v1等，并新增真实匿名GET 200及字节数断言。最终类型/lint会话6119退出0。
+- 等当前Linux套件结束，先跑原生demo2；然后提交小修复（只demo-assets/demo-e2e/README/progress/checkpoint），不可变构建更新，Linux复验受影响demo2。其他P1代码与完整Linux候选保持相同；只重新验证受影响证据。
+- 最终交接草稿backend-P1.md、contracts/CHANGELOG及问题清单同步已写，尚不可宣称全部完成。开发演示仍未导入；全部测试结束后seed开发并运行server/.local/p1-final-live.py（健康/聚合/匿名图片/中文搜索/三个演示登录）。
+
+- Linux全套52889退出0：17套137项；匿名图片修正原生demo56560退出0：2项。类型/lint均通过。现在提交小修复、构建更新，容器demo复验后导入开发演示。

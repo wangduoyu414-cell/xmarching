@@ -63,7 +63,7 @@ docker compose --env-file server/.env -f deploy/docker-compose.yml exec -T \
 
 包含 2026 已发布/2027 草稿赛季、4 赛事、8 文章、3 基地、8 位领导、9 位专家、6 商品/12 SKU、7 合作方、2 轮播及 3 用户。历史赛事按真实日期显示已结束，另有首次导入时未来 90 天的 ONLINE 演示赛事。文字、品牌图片与占位联系方式仅供开发，来源和限制见 `prisma/seed/assets/README.md`。
 
-演示登录邮箱为 `approved@demo.example.test`、`pending@demo.example.test`、`minor@demo.example.test`，初始密码均为 `DemoPass1234!`；依次为通过审核的会员、待审会员、带监护人信息的 13 岁账号。种子会上传真实图片、失效缓存并异步重建搜索。开发素材前缀 `demo/v1/`，测试素材 `demo/test/v1/`，测试清理不会删除开发素材。
+演示登录邮箱为 `approved@demo.example.test`、`pending@demo.example.test`、`minor@demo.example.test`，初始密码均为 `DemoPass1234!`；依次为通过审核的会员、待审会员、带监护人信息的 13 岁账号。种子会上传真实图片、失效缓存并异步重建搜索。素材保留公开用途前缀，如开发 `content_image/demo/v1/`、测试 `content_image/demo/test/v1/`，测试清理不会删除开发素材。
 
 ## 搜索与局部验证
 

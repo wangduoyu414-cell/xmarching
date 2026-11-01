@@ -31,7 +31,8 @@ export class DemoAssets {
     const size = imageSize(bytes),
       // Tests share the local storage service, but must never delete development assets.
       prefix = this.env.get('NODE_ENV') === 'test' ? 'demo/test/v1/' : 'demo/v1/',
-      objectKey = prefix + purpose.toLowerCase() + '/' + name;
+      // Keep the published purpose prefix required by the public bucket policy.
+      objectKey = purpose.toLowerCase() + '/' + prefix + name;
     const mime = name.endsWith('.png') ? 'image/png' : 'image/jpeg';
     await this.providers.s3.send(
       new PutObjectCommand({

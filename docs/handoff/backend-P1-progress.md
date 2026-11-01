@@ -181,3 +181,9 @@
 - 演示用户为approved/pending/minor@demo.example.test，初始密码DemoPass1234!；详见server/README.md。现有管理员与.env不改变。
 - 验证：完整原生17套137项真实集成通过（p1-final-native-e2e-1.log）；存储隔离修改后的2项demo集成另行通过（p1-final-demo-e2e-2.log）。最终16套74单元、类型、lint通过，OpenAPI导出仍为274操作。A1-29增加简体地区名称，A1-37实测MinIO拒绝已超过300秒的签名，补齐验收编号。
 - 维护e9cc81d已部署本地3000，7迁移应用、健康4ok。当前演示代码将在提交后不可变构建，Linux全套和开发演示导入仍待执行，P1最终交接尚未完成。
+
+## 2026-11-01：演示图片公开访问修正
+
+- 最后核对公有桶策略发现演示路径没有以公开用途开头，虽然认证HEAD通过，但匿名浏览器读取会被拒绝。修正为content_image/demo/v1等规范用途路径；测试保持content_image/demo/test/v1等隔离目录，不扩大桶公开策略。
+- 新增真实匿名GET和图片字节数校验，最终2项demo原生集成、类型、lint通过（p1-final-assets-{e2e,types,lint}.log）。此前096c672镜像完整17套137项Linux集成已通过（p1-final-linux-e2e.log），该修正仅影响显式演示种子的文件路径；提交后对新镜像复验受影响demo套件。
+- 开发库尚未导入旧路径演示素材，无开发数据迁移或覆盖；接下来导入开发种子并检查实际首页/商品/专家、全部可见图片、搜索及3个账号。

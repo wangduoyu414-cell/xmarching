@@ -127,10 +127,14 @@ describe('P1 development demo seed', () => {
     const file = await db.client.file.findUniqueOrThrow({
       where: { id: demoId('asset:CONTENT_IMAGE:product-tshirt.jpg') },
     });
-    expect(file.objectKey).toBe('demo/test/v1/content_image/product-tshirt.jpg');
-    expect((await app.get(Providers).storage.headObject('PUBLIC', file.objectKey))?.size).toBe(
-      file.size,
-    );
+    expect(file.objectKey).toBe('content_image/demo/test/v1/product-tshirt.jpg');
+    const storage = app.get(Providers).storage;
+    expect((await storage.headObject('PUBLIC', file.objectKey))?.size).toBe(file.size);
+    const anonymous = new URL(await storage.signGetUrl('PUBLIC', file.objectKey, 60));
+    anonymous.search = '';
+    const image = await fetch(anonymous);
+    expect(image.status).toBe(200);
+    expect((await image.arrayBuffer()).byteLength).toBe(file.size);
     for (const kind of ['approved', 'pending', 'minor']) {
       const login = await api
         .post('/api/v1/auth/login')
