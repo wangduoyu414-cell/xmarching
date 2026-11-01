@@ -68,13 +68,11 @@ export const MENU: MenuNode[] = [
         path: '/articles/list',
         name: ['文章', 'Articles'],
         permission: 'article:read',
-        phase: 'P1',
       },
       {
         path: '/articles/categories',
         name: ['文章分类', 'Categories'],
         permission: 'article:read',
-        phase: 'P1',
       },
     ],
   },
@@ -182,7 +180,6 @@ export const MENU: MenuNode[] = [
     name: ['单页与协议', 'Pages & policies'],
     icon: <FileTextOutlined />,
     permission: 'page:read',
-    phase: 'P1',
   },
   {
     path: '/review',

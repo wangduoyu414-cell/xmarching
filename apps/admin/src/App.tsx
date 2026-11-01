@@ -9,10 +9,15 @@ import { AuthProvider, RequireAuth, RequirePermission } from './auth';
 import { I18nProvider, useI18n } from './i18n';
 import { menuLeaves, type MenuNode } from './menu';
 import { AdminsPage } from './pages/AdminsPage';
+import { ArticleCategoriesPage } from './pages/ArticleCategoriesPage';
+import { ArticleEditPage } from './pages/ArticleEditPage';
+import { ArticlesPage } from './pages/ArticlesPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { PageEditPage } from './pages/PageEditPage';
+import { PagesPage } from './pages/PagesPage';
 import { RolesPage } from './pages/RolesPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { ComingSoonPage, NotFoundPage } from './pages/StatusPages';
@@ -23,6 +28,9 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/system/admins': () => <AdminsPage />,
   '/system/roles': () => <RolesPage />,
   '/system/audit-logs': () => <AuditLogsPage />,
+  '/articles/list': () => <ArticlesPage />,
+  '/articles/categories': () => <ArticleCategoriesPage />,
+  '/pages': () => <PagesPage />,
 };
 
 function pageFor(node: MenuNode) {
@@ -62,6 +70,30 @@ const router = createBrowserRouter([
                   ? { index: true, element: pageFor(node) }
                   : { path: node.path, element: pageFor(node) },
               ),
+              {
+                path: '/articles/list/new',
+                element: (
+                  <RequirePermission permission="article:write">
+                    <ArticleEditPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/articles/list/:id',
+                element: (
+                  <RequirePermission permission="article:read">
+                    <ArticleEditPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/pages/:key',
+                element: (
+                  <RequirePermission permission="page:read">
+                    <PageEditPage />
+                  </RequirePermission>
+                ),
+              },
               { path: '/account/security', element: <SecurityPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],

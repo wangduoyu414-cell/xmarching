@@ -1,0 +1,93 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ResponseData } from '@xmarching/api-types';
+import { call, client } from '../api';
+import { webUrl } from '../config';
+import type { ContentLocale } from './text';
+
+export * from './text';
+
+export type ArticleCategory = ResponseData<
+  '/api/admin/v1/article-categories',
+  'get'
+>['items'][number];
+export type ArticleListItem = ResponseData<'/api/admin/v1/articles', 'get'>['items'][number];
+export type Article = ResponseData<'/api/admin/v1/articles/{id}', 'get'>;
+export type ArticleStatus = Article['status'];
+export type ContentPage = ResponseData<'/api/admin/v1/pages/{key}', 'get'>;
+export type PageVersion = ResponseData<'/api/admin/v1/pages/{key}/versions', 'get'>[number];
+
+/**
+ * 内容可以填写的语言：取官网站点配置里启用的语言。
+ * 不用后台的语言管理接口，那个需要“设置”权限，编辑人员不一定有。
+ */
+export function useContentLocales() {
+  const query = useQuery({
+    queryKey: ['content-locales'],
+    queryFn: () => call(() => client.GET('/api/v1/site')),
+    staleTime: 10 * 60_000,
+    select: (site): ContentLocale[] =>
+      site.locales.map((locale) => ({
+        code: locale.code,
+        name: locale.nativeName,
+        isDefault: locale.code === site.defaultLocale,
+      })),
+  });
+  const locales = query.data ?? [];
+  return {
+    locales,
+    defaultLocale: locales.find((locale) => locale.isDefault)?.code ?? 'zh-CN',
+    loading: query.isLoading,
+  };
+}
+
+export type UploadedFile = ResponseData<'/api/admin/v1/uploads/{fileId}/complete', 'post'>;
+type UploadPurpose = 'CONTENT_IMAGE' | 'BANNER_IMAGE' | 'QR_CODE' | 'DOCUMENT';
+
+export class UploadError extends Error {}
+
+/**
+ * 上传文件：向后端要签名 → 直接传到对象存储 → 通知后端核验。
+ * 只有核验通过（complete）的文件才能被内容引用（P1 交接单“前端联调”）。
+ */
+export async function uploadFile(file: File, purpose: UploadPurpose): Promise<UploadedFile> {
+  const policy = await call(() =>
+    client.POST('/api/admin/v1/uploads/policy', {
+      body: {
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        size: file.size,
+        purpose,
+      },
+    }),
+  );
+  const form = new FormData();
+  for (const [key, value] of Object.entries(policy.fields)) form.append(key, value);
+  // 对象存储要求文件是表单的最后一项
+  form.append('file', file);
+  const response = await fetch(policy.uploadUrl, { method: policy.method, body: form });
+  if (!response.ok) throw new UploadError(`upload ${response.status}`);
+  return call(() =>
+    client.POST('/api/admin/v1/uploads/{fileId}/complete', {
+      params: { path: { fileId: policy.fileId } },
+    }),
+  );
+}
+
+type PreviewType = 'article' | 'page';
+
+/**
+ * 在官网打开草稿预览（token 30 分钟有效）。
+ * 先同步打开新窗口再填地址：等接口返回后才打开会被浏览器当成弹窗拦掉。
+ */
+export async function openPreview(type: PreviewType, id: string, locale: string) {
+  const win = window.open('about:blank', '_blank');
+  try {
+    const { previewPath } = await call(() =>
+      client.POST('/api/admin/v1/preview-tokens', { body: { type, id } }),
+    );
+    if (win) win.location.href = webUrl(locale, previewPath);
+  } catch (error) {
+    win?.close();
+    throw error;
+  }
+}

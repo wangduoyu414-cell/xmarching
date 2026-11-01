@@ -1,0 +1,650 @@
+import { ArrowLeftOutlined } from '@ant-design/icons';
+import { PageContainer } from '@ant-design/pro-components';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@xmarching/api-types';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Col,
+  Collapse,
+  ConfigProvider,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Result,
+  Row,
+  Select,
+  Skeleton,
+  Space,
+  Switch,
+  Typography,
+} from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBlocker, useNavigate, useParams } from 'react-router';
+import { call, client, MAX_PAGE_SIZE } from '../api';
+import { useAuth } from '../auth';
+import {
+  cleanText,
+  openPreview,
+  pickText,
+  useContentLocales,
+  type Article,
+  type LText,
+  type TranslationStatus,
+} from '../content/content';
+import { ImageUpload, type ImageValue } from '../content/ImageUpload';
+import { LocaleTabs } from '../content/LocaleTabs';
+import { RichTextEditor } from '../content/RichTextEditor';
+import { StatusTag } from '../content/StatusTag';
+import { useApiErrorHandler } from '../errors';
+import { useI18n } from '../i18n';
+import { formatDateTime } from '../utils';
+import { useArticleCategories } from './ArticlesPage';
+
+interface FormValues {
+  title: LText;
+  summary: LText;
+  content: LText;
+  seoTitle: LText;
+  seoDescription: LText;
+  slug: string;
+  categoryCode?: string;
+  seasonId?: string | null;
+  cover: ImageValue | null;
+  author?: string;
+  tags: string[];
+  pinned: boolean;
+  hasActivity: boolean;
+  activityTime?: [Dayjs, Dayjs];
+  activityTimezone?: string;
+  activityLocation: LText;
+  /** 费用，单位元（后端存分） */
+  activityPrice?: number | null;
+  activityQuota?: number | null;
+}
+
+const TIMEZONES = [
+  'Asia/Shanghai',
+  'Asia/Hong_Kong',
+  'Asia/Taipei',
+  'Asia/Tokyo',
+  'Asia/Seoul',
+  'Asia/Singapore',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'America/New_York',
+  'America/Chicago',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+];
+
+/** 新文章的网址别名默认用日期加随机串，编辑可以改成有意义的英文 */
+function defaultSlug(): string {
+  return `${dayjs().format('YYYYMMDD')}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function toForm(article: Article): FormValues {
+  const activity = article.activity;
+  return {
+    title: article.title,
+    summary: article.summary,
+    content: article.content,
+    seoTitle: article.seo.title,
+    seoDescription: article.seo.description,
+    slug: article.slug,
+    categoryCode: article.categoryCode,
+    seasonId: article.seasonId,
+    cover: article.coverFileId
+      ? { id: article.coverFileId.id, url: article.coverFileId.url }
+      : null,
+    author: article.author ?? '',
+    tags: article.tags,
+    pinned: article.pinned,
+    hasActivity: !!activity,
+    activityTime:
+      activity?.startAt && activity.endAt
+        ? [dayjs(activity.startAt), dayjs(activity.endAt)]
+        : undefined,
+    activityTimezone: activity?.timezone ?? 'Asia/Shanghai',
+    activityLocation: activity?.location ?? {},
+    activityPrice: activity?.priceBase != null ? activity.priceBase / 100 : null,
+    activityQuota: activity?.quota ?? null,
+  };
+}
+
+const EMPTY: FormValues = {
+  title: {},
+  summary: {},
+  content: {},
+  seoTitle: {},
+  seoDescription: {},
+  slug: '',
+  cover: null,
+  tags: [],
+  pinned: false,
+  hasActivity: false,
+  activityTimezone: 'Asia/Shanghai',
+  activityLocation: {},
+};
+
+/** 新建或编辑文章：各语言内容在同一页切换填写，不分语言的设置放右侧 */
+export function ArticleEditPage() {
+  const { id } = useParams();
+  const { t } = useI18n();
+  const { can } = useAuth();
+  const { message, modal } = App.useApp();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const handleError = useApiErrorHandler();
+  const { locales, defaultLocale, loading: localesLoading } = useContentLocales();
+  const categories = useArticleCategories();
+  const [form] = Form.useForm<FormValues>();
+  const [activeLocale, setActiveLocale] = useState<string | null>(null);
+  // 是否有没保存的修改。离开页面的拦截在导航那一刻读取，要用 ref 拿到最新值
+  const dirtyRef = useRef(false);
+  const [dirty, setDirtyState] = useState(false);
+  const setDirty = useCallback((value: boolean) => {
+    dirtyRef.current = value;
+    setDirtyState(value);
+  }, []);
+  const [busy, setBusy] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState<Dayjs | null>(null);
+  const canWrite = can('article:write');
+  const canPublish = can('article:publish');
+  const locale = activeLocale ?? defaultLocale;
+
+  const articleQuery = useQuery({
+    queryKey: ['article', id],
+    queryFn: () =>
+      call(() => client.GET('/api/admin/v1/articles/{id}', { params: { path: { id: id! } } })),
+    enabled: !!id,
+  });
+  const article = articleQuery.data;
+
+  const seasons = useQuery({
+    queryKey: ['seasons', 'all'],
+    queryFn: () =>
+      call(() =>
+        client.GET('/api/admin/v1/seasons', {
+          params: { query: { page: 1, pageSize: MAX_PAGE_SIZE } },
+        }),
+      ),
+    enabled: can('season:read'),
+    select: (data) => data.items,
+  });
+
+  // 载入（或保存后拿到新版本）时把内容填进表单；同一版本不重复填，免得覆盖正在编辑的内容
+  const loaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!article) return;
+    const key = `${article.id}:${article.version}`;
+    if (loaded.current === key) return;
+    loaded.current = key;
+    form.setFieldsValue(toForm(article));
+    setDirty(false);
+  }, [article, form, setDirty]);
+  useEffect(() => {
+    // 新建：填默认值（setFieldsValue 不算用户修改，不会标记为未保存）
+    if (!id) form.setFieldsValue({ ...EMPTY, slug: defaultSlug() });
+  }, [id, form]);
+
+  // 有没保存的修改时，离开页面先确认
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirtyRef.current && currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    modal.confirm({
+      title: t('content.leaveTitle'),
+      content: t('content.leaveConfirm'),
+      okText: t('content.leave'),
+      onOk: () => blocker.proceed(),
+      onCancel: () => blocker.reset(),
+    });
+  }, [blocker, modal, t]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const categoryCode = Form.useWatch('categoryCode', form);
+  const hasActivity = Form.useWatch('hasActivity', form);
+  const channel = categories.data?.find((item) => item.code === categoryCode)?.channel;
+
+  const showError = (error: unknown) => {
+    if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
+      modal.warning({
+        title: t('content.conflictTitle'),
+        content: t('content.conflict'),
+        okText: t('content.reload'),
+        onOk: () => articleQuery.refetch(),
+      });
+      return;
+    }
+    handleError(error, form);
+  };
+
+  /** 校验并保存；校验不通过时切到出错的语言。返回保存后的文章，失败返回 null */
+  const save = async (): Promise<Article | null> => {
+    try {
+      await form.validateFields();
+    } catch (failure) {
+      const first = (failure as { errorFields?: { name: (string | number)[] }[] }).errorFields?.[0];
+      const code = first && locales.find((item) => first.name.includes(item.code))?.code;
+      if (code) setActiveLocale(code);
+      message.error(t('content.fixErrors'));
+      return null;
+    }
+    const values = form.getFieldsValue(true) as FormValues;
+    const body = {
+      slug: values.slug.trim(),
+      categoryCode: values.categoryCode ?? '',
+      seasonId: values.seasonId ?? null,
+      title: cleanText(values.title, locales),
+      summary: cleanText(values.summary, locales),
+      content: cleanText(values.content, locales),
+      coverFileId: values.cover?.id ?? null,
+      author: values.author?.trim() || null,
+      tags: values.tags.map((tag) => tag.trim()).filter(Boolean),
+      pinned: values.pinned,
+      activity: values.hasActivity
+        ? {
+            startAt: values.activityTime?.[0]?.toISOString() ?? null,
+            endAt: values.activityTime?.[1]?.toISOString() ?? null,
+            timezone: values.activityTimezone || null,
+            location: cleanText(values.activityLocation, locales),
+            priceBase: values.activityPrice != null ? Math.round(values.activityPrice * 100) : null,
+            priceOverrides: null,
+            quota: values.activityQuota ?? null,
+          }
+        : null,
+      seo: {
+        title: cleanText(values.seoTitle, locales),
+        description: cleanText(values.seoDescription, locales),
+      },
+      // 列表排序由置顶和发布时间决定，这里保持原值
+      sort: article?.sort ?? 0,
+    };
+    setBusy(true);
+    try {
+      const saved = article
+        ? await call(() =>
+            client.PATCH('/api/admin/v1/articles/{id}', {
+              params: { path: { id: article.id } },
+              body: { ...body, version: article.version },
+            }),
+          )
+        : await call(() => client.POST('/api/admin/v1/articles', { body }));
+      queryClient.setQueryData(['article', saved.id], saved);
+      setDirty(false);
+      message.success(t('common.saved'));
+      if (!article) navigate(`/articles/list/${saved.id}`, { replace: true });
+      return saved;
+    } catch (error) {
+      showError(error);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 预览、发布前先保存未保存的修改 */
+  const saved = async (): Promise<Article | null> => (dirty || !article ? save() : article);
+
+  const runAction = async (action: (current: Article) => Promise<unknown>, done: string) => {
+    const current = await saved();
+    if (!current) return;
+    setBusy(true);
+    try {
+      await action(current);
+      message.success(done);
+      await articleQuery.refetch();
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const publish = (scheduledAt?: Dayjs) =>
+    runAction(
+      (current) =>
+        call(() =>
+          client.POST('/api/admin/v1/articles/{id}/publish', {
+            params: { path: { id: current.id } },
+            body: scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {},
+          }),
+        ),
+      scheduledAt ? t('content.scheduled') : t('content.published'),
+    );
+
+  const offline = () =>
+    modal.confirm({
+      title: t('content.offline'),
+      content: t('articles.offlineConfirm', { title: pickText(article?.title, defaultLocale) }),
+      onOk: () =>
+        runAction(
+          (current) =>
+            call(() =>
+              client.POST('/api/admin/v1/articles/{id}/offline', {
+                params: { path: { id: current.id } },
+              }),
+            ),
+          t('content.offlined'),
+        ),
+    });
+
+  const preview = async () => {
+    const current = await saved();
+    if (current) openPreview('article', current.id, locale).catch(handleError);
+  };
+
+  if (id && articleQuery.isError)
+    return (
+      <Result
+        status="404"
+        title={t('articles.notFound')}
+        extra={
+          <Button onClick={() => navigate('/articles/list')}>{t('articles.backToList')}</Button>
+        }
+      />
+    );
+  if (localesLoading || (id && !article)) return <Skeleton active style={{ padding: 24 }} />;
+
+  const status = article?.status;
+  const canGoLive = status === 'DRAFT' || status === 'OFFLINE' || !status;
+
+  return (
+    <PageContainer
+      title={article ? pickText(article.title, defaultLocale) : t('articles.create')}
+      onBack={() => navigate('/articles/list')}
+      backIcon={<ArrowLeftOutlined />}
+    >
+      <Form<FormValues>
+        form={form}
+        layout="vertical"
+        disabled={!canWrite}
+        onValuesChange={() => setDirty(true)}
+      >
+        <Row gutter={24}>
+          <Col xs={24} xl={17}>
+            <Card>
+              <LocaleTabs
+                locales={locales}
+                value={locale}
+                onChange={setActiveLocale}
+                status={article?.translationStatus as Record<string, TranslationStatus> | undefined}
+              />
+              {locales.map((item) => (
+                <div key={item.code} hidden={item.code !== locale}>
+                  <Form.Item
+                    name={['title', item.code]}
+                    label={t('articles.titleField')}
+                    rules={
+                      item.isDefault
+                        ? [{ required: true, whitespace: true, message: t('common.required') }]
+                        : []
+                    }
+                  >
+                    <Input maxLength={200} showCount />
+                  </Form.Item>
+                  <Form.Item
+                    name={['summary', item.code]}
+                    label={t('articles.summary')}
+                    extra={t('articles.summaryHint')}
+                  >
+                    <Input.TextArea
+                      autoSize={{ minRows: 2, maxRows: 4 }}
+                      maxLength={500}
+                      showCount
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name={['content', item.code]}
+                    label={t('articles.content')}
+                    rules={
+                      item.isDefault ? [{ required: true, message: t('common.required') }] : []
+                    }
+                  >
+                    <RichTextEditor disabled={!canWrite} />
+                  </Form.Item>
+                  {hasActivity && (
+                    <Form.Item
+                      name={['activityLocation', item.code]}
+                      label={t('articles.activityLocation')}
+                    >
+                      <Input maxLength={200} />
+                    </Form.Item>
+                  )}
+                  <Collapse
+                    ghost
+                    items={[
+                      {
+                        key: 'seo',
+                        label: t('articles.seo'),
+                        children: (
+                          <>
+                            <Form.Item
+                              name={['seoTitle', item.code]}
+                              label={t('articles.seoTitle')}
+                              extra={t('articles.seoTitleHint')}
+                            >
+                              <Input maxLength={80} showCount />
+                            </Form.Item>
+                            <Form.Item
+                              name={['seoDescription', item.code]}
+                              label={t('articles.seoDescription')}
+                              extra={t('articles.seoDescriptionHint')}
+                            >
+                              <Input.TextArea autoSize maxLength={200} showCount />
+                            </Form.Item>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+              ))}
+            </Card>
+          </Col>
+          <Col xs={24} xl={7}>
+            <Space direction="vertical" size={16} style={{ width: '100%' }}>
+              {/* 只读的人也能预览：这一块不跟随表单的禁用状态 */}
+              <ConfigProvider componentDisabled={false}>
+                <Card title={t('content.publishCard')} size="small">
+                  <Space direction="vertical" style={{ width: '100%' }}>
+                    <div>
+                      {status ? (
+                        <StatusTag status={status} scheduledAt={article?.scheduledAt} />
+                      ) : (
+                        <Typography.Text type="secondary">{t('content.unsaved')}</Typography.Text>
+                      )}
+                      {article?.publishedAt && status === 'PUBLISHED' && (
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {formatDateTime(article.publishedAt)}
+                        </Typography.Text>
+                      )}
+                    </div>
+                    {status === 'PUBLISHED' && (
+                      <Alert type="info" showIcon message={t('articles.liveHint')} />
+                    )}
+                    {canWrite && (
+                      <Button type="primary" block loading={busy} onClick={() => void save()}>
+                        {t('common.save')}
+                      </Button>
+                    )}
+                    <Button
+                      block
+                      disabled={busy || (!article && !canWrite)}
+                      onClick={() => void preview()}
+                    >
+                      {t('common.preview')}
+                    </Button>
+                    {canPublish && canGoLive && (
+                      <Space.Compact block>
+                        <Button block disabled={busy} onClick={() => void publish()}>
+                          {t('content.publishNow')}
+                        </Button>
+                        <Button disabled={busy} onClick={() => setScheduling(true)}>
+                          {t('content.schedule')}
+                        </Button>
+                      </Space.Compact>
+                    )}
+                    {canPublish && !canGoLive && (
+                      <Button block danger disabled={busy} onClick={offline}>
+                        {t('content.offline')}
+                      </Button>
+                    )}
+                    {article && (
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {t('content.lastUpdated', {
+                          time: formatDateTime(article.updatedAt),
+                          name: article.updatedByName ?? '—',
+                        })}
+                      </Typography.Text>
+                    )}
+                  </Space>
+                </Card>
+              </ConfigProvider>
+              <Card title={t('articles.settings')} size="small">
+                <Form.Item
+                  name="categoryCode"
+                  label={t('articles.category')}
+                  rules={[{ required: true, message: t('common.required') }]}
+                >
+                  <Select
+                    loading={categories.isLoading}
+                    options={categories.data?.map((item) => ({
+                      value: item.code,
+                      label: `${pickText(item.name as LText, defaultLocale)} · ${t(`categories.channel.${item.channel}`)}`,
+                    }))}
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="slug"
+                  label={t('articles.slug')}
+                  extra={t('articles.slugHint')}
+                  rules={[
+                    { required: true, message: t('common.required') },
+                    { pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: t('articles.slugHint') },
+                    { min: 3, max: 80, message: t('articles.slugHint') },
+                  ]}
+                >
+                  <Input addonBefore="/learning/" />
+                </Form.Item>
+                <Form.Item name="cover" label={t('articles.cover')}>
+                  <ImageUpload hint={t('articles.coverHint')} />
+                </Form.Item>
+                <Form.Item name="tags" label={t('articles.tags')} extra={t('articles.tagsHint')}>
+                  <Select mode="tags" open={false} tokenSeparators={[',', '，']} />
+                </Form.Item>
+                <Form.Item name="author" label={t('articles.author')} rules={[{ max: 50 }]}>
+                  <Input />
+                </Form.Item>
+                {seasons.data && (
+                  <Form.Item
+                    name="seasonId"
+                    label={t('articles.season')}
+                    extra={t('articles.seasonHint')}
+                  >
+                    <Select
+                      allowClear
+                      options={seasons.data.map((season) => ({
+                        value: season.id,
+                        label: `${season.year} · ${pickText(season.name as LText, defaultLocale)}`,
+                      }))}
+                    />
+                  </Form.Item>
+                )}
+                <Form.Item
+                  name="pinned"
+                  label={t('articles.pinned')}
+                  valuePropName="checked"
+                  extra={t('articles.pinnedHint')}
+                >
+                  <Switch />
+                </Form.Item>
+              </Card>
+              {(channel === 'LEARNING' || hasActivity) && (
+                <Card title={t('articles.activity')} size="small">
+                  <Form.Item
+                    name="hasActivity"
+                    valuePropName="checked"
+                    extra={t('articles.activityHint')}
+                  >
+                    <Switch
+                      checkedChildren={t('articles.activityOn')}
+                      unCheckedChildren={t('articles.activityOff')}
+                    />
+                  </Form.Item>
+                  {hasActivity && (
+                    <>
+                      <Form.Item name="activityTime" label={t('articles.activityTime')}>
+                        <DatePicker.RangePicker
+                          showTime={{ format: 'HH:mm' }}
+                          format="YYYY-MM-DD HH:mm"
+                          style={{ width: '100%' }}
+                        />
+                      </Form.Item>
+                      <Form.Item name="activityTimezone" label={t('articles.activityTimezone')}>
+                        <Select
+                          showSearch
+                          options={TIMEZONES.map((zone) => ({ value: zone, label: zone }))}
+                        />
+                      </Form.Item>
+                      <Form.Item
+                        name="activityPrice"
+                        label={t('articles.activityPrice')}
+                        extra={t('articles.activityPriceHint')}
+                      >
+                        <InputNumber
+                          min={0}
+                          precision={2}
+                          addonBefore="¥"
+                          style={{ width: '100%' }}
+                        />
+                      </Form.Item>
+                      <Form.Item name="activityQuota" label={t('articles.activityQuota')}>
+                        <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+                      </Form.Item>
+                    </>
+                  )}
+                </Card>
+              )}
+            </Space>
+          </Col>
+        </Row>
+      </Form>
+      <Modal
+        title={t('content.schedule')}
+        open={scheduling}
+        okButtonProps={{ disabled: !scheduleAt }}
+        onCancel={() => setScheduling(false)}
+        onOk={() => {
+          setScheduling(false);
+          if (scheduleAt) void publish(scheduleAt);
+        }}
+      >
+        <Typography.Paragraph type="secondary">{t('content.scheduleHint')}</Typography.Paragraph>
+        <DatePicker
+          showTime={{ format: 'HH:mm' }}
+          format="YYYY-MM-DD HH:mm"
+          value={scheduleAt}
+          onChange={setScheduleAt}
+          disabledDate={(day) => day.isBefore(dayjs(), 'day')}
+          style={{ width: '100%' }}
+        />
+      </Modal>
+    </PageContainer>
+  );
+}

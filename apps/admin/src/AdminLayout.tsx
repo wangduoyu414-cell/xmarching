@@ -9,10 +9,9 @@ import { Dropdown, Tooltip } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from './auth';
 import { LogoMark } from './components/Logo';
+import { WEB_ORIGIN } from './config';
 import { useI18n } from './i18n';
 import { MENU, visibleMenu, type MenuNode } from './menu';
-
-const WEB_ORIGIN = import.meta.env.VITE_WEB_ORIGIN ?? 'http://localhost:3001';
 
 export function AdminLayout() {
   const { me, can, logout } = useAuth();

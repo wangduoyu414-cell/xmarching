@@ -1,0 +1,81 @@
+/* 富文本编辑器：和官网文章正文的样式保持接近，所见即所得 */
+.xm-editor {
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+}
+.xm-editor:focus-within {
+  border-color: #1f4b6e;
+  box-shadow: 0 0 0 2px rgba(31, 75, 110, 0.1);
+}
+.xm-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #f0f0f0;
+  position: sticky;
+  top: 56px;
+  z-index: 2;
+  background: #fff;
+  border-radius: 6px 6px 0 0;
+}
+.xm-editor-toolbar[hidden] {
+  display: none;
+}
+.xm-editor-content .ProseMirror {
+  min-height: inherit;
+  padding: 16px 20px;
+  outline: none;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #1f2937;
+}
+.xm-editor-content .ProseMirror > * + * {
+  margin-top: 0.75em;
+}
+.xm-editor-content .ProseMirror p {
+  margin: 0;
+}
+.xm-editor-content .ProseMirror h2 {
+  font-size: 1.4em;
+  margin: 1.2em 0 0.4em;
+  color: #1f4b6e;
+}
+.xm-editor-content .ProseMirror h3 {
+  font-size: 1.2em;
+  margin: 1em 0 0.3em;
+  color: #1f4b6e;
+}
+.xm-editor-content .ProseMirror h4 {
+  font-size: 1.05em;
+  margin: 1em 0 0.3em;
+}
+.xm-editor-content .ProseMirror ul,
+.xm-editor-content .ProseMirror ol {
+  padding-left: 1.5em;
+}
+.xm-editor-content .ProseMirror blockquote {
+  margin: 0;
+  padding-left: 1em;
+  border-left: 3px solid #c8283f;
+  color: #4b5563;
+}
+.xm-editor-content .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.xm-editor-content .ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid #1f4b6e;
+}
+.xm-editor-content .ProseMirror hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+}
+.xm-editor-content .ProseMirror a {
+  color: #1f4b6e;
+  text-decoration: underline;
+}
