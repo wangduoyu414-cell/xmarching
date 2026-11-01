@@ -10,8 +10,8 @@ const doc = JSON.parse(await readFile(source, 'utf8'));
 // 1. X-Requested-With 和 Origin 是传输层要求：由请求封装统一添加（浏览器自动带 Origin），
 //    不让每个调用点重复传。
 const TRANSPORT_HEADERS = new Set(['x-requested-with', 'origin']);
-// 2. page、pageSize、deleted 在 P0 导出的契约里被误标成空对象（frontend-requests.md FR-3），
-//    按 03 文档改回整数和布尔值。
+// 2. page、pageSize、deleted 被误标成空对象时，按 03 文档改回整数和布尔值。
+//    P0 的接口已修好（frontend-requests.md FR-3），目前只剩 /membership-levels 的 deleted（FR-5）。
 const QUERY_FIXES = {
   page: { type: 'integer', minimum: 1, default: 1 },
   pageSize: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
