@@ -46,6 +46,22 @@ export async function seed(db: PrismaClient) {
         sort: i,
       },
     });
+  const specialties = [
+    ['PERCUSSION', '打击乐', 'Percussion'],
+    ['BRASS_WOODWIND', '铜管与木管', 'Brass and woodwind'],
+    ['VISUAL', '视觉', 'Visual'],
+    ['COLOR_GUARD', '旗舞', 'Color guard'],
+    ['DRILL_DESIGN', '队形设计', 'Drill design'],
+    ['MUSIC_ARRANGING', '音乐编配', 'Music arranging'],
+    ['CONDUCTING', '指挥', 'Conducting'],
+    ['JUDGING', '裁判', 'Judging'],
+  ];
+  for (const [sort, [code, zh, en]] of specialties.entries())
+    await db.expertSpecialty.upsert({
+      where: { code },
+      update: {},
+      create: { code, name: { 'zh-CN': zh, en }, enabled: true, sort },
+    });
   const currencyRows = [
     ['CNY', '¥', '人民币', 'Chinese Yuan'],
     ['USD', '$', '美元', 'US Dollar'],

@@ -1,3 +1,17 @@
+import {
+  AdminBannerController,
+  AdminPartnerController,
+  AdminAboutStatController,
+  AdminBaseController,
+  AdminLeaderController,
+  AdminExpertController,
+  AdminCustomerServiceController,
+} from './api/admin/catalog.controller';
+import { AdminExpertSpecialtiesController } from './api/admin/specialties.controller';
+import { CatalogController } from './api/public/catalog.controller';
+import { ContentCatalog } from './domain/content/catalog';
+import { PublicCatalog } from './domain/content/catalog-public';
+import { ExpertSpecialties } from './domain/content/specialties';
 import { Translations } from './domain/content/translations';
 import { TranslationStore } from './domain/content/translation-store';
 import { Glossary } from './domain/content/glossary';
@@ -57,6 +71,15 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminBannerController,
+    AdminPartnerController,
+    AdminAboutStatController,
+    AdminBaseController,
+    AdminLeaderController,
+    AdminExpertController,
+    AdminCustomerServiceController,
+    AdminExpertSpecialtiesController,
+    CatalogController,
     AdminTranslationsController,
     AdminGlossaryController,
     AdminArticlesController,
@@ -79,6 +102,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    ContentCatalog,
+    PublicCatalog,
+    ExpertSpecialties,
     Translations,
     TranslationStore,
     Glossary,

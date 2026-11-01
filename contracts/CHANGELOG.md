@@ -59,3 +59,11 @@
 - 01 文档 §20 的定时任务全部登记，各期只激活本期用到的任务。
 - 开发环境 Cookie 不设 Secure，生产环境必须设置。
 - 管理员权限每次请求都从数据库读取，角色修改立即生效。
+
+## 2026-11-01 内容阶段 3
+
+- 新增轮播、合作方、统计、基地、领导、专家、专业分类和客服后台，以及对应公开展示/专家地图/关于聚合，69 个操作，累计 174 个。
+- 预览 type 扩展 base、expert；base 签发权限为 about:read，expert 为 expert:read。
+- Banner 输入 imagePc/imageMobile 为语言到 fileId 的映射，后台输出展开 FileRef；省略语言使用默认图，空 fileId 拒绝。基地 gallery 输入 ID 数组，后台输出 FileRef 数组，公开输出 Image 数组。
+- 专业分类使用自然键 code，无 version/软删除；被专家引用时不能删除或改 code，含回收站专家。专家 specialties 和筛选 specialty 使用大写规范代码。
+- 写入对象各字段、可空性、返回包装由 DTO 生成；真实集成测试逐响应校验 OpenAPI。分页、布尔及版本仍沿用既有公共契约。

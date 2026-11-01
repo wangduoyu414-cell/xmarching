@@ -1,3 +1,5 @@
+import { PublicCatalog } from './catalog-public';
+import { ContentCatalog } from './catalog';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Env } from '../../config/env';
@@ -6,7 +8,7 @@ import { Principal } from '../auth/sessions';
 import { AdminAuth } from '../auth/admin-auth';
 import { Articles } from './articles';
 import { Pages } from './pages';
-export const PREVIEW_TYPES = ['article', 'page'] as const;
+export const PREVIEW_TYPES = ['article', 'page', 'base', 'expert'] as const;
 export type PreviewType = (typeof PREVIEW_TYPES)[number];
 @Injectable()
 export class Previews {
@@ -16,12 +18,19 @@ export class Previews {
     private readonly admins: AdminAuth,
     private readonly articles: Articles,
     private readonly pages: Pages,
+    private readonly catalog: ContentCatalog,
+    private readonly publicCatalog: PublicCatalog,
   ) {}
   async issue(type: PreviewType, id: string, principal: Principal) {
     const permissions = (await this.admins.me(principal.id)).permissions;
-    if (!permissions.includes(type + ':read')) throw new BizException('FORBIDDEN');
+    if (!permissions.includes((type === 'base' ? 'about' : type) + ':read'))
+      throw new BizException('FORBIDDEN');
     const row =
-      type === 'article' ? await this.articles.adminDetail(id) : await this.pages.detail(id);
+      type === 'article'
+        ? await this.articles.adminDetail(id)
+        : type === 'page'
+          ? await this.pages.detail(id)
+          : await this.catalog.detail(type === 'base' ? 'BASE' : 'EXPERT', id);
     if ('deletedAt' in row && row.deletedAt) throw new BizException('NOT_FOUND');
     const exp = Math.floor(Date.now() / 1000) + 1800;
     const token = this.jwt.sign(
@@ -47,6 +56,8 @@ export class Previews {
     }
     if (type === 'article') return this.articles.detail(id, lang, 'preview', true, true);
     if (type === 'page') return this.pages.publicView(id, lang, undefined, true);
+    if (type === 'base') return this.publicCatalog.base(id, lang, true);
+    if (type === 'expert') return this.publicCatalog.expert(id, lang, true);
     throw new BizException('NOT_FOUND');
   }
 }

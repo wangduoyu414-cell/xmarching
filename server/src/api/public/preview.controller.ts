@@ -1,3 +1,4 @@
+import { BaseDetailDto, ExpertDetailDto } from '../../domain/content/catalog-public.dto';
 import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsString, Length } from 'class-validator';
@@ -22,7 +23,7 @@ export class PreviewsController {
     private readonly settings: Settings,
   ) {}
   @Get(':type/:id')
-  @ApiDataResponse([ArticlePreviewDto, PagePreviewDto])
+  @ApiDataResponse([ArticlePreviewDto, PagePreviewDto, BaseDetailDto, ExpertDetailDto])
   async view(
     @Param('type') type: string,
     @Param('id') id: string,
