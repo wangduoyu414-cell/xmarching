@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { randomInt, randomUUID } from 'node:crypto';
-import { GetBucketLifecycleConfigurationCommand } from '@aws-sdk/client-s3';
+import { GetBucketLifecycleConfigurationCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
@@ -274,6 +275,21 @@ describe('P1 file uploads, ownership and object integrity with real MinIO', () =
       url = new URL(signed.body.data.url);
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     expect(await (await fetch(url)).text()).toContain('%PDF-');
+    const file = await db.client.file.findUniqueOrThrow({ where: { id: p.fileId } });
+    // Same 300-second storage policy with a past signing time: verify actual MinIO expiry,
+    // not just the presence of an expiry parameter in the API response.
+    const expired = await getSignedUrl(
+      providers.s3,
+      new GetObjectCommand({
+        Bucket: app.get(Env).get('STORAGE_PRIVATE_BUCKET'),
+        Key: file.objectKey,
+      }),
+      { expiresIn: 300, signingDate: new Date(Date.now() - 301000) },
+    );
+    const expiredResponse = await fetch(expired);
+    expect(expiredResponse.status).toBe(403);
+    expect(await expiredResponse.text()).toContain('Request has expired');
+
     url.search = '';
     expect((await fetch(url)).status).toBe(403);
   });

@@ -1,3 +1,4 @@
+import { demoEnabled, seedDemo } from './demo';
 import { MOCK_RATES } from '../../src/infra/providers';
 import { createRequire } from 'node:module';
 import 'dotenv/config';
@@ -13,6 +14,7 @@ import { seedAccountFoundation } from './account-foundation';
 import { ROLES } from './roles';
 
 export async function seed(db: PrismaClient) {
+  demoEnabled(); // Reject a production demo request before any foundation writes.
   const username = process.env.ADMIN_BOOTSTRAP_USERNAME,
     password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
   if (
@@ -250,6 +252,7 @@ export async function seed(db: PrismaClient) {
       updatedBy: admin.id,
     },
   });
+  await seedDemo(db, admin.id);
 }
 if (require.main === module) {
   const url = process.env.DATABASE_URL;

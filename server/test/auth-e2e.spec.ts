@@ -192,7 +192,7 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
     );
     expect(results.map((r) => r.status).sort()).toEqual([200, 400, 400, 400]);
   });
-  test('A1-4 SMS login ticket, registration, /me, CSRF and refresh reuse', async () => {
+  test('A1-4/9 SMS login ticket, registration, /me, CSRF and refresh reuse', async () => {
     const input = body();
     await send({ phone: input.phone }, 'LOGIN').expect(200);
     const ticket = await api

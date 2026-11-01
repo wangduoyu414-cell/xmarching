@@ -193,7 +193,7 @@ describe('P1 registered user administration', () => {
     await get('users?sort=email').expect(400);
     await get('users?from=2020-02-02&to=2020-02-01').expect(400);
   });
-  it('masks detail and membership contacts until permission is granted, and audits full views and exports', async () => {
+  it('A1-40 masks detail and membership contacts until permission is granted, and audits full views and exports', async () => {
     const roles = await db.client.adminRole.findMany({ where: { adminId } });
     await db.client.role.create({
       data: {
@@ -361,7 +361,7 @@ describe('P1 registered user administration', () => {
     expect(empty.body.data.series).toEqual([]);
     expect(empty.body.data.byAgeGroup.every((x: { count: number }) => x.count === 0)).toBe(true);
   });
-  it('rejects an actual 50,001-row export before constructing the workbook', async () => {
+  it('A1-40 rejects an actual 50,001-row export before constructing the workbook', async () => {
     const data: Prisma.UserCreateManyInput[] = Array.from({ length: 50001 }, (_, i) => ({
       id: ulid(),
       nickname: bulkTag + '_' + i,

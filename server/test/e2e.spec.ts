@@ -130,7 +130,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     const keys = await redis.client.keys('admin-*');
     if (keys.length) await redis.client.del(keys);
   });
-  test('role changes take effect on existing sessions and audit masks credentials', async () => {
+  test('A1-38/39 role changes take effect on existing sessions and audit masks credentials', async () => {
     const role = await api
       .post('/api/admin/v1/roles')
       .set(headers)
@@ -298,7 +298,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     await request(app.getHttpServer()).get('/api/docs/').expect(200);
     await api.get('/api/v1/site').expect(200);
   });
-  test('P1 complete SiteConfig and localized country names match the live contract', async () => {
+  test('A1-29 complete SiteConfig and localized country names match the live contract', async () => {
     const en = await api.get('/api/v1/site?lang=en').expect(200);
     expect(Object.keys(en.body.data).sort()).toEqual(
       [
@@ -339,6 +339,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     );
     expect(zh.body.data.registrationConsents[0].title).toBe('用户协议');
     for (const [lang, names] of [
+      ['zh-CN', ['中国台湾', '中国香港', '中国澳门']],
       ['en', ['Taiwan, China', 'Hong Kong, China', 'Macao, China']],
       ['zh-TW', ['中國臺灣', '中國香港', '中國澳門']],
     ] as const) {
