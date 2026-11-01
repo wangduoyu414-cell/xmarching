@@ -50,7 +50,9 @@ Jest 使用 Node 24 的实验 VM 模块以兼容 NestJS 12 的 ESM 包。`pnpm o
 
 `pnpm db:migrate` 应用已保存的迁移，不能替代实际数据库运行验证。`pnpm db:seed` 创建 14 种语言、13 个币种、249 个 ISO 国家/地区、7 个角色、23 个默认配置和初始管理员，重复执行保留已有编辑值。数据包中的 XK 非 ISO 正式分配项未导入。
 
-`pnpm search:rebuild` 在 P0 明确退出码 2：搜索索引处理器属于 P1，不会把尚未执行的重建报告成成功。
+`pnpm search:rebuild` 编译并执行全量搜索重建（连接当前 `.env` 指定的数据库和 Meilisearch）。每个启用语言使用 `content_<locale>`，测试环境使用独立的 `test_content_<locale>`。先构建临时索引，再整批交换，最后清理旧索引和已停用语言；失败以非零码退出并告警。后台 `/api/admin/v1/search/rebuild` 返回队列 jobId，每天业务时区 03:00 自动重建。内容、翻译和库存变更会异步同步；首次导入内容后可主动运行此命令。
+
+`pnpm test:e2e --runTestsByPath test/products-e2e.spec.ts` 可仅运行指定集成文件，仍强制独立测试库和 Redis DB 15。全套验收使用不带参数的 `pnpm test:e2e`。已设置固定币种价格的 SKU 参与各币种最低价计算；库存初始为 0，只能通过库存调整接口修改，有库存流水或订单历史的 SKU 应停用而非删除。
 
 ## 环境与任务
 

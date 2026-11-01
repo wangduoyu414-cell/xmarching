@@ -26,28 +26,25 @@ export class Jobs
 {
   private queue?: Queue;
   private worker?: Worker;
-  private readonly handlers = new Map<string, () => Promise<unknown>>();
-  register(name: string, handler: () => Promise<unknown>) {
+  private readonly handlers = new Map<string, (data: unknown) => Promise<unknown>>();
+  register(name: string, handler: (data: unknown) => Promise<unknown>) {
     this.handlers.set(name, handler);
   }
-  async kick(name: string) {
+  async kick(name: string, data: object = {}) {
     if (!this.queue || !this.handlers.has(name)) throw new Error('Job handler not started');
-    await this.queue.add(
-      name,
-      {},
-      {
-        attempts: 4,
-        backoff: { type: 'exponential', delay: 1000 },
-        removeOnComplete: 100,
-        removeOnFail: 100,
-      },
-    );
+    const job = await this.queue.add(name, data, {
+      attempts: 4,
+      backoff: { type: 'exponential', delay: 1000 },
+      removeOnComplete: 100,
+      removeOnFail: 100,
+    });
+    return { jobId: job.id! };
   }
-  async schedule(name: string, every: number) {
+  async schedule(name: string, every: number | string) {
     if (!this.queue) throw new Error('Queue not started');
     await this.queue.upsertJobScheduler(
       name,
-      { every },
+      typeof every === 'number' ? { every } : { pattern: every, tz: 'Asia/Shanghai' },
       {
         name,
         data: {},
@@ -181,7 +178,7 @@ export class Jobs
       return;
     }
     const handler = this.handlers.get(job.name);
-    if (handler) return handler();
+    if (handler) return handler(job.data);
     if (job.name !== 'notify.deliver') throw new Error('Job has no active handler in this phase');
     const { deliveryId, payload } = job.data as { deliveryId?: string; payload?: string };
     if (!deliveryId) return this.recoverNotifications();

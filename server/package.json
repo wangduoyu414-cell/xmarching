@@ -17,7 +17,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed/index.ts",
     "openapi:export": "tsc -p tsconfig.build.json && node dist/scripts/openapi-export.js",
-    "search:rebuild": "tsx scripts/search-rebuild.ts"
+    "search:rebuild": "tsc -p tsconfig.build.json && node dist/scripts/search-rebuild.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1160.0",

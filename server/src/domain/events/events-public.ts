@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
-import { Event, Prisma, Article } from '../../generated/prisma/client';
+import { Event, Prisma } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
 import { BizException } from '../../common/errors/biz.exception';
 import { resolveText, LText } from '../../common/i18n';
@@ -153,10 +153,17 @@ export class PublicEvents {
             where: { code: membership.defaultLevelCode, enabled: true, deletedAt: null },
           })
         : null;
-    // Pending owner decision: 03 requires same-season news, but 02 has no article-season relation.
-    // This branch remains incomplete until the relationship is resolved; other event paths can be validated.
-    const related: Article[] = [];
-    void categories;
+    const related = await this.db.client.article.findMany({
+      where: {
+        seasonId: row.seasonId,
+        categoryCode: { in: categories.map((c) => c.code) },
+        status: 'PUBLISHED',
+        deletedAt: null,
+        publishedAt: { lte: new Date() },
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: 3,
+    });
     const gallery: EventPhotoDto[] = [],
       documents: EventDocumentDto[] = [];
     const files = await this.db.client.file.findMany({

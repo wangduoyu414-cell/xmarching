@@ -1070,6 +1070,7 @@ model Article {
   translationMeta Json?         @map("translation_meta")
   slug            String        @unique @db.VarChar(80)
   categoryCode    String        @map("category_code") @db.VarChar(30)
+  seasonId        String?       @map("season_id") @db.Char(26)
   title           Json
   summary         Json
   coverFileId     String?       @map("cover_file_id") @db.Char(26)
@@ -1086,6 +1087,7 @@ model Article {
 
   @@index([categoryCode, status, pinned, publishedAt])
   @@index([status, scheduledAt])
+  @@index([seasonId, status, publishedAt])
   @@map("articles")
 }
 

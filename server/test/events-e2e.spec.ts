@@ -23,6 +23,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
     username = 'events_' + run,
     password = 'EventsPassword123';
   const headers = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
+  const articleIds: string[] = [];
   const teamIds: string[] = [],
     seasonIds: string[] = [],
     eventIds: string[] = [],
@@ -156,6 +157,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
   });
   afterAll(async () => {
     if (db) {
+      await db.client.article.deleteMany({ where: { id: { in: articleIds } } });
       await db.client.eventScheduleItem.deleteMany({ where: { eventId: { in: eventIds } } });
       await db.client.eventMedia.deleteMany({ where: { eventId: { in: eventIds } } });
       await db.client.registration.deleteMany({ where: { targetId: { in: eventIds } } });
@@ -170,6 +172,69 @@ describe('P1 seasons, events, schedule and public documents', () => {
       await db.client.file.deleteMany({ where: { id: { in: Object.values(fileIds) } } });
     }
     await app?.close();
+  });
+  test('same-season news uses the optional association, latest three visible NEWS articles only', async () => {
+    const event = await create('events', body('news'));
+    await action('events/' + event.id + '/publish').expect(200);
+    const news = await db.client.articleCategory.findFirstOrThrow({ where: { channel: 'NEWS' } }),
+      learning = await db.client.articleCategory.findFirstOrThrow({
+        where: { channel: 'LEARNING' },
+      });
+    const articleBody = (suffix: string, extra: object = {}) => ({
+      slug: 'event-news-' + run + '-' + suffix,
+      categoryCode: news.code,
+      seasonId: seasonId.toLowerCase(),
+      title: { 'zh-CN': '赛季新闻' + suffix },
+      summary: {},
+      content: { 'zh-CN': '<p>报道</p>' },
+      tags: [],
+      pinned: false,
+      seo: { title: {}, description: {} },
+      ...extra,
+    });
+    await api
+      .post('/api/admin/v1/articles')
+      .set(headers)
+      .set('Cookie', admin)
+      .send(articleBody('bad', { seasonId: ulid() }))
+      .expect(400);
+    const wanted: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const a = await create(
+        'articles',
+        articleBody(
+          String(i),
+          i === 4
+            ? { seasonId: otherSeasonId }
+            : i === 5
+              ? { seasonId: null }
+              : i === 6
+                ? { categoryCode: learning.code }
+                : {},
+        ),
+      );
+      articleIds.push(a.id);
+      expect(a.seasonId).toBe(i === 4 ? otherSeasonId : i === 5 ? null : seasonId);
+      if (i !== 7) {
+        await action('articles/' + a.id + '/publish').expect(200);
+        await db.client.article.update({
+          where: { id: a.id },
+          data: { publishedAt: new Date(Date.now() - (10 - i) * 1000) },
+        });
+      }
+      if (i < 4) wanted.push(a.id);
+    }
+    const view = (await api.get('/api/v1/events/' + event.slug).expect(200)).body.data;
+    expect(view.relatedArticles.map((a: { id: string }) => a.id)).toEqual(
+      wanted.slice(1).reverse(),
+    );
+    const current = (await get('articles/' + wanted[3]).expect(200)).body.data;
+    await patch('articles/' + wanted[3], { version: current.version, seasonId: null }).expect(200);
+    expect(
+      (await api.get('/api/v1/events/' + event.slug).expect(200)).body.data.relatedArticles.map(
+        (a: { id: string }) => a.id,
+      ),
+    ).toEqual(wanted.slice(0, 3).reverse());
   });
   test('current season changes are serialized and optimistic updates reject stale versions', async () => {
     const set = (id: string) =>

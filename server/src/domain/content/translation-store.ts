@@ -99,7 +99,15 @@ export const TRANSLATABLE = {
   PRODUCT: {
     model: 'product',
     table: 'products',
-    fields: ['name', 'subtitle', 'description', 'specs[].name', 'specs[].values[].name'],
+    fields: [
+      'name',
+      'subtitle',
+      'description',
+      'specs[].name',
+      'specs[].values[].name',
+      'seo.title',
+      'seo.description',
+    ],
     required: ['name'],
     rich: ['description'],
   },
@@ -295,5 +303,7 @@ export class TranslationStore {
       if (season) tags.EVENT.push('season:' + season.year);
     }
     await this.jobs.revalidate(tags[type]);
+    if (type === 'ARTICLE' || type === 'EVENT' || type === 'PRODUCT')
+      await this.jobs.kick('search.sync', { type, id: row.id });
   }
 }

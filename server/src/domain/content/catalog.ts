@@ -15,7 +15,14 @@ import { TRANSLATABLE, ContentRow, TranslationStore } from './translation-store'
 import { Translations } from './translations';
 import { CatalogQueryDto } from './catalog.dto';
 export type CatalogType =
-  'BANNER' | 'PARTNER' | 'ABOUT_STAT' | 'BASE' | 'LEADER' | 'EXPERT' | 'CUSTOMER_SERVICE';
+  | 'BANNER'
+  | 'PARTNER'
+  | 'ABOUT_STAT'
+  | 'BASE'
+  | 'LEADER'
+  | 'EXPERT'
+  | 'CUSTOMER_SERVICE'
+  | 'PRODUCT_CATEGORY';
 interface Definition {
   fields: readonly string[];
   nullable: readonly string[];
@@ -26,6 +33,12 @@ interface Definition {
   json?: string[];
 }
 const definitions: Record<CatalogType, Definition> = {
+  PRODUCT_CATEGORY: {
+    fields: ['slug', 'name', 'enabled', 'sort'],
+    nullable: [],
+    files: {},
+    sort: ['sort'],
+  },
   BANNER: {
     fields: [
       'position',
@@ -472,6 +485,12 @@ export class ContentCatalog {
       async (tx) => {
         const old = await this.row(type, id, tx, true);
         if (action === 'restore' ? !old.deletedAt : !!old.deletedAt)
+          throw new BizException('INVALID_STATE_TRANSITION');
+        if (
+          type === 'PRODUCT_CATEGORY' &&
+          action === 'delete' &&
+          (await tx.product.count({ where: { categoryId: old.id } }))
+        )
           throw new BizException('INVALID_STATE_TRANSITION');
         if (action === 'publish') {
           const locales = await tx.locale.findMany();

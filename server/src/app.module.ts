@@ -1,3 +1,14 @@
+import { Search } from './domain/search/search';
+import { SearchController, AdminSearchController } from './api/search.controller';
+import {
+  AdminProductCategoriesController,
+  AdminProductsController,
+  AdminProductSkusController,
+} from './api/admin/products.controller';
+import { ProductsController } from './api/public/products.controller';
+import { Products } from './domain/products/products';
+import { ProductSkus } from './domain/products/skus';
+import { PublicProducts } from './domain/products/products-public';
 import {
   AdminSeasonsController,
   AdminEventsController,
@@ -81,6 +92,12 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    SearchController,
+    AdminSearchController,
+    AdminProductCategoriesController,
+    AdminProductsController,
+    AdminProductSkusController,
+    ProductsController,
     AdminSeasonsController,
     AdminEventsController,
     AdminEventChildrenController,
@@ -116,6 +133,10 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Search,
+    Products,
+    ProductSkus,
+    PublicProducts,
     Seasons,
     Events,
     EventChildren,

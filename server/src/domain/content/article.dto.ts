@@ -96,6 +96,11 @@ export class ActivityInputDto {
     number | null;
 }
 export class ArticleInputDto {
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Length(26, 26)
+  seasonId?: string | null;
   @ApiProperty() @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) @Length(3, 80) slug!: string;
   @ApiProperty() @IsString() @Length(1, 30) categoryCode!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
@@ -155,6 +160,7 @@ export class ArticleQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) tag?: string;
 }
 export class AdminArticleQueryDto extends PaginationDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
   @ApiPropertyOptional({ enum: CHANNELS }) @IsOptional() @IsIn(CHANNELS) channel?:
     'NEWS' | 'LEARNING';
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(30) categoryCode?: string;
@@ -177,6 +183,7 @@ export class AdminArticleQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) to?: string;
 }
 export class AdminArticleDto extends AdminContentDto {
+  @ApiProperty({ type: String, nullable: true }) seasonId!: string | null;
   @ApiProperty() slug!: string;
   @ApiProperty() categoryCode!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) title!: Record<

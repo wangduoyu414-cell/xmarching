@@ -38,8 +38,9 @@
 
 - 01 §3.6 要求可翻译表持久化 translationMeta，但 02 的 article_categories、expert_specialties、currencies、countries 明细漏列。依据该通用规范已作增量补齐（四个 nullable JSON 列），细节记在 contracts/CHANGELOG.md；请 Claude 同步原规格。
 - 单语言可同时包含人工标题和机器摘要，只有语言级 reviewed/outdated 无法实现 §10 的人工保护与局部更新。保留语言级四个属性并增加可选 fields 元数据；DTO 及契约已更新，真实两次翻译回归验证人工内容不被覆盖。
-# P1 新增待答复：赛事相关新闻的赛季关联
+# P1 已答复：赛事相关新闻的赛季关联
 
 - 03 §2.5 EventDetail.relatedArticles 要求 NEWS 频道中与赛事同赛季的最新 3 篇；02 §5.4 articles 及当前表/DTO 没有 seasonId 或其他明确赛季关联。
-- 已异步请负责人选择：推荐新增可空 seasonId 并在后台文章编辑时关联赛季，已有文章不关联；或本期明确返回空数组并延后关联。当前尚未收到答复，不能将该项计为完成。
-- 赛事其他路径继续实现和验证；相关字段暂为空的开发占位，不是最终业务决策，不发布完整 P1 交接。
+- 负责人已在本会话确认：新增可选 seasonId，文章可关联赛季。现有文章保持 NULL。
+- 实现采用增量迁移、后台 ArticleInput/Patch/Admin DTO 和筛选参数；引用必须为未删除赛季，按事务行锁保护赛季删除与关联写入。赛事详情只取同赛季、NEWS 频道、已发布且发布时间已到、未删除的最新 3 篇。
+- 请 Claude 同步 02 的 articles 字段/索引、03 的后台文章 DTO，并在文章编辑界面增加可清空的赛季选择。本轮实现与验收证据见 backend-P1-progress.md（模块测试完成后追加）。

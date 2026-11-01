@@ -179,7 +179,9 @@ export class Seasons {
           throw new BizException('INVALID_STATE_TRANSITION');
         if (
           action === 'delete' &&
-          (old.isCurrent || (await tx.event.count({ where: { seasonId: old.id } })))
+          (old.isCurrent ||
+            (await tx.event.count({ where: { seasonId: old.id } })) ||
+            (await tx.article.count({ where: { seasonId: old.id } })))
         )
           throw new BizException('INVALID_STATE_TRANSITION');
         if (action === 'publish') validateLText(old.name, await tx.locale.findMany(), true, 'name');

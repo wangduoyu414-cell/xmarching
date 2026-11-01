@@ -1,3 +1,5 @@
+import { Products } from '../products/products';
+import { PublicProducts } from '../products/products-public';
 import { Events } from '../events/events';
 import { PublicEvents } from '../events/events-public';
 import { PublicCatalog } from './catalog-public';
@@ -10,7 +12,7 @@ import { Principal } from '../auth/sessions';
 import { AdminAuth } from '../auth/admin-auth';
 import { Articles } from './articles';
 import { Pages } from './pages';
-export const PREVIEW_TYPES = ['article', 'page', 'base', 'expert', 'event'] as const;
+export const PREVIEW_TYPES = ['article', 'page', 'base', 'expert', 'event', 'product'] as const;
 export type PreviewType = (typeof PREVIEW_TYPES)[number];
 @Injectable()
 export class Previews {
@@ -22,6 +24,8 @@ export class Previews {
     private readonly pages: Pages,
     private readonly catalog: ContentCatalog,
     private readonly publicCatalog: PublicCatalog,
+    private readonly products: Products,
+    private readonly publicProducts: PublicProducts,
     private readonly events: Events,
     private readonly publicEvents: PublicEvents,
   ) {}
@@ -34,9 +38,11 @@ export class Previews {
         ? await this.articles.adminDetail(id)
         : type === 'page'
           ? await this.pages.detail(id)
-          : type === 'event'
-            ? await this.events.detail(id)
-            : await this.catalog.detail(type === 'base' ? 'BASE' : 'EXPERT', id);
+          : type === 'product'
+            ? await this.products.detail(id)
+            : type === 'event'
+              ? await this.events.detail(id)
+              : await this.catalog.detail(type === 'base' ? 'BASE' : 'EXPERT', id);
     if ('deletedAt' in row && row.deletedAt) throw new BizException('NOT_FOUND');
     const exp = Math.floor(Date.now() / 1000) + 1800;
     const token = this.jwt.sign(
@@ -62,6 +68,7 @@ export class Previews {
     }
     if (type === 'article') return this.articles.detail(id, lang, 'preview', true, true);
     if (type === 'page') return this.pages.publicView(id, lang, undefined, true);
+    if (type === 'product') return this.publicProducts.detail(id, lang, true);
     if (type === 'event') return this.publicEvents.detail(id, lang, true);
     if (type === 'base') return this.publicCatalog.base(id, lang, true);
     if (type === 'expert') return this.publicCatalog.expert(id, lang, true);

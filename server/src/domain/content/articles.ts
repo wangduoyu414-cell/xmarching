@@ -92,6 +92,7 @@ export class Articles implements OnApplicationBootstrap {
       deletedAt: q.deleted ? { not: null } : null,
       status: q.status,
       pinned: q.pinned,
+      seasonId: q.seasonId,
       categoryCode:
         q.categoryCode ?? (categories ? { in: categories.map((c) => c.code) } : undefined),
       ...(q.from || q.to
@@ -174,6 +175,16 @@ export class Articles implements OnApplicationBootstrap {
             throw new BizException('VALIDATION_FAILED', 400, [
               { field: 'categoryCode', message: 'Category not found' },
             ]);
+          let seasonId = input.seasonId === undefined ? (old?.seasonId ?? null) : input.seasonId;
+          if (seasonId) {
+            await tx.$queryRaw`SELECT id FROM seasons WHERE id=${seasonId} FOR UPDATE`;
+            const season = await tx.season.findFirst({ where: { id: seasonId, deletedAt: null } });
+            if (!season)
+              throw new BizException('VALIDATION_FAILED', 400, [
+                { field: 'seasonId', message: 'Existing season required' },
+              ]);
+            seasonId = season.id;
+          }
           if (input.coverFileId)
             await this.files.reference(tx, p, input.coverFileId, ['CONTENT_IMAGE']);
           const title = { ...((old?.title ?? {}) as LText), ...input.title },
@@ -217,6 +228,7 @@ export class Articles implements OnApplicationBootstrap {
           const fields = {
             slug: input.slug,
             categoryCode,
+            seasonId,
             title,
             summary,
             content,
@@ -526,6 +538,7 @@ export class Articles implements OnApplicationBootstrap {
         ...(old ? ['articles:' + old.categoryCode, 'article:' + old.slug] : []),
       ]),
     ]);
+    await this.jobs.kick('search.sync', { type: 'ARTICLE', id: row.id });
   }
   async publishScheduled() {
     const rows = await this.db.client.article.findMany({

@@ -75,3 +75,14 @@
 - 日程/媒体后台列表为数组，子表没有 version；写入后父赛事 version 递增。媒体 fileId 输入 ID、后台展开 FileRef。事件发布要求赛季已发布。
 - year/quarter 查询依据赛事当地时区；归档赛事仍有详情，不进入列表。首次赛季自动设为当前；切换当前会更新相关赛季 version。
 - relatedArticles 的同赛季关联仍待负责人答复：02 的文章模型没有关联字段，当前响应为空占位，不代表该项完成。详见 docs/handoff/backend-questions.md；后续决议将补充契约和验收。
+
+## 2026-11-01 商品与搜索、已批准的文章赛季关联
+
+- Article 后台输入/更新增加可选可空 `seasonId`，后台输出必带 `seasonId: string | null`，后台列表可按 seasonId 筛选；负责人在本会话明确批准。增量迁移 `20261101000400_article_season` 保留原文章为 NULL，新增 `(season_id,status,published_at)` 索引。关联的赛季必须存在且未删除；有文章（含回收站）引用时不能删除赛季。请前端增加可清空的赛季选择，Claude 同步原规格。
+- EventDetail.relatedArticles 改为同赛季 NEWS 频道、已发布且 publishedAt 已到、未删除文章，按 publishedAt/id 倒序取 3；没有关联新闻时才返回空数组。
+- 商品分类、商品和 SKU 的输入/响应 DTO 及公开展示、库存调整/记录、product 预览已生成到 OpenAPI。商品 images 输入 fileId[]、后台输出 FileRef[]；引用规范化 ID，必须 PUBLIC READY CONTENT_IMAGE。规格维度最多 3、值最多 100，code 大小写不允许重复；已有 SKU 使用的规格和值不能移除。PATCH 的多语言字段按语言合并，specs 数组整体替换；重排按 code 保留翻译来源。
+- SKU 由后台 `/products/{productId}/skus` 增删改，必须提供完整有效的规格组合，组合和 skuCode 唯一。初始 stock=0，SKU DTO 不接受 stock 写入。只有 `/product-skus/{id}/stock-adjust` 可调整库存，需 inventory:adjust、delta 和 remark，事务内防负库存并写流水和审计。有流水/订单的 SKU 不能删除，可停用；在售商品必须保留至少一个启用 SKU。父商品 version 随 SKU/库存写入递增，编辑商品前应刷新。
+- ProductCard.price 为各启用 SKU 在各币种下的最低价（固定价优先），hasMultiplePrices 反映任一展示币种差异；inStock 为至少一个启用 SKU 有库存。详情含全部 SKU，available 表示 enabled 且 stock>0。商品下架/软删除后公开详情 404。category 查询为分类 slug；无 q 时 sort 支持 newest/price_asc/price_desc/sales，有 q 时按搜索相关度。
+- `GET /search` 返回 SearchResult，支持 type 与逗号分隔的文章 category 代码、facets、HTML 转义后的 `<mark>` 高亮。`GET /products?q=` 固定 PRODUCT 并按商品分类过滤。同步和全量重建均使用已安装 Meilisearch 的真实服务；返回结果前再查发布状态，索引异步删除尚未执行也不展示下线内容。缓存随内容修改及索引同步失效。
+- 搜索索引生产/开发为 `content_<locale>`，隔离测试为 `test_content_<locale>`。重建先建临时索引再整体交换，失败非零退出，查询不可用为 503 UPSTREAM_UNAVAILABLE 并告警。后台手动重建返回 jobId，业务时区每日 03:00 重建；语言启停的后台 hook 将随配置模块接入，不计作已完成。
+- BullMQ 的注册任务现在可收取数据，kick 返回 jobId；其他原有处理器无需参数。`pnpm search:rebuild` 与 OpenAPI 导出一样先编译再运行 JS，避免 ESM SDK 的类型路径被 tsx 当运行模块。Meilisearch 设置遵循[官方 API 文档](https://www.meilisearch.com/docs/reference/api/settings/list-all-settings)，本机版本通过真实服务验证。

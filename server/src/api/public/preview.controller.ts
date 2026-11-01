@@ -1,3 +1,4 @@
+import { ProductDetailDto } from '../../domain/products/product-public.dto';
 import { EventDetailDto } from '../../domain/events/event-public.dto';
 import { BaseDetailDto, ExpertDetailDto } from '../../domain/content/catalog-public.dto';
 import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
@@ -30,6 +31,7 @@ export class PreviewsController {
     BaseDetailDto,
     ExpertDetailDto,
     EventDetailDto,
+    ProductDetailDto,
   ])
   async view(
     @Param('type') type: string,

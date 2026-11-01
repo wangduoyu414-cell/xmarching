@@ -1,16 +1,12 @@
 # 后端执行检查点
 
-- 目标：完成 05 文档 §1.2 的 P1 后端，并通过 §2.2 全部验收后交接；目前仍在开发。
-- 授权/边界：仅修改 server/、deploy/ 后端文件、docs/handoff/、contracts/；每个完成模块可提交，不 push，不提交 .env，不修改前端和原始规格。Claude 同时在共享目录做前端，保留其改动。
-- 基线：Claude 已提交 P0（4726db2）和规格答复（f161e7c）；此前等待 Git 的阻塞解除。
-- 已完成：P0 响应 DTO/真实 OpenAPI 校验 e2ab8b9；P1 账号 4a66d3d；完整 SiteConfig/国家地区 90fcd84；文件 3fccfa7；会员 5063d4b。会员容器已更新，在线健康检查正常，69 个操作。详见 backend-P1-progress.md。
-- 前一阶段证据：会员提交的类型检查、lint、40 项单元测试、56 项真实集成测试、OpenAPI 导出通过；56 项 Linux 集成测试通过。会员独立建议复核三项已修复。当前未提交的内容基础另有 43 项单元测试通过，尚未完成该模块集成验收。
-- 已完成内容阶段 1：b494dc2，文章/分类/单页/预览/客服公开接口，96 个操作；48 单元、64 原生及 Linux 集成测试、类型检查、lint 通过，容器已更新。
-- 已完成翻译阶段 cd4d433：105 个操作，50 单元、78 原生及 Linux 集成、lint、类型检查、OpenAPI 导出通过。独立复核的人工字段保护、恢复重复额度问题已闭合。开发容器已更新，第三个迁移已执行，在线健康四项正常。
-- 已完成内容阶段 3 fc23251：轮播/合作方/统计/基地/领导/专家/专业分类/客服后台及公开展示，预览扩 base/expert；174 个操作，50 单元、85 项原生及 Linux 集成、类型、lint、导出通过。两项独立复核问题均已修复回归。开发容器已更新、健康正常，8 个专业分类英文公开接口实测正常。
-- 当前模块：赛事/赛季/日程与附件主流程已接控制器、公开 DTO、event 预览、时间窗口任务，206 个操作，54 单元/92 真实集成/类型/lint/导出通过；独立复核两项媒体/队伍展示边界已修复并回归。准备保存主流程提交并更新容器/Linux 验证。priceOverrides Json 增量迁移 20261101000300_price_override_maps 已在测试库成功；开发库两表仍空，更新容器时迁移。**同赛季 relatedArticles 未完成**：已发异步问题，等负责人选择可空 Article.seasonId 或本期延后；不得把占位空数组算业务完成。源码显式注释，问题清单及进度已记。
-- 余下：商品/搜索、后台用户/配置/汇率、聚合/演示数据、定时维护与完整验收。不得把单模块完成当作全 P1 完成。
-- 新约定：translationMeta[locale].fields 可选，持久化分字段人工/机器/过期状态；冻结翻译计划和额度同事务存于 task.result 内部键，API隐藏且完成后清除；Page翻译只改草稿，公开快照须再次publish。详见 contracts/CHANGELOG.md。
-- 已确认决策：字段类型和管理员 DTO 获批；translation_tasks.entityId 本期增量扩至 VARCHAR(64)；event_results.divisionCode 的 NOT NULL DEFAULT '' 留到 P3；供应商先接口/MOCK；定时任务按期激活；限流阈值保持默认。
-- 环境：Docker 已获授权并运行；API 3000，前端来源 3001/3002，MySQL 宿主端口 3307，测试库 xmarching_test、Redis DB15；e2e 使用 migrate deploy 和唯一测试数据，不重置 MySQL。
-- 未完成：当前内容模块收尾、赛事与商品展示、搜索、后台用户/配置/汇率、聚合接口、演示数据及完整 A1-1…A1-40 尚未验收；完整交接单 backend-P1.md 待全部完成后编写。生产服务商及上线动作不在本轮范围。
+- 目标：完成 05 §1.2 全部 P1 后端、§2.2 A1-1…40 验收，写 backend-P1.md 后停下等确认；当前仍在开发。
+- 授权边界：仅 server/、deploy/ 后端、docs/handoff/、contracts/；每模块提交，不 push、不提交 .env、不改前端和原规格。Claude 共享目录，保留其改动。
+- Git：Claude P0 4726db2、规格答复 f161e7c；我们 DTO e2ab8b9、账号4a66d3d、Site90fcd84、文件3fccfa7、会员5063d4b、内容b494dc2、翻译cd4d433、营销/专家fc23251、赛事主流程adfab03。各阶段证据见 backend-P1-progress.md。
+- 最新工作：商品/库存/搜索与已批准的文章赛季关联已完成开发，准备提交。60 单元、101 原生集成、lint、类型检查、OpenAPI 导出通过，233 操作；logs 在 server/.local/p1-products-*。本轮真实 e2e 归根代理独占；read-only auth_security_review 的两项意见已修复，非发布门禁。
+- 决策闭合：用户确认新增可空 Article.seasonId，已实现迁移20261101000400_article_season/文章关联与筛选/同赛季最新3篇NEWS/删除保护；真实测试通过。没有待用户决策。
+- 下一步：明确文件清单提交这一批，用 git archive 提交构建容器、更新 API3000，执行 search:rebuild CLI 和 Linux e2e。当前运行容器仍为 adfab03；其92项Linux集成已通过。新的赛季关联迁移尚未在开发容器执行，独立测试库已执行。
+- 搜索：content_<locale>、测试test_content_<locale>；任务payload同步，排他DB行锁串行sync/rebuild，临时索引整批swap，失败恢复配置、转义高亮和503告警均有回归。TS维持CJS，类型paths映射SDK声明，search:rebuild改为先编译后node执行；真实CLI仍待容器验收。语言启停的全量重建/删除hook须随配置模块接入。
+- 剩余：汇率拉取/手动/过期与保留；后台注册用户/状态/联系修改/强制下线/统计/导出；settings/locales/currencies/countries/通知模板/工作台；home/sitemap、SEED_DEMO演示数据、retention/alerts；全套验收对照与最终交接。
+- 既有约定：translationMeta可选fields保留混合来源；Page翻译只写草稿；priceOverrides JSON迁移已完成；event_results.divisionCode NOT NULL DEFAULT ''留P3；供应商开发MOCK、生产待选；端口API3000、前端3001/3002不变。
+- 环境：Docker授权运行；MySQL宿主3307，独立测试库xmarching_test/Redis15（禁止并行写测试）；Meili7700、MinIO9000/9001、Mailpit8025。无生产操作授权。
