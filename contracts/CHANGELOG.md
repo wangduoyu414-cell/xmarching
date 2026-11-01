@@ -118,3 +118,10 @@
 - 同一文章30分钟去重：登录态优先账号ID；匿名使用合法的`X-Device-Id`（1～64个字母、数字、点、下划线或连字符）；缺失或非法时按IP。复用前端现有设备ID，不新增指纹采集。继续受全站IP限流和来源校验约束。
 - 只有已发布、到达发布时间、未删除文章可计数；其余404。阅读计数不改变内容version/updatedAt，也不触发页面缓存刷新。详情已有viewCount字段保持，官网当前300秒缓存意味着展示数字可能延迟更新；无需为刷新数字破坏正文缓存。
 - 无数据库迁移或新依赖。Claude请同步03规格的文章详情计数说明，并重新生成前端API类型后接入；后端完成不代表浏览器已接好。
+
+## 2026-11-01 P2 地址簿与站内通知
+
+- 新增/me/addresses的GET/POST、/me/addresses/{id}的PATCH/DELETE；本人数据隔离，输入AddressInputDto，响应AddressViewDto；默认地址设置互斥，未设置时允许没有默认地址。
+- 新增GET /me/notifications、GET /me/notifications/unread-count、POST /me/notifications/read；unreadOnly为boolean，read提交{all:true}或{ids:[...]}，成功204。通知由已启用的INBOX模板按用户语言回落渲染写入。
+- 后台POST /notification-templates/{id}/test的to：EMAIL为邮箱、SMS为E.164号码、INBOX为有效用户ID。INBOX现在实际写入站内通知，返回{jobId:null,skipped:false}，不再跳过。
+- 共282个操作，无新数据库迁移；下一模块为赛事报名。前端继续使用生成类型。

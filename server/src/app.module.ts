@@ -1,4 +1,7 @@
 import { Maintenance } from './jobs/maintenance';
+import { AccountResourcesController } from './api/public/account-resources.controller';
+import { Addresses } from './domain/orders/addresses';
+import { Inbox } from './domain/notifications/inbox';
 import { Dashboard } from './domain/site/dashboard';
 import { DashboardController } from './api/admin/dashboard.controller';
 import { SiteAggregates } from './domain/site/aggregates';
@@ -111,6 +114,7 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AccountResourcesController,
     DashboardController,
     SiteAggregatesController,
     AdminNotificationTemplatesController,
@@ -163,6 +167,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    Addresses,
+    Inbox,
     Maintenance,
     Dashboard,
     SiteAggregates,

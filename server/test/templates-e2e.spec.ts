@@ -210,19 +210,42 @@ describe('P1 notification template administration', () => {
       ),
     ).toBe(true);
   });
-  it('escapes template variables and skips INBOX until that channel is enabled in P2', async () => {
+  it('escapes template variables and delivers INBOX previews to an active user', async () => {
     const raw = await db.client.notificationTemplate.findUniqueOrThrow({ where: { id: emailId } });
     const to = run + '.escape@example.test';
     const result = await app
       .get(Notifications)
       .deliverTemplate(raw, to, { name: '<script>alert("x")</script>' });
-    await delivered(result.jobId);
+    expect(result.jobId).not.toBeNull();
+    await delivered(result.jobId!);
     const sent = emails.find((e) => e.to === to)!;
     expect(sent.html).toContain('&lt;script&gt;');
     expect(sent.html).not.toContain('<script>');
     const inbox = await post(body('INBOX')).expect(201);
-    const skipped = await test(inbox.body.data.id, 'test-recipient').expect(200);
-    expect(skipped.body.data).toEqual({ jobId: null, skipped: true });
+    await test(inbox.body.data.id, 'test-recipient').expect(404);
+    const user = await db.client.user.create({
+      data: {
+        id: ulid(),
+        nickname: 'Template test',
+        locale: 'en',
+        status: 'ACTIVE',
+        isMinor: false,
+        registerChannel: 'EMAIL',
+        registeredIp: '127.0.0.1',
+      },
+    });
+    try {
+      const sentInbox = await test(inbox.body.data.id, user.id).expect(200);
+      expect(sentInbox.body.data).toEqual({ jobId: null, skipped: false });
+      expect(await db.client.notification.findFirst({ where: { userId: user.id } })).toMatchObject({
+        key: prefix,
+        title: 'Preview Test value',
+        body: '<p>Hello Test value</p>',
+      });
+    } finally {
+      await db.client.notification.deleteMany({ where: { userId: user.id } });
+      await db.client.user.delete({ where: { id: user.id } });
+    }
     await api
       .delete('/api/admin/v1/notification-templates/' + inbox.body.data.id)
       .set(headers)

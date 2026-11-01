@@ -42,7 +42,7 @@ export class TemplateQueryDto extends PaginationDto {
 }
 export class TemplateTestDto {
   @ApiProperty({
-    description: 'EMAIL: email address; SMS: E.164 number. INBOX is currently skipped.',
+    description: 'EMAIL: email address; SMS: E.164 number; INBOX: active user ID.',
   })
   @IsString()
   @Length(1, 254)

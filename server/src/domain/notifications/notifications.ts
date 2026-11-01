@@ -33,7 +33,7 @@ export class Notifications {
   ) {}
   async send(
     key: string,
-    channel: Channel,
+    channel: Channel | 'INBOX',
     to: string,
     locale: string,
     params: Record<string, string> = {},
@@ -69,7 +69,20 @@ export class Notifications {
     userId?: string,
     tx?: Prisma.TransactionClient,
   ) {
-    if (template.channel === 'INBOX') throw new BizException('INVALID_STATE_TRANSITION');
+    if (template.channel === 'INBOX') {
+      if (!userId) throw new BizException('VALIDATION_FAILED');
+      await (tx ?? this.db.client).notification.create({
+        data: {
+          id: ulid(),
+          userId,
+          key: template.key,
+          title: renderTemplate(template.subject ?? template.key, params).slice(0, 200),
+          body: renderTemplate(template.body, params),
+          link: params.link?.startsWith('/') && !params.link.startsWith('//') ? params.link : null,
+        },
+      });
+      return { jobId: null };
+    }
     const channel = template.channel,
       key = template.key;
     const locales = await this.db.client.locale.findMany();
@@ -119,6 +132,7 @@ export class Notifications {
     tx?: Prisma.TransactionClient,
   ) {
     try {
+      await this.send(key, 'INBOX', user.id, user.locale, params, user.id, undefined, tx);
       if (user.verifiedEmailKey)
         await this.send(
           key,

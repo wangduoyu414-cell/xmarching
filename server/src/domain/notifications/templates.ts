@@ -101,16 +101,11 @@ export class NotificationTemplates {
   }
   async test(id: string, to: string, actor: AuditActor) {
     const template = await this.detail(id);
-    if (template.channel === 'INBOX') {
-      await this.audit.write({
-        ...actor,
-        action: 'notification-template.test',
-        resourceType: 'notification_templates',
-        resourceId: template.id,
-        after: { channel: template.channel, skipped: true },
-      });
-      return { jobId: null, skipped: true };
-    }
+    const recipient =
+      template.channel === 'INBOX'
+        ? await this.db.client.user.findFirst({ where: { id: to, status: 'ACTIVE' } })
+        : null;
+    if (template.channel === 'INBOX' && !recipient) throw new BizException('NOT_FOUND');
     if (template.channel === 'EMAIL' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))
       throw new BizException('VALIDATION_FAILED');
     if (template.channel === 'SMS' && !/^\+[1-9]\d{6,14}$/.test(to))
@@ -132,14 +127,27 @@ export class NotificationTemplates {
     );
     // Persist delivery and audit together; the existing recovery scheduler enqueues it.
     return this.db.client.$transaction(async (tx) => {
-      const result = await this.notifications.deliverTemplate(template, to, params, undefined, tx);
+      const result = await this.notifications.deliverTemplate(
+        template,
+        to,
+        params,
+        recipient?.id,
+        tx,
+      );
       await this.audit.write(
         {
           ...actor,
           action: 'notification-template.test',
           resourceType: 'notification_templates',
           resourceId: template.id,
-          after: { jobId: result.jobId, [template.channel === 'EMAIL' ? 'email' : 'phone']: to },
+          after: {
+            jobId: result.jobId,
+            [template.channel === 'INBOX'
+              ? 'userId'
+              : template.channel === 'EMAIL'
+                ? 'email'
+                : 'phone']: recipient?.id ?? to,
+          },
         },
         tx,
       );
