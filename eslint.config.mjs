@@ -1,5 +1,6 @@
 // 前端工作区（apps/、packages/）的代码规范；server/ 有自己的配置
 import js from '@eslint/js';
+import nextPlugin from '@next/eslint-plugin-next';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -18,6 +19,11 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    ...nextPlugin.configs['core-web-vitals'],
+    settings: { next: { rootDir: 'apps/web' } },
+  },
   {
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {

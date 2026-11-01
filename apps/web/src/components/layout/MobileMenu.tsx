@@ -1,0 +1,122 @@
+'use client';
+
+import { clsx } from 'clsx';
+import { Menu, X } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Dialog } from 'radix-ui';
+import { useState } from 'react';
+import { Link, usePathname } from '@/i18n/navigation';
+import type { SiteLocale } from '@/lib/types';
+import { useCurrency } from '../CurrencyProvider';
+import { isActive, type NavItem } from './NavLinks';
+import { useChangeLocale, useSwitchableLocales } from './PreferenceMenus';
+
+const chip = (active: boolean) =>
+  clsx(
+    'rounded border px-3 py-1.5 text-sm',
+    active ? 'border-navy bg-navy text-white' : 'border-line text-ink hover:border-navy',
+  );
+
+/** 手机端：导航、语言、币种、登录都收进菜单（项目规划 §3.1） */
+export function MobileMenu({ items, locales }: { items: NavItem[]; locales: SiteLocale[] }) {
+  const t = useTranslations('nav');
+  const pathname = usePathname();
+  const locale = useLocale();
+  const options = useSwitchableLocales(locales);
+  const { change } = useChangeLocale();
+  const { currency, currencies, setCurrency } = useCurrency();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger
+        className="rounded p-2 text-ink hover:text-navy lg:hidden"
+        aria-label={t('menu')}
+      >
+        <Menu className="size-6" aria-hidden="true" />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-white p-5 shadow-xl">
+          <div className="mb-4 flex items-center justify-between">
+            <Dialog.Title className="text-base font-semibold text-navy">{t('main')}</Dialog.Title>
+            <Dialog.Close
+              className="rounded p-2 text-muted hover:text-ink"
+              aria-label={t('closeMenu')}
+            >
+              <X className="size-5" aria-hidden="true" />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="sr-only">{t('main')}</Dialog.Description>
+          <nav aria-label={t('main')}>
+            <ul className="divide-y divide-line border-y border-line">
+              {items.map((item) => {
+                const active = isActive(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={clsx(
+                        'block py-3.5 text-base font-medium',
+                        active ? 'text-accent' : 'text-ink',
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <section className="mt-6">
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('language')}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {options.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  lang={item.code}
+                  className={chip(item.code === locale)}
+                  onClick={() => {
+                    setOpen(false);
+                    change(item.code);
+                  }}
+                >
+                  {item.nativeName}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="mt-6">
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('currency')}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {currencies.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  className={chip(item.code === currency)}
+                  onClick={() => setCurrency(item.code)}
+                >
+                  {item.code}
+                </button>
+              ))}
+            </div>
+          </section>
+          <Link
+            href="/login"
+            onClick={() => setOpen(false)}
+            className="mt-8 rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
+          >
+            {t('login')}
+          </Link>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
