@@ -1,3 +1,5 @@
+import { ExchangeRates } from './domain/site/fx';
+import { ExchangeRatesController, AdminExchangeRatesController } from './api/fx.controller';
 import { Search } from './domain/search/search';
 import { SearchController, AdminSearchController } from './api/search.controller';
 import {
@@ -92,6 +94,8 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    ExchangeRatesController,
+    AdminExchangeRatesController,
     SearchController,
     AdminSearchController,
     AdminProductCategoriesController,
@@ -133,6 +137,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    ExchangeRates,
     Search,
     Products,
     ProductSkus,

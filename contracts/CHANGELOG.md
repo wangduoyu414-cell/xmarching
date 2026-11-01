@@ -86,3 +86,11 @@
 - `GET /search` 返回 SearchResult，支持 type 与逗号分隔的文章 category 代码、facets、HTML 转义后的 `<mark>` 高亮。`GET /products?q=` 固定 PRODUCT 并按商品分类过滤。同步和全量重建均使用已安装 Meilisearch 的真实服务；返回结果前再查发布状态，索引异步删除尚未执行也不展示下线内容。缓存随内容修改及索引同步失效。
 - 搜索索引生产/开发为 `content_<locale>`，隔离测试为 `test_content_<locale>`。重建先建临时索引再整体交换，失败非零退出，查询不可用为 503 UPSTREAM_UNAVAILABLE 并告警。后台手动重建返回 jobId，业务时区每日 03:00 重建；语言启停的后台 hook 将随配置模块接入，不计作已完成。
 - BullMQ 的注册任务现在可收取数据，kick 返回 jobId；其他原有处理器无需参数。`pnpm search:rebuild` 与 OpenAPI 导出一样先编译再运行 JS，避免 ESM SDK 的类型路径被 tsx 当运行模块。Meilisearch 设置遵循[官方 API 文档](https://www.meilisearch.com/docs/reference/api/settings/list-all-settings)，本机版本通过真实服务验证。
+
+## 2026-11-01 汇率管理
+
+- 新增公开 `GET /exchange-rates` 与后台 `GET /fx/current`、`GET /fx/snapshots`、`POST /fx/refresh`（200）、`POST /fx/manual`（201）。后台需 setting:read/write；所有响应由 DTO 生成。manual/refresh 返回原始快照，current 返回展示结构，后台 current 另外含 snapshotId/source/isManual。
+- rates 以 CNY 为基准，不带 CNY 自身项。手动录入必须覆盖全部已启用非 CNY 币种，值为正十进制字符串，保留 8 位有效数字；拒绝未知代码、非正值及会令支持的 INT 基准价格换算溢出安全整数范围的值。新启用但无汇率的币种暂不出现在 rates/PriceView.display 中。
+- locked=true 选择最新手动快照，refresh 跳过上游但仍记录后台操作审计；未锁定时选择最新快照。上游失败保留原数据，refresh 返回 503 UPSTREAM_UNAVAILABLE。过期按 asOf 和 refreshMinutes×staleAfterCycles 判断，locked 时不标过期。过期告警 10 分钟去重，告警链路失败不会阻断旧汇率返回。
+- 公开汇率 Redis TTL 为 600 秒，键含快照 ID/asOf/过期状态，时间跨越过期阈值不会复用“未过期”缓存；登录态不缓存。写入刷新 fx/events/products/articles 标签。
+- 快照清理保护最新快照、最新手动快照、订单 rateSnapshotId 与报名 quote.rateSnapshotId；数据库先排除引用再每批最多删除 500 条，避免被引用的最旧批次永久阻塞后面的清理。定时维护入口及配置更新 reschedule hook 随下一模块完成。
