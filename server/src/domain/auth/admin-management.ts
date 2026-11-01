@@ -146,6 +146,7 @@ export class AdminManagement {
         });
         if (count === 0) throw new BizException('FORBIDDEN', 403, { reason: 'LAST_SUPER_ADMIN' });
       }
+      const previousRoles = await tx.adminRole.findMany({ where: { adminId: id } });
       const { roleIds, ...data } = input;
       if (roleIds) {
         await this.validateRoles(tx, roleIds);
@@ -162,7 +163,7 @@ export class AdminManagement {
           action: remove ? 'admin.delete' : 'admin.update',
           resourceType: 'admin',
           resourceId: id,
-          before: current,
+          before: { ...current, roleIds: previousRoles.map((link) => link.roleId) },
           after: input,
         },
         tx,

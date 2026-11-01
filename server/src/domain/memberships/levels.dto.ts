@@ -1,3 +1,4 @@
+import { TranslationMetaDto } from '../content/shared.dto';
 import {
   ApiProperty,
   ApiPropertyOptional,
@@ -78,12 +79,6 @@ export class MemberLevelSortDto {
   @ValidateNested({ each: true })
   @Type(() => MemberLevelSortItemDto)
   items!: MemberLevelSortItemDto[];
-}
-export class TranslationMetaDto {
-  @ApiProperty({ enum: ['MANUAL', 'MACHINE'] }) source!: string;
-  @ApiProperty() reviewed!: boolean;
-  @ApiProperty() outdated!: boolean;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }
 @ApiExtraModels(TranslationMetaDto)
 export class AdminMemberLevelDto {

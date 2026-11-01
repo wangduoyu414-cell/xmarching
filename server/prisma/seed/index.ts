@@ -1,3 +1,4 @@
+import { MOCK_RATES } from '../../src/infra/providers';
 import { createRequire } from 'node:module';
 import 'dotenv/config';
 import { ulid } from 'ulid';
@@ -60,20 +61,30 @@ export async function seed(db: PrismaClient) {
     ['AUD', 'A$', '澳元', 'Australian Dollar'],
     ['CAD', 'C$', '加元', 'Canadian Dollar'],
   ];
-  for (const [i, [code, symbol, zh, en]] of currencyRows.entries())
+  for (const [i, [code, symbol, zh, en]] of currencyRows.entries()) {
+    const names = Object.fromEntries(
+      LOCALES.map(([locale]) => [
+        locale,
+        new Intl.DisplayNames([locale], { type: 'currency' }).of(code) ?? en,
+      ]),
+    );
+    names['zh-CN'] = zh;
+    names.en = en;
+    const existing = await db.currency.findUnique({ where: { code } });
     await db.currency.upsert({
       where: { code },
-      update: {},
+      update: { name: { ...names, ...((existing?.name ?? {}) as Record<string, string>) } },
       create: {
         code,
         symbol,
-        name: { 'zh-CN': zh, en },
+        name: names,
         exponent: ['JPY', 'KRW'].includes(code) ? 0 : 2,
         roundingUnit: code === 'CNY' ? 1 : code === 'JPY' ? 10 : 100,
         enabled: i < 8,
         sort: i,
       },
     });
+  }
   for (const code of LOCALES.map((l) => l[0]))
     iso.registerLocale(
       createRequire(__filename)(
@@ -158,6 +169,38 @@ export async function seed(db: PrismaClient) {
   });
   const admin = await db.admin.findUniqueOrThrow({ where: { username } });
   await seedAccountFoundation(db, admin.id);
+  if (process.env.NODE_ENV !== 'production' && !(await db.exchangeRateSnapshot.findFirst()))
+    await db.exchangeRateSnapshot.create({
+      data: {
+        id: ulid(),
+        base: 'CNY',
+        rates: MOCK_RATES,
+        source: 'MOCK',
+        asOf: new Date(),
+        isManual: false,
+      },
+    });
+  for (const [sort, [code, zh, en]] of [
+    ['NEWS', '新闻', 'News'],
+    ['ANNOUNCEMENT', '公告', 'Announcements'],
+    ['TRAINING', '培训信息', 'Training'],
+    ['STUDY_TOUR', '研学活动', 'Study Tours'],
+  ].entries()) {
+    const learning = code === 'TRAINING' || code === 'STUDY_TOUR';
+    await db.articleCategory.upsert({
+      where: { code },
+      update: {},
+      create: {
+        code,
+        name: { 'zh-CN': zh, en },
+        channel: learning ? 'LEARNING' : 'NEWS',
+        customerServiceScene: learning ? 'TRAINING' : 'GENERAL',
+        showAutoReply: learning,
+        enabled: true,
+        sort,
+      },
+    });
+  }
   await db.membershipLevel.upsert({
     where: { code: 'REGULAR' },
     update: {},

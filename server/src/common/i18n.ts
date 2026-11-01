@@ -65,8 +65,7 @@ export function validateLText(
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new BizException('VALIDATION_FAILED');
   for (const [code, text] of Object.entries(value)) {
-    if (!locales.some((l) => l.code === code && l.enabled))
-      throw new BizException('LOCALE_NOT_SUPPORTED');
+    if (!locales.some((l) => l.code === code)) throw new BizException('LOCALE_NOT_SUPPORTED');
     if (typeof text !== 'string')
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: field + '.' + code, message: 'Text required' },

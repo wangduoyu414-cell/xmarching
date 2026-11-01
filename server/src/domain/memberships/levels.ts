@@ -6,6 +6,7 @@ import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { validateLText, LText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
+import { RichText } from '../content/rich-text';
 import { Jobs } from '../../jobs/jobs';
 import { manualTranslationMeta, translationStatus } from '../content/translation-meta';
 import {
@@ -20,6 +21,7 @@ export class MembershipLevels {
     private readonly db: Db,
     private readonly audit: Audit,
     private readonly jobs: Jobs,
+    private readonly rich: RichText,
   ) {}
   private async view(row: MembershipLevel) {
     const [locales, authors] = await Promise.all([
@@ -70,6 +72,8 @@ export class MembershipLevels {
     const locales = await this.db.client.locale.findMany();
     for (const field of ['name', 'description'] as const)
       if (input[field] !== undefined) validateLText(input[field], locales, false, field);
+    if (input.description)
+      input = { ...input, description: this.rich.localized(input.description) };
     const row = await this.db.client.$transaction(
       async (tx) => {
         let old: MembershipLevel | null = null;

@@ -620,7 +620,7 @@ model TranslationTask {
   createdAt     DateTime              @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt     DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
   entityType    String                @map("entity_type") @db.VarChar(40)
-  entityId      String                @map("entity_id") @db.Char(26)
+  entityId      String                @map("entity_id") @db.VarChar(64)
   sourceLocale  String                @map("source_locale") @db.VarChar(10)
   targetLocales Json                  @map("target_locales")
   fields        Json?

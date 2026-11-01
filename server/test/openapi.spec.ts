@@ -34,6 +34,23 @@ describe('A0-10 Swagger and generated contract without dependency connections', 
       ).toThrow('violates OpenAPI');
     }
   });
+  test('FR-3 pagination and deletion query schemas retain primitive types', () => {
+    const doc = document(app);
+    for (const path of [
+      '/api/admin/v1/admins',
+      '/api/admin/v1/roles',
+      '/api/admin/v1/audit-logs',
+    ]) {
+      const params = doc.paths[path].get!.parameters as {
+        name: string;
+        schema: { type?: string };
+      }[];
+      expect(params.find((p) => p.name === 'page')?.schema.type).toBe('integer');
+      expect(params.find((p) => p.name === 'pageSize')?.schema.type).toBe('integer');
+      if (path.endsWith('/admins'))
+        expect(params.find((p) => p.name === 'deleted')?.schema.type).toBe('boolean');
+    }
+  });
   test('response and authentication schemas have valid references', () => {
     const doc = document(app);
     expect(doc.paths['/api/admin/v1/auth/login'].post?.security).toEqual([]);

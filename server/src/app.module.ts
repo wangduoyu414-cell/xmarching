@@ -1,3 +1,18 @@
+import { ContentPresentation } from './domain/content/presentation';
+import { Prices } from './domain/site/prices';
+import { CustomerServices } from './domain/content/customer-services';
+import { Articles } from './domain/content/articles';
+import { ArticleCategories } from './domain/content/categories';
+import { Pages } from './domain/content/pages';
+import { Previews } from './domain/content/preview';
+import {
+  AdminArticlesController,
+  AdminArticleCategoriesController,
+} from './api/admin/articles.controller';
+import { AdminPagesController } from './api/admin/pages.controller';
+import { ContentController } from './api/public/content.controller';
+import { PreviewsController } from './api/public/preview.controller';
+import { AdminPreviewsController } from './api/admin/preview.controller';
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { Env } from './config/env';
@@ -29,6 +44,7 @@ import { Files } from './domain/files/files';
 import { UserFilesController } from './api/public/files.controller';
 import { AdminFilesController } from './api/admin/files.controller';
 import { Jobs } from './jobs/jobs';
+import { RichText } from './domain/content/rich-text';
 import { MembershipLevels } from './domain/memberships/levels';
 import { AdminMembershipLevelsController } from './api/admin/membership-levels.controller';
 import { Memberships } from './domain/memberships/memberships';
@@ -36,6 +52,12 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminArticlesController,
+    AdminArticleCategoriesController,
+    AdminPagesController,
+    ContentController,
+    PreviewsController,
+    AdminPreviewsController,
     SiteController,
     AdminAuthController,
     AdminController,
@@ -50,6 +72,13 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    ContentPresentation,
+    Prices,
+    CustomerServices,
+    Articles,
+    ArticleCategories,
+    Pages,
+    Previews,
     Env,
     Db,
     RedisStore,
@@ -72,6 +101,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Files,
     Memberships,
     MembershipLevels,
+    RichText,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

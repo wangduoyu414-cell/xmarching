@@ -58,7 +58,7 @@ export class AdminUpdateDto {
   roleIds?: string[];
 }
 export class AdminQueryDto extends PaginationDto {
-  @ApiPropertyOptional({ default: false })
+  @ApiPropertyOptional({ type: Boolean, default: false })
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   deleted = false;
