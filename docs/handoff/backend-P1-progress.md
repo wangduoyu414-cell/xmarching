@@ -201,3 +201,4 @@
 - MemberLevelQueryDto.deleted补充ApiPropertyOptional的Boolean类型，契约不再包含Object引用；运行时筛选行为不变。前端可删除QUERY_FIXES临时修正，保留传输头过滤，再生成类型。
 - 验证：定向openapi.spec.ts五项通过，包含新增deleted类型/default及全契约Object引用检查；受影响文件ESLint/Prettier通过；openapi:export含编译退出0。没有运行全套单元、数据库或浏览器账号回归。
 - 本地Swagger随本提交更新。下一步建议前端完成文章/分类与单页/协议后台、对应官网详情页，并把首页与客服切到真实接口；协议重新同意随这条发布流程联调，人机验证待真实服务接入。
+- 运行补充：79fac4e不可变镜像构建、更新成功；本地3000的deleted已为boolean/default false，Swagger无Object引用且与导出契约一致，健康四项ok。未改变数据库结构或账号数据，未push。日志server/.local/fr5-{contract-test,export,build,up}.log和fr5-live.json。
