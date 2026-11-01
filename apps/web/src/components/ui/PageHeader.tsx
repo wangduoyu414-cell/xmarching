@@ -10,7 +10,8 @@ export function PageHeader({
   en: string;
   subtitle?: string;
 }) {
-  const showEnglish = useLocale() !== 'en';
+  // 英文页面、或标题本身就是英文（内容回落到英文）时不再重复英文小标题
+  const showEnglish = useLocale() !== 'en' && !!en && en !== title;
   return (
     <section className="bg-navy text-white">
       <div className="container-content py-14 text-center md:py-20">

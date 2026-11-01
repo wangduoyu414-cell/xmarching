@@ -1,9 +1,10 @@
 'use client';
 
-import { Headset, Mail, MessageCircle, Phone, X } from 'lucide-react';
+import { Headset, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Popover } from 'radix-ui';
 import type { CSItem } from '@/lib/types';
+import { ServiceContact } from './ServiceContact';
 
 /** 右下角客服浮窗（项目规划 §3.3 第 10 项） */
 export function CustomerService({ items }: { items: CSItem[] }) {
@@ -38,35 +39,7 @@ export function CustomerService({ items }: { items: CSItem[] }) {
               key={item.id}
               className="border-t border-line py-3 first-of-type:border-t-0 first-of-type:pt-0"
             >
-              <h3 className="mb-2 text-sm font-medium text-ink">{item.name}</h3>
-              <ul className="space-y-2 text-sm">
-                {item.phone && (
-                  <li className="flex items-center gap-3">
-                    <Phone className="size-4 text-accent" aria-label={t('phone')} />
-                    <a
-                      href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}
-                      className="text-ink hover:text-navy"
-                    >
-                      {item.phone}
-                    </a>
-                  </li>
-                )}
-                {item.email && (
-                  <li className="flex items-center gap-3">
-                    <Mail className="size-4 text-accent" aria-label={t('email')} />
-                    <a href={`mailto:${item.email}`} className="truncate text-ink hover:text-navy">
-                      {item.email}
-                    </a>
-                  </li>
-                )}
-                {item.wechatId && (
-                  <li className="flex items-center gap-3">
-                    <MessageCircle className="size-4 text-accent" aria-label={t('wechat')} />
-                    <span className="text-ink">{item.wechatId}</span>
-                  </li>
-                )}
-              </ul>
-              <p className="mt-2 text-xs text-muted">{item.workingHours}</p>
+              <ServiceContact item={item} />
             </section>
           ))}
           <Popover.Arrow className="fill-white" />

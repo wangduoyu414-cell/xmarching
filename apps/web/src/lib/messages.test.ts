@@ -16,7 +16,9 @@ function flatten(tree: Tree, prefix = ''): Record<string, string> {
       : { ...all, ...flatten(value, path) };
   }, {});
 }
-const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+/** 参数名：{name}，以及复数、选择写法里的 {count, plural, …}、{channel, select, …} */
+const placeholders = (text: string) =>
+  [...new Set([...text.matchAll(/\{\s*([A-Za-z_]\w*)\s*(?=[,}])/g)].map((m) => m[1]))].sort();
 
 describe('界面文案', () => {
   const base = flatten(load('zh-CN'));

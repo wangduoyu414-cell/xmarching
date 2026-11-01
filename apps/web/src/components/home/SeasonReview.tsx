@@ -53,7 +53,7 @@ function WorkItem({ work }: { work: WorkCard }) {
   );
 }
 
-/** 赛季回顾：精选节目、当前投票、人气榜前几名（脑图首页板块；P3 前后端返回空数据） */
+/** 赛季回顾：精选节目、当前投票、人气榜前几名（脑图首页板块）。P3 之前没有数据，整块不显示 */
 export function SeasonReview({
   home,
 }: {
@@ -63,6 +63,7 @@ export function SeasonReview({
   const format = useFormatter();
   const { featuredWorks, currentVote, topRanking } = home;
   const hasSidebar = Boolean(currentVote) || topRanking.length > 0;
+  if (featuredWorks.length === 0 && !hasSidebar) return null;
 
   return (
     <section className="bg-navy-deep py-16 text-white md:py-20">
@@ -81,93 +82,82 @@ export function SeasonReview({
             </Link>
           }
         />
-        {featuredWorks.length === 0 && !hasSidebar ? (
-          <p className="rounded-md border border-white/15 px-6 py-12 text-center text-white/70">
-            {t('reviewEmpty')}
-          </p>
-        ) : (
-          <div
-            className={clsx(
-              'grid gap-8',
-              hasSidebar && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]',
-            )}
-          >
-            <div>
-              <h3 className="sr-only">{t('reviewWorks')}</h3>
-              <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {featuredWorks.map((work) => (
-                  <li key={work.id}>
-                    <WorkItem work={work} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {hasSidebar && (
-              <div className="space-y-6">
-                {currentVote && (
-                  <div className="rounded-md bg-accent p-6">
-                    <p className="text-sm font-medium text-white/80">{t('voteTitle')}</p>
-                    <p className="mt-1 text-xl font-bold">{currentVote.title}</p>
-                    <p className="mt-2 text-sm text-white/80">
-                      {t('voteEnds', {
-                        date: format.dateTime(new Date(currentVote.endAt), {
-                          month: 'long',
-                          day: 'numeric',
-                        }),
-                      })}
-                    </p>
-                    <Link
-                      href="/review"
-                      className="mt-5 inline-flex items-center gap-2 rounded bg-white px-5 py-2.5 text-sm font-semibold text-accent hover:bg-white/90"
-                    >
-                      {t('voteNow')}
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </Link>
-                  </div>
-                )}
-                {topRanking.length > 0 && (
-                  <div className="rounded-md border border-white/15 p-6">
-                    <p className="mb-4 flex items-center gap-2 font-semibold">
-                      <Trophy className="size-4 text-accent" aria-hidden="true" />
-                      {t('ranking')}
-                    </p>
-                    <ol className="space-y-3">
-                      {topRanking.map((entry) => (
-                        <li key={entry.rank} className="flex items-center gap-3 text-sm">
-                          <span
-                            className={clsx(
-                              'grid size-7 shrink-0 place-items-center rounded font-bold tabular-nums',
-                              entry.rank <= 3
-                                ? 'bg-accent text-white'
-                                : 'bg-white/10 text-white/80',
-                            )}
-                          >
-                            {entry.rank}
+        <div
+          className={clsx('grid gap-8', hasSidebar && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}
+        >
+          <div>
+            <h3 className="sr-only">{t('reviewWorks')}</h3>
+            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {featuredWorks.map((work) => (
+                <li key={work.id}>
+                  <WorkItem work={work} />
+                </li>
+              ))}
+            </ul>
+          </div>
+          {hasSidebar && (
+            <div className="space-y-6">
+              {currentVote && (
+                <div className="rounded-md bg-accent p-6">
+                  <p className="text-sm font-medium text-white/80">{t('voteTitle')}</p>
+                  <p className="mt-1 text-xl font-bold">{currentVote.title}</p>
+                  <p className="mt-2 text-sm text-white/80">
+                    {t('voteEnds', {
+                      date: format.dateTime(new Date(currentVote.endAt), {
+                        month: 'long',
+                        day: 'numeric',
+                      }),
+                    })}
+                  </p>
+                  <Link
+                    href="/review"
+                    className="mt-5 inline-flex items-center gap-2 rounded bg-white px-5 py-2.5 text-sm font-semibold text-accent hover:bg-white/90"
+                  >
+                    {t('voteNow')}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+              {topRanking.length > 0 && (
+                <div className="rounded-md border border-white/15 p-6">
+                  <p className="mb-4 flex items-center gap-2 font-semibold">
+                    <Trophy className="size-4 text-accent" aria-hidden="true" />
+                    {t('ranking')}
+                  </p>
+                  <ol className="space-y-3">
+                    {topRanking.map((entry) => (
+                      <li key={entry.rank} className="flex items-center gap-3 text-sm">
+                        <span
+                          className={clsx(
+                            'grid size-7 shrink-0 place-items-center rounded font-bold tabular-nums',
+                            entry.rank <= 3 ? 'bg-accent text-white' : 'bg-white/10 text-white/80',
+                          )}
+                        >
+                          {entry.rank}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            {entry.work?.title ?? entry.team?.name}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">
-                              {entry.work?.title ?? entry.team?.name}
-                            </span>
-                            {entry.work && entry.team && (
-                              <span className="block truncate text-xs text-white/55">
-                                {entry.team.name}
-                              </span>
-                            )}
-                          </span>
-                          {entry.voteCount !== undefined && (
-                            <span className="shrink-0 tabular-nums text-white/80">
-                              {t('votes', { count: format.number(entry.voteCount) })}
+                          {entry.work && entry.team && (
+                            <span className="block truncate text-xs text-white/55">
+                              {entry.team.name}
                             </span>
                           )}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                        </span>
+                        {entry.voteCount !== undefined && (
+                          <span className="shrink-0 tabular-nums text-white/80">
+                            {t('votes', { count: format.number(entry.voteCount) })}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

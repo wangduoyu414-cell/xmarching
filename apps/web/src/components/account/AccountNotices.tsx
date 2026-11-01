@@ -5,6 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api, call, type ConsentKey, type ConsentReq } from '@/lib/client';
+import { Link } from '@/i18n/navigation';
 import { legalHref } from '@/lib/legal';
 import { ME_KEY, useMe, useSession } from '@/lib/session';
 import { Alert, Button } from '../ui/form';
@@ -99,14 +100,14 @@ function ConsentGate({ items }: { items: ConsentReq[] }) {
       <ul className="mb-5 space-y-2">
         {items.map((item) => (
           <li key={item.key}>
-            <a
+            <Link
               href={legalHref(item.key)}
               target="_blank"
               rel="noreferrer"
               className="font-medium text-navy underline underline-offset-4"
             >
               {item.title}
-            </a>
+            </Link>
             <span className="ml-2 text-xs text-muted">v{item.version}</span>
           </li>
         ))}

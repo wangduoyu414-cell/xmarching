@@ -1,0 +1,70 @@
+import { CalendarDays, MapPin, Pin } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import { businessDate } from '@/lib/format';
+import type { ArticleCard } from '@/lib/types';
+
+/** 文章卡片：封面、日期、分类、标题、摘要；培训和研学再显示活动时间和地点 */
+export function ArticleTile({ article }: { article: ArticleCard }) {
+  const t = useTranslations('learning');
+  const { activity } = article;
+  return (
+    <Link
+      href={`/learning/${article.slug}`}
+      className="group flex h-full flex-col overflow-hidden rounded-md bg-white shadow-card"
+    >
+      <div className="relative aspect-[2/1] overflow-hidden bg-navy/10">
+        {article.cover && (
+          // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
+          <img
+            src={article.cover.url}
+            alt={article.cover.alt}
+            className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-6">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
+          <time dateTime={article.publishedAt} className="text-accent">
+            {businessDate(article.publishedAt)}
+          </time>
+          <span className="rounded bg-surface px-2 py-0.5 font-medium text-muted">
+            {article.category.name}
+          </span>
+          {article.pinned && (
+            <span className="inline-flex items-center gap-1 font-medium text-accent">
+              <Pin className="size-3" aria-hidden="true" />
+              {t('pinned')}
+            </span>
+          )}
+        </p>
+        <h3 className="mt-3 line-clamp-2 font-bold leading-snug text-ink group-hover:text-navy">
+          {article.title}
+        </h3>
+        {article.summary && (
+          <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted">{article.summary}</p>
+        )}
+        {activity && (activity.startAt || activity.location) && (
+          <div className="mt-auto space-y-1 pt-4 text-xs text-muted">
+            {activity.startAt && (
+              <p className="flex items-center gap-1.5">
+                <CalendarDays className="size-3.5 text-accent" aria-hidden="true" />
+                {businessDate(activity.startAt)}
+                {activity.endAt && businessDate(activity.endAt) !== businessDate(activity.startAt)
+                  ? ` – ${businessDate(activity.endAt)}`
+                  : ''}
+              </p>
+            )}
+            {activity.location && (
+              <p className="flex items-center gap-1.5">
+                <MapPin className="size-3.5 text-accent" aria-hidden="true" />
+                {activity.location}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}

@@ -15,9 +15,9 @@ export function AboutBlock({ stats }: { stats: HomeView['stats'] }) {
             className="absolute -bottom-3 -right-3 size-32 border-b-4 border-r-4 border-navy"
             aria-hidden="true"
           />
-          {/* eslint-disable-next-line @next/next/no-img-element -- 示例图片，正式内容由后台上传 */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- 设计稿配图，上线前换成联盟提供的照片 */}
           <img
-            src="/mock/stage.jpg"
+            src="/images/about-stage.jpg"
             alt=""
             className="relative aspect-square w-full object-cover"
             loading="lazy"

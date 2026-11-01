@@ -1,60 +1,110 @@
-import { mockCustomerServices, mockHome, mockSite } from './mock';
-import type { CSItem, HomeView, SiteView } from './types';
+import type {
+  ArticleDetail,
+  ArticleList,
+  CategoryRef,
+  CSItem,
+  HomeView,
+  PageView,
+  SiteView,
+} from './types';
 
 /** 服务端渲染时直接请求后端 */
 const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:3000';
 
-/** 已接通真实后端的接口；其余用示例数据（.env.example 有说明） */
-const LIVE = new Set(
-  (process.env.API_LIVE ?? 'site')
-    .split(',')
-    .map((name) => name.trim())
-    .filter(Boolean),
-);
+type CacheOptions = { tags: string[]; revalidate: number } | 'no-store';
+
+class ApiNotFound extends Error {}
 
 /**
  * 前台 GET 接口：带 lang 参数，结果按标签缓存。
- * 后台改了内容，后端调用 /api/revalidate 让对应标签失效（协作文档 §5.12）。
+ * 后台改了内容，后端调用 /api/revalidate 让对应标签失效（协作文档 §5.12）；
+ * 文章用 articles、article:{slug}，单页用 pages、page:{key}（server/src/domain/content/translation-store.ts）。
  */
-async function apiGet<T>(
-  path: string,
-  locale: string,
-  tags: string[],
-  revalidate: number,
-): Promise<T> {
+async function apiGet<T>(path: string, locale: string, cache: CacheOptions): Promise<T> {
   const url = new URL(`/api/v1${path}`, API_ORIGIN);
   url.searchParams.set('lang', locale);
   const response = await fetch(url, {
     headers: { Accept: 'application/json' },
-    next: { revalidate, tags },
+    ...(cache === 'no-store' ? { cache: 'no-store' } : { next: cache }),
   });
+  if (response.status === 404) throw new ApiNotFound(url.pathname);
   if (!response.ok) throw new Error(`GET ${url.pathname} → ${response.status}`);
   return ((await response.json()) as { data: T }).data;
 }
 
-export async function getSite(locale: string): Promise<SiteView> {
-  const fallback = mockSite(locale);
-  if (!LIVE.has('site')) return fallback;
+/** 内容不存在（未发布、已下线、已删除）时返回 null，页面显示 404 */
+async function orNull<T>(request: Promise<T>): Promise<T | null> {
   try {
-    // P0 的 /site 只有语言、币种、功能开关等字段，其余先用示例数据补齐（frontend-requests.md FR-2）
-    const live = await apiGet<Partial<SiteView>>('/site', locale, ['site'], 600);
-    return { ...fallback, ...live };
+    return await request;
   } catch (error) {
-    console.warn(
-      '[api] /site 暂不可用，使用示例数据：',
-      error instanceof Error ? error.message : error,
-    );
-    return fallback;
+    if (error instanceof ApiNotFound) return null;
+    throw error;
   }
 }
 
-export async function getHome(locale: string): Promise<HomeView> {
-  if (!LIVE.has('home')) return mockHome(locale);
-  return apiGet<HomeView>('/home', locale, ['home'], 60);
+export function getSite(locale: string): Promise<SiteView> {
+  return apiGet<SiteView>('/site', locale, { tags: ['site'], revalidate: 600 });
+}
+
+export function getHome(locale: string): Promise<HomeView> {
+  return apiGet<HomeView>('/home', locale, { tags: ['home'], revalidate: 60 });
 }
 
 /** 客服名单（03 文档 §2.1 /customer-services，规则见 04 文档 §14） */
-export async function getCustomerServices(locale: string, scene = 'GENERAL'): Promise<CSItem[]> {
-  if (!LIVE.has('customer-services')) return mockCustomerServices(locale);
-  return apiGet<CSItem[]>(`/customer-services?scene=${scene}`, locale, ['customer-services'], 600);
+export function getCustomerServices(locale: string, scene = 'GENERAL'): Promise<CSItem[]> {
+  return apiGet<CSItem[]>(`/customer-services?scene=${scene}`, locale, {
+    tags: ['customer-services'],
+    revalidate: 600,
+  });
+}
+
+export function getArticleCategories(locale: string): Promise<CategoryRef[]> {
+  return apiGet<CategoryRef[]>('/article-categories', locale, {
+    tags: ['articles'],
+    revalidate: 600,
+  });
+}
+
+export function getArticles(
+  locale: string,
+  { category, page, pageSize }: { category?: string; page: number; pageSize: number },
+): Promise<ArticleList> {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (category) query.set('category', category);
+  return apiGet<ArticleList>(`/articles?${query}`, locale, {
+    tags: category ? ['articles', `articles:${category}`] : ['articles'],
+    revalidate: 300,
+  });
+}
+
+export function getArticle(locale: string, slug: string): Promise<ArticleDetail | null> {
+  return orNull(
+    apiGet<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, locale, {
+      tags: ['articles', `article:${slug}`],
+      revalidate: 300,
+    }),
+  );
+}
+
+export function getPage(locale: string, key: string): Promise<PageView | null> {
+  return orNull(
+    apiGet<PageView>(`/pages/${key}`, locale, { tags: ['pages', `page:${key}`], revalidate: 600 }),
+  );
+}
+
+/** 后台预览草稿：不缓存；token 无效或过期返回 null */
+export async function getPreview<T>(
+  type: string,
+  id: string,
+  token: string,
+  locale: string,
+): Promise<T | null> {
+  const path = `/preview/${encodeURIComponent(type)}/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
+  try {
+    return await apiGet<T>(path, locale, 'no-store');
+  } catch (error) {
+    if (error instanceof Error && /→ 40[13]$/.test(error.message)) return null;
+    if (error instanceof ApiNotFound) return null;
+    throw error;
+  }
 }

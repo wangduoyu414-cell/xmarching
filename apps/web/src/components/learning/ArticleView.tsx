@@ -1,0 +1,246 @@
+import { clsx } from 'clsx';
+import { ArrowLeft, ArrowRight, CalendarDays, MapPin, Ticket, Users } from 'lucide-react';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+import { Link } from '@/i18n/navigation';
+import { businessDate } from '@/lib/format';
+import type { ArticlePreview, SiteView } from '@/lib/types';
+import { Price } from '../Price';
+import { RichContent } from '../RichContent';
+import { ServiceContact } from '../ServiceContact';
+import { ArticleTile } from './ArticleTile';
+
+function InfoRow({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex gap-3">
+      <span className="mt-0.5 text-accent">{icon}</span>
+      <div className="min-w-0">
+        <dt className="text-xs text-muted">{label}</dt>
+        <dd className="mt-0.5 text-sm text-ink">{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+/** 文章详情（正式页面和后台预览共用）：正文、活动信息、客服、上一篇/下一篇、相关文章 */
+export function ArticleView({ article, site }: { article: ArticlePreview; site: SiteView }) {
+  const t = useTranslations('learning');
+  const tp = useTranslations('pages');
+  const format = useFormatter();
+  const locale = useLocale();
+  const { activity } = article;
+  const localeName = (code: string | null) =>
+    site.locales.find((item) => item.code === code)?.nativeName ?? code ?? '';
+  const hasActivity = !!activity && !!(activity.startAt || activity.location || activity.price);
+  const contacts = article.customerServices;
+  const hasAside = hasActivity || contacts.length > 0;
+
+  const activityTime = () => {
+    if (!activity?.startAt) return null;
+    const options = {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: activity.timezone ?? 'Asia/Shanghai',
+    } as const;
+    const start = new Date(activity.startAt);
+    return activity.endAt
+      ? format.dateTimeRange(start, new Date(activity.endAt), options)
+      : format.dateTime(start, options);
+  };
+
+  return (
+    <article>
+      <header className="border-b border-line bg-surface">
+        <div className="container-content py-10 md:py-14">
+          {/* 有右侧栏时标题和正文左对齐，没有时整体居中 */}
+          <div className={clsx('max-w-4xl', !hasAside && 'mx-auto')}>
+            <Link
+              href="/learning"
+              className="inline-flex items-center gap-1 text-sm text-muted hover:text-navy"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t('back', { section: tp('learning') })}
+            </Link>
+            <p className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+              <span className="rounded bg-white px-2 py-0.5 text-muted">
+                {article.category.name}
+              </span>
+              {article.publishedAt && (
+                <time dateTime={article.publishedAt} className="font-semibold text-accent">
+                  {businessDate(article.publishedAt)}
+                </time>
+              )}
+            </p>
+            <h1 className="mt-3 text-2xl font-bold leading-tight text-navy md:text-4xl">
+              {article.title}
+            </h1>
+            <p className="mt-4 text-sm text-muted">
+              {article.author && <span>{t('author', { name: article.author })} · </span>}
+              {t('views', { count: article.viewCount })}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div
+        className={clsx(
+          'container-content grid gap-10 py-10 md:py-14',
+          hasAside ? 'lg:grid-cols-[minmax(0,1fr)_18rem]' : 'max-w-4xl',
+        )}
+      >
+        <div className="min-w-0">
+          {article.isFallback && article.locale && (
+            <p className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {t('fallback', { current: localeName(locale), source: localeName(article.locale) })}
+            </p>
+          )}
+          {article.cover && (
+            // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
+            <img
+              src={article.cover.url}
+              alt={article.cover.alt}
+              className="mb-8 aspect-[2/1] w-full rounded-md object-cover"
+            />
+          )}
+          {article.summary && (
+            <p className="mb-8 border-l-4 border-accent pl-4 text-lg leading-relaxed text-muted">
+              {article.summary}
+            </p>
+          )}
+          <RichContent html={article.content} />
+          {article.tags.length > 0 && (
+            <ul className="mt-10 flex flex-wrap gap-2" aria-label={t('tags')}>
+              {article.tags.map((tag) => (
+                <li key={tag} className="rounded bg-surface px-2.5 py-1 text-xs text-muted">
+                  # {tag}
+                </li>
+              ))}
+            </ul>
+          )}
+          {(article.prev || article.next) && (
+            <nav
+              aria-label={t('neighbors')}
+              className="mt-12 grid gap-4 border-t border-line pt-8 sm:grid-cols-2"
+            >
+              {article.prev ? (
+                <Link href={`/learning/${article.prev.slug}`} className="group block">
+                  <span className="flex items-center gap-1 text-xs text-muted">
+                    <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    {t('prevArticle')}
+                  </span>
+                  <span className="mt-1 line-clamp-2 font-semibold text-ink group-hover:text-navy">
+                    {article.prev.title}
+                  </span>
+                </Link>
+              ) : (
+                <span />
+              )}
+              {article.next && (
+                <Link href={`/learning/${article.next.slug}`} className="group block sm:text-right">
+                  <span className="flex items-center gap-1 text-xs text-muted sm:justify-end">
+                    {t('nextArticle')}
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="mt-1 line-clamp-2 font-semibold text-ink group-hover:text-navy">
+                    {article.next.title}
+                  </span>
+                </Link>
+              )}
+            </nav>
+          )}
+        </div>
+
+        {hasAside && (
+          <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+            {hasActivity && activity && (
+              <section className="rounded-md border border-line p-5">
+                <h2 className="mb-4 font-semibold text-navy">{t('activity')}</h2>
+                <dl className="space-y-4">
+                  {activity.startAt && (
+                    <InfoRow
+                      icon={<CalendarDays className="size-4" aria-hidden="true" />}
+                      label={t('activityTime')}
+                    >
+                      {activityTime()}
+                      {activity.timezone && (
+                        <span className="block text-xs text-muted">
+                          {t('localTime', { zone: activity.timezone })}
+                        </span>
+                      )}
+                    </InfoRow>
+                  )}
+                  {activity.location && (
+                    <InfoRow
+                      icon={<MapPin className="size-4" aria-hidden="true" />}
+                      label={t('activityPlace')}
+                    >
+                      {activity.location}
+                    </InfoRow>
+                  )}
+                  <InfoRow
+                    icon={<Ticket className="size-4" aria-hidden="true" />}
+                    label={t('activityFee')}
+                  >
+                    {!activity.price ? (
+                      t('feeOnRequest')
+                    ) : activity.price.base.amount === 0 ? (
+                      t('free')
+                    ) : (
+                      <>
+                        <Price price={activity.price} className="font-semibold text-accent" />
+                        <span className="block text-xs text-muted">{t('refPrice')}</span>
+                      </>
+                    )}
+                  </InfoRow>
+                  {activity.quota != null && (
+                    <InfoRow
+                      icon={<Users className="size-4" aria-hidden="true" />}
+                      label={t('activityQuota')}
+                    >
+                      {t('quotaValue', { count: activity.quota })}
+                    </InfoRow>
+                  )}
+                </dl>
+              </section>
+            )}
+            {contacts.length > 0 && (
+              <section className="rounded-md border border-line p-5">
+                <h2 className="mb-4 font-semibold text-navy">{t('contact')}</h2>
+                <div className="space-y-5">
+                  {contacts.map((item) => (
+                    <div key={item.id}>
+                      <ServiceContact item={item} showAutoReply={article.showAutoReply} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </aside>
+        )}
+      </div>
+
+      {article.related.length > 0 && (
+        <section className="bg-surface py-14">
+          <div className="container-content">
+            <h2 className="mb-6 text-xl font-bold text-navy">{t('related')}</h2>
+            <ul className="grid gap-6 md:grid-cols-3">
+              {article.related.slice(0, 3).map((item) => (
+                <li key={item.id}>
+                  <ArticleTile article={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+    </article>
+  );
+}

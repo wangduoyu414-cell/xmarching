@@ -102,8 +102,9 @@ function EventItem({ event }: { event: EventCard }) {
               <span className="mt-0.5 block text-xs">{t('home.refPrice')}</span>
             </p>
           )}
+          {/* 在线报名（P2）做好之前，“立即报名”先进详情页，看报名方式 */}
           <Link
-            href={canRegister ? `${href}/register` : href}
+            href={href}
             className={clsx(
               'inline-flex w-full items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-colors',
               canRegister

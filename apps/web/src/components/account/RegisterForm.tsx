@@ -263,14 +263,14 @@ export function RegisterForm() {
   const consentLinks = site.registrationConsents.map((item, index) => (
     <span key={item.key}>
       {index > 0 && t('and')}
-      <a
+      <Link
         href={legalHref(item.key)}
         target="_blank"
         rel="noreferrer"
         className="font-medium text-navy underline underline-offset-2"
       >
         {t('docTitle', { title: item.title })}
-      </a>
+      </Link>
     </span>
   ));
   const codeField = <CodeField onSend={send} hint={t('codeHint', { channel })} />;
@@ -374,14 +374,14 @@ export function RegisterForm() {
                     <span>
                       {t('guardianAgree')}
                       {site.guardianConsent && (
-                        <a
+                        <Link
                           href={legalHref(site.guardianConsent.key)}
                           target="_blank"
                           rel="noreferrer"
                           className="font-medium text-navy underline underline-offset-2"
                         >
                           {t('docTitle', { title: site.guardianConsent.title })}
-                        </a>
+                        </Link>
                       )}
                     </span>
                   </label>

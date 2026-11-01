@@ -1,0 +1,62 @@
+import { Mail, MessageCircle, Phone } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import type { CSItem } from '@/lib/types';
+
+/** 一位客服的联系方式：自动回复语、电话、邮箱、微信和二维码。客服浮窗和文章详情页共用 */
+export function ServiceContact({
+  item,
+  showAutoReply = true,
+}: {
+  item: CSItem;
+  showAutoReply?: boolean;
+}) {
+  const t = useTranslations('cs');
+  return (
+    <>
+      <h3 className="mb-2 text-sm font-medium text-ink">{item.name}</h3>
+      {/* 客服自动回复语（项目规划 §4.6），后台按语言维护 */}
+      {showAutoReply && item.autoReply && (
+        <p className="mb-3 rounded-md bg-surface px-3 py-2 text-sm leading-relaxed text-ink">
+          {item.autoReply}
+        </p>
+      )}
+      <ul className="space-y-2 text-sm">
+        {item.phone && (
+          <li className="flex items-center gap-3">
+            <Phone className="size-4 shrink-0 text-accent" aria-label={t('phone')} />
+            <a
+              href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}
+              className="text-ink hover:text-navy"
+            >
+              {item.phone}
+            </a>
+          </li>
+        )}
+        {item.email && (
+          <li className="flex items-center gap-3">
+            <Mail className="size-4 shrink-0 text-accent" aria-label={t('email')} />
+            <a href={`mailto:${item.email}`} className="truncate text-ink hover:text-navy">
+              {item.email}
+            </a>
+          </li>
+        )}
+        {item.wechatId && (
+          <li className="flex items-center gap-3">
+            <MessageCircle className="size-4 shrink-0 text-accent" aria-label={t('wechat')} />
+            <span className="text-ink">{item.wechatId}</span>
+          </li>
+        )}
+      </ul>
+      {item.wechatQr && (
+        // eslint-disable-next-line @next/next/no-img-element -- 二维码来自 CDN
+        <img
+          src={item.wechatQr.url}
+          alt={t('wechatQr')}
+          className="mt-3 size-28 rounded border border-line"
+          loading="lazy"
+        />
+      )}
+      <p className="mt-2 text-xs text-muted">{item.workingHours}</p>
+    </>
+  );
+}
