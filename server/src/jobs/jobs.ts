@@ -19,6 +19,7 @@ export interface NotificationInput {
   html?: string;
   text?: string;
   params?: Record<string, string>;
+  providerTemplateCode?: string;
 }
 @Injectable()
 export class Jobs
@@ -210,7 +211,7 @@ export class Jobs
             })
           : await this.providers.sms.send({
               phoneE164: p.to,
-              templateKey: p.key,
+              templateKey: p.providerTemplateCode ?? p.key,
               locale: p.locale,
               params: p.params ?? {},
             });

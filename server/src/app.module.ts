@@ -1,3 +1,5 @@
+import { AdminNotificationTemplatesController } from './api/admin/notification-templates.controller';
+import { NotificationTemplates } from './domain/notifications/templates';
 import { AdminUsersController, UserStatsController } from './api/admin/users.controller';
 import { AdminUsers } from './domain/auth/admin-users';
 import {
@@ -104,6 +106,7 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    AdminNotificationTemplatesController,
     AdminUsersController,
     UserStatsController,
     AdminLocalesController,
@@ -153,6 +156,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
   ],
   providers: [
+    NotificationTemplates,
     AdminUsers,
     Dictionaries,
     SettingsManagement,

@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
+import { Providers } from '../../infra/providers';
+import { NotificationTemplate } from '../../generated/prisma/client';
+import { BizException } from '../../common/errors/biz.exception';
 import { Jobs } from '../../jobs/jobs';
 import { Settings } from '../site/settings';
 import { localeChain, resolveText } from '../../common/i18n';
@@ -12,9 +15,10 @@ const escapeHtml = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 export function renderTemplate(template: string, params: Record<string, string>, html = false) {
-  return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, key: string) =>
-    html ? escapeHtml(params[key] ?? '') : (params[key] ?? ''),
-  );
+  return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, key: string) => {
+    const value = Object.hasOwn(params, key) && typeof params[key] === 'string' ? params[key] : '';
+    return html ? escapeHtml(value) : value;
+  });
 }
 @Injectable()
 export class Notifications {
@@ -22,6 +26,7 @@ export class Notifications {
     private readonly db: Db,
     private readonly jobs: Jobs,
     private readonly settings: Settings,
+    private readonly providers: Providers,
   ) {}
   async send(
     key: string,
@@ -52,6 +57,19 @@ export class Notifications {
       logger.warn({ key, channel, locale }, 'Notification template unavailable');
       return;
     }
+    return this.deliverTemplate(template, to, params, userId, tx);
+  }
+  async deliverTemplate(
+    template: NotificationTemplate,
+    to: string,
+    params: Record<string, string> = {},
+    userId?: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    if (template.channel === 'INBOX') throw new BizException('INVALID_STATE_TRANSITION');
+    const channel = template.channel,
+      key = template.key;
+    const locales = await this.db.client.locale.findMany();
     let html: string | undefined;
     if (channel === 'EMAIL') {
       const basic = await this.settings.get<{ name: unknown; logoFileId: string | null }>(
@@ -62,7 +80,20 @@ export class Notifications {
       );
       const icp = await this.settings.get<{ icpNumber: string; policeNumber: string }>('site.icp');
       const name = resolveText(basic.name, template.locale, locales).value;
-      html = `<html lang="${escapeHtml(template.locale)}"><body><header>${escapeHtml(name)}</header><main>${renderTemplate(template.body, params, true)}</main><footer>${escapeHtml(contact.email)} · ${escapeHtml(contact.phone)}<br>${escapeHtml(resolveText(contact.address, template.locale, locales).value)}<br>${escapeHtml(icp.icpNumber)} ${escapeHtml(icp.policeNumber)}</footer></body></html>`;
+      const logo = basic.logoFileId
+        ? await this.db.client.file.findFirst({
+            where: {
+              id: basic.logoFileId,
+              status: 'READY',
+              bucket: 'PUBLIC',
+              mime: { startsWith: 'image/' },
+            },
+          })
+        : null;
+      const image = logo
+        ? `<img src="${escapeHtml(this.providers.storage.publicUrl(logo.objectKey))}" alt="${escapeHtml(name)}" width="160">`
+        : '';
+      html = `<html lang="${escapeHtml(template.locale)}"><body><header>${image}<strong>${escapeHtml(name)}</strong></header><main>${renderTemplate(template.body, params, true)}</main><footer>${escapeHtml(contact.email)} · ${escapeHtml(contact.phone)}<br>${escapeHtml(resolveText(contact.address, template.locale, locales).value)}<br>${escapeHtml(icp.icpNumber)} ${escapeHtml(icp.policeNumber)}</footer></body></html>`;
     }
     const notification = {
       key,
@@ -71,6 +102,7 @@ export class Notifications {
       locale: template.locale,
       userId,
       params,
+      providerTemplateCode: template.providerTemplateCode ?? undefined,
       subject: renderTemplate(template.subject ?? key, params),
       html,
       text: renderTemplate(template.body, params),
