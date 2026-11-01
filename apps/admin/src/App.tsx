@@ -1,0 +1,106 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { App as AntdApp, ConfigProvider } from 'antd';
+import { createBrowserRouter, Outlet } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { AdminLayout } from './AdminLayout';
+import { queryClient } from './api';
+import { AuthProvider, RequireAuth, RequirePermission } from './auth';
+import { I18nProvider, useI18n } from './i18n';
+import { menuLeaves, type MenuNode } from './menu';
+import { AdminsPage } from './pages/AdminsPage';
+import { AuditLogsPage } from './pages/AuditLogsPage';
+import { ChangePasswordPage } from './pages/ChangePasswordPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { LoginPage } from './pages/LoginPage';
+import { RolesPage } from './pages/RolesPage';
+import { SecurityPage } from './pages/SecurityPage';
+import { ComingSoonPage, NotFoundPage } from './pages/StatusPages';
+
+/** 已接入后端的页面；菜单里其余页面显示“尚未接入” */
+const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+  '/': () => <DashboardPage />,
+  '/system/admins': () => <AdminsPage />,
+  '/system/roles': () => <RolesPage />,
+  '/system/audit-logs': () => <AuditLogsPage />,
+};
+
+function pageFor(node: MenuNode) {
+  const ready = READY_PAGES[node.path];
+  return (
+    <RequirePermission permission={node.permission}>
+      {ready && !node.phase ? ready() : <ComingSoonPage node={node} />}
+    </RequirePermission>
+  );
+}
+
+function Root() {
+  return (
+    <AuthProvider>
+      <Outlet />
+    </AuthProvider>
+  );
+}
+
+const router = createBrowserRouter([
+  {
+    element: <Root />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      {
+        element: <RequireAuth allowPasswordChange />,
+        children: [{ path: '/change-password', element: <ChangePasswordPage /> }],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              ...menuLeaves().map((node) =>
+                node.path === '/'
+                  ? { index: true, element: pageFor(node) }
+                  : { path: node.path, element: pageFor(node) },
+              ),
+              { path: '/account/security', element: <SecurityPage /> },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+]);
+
+/** 品牌色与官网一致：藏青主色、强调红（协作文档 §2.1） */
+const theme = {
+  token: {
+    colorPrimary: '#1F4B6E',
+    colorLink: '#1F4B6E',
+    colorError: '#C8283F',
+    borderRadius: 6,
+    fontFamily:
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+  },
+};
+
+function ThemedApp() {
+  const { antdLocale } = useI18n();
+  return (
+    <ConfigProvider locale={antdLocale} theme={theme}>
+      <AntdApp>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </AntdApp>
+    </ConfigProvider>
+  );
+}
+
+export function App() {
+  return (
+    <I18nProvider>
+      <ThemedApp />
+    </I18nProvider>
+  );
+}

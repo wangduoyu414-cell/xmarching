@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+server
+docs
+contracts
+deploy
+packages/api-types/src/schema.d.ts
+pnpm-lock.yaml

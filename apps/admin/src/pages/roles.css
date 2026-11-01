@@ -1,0 +1,36 @@
+.permission-picker {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+}
+
+.permission-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: start;
+  padding: 10px 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.permission-row:last-child {
+  border-bottom: 0;
+}
+
+.permission-row-all {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fafafa;
+}
+
+.permission-group {
+  font-weight: 500;
+}
+
+@media (max-width: 576px) {
+  .permission-row {
+    grid-template-columns: 1fr;
+  }
+}

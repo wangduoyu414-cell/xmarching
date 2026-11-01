@@ -1,0 +1,78 @@
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 100vh;
+  background: #f4f7f9;
+}
+
+.auth-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px;
+  overflow: hidden;
+  color: #fff;
+  background: #1f4b6e;
+}
+
+.auth-brand-title.ant-typography {
+  margin: 0 0 8px;
+  color: #fff;
+  font-size: 40px;
+  letter-spacing: 0.02em;
+}
+
+.auth-brand-subtitle.ant-typography {
+  margin: 0;
+  color: rgb(255 255 255 / 72%);
+  font-size: 16px;
+}
+
+.auth-brand-line {
+  width: 48px;
+  height: 4px;
+  background: #c8283f;
+}
+
+.auth-panel {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 40px 32px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 6%),
+    0 8px 24px rgb(16 24 40 / 6%);
+}
+
+.auth-card-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.auth-card-head .ant-typography {
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .auth-page {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-brand {
+    display: none;
+  }
+
+  .auth-card {
+    padding: 32px 20px;
+  }
+}

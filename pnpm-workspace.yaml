@@ -1,0 +1,8 @@
+# 前端工作区：官网、管理后台和共用包。server/ 有自己的 pnpm 工作区，不在这里。
+packages:
+  - 'apps/*'
+  - 'packages/*'
+# 依赖的安装脚本默认不执行，只放行确实需要的。next-intl 带的这两个包都有预编译二进制，不需要安装脚本。
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
