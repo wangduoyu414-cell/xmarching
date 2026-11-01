@@ -37192,11 +37192,7 @@
             "in": "query",
             "schema": {
               "default": false,
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Object"
-                }
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -55022,10 +55018,6 @@
           "requiresReview",
           "enabled"
         ]
-      },
-      "Object": {
-        "type": "object",
-        "properties": {}
       },
       "AdminMemberLevelDtoPageDto": {
         "type": "object",

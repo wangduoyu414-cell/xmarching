@@ -194,3 +194,10 @@
 - 全量证据：原生137项、Linux096c672的137项均通过；最终607495e只修复演示文件用途路径，受影响原生2项和同镜像Linux2项通过，含真实匿名下载。74单元、最终类型/lint、OpenAPI导出通过，无跳过；完整命令、日志及40条映射见backend-P1.md。
 - 显式NODE_ENV=development SEED_DEMO=true导入开发库成功，未改变.env。实际HTTP确认6商品、9专家、3基地、8领导、2轮播、7合作方，29个图片URL匿名200，中文搜索命中，3个演示账号登录与会员/未成年状态正确。日志p1-final-demo-import.log、p1-final-live.json。
 - 已完成05§1.2和§2.2的P1后端交付，未修改apps/packages及非handoff规划，未push或远程部署。前端联调、生产供应商/资质/法务和后续期次的边界在交接单列明。按负责人要求停止，等下一期确认。
+
+## 2026-11-01：账号前端联调后的 FR-5
+
+- 已核实前端98904b8/b5487e8提交和账号联调记录；本轮只处理FR-5，不重复账号业务测试。
+- MemberLevelQueryDto.deleted补充ApiPropertyOptional的Boolean类型，契约不再包含Object引用；运行时筛选行为不变。前端可删除QUERY_FIXES临时修正，保留传输头过滤，再生成类型。
+- 验证：定向openapi.spec.ts五项通过，包含新增deleted类型/default及全契约Object引用检查；受影响文件ESLint/Prettier通过；openapi:export含编译退出0。没有运行全套单元、数据库或浏览器账号回归。
+- 本地Swagger随本提交更新。下一步建议前端完成文章/分类与单页/协议后台、对应官网详情页，并把首页与客服切到真实接口；协议重新同意随这条发布流程联调，人机验证待真实服务接入。

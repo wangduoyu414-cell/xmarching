@@ -51,6 +51,17 @@ describe('A0-10 Swagger and generated contract without dependency connections', 
         expect(params.find((p) => p.name === 'deleted')?.schema.type).toBe('boolean');
     }
   });
+  test('FR-5 membership deletion is boolean and no schema uses an untyped Object reference', () => {
+    const doc = document(app);
+    const params = doc.paths['/api/admin/v1/membership-levels'].get!.parameters;
+    expect(params).toContainEqual({
+      name: 'deleted',
+      in: 'query',
+      required: false,
+      schema: { type: 'boolean', default: false },
+    });
+    expect(JSON.stringify(doc)).not.toContain('#/components/schemas/Object');
+  });
   test('response and authentication schemas have valid references', () => {
     const doc = document(app);
     expect(doc.paths['/api/admin/v1/auth/login'].post?.security).toEqual([]);

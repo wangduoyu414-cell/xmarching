@@ -2,6 +2,11 @@
 
 规则见协作文档 §4.3：任何字段变更先记在这里，再改 docs/03 和实现。最新的写在最上面。
 
+## 2026-11-01 FR-5 会员等级回收站查询类型
+
+- GET /api/admin/v1/membership-levels 的 deleted 查询参数明确导出为 boolean、默认 false，移除错误的 Object schema 引用；运行时查询规则不变。
+- 增加全契约禁止 #/components/schemas/Object 的回归检查。前端可移除 generate.mjs 的 QUERY_FIXES 临时修正，再运行 pnpm api:types；X-Requested-With/Origin 传输头过滤继续保留。
+
 ## 2026-11-01 P1 最终契约与增量同步
 
 - 最终导出199路径、274操作、446 schema；P0/P1全部业务响应采用模块DTO生成。新增配置/字典20操作、后台用户7、通知模板6、home/sitemap2、dashboard1。字段细节以openapi.json为准，验收与前端注意事项见docs/handoff/backend-P1.md和backend-P1-progress.md。
