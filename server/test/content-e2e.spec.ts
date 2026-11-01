@@ -5,11 +5,15 @@ import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import { JwtService } from '@nestjs/jwt';
+import { Response } from 'express';
+import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { TaggedCache } from '../src/common/redis-tools';
 import { Env } from '../src/config/env';
+import { sha256 } from '../src/common/crypto';
+import { Sessions } from '../src/domain/auth/sessions';
 import { Articles } from '../src/domain/content/articles';
 import { Page, Prisma } from '../src/generated/prisma/client';
 import { contractRequest } from './support/openapi-contract';
@@ -28,6 +32,7 @@ describe('P1 content publication, localization, previews and response contracts'
   const category = 'TEST_' + run.toUpperCase(),
     ids: string[] = [];
   const back = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
+  const front = { Origin: 'http://localhost:3001', 'X-Requested-With': 'xmarching-web' };
   const body = (suffix = '') => ({
     slug: 'content-' + run + suffix,
     categoryCode: category,
@@ -184,7 +189,7 @@ describe('P1 content publication, localization, previews and response contracts'
         locale: 'zh-CN',
         isFallback: true,
         availableLocales: ['zh-CN'],
-        viewCount: 1,
+        viewCount: 0,
       });
     }
     const patch = (input: object) =>
@@ -222,6 +227,92 @@ describe('P1 content publication, localization, previews and response contracts'
       .expect((r) =>
         expect(r.body.data.items.some((a: { id: string }) => a.id === row.id)).toBe(true),
       );
+  });
+  test('FR-6 browser visits count once per device/window while cached GETs stay read-only', async () => {
+    const row = await create(body('-views'));
+    const path = `/api/v1/articles/${row.slug}/views`;
+    await api.post(path).set(front).expect(404);
+    await action(row.id, 'publish').expect(200);
+    const before = await db.client.article.findUniqueOrThrow({ where: { id: row.id } });
+    for (const lang of ['zh-CN', 'en'])
+      await api
+        .get(`/api/v1/articles/${row.slug}?lang=${lang}`)
+        .expect(200)
+        .expect((r) => expect(r.body.data.viewCount).toBe(0));
+    await api.post(path).expect(403);
+    await api.post(path).set(front).set('Origin', 'https://untrusted.example').expect(403);
+    const visit = (device: string) => api.post(path).set(front).set('X-Device-Id', device);
+    const responses = await Promise.all([
+      visit('device-a').expect(204),
+      visit('device-a').expect(204),
+    ]);
+    expect(responses[0].headers['cache-control']).toContain('no-store');
+    await visit('device-b').expect(204);
+    await api.post(path).set(front).expect(204);
+    await api.post(path).set(front).expect(204);
+    await visit('invalid device').expect(204); // Invalid device falls back to the same IP.
+    const after = await db.client.article.findUniqueOrThrow({ where: { id: row.id } });
+    expect(after).toMatchObject({
+      viewCount: 3,
+      version: before.version,
+      updatedAt: before.updatedAt,
+    });
+    const redis = app.get(RedisStore).client;
+    const key = 'article-view:' + row.id + ':' + sha256('device:device-a');
+    expect(await redis.ttl(key)).toBeGreaterThan(1700);
+    expect(await redis.ttl(key)).toBeLessThanOrEqual(1800);
+    await redis.pexpire(key, 0); // Expire the window without a 30-minute wait.
+    await visit('device-a').expect(204);
+    await api
+      .get('/api/v1/articles/' + row.slug)
+      .expect(200)
+      .expect((r) => expect(r.body.data.viewCount).toBe(4));
+    await action(row.id, 'offline').expect(200);
+    await visit('device-c').expect(404);
+    expect((await db.client.article.findUniqueOrThrow({ where: { id: row.id } })).viewCount).toBe(
+      4,
+    );
+  });
+  test('FR-6 authenticated visits deduplicate by account across devices', async () => {
+    const row = await create(body('-user-views'));
+    await action(row.id, 'publish').expect(200);
+    const user = await db.client.user.create({
+      data: {
+        id: ulid(),
+        nickname: 'reader',
+        locale: 'zh-CN',
+        status: 'ACTIVE',
+        isMinor: false,
+        registerChannel: 'EMAIL',
+        registeredIp: '127.0.0.1',
+      },
+    });
+    try {
+      const cookies: string[] = [];
+      await app.get(Sessions).issue(
+        'user',
+        user.id,
+        {
+          cookie: (name: string, value: string) => cookies.push(`${name}=${value}`),
+        } as unknown as Response,
+        '127.0.0.1',
+        'content-test',
+      );
+      for (const device of ['device-a', 'device-b'])
+        await api
+          .post(`/api/v1/articles/${row.slug}/views`)
+          .set(front)
+          .set('Cookie', cookies)
+          .set('X-Device-Id', device)
+          .expect(204);
+      expect((await db.client.article.findUniqueOrThrow({ where: { id: row.id } })).viewCount).toBe(
+        1,
+      );
+    } finally {
+      await action(row.id, 'offline').expect(200);
+      await db.client.userSession.deleteMany({ where: { userId: user.id } });
+      await db.client.user.delete({ where: { id: user.id } });
+    }
   });
   test('concurrent content update cannot repopulate the current cache with an older row', async () => {
     const row = await create(body('-cache'));

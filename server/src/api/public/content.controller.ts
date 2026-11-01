@@ -1,9 +1,9 @@
-import { Controller, Get, Param, Query, Req } from '@nestjs/common';
-import { ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Min } from 'class-validator';
 import { Public } from '../../common/security';
-import { ApiDataResponse } from '../../common/openapi';
+import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { HttpRequest } from '../../common/http';
 import { TaggedCache } from '../../common/redis-tools';
 import { Settings } from '../../domain/site/settings';
@@ -56,12 +56,30 @@ export class ContentController {
   @Get('articles/:slug')
   @ApiDataResponse(ArticleDetailDto)
   async article(@Param('slug') slug: string, @Query() _q: SiteQuery, @Req() req: HttpRequest) {
-    return this.articles.detail(
-      slug,
-      await this.settings.language(req),
-      req.principal ? 'user:' + req.principal.id : 'ip:' + req.ip,
-      Boolean(req.principal),
-    );
+    return this.articles.detail(slug, await this.settings.language(req), Boolean(req.principal));
+  }
+  @Post('articles/:slug/views')
+  @HttpCode(204)
+  @ApiEmptyResponse()
+  @ApiOperation({
+    summary: 'Record a browser visit to a published article',
+    description:
+      'Call from the browser after displaying an article, never during SSR, prefetch or preview. Deduplicated per article for 30 minutes by authenticated user, otherwise device ID, otherwise IP. GET detail does not count visits.',
+  })
+  @ApiHeader({
+    name: 'X-Device-Id',
+    required: false,
+    description: 'Reuse the existing browser device ID. Missing or invalid values fall back to IP.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,64}$', maxLength: 64 },
+  })
+  async articleView(@Param('slug') slug: string, @Req() req: HttpRequest) {
+    const device = req.get('x-device-id');
+    const viewer = req.principal
+      ? 'user:' + req.principal.id
+      : device && /^[A-Za-z0-9._-]{1,64}$/.test(device)
+        ? 'device:' + device
+        : 'ip:' + req.ip;
+    await this.articles.recordView(slug, viewer);
   }
   @Get('pages/:key')
   @ApiDataResponse(PageViewDto)

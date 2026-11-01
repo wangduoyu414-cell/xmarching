@@ -212,3 +212,11 @@
 - 赛事入口：核对初始代码时ONLINE/OPEN跳尚未实现的`/events/{slug}/register`；Claude的在途修改已改为先进入赛事详情，并隐藏没有P3数据的赛季回顾。赛事详情页面本身仍待完成与浏览器验证，不能据此认定报名流程可用；后端保留真实报名状态。
 - 文章与单页保存语义不同：文章PATCH需要当前`version`，编辑已发布文章会直接更新公开内容；单页PATCH也需要`version`，但只改草稿，公开接口保持当前发布快照。单页发布`POST /api/admin/v1/pages/{key}/publish`必传`requireReconsent`布尔值，可带`changeNote`；编辑锁`version`与发布序号`currentVersion`须分开使用。
 - 下一条完整流程由Claude接页面：后台保存／发布文章→官网详情看到更新；后台发布USER_AGREEMENT或PRIVACY_POLICY并设`requireReconsent:true`→旧用户重新获取`/api/v1/me`出现pendingConsents→提交`POST /api/v1/me/consents`的`{items:[{key,version}]}`→204后刷新me、提示消失。本轮未发布新协议或改变账号状态；该浏览器流程仍待前端页面完成后联调。
+
+## 2026-11-01：FR-6 文章阅读计数
+
+- Claude已提交内容后台/官网和浏览器联调记录（c4f51c3、9836de0、cefc07d、cb31a18），文章发布、协议v2重新同意已通过其浏览器验收。原前端建议已落实；本轮处理新提出的FR-6，未接手前端或进入P2。
+- 将阅读计数移到公开POST `/api/v1/articles/{slug}/views`，204空响应；详情GET和预览均只读。匿名复用现有X-Device-Id解决前端转发共用IP的问题，登录优先账号，无合法设备号才回落IP；每篇30分钟Redis原子去重，MySQL原子累加，写入时复查公开状态。保留原有来源检查/全站限流，不增加指纹、依赖、迁移或缓存失效任务。
+- 前端请生成类型后，在公开文章客户端展示时通过既有api客户端调用一次；不放在SSR/metadata/预取/预览中。详情页面300秒缓存保留，计数失败不阻断阅读。完整接法见contracts/CHANGELOG.md；前端未调用新接口前，GET不会继续增加阅读量。
+- 验证：最终内容真实集成10项通过（新增2项覆盖并发/匿名设备与IP/账号跨设备/窗口过期/公开状态/来源校验/GET只读/内容版本时间不变），真实响应均校验OpenAPI；契约5项、类型检查、受影响ESLint/Prettier及契约导出通过。未重跑账号或全项目测试。首轮9通过1失败是新增测试文章影响同套件列表数量，补测试结束下线后10项全部通过，未改变列表断言或生产行为。日志server/.local/fr6-{types,lint,test-lint,content-e2e,content-e2e-2,contract-test,export}.log。
+- 导出契约200路径/275操作；提交后构建并更新本地3000，运行结果随后补充。前端文章计数调用仍由Claude接入；会员登记/后台审核等下一组页面继续按原分工。

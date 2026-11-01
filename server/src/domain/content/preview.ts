@@ -66,7 +66,7 @@ export class Previews {
     } catch {
       throw new BizException('UNAUTHENTICATED');
     }
-    if (type === 'article') return this.articles.detail(id, lang, 'preview', true, true);
+    if (type === 'article') return this.articles.detail(id, lang, true, true);
     if (type === 'page') return this.pages.publicView(id, lang, undefined, true);
     if (type === 'product') return this.publicProducts.detail(id, lang, true);
     if (type === 'event') return this.publicEvents.detail(id, lang, true);

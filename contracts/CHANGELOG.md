@@ -110,3 +110,11 @@
 - locked=true 选择最新手动快照，refresh 跳过上游但仍记录后台操作审计；未锁定时选择最新快照。上游失败保留原数据，refresh 返回 503 UPSTREAM_UNAVAILABLE。过期按 asOf 和 refreshMinutes×staleAfterCycles 判断，locked 时不标过期。过期告警 10 分钟去重，告警链路失败不会阻断旧汇率返回。
 - 公开汇率 Redis TTL 为 600 秒，键含快照 ID/asOf/过期状态，时间跨越过期阈值不会复用“未过期”缓存；登录态不缓存。写入刷新 fx/events/products/articles 标签。
 - 快照清理保护最新快照、最新手动快照、订单 rateSnapshotId 与报名 quote.rateSnapshotId；数据库先排除引用再每批最多删除 500 条，避免被引用的最旧批次永久阻塞后面的清理。定时维护入口及配置更新 reschedule hook 随下一模块完成。
+
+## 2026-11-01 FR-6 浏览器文章阅读计数
+
+- 新增公开 `POST /api/v1/articles/{slug}/views`，无请求体，成功（含重复访问）返回204空响应，`Cache-Control: private, no-store`。契约共200路径、275操作。
+- `GET /api/v1/articles/{slug}`改为只读；SSR、预取、缓存刷新、预览均不计数。前端在文章实际展示后调用POST，复用现有客户端的Cookie、`X-Requested-With: xmarching-web`、Origin和`X-Device-Id`；不要从服务端取数函数或预览组件调用。调用失败不阻断正文显示，也不反复重试。
+- 同一文章30分钟去重：登录态优先账号ID；匿名使用合法的`X-Device-Id`（1～64个字母、数字、点、下划线或连字符）；缺失或非法时按IP。复用前端现有设备ID，不新增指纹采集。继续受全站IP限流和来源校验约束。
+- 只有已发布、到达发布时间、未删除文章可计数；其余404。阅读计数不改变内容version/updatedAt，也不触发页面缓存刷新。详情已有viewCount字段保持，官网当前300秒缓存意味着展示数字可能延迟更新；无需为刷新数字破坏正文缓存。
+- 无数据库迁移或新依赖。Claude请同步03规格的文章详情计数说明，并重新生成前端API类型后接入；后端完成不代表浏览器已接好。

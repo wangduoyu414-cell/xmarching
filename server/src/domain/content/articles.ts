@@ -446,25 +446,31 @@ export class Articles implements OnApplicationBootstrap {
       ? load()
       : this.cache.remember('articles', q, lang, ['articles'], 60, load);
   }
-  async detail(key: string, lang: string, viewer: string, authenticated = false, preview = false) {
+  async recordView(slug: string, viewer: string) {
     const row = await this.db.client.article.findFirst({
-      where: preview ? { id: key, deletedAt: null } : { slug: key, ...visible() },
+      where: { slug, ...visible() },
+      select: { id: true },
     });
     if (!row) throw new BizException('NOT_FOUND');
     if (
-      !preview &&
-      (await this.redis.client.set(
+      await this.redis.client.set(
         'article-view:' + row.id + ':' + sha256(viewer),
         '1',
         'EX',
         1800,
         'NX',
-      ))
+      )
     ) {
-      await this.db.client
-        .$executeRaw`UPDATE articles SET view_count=view_count+1 WHERE id=${row.id}`;
-      row.viewCount++;
+      // Keep content version/timestamps unchanged; reading must not invalidate page caches.
+      await this.db.client.$executeRaw`UPDATE articles SET view_count=view_count+1
+        WHERE id=${row.id} AND status='PUBLISHED' AND deleted_at IS NULL AND published_at<=NOW(3)`;
     }
+  }
+  async detail(key: string, lang: string, authenticated = false, preview = false) {
+    const row = await this.db.client.article.findFirst({
+      where: preview ? { id: key, deletedAt: null } : { slug: key, ...visible() },
+    });
+    if (!row) throw new BizException('NOT_FOUND');
     const load = async () => {
       const [locales, category, prev, next, related] = await Promise.all([
         this.db.client.locale.findMany(),
