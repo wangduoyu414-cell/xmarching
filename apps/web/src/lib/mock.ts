@@ -48,6 +48,7 @@ function pick<T>(locale: string, zh: T, en: T): { value: T; locale: string; isFa
 }
 
 export function mockSite(locale: string): SiteView {
+  const zhText = pick(locale, true, false).value;
   const text = pick(
     locale,
     { name: 'xmarching 国际行进艺术联盟', address: '美国纽约州 艺术大道 123 号' },
@@ -139,6 +140,34 @@ export function mockSite(locale: string): SiteView {
     currentSeason: { id: 'season-2026', year: 2026, name: '2026' },
     features: {},
     shop: { orderMode: 'OFFLINE_CONFIRM' },
+    legal: { bindingLocales: ['zh-CN', 'en'] },
+    auth: {
+      minorAgeThreshold: 14,
+      minorPolicy: 'GUARDIAN_DECLARATION',
+      passwordMinLength: 8,
+      allowedSmsCallingCodes: '*',
+    },
+    registrationConsents: [
+      { key: 'USER_AGREEMENT', version: 1, title: zhText ? '用户协议' : 'User Agreement' },
+      { key: 'PRIVACY_POLICY', version: 1, title: zhText ? '隐私政策' : 'Privacy Policy' },
+    ],
+    membershipConsents: [
+      {
+        key: 'MEMBERSHIP_NOTICE',
+        version: 1,
+        title: zhText ? '会员登记须知' : 'Membership Notice',
+      },
+      {
+        key: 'ID_INFO_NOTICE',
+        version: 1,
+        title: zhText ? '证件信息处理告知书' : 'ID Information Notice',
+      },
+    ],
+    guardianConsent: {
+      key: 'GUARDIAN_NOTICE',
+      version: 1,
+      title: zhText ? '监护人告知书' : 'Guardian Notice',
+    },
   };
 }
 

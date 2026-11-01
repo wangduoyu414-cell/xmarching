@@ -58,6 +58,25 @@ export interface SiteView {
   currentSeason: { id: ID; year: number; name: string } | null;
   features: Record<string, boolean>;
   shop: { orderMode: 'CONTACT_ONLY' | 'OFFLINE_CONFIRM' | 'ONLINE_PAYMENT' };
+  legal: { bindingLocales: LocaleCode[] };
+  auth: {
+    minorAgeThreshold: number;
+    minorPolicy: 'BLOCK' | 'GUARDIAN_DECLARATION';
+    passwordMinLength: number;
+    allowedSmsCallingCodes: string[] | '*';
+  };
+  /** 注册需同意：USER_AGREEMENT、PRIVACY_POLICY 的当前版本 */
+  registrationConsents: ConsentItem[];
+  /** 会员登记需同意：MEMBERSHIP_NOTICE、ID_INFO_NOTICE */
+  membershipConsents: ConsentItem[];
+  /** 未成年人注册需监护人同意 GUARDIAN_NOTICE */
+  guardianConsent: ConsentItem | null;
+}
+
+export interface ConsentItem {
+  key: string;
+  version: number;
+  title: string;
 }
 
 export interface BannerItem extends I18nInfo {

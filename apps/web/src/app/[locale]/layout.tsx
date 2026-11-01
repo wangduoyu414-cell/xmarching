@@ -3,7 +3,8 @@ import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { CurrencyProvider } from '@/components/CurrencyProvider';
+import { AccountNotices } from '@/components/account/AccountNotices';
+import { AppProviders } from '@/components/providers/AppProviders';
 import { CustomerService } from '@/components/CustomerService';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
@@ -52,10 +53,7 @@ export default async function LocaleLayout({ children, params }: Props) {
     >
       <body className="flex min-h-screen flex-col">
         <NextIntlClientProvider>
-          <CurrencyProvider
-            currencies={site.currencies}
-            defaultCurrency={defaultCurrencyFor(site, locale)}
-          >
+          <AppProviders site={site} defaultCurrency={defaultCurrencyFor(site, locale)}>
             <a
               href="#main"
               className="sr-only z-50 rounded bg-navy px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -63,12 +61,13 @@ export default async function LocaleLayout({ children, params }: Props) {
               {t('skip')}
             </a>
             <SiteHeader site={site} />
+            <AccountNotices />
             <main id="main" className="flex-1">
               {children}
             </main>
             <SiteFooter site={site} />
             <CustomerService items={customerServices} />
-          </CurrencyProvider>
+          </AppProviders>
         </NextIntlClientProvider>
       </body>
     </html>

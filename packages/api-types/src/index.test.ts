@@ -39,6 +39,23 @@ describe('unwrap', () => {
     expect(error.details).toEqual([{ field: 'name', message: 'x' }]);
   });
 
+  it('带上 Retry-After 的等待秒数', async () => {
+    const response = new Response(
+      JSON.stringify({
+        error: { code: 'CODE_SEND_TOO_FREQUENT', message: 'wait' },
+        requestId: 'r',
+      }),
+      {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
+      },
+    );
+    const error = await unwrap(
+      Promise.resolve({ error: await response.clone().json(), response }),
+    ).catch((e) => e);
+    expect(error).toMatchObject({ status: 429, code: 'CODE_SEND_TOO_FREQUENT', retryAfter: 42 });
+  });
+
   it('网络错误转成 NETWORK_ERROR', async () => {
     const error = await unwrap(Promise.reject(new TypeError('Failed to fetch'))).catch((e) => e);
     expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR' });

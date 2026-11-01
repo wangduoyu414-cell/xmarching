@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { ComingSoon } from '@/components/ComingSoon';
+import { AuthCard } from '@/components/account/AuthCard';
+import { LoginForm } from '@/components/account/LoginForm';
 import type { AppLocale } from '@/i18n/routing';
 import { alternateLanguages } from '@/lib/seo';
 
@@ -8,17 +9,21 @@ type Props = { params: Promise<{ locale: AppLocale }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: 'pages' });
+  const t = await getTranslations({ locale, namespace: 'account' });
   return {
-    title: t('login'),
-    description: t('loginSub'),
+    title: t('loginTitle'),
     alternates: { languages: alternateLanguages('/login') },
+    robots: { index: false },
   };
 }
 
 export default async function LoginPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations('pages');
-  return <ComingSoon title={t('login')} en="Sign in" subtitle={t('loginSub')} />;
+  const t = await getTranslations('account');
+  return (
+    <AuthCard title={t('loginTitle')} subtitle={t('loginSubtitle')}>
+      <LoginForm />
+    </AuthCard>
+  );
 }

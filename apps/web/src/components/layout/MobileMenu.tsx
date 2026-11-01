@@ -5,7 +5,8 @@ import { Menu, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Dialog } from 'radix-ui';
 import { useState } from 'react';
-import { Link, usePathname } from '@/i18n/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { useMe, useSession } from '@/lib/session';
 import type { SiteLocale } from '@/lib/types';
 import { useCurrency } from '../CurrencyProvider';
 import { isActive, type NavItem } from './NavLinks';
@@ -26,6 +27,10 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
   const { change } = useChangeLocale();
   const { currency, currencies, setCurrency } = useCurrency();
   const [open, setOpen] = useState(false);
+  const ta = useTranslations('account');
+  const { me } = useMe();
+  const { logout } = useSession();
+  const router = useRouter();
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -108,13 +113,36 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               ))}
             </div>
           </section>
-          <Link
-            href="/login"
-            onClick={() => setOpen(false)}
-            className="mt-8 rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
-          >
-            {t('login')}
-          </Link>
+          {me ? (
+            <div className="mt-8 grid gap-3">
+              <Link
+                href="/me"
+                onClick={() => setOpen(false)}
+                className="rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
+              >
+                {ta('myAccount')} · {me.nickname}
+              </Link>
+              <button
+                type="button"
+                onClick={async () => {
+                  setOpen(false);
+                  await logout();
+                  router.push('/');
+                }}
+                className="rounded border border-line px-4 py-3 text-center font-medium text-ink hover:border-navy"
+              >
+                {ta('logout')}
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              onClick={() => setOpen(false)}
+              className="mt-8 rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
+            >
+              {t('login')}
+            </Link>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

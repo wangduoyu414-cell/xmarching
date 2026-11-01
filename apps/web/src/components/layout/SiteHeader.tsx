@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { SiteView } from '@/lib/types';
+import { UserMenu } from '../account/UserMenu';
 import { Logo } from '../ui/Logo';
 import { MobileMenu } from './MobileMenu';
 import { NavLinks, type NavItem } from './NavLinks';
@@ -39,12 +40,7 @@ export function SiteHeader({ site }: { site: SiteView }) {
           <div className="hidden items-center lg:flex">
             <LocaleMenu locales={site.locales} />
             <CurrencyMenu />
-            <Link
-              href="/login"
-              className="ml-2 whitespace-nowrap rounded border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white"
-            >
-              {t('login')}
-            </Link>
+            <UserMenu />
           </div>
           <MobileMenu items={items} locales={site.locales} />
         </div>

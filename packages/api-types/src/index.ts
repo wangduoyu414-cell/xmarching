@@ -42,6 +42,8 @@ export class ApiError extends Error {
     message: string,
     readonly details?: unknown,
     readonly requestId?: string,
+    /** 429 等响应的 Retry-After 头：还需等待的秒数 */
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -53,14 +55,14 @@ export class ApiError extends Error {
       (body as Partial<ErrorBody> | undefined)?.requestId ??
       response.headers.get('X-Request-Id') ??
       undefined;
-    if (error?.code)
-      return new ApiError(response.status, error.code, error.message, error.details, requestId);
+    const retryAfter = Number(response.headers.get('Retry-After')) || undefined;
     return new ApiError(
       response.status,
-      'INTERNAL_ERROR',
-      response.statusText,
-      undefined,
+      error?.code ?? 'INTERNAL_ERROR',
+      error?.message ?? response.statusText,
+      error?.details,
       requestId,
+      retryAfter,
     );
   }
 }
