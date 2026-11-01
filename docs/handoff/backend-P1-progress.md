@@ -202,3 +202,13 @@
 - 验证：定向openapi.spec.ts五项通过，包含新增deleted类型/default及全契约Object引用检查；受影响文件ESLint/Prettier通过；openapi:export含编译退出0。没有运行全套单元、数据库或浏览器账号回归。
 - 本地Swagger随本提交更新。下一步建议前端完成文章/分类与单页/协议后台、对应官网详情页，并把首页与客服切到真实接口；协议重新同意随这条发布流程联调，人机验证待真实服务接入。
 - 运行补充：79fac4e不可变镜像构建、更新成功；本地3000的deleted已为boolean/default false，Swagger无Object引用且与导出契约一致，健康四项ok。未改变数据库结构或账号数据，未push。日志server/.local/fr5-{contract-test,export,build,up}.log和fr5-live.json。
+
+## 2026-11-01：配合首页切换与内容／协议页面接入
+
+- 负责人确认继续由Claude开发前端、GPT配合后端，不进入P2。已看到acda4f4移除FR-5查询参数临时补丁；工作区另有Claude正在进行的首页真实数据与生成类型切换，未修改或暂存这些文件。
+- 本轮只读HTTP核对：`GET /api/v1/home?lang=en`、`GET /api/v1/customer-services?scene=TRAINING&lang=en`、`GET /api/v1/pages/PRIVACY_POLICY?lang=en`均200。首页当前有ARTICLE/EVENT轮播，未来演示赛事为ONLINE/OPEN；客服包含wechatQr和autoReply等字段；隐私协议返回已发布v1。没有新增后端缺陷，不重复已通过的业务测试；这三次读取不代表前端流程验收。
+- 轮播接法：ARTICLE/EVENT/PRODUCT的公开target为slug，PAGE为页面key。当前Hero把PAGE直接拼成`/legal/PRIVACY_POLICY`，应映射为`/legal/privacy-policy`等现有路由；ABOUT_INTRO走`/about`，COOKIE_POLICY若开放入口需补对应路由。当前演示轮播没有PAGE，属于配置该类型时会遇到的问题。
+- 客服接法：生成类型已包含`wechatQr: Image | null`、`autoReply: string`，当前浮窗未展示这两项。后端已做场景无匹配时回落GENERAL和回复变量替换；前端按需要展示返回值即可，无需另加接口。
+- 赛事入口：核对初始代码时ONLINE/OPEN跳尚未实现的`/events/{slug}/register`；Claude的在途修改已改为先进入赛事详情，并隐藏没有P3数据的赛季回顾。赛事详情页面本身仍待完成与浏览器验证，不能据此认定报名流程可用；后端保留真实报名状态。
+- 文章与单页保存语义不同：文章PATCH需要当前`version`，编辑已发布文章会直接更新公开内容；单页PATCH也需要`version`，但只改草稿，公开接口保持当前发布快照。单页发布`POST /api/admin/v1/pages/{key}/publish`必传`requireReconsent`布尔值，可带`changeNote`；编辑锁`version`与发布序号`currentVersion`须分开使用。
+- 下一条完整流程由Claude接页面：后台保存／发布文章→官网详情看到更新；后台发布USER_AGREEMENT或PRIVACY_POLICY并设`requireReconsent:true`→旧用户重新获取`/api/v1/me`出现pendingConsents→提交`POST /api/v1/me/consents`的`{items:[{key,version}]}`→204后刷新me、提示消失。本轮未发布新协议或改变账号状态；该浏览器流程仍待前端页面完成后联调。
