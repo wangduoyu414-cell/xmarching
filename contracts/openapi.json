@@ -1,6 +1,239 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/home": {
+      "get": {
+        "operationId": "SiteAggregatesController_home",
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeViewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "tags": [
+          "Site aggregates"
+        ]
+      }
+    },
+    "/api/v1/sitemap": {
+      "get": {
+        "operationId": "SiteAggregatesController_sitemap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitemapEntryDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "tags": [
+          "Site aggregates"
+        ]
+      }
+    },
     "/api/admin/v1/notification-templates": {
       "get": {
         "operationId": "AdminNotificationTemplatesController_list",
@@ -40104,6 +40337,682 @@
       }
     },
     "schemas": {
+      "ImageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          },
+          "alt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "width",
+          "height",
+          "alt"
+        ]
+      },
+      "BannerLinkDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "EVENT",
+              "ARTICLE",
+              "PRODUCT",
+              "WORK",
+              "PAGE",
+              "URL"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "nullable": true
+          },
+          "openInNewTab": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "target",
+          "openInNewTab"
+        ]
+      },
+      "BannerItemDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "imagePc": {
+            "$ref": "#/components/schemas/ImageDto"
+          },
+          "imageMobile": {
+            "$ref": "#/components/schemas/ImageDto"
+          },
+          "link": {
+            "$ref": "#/components/schemas/BannerLinkDto"
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "title",
+          "subtitle",
+          "imagePc",
+          "imageMobile",
+          "link"
+        ]
+      },
+      "ContentCountryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "MoneyDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ]
+      },
+      "PriceViewDto": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "display": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "rateUpdatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "base",
+          "display",
+          "rateUpdatedAt"
+        ]
+      },
+      "EventCardDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "quarter": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "country": {
+            "$ref": "#/components/schemas/ContentCountryDto"
+          },
+          "city": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "ONGOING",
+              "ENDED"
+            ]
+          },
+          "registrationMode": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "ONLINE"
+            ]
+          },
+          "registrationStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_OPEN",
+              "COMING_SOON",
+              "OPEN",
+              "FULL",
+              "CLOSED"
+            ]
+          },
+          "registrationOpensAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "registrationClosesAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceViewDto"
+              }
+            ]
+          },
+          "feeUnit": {
+            "type": "string",
+            "enum": [
+              "PER_TEAM",
+              "PER_PERSON"
+            ]
+          },
+          "featured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "slug",
+          "name",
+          "summary",
+          "cover",
+          "startAt",
+          "endAt",
+          "timezone",
+          "quarter",
+          "country",
+          "city",
+          "phase",
+          "registrationMode",
+          "registrationStatus",
+          "registrationOpensAt",
+          "registrationClosesAt",
+          "price",
+          "feeUnit",
+          "featured"
+        ]
+      },
+      "CategoryRefDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "NEWS",
+              "LEARNING"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "channel",
+          "name"
+        ]
+      },
+      "ActivityViewDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "string"
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceViewDto"
+              }
+            ]
+          },
+          "quota": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "timezone",
+          "location",
+          "price",
+          "quota"
+        ]
+      },
+      "ArticleCardDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryRefDto"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "activity": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "slug",
+          "category",
+          "title",
+          "summary",
+          "cover",
+          "publishedAt",
+          "pinned",
+          "tags",
+          "activity"
+        ]
+      },
+      "SpecialtyItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "ExpertCardDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ImageDto"
+          },
+          "country": {
+            "$ref": "#/components/schemas/ContentCountryDto"
+          },
+          "city": {
+            "type": "string"
+          },
+          "specialties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecialtyItemDto"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "featured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "name",
+          "photo",
+          "country",
+          "city",
+          "specialties",
+          "title",
+          "featured"
+        ]
+      },
+      "AboutStatItemDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "PartnerItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logo": {
+            "$ref": "#/components/schemas/ImageDto"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "logo",
+          "url"
+        ]
+      },
+      "HomeViewDto": {
+        "type": "object",
+        "properties": {
+          "banners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerItemDto"
+            }
+          },
+          "upcomingEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventCardDto"
+            }
+          },
+          "latestNews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleCardDto"
+            }
+          },
+          "latestLearning": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleCardDto"
+            }
+          },
+          "featuredExperts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpertCardDto"
+            }
+          },
+          "stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AboutStatItemDto"
+            }
+          },
+          "partners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerItemDto"
+            }
+          },
+          "featuredWorks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 0
+          },
+          "currentVote": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": false,
+            "enum": [
+              null
+            ]
+          },
+          "topRanking": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "banners",
+          "upcomingEvents",
+          "latestNews",
+          "latestLearning",
+          "featuredExperts",
+          "stats",
+          "partners",
+          "featuredWorks",
+          "currentVote",
+          "topRanking"
+        ]
+      },
+      "HomeViewDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SitemapEntryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "EVENT",
+              "ARTICLE",
+              "PRODUCT",
+              "BASE",
+              "EXPERT",
+              "PAGE",
+              "WORK",
+              "TEAM",
+              "SEASON"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "availableLocales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "updatedAt",
+          "availableLocales"
+        ]
+      },
+      "SitemapEntryDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitemapEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "AdminTemplateDto": {
         "type": "object",
         "properties": {
@@ -43083,58 +43992,6 @@
           }
         }
       },
-      "CategoryRefDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "channel": {
-            "type": "string",
-            "enum": [
-              "NEWS",
-              "LEARNING"
-            ]
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "channel",
-          "name"
-        ]
-      },
-      "ImageDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "width": {
-            "type": "integer",
-            "nullable": true
-          },
-          "height": {
-            "type": "integer",
-            "nullable": true
-          },
-          "alt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "url",
-          "width",
-          "height",
-          "alt"
-        ]
-      },
       "SearchItemDto": {
         "type": "object",
         "properties": {
@@ -44301,44 +45158,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "MoneyDto": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "integer"
-          },
-          "currency": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "currency"
-        ]
-      },
-      "PriceViewDto": {
-        "type": "object",
-        "properties": {
-          "base": {
-            "$ref": "#/components/schemas/MoneyDto"
-          },
-          "display": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer"
-            }
-          },
-          "rateUpdatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "base",
-          "display",
-          "rateUpdatedAt"
         ]
       },
       "ProductCategoryRefDto": {
@@ -46047,153 +46866,6 @@
           }
         }
       },
-      "ContentCountryDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "name"
-        ]
-      },
-      "EventCardDto": {
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": "string",
-            "nullable": true
-          },
-          "isFallback": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "cover": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImageDto"
-              }
-            ]
-          },
-          "startAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "timezone": {
-            "type": "string"
-          },
-          "quarter": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4
-          },
-          "country": {
-            "$ref": "#/components/schemas/ContentCountryDto"
-          },
-          "city": {
-            "type": "string"
-          },
-          "phase": {
-            "type": "string",
-            "enum": [
-              "UPCOMING",
-              "ONGOING",
-              "ENDED"
-            ]
-          },
-          "registrationMode": {
-            "type": "string",
-            "enum": [
-              "CONTACT",
-              "ONLINE"
-            ]
-          },
-          "registrationStatus": {
-            "type": "string",
-            "enum": [
-              "NOT_OPEN",
-              "COMING_SOON",
-              "OPEN",
-              "FULL",
-              "CLOSED"
-            ]
-          },
-          "registrationOpensAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "registrationClosesAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "price": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PriceViewDto"
-              }
-            ]
-          },
-          "feeUnit": {
-            "type": "string",
-            "enum": [
-              "PER_TEAM",
-              "PER_PERSON"
-            ]
-          },
-          "featured": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "locale",
-          "isFallback",
-          "id",
-          "slug",
-          "name",
-          "summary",
-          "cover",
-          "startAt",
-          "endAt",
-          "timezone",
-          "quarter",
-          "country",
-          "city",
-          "phase",
-          "registrationMode",
-          "registrationStatus",
-          "registrationOpensAt",
-          "registrationClosesAt",
-          "price",
-          "feeUnit",
-          "featured"
-        ]
-      },
       "SeasonQuarterDto": {
         "type": "object",
         "properties": {
@@ -46525,121 +47197,6 @@
           "id",
           "year",
           "name"
-        ]
-      },
-      "ActivityViewDto": {
-        "type": "object",
-        "properties": {
-          "startAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "endAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "timezone": {
-            "type": "string",
-            "nullable": true
-          },
-          "location": {
-            "type": "string"
-          },
-          "price": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PriceViewDto"
-              }
-            ]
-          },
-          "quota": {
-            "type": "integer",
-            "nullable": true
-          }
-        },
-        "required": [
-          "startAt",
-          "endAt",
-          "timezone",
-          "location",
-          "price",
-          "quota"
-        ]
-      },
-      "ArticleCardDto": {
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": "string",
-            "nullable": true
-          },
-          "isFallback": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "category": {
-            "$ref": "#/components/schemas/CategoryRefDto"
-          },
-          "title": {
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "cover": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImageDto"
-              }
-            ]
-          },
-          "publishedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "pinned": {
-            "type": "boolean"
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "activity": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ActivityViewDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "locale",
-          "isFallback",
-          "id",
-          "slug",
-          "category",
-          "title",
-          "summary",
-          "cover",
-          "publishedAt",
-          "pinned",
-          "tags",
-          "activity"
         ]
       },
       "EventDetailDto": {
@@ -49176,75 +49733,6 @@
           }
         }
       },
-      "BannerLinkDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "NONE",
-              "EVENT",
-              "ARTICLE",
-              "PRODUCT",
-              "WORK",
-              "PAGE",
-              "URL"
-            ]
-          },
-          "target": {
-            "type": "string",
-            "nullable": true
-          },
-          "openInNewTab": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "type",
-          "target",
-          "openInNewTab"
-        ]
-      },
-      "BannerItemDto": {
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": "string",
-            "nullable": true
-          },
-          "isFallback": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "subtitle": {
-            "type": "string"
-          },
-          "imagePc": {
-            "$ref": "#/components/schemas/ImageDto"
-          },
-          "imageMobile": {
-            "$ref": "#/components/schemas/ImageDto"
-          },
-          "link": {
-            "$ref": "#/components/schemas/BannerLinkDto"
-          }
-        },
-        "required": [
-          "locale",
-          "isFallback",
-          "id",
-          "title",
-          "subtitle",
-          "imagePc",
-          "imageMobile",
-          "link"
-        ]
-      },
       "BannerItemDtoListResponse": {
         "type": "object",
         "properties": {
@@ -49258,30 +49746,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "PartnerItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "logo": {
-            "$ref": "#/components/schemas/ImageDto"
-          },
-          "url": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "logo",
-          "url"
         ]
       },
       "PartnerItemDtoListResponse": {
@@ -49345,21 +49809,6 @@
           "publishedAt",
           "isBindingLocale",
           "availableLocales"
-        ]
-      },
-      "AboutStatItemDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "value"
         ]
       },
       "BaseCardDto": {
@@ -49624,21 +50073,6 @@
           "data"
         ]
       },
-      "SpecialtyItemDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "name"
-        ]
-      },
       "SpecialtyItemDtoListResponse": {
         "type": "object",
         "properties": {
@@ -49652,57 +50086,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "ExpertCardDto": {
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": "string",
-            "nullable": true
-          },
-          "isFallback": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "photo": {
-            "$ref": "#/components/schemas/ImageDto"
-          },
-          "country": {
-            "$ref": "#/components/schemas/ContentCountryDto"
-          },
-          "city": {
-            "type": "string"
-          },
-          "specialties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SpecialtyItemDto"
-            }
-          },
-          "title": {
-            "type": "string"
-          },
-          "featured": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "locale",
-          "isFallback",
-          "id",
-          "name",
-          "photo",
-          "country",
-          "city",
-          "specialties",
-          "title",
-          "featured"
         ]
       },
       "ExpertCardDtoPageDto": {
