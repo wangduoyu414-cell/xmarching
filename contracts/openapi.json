@@ -113,6 +113,127 @@
         ]
       }
     },
+    "/api/v1/countries": {
+      "get": {
+        "operationId": "SiteController_countries",
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountryDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "tags": [
+          "Site"
+        ]
+      }
+    },
     "/api/v1/site": {
       "get": {
         "operationId": "SiteController_site",
@@ -132,7 +253,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SiteP0DtoResponse"
+                  "$ref": "#/components/schemas/SiteConfigDtoResponse"
                 }
               }
             }
@@ -6117,6 +6238,248 @@
           "data"
         ]
       },
+      "CountryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "callingCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "callingCode"
+        ]
+      },
+      "CountryDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ImageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          },
+          "alt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "width",
+          "height",
+          "alt"
+        ]
+      },
+      "SiteContactDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "phone",
+          "address"
+        ]
+      },
+      "SiteSocialDto": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "qr": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "platform",
+          "url",
+          "qr"
+        ]
+      },
+      "SiteIcpDto": {
+        "type": "object",
+        "properties": {
+          "icpNumber": {
+            "type": "string"
+          },
+          "icpUrl": {
+            "type": "string"
+          },
+          "policeNumber": {
+            "type": "string"
+          },
+          "policeUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "icpNumber",
+          "icpUrl",
+          "policeNumber",
+          "policeUrl"
+        ]
+      },
+      "SiteSeoDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "keywords": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "keywords"
+        ]
+      },
+      "CurrentSeasonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "year",
+          "name"
+        ]
+      },
+      "SiteLegalDto": {
+        "type": "object",
+        "properties": {
+          "bindingLocales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "bindingLocales"
+        ]
+      },
+      "SiteAuthDto": {
+        "type": "object",
+        "properties": {
+          "minorAgeThreshold": {
+            "type": "integer"
+          },
+          "minorPolicy": {
+            "type": "string",
+            "enum": [
+              "BLOCK",
+              "GUARDIAN_DECLARATION"
+            ]
+          },
+          "passwordMinLength": {
+            "type": "integer"
+          },
+          "allowedSmsCallingCodes": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "*"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "minorAgeThreshold",
+          "minorPolicy",
+          "passwordMinLength",
+          "allowedSmsCallingCodes"
+        ]
+      },
+      "ConsentReqDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title"
+        ]
+      },
       "SiteLocaleDto": {
         "type": "object",
         "properties": {
@@ -6187,11 +6550,80 @@
           "orderMode"
         ]
       },
-      "SiteP0Dto": {
+      "SiteConfigDto": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "favicon": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "contact": {
+            "$ref": "#/components/schemas/SiteContactDto"
+          },
+          "social": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteSocialDto"
+            }
+          },
+          "icp": {
+            "$ref": "#/components/schemas/SiteIcpDto"
+          },
+          "seo": {
+            "$ref": "#/components/schemas/SiteSeoDto"
+          },
+          "currentSeason": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrentSeasonDto"
+              }
+            ]
+          },
+          "legal": {
+            "$ref": "#/components/schemas/SiteLegalDto"
+          },
+          "auth": {
+            "$ref": "#/components/schemas/SiteAuthDto"
+          },
+          "registrationConsents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentReqDto"
+            }
+          },
+          "membershipConsents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentReqDto"
+            }
+          },
+          "guardianConsent": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsentReqDto"
+              }
+            ]
           },
           "defaultLocale": {
             "type": "string"
@@ -6220,6 +6652,18 @@
         },
         "required": [
           "name",
+          "logo",
+          "favicon",
+          "contact",
+          "social",
+          "icp",
+          "seo",
+          "currentSeason",
+          "legal",
+          "auth",
+          "registrationConsents",
+          "membershipConsents",
+          "guardianConsent",
           "defaultLocale",
           "locales",
           "currencies",
@@ -6227,14 +6671,14 @@
           "shop"
         ]
       },
-      "SiteP0DtoResponse": {
+      "SiteConfigDtoResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/SiteP0Dto"
+                "$ref": "#/components/schemas/SiteConfigDto"
               }
             ]
           }
@@ -7168,35 +7612,6 @@
           "data"
         ]
       },
-      "ImageDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "width": {
-            "type": "integer",
-            "nullable": true
-          },
-          "height": {
-            "type": "integer",
-            "nullable": true
-          },
-          "alt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "url",
-          "width",
-          "height",
-          "alt"
-        ]
-      },
       "MePhoneDto": {
         "type": "object",
         "properties": {
@@ -7255,25 +7670,6 @@
           "levelName",
           "memberNo",
           "validTo"
-        ]
-      },
-      "ConsentReqDto": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "version",
-          "title"
         ]
       },
       "ScheduledDeletionDto": {

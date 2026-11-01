@@ -298,6 +298,56 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     await request(app.getHttpServer()).get('/api/docs/').expect(200);
     await api.get('/api/v1/site').expect(200);
   });
+  test('P1 complete SiteConfig and localized country names match the live contract', async () => {
+    const en = await api.get('/api/v1/site?lang=en').expect(200);
+    expect(Object.keys(en.body.data).sort()).toEqual(
+      [
+        'name',
+        'logo',
+        'favicon',
+        'contact',
+        'social',
+        'icp',
+        'seo',
+        'defaultLocale',
+        'locales',
+        'currencies',
+        'currentSeason',
+        'features',
+        'shop',
+        'legal',
+        'auth',
+        'registrationConsents',
+        'membershipConsents',
+        'guardianConsent',
+      ].sort(),
+    );
+    expect(en.body.data.name).toContain('International');
+    expect(en.body.data.currencies.find((c: { code: string }) => c.code === 'CNY').name).toBe(
+      'Chinese Yuan',
+    );
+    expect(en.body.data.registrationConsents.map((c: { key: string }) => c.key)).toEqual([
+      'USER_AGREEMENT',
+      'PRIVACY_POLICY',
+    ]);
+    expect(en.body.data.guardianConsent.key).toBe('GUARDIAN_NOTICE');
+    expect(en.body.data.auth).not.toHaveProperty('deletionCoolingOffDays');
+    const zh = await api.get('/api/v1/site?lang=zh-CN').expect(200);
+    expect(zh.body.data.name).toContain('国际');
+    expect(zh.body.data.currencies.find((c: { code: string }) => c.code === 'CNY').name).toBe(
+      '人民币',
+    );
+    expect(zh.body.data.registrationConsents[0].title).toBe('用户协议');
+    for (const [lang, names] of [
+      ['en', ['Taiwan, China', 'Hong Kong, China', 'Macao, China']],
+      ['zh-TW', ['中國臺灣', '中國香港', '中國澳門']],
+    ] as const) {
+      const r = await api.get('/api/v1/countries?lang=' + lang).expect(200);
+      expect(r.body.data).toHaveLength(249);
+      for (const [i, code] of ['TW', 'HK', 'MO'].entries())
+        expect(r.body.data.find((c: { code: string }) => c.code === code).name).toBe(names[i]);
+    }
+  });
   test('MinIO signed upload, public/private access, range and deletion', async () => {
     const storage = app.get(Providers).storage;
     for (const bucket of ['PUBLIC', 'PRIVATE'] as const) {

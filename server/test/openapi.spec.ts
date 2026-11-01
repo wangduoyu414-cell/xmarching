@@ -53,6 +53,6 @@ describe('A0-10 Swagger and generated contract without dependency connections', 
       for (const child of Object.values(value)) walk(child);
     };
     walk(doc);
-    expect(doc.components?.schemas?.SiteP0Dto).toBeDefined();
+    expect(doc.components?.schemas?.SiteConfigDto).toBeDefined();
   });
 });
