@@ -11,9 +11,11 @@ import {
   type ReactNode,
 } from 'react';
 
-export function inputClass(invalid?: boolean): string {
+/** width：宽度类名。不能在外面再叠一个宽度类，两个宽度类谁生效取决于样式表顺序 */
+export function inputClass(invalid?: boolean, width = 'w-full'): string {
   return clsx(
-    'block w-full rounded border bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-muted/70',
+    'block rounded border bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-muted/70',
+    width,
     'transition-colors focus:outline-none focus:ring-2 focus:ring-navy/15',
     'disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted',
     invalid ? 'border-accent focus:border-accent' : 'border-line focus:border-navy',
@@ -27,6 +29,7 @@ export function Field({
   error,
   hint,
   optional,
+  aside,
   children,
   className,
 }: {
@@ -35,19 +38,21 @@ export function Field({
   error?: string;
   hint?: ReactNode;
   optional?: boolean;
+  /** 标签行右侧的内容，如“忘记密码？”链接；放在 label 外面，不算进输入框的名称 */
+  aside?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   const t = useTranslations('form');
   return (
     <div className={className}>
-      <label
-        htmlFor={htmlFor}
-        className="mb-1.5 flex items-baseline gap-2 text-sm font-medium text-ink"
-      >
-        {label}
-        {optional && <span className="text-xs font-normal text-muted">{t('optional')}</span>}
-      </label>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <label htmlFor={htmlFor} className="flex items-baseline gap-2 text-sm font-medium text-ink">
+          {label}
+          {optional && <span className="text-xs font-normal text-muted">{t('optional')}</span>}
+        </label>
+        {aside}
+      </div>
       {children}
       {error ? (
         <p role="alert" className="mt-1.5 text-sm text-accent">

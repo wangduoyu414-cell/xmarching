@@ -77,7 +77,7 @@ export function PhoneFields({
               shouldDirty: true,
             });
           }}
-          className={clsx(inputClass(), 'w-28 shrink-0 truncate pr-2 sm:w-36')}
+          className={clsx(inputClass(false, 'w-28 sm:w-36'), 'shrink-0 truncate pr-2')}
         >
           {countries.length === 0 && <option value="">{countryCode}</option>}
           {countries.map((item) => (
@@ -94,7 +94,7 @@ export function PhoneFields({
           disabled={disabled}
           aria-invalid={Boolean(error)}
           {...register(`${name}.number`)}
-          className={inputClass(Boolean(error))}
+          className={clsx(inputClass(Boolean(error)), 'min-w-0')}
         />
       </div>
     </Field>
@@ -242,17 +242,7 @@ export function PasswordField({
   } = useFormContext();
   const error: string | undefined = fieldError(errors, name);
   return (
-    <Field
-      label={
-        <span className="flex w-full items-baseline justify-between gap-2">
-          {label}
-          {extra}
-        </span>
-      }
-      htmlFor={id}
-      error={error}
-      hint={hint}
-    >
+    <Field label={label} htmlFor={id} error={error} hint={hint} aside={extra}>
       <PasswordInput
         id={id}
         autoComplete={autoComplete}

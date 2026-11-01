@@ -452,7 +452,8 @@ function ChangeContactModal({ channel, onClose }: { channel: Channel; onClose: (
         </li>
       </ol>
       {!ticket ? (
-        <FormProvider {...oldForm}>
+        // 两步用不同的 key：否则第二步会沿用第一步“获取验证码”按钮的倒计时
+        <FormProvider key="verify-old" {...oldForm}>
           <form onSubmit={verifyOld} noValidate className="space-y-5">
             {proofOptions.length > 1 && (
               <Segmented
@@ -476,7 +477,7 @@ function ChangeContactModal({ channel, onClose }: { channel: Channel; onClose: (
           </form>
         </FormProvider>
       ) : (
-        <FormProvider {...newForm}>
+        <FormProvider key="verify-new" {...newForm}>
           <form onSubmit={confirmNew} noValidate className="space-y-5">
             {channel === 'SMS' ? (
               <PhoneFields name="phone" label={t('newPhone')} />

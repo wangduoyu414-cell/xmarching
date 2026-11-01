@@ -23,10 +23,12 @@ export type ConsentKey = AcceptConsentsBody['items'][number]['key'];
 
 export const api = createApiClient({ app: 'web' });
 
-let requestLocale = 'zh-CN';
-/** 后端只在没有前端文案时才用到 message，这里让它尽量和界面语言一致 */
-export function setApiLocale(locale: string) {
-  requestLocale = locale;
+/**
+ * 后端按这个语言返回名称类文字（如会员等级名称）。
+ * 每次请求时读页面当前语言，不在挂载时设置：子组件的请求比外层的副作用先发出。
+ */
+function requestLocale(): string {
+  return (typeof document !== 'undefined' && document.documentElement.lang) || 'zh-CN';
 }
 
 const DEVICE_KEY = 'xm_device_id';
@@ -46,7 +48,7 @@ function deviceId(): string | null {
 
 api.use({
   onRequest({ request }) {
-    request.headers.set('Accept-Language', requestLocale);
+    request.headers.set('Accept-Language', requestLocale());
     const id = deviceId();
     if (id) request.headers.set('X-Device-Id', id);
     return request;

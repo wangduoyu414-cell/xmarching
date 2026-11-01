@@ -2,9 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
-import { useLocale } from 'next-intl';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { setApiLocale } from '@/lib/client';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { CurrencyCode, SiteView } from '@/lib/types';
 import { CurrencyProvider } from '../CurrencyProvider';
 
@@ -26,7 +24,6 @@ export function AppProviders({
   defaultCurrency: CurrencyCode;
   children: ReactNode;
 }) {
-  const locale = useLocale();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -40,8 +37,6 @@ export function AppProviders({
         },
       }),
   );
-
-  useEffect(() => setApiLocale(locale), [locale]);
 
   return (
     <QueryClientProvider client={queryClient}>

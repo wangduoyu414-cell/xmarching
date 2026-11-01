@@ -66,8 +66,10 @@ export function LoginForm() {
 
   // 从其他页面跳过来时的一次性提示（如“密码已重置”）；sessionStorage 只能在挂载后读
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 浏览器存储只能在挂载后读，读一次即删
-    setFlashState(takeFlash());
+    // 读一次即删；开发模式下副作用会执行两次，第二次读到空值时不能把提示覆盖掉
+    const value = takeFlash();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 浏览器存储只能在挂载后读
+    if (value) setFlashState(value);
   }, []);
 
   const schema = useMemo(
@@ -218,10 +220,7 @@ export function LoginForm() {
             name="password"
             label={t('password')}
             extra={
-              <Link
-                href="/forgot-password"
-                className="text-xs font-normal text-navy hover:underline"
-              >
+              <Link href="/forgot-password" className="text-xs text-navy hover:underline">
                 {t('forgotPassword')}
               </Link>
             }

@@ -273,12 +273,7 @@ export function RegisterForm() {
       </a>
     </span>
   ));
-  const codeField = (
-    <CodeField
-      onSend={send}
-      hint={t('codeHint', { target: t(channel === 'SMS' ? 'phone' : 'email') })}
-    />
-  );
+  const codeField = <CodeField onSend={send} hint={t('codeHint', { channel })} />;
   const agreeError = form.formState.errors.agree?.message;
   const guardianAgreeError = form.formState.errors.guardianAgree?.message;
 
