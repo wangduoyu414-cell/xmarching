@@ -177,6 +177,13 @@ export class AdminWorkController {
   upload(@Param('id') id: string, @Body() input: VideoUploadDto, @Req() req: HttpRequest) {
     return this.videos.upload(id, input, auditActor(req));
   }
+  @Post(':id/video/renew-upload-auth')
+  @HttpCode(200)
+  @RequirePermissions('work:write')
+  @ApiDataResponse(VideoUploadAuthDto)
+  renewUpload(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.videos.renewUpload(id, auditActor(req));
+  }
   @Post(':id/video/refresh')
   @HttpCode(200)
   @RequirePermissions('work:write')

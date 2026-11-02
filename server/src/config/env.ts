@@ -104,10 +104,47 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   env.SMTP_PORT ??= '1025';
   for (const k of ['PORT', 'SMTP_PORT'])
     if (!/^\d+$/.test(env[k]) || +env[k] < 1 || +env[k] > 65535) errors.push(`${k}: invalid port`);
-  for (const k of ['VOD']) {
-    env[`${k}_PROVIDER`] ??= 'MOCK';
-    if (env[`${k}_PROVIDER`] !== 'MOCK')
-      errors.push(`${k}_PROVIDER: real adapter not implemented; MOCK is development/test only`);
+  env.VOD_PROVIDER ??= 'MOCK';
+  if (!['MOCK', 'ALIYUN'].includes(env.VOD_PROVIDER))
+    errors.push('VOD_PROVIDER: use MOCK or ALIYUN');
+  if (env.VOD_PROVIDER === 'ALIYUN') {
+    for (const key of [
+      'VOD_ACCESS_KEY_ID',
+      'VOD_ACCESS_KEY_SECRET',
+      'VOD_PLAY_AUTH_KEY',
+      'VOD_TRANSCODE_TEMPLATE_GROUP_ID',
+    ])
+      if (!env[key]?.trim()) errors.push(`${key}: required for ALIYUN`);
+    env.VOD_REGION ||= 'ap-southeast-1';
+    if (env.VOD_REGION !== 'ap-southeast-1') errors.push('VOD_REGION: ALIYUN uses ap-southeast-1');
+    if (!/^[a-f0-9]{32}$/i.test(env.VOD_TRANSCODE_TEMPLATE_GROUP_ID ?? ''))
+      errors.push('VOD_TRANSCODE_TEMPLATE_GROUP_ID: invalid ID');
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z0-9]{16,32}$/.test(env.VOD_CALLBACK_SECRET ?? ''))
+      errors.push('VOD_CALLBACK_SECRET: 16-32 mixed-case alphanumeric characters required');
+    if (!/^[A-Za-z0-9]{16,64}$/.test(env.VOD_PLAY_AUTH_KEY ?? ''))
+      errors.push('VOD_PLAY_AUTH_KEY: invalid Type A key');
+    env.VOD_URL_AUTH_VALIDITY_SECONDS ||= '1800';
+    if (
+      !/^\d+$/.test(env.VOD_URL_AUTH_VALIDITY_SECONDS) ||
+      +env.VOD_URL_AUTH_VALIDITY_SECONDS < 1 ||
+      +env.VOD_URL_AUTH_VALIDITY_SECONDS > 86400
+    )
+      errors.push('VOD_URL_AUTH_VALIDITY_SECONDS: use the console value, 1-86400');
+    for (const key of ['VOD_PLAY_DOMAIN', 'APP_BASE_URL']) {
+      try {
+        const url = new URL(env[key]);
+        if (
+          url.protocol !== 'https:' ||
+          url.origin !== env[key].replace(/\/$/, '') ||
+          url.username ||
+          url.password ||
+          url.port
+        )
+          throw new Error();
+      } catch {
+        errors.push(`${key}: ALIYUN VOD requires a public HTTPS origin`);
+      }
+    }
   }
   env.SMS_PROVIDER ??= 'MOCK';
   if (!['MOCK', 'ALIYUN'].includes(env.SMS_PROVIDER))

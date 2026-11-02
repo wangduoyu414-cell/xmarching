@@ -51,8 +51,44 @@ CDN_BASE_URL=https://<公开素材桶>.oss-ap-southeast-1.aliyuncs.com
 
 依据：[V4 POST 签名](https://www.alibabacloud.com/help/en/oss/developer-reference/signature-version-4-recommend)、[Node.js 条件复制](https://www.alibabacloud.com/help/en/oss/developer-reference/copy-objects-5)、[桶 ACL 权限](https://www.alibabacloud.com/help/en/oss/developer-reference/getbucketacl)、[CORS](https://help.aliyun.com/en/oss/user-guide/configure-cross-origin-resource-sharing)。
 
+## ApsaraVideo VOD 点播
+
+已实现 `VOD_PROVIDER=ALIYUN`：新加坡上传凭证、原视频凭证续期、原生 HTTP 回调、转码查询、HLS/截图限时 URL、替换后清理与软删除保留期清理。无新表或迁移。本地保持 MOCK，未上传真实视频或发生云端使用费。
+
+在实际账号中启用新加坡点播，选择项目专用存储/应用权限，配置一个输出 **H.264、未加密 HLS（m3u8）** 的转码模板组，保存其 ID。当前网页使用普通 HLS 播放，不启用需另一套播放器/许可证的私有加密或 DRM。播放域名需 HTTPS 和 Type A URL 鉴权，源站文件不得匿名公开以绕过鉴权。
+
+```dotenv
+VOD_PROVIDER=ALIYUN
+VOD_REGION=ap-southeast-1
+VOD_ACCESS_KEY_ID=<专用RAM AccessKey ID>
+VOD_ACCESS_KEY_SECRET=<对应Secret>
+VOD_TRANSCODE_TEMPLATE_GROUP_ID=<32位模板组ID>
+VOD_PLAY_DOMAIN=https://vod.example.com
+VOD_PLAY_AUTH_KEY=<控制台Type A鉴权key>
+VOD_URL_AUTH_VALIDITY_SECONDS=1800
+VOD_CALLBACK_SECRET=<16至32位大小写字母和数字>
+```
+
+`VOD_URL_AUTH_VALIDITY_SECONDS` **必须与控制台的默认 URL 鉴权有效期一致**。Type A 的实际过期时间是签名 timestamp 加控制台默认期，后端据此生成 2 小时播放/截图 URL；仅填 API 的 expiresAt 不能改变 CDN 有效期。云端返回永久 URL、不同域名、不同鉴权密钥或无 HLS 时后端拒绝返回可播放地址。截图存不带旧票据的地址，展示时重新签名，避免把一次性过期截图永久存成封面。自定义上传封面仍优先。
+
+专用 RAM 身份需 `vod:CreateUploadVideo`、`vod:RefreshUploadVideo`、`vod:GetVideoInfo`、`vod:GetPlayInfo`、`vod:DeleteVideo` 权限，按实际应用/账号边界约束；API 支持的资源级别见相应授权表。不要把主账号 key 发给前端。前端得到的 `uploadAuth` 是供应商签发的临时凭据，仅管理员上传流程可取得，后端不存入审计记录。
+
+新增或变化的接法：
+
+- 原 `POST /api/admin/v1/works/{id}/video/upload-auth` 返回结构不变，`provider=ALIYUN` 时将 `videoId/uploadAuth/uploadAddress` 交给阿里云 Web 上传 SDK，开启 HTTPS。后台已将上传端点限定为新加坡公网 HTTPS。
+- 新增 `POST /api/admin/v1/works/{id}/video/renew-upload-auth`，供上传 SDK 凭据过期回调使用。无需请求体，仅续期当前 UPLOADING 的同一 videoId；不要重新调用 upload-auth 创建替代视频。已完成、已替换、已删除或不同 provider 的视频拒绝续期。
+- 点播控制台回调 URL 填 `APP_BASE_URL + /api/internal/vod/aliyun/callback`，开启回调鉴权，使用相同 `VOD_CALLBACK_SECRET`，选择上传/分析/转码/截图及审核状态事件。接口接收阿里原生消息，成功返回 **HTTP 200**。原 `/api/internal/vod/callback` 仅保留 MOCK，不能用于真实阿里回调。
+- 回调验签检查固定 URL、5 分钟时间窗及官方 MD5 算法。由于该算法不签正文，消息只触发按 videoId 查询；状态、时长、截图都来自 `GetVideoInfo`。重复回调不重复写入，已替换或其他 provider 的资产不会被更改；漏回调由原 10 分钟轮询补偿。服务端被封禁的视频可从 READY 变为 FAILED。
+- 切换 provider 不迁移现有视频。旧 provider 的资产不会交给新服务播放、续期或删除；先由资源负责人迁移/清理旧资产，再切换，或使用隔离的空测试库。上传落库确认丢失时取得同一作品行锁核对结果，未能核对则保留未知资产，不猜测删除。
+
+验证：5 项适配单元、5 项真实 MySQL/Redis 作品流程及 1 项提交丢确认/续期状态交错用例通过；HTTP 返回通过 OpenAPI 校验。类型/lint/契约导出通过；两处并发问题经独立静态复核后修正。SDK 云端响应为 fixture，丢确认测试覆盖提交已完成后的应答丢失；未决事务行锁路径经过源码复核，未作独立故障注入。真实上传、转码质量、CDN/截图过期和浏览器播放器仍待云账号/域名及 Claude 前端联调。
+
+资源到位后用一段获准的短片实测上传、续期、回调/查询、发布/播放、截图、链接过期、替换及清理，并检查实际存储/转码/流量费用。不要用正式作品做删除测试。回调秘钥更换会暂时影响回调，轮询可补偿；安排窗口同步更新后端与控制台，再验证回调。
+
+依据：[上传凭证](https://www.alibabacloud.com/help/en/vod/developer-reference/api-vod-2017-03-21-createuploadvideo)、[回调认证](https://www.alibabacloud.com/help/en/vod/user-guide/http-callbacks)、[播放信息](https://www.alibabacloud.com/help/en/vod/developer-reference/api-vod-2017-03-21-getplayinfo)、[Type A](https://www.alibabacloud.com/help/en/vod/user-guide/type-a-signing)。
+
 ## 接续状态
 
-点播适配继续开发；暂不能将 MOCK 视频称为阿里云真实接入。支付商户主体未定，负责人已要求先完成不依赖商户信息的部分。阿里云资源已存在但具体信息未提供，不代为登录、开通或猜测配置。
+短信、邮件、OSS、点播的代码与配置准备已完成，真实账号验收待资源信息。支付商户主体未定，负责人已要求先完成不依赖商户信息的部分。阿里云资源已存在但具体信息未提供，不代为登录、开通或猜测配置。
 
 负责人允许使用本机曾登录的腾讯云北京服务器作测试候选。当前只读 SSH 核查未成功：保存的跳转路径超时，直连被关闭；外部三个节点确认 TCP22 可达，不能据此判断 SSH 认证或主机服务正常。尚未上传、安装或改动任何远端服务；继续本地验收。

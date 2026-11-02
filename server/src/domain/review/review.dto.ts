@@ -286,3 +286,6 @@ export class VideoCallbackDto {
   @ApiProperty() @IsString() @Length(1, 100) videoId!: string;
   @ApiProperty({ enum: VIDEO_STATES }) @IsIn(VIDEO_STATES) status!: (typeof VIDEO_STATES)[number];
 }
+export class VodCallbackAckDto {
+  @ApiProperty({ enum: [true] }) accepted!: boolean;
+}

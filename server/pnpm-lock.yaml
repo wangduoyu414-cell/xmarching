@@ -17,6 +17,9 @@ importers:
       '@alicloud/openapi-core':
         specifier: 1.0.8
         version: 1.0.8(supports-color@8.1.1)
+      '@alicloud/vod20170321':
+        specifier: 3.12.1
+        version: 3.12.1(supports-color@8.1.1)
       '@aws-sdk/client-s3':
         specifier: 3.1160.0
         version: 3.1160.0
@@ -239,6 +242,9 @@ packages:
 
   '@alicloud/tea-util@1.4.11':
     resolution: {integrity: sha512-HyPEEQ8F0WoZegiCp7sVdrdm6eBOB+GCvGl4182u69LDFktxfirGLcAx3WExUr1zFWkq2OSmBroTwKQ4w/+Yww==}
+
+  '@alicloud/vod20170321@3.12.1':
+    resolution: {integrity: sha512-OKZ1gg+lHjKvU+tqzg/soy+U+fG+8AoDEovPQgbv2OAoHBi8toxSLpUf4U6fbKU9ltLpyFT9MgvlyA+7Q/3tiw==}
 
   '@aws-sdk/checksums@3.1002.0':
     resolution: {integrity: sha512-JhnrBaQczTv0niJccOmIC6uRLVi7YCP85Yl7lhdnfyEjaqZBQ0GVtT5rILziQoGparp23bZS0fgUiE/bUR7g+A==}
@@ -4823,6 +4829,15 @@ snapshots:
       '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
       '@darabonba/typescript': 1.0.5(supports-color@8.1.1)
       kitx: 2.2.0
+    transitivePeerDependencies:
+      - bufferutil
+      - supports-color
+      - utf-8-validate
+
+  '@alicloud/vod20170321@3.12.1(supports-color@8.1.1)':
+    dependencies:
+      '@alicloud/openapi-core': 1.0.8(supports-color@8.1.1)
+      '@darabonba/typescript': 1.0.5(supports-color@8.1.1)
     transitivePeerDependencies:
       - bufferutil
       - supports-color

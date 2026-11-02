@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import request from 'supertest';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
@@ -13,6 +13,13 @@ import { Sessions } from '../src/domain/auth/sessions';
 import { Videos } from '../src/domain/review/videos';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
+import { AliyunVod } from '../src/infra/aliyun-vod';
+import AliyunClient, {
+  CreateUploadVideoResponse,
+  RefreshUploadVideoResponse,
+  GetVideoInfoResponse,
+  GetPlayInfoResponse,
+} from '@alicloud/vod20170321';
 describe('P3 teams, works and local video lifecycle', () => {
   let app: INestApplication,
     db: Db,
@@ -101,6 +108,206 @@ describe('P3 teams, works and local video lifecycle', () => {
       await db.client.season.deleteMany({ where: { id: seasonId } });
     }
     await app?.close();
+  });
+  test('native VOD renews the current upload, re-reads callback state and rejects mixed provider assets', async () => {
+    const env = app.get(Env),
+      providers = app.get(Providers),
+      old = providers.vod;
+    const originalGet = env.get.bind(env),
+      videoId = 'd'.repeat(32);
+    const values: Record<string, string> = {
+      VOD_PROVIDER: 'ALIYUN',
+      VOD_ACCESS_KEY_ID: 'fixture',
+      VOD_ACCESS_KEY_SECRET: 'fixture',
+      VOD_REGION: 'ap-southeast-1',
+      APP_BASE_URL: 'https://www.example.test',
+      VOD_PLAY_DOMAIN: 'https://vod.example.test',
+      VOD_PLAY_AUTH_KEY: 'PlaybackFixtureKey123',
+      VOD_CALLBACK_SECRET: 'CallbackFixtureKey123',
+      VOD_TRANSCODE_TEMPLATE_GROUP_ID: 'b'.repeat(32),
+      VOD_URL_AUTH_VALIDITY_SECONDS: '1800',
+    };
+    const get = jest.spyOn(env, 'get').mockImplementation((key) => values[key] ?? originalGet(key));
+    const encoded = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64');
+    const credentials = {
+      videoId,
+      uploadAuth: encoded({
+        AccessKeyId: 'temporary',
+        AccessKeySecret: 'temporary',
+        SecurityToken: 'fixture',
+        Expiration: new Date(Date.now() + 3000000).toISOString(),
+      }),
+      uploadAddress: encoded({
+        Endpoint: 'https://oss-ap-southeast-1.aliyuncs.com',
+        Bucket: 'vod-fixture',
+        FileName: 'fixture/video.mp4',
+      }),
+    };
+    const create = jest
+      .spyOn(AliyunClient.prototype, 'createUploadVideoWithOptions')
+      .mockResolvedValue(new CreateUploadVideoResponse({ body: credentials }));
+    const renew = jest
+      .spyOn(AliyunClient.prototype, 'refreshUploadVideoWithOptions')
+      .mockResolvedValue(new RefreshUploadVideoResponse({ body: credentials }));
+    const info = jest
+      .spyOn(AliyunClient.prototype, 'getVideoInfoWithOptions')
+      .mockResolvedValue(
+        new GetVideoInfoResponse({ body: { video: { videoId, status: 'Transcoding' } } }),
+      );
+    const time = String(Math.floor(Date.now() / 1000)),
+      url = values.APP_BASE_URL + '/api/internal/vod/aliyun/callback';
+    const signature = createHash('md5')
+      .update(`${url}|${time}|${values.VOD_CALLBACK_SECRET}`)
+      .digest('hex');
+    const native = (sig = signature) =>
+      api
+        .post('/api/internal/vod/aliyun/callback')
+        .set('x-vod-timestamp', time)
+        .set('x-vod-signature', sig)
+        .send({
+          VideoId: videoId,
+          EventType: 'TranscodeComplete',
+          Status: 'success',
+          Duration: 99999,
+          AdditionalProviderField: 'ignored',
+        });
+    const path = '/fixture/video.m3u8',
+      hash = createHash('md5')
+        .update(`${path}-${time}-0-0-${values.VOD_PLAY_AUTH_KEY}`)
+        .digest('hex');
+    const play = jest.spyOn(AliyunClient.prototype, 'getPlayInfoWithOptions').mockResolvedValue(
+      new GetPlayInfoResponse({
+        body: {
+          videoBase: { videoId, status: 'Normal' },
+          playInfoList: {
+            playInfo: [
+              {
+                format: 'm3u8',
+                status: 'Normal',
+                encrypt: 0,
+                playURL: `${values.VOD_PLAY_DOMAIN}${path}?auth_key=${time}-0-0-${hash}`,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    Reflect.set(providers, 'vod', new AliyunVod(env));
+    try {
+      const work = await createWork();
+      const uploaded = await upload(work.id);
+      expect(uploaded.provider).toBe('ALIYUN');
+      const refreshed = await post(`works/${work.id}/video/renew-upload-auth`).expect(200);
+      expect(refreshed.body.data.videoId).toBe(videoId);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(renew).toHaveBeenCalledTimes(1);
+      await native('0'.repeat(32)).expect(401);
+      expect(info).not.toHaveBeenCalled();
+      await native()
+        .expect(200)
+        .expect((r) => expect(r.body.data.accepted).toBe(true));
+      expect(
+        (await db.client.work.findUniqueOrThrow({ where: { id: work.id } })).video,
+      ).toMatchObject({ status: 'TRANSCODING' });
+      info.mockResolvedValue(
+        new GetVideoInfoResponse({
+          body: {
+            video: {
+              videoId,
+              status: 'Normal',
+              duration: 4,
+              coverURL: values.VOD_PLAY_DOMAIN + '/cover.jpg',
+            },
+          },
+        }),
+      );
+      await native().expect(200);
+      await native().expect(200);
+      expect(
+        (await db.client.work.findUniqueOrThrow({ where: { id: work.id } })).video,
+      ).toMatchObject({ status: 'READY', durationSec: 4 });
+      await post(`works/${work.id}/video/renew-upload-auth`).expect(422);
+      await post(`works/${work.id}/publish`).expect(200);
+      const view = await api.get('/api/v1/works/' + work.id).expect(200);
+      expect(view.body.data.play.hlsUrl).toContain('auth_key=');
+      expect(view.body.data.cover.url).toContain('auth_key=');
+      const foreign = await createWork();
+      await db.client.work.update({
+        where: { id: foreign.id },
+        data: {
+          video: {
+            provider: 'MOCK',
+            videoId: ulid(),
+            status: 'UPLOADING',
+            uploadStartedAt: new Date().toISOString(),
+          },
+        },
+      });
+      await post(`works/${foreign.id}/video/upload-auth`)
+        .send({ fileName: 'test.mp4', size: 10 })
+        .expect(422);
+      expect(create).toHaveBeenCalledTimes(1);
+      // A provider moderation/block decision is authoritative even after a previous READY.
+      info.mockResolvedValue(
+        new GetVideoInfoResponse({ body: { video: { videoId, status: 'Blocked' } } }),
+      );
+      await native().expect(200);
+      expect(
+        (await db.client.work.findUniqueOrThrow({ where: { id: work.id } })).video,
+      ).toMatchObject({ status: 'FAILED' });
+    } finally {
+      Reflect.set(providers, 'vod', old);
+      for (const spy of [get, create, renew, info, play]) spy.mockRestore();
+    }
+  });
+  test('lost upload commit acknowledgement preserves the asset, and a completed upload cannot be renewed', async () => {
+    const providers = app.get(Providers),
+      work = await createWork();
+    const transaction = db.client.$transaction.bind(db.client);
+    const failure = jest
+      .spyOn(db.client, '$transaction')
+      .mockImplementationOnce(async (...args) => {
+        await Reflect.apply(transaction, db.client, args);
+        throw new Error('Simulated lost video commit acknowledgement');
+      });
+    const remove = jest.spyOn(providers.vod, 'deleteVideo');
+    let videoId: string;
+    try {
+      videoId = (await upload(work.id)).videoId;
+      expect(remove).not.toHaveBeenCalled();
+      expect(
+        (await db.client.work.findUniqueOrThrow({ where: { id: work.id } })).video,
+      ).toMatchObject({ videoId });
+    } finally {
+      failure.mockRestore();
+      remove.mockRestore();
+    }
+    const renew = jest
+      .spyOn(providers.vod, 'refreshUploadAuth')
+      .mockImplementationOnce(async (id) => {
+        const row = await db.client.work.findUniqueOrThrow({ where: { id: work.id } });
+        await db.client.work.update({
+          where: { id: work.id },
+          data: {
+            video: {
+              ...(row.video as Record<string, string>),
+              status: 'READY',
+            },
+          },
+        });
+        return {
+          videoId: id,
+          uploadAddress: 'fixture',
+          uploadAuth: 'must-not-be-returned',
+          expiresAt: new Date(Date.now() + 60000),
+        };
+      });
+    try {
+      const response = await post(`works/${work.id}/video/renew-upload-auth`).expect(422);
+      expect(JSON.stringify(response.body)).not.toContain('must-not-be-returned');
+    } finally {
+      renew.mockRestore();
+    }
   });
   test('team CRUD preserves localization, drafts, versions and soft-delete identity; work references are validated', async () => {
     const team = (

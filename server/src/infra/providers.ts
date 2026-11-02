@@ -5,6 +5,7 @@ import { AliyunTranslator } from './aliyun-translator';
 import { AliyunSms } from './aliyun-sms';
 import { SmtpEmail } from './smtp-email';
 import { AliyunOss } from './aliyun-oss';
+import { AliyunVod } from './aliyun-vod';
 import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
@@ -92,6 +93,8 @@ export interface VodProvider {
     fileName: string;
     size: number;
   }): Promise<{ videoId: string; uploadAddress: string; uploadAuth: string; expiresAt: Date }>;
+  refreshUploadAuth(videoId: string): ReturnType<VodProvider['createUploadAuth']>;
+  signSnapshotUrl(url: string, ttlSec: number): string;
   getVideoInfo(videoId: string): Promise<{
     status: 'UPLOADING' | 'TRANSCODING' | 'READY' | 'FAILED';
     durationSec?: number;
@@ -229,6 +232,13 @@ export class Providers {
           expiresAt: new Date(Date.now() + 3600000),
         };
       },
+      refreshUploadAuth: async (videoId) => ({
+        videoId,
+        uploadAddress: env.get('STORAGE_ENDPOINT'),
+        uploadAuth: 'mock-' + videoId,
+        expiresAt: new Date(Date.now() + 3600000),
+      }),
+      signSnapshotUrl: (url) => url,
       getVideoInfo: async (id) => ({
         status: /^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) ? 'READY' : 'FAILED',
         durationSec: 4,
@@ -251,6 +261,7 @@ export class Providers {
       },
       deleteVideo: async () => undefined,
     };
+    if (env.get('VOD_PROVIDER') === 'ALIYUN') this.vod = new AliyunVod(env);
   }
   async storageHealthy() {
     if (this.storage instanceof AliyunOss) return this.storage.healthy();

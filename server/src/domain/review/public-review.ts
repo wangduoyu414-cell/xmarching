@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
+import { Env } from '../../config/env';
 import { Prisma, Locale, Team, Work } from '../../generated/prisma/client';
 import { resolveText } from '../../common/i18n';
 import { BizException } from '../../common/errors/biz.exception';
@@ -24,6 +25,7 @@ export class PublicReview {
     private readonly db: Db,
     private readonly presentation: ContentPresentation,
     private readonly providers: Providers,
+    private readonly env: Env,
   ) {}
   async teamRef(row: Team, lang: string, locales: Locale[]) {
     return {
@@ -144,10 +146,10 @@ export class PublicReview {
       title: resolveText(row.title, lang, locales).value,
       cover:
         image ??
-        (video.snapshotUrl
+        (video.snapshotUrl && video.provider === this.env.get('VOD_PROVIDER')
           ? {
               id: video.videoId,
-              url: video.snapshotUrl,
+              url: this.providers.vod.signSnapshotUrl(video.snapshotUrl, 7200),
               width: null,
               height: null,
               alt: resolveText(row.title, lang, locales).value,
@@ -238,7 +240,9 @@ export class PublicReview {
       ...(await this.workCard(row, lang, locales)),
       description: resolveText(row.description, lang, locales).value,
       play:
-        video.status === 'READY' ? await this.providers.vod.signPlayUrl(video.videoId, 7200) : null,
+        video.status === 'READY' && video.provider === this.env.get('VOD_PROVIDER')
+          ? await this.providers.vod.signPlayUrl(video.videoId, 7200)
+          : null,
       liked: !!like,
       favorited: !!favorite,
       votes: items.flatMap((i) => {
