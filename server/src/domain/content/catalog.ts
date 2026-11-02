@@ -1,3 +1,4 @@
+import { canonical } from '../../common/redis-tools';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -24,7 +25,8 @@ export type CatalogType =
   | 'CUSTOMER_SERVICE'
   | 'PRODUCT_CATEGORY'
   | 'TEAM'
-  | 'WORK';
+  | 'WORK'
+  | 'VOTE_CAMPAIGN';
 interface Definition {
   fields: readonly string[];
   nullable: readonly string[];
@@ -35,6 +37,24 @@ interface Definition {
   json?: string[];
 }
 const definitions: Record<CatalogType, Definition> = {
+  VOTE_CAMPAIGN: {
+    fields: [
+      'title',
+      'description',
+      'seasonId',
+      'coverFileId',
+      'startAt',
+      'endAt',
+      'rules',
+      'sort',
+    ],
+    nullable: ['description', 'seasonId', 'coverFileId'],
+    files: { coverFileId: 'CONTENT_IMAGE' },
+    json: ['rules'],
+    dates: ['startAt', 'endAt'],
+    state: true,
+    sort: ['startAt', 'sort'],
+  },
   TEAM: {
     fields: [
       'slug',
@@ -376,6 +396,41 @@ export class ContentCatalog {
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'lat', message: 'Coordinates must be supplied together' },
       ]);
+    if (type === 'VOTE_CAMPAIGN') {
+      if (
+        !(row.startAt instanceof Date) ||
+        !(row.endAt instanceof Date) ||
+        row.startAt >= row.endAt
+      )
+        throw new BizException('VALIDATION_FAILED', 400, [
+          { field: 'endAt', message: 'End must be after start' },
+        ]);
+      const rules = row.rules as {
+        maxVotesPerItemPerUserPerDay: number;
+        votesPerUserPerDay: number;
+      };
+      if (rules.maxVotesPerItemPerUserPerDay > rules.votesPerUserPerDay)
+        throw new BizException('VALIDATION_FAILED', 400, [
+          { field: 'rules', message: 'Per-item limit must not exceed daily limit' },
+        ]);
+      if (row.seasonId) {
+        const season = await tx.season.findFirst({
+          where: { id: String(row.seasonId), deletedAt: null },
+        });
+        if (!season) throw new BizException('VALIDATION_FAILED');
+        row.seasonId = season.id;
+        if (row.id) {
+          const items = await tx.voteItem.findMany({ where: { campaignId: String(row.id) } });
+          const mismatch = await tx.work.count({
+            where: { id: { in: items.map((item) => item.workId) }, seasonId: { not: season.id } },
+          });
+          if (mismatch)
+            throw new BizException('VALIDATION_FAILED', 400, [
+              { field: 'seasonId', message: 'Existing candidate works belong to another season' },
+            ]);
+        }
+      }
+    }
     if (type === 'WORK') {
       const season = await tx.season.findFirst({
         where: { id: String(row.seasonId), deletedAt: null },
@@ -493,6 +548,22 @@ export class ContentCatalog {
           for (const field of text.required) validateLText(next[field], locales, true, field);
           for (const field of def.dates ?? [])
             if (typeof next[field] === 'string') next[field] = new Date(next[field] as string);
+          if (
+            type === 'VOTE_CAMPAIGN' &&
+            old &&
+            old.status !== 'DRAFT' &&
+            (old.startAt as Date) <= new Date()
+          ) {
+            if (
+              canonical(next.rules) !== canonical(old.rules) ||
+              +(next.startAt as Date) !== +(old.startAt as Date) ||
+              +(next.endAt as Date) < +(old.endAt as Date) ||
+              next.seasonId !== old.seasonId
+            )
+              throw new BizException('INVALID_STATE_TRANSITION', 422, {
+                reason: 'STARTED_CAMPAIGN_RULES_FROZEN',
+              });
+          }
           await this.references(type, next, p, tx);
           const data = Object.fromEntries(
             def.fields
@@ -558,7 +629,7 @@ export class ContentCatalog {
   async action(
     type: CatalogType,
     id: string,
-    action: 'publish' | 'offline' | 'delete' | 'restore',
+    action: 'publish' | 'offline' | 'delete' | 'restore' | 'cancel',
     p: Principal,
     actor: AuditActor,
   ) {
@@ -581,6 +652,22 @@ export class ContentCatalog {
           throw new BizException('VALIDATION_FAILED', 400, [
             { field: 'video', message: 'Video must be READY before publishing' },
           ]);
+        if (type === 'VOTE_CAMPAIGN' && action === 'publish') {
+          if (old.status === 'CANCELLED') throw new BizException('INVALID_STATE_TRANSITION');
+          const items = await tx.voteItem.findMany({ where: { campaignId: old.id } });
+          const valid = await tx.work.count({
+            where: {
+              id: { in: items.map((i) => i.workId) },
+              status: 'PUBLISHED',
+              deletedAt: null,
+              publishedAt: { lte: new Date() },
+            },
+          });
+          if (!items.length || valid !== items.length)
+            throw new BizException('VALIDATION_FAILED', 400, [
+              { field: 'items', message: 'Published works are required' },
+            ]);
+        }
         if (action === 'publish') {
           const locales = await tx.locale.findMany();
           for (const field of TRANSLATABLE[type].required)
@@ -592,13 +679,15 @@ export class ContentCatalog {
             ? { deletedAt: new Date() }
             : action === 'restore'
               ? { deletedAt: null }
-              : {
-                  status:
-                    action === 'publish' ? 'PUBLISHED' : type === 'WORK' ? 'OFFLINE' : 'DRAFT',
-                  ...(type === 'WORK' && action === 'publish'
-                    ? { publishedAt: old.publishedAt ?? new Date() }
-                    : {}),
-                };
+              : action === 'cancel'
+                ? { status: 'CANCELLED' }
+                : {
+                    status:
+                      action === 'publish' ? 'PUBLISHED' : type === 'WORK' ? 'OFFLINE' : 'DRAFT',
+                    ...(type === 'WORK' && action === 'publish'
+                      ? { publishedAt: old.publishedAt ?? new Date() }
+                      : {}),
+                  };
         const saved = await this.model(type, tx).update({
           where: { id },
           data: { ...data, updatedBy: actor.adminId, version: { increment: 1 } },

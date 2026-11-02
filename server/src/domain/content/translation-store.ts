@@ -296,7 +296,7 @@ export class TranslationStore {
       COUNTRY: ['site', 'experts', 'events'],
       TEAM: ['teams', 'team:' + row.slug, 'works', 'rankings', 'events', 'home'],
       WORK: ['works', 'work:' + row.id, 'home', 'teams', 'events', 'votes', 'rankings'],
-      VOTE_CAMPAIGN: ['votes', 'home'],
+      VOTE_CAMPAIGN: ['votes', 'home', 'rankings', 'works'],
     };
     if (type === 'EVENT' && typeof row.seasonId === 'string') {
       const season = await this.db.client.season.findUnique({ where: { id: row.seasonId } });

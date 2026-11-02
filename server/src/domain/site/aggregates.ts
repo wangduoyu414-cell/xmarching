@@ -1,3 +1,7 @@
+import { Votes } from '../voting/votes';
+import { Rankings } from '../results/rankings';
+import { campaignPhase } from '../review/public-review';
+import { resolveText } from '../../common/i18n';
 import { PublicReview } from '../review/public-review';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
@@ -19,10 +23,13 @@ export class SiteAggregates {
     private readonly events: PublicEvents,
     private readonly eventManagement: Events,
     private readonly review: PublicReview,
+    private readonly votes: Votes,
+    private readonly rankings: Rankings,
   ) {}
   async home(lang: string, authenticated: boolean) {
     // Banners are evaluated on every request so a cached home never outlives their window.
     const banners = await this.catalog.banners(lang);
+    const campaign = await this.votes.currentRow();
     const load = async () => {
       const now = new Date();
       const [events, categories, experts, stats, partners] = await Promise.all([
@@ -72,13 +79,32 @@ export class SiteAggregates {
         featuredWorks: (
           await this.review.works({ page: 1, pageSize: 6, featured: true, sort: 'latest' }, lang)
         ).items,
-        currentVote: null,
-        topRanking: [],
+        currentVote: campaign
+          ? {
+              id: campaign.id,
+              title: resolveText(campaign.title, lang, await this.db.client.locale.findMany())
+                .value,
+              phase: campaignPhase(campaign),
+              endAt: campaign.endAt,
+            }
+          : null,
+        topRanking: campaign
+          ? (
+              await this.rankings.view(
+                { type: 'POPULAR', campaignId: campaign.id, page: 1, pageSize: 5 },
+                lang,
+              )
+            ).entries.slice(0, 5)
+          : [],
       };
     };
     if (authenticated) return { banners, ...(await load()) };
     const clock = sha256(
-      JSON.stringify(await Promise.all([this.events.clockKey(), this.articleClock()])),
+      JSON.stringify([
+        await this.events.clockKey(),
+        await this.articleClock(),
+        campaign ? [campaign.id, campaign.version, campaignPhase(campaign)] : null,
+      ]),
     );
     const content = await this.cache.remember(
       '/home',

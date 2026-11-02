@@ -14,6 +14,7 @@ interface RetentionConfig {
   auditLogDays: number;
   notificationDays: number;
   transactionPiiYears: number;
+  voteIpDaysAfterEnd: number;
 }
 @Injectable()
 export class Maintenance implements OnApplicationBootstrap {
@@ -57,6 +58,9 @@ export class Maintenance implements OnApplicationBootstrap {
         if (count < 500) break;
       }
     }
+    const voteCutoff = new Date(now - config.voteIpDaysAfterEnd * 86400000);
+    removed.vote_pii = await this.db.client
+      .$executeRaw`UPDATE vote_records r INNER JOIN vote_campaigns c ON c.id=r.campaign_id SET r.ip=NULL,r.device_id=NULL,r.ua=NULL WHERE c.end_at<${voteCutoff} AND (r.ip IS NOT NULL OR r.device_id IS NOT NULL OR r.ua IS NOT NULL)`;
     removed.videos = await this.videos.cleanup();
     const anonymized = await this.transactions.cleanup(config.transactionPiiYears, new Date(now));
     removed.orders_anonymized = anonymized.orders;

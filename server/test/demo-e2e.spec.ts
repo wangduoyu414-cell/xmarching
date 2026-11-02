@@ -10,7 +10,7 @@ import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
 import { seedDemo } from '../prisma/seed/demo';
 import { demoId } from '../prisma/seed/demo-assets';
-describe('P1 development demo seed', () => {
+describe('Development demo seed', () => {
   let app: INestApplication,
     db: Db,
     api: ReturnType<typeof contractRequest>,
@@ -41,6 +41,11 @@ describe('P1 development demo seed', () => {
       await db.client.userSession.deleteMany({ where: { userId: { startsWith: '0000000000' } } });
       // Only deterministic demo IDs in the isolated test database are removed.
       for (const delegate of [
+        db.client.voteItem,
+        db.client.voteCampaign,
+        db.client.eventResult,
+        db.client.work,
+        db.client.team,
         db.client.orderItem,
         db.client.order,
         db.client.registration,
@@ -99,7 +104,17 @@ describe('P1 development demo seed', () => {
     expect(await db.client.user.count({ where })).toBe(3);
     expect(await db.client.order.count({ where })).toBe(7);
     expect(await db.client.registration.count({ where })).toBe(6);
+    expect(await db.client.team.count({ where })).toBe(3);
+    expect(await db.client.work.count({ where })).toBe(4);
+    expect(await db.client.voteCampaign.count({ where })).toBe(1);
+    expect(await db.client.eventResult.count({ where })).toBe(3);
     const home = (await api.get('/api/v1/home?lang=en').expect(200)).body.data;
+    expect(home.featuredWorks.length).toBeGreaterThan(0);
+    expect(home.currentVote.id).toBe(demoId('vote:favorite-program'));
+    expect(home.topRanking.length).toBeGreaterThan(0);
+    await api.get('/api/v1/teams/demo-team-1?lang=en').expect(200);
+    await api.get('/api/v1/works/' + demoId('work:0') + '?lang=en').expect(200);
+    await api.get('/api/v1/events/demo-asia-indoor-2026/results?lang=en').expect(200);
     expect(home.banners.map((b: { id: string }) => b.id)).toEqual(
       expect.arrayContaining([demoId('banner:event'), demoId('banner:news')]),
     );
@@ -166,6 +181,14 @@ describe('P1 development demo seed', () => {
       data: { title: { 'zh-CN': '人工编辑保留' }, version: { increment: 1 } },
     });
     await db.client.productSku.update({ where: { id: skuId }, data: { stock: 7 } });
+    await db.client.work.update({
+      where: { id: demoId('work:0') },
+      data: { title: { 'zh-CN': '保留作品标题' } },
+    });
+    await db.client.eventResult.update({
+      where: { id: demoId('result:0') },
+      data: { totalScore: 98.321 },
+    });
     const user = demoId('user:pending');
     await db.client.user.update({ where: { id: user }, data: { status: 'DISABLED' } });
     const current = await db.client.season.findMany({
@@ -184,6 +207,16 @@ describe('P1 development demo seed', () => {
     );
     expect(await db.client.file.count({ where })).toBe(files);
     expect(await db.client.inventoryLog.count({ where })).toBe(logs);
+    expect(
+      (await db.client.work.findUniqueOrThrow({ where: { id: demoId('work:0') } })).title,
+    ).toEqual({ 'zh-CN': '保留作品标题' });
+    expect(
+      Number(
+        (await db.client.eventResult.findUniqueOrThrow({ where: { id: demoId('result:0') } }))
+          .totalScore,
+      ),
+    ).toBe(98.321);
+    expect(await db.client.voteItem.count({ where })).toBe(4);
     expect(
       await db.client.season.findMany({ where: { isCurrent: true }, select: { id: true } }),
     ).toEqual(current);

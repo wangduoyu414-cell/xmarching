@@ -32,6 +32,7 @@ const PUBLISHED_TYPES: TranslatableType[] = [
   'COUNTRY',
   'TEAM',
   'WORK',
+  'VOTE_CAMPAIGN',
 ];
 @Injectable()
 export class Dashboard {
@@ -150,6 +151,12 @@ export class Dashboard {
       this.revenue.totals(Object.assign(new RevenueQueryDto(), q, { source: 'REGISTRATION' })),
       this.db.client.message.count({ where: { status: 'PENDING' } }),
     ]);
+    const [validToday, flaggedPending] = await Promise.all([
+      this.db.client.voteRecord.count({
+        where: { status: 'VALID', voteDate: new Date(businessDate() + 'T00:00:00Z') },
+      }),
+      this.db.client.voteRecord.count({ where: { status: 'FLAGGED' } }),
+    ]);
     return {
       users: { total, newInRange },
       memberships: { pending, approved },
@@ -168,7 +175,7 @@ export class Dashboard {
         registrationsNetBase: registrationRevenue.summary.netBase,
       },
       messages: { pending: pendingMessages },
-      votes: { validToday: 0, flaggedPending: 0 },
+      votes: { validToday, flaggedPending },
       sms: { sentToday, dailyCap: sms.globalDaily },
       fx: {
         updatedAt: fx.snapshot.asOf,

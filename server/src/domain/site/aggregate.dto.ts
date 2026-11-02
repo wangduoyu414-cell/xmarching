@@ -1,3 +1,4 @@
+import { RankingEntryDto } from '../results/ranking.dto';
 import { WorkCardDto } from '../review/review.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -8,6 +9,12 @@ import {
 } from '../content/catalog-public.dto';
 import { ArticleCardDto } from '../content/article.dto';
 import { EventCardDto } from '../events/event-public.dto';
+export class HomeVoteDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() phase!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) endAt!: Date;
+}
 export class HomeViewDto {
   @ApiProperty({ type: [BannerItemDto] }) banners!: BannerItemDto[];
   @ApiProperty({ type: [EventCardDto] }) upcomingEvents!: EventCardDto[];
@@ -17,9 +24,8 @@ export class HomeViewDto {
   @ApiProperty({ type: [AboutStatItemDto] }) stats!: AboutStatItemDto[];
   @ApiProperty({ type: [PartnerItemDto] }) partners!: PartnerItemDto[];
   @ApiProperty({ type: [WorkCardDto] }) featuredWorks!: WorkCardDto[];
-  @ApiProperty({ type: 'object', nullable: true, additionalProperties: false, enum: [null] })
-  currentVote!: null;
-  @ApiProperty({ type: 'array', items: { type: 'object' }, maxItems: 0 }) topRanking!: never[];
+  @ApiProperty({ type: HomeVoteDto, nullable: true }) currentVote!: HomeVoteDto | null;
+  @ApiProperty({ type: [RankingEntryDto] }) topRanking!: RankingEntryDto[];
 }
 export const SITEMAP_TYPES = [
   'EVENT',

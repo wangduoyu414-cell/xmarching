@@ -1,3 +1,12 @@
+import { VoteModeration } from './domain/voting/vote-moderation';
+import { Results } from './domain/results/results';
+import { Rankings } from './domain/results/rankings';
+import { AdminResultsController } from './api/admin/results.controller';
+import { ResultsController } from './api/public/results.controller';
+import { Votes } from './domain/voting/votes';
+import { VoteAdmin } from './domain/voting/vote-admin';
+import { VotingController } from './api/public/voting.controller';
+import { AdminVotingController, VoteModerationController } from './api/admin/voting.controller';
 import { Interactions } from './domain/review/interactions';
 import { InteractionsController } from './api/public/interactions.controller';
 import { MockVideoController } from './api/mock-video.controller';
@@ -145,6 +154,11 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    VoteModerationController,
+    AdminResultsController,
+    ResultsController,
+    VotingController,
+    AdminVotingController,
     InteractionsController,
     MockVideoController,
     AdminTeamController,
@@ -212,6 +226,11 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminNewsletterController,
   ],
   providers: [
+    VoteModeration,
+    Results,
+    Rankings,
+    Votes,
+    VoteAdmin,
     Interactions,
     PublicReview,
     Videos,

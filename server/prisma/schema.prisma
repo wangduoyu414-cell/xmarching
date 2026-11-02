@@ -1647,7 +1647,7 @@ model EventResult {
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
   eventId      String   @map("event_id") @db.Char(26)
-  divisionCode String?  @map("division_code") @db.VarChar(30)
+  divisionCode String   @default("") @map("division_code") @db.VarChar(30)
   teamId       String   @map("team_id") @db.Char(26)
   place        Int
   totalScore   Decimal  @map("total_score") @db.Decimal(6, 3)
