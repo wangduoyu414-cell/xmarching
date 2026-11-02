@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, OnApplicationBootstrap } from '@nestjs/common';
-import { Queue, Worker, Job } from 'bullmq';
+import { Queue, Worker, Job, UnrecoverableError } from 'bullmq';
 import { createHmac } from 'node:crypto';
 import { ulid } from 'ulid';
 import { Prisma } from '../generated/prisma/client';
@@ -10,6 +10,7 @@ import { Providers } from '../infra/providers';
 import { encrypt, decrypt } from '../common/crypto';
 import { redact, logger } from '../common/logging';
 import { TaggedCache } from '../common/redis-tools';
+import { DeliveryError } from '../infra/delivery-error';
 export interface NotificationInput {
   key: string;
   channel: 'EMAIL' | 'SMS';
@@ -188,7 +189,10 @@ export class Jobs
       }
       return result;
     } catch (error) {
-      if (track && job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)) {
+      if (
+        track &&
+        (error instanceof UnrecoverableError || job.attemptsMade + 1 >= (job.opts?.attempts ?? 1))
+      ) {
         try {
           await this.redis.client.hincrby('jobs:consecutive-failures', job.name, 1);
         } catch {
@@ -222,21 +226,48 @@ export class Jobs
       where: { id: deliveryId },
     });
     if (d.status === 'SENT') return;
-    const encrypted = d.payloadCipher ?? payload;
-    if (!encrypted || (d.key === 'AUTH_CODE' && Date.now() - d.createdAt.getTime() >= 300000)) {
-      await this.db.client.notificationDelivery.update({
-        where: { id: deliveryId },
-        data: { status: 'FAILED', error: 'PAYLOAD_EXPIRED', payloadCipher: null },
+    if (d.error === 'DELIVERY_IN_PROGRESS') {
+      // A previous worker may have submitted to the provider before losing its
+      // connection/process. None of these providers guarantees idempotent sends.
+      await this.db.client.notificationDelivery.updateMany({
+        where: { id: deliveryId, error: 'DELIVERY_IN_PROGRESS', status: { not: 'SENT' } },
+        data: { status: 'FAILED', error: 'DELIVERY_UNCERTAIN', payloadCipher: null },
+      });
+      throw new UnrecoverableError('DELIVERY_UNCERTAIN');
+    }
+    const encrypted = d.payloadCipher ?? (d.status === 'QUEUED' ? payload : undefined);
+    if (d.status === 'FAILED' && !encrypted) return;
+    const snapshot = {
+      id: deliveryId,
+      status: d.status,
+      attempts: d.attempts,
+      error: d.error,
+      payloadCipher: d.payloadCipher,
+    };
+    if (
+      !encrypted ||
+      d.attempts >= 4 ||
+      (d.key === 'AUTH_CODE' && Date.now() - d.createdAt.getTime() >= 300000)
+    ) {
+      await this.db.client.notificationDelivery.updateMany({
+        where: snapshot,
+        data: {
+          status: 'FAILED',
+          error: d.attempts >= 4 ? 'DELIVERY_ATTEMPTS_EXHAUSTED' : 'PAYLOAD_EXPIRED',
+          payloadCipher: null,
+        },
       });
       return;
     }
     const p = JSON.parse(decrypt(encrypted, this.env)) as NotificationInput;
-    await this.db.client.notificationDelivery.update({
-      where: { id: deliveryId },
-      data: { attempts: { increment: 1 } },
+    const claimed = await this.db.client.notificationDelivery.updateMany({
+      where: snapshot,
+      data: { attempts: { increment: 1 }, error: 'DELIVERY_IN_PROGRESS' },
     });
+    if (!claimed.count) return;
+    let accepted: { messageId: string } | undefined;
     try {
-      const sent =
+      accepted =
         p.channel === 'EMAIL'
           ? await this.providers.email.send({
               to: p.to,
@@ -249,27 +280,50 @@ export class Jobs
               templateKey: p.providerTemplateCode ?? p.key,
               locale: p.locale,
               params: p.params ?? {},
+              text: p.text,
+              businessKey: p.key,
+              deliveryId,
+              validitySeconds: Math.max(
+                1,
+                Math.floor((d.createdAt.getTime() + 300000 - Date.now()) / 1000),
+              ),
             });
       await this.db.client.notificationDelivery.update({
         where: { id: deliveryId },
         data: {
           status: 'SENT',
           sentAt: new Date(),
-          providerMessageId: sent.messageId,
+          providerMessageId: accepted.messageId,
           error: null,
           payloadCipher: null,
         },
       });
-    } catch {
-      await this.db.client.notificationDelivery.update({
-        where: { id: deliveryId },
+    } catch (error) {
+      const safe = accepted
+        ? new DeliveryError('DELIVERY_UNCERTAIN')
+        : error instanceof DeliveryError
+          ? error
+          : new DeliveryError('DELIVERY_UNCERTAIN');
+      const retry = safe.retryable && d.attempts + 1 < 4;
+      const recorded = await this.db.client.notificationDelivery.updateMany({
+        where: { id: deliveryId, error: 'DELIVERY_IN_PROGRESS', status: { not: 'SENT' } },
         data: {
           status: 'FAILED',
-          error: 'PROVIDER_UNAVAILABLE',
-          ...(job.attemptsMade >= 3 ? { payloadCipher: null } : {}),
+          error: safe.message,
+          payloadCipher: retry ? encrypted : null,
+          ...(accepted ? { providerMessageId: accepted.messageId } : {}),
         },
       });
-      throw new Error('Notification provider unavailable');
+      // A successful database commit can lose its acknowledgement. Never replace
+      // the already committed SENT record with FAILED or send the message again.
+      if (
+        !recorded.count &&
+        (await this.db.client.notificationDelivery.findUniqueOrThrow({ where: { id: deliveryId } }))
+          .status === 'SENT'
+      )
+        return;
+      if (!retry) throw new UnrecoverableError(safe.message);
+      throw new Error(safe.message);
     }
   }
   async onModuleDestroy() {

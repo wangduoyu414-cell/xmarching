@@ -2,11 +2,12 @@ import { Frankfurter } from './frankfurter';
 import { Turnstile } from './turnstile';
 import { AzureTranslator } from './azure-translator';
 import { AliyunTranslator } from './aliyun-translator';
+import { AliyunSms } from './aliyun-sms';
+import { SmtpEmail } from './smtp-email';
 import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { createTransport } from 'nodemailer';
 import {
   S3Client,
   HeadObjectCommand,
@@ -27,6 +28,10 @@ export interface SmsProvider {
     templateKey: string;
     locale: string;
     params: Record<string, string>;
+    text?: string;
+    businessKey?: string;
+    deliveryId?: string;
+    validitySeconds?: number;
   }): Promise<{ messageId: string }>;
 }
 export interface EmailProvider {
@@ -129,21 +134,8 @@ export class Providers {
     if (env.get('CAPTCHA_PROVIDER') === 'TURNSTILE') this.captcha = new Turnstile(env);
     if (env.get('TRANSLATE_PROVIDER') === 'AZURE') this.translate = new AzureTranslator(env);
     if (env.get('TRANSLATE_PROVIDER') === 'ALIYUN') this.translate = new AliyunTranslator(env);
-    const transport = createTransport({
-      host: env.get('SMTP_HOST'),
-      port: +env.get('SMTP_PORT'),
-      secure: env.get('SMTP_PORT') === '465',
-      auth: env.get('SMTP_USER')
-        ? { user: env.get('SMTP_USER'), pass: env.get('SMTP_PASS') }
-        : undefined,
-      connectionTimeout: 5000,
-    });
-    this.email = {
-      send: async (p) => {
-        const r = await transport.sendMail({ ...p, from: env.get('EMAIL_FROM') });
-        return { messageId: String(r.messageId) };
-      },
-    };
+    if (env.get('SMS_PROVIDER') === 'ALIYUN') this.sms = new AliyunSms(env);
+    this.email = new SmtpEmail(env);
     this.s3 = new S3Client({
       endpoint: env.get('STORAGE_ENDPOINT'),
       region: env.get('STORAGE_REGION'),

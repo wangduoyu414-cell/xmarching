@@ -53,11 +53,27 @@ describe('P0 active job handlers', () => {
   test('notify.deliver records provider success and skips an already sent delivery', async () => {
     Object.assign(process.env, testEnv());
     const env = new Env();
-    const delivery = { status: 'QUEUED', attempts: 0, providerMessageId: null as string | null };
+    const delivery = {
+      status: 'QUEUED',
+      attempts: 0,
+      error: null as string | null,
+      payloadCipher: null,
+      createdAt: new Date(),
+      providerMessageId: null as string | null,
+    };
     const db = {
       client: {
         notificationDelivery: {
           findUniqueOrThrow: async () => ({ ...delivery }),
+          updateMany: async ({
+            data,
+          }: {
+            data: { error?: string; attempts?: { increment: number } };
+          }) => {
+            if (data.error) delivery.error = data.error;
+            if (data.attempts) delivery.attempts += data.attempts.increment;
+            return { count: 1 };
+          },
           update: async ({
             data,
           }: {

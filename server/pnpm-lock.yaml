@@ -11,6 +11,9 @@ importers:
       '@alicloud/alimt20181012':
         specifier: 1.4.2
         version: 1.4.2(supports-color@8.1.1)
+      '@alicloud/dysmsapi20180501':
+        specifier: 1.0.10
+        version: 1.0.10(supports-color@8.1.1)
       '@alicloud/openapi-core':
         specifier: 1.0.8
         version: 1.0.8(supports-color@8.1.1)
@@ -206,6 +209,9 @@ packages:
 
   '@alicloud/darabonba-string@1.0.3':
     resolution: {integrity: sha512-NyWwrU8cAIesWk3uHL1Q7pTDTqLkCI/0PmJXC4/4A0MFNAZ9Ouq0iFBsRqvfyUujSSM+WhYLuTfakQXiVLkTMA==}
+
+  '@alicloud/dysmsapi20180501@1.0.10':
+    resolution: {integrity: sha512-kL78D4S/dlx2k0ywJEyG+es8LemlPqkgdwcjvZ4H1BYhy1Az0dL6KlWZPXo/KP7bxbOftez6/Shji0CGGxPblQ==}
 
   '@alicloud/endpoint-util@0.0.1':
     resolution: {integrity: sha512-+pH7/KEXup84cHzIL6UJAaPqETvln4yXlD9JzlrqioyCSaWxbug5FUobsiI6fuUOpw5WwoB3fWAtGbFnJ1K3Yg==}
@@ -4564,6 +4570,15 @@ snapshots:
       '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  '@alicloud/dysmsapi20180501@1.0.10(supports-color@8.1.1)':
+    dependencies:
+      '@alicloud/openapi-core': 1.0.8(supports-color@8.1.1)
+      '@darabonba/typescript': 1.0.5(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - bufferutil
+      - supports-color
+      - utf-8-validate
 
   '@alicloud/endpoint-util@0.0.1(supports-color@8.1.1)':
     dependencies:

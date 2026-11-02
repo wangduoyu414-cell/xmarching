@@ -104,10 +104,24 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   env.SMTP_PORT ??= '1025';
   for (const k of ['PORT', 'SMTP_PORT'])
     if (!/^\d+$/.test(env[k]) || +env[k] < 1 || +env[k] > 65535) errors.push(`${k}: invalid port`);
-  for (const k of ['SMS', 'VOD']) {
+  for (const k of ['VOD']) {
     env[`${k}_PROVIDER`] ??= 'MOCK';
     if (env[`${k}_PROVIDER`] !== 'MOCK')
       errors.push(`${k}_PROVIDER: real adapter not implemented; MOCK is development/test only`);
+  }
+  env.SMS_PROVIDER ??= 'MOCK';
+  if (!['MOCK', 'ALIYUN'].includes(env.SMS_PROVIDER))
+    errors.push('SMS_PROVIDER: use MOCK or ALIYUN');
+  if (env.SMS_PROVIDER === 'ALIYUN') {
+    for (const key of [
+      'SMS_ACCESS_KEY_ID',
+      'SMS_ACCESS_KEY_SECRET',
+      'SMS_SIGN_NAME_CN',
+      'SMS_SIGN_NAME_INTL',
+    ])
+      if (!env[key]?.trim()) errors.push(`${key}: required for ALIYUN`);
+    if (!/^(?:[A-Za-z0-9]{1,11}|[0-9]{1,15})$/.test(env.SMS_SIGN_NAME_INTL ?? ''))
+      errors.push('SMS_SIGN_NAME_INTL: invalid international sender ID');
   }
   env.FX_PROVIDER ??= 'MOCK';
   if (!['MOCK', 'FRANKFURTER'].includes(env.FX_PROVIDER))
@@ -149,6 +163,10 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     errors.push('STORAGE_PROVIDER: use MOCK (MinIO) or S3');
   if (!['MOCK', 'SMTP'].includes(env.EMAIL_PROVIDER))
     errors.push('EMAIL_PROVIDER: use MOCK (Mailpit) or SMTP');
+  if (env.EMAIL_PROVIDER === 'SMTP') {
+    for (const key of ['SMTP_USER', 'SMTP_PASS'])
+      if (!env[key]?.trim()) errors.push(`${key}: required for SMTP`);
+  }
   env.SWAGGER_ENABLED ??= env.NODE_ENV === 'production' ? 'false' : 'true';
   if (env.NODE_ENV === 'production') {
     for (const key of ['APP_BASE_URL', 'WEB_ORIGIN', 'ADMIN_ORIGIN', 'CDN_BASE_URL'])

@@ -11,6 +11,11 @@ import { Notifications } from '../src/domain/notifications/notifications';
 import { Prisma } from '../src/generated/prisma/client';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
+import { Job, UnrecoverableError } from 'bullmq';
+import { DeliveryError } from '../src/infra/delivery-error';
+import { AliyunSms } from '../src/infra/aliyun-sms';
+import AliyunClient, { SendMessageToGlobeResponse } from '@alicloud/dysmsapi20180501';
+import { Env } from '../src/config/env';
 describe('P1 notification template administration', () => {
   let app: INestApplication,
     db: Db,
@@ -206,9 +211,187 @@ describe('P1 notification template administration', () => {
         (s) =>
           s.templateKey === 'SMS_APPROVED_TEST' &&
           s.params.code === '000000' &&
-          s.params.minutes === '5',
+          s.params.minutes === '5' &&
+          s.text === 'Code 000000, 5 minutes' &&
+          s.businessKey === prefix,
       ),
     ).toBe(true);
+  });
+  it('submits international SMS through the real adapter and records its provider ID', async () => {
+    const jobs = app.get(Jobs),
+      values = {
+        SMS_ACCESS_KEY_ID: 'fixture',
+        SMS_ACCESS_KEY_SECRET: 'fixture',
+        SMS_SIGN_NAME_CN: 'fixture',
+        SMS_SIGN_NAME_INTL: 'Marching',
+      } as Record<string, string>;
+    const aliyun = new AliyunSms({ get: (key: string) => values[key] ?? '' } as Env);
+    const sdk = jest
+      .spyOn(AliyunClient.prototype, 'sendMessageToGlobeWithOptions')
+      .mockResolvedValue(
+        new SendMessageToGlobeResponse({
+          body: { responseCode: 'OK', messageId: 'fixture-provider-id' },
+        }),
+      );
+    jest.spyOn(app.get(Providers).sms, 'send').mockImplementationOnce((p) => aliyun.send(p));
+    const { jobId } = await jobs.prepare({
+      key: prefix,
+      channel: 'SMS',
+      locale: 'en',
+      to: '+12025550123',
+      text: 'Approved fixture',
+      params: {},
+    });
+    await jobs.process({
+      name: 'notify.deliver',
+      data: { deliveryId: jobId },
+      attemptsMade: 0,
+      opts: { attempts: 4 },
+    } as Job);
+    const row = await db.client.notificationDelivery.findUniqueOrThrow({ where: { id: jobId } });
+    expect(row).toMatchObject({
+      status: 'SENT',
+      attempts: 1,
+      providerMessageId: 'fixture-provider-id',
+      payloadCipher: null,
+      error: null,
+    });
+    expect(sdk.mock.calls[0][0]).toMatchObject({
+      message: 'Approved fixture',
+      taskId: jobId,
+      type: 'NOTIFY',
+    });
+    sdk.mockRestore();
+  });
+  it('keeps uncertain submissions terminal, recovers interrupted sends conservatively and retries explicit transient rejection', async () => {
+    const jobs = app.get(Jobs),
+      sender = jest.spyOn(app.get(Providers).sms, 'send');
+    const prepare = () =>
+      jobs.prepare({
+        key: prefix,
+        channel: 'SMS',
+        locale: 'en',
+        to: '+12025550123',
+        text: 'Fixture',
+      });
+    const job = (id: string) =>
+      ({
+        name: 'notify.deliver',
+        data: { deliveryId: id },
+        attemptsMade: 0,
+        opts: { attempts: 4 },
+      }) as Job;
+    const { jobId } = await prepare();
+    sender.mockRejectedValueOnce(new DeliveryError('DELIVERY_UNCERTAIN'));
+    await expect(jobs.process(job(jobId))).rejects.toBeInstanceOf(UnrecoverableError);
+    const calls = sender.mock.calls.length;
+    await jobs.process(job(jobId));
+    expect(sender).toHaveBeenCalledTimes(calls);
+    expect(
+      await db.client.notificationDelivery.findUniqueOrThrow({ where: { id: jobId } }),
+    ).toMatchObject({
+      status: 'FAILED',
+      error: 'DELIVERY_UNCERTAIN',
+      payloadCipher: null,
+      attempts: 1,
+    });
+    const interrupted = await prepare();
+    await db.client.notificationDelivery.update({
+      where: { id: interrupted.jobId },
+      data: { error: 'DELIVERY_IN_PROGRESS', attempts: 1 },
+    });
+    await expect(jobs.process(job(interrupted.jobId))).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(sender).toHaveBeenCalledTimes(calls);
+    const transient = await prepare();
+    sender.mockRejectedValueOnce(new DeliveryError('SMS_RATE_LIMIT', true));
+    await expect(jobs.process(job(transient.jobId))).rejects.toThrow('SMS_RATE_LIMIT');
+    expect(
+      (await db.client.notificationDelivery.findUniqueOrThrow({ where: { id: transient.jobId } }))
+        .payloadCipher,
+    ).not.toBeNull();
+    await jobs.process(job(transient.jobId));
+    expect(
+      await db.client.notificationDelivery.findUniqueOrThrow({ where: { id: transient.jobId } }),
+    ).toMatchObject({ status: 'SENT', attempts: 2, error: null, payloadCipher: null });
+  });
+  it('does not overwrite a newly sent delivery when an older worker sees an expired snapshot', async () => {
+    const jobs = app.get(Jobs),
+      deliveries = db.client.notificationDelivery;
+    const { jobId } = await jobs.prepare({
+      key: 'AUTH_CODE',
+      channel: 'SMS',
+      locale: 'en',
+      to: '+12025550123',
+      text: 'Expiry fixture',
+    });
+    try {
+      const snapshot = await deliveries.update({
+        where: { id: jobId },
+        data: { createdAt: new Date(Date.now() - 300001) },
+      });
+      await deliveries.update({
+        where: { id: jobId },
+        data: { status: 'SENT', attempts: 1, payloadCipher: null, providerMessageId: 'fixture' },
+      });
+      const read = jest.spyOn(deliveries, 'findUniqueOrThrow').mockResolvedValueOnce(snapshot);
+      try {
+        await jobs.process({ name: 'notify.deliver', data: { deliveryId: jobId } } as Job);
+        expect(await deliveries.findUniqueOrThrow({ where: { id: jobId } })).toMatchObject({
+          status: 'SENT',
+          error: null,
+          attempts: 1,
+        });
+      } finally {
+        read.mockRestore();
+      }
+    } finally {
+      await deliveries.delete({ where: { id: jobId } });
+    }
+  });
+  it('never resends a provider-accepted message when recording its result fails or loses its acknowledgement', async () => {
+    const jobs = app.get(Jobs),
+      sender = jest.spyOn(app.get(Providers).sms, 'send'),
+      deliveries = db.client.notificationDelivery,
+      update = deliveries.update.bind(deliveries);
+    for (const committed of [false, true]) {
+      const { jobId } = await jobs.prepare({
+        key: prefix,
+        channel: 'SMS',
+        locale: 'en',
+        to: '+12025550123',
+        text: 'Acknowledgement fixture',
+      });
+      const job = {
+        name: 'notify.deliver',
+        data: { deliveryId: jobId },
+        attemptsMade: 0,
+        opts: { attempts: 4 },
+      } as Job;
+      const failWrite = async (args: Prisma.NotificationDeliveryUpdateArgs) => {
+        if (committed) await update(args);
+        throw new Error('fixture database connection lost');
+      };
+      const write = jest
+        .spyOn(deliveries, 'update')
+        .mockImplementationOnce(failWrite as unknown as typeof deliveries.update);
+      const count = sender.mock.calls.length;
+      try {
+        if (committed) await jobs.process(job);
+        else await expect(jobs.process(job)).rejects.toBeInstanceOf(UnrecoverableError);
+        await jobs.process(job);
+        expect(sender).toHaveBeenCalledTimes(count + 1);
+        const row = await deliveries.findUniqueOrThrow({ where: { id: jobId } });
+        expect(row).toMatchObject({
+          status: committed ? 'SENT' : 'FAILED',
+          error: committed ? null : 'DELIVERY_UNCERTAIN',
+          payloadCipher: null,
+          attempts: 1,
+        });
+        expect(row.providerMessageId).toBeTruthy();
+      } finally {
+        write.mockRestore();
+      }
+    }
   });
   it('escapes template variables and delivers INBOX previews to an active user', async () => {
     const raw = await db.client.notificationTemplate.findUniqueOrThrow({ where: { id: emailId } });
