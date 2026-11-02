@@ -5,6 +5,8 @@ import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Providers } from '../src/infra/providers';
 import { AzureTranslator } from '../src/infra/azure-translator';
+import { AliyunTranslator } from '../src/infra/aliyun-translator';
+import AliyunClient, { GetBatchTranslateResponse } from '@alicloud/alimt20181012';
 import { Env } from '../src/config/env';
 import { RedisStore } from '../src/infra/redis';
 import { Prisma } from '../src/generated/prisma/client';
@@ -557,6 +559,57 @@ describe('P1 translation tasks, protected writes, quotas and glossary', () => {
     expect(failed.status).toBe('FAILED');
     expect(failed.result.ja.reason).toBe('AZURE_HTTP_403');
     expect(calls).toBe(1);
+    expect((await db.client.article.findUniqueOrThrow({ where: { id: row.id } })).title).toEqual(
+      translated.title,
+    );
+  });
+  test('Alibaba adapter writes reviewable translations through the queue and preserves content on account failure', async () => {
+    const row = await create('-aliyun');
+    const aliyun = new AliyunTranslator({ get: (_key: string) => 'fixture-key' } as Env);
+    const sdk = jest
+      .spyOn(AliyunClient.prototype, 'getBatchTranslateWithOptions')
+      .mockImplementation(
+        async (request) =>
+          new GetBatchTranslateResponse({
+            body: {
+              code: 200,
+              translatedList: Object.entries(
+                JSON.parse(request.sourceText!) as Record<string, string>,
+              ).map(([index, text]) => ({
+                index,
+                code: '200',
+                translated: text.replaceAll('行进乐团', 'translated band'),
+              })),
+            },
+          }),
+      );
+    jest
+      .spyOn(provider.translate, 'translate')
+      .mockImplementation((input) => aliyun.translate(input));
+    const result = await complete(
+      await submit(row.id, { targetLocales: ['en', 'ja'], fields: ['title', 'content'] }),
+    );
+    expect(result.status).toBe('DONE');
+    expect(result.result.en.status).toBe('SKIPPED');
+    const translated = await db.client.article.findUniqueOrThrow({ where: { id: row.id } });
+    expect(translated.title).toMatchObject({ ja: 'translated band', en: 'Editorial title' });
+    expect(htmlStructure((translated.content as Record<string, string>).ja)).toBe(
+      htmlStructure(row.content['zh-CN']),
+    );
+    const view = await api
+      .get('/api/admin/v1/articles/' + row.id)
+      .set('Cookie', admin)
+      .expect(200);
+    expect(view.body.data.translationStatus.ja).toBe('MACHINE');
+    sdk.mockClear();
+    sdk.mockRejectedValue({
+      code: 'System.AccountNotActivatedOrInArrears',
+      message: 'private service details',
+    });
+    const failed = await complete(await submit(row.id, { overwrite: true }));
+    expect(failed.status).toBe('FAILED');
+    expect(failed.result.ja.reason).toBe('ALIYUN_ACCOUNT');
+    expect(sdk).toHaveBeenCalledTimes(1);
     expect((await db.client.article.findUniqueOrThrow({ where: { id: row.id } })).title).toEqual(
       translated.title,
     );

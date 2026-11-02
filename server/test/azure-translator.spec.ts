@@ -1,4 +1,5 @@
-import { AzureTranslator, TranslationProviderError } from '../src/infra/azure-translator';
+import { AzureTranslator } from '../src/infra/azure-translator';
+import { TranslationProviderError } from '../src/infra/translation-error';
 import { Env, validateEnv } from '../src/config/env';
 import { testEnv } from './env';
 import { htmlStructure } from '../src/domain/content/translation-html';

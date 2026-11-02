@@ -2,7 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
-import { TranslationProviderError } from '../../infra/azure-translator';
+import { TranslationProviderError } from '../../infra/translation-error';
 import { Prisma, TranslationTask } from '../../generated/prisma/client';
 import { Jobs } from '../../jobs/jobs';
 import { Audit, AuditActor } from '../../common/audit';
@@ -71,6 +71,11 @@ function reason(error: unknown) {
       'AZURE_HTTP_403',
       'AZURE_HTTP_429',
       'AZURE_FIELD_TOO_LONG',
+      'ALIYUN_AUTH',
+      'ALIYUN_ACCOUNT',
+      'ALIYUN_LANGUAGE_PAIR',
+      'ALIYUN_RATE_LIMIT',
+      'ALIYUN_RESPONSE',
       'GLOSSARY_CHANGED',
     ].includes(error.message)
     ? error.message

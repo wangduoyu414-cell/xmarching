@@ -3,15 +3,7 @@ import sanitizeHtml from 'sanitize-html';
 import type { Env } from '../config/env';
 import type { TranslateProvider } from './providers';
 import { htmlStructure } from '../domain/content/translation-html';
-
-export class TranslationProviderError extends Error {
-  constructor(
-    message: string,
-    readonly retryable = false,
-  ) {
-    super(message);
-  }
-}
+import { TranslationProviderError } from './translation-error';
 const language = (locale: string) => ({ 'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant' })[locale] ?? locale;
 const escape = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

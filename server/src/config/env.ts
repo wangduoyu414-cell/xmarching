@@ -123,8 +123,18 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     }
   }
   env.TRANSLATE_PROVIDER ??= 'MOCK';
-  if (!['MOCK', 'AZURE'].includes(env.TRANSLATE_PROVIDER))
-    errors.push('TRANSLATE_PROVIDER: use MOCK or AZURE');
+  if (!['MOCK', 'AZURE', 'ALIYUN'].includes(env.TRANSLATE_PROVIDER))
+    errors.push('TRANSLATE_PROVIDER: use MOCK, AZURE or ALIYUN');
+  if (env.TRANSLATE_PROVIDER === 'ALIYUN') {
+    for (const key of ['TRANSLATE_ACCESS_KEY_ID', 'TRANSLATE_ACCESS_KEY_SECRET'])
+      if (!env[key]?.trim()) errors.push(`${key}: required for ALIYUN`);
+    env.TRANSLATE_ENDPOINT ||= 'https://mt.ap-southeast-1.aliyuncs.com';
+    env.TRANSLATE_REGION ||= 'ap-southeast-1';
+    if (env.TRANSLATE_ENDPOINT !== 'https://mt.ap-southeast-1.aliyuncs.com')
+      errors.push('TRANSLATE_ENDPOINT: use the Alibaba Cloud Singapore HTTPS endpoint');
+    if (env.TRANSLATE_REGION !== 'ap-southeast-1')
+      errors.push('TRANSLATE_REGION: use ap-southeast-1 for ALIYUN');
+  }
   if (env.TRANSLATE_PROVIDER === 'AZURE') {
     if (!env.TRANSLATE_API_KEY?.trim()) errors.push('TRANSLATE_API_KEY: required for AZURE');
     env.TRANSLATE_ENDPOINT ||= 'https://api.cognitive.microsofttranslator.com';
