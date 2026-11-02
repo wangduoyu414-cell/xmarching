@@ -40,3 +40,4 @@
 - DTO/OpenAPI对flaggedCount/totalFlagged补充“当前待复核”说明，没有改字段或类型。第11次迁移按当前FLAGGED记录重算所有候选的旧计数，空候选归零，不改票状态/有效票/每日额度。
 - 验证：voting-e2e 6项通过，覆盖新口径、重复并发作废、混合状态恢复、再次标记、真实SQL迁移及重复校准；类型、全后端lint/格式、导出与契约5项通过。日志vote-pending-{types,lint,export,e2e,contract}.log。测试环境前端revalidate.web回调任务有失败日志，本轮只验后端计数、接口和缓存，不作为前端刷新联调通过。
 - 本地发布采用Execute模式、C类计数语义变更：先构建不可变候选，停旧API/worker后执行迁移并启动新应用；迁移完成后按forward_only处理，避免直接回滚到旧口径。发布前实际开发库4候选、0票记录、计数差异0，当前旧版本2466441健康；不涉及生产或外部平台。
+- 更新完成：代码bded759dee470c079e99888a3caa83a18fbdcefc，镜像sha256:e6ea38b6ee3c2967b0f599aeaf4c4a6a859e7c78957c7a9688dcd2e41c54621d；旧容器已停止后才启动新容器。第11次迁移成功，仍为4候选/0票记录、待审计数差异0，未产生业务记录。健康四项、实时契约与提交一致、首页作品/投票/榜单正常；前置数据库备份成功。证据vote-pending-{before,after,live}.json及vote-pending-{build,backup,update}.log。
