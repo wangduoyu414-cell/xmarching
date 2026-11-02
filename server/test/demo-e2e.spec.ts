@@ -41,6 +41,9 @@ describe('P1 development demo seed', () => {
       await db.client.userSession.deleteMany({ where: { userId: { startsWith: '0000000000' } } });
       // Only deterministic demo IDs in the isolated test database are removed.
       for (const delegate of [
+        db.client.orderItem,
+        db.client.order,
+        db.client.registration,
         db.client.inventoryLog,
         db.client.productSku,
         db.client.product,
@@ -94,6 +97,8 @@ describe('P1 development demo seed', () => {
     expect(await db.client.productSku.count({ where })).toBe(12);
     expect(await db.client.partner.count({ where })).toBe(7);
     expect(await db.client.user.count({ where })).toBe(3);
+    expect(await db.client.order.count({ where })).toBe(7);
+    expect(await db.client.registration.count({ where })).toBe(6);
     const home = (await api.get('/api/v1/home?lang=en').expect(200)).body.data;
     expect(home.banners.map((b: { id: string }) => b.id)).toEqual(
       expect.arrayContaining([demoId('banner:event'), demoId('banner:news')]),
@@ -148,6 +153,8 @@ describe('P1 development demo seed', () => {
       const cookies = login.headers['set-cookie'] as unknown as string[];
       const me = (await api.get('/api/v1/me').set('Cookie', cookies).expect(200)).body.data;
       expect(me.isMinor).toBe(kind === 'minor');
+      await api.get('/api/v1/me/registrations?lang=en').set('Cookie', cookies).expect(200);
+      await api.get('/api/v1/me/orders?lang=en').set('Cookie', cookies).expect(200);
       if (kind === 'approved') expect(me.membership.status).toBe('APPROVED');
     }
   });

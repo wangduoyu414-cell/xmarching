@@ -1,3 +1,4 @@
+import { TransactionRetention } from './jobs/transaction-retention';
 import { MessagesController } from './api/public/messages.controller';
 import {
   AdminMessagesController,
@@ -200,6 +201,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Addresses,
     Inbox,
     Maintenance,
+    TransactionRetention,
     Dashboard,
     SiteAggregates,
     NotificationTemplates,

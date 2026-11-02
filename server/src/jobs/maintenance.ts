@@ -1,3 +1,4 @@
+import { TransactionRetention } from './transaction-retention';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Db } from '../infra/prisma';
 import { RedisStore } from '../infra/redis';
@@ -11,6 +12,7 @@ interface RetentionConfig {
   verificationLogDays: number;
   auditLogDays: number;
   notificationDays: number;
+  transactionPiiYears: number;
 }
 @Injectable()
 export class Maintenance implements OnApplicationBootstrap {
@@ -21,6 +23,7 @@ export class Maintenance implements OnApplicationBootstrap {
     private readonly fx: ExchangeRates,
     private readonly notifications: Notifications,
     private readonly jobs: Jobs,
+    private readonly transactions: TransactionRetention,
   ) {
     jobs.register('retention.cleanup', () => this.cleanup());
     jobs.register('alerts.check', () => this.alerts());
@@ -52,6 +55,9 @@ export class Maintenance implements OnApplicationBootstrap {
         if (count < 500) break;
       }
     }
+    const anonymized = await this.transactions.cleanup(config.transactionPiiYears, new Date(now));
+    removed.orders_anonymized = anonymized.orders;
+    removed.registrations_anonymized = anonymized.registrations;
     removed.exchange_rate_snapshots = (await this.fx.cleanup()).removed;
     logger.info({ removed }, 'Retention cleanup completed');
     return removed;

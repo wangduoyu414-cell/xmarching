@@ -10,7 +10,7 @@ import { pageResult } from '../../common/pagination';
 import { lockAccount } from '../auth/account-state';
 import { Consents } from '../auth/consents';
 import { Settings } from '../site/settings';
-import { dashboardRange } from '../site/dashboard';
+import { businessRange } from '../../common/date-range';
 import { Notifications } from '../notifications/notifications';
 import { MessageInputDto, MessageQueryDto } from './message.dto';
 @Injectable()
@@ -63,7 +63,7 @@ export class Messages {
       userId,
       status: q.status,
       category: q.category,
-      createdAt: dashboardRange(q),
+      createdAt: businessRange(q),
       ...(q.q
         ? {
             OR: [

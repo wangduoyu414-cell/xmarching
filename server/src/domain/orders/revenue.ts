@@ -6,7 +6,7 @@ import { resolveText } from '../../common/i18n';
 import { redact } from '../../common/logging';
 import { exportTime, workbook } from '../../common/exports';
 import { pageResult } from '../../common/pagination';
-import { dashboardRange } from '../site/dashboard';
+import { businessRange } from '../../common/date-range';
 import { OrderContactDto } from './order.dto';
 import { RevenueItemDto, RevenueQueryDto } from './revenue.dto';
 @Injectable()
@@ -27,7 +27,7 @@ export class Revenue {
     ].filter((t) => q.source === 'ALL' || q.source === t.source);
   }
   private range(q: RevenueQueryDto, column: string) {
-    const range = dashboardRange(q),
+    const range = businessRange(q),
       col = Prisma.raw(column),
       parts: Prisma.Sql[] = [Prisma.sql`${col} IS NOT NULL`];
     if (range.gte) parts.push(Prisma.sql`${col} >= ${range.gte}`);

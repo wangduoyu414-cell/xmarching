@@ -1,3 +1,4 @@
+import { seedDemoTransactions } from './demo-transactions';
 import { Queue } from 'bullmq';
 import { RedisStore } from '../../src/infra/redis';
 import { TaggedCache } from '../../src/common/redis-tools';
@@ -527,6 +528,7 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
     }
     await seedProducts(db, assets, adminId);
     await seedUsers(db, env, adminId, now);
+    await seedDemoTransactions(db, now);
     // Publish the built-in About placeholder only if it has never been published or edited.
     await db.$transaction(async (tx) => {
       const page = await tx.page.findUnique({ where: { key: 'ABOUT_INTRO' } });

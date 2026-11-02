@@ -231,6 +231,7 @@ export class Memberships implements OnApplicationBootstrap {
     };
   }
   async submit(input: MembershipInputDto, req: HttpRequest, lang: string) {
+    await this.rate.submission('membership', req.principal!.id);
     if (
       (input.type === 'ORGANIZATION' || input.role === 'TEAM_LEADER') &&
       !input.organizationName?.trim()

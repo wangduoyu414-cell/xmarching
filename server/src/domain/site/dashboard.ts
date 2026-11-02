@@ -1,36 +1,15 @@
+import { businessRange } from '../../common/date-range';
+import { Revenue } from '../orders/revenue';
+import { RevenueQueryDto } from '../orders/revenue.dto';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
-import { BizException } from '../../common/errors/biz.exception';
-import { Prisma } from '../../generated/prisma/client';
 import { Settings, businessDate } from './settings';
 import { Prices } from './prices';
 import { ratesAreStale } from './fx';
 import { DashboardQueryDto } from './dashboard.dto';
 import { TranslationStore, TranslatableType, textFields } from '../content/translation-store';
 import { translationStatus } from '../content/translation-meta';
-export function dashboardRange(q: DashboardQueryDto): Prisma.DateTimeFilter {
-  const dateOnly = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-  for (const s of [q.from, q.to])
-    if (s && !dateOnly(s) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s))
-      throw new BizException('VALIDATION_FAILED');
-  const from = q.from ? new Date(q.from + (dateOnly(q.from) ? 'T00:00:00+08:00' : '')) : undefined;
-  const to = q.to
-    ? new Date(
-        new Date(q.to + (dateOnly(q.to) ? 'T00:00:00+08:00' : '')).getTime() +
-          (dateOnly(q.to) ? 86400000 : 0),
-      )
-    : undefined;
-  if (
-    (from && !Number.isFinite(+from)) ||
-    (to && !Number.isFinite(+to)) ||
-    (from && to && (dateOnly(q.to!) ? from >= to : from > to))
-  )
-    throw new BizException('VALIDATION_FAILED');
-  return {
-    ...(from ? { gte: from } : {}),
-    ...(to ? (dateOnly(q.to!) ? { lt: to } : { lte: to }) : {}),
-  };
-}
+export { businessRange as dashboardRange } from '../../common/date-range';
 // Only content exposed in P1 contributes; unpublished drafts and disabled dictionaries do not.
 const PUBLISHED_TYPES: TranslatableType[] = [
   'ARTICLE',
@@ -59,6 +38,7 @@ export class Dashboard {
     private readonly settings: Settings,
     private readonly prices: Prices,
     private readonly store: TranslationStore,
+    private readonly revenue: Revenue,
   ) {}
   async translations() {
     const locales = await this.db.client.locale.findMany({
@@ -125,7 +105,7 @@ export class Dashboard {
     return [...counts.values()];
   }
   async view(q: DashboardQueryDto) {
-    const range = dashboardRange(q),
+    const range = businessRange(q),
       start = new Date(businessDate() + 'T00:00:00+08:00'),
       end = new Date(start.getTime() + 86400000);
     const [total, newInRange, pending, approved, sentToday, sms, fx, translations] =
@@ -141,13 +121,51 @@ export class Dashboard {
         this.prices.snapshot(),
         this.translations(),
       ]);
+    const [
+      submitted,
+      registrationAwaiting,
+      confirmed,
+      pendingOrders,
+      orderAwaiting,
+      orderRevenue,
+      registrationRevenue,
+      pendingMessages,
+    ] = await Promise.all([
+      this.db.client.registration.count({ where: { status: 'SUBMITTED' } }),
+      this.db.client.registration.count({ where: { status: 'AWAITING_PAYMENT' } }),
+      this.db.client.registration.count({
+        where: {
+          status: 'CONFIRMED',
+          OR: [
+            { paidAt: { not: null, ...range } },
+            { paidAt: null, approvedAt: { not: null, ...range } },
+          ],
+        },
+      }),
+      this.db.client.order.count({ where: { status: 'PENDING_CONFIRM' } }),
+      this.db.client.order.count({ where: { status: 'AWAITING_PAYMENT' } }),
+      this.revenue.totals(Object.assign(new RevenueQueryDto(), q, { source: 'ORDER' })),
+      this.revenue.totals(Object.assign(new RevenueQueryDto(), q, { source: 'REGISTRATION' })),
+      this.db.client.message.count({ where: { status: 'PENDING' } }),
+    ]);
     return {
       users: { total, newInRange },
       memberships: { pending, approved },
-      registrations: { submitted: 0, awaitingPayment: 0, confirmedInRange: 0 },
-      orders: { pendingConfirm: 0, awaitingPayment: 0, paidInRange: 0 },
-      revenue: { ordersNetBase: 0, registrationsNetBase: 0 },
-      messages: { pending: 0 },
+      registrations: {
+        submitted,
+        awaitingPayment: registrationAwaiting,
+        confirmedInRange: confirmed,
+      },
+      orders: {
+        pendingConfirm: pendingOrders,
+        awaitingPayment: orderAwaiting,
+        paidInRange: orderRevenue.summary.paidCount,
+      },
+      revenue: {
+        ordersNetBase: orderRevenue.summary.netBase,
+        registrationsNetBase: registrationRevenue.summary.netBase,
+      },
+      messages: { pending: pendingMessages },
       votes: { validToday: 0, flaggedPending: 0 },
       sms: { sentToday, dailyCap: sms.globalDaily },
       fx: {

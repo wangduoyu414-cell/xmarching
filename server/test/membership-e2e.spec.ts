@@ -11,7 +11,7 @@ import { RedisStore } from '../src/infra/redis';
 import { Env } from '../src/config/env';
 import { Audit } from '../src/common/audit';
 import { canonical } from '../src/common/redis-tools';
-import { decrypt } from '../src/common/crypto';
+import { decrypt, sha256 } from '../src/common/crypto';
 import { Memberships } from '../src/domain/memberships/memberships';
 import { identityHash } from '../src/domain/memberships/identity';
 import { contractRequest } from './support/openapi-contract';
@@ -122,6 +122,12 @@ describe('P1 memberships with database, consent and audit boundaries', () => {
       .set('Cookie', admin)
       .send({ oldPassword: password, newPassword: 'ChangedMemberPassword456' })
       .expect(204);
+  });
+  beforeEach(async () => {
+    const keys = users.flatMap((id) =>
+      ['minute', 'day'].map((window) => 'limit:' + sha256(`submission:membership:${id}:${window}`)),
+    );
+    if (keys.length) await app.get(RedisStore).client.del(...keys);
   });
   afterAll(async () => {
     if (db) {
@@ -538,5 +544,17 @@ describe('P1 memberships with database, consent and audit boundaries', () => {
     expect(
       await db.client.auditLog.count({ where: { adminId, action: 'membership.export' } }),
     ).toBe(1);
+  });
+  test('membership submission applies the shared per-account rate limit', async () => {
+    // Invalid document submissions still consume the anti-abuse budget.
+    for (let i = 0; i < 5; i++)
+      await submit({ ...input(), idType: 'ID_CARD', idNumber: '110105194912310021' }).expect(400);
+    const limited = await submit({
+      ...input(),
+      idType: 'ID_CARD',
+      idNumber: '110105194912310021',
+    }).expect(429);
+    expect(limited.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
   });
 });
