@@ -49,6 +49,8 @@ export class MockPayments {
   }
   checkout(id: string, ticket: string) {
     this.enabled();
+    if (!/^(PAY|REFUND):\d{1,12}:[a-f0-9]{64}$/.test(ticket))
+      throw new BizException('UNAUTHENTICATED');
     const [action, expires, signature] = ticket.split(':');
     if (
       !['PAY', 'REFUND'].includes(action) ||

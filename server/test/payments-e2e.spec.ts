@@ -121,6 +121,14 @@ describe('P4 local online payment receipt, refund and reconciliation', () => {
   }
   async function complete(url: string, decision = 'PAID') {
     const u = new URL(url);
+    const malformed = new URL(url);
+    malformed.searchParams.set(
+      'ticket',
+      u.searchParams.get('ticket') + ':\"><script>alert(1)</script>',
+    );
+    await request(app.getHttpServer())
+      .get(malformed.pathname + malformed.search)
+      .expect(401);
     const page = await request(app.getHttpServer())
       .get(u.pathname + u.search)
       .expect(200);
@@ -420,6 +428,11 @@ describe('P4 local online payment receipt, refund and reconciliation', () => {
     const row = await db.client.registration.findUniqueOrThrow({ where: { id } });
     expect(row.status).toBe('REFUNDED');
     expect(row.paidAmountBase).toBe(row.refundAmountBase);
+    const actions = (await db.client.statusLog.findMany({ where: { entityId: id } })).map(
+      (l) => l.action,
+    );
+    expect(actions).toEqual(expect.arrayContaining(['CONFIRM_PAYMENT', 'REFUND']));
+    expect(actions).not.toContain('PAYMENT_TIMEOUT');
     await api.get(`/api/admin/v1/registrations/${id}/payment`).set('Cookie', admin).expect(200);
   });
   test('P4-P4 failed payment can retry; cancellation rejects late receipt and reconciliation exposes it', async () => {

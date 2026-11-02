@@ -144,7 +144,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       tx,
       saved,
       row.status,
-      actor.type === 'SYSTEM' ? 'PAYMENT_TIMEOUT' : input.action,
+      actor.type === 'SYSTEM' && input.action === 'CANCEL' ? 'PAYMENT_TIMEOUT' : input.action,
       actor.type,
       actor.id,
       input.reason ?? input.payment?.remark ?? input.refund?.remark,
