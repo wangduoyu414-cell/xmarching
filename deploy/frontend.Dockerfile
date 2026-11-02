@@ -6,7 +6,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY apps/admin/package.json apps/admin/package.json
 COPY packages/api-types/package.json packages/api-types/package.json
 RUN --mount=type=cache,id=xmarching-ui-pnpm,target=/pnpm/store \
-    pnpm install --frozen-lockfile --store-dir /pnpm/store --network-concurrency 8
+    pnpm install --frozen-lockfile --store-dir /pnpm/store --network-concurrency 4 --fetch-timeout 300000
 COPY tsconfig.base.json ./
 COPY apps/web apps/web
 COPY apps/admin apps/admin
