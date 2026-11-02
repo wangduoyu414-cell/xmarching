@@ -1,5 +1,7 @@
 # P5 部署与维护交接
 
+> 本文保留初次交付证据。后续本地官网/后台镜像与启动接法见 [LOCAL-FULLSTACK.md](../../deploy/LOCAL-FULLSTACK.md)，最新实际运行状态见 [backend-checkpoint.md](backend-checkpoint.md)。前端页面开发仍由 Claude 负责。
+
 已完成本轮后端可交付的部署模板、维护工具与本地验收；没有部署生产，没有改变正式账号、密钥或证书信任。完整操作步骤见deploy/OPERATIONS.md。
 
 ## 交付

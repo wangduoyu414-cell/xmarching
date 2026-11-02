@@ -32,10 +32,11 @@ Mac/Windows Docker Desktop 可使用该路径；Linux 上若后端仅绑定宿�
 export WEB_IMAGE=xmarching-web:local-COMMIT前12位
 export ADMIN_IMAGE=xmarching-admin:local-COMMIT前12位
 docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml config --quiet
-docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml up -d --no-build server web admin
+docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml up -d --no-build --no-deps server web admin
 ```
 
 不要添加 `--build`：前端使用上一步的不可变快照，后端沿用当前已构建的本地镜像。
+这里的 `--no-deps` 以前述基础服务已启动为前提，避免为了切换应用容器重复启动初始化任务。
 覆盖文件只把后端刷新地址切为 `http://web:3001/api/revalidate`，并注入同一个刷新密钥到官网。
 仅官网获得 `REVALIDATE_SECRET`；管理员静态站点不获得后端密钥。
 后端启动仍遵循原本地 Compose 的迁移与幂等 seed 行为；生产启动策略见 `OPERATIONS.md`。
@@ -55,6 +56,8 @@ MinIO 上传/图片地址仍为浏览器可访问的 localhost:9000，不得替�
 无需为了打包重跑全部业务套件。UI 交互验收使用当前已完成页面，业务数据检查使用已有接口。
 
 ## 4. 切回源码开发
+
+在同一终端保留上面的 WEB_IMAGE/ADMIN_IMAGE；新终端先按当前运行版本重新设置这两个非秘密变量，再执行：
 
 ```sh
 docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml stop web admin

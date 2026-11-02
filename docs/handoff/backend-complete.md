@@ -1,5 +1,7 @@
 # 行进乐团网站：后端交付与使用
 
+> 本文保留 P0～P5 本地交付时的记录。后续阿里云/真实 OAuth 适配及运行版本已更新，接续请先读 [backend-execution.md](backend-execution.md) 和 [backend-checkpoint.md](backend-checkpoint.md)，不要把下文历史版本或“尚未适配”当当前状态。
+
 本轮按“持续推进全部后端、避免过度设计、真实平台先MOCK”的授权完成P0～P5本地开发交付。Claude继续负责官网与管理后台页面；这里交付的是接口、数据、任务和运维工具，没有接管前端，也没有push或部署生产。
 
 2026-11-02负责人确认正式首发保留全部功能，真实服务选型和后续适配正在接续，见backend-production-progress.md。本文的“已完成”仍指上述本地交付范围。

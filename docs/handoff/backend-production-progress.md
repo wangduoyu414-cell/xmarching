@@ -124,4 +124,13 @@
 
 - 修复 dashboard.fx.stale 漏传 FX_PROVIDER、仍使用 MOCK 分钟周期的问题；与公共汇率接口共同按当前供应商判断。没有新接口、表、配置项或历史报价改写。
 - 先在真实 HTTP/数据库用例中复现不同结果，再修复。最终汇率 5 项通过，覆盖两小时前的日更快照有效、四天前过期、人工锁定不报过期；工作台 3 项通过。首轮修复后的用例错误地把公共响应字段写成 asOf，按现有契约改回 updatedAt 后只重跑汇率套件，未修改业务契约迁就测试。
-- tsc --noEmit、定向 ESLint/Prettier、OpenAPI 导出均通过；契约文件无变化。日志 server/.local/dashboard-fx-{before,after,final}.log。运行镜像随本轮整站本地交付更新；此条不提前声明已更新容器。
+- tsc --noEmit、定向 ESLint/Prettier、OpenAPI 导出均通过；契约文件无变化。日志 server/.local/dashboard-fx-{before,after,final}.log。后续本地运行已更新，最终版本与验收见下一节和 backend-checkpoint.md。
+
+## Claude 接续说明与本地整站交付（2026-11-02）
+
+- 已读 Claude 实际会话并对照 Git/源码，负责人再次确认原分工。新增 backend-execution.md，覆盖后台全部业务模块的入口、状态动作、权限、数据边界和最小验收；明确培训/研学为内容加咨询、会员不同于注册账号，避免扩展未确认需求。更新旧交接的历史状态提示，FR-6 前端已由 Claude 的 0ccea98 接入，无需重复开发。
+- deploy/frontend.Dockerfile、build-frontends.sh、docker-compose.frontends.yml 和 nginx/admin.conf 完成提交快照构建与同源代理；使用既有基础服务和 3000/3001/3002 端口。官网和后台镜像构建通过，管理员静态容器不接收后端密钥；官网仅额外接收缓存刷新密钥。
+- Execute 目标仅本机：后端基于 cb8792a、两个前端基于 2f54476；完整 SHA、实际运行镜像 ID 和回退点记录在 backend-checkpoint.md。后端依赖/锁文件与旧 84d8c0b 一致，因重新下载慢而复用旧 Linux 镜像依赖，从 Git 快照重新生成 Prisma 并编译。没有带入 Claude 在途代码，没有新迁移或本地 .env 改动。
+- 初次前端依赖下载超时，保留日志后调整并发和超时；两目标统一 host-gateway 参数后共用依赖缓存，最终构建 exit 0。Vite 大 chunk 为已有前端打包提醒，未为此扩大本轮范围。
+- 本地真实 HTTP 最终 6 组检查全部通过：官网中英及后台 HTML/JS、用户会话、后台会话与日更汇率、MinIO 上传确认/读取、临时文章发布/修改/删除通过真实队列刷新官网、两端退出与旧会话拒绝。脚本初次包含账号备注、缺少 SEO 子字段，被 400 正确拒绝；修正验收输入后通过，没有修改产品校验。刷新端点正确密钥 200/错误 401；三容器 healthy，浏览器官网首页和后台登录页正常。
+- 检查只留下两张 68 字节 PNG 和一篇已软删除测试文章，自身会话已退出；未改已有用户资料或正式内容。证据位于 server/.local/fullstack-*。这些是本地交付验收，不是所有后台页面或真实云服务均已完成；Claude 下一项为会员页面与后台审核，具体次序以 backend-execution.md 为准。

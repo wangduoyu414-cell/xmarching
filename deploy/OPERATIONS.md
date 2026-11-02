@@ -2,14 +2,14 @@
 
 ## 当前范围
 
-本仓库提供单机Compose模板、Nginx配置和本地验证过的备份/隔离恢复工具。真实生产未部署；域名、证书、服务器、前端镜像和供应商账号尚待负责人提供。已具备Frankfurter日更汇率、Turnstile、阿里云国际站翻译/短信/OSS/点播、SMTP，以及微信/QQ/Google/Apple登录适配；Azure翻译保留。真实云账号和平台浏览器验收尚未执行。真实支付受商户主体/结算币种约束、小红书网站登录缺适用的正式协议，仍待接入；本地MOCK流程不等于生产功能。生产拒绝MOCK，不能把NODE_ENV改为development后向公网开放。已选服务配置和验收边界见[后端接续](../docs/handoff/backend-production-progress.md)。
+本仓库提供单机Compose模板、Nginx配置和本地验证过的备份/隔离恢复工具；官网与后台的本地镜像也已交付，构建、启动和切回源码开发见[本地整站运行](LOCAL-FULLSTACK.md)。真实生产未部署；正式域名、证书、服务器配置和供应商账号仍需就位，不能直接发布含MOCK配置的本地前端镜像。已具备Frankfurter日更汇率、Turnstile、阿里云国际站翻译/短信/OSS/点播、SMTP，以及微信/QQ/Google/Apple登录适配；Azure翻译保留。真实云账号和平台浏览器验收尚未执行。真实支付受商户主体/结算币种约束、小红书网站登录缺适用的正式协议，仍待接入；本地MOCK流程不等于生产功能。生产拒绝MOCK，不能把NODE_ENV改为development后向公网开放。已选服务配置和验收边界见[后端接续](../docs/handoff/backend-production-progress.md)。
 
 API、BullMQ worker和定时任务在同一后端进程；MySQL保存业务与通知待投递记录，Redis保存队列/限流/短期票据，Meilisearch可从数据库重建。生产文件使用阿里云OSS，亦保留S3兼容适配；两个bucket默认私有，仅通过审核的公共文件单独设为公开读。数据库、Redis、搜索不发布宿主端口，只有Nginx发布80/443。模板不提供主机故障高可用，也不承诺零停机升级。
 
 ## 配置与发布
 
 1. 后端配置由server/.env.production.example复制到server/.env.production，权限600；Compose镜像/基础设施配置从deploy/.env.production.example复制到仓库外的私有文件（下文用/secure/xmarching-compose.env）。二者的应用数据库密码和搜索密钥须一致。根数据库密码仅放Compose配置，不能交给API容器。
-2. 使用受审查提交构建一次后端镜像，记录完整Git SHA与镜像digest，后续环境使用同一镜像。Dockerfile有构建/运行阶段，最终使用node用户；为保留迁移和基础seed工具，运行镜像仍包含Prisma/tsx。构建上下文排除.env、.local、node_modules和生成目录。前端镜像及配置由Claude按其应用交付，分别监听3001/3002。
+2. 使用受审查提交构建一次后端镜像，记录完整Git SHA与镜像digest，后续环境使用同一镜像。Dockerfile有构建/运行阶段，最终使用node用户；为保留迁移和基础seed工具，运行镜像仍包含Prisma/tsx。构建上下文排除.env、.local、node_modules和生成目录。前端应用代码由Claude交付，可使用deploy/frontend.Dockerfile的web/admin目标构建，分别监听3001/3002；正式构建须提供实际站点地址和人机验证公开配置，不能使用仅本地验收的build-frontends.sh输出。
 3. 替换Nginx中的www.example.com/admin.example.com；分别把完整证书链和私钥挂载到deploy/certs/www与admin。私钥不能进Git。实际反代地址必须和TRUST_PROXY一致；模板为固定172.30.88.10，只信任该地址。若子网与现有网络冲突，需要一起修改Compose和TRUST_PROXY。公网经过CDN/多级代理时，重新确认转发头的信任范围。
 4. 先检查配置与镜像，再备份。Compose使用下列命令前缀：
 
