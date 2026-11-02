@@ -6,6 +6,9 @@
 - 处理长文本分批、响应 ID 对齐、术语和富文本保护、不可重试账户错误；后台任务仍按原人工译文保护及审核流程写入，无接口和数据库变更。
 - `pnpm exec tsc --noEmit`、`pnpm lint`、15 项翻译相关单元、`pnpm test:e2e --runTestsByPath test/translation-e2e.spec.ts` 的 16 项真实数据库工作流均通过。`pnpm openapi:export` 通过且产物不变。证据 `.local/aliyun-{lint,translation-e2e,openapi}.log`；云端响应是 fixture，不是实连证据。
 - 对凭据发送目标、HTML/术语写入及收费重试边界的独立静态复核未发现可证明问题，复核未调用云端/数据库。安装时官方 SDK 的 Node 10/12 专用编译器安装脚本被包管理器阻止；核对脚本后显式禁用，当前 Node 22+ 不需要它，后续安装成功。仅保留翻译所需依赖。
+- 本机更新完成：代码 `94519227b321dccd16984f0ba2257fb45d663eac`，镜像 `xmarching-backend:9451922`，实际 image ID `sha256:dc633e619ee4686e3512885de636061e1ef3397e6f8fba71cccc4067d3d7a6dd`，linux/arm64。Git归档构建，仅替换3000的后端容器；未改.env、数据库结构或前端目录，未push/生产发布。
+- 本次本地配置不变，兼容类别A、可直接回退到保留的d0b6f88镜像；未来开启ALIYUN后回退旧版须先恢复其支持的provider配置。切换前队列active/waiting均0，现健康四项ok，实时契约与文件一致（301路径/395操作/647 schema）。FX保持FRANKFURTER，翻译和人机验证保持MOCK。
+- 初次构建因zsh变量后的冒号被解释为变量修饰，归档落在仓库根层，构建找不到Dockerfile而失败，未切换服务。核对归档后改用显式变量边界重新导出server子树，最终构建/更新/验收exit0。初次日志保留于 `.local/aliyun-image-build.log`；最终证据为 `aliyun-image-build-final.log`、`aliyun-local-update.log`、`aliyun-runtime.json`。
 
 ## 2026-11-02 范围与状态
 
