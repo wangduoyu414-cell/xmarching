@@ -174,6 +174,12 @@ export class AccountDeletion implements OnApplicationBootstrap {
           await tx.userSession.deleteMany({ where: { userId: user.id } });
           await tx.userIdentity.deleteMany({ where: { userId: user.id } });
           await tx.userAddress.deleteMany({ where: { userId: user.id } });
+          const favorites = await tx.favorite.findMany({
+            where: { userId: user.id, targetType: 'WORK' },
+            orderBy: { targetId: 'asc' },
+          });
+          for (const favorite of favorites)
+            await tx.$executeRaw`UPDATE works SET favorite_count=GREATEST(0,favorite_count-1) WHERE id=${favorite.targetId}`;
           await tx.favorite.deleteMany({ where: { userId: user.id } });
           await tx.notification.deleteMany({ where: { userId: user.id } });
           await tx.membership.updateMany({
@@ -218,6 +224,8 @@ export class AccountDeletion implements OnApplicationBootstrap {
         },
         { isolationLevel: 'ReadCommitted' },
       );
+      if (result && !result.postponed)
+        await this.jobs.revalidate(['works', 'home', 'teams', 'events', 'votes', 'rankings']);
       if (result?.postponed)
         await this.notifications.user('ACCOUNT_DELETION_SCHEDULED', result.user, {
           scheduledAt: result.scheduledAt.toISOString(),

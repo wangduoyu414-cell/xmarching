@@ -1,3 +1,5 @@
+import { Interactions } from './domain/review/interactions';
+import { InteractionsController } from './api/public/interactions.controller';
 import { MockVideoController } from './api/mock-video.controller';
 import { AdminTeamController, AdminWorkController } from './api/admin/review.controller';
 import { ReviewController } from './api/public/review.controller';
@@ -143,6 +145,7 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    InteractionsController,
     MockVideoController,
     AdminTeamController,
     AdminWorkController,
@@ -209,6 +212,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminNewsletterController,
   ],
   providers: [
+    Interactions,
     PublicReview,
     Videos,
     Addresses,
