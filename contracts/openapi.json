@@ -60130,7 +60130,8 @@
             "type": "integer"
           },
           "flaggedCount": {
-            "type": "integer"
+            "type": "integer",
+            "description": "当前待复核（FLAGGED）票数"
           }
         },
         "required": [
@@ -60216,7 +60217,8 @@
             "type": "integer"
           },
           "flaggedCount": {
-            "type": "integer"
+            "type": "integer",
+            "description": "当前待复核（FLAGGED）票数"
           }
         },
         "required": [
@@ -60239,7 +60241,8 @@
             "type": "integer"
           },
           "totalFlagged": {
-            "type": "integer"
+            "type": "integer",
+            "description": "活动内当前待复核（FLAGGED）票数合计"
           },
           "uniqueVoters": {
             "type": "integer"

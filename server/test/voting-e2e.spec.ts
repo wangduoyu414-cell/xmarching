@@ -3,6 +3,8 @@ import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
@@ -375,20 +377,44 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
       expect(
         records.every((r) => r.status === 'FLAGGED' && r.flagReason === 'IP_MULTI_ACCOUNT'),
       ).toBe(true);
+      const checkPending = async (pending: number, valid: number) => {
+        const stats = (
+          await api
+            .get(`/api/admin/v1/vote-campaigns/${c.id}/stats`)
+            .set('Cookie', admin)
+            .expect(200)
+        ).body.data;
+        expect(stats.totalFlagged).toBe(pending);
+        expect(stats.totalValid).toBe(valid);
+        expect(stats.items.find((i: { itemId: string }) => i.itemId === item.id).flaggedCount).toBe(
+          pending,
+        );
+        expect(
+          await db.client.voteRecord.count({ where: { campaignId: c.id, status: 'FLAGGED' } }),
+        ).toBe(pending);
+      };
+      await checkPending(2, 0);
       expect(
         (await api.get(path).expect(200)).body.data.entries.every(
           (e: { voteCount: number }) => e.voteCount === 0,
         ),
       ).toBe(true);
-      await adminPost('vote-records/invalidate')
-        .send({ ids: [records[0].id] })
-        .expect(200);
+      const duplicateInvalidations = await Promise.all(
+        [0, 1].map(() =>
+          adminPost('vote-records/invalidate')
+            .send({ ids: [records[0].id] })
+            .expect(200),
+        ),
+      );
+      expect(duplicateInvalidations.reduce((sum, r) => sum + r.body.data.affected, 0)).toBe(1);
+      await checkPending(1, 0);
       expect(
         (await db.client.voteItem.findUniqueOrThrow({ where: { id: item.id } })).voteCount,
       ).toBe(0);
       await adminPost('vote-records/restore')
         .send({ ids: records.map((r) => r.id) })
         .expect(200);
+      await checkPending(0, 2);
       expect((await api.get(path).expect(200)).body.data.entries[0].voteCount).toBe(2);
       expect(
         (
@@ -397,6 +423,7 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
             .expect(200)
         ).body.data.affected,
       ).toBe(0);
+      await checkPending(0, 2);
       expect((await app.get(VoteModeration).detect()).affected).toBe(0);
       expect(
         (
@@ -408,6 +435,7 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
       await adminPost('vote-records/flag')
         .send({ ids: [records[0].id], reason: 'Manual check' })
         .expect(200);
+      await checkPending(1, 1);
       expect(
         (await db.client.voteItem.findUniqueOrThrow({ where: { id: item.id } })).voteCount,
       ).toBe(1);
@@ -418,11 +446,56 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
       await adminPost('vote-records/restore')
         .send({ ids: [records[0].id] })
         .expect(200);
+      await checkPending(0, 2);
     } finally {
       await db.client.siteSetting.update({
         where: { key: 'vote.config' },
         data: { value: old.value as Prisma.InputJsonValue },
       });
     }
+  });
+  test('pending-count migration reconciles legacy totals including empty candidates without changing valid votes or daily quotas', async () => {
+    const { c, item, second } = await campaign();
+    await cast(c.id, item.id, 0).expect(200);
+    await cast(c.id, item.id, 1).expect(200);
+    const records = await db.client.voteRecord.findMany({ where: { campaignId: c.id } });
+    await adminPost('vote-records/flag')
+      .send({ ids: [records[0].id], reason: 'Review' })
+      .expect(200);
+    const sql = readFileSync(
+      join(__dirname, '../prisma/migrations/20261101001100_pending_vote_counts/migration.sql'),
+      'utf8',
+    );
+    const rollback = new Error('Rollback legacy counter fixtures');
+    await expect(
+      db.client.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM vote_campaigns WHERE id=${c.id} FOR UPDATE`;
+        await tx.voteItem.updateMany({ where: { campaignId: c.id }, data: { flaggedCount: 99 } });
+        const beforeQuotas = await tx.voteDailyCounter.findMany({
+          where: { campaignId: c.id },
+          orderBy: { userId: 'asc' },
+        });
+        await tx.$executeRawUnsafe(sql);
+        expect(await tx.voteItem.findUniqueOrThrow({ where: { id: item.id } })).toMatchObject({
+          flaggedCount: 1,
+          voteCount: 1,
+        });
+        expect(await tx.voteItem.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({
+          flaggedCount: 0,
+          voteCount: 0,
+        });
+        expect(
+          await tx.voteRecord.findMany({ where: { campaignId: c.id, status: 'FLAGGED' } }),
+        ).toHaveLength(1);
+        expect(
+          await tx.voteDailyCounter.findMany({
+            where: { campaignId: c.id },
+            orderBy: { userId: 'asc' },
+          }),
+        ).toEqual(beforeQuotas);
+        expect(await tx.$executeRawUnsafe(sql)).toBe(0);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
   });
 });

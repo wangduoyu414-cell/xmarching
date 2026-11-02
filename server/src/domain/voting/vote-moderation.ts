@@ -104,15 +104,14 @@ export class VoteModeration implements OnApplicationBootstrap {
                 reviewedAt: new Date(),
               },
             });
-            // 04 §17.5: invalidation leaves candidate counters unchanged; only FLAGGED restoration subtracts flaggedCount.
-            if (action === 'restore')
-              await tx.voteItem.update({
-                where: { id: row.itemId },
-                data: {
-                  voteCount: { increment: 1 },
-                  ...(row.status === 'FLAGGED' ? { flaggedCount: { decrement: 1 } } : {}),
-                },
-              });
+            // flaggedCount is the current review queue: either decision removes a FLAGGED vote.
+            await tx.voteItem.update({
+              where: { id: row.itemId },
+              data: {
+                ...(action === 'restore' ? { voteCount: { increment: 1 } } : {}),
+                ...(row.status === 'FLAGGED' ? { flaggedCount: { decrement: 1 } } : {}),
+              },
+            });
           }
           if (rows.length)
             await this.audit.write(

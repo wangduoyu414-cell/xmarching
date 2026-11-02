@@ -70,4 +70,4 @@ P1完整交接见backend-P1.md；生产供应商与P3空组别唯一性仍保留
 
 - P3已完成event_results.divisionCode非空增量迁移，以空字符串存无组别，API继续返回null；P1的translation_tasks.entityId扩宽也已完成。
 - P4本地MOCK三方登录/绑定/分享、订单及报名支付/退款/对账已完成，交接见backend-P4.md。真实供应商实现仍按负责人答复留到账号和细则齐备后。
-- 投票flaggedCount按04 §17.5：VALID标记异常时valid减1、flagged加1；作废FLAGGED不减flagged；恢复FLAGGED时valid加1、flagged减1；恢复INVALIDATED只加valid。当前待审数按实际FLAGGED记录统计。关于改为“当前待审数”的提议尚未收到答复，未当作已授权变更。
+- 投票flaggedCount最初按04 §17.5保留旧语义；负责人随后明确答复采用“当前待复核数量”。因此FLAGGED作废或恢复均减flaggedCount，恢复有效票再加voteCount；INVALIDATED恢复仅加voteCount。历史计数按FLAGGED记录重新计算。请Claude同步02/04字段与复核规则，前端可直接把flaggedCount/totalFlagged显示为待复核数量。

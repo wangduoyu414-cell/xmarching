@@ -149,3 +149,9 @@
 - 留言POST需要幂等键；关联ORDER/REGISTRATION的relatedId是内部ID并验证本人归属。后台关闭后回复返回INVALID_STATE_TRANSITION。
 - newsletter订阅/确认/退订为POST 200；24小时一次性确认链接，退订永久令牌仅通过邮件提供；后台接口不导出任何令牌字段。新增确认、退订页面路径见backend-P2-progress.md，前端待接入。
 - newsletter_subscribers.email使用utf8mb4_bin精确匹配，输入NFC及小写规范化；增量迁移不改变字段长度或API字段。
+
+## 2026-11-01 投票待复核计数口径确认
+
+- 负责人确认flaggedCount/totalFlagged表示当前FLAGGED票数，不累计已处理异常票。FLAGGED→INVALIDATED或VALID均减一；恢复VALID时增加voteCount，INVALIDATED→VALID不再次减flaggedCount；重复操作不重复计数，每日额度不返还。
+- API字段和类型不变，DTO/OpenAPI新增含义说明。第11次增量迁移仅按vote_records当前状态重算候选flagged_count，不改原票状态、有效票或每日额度。部署须先停旧API和worker，再迁移并启动新版本；不应直接回滚到旧计数逻辑。
+- Claude请同步02/04相关说明，前端候选/统计中的该数字可标为“待复核票数”，与工作台flaggedPending一致。

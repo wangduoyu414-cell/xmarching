@@ -126,7 +126,7 @@ export class AdminVoteItemDto {
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ type: 'integer' }) sort!: number;
   @ApiProperty({ type: 'integer' }) voteCount!: number;
-  @ApiProperty({ type: 'integer' }) flaggedCount!: number;
+  @ApiProperty({ type: 'integer', description: '当前待复核（FLAGGED）票数' }) flaggedCount!: number;
 }
 export class PublicVotesQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ enum: VOTE_PHASES })
@@ -227,11 +227,12 @@ export class VoteStatItemDto {
     string
   >;
   @ApiProperty({ type: 'integer' }) voteCount!: number;
-  @ApiProperty({ type: 'integer' }) flaggedCount!: number;
+  @ApiProperty({ type: 'integer', description: '当前待复核（FLAGGED）票数' }) flaggedCount!: number;
 }
 export class VoteStatsDto {
   @ApiProperty({ type: [VoteStatItemDto] }) items!: VoteStatItemDto[];
   @ApiProperty({ type: 'integer' }) totalValid!: number;
-  @ApiProperty({ type: 'integer' }) totalFlagged!: number;
+  @ApiProperty({ type: 'integer', description: '活动内当前待复核（FLAGGED）票数合计' })
+  totalFlagged!: number;
   @ApiProperty({ type: 'integer' }) uniqueVoters!: number;
 }
