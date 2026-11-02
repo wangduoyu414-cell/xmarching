@@ -31,6 +31,8 @@ export function Public(): ClassDecorator & MethodDecorator {
     }
   }) as ClassDecorator & MethodDecorator;
 }
+// Signature verification is mandatory in each explicitly decorated provider endpoint.
+export const ProviderCallback = () => SetMetadata('providerCallback', true);
 export const RequireConsents = () => SetMetadata('consents', true);
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata('permissions', permissions);
@@ -70,7 +72,10 @@ export class SecurityGuard implements CanActivate {
       }
     }
     if (!isPublic && !req.principal) throw new BizException('UNAUTHENTICATED');
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    if (
+      !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+      !this.reflector.get<boolean>('providerCallback', context.getHandler())
+    ) {
       if (req.get('x-requested-with') !== (admin ? 'xmarching-admin' : 'xmarching-web'))
         throw new BizException('FORBIDDEN');
       if (!bearer) {

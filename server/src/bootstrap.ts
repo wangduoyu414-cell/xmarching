@@ -32,7 +32,7 @@ export function document(app: INestApplication) {
   );
 }
 export async function createApp() {
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create(AppModule, { logger: false, rawBody: true });
   const env = app.get(Env);
   app.getHttpAdapter().getInstance().set('case sensitive routing', true);
   if (env.get('SENTRY_DSN')) Sentry.init({ dsn: env.get('SENTRY_DSN') });

@@ -1,3 +1,4 @@
+import { PublicReview } from '../review/public-review';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { TaggedCache } from '../../common/redis-tools';
@@ -17,6 +18,7 @@ export class SiteAggregates {
     private readonly catalog: PublicCatalog,
     private readonly events: PublicEvents,
     private readonly eventManagement: Events,
+    private readonly review: PublicReview,
   ) {}
   async home(lang: string, authenticated: boolean) {
     // Banners are evaluated on every request so a cached home never outlives their window.
@@ -67,7 +69,9 @@ export class SiteAggregates {
         featuredExperts: experts.items,
         stats,
         partners,
-        featuredWorks: [],
+        featuredWorks: (
+          await this.review.works({ page: 1, pageSize: 6, featured: true, sort: 'latest' }, lang)
+        ).items,
         currentVote: null,
         topRanking: [],
       };
@@ -109,7 +113,18 @@ export class SiteAggregates {
       '/sitemap',
       { clock: await this.articleClock() },
       '',
-      ['site', 'events', 'articles', 'products', 'about', 'experts', 'pages', 'seasons'],
+      [
+        'site',
+        'events',
+        'articles',
+        'products',
+        'about',
+        'experts',
+        'pages',
+        'seasons',
+        'teams',
+        'works',
+      ],
       60,
       () => this.loadSitemap(),
     );
@@ -150,6 +165,12 @@ export class SiteAggregates {
         db.locale.findMany({ where: { enabled: true }, select: { code: true } }),
       ],
     );
+    const [teams, works] = await Promise.all([
+      db.team.findMany({ where: { deletedAt: null, status: 'PUBLISHED' } }),
+      db.work.findMany({
+        where: { deletedAt: null, status: 'PUBLISHED', publishedAt: { lte: now } },
+      }),
+    ]);
     const enabled = new Set(locales.map((l) => l.code));
     const entries: SitemapEntryDto[] = [];
     const add = (type: SitemapEntryDto['type'], key: string, updatedAt: Date, title: unknown) =>
@@ -159,6 +180,8 @@ export class SiteAggregates {
         updatedAt,
         availableLocales: availableLocales(title).filter((l) => enabled.has(l)),
       });
+    for (const r of teams) add('TEAM', r.slug, r.updatedAt, r.name);
+    for (const r of works) add('WORK', r.id, r.updatedAt, r.title);
     for (const r of events) add('EVENT', r.slug, r.updatedAt, r.name);
     for (const r of articles) add('ARTICLE', r.slug, r.updatedAt, r.title);
     for (const r of products) add('PRODUCT', r.slug, r.updatedAt, r.name);

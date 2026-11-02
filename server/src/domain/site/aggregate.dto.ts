@@ -1,3 +1,4 @@
+import { WorkCardDto } from '../review/review.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   BannerItemDto,
@@ -15,7 +16,7 @@ export class HomeViewDto {
   @ApiProperty({ type: [ExpertCardDto] }) featuredExperts!: ExpertCardDto[];
   @ApiProperty({ type: [AboutStatItemDto] }) stats!: AboutStatItemDto[];
   @ApiProperty({ type: [PartnerItemDto] }) partners!: PartnerItemDto[];
-  @ApiProperty({ type: 'array', items: { type: 'object' }, maxItems: 0 }) featuredWorks!: never[];
+  @ApiProperty({ type: [WorkCardDto] }) featuredWorks!: WorkCardDto[];
   @ApiProperty({ type: 'object', nullable: true, additionalProperties: false, enum: [null] })
   currentVote!: null;
   @ApiProperty({ type: 'array', items: { type: 'object' }, maxItems: 0 }) topRanking!: never[];

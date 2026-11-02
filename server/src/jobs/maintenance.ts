@@ -1,3 +1,4 @@
+import { Videos } from '../domain/review/videos';
 import { TransactionRetention } from './transaction-retention';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Db } from '../infra/prisma';
@@ -24,6 +25,7 @@ export class Maintenance implements OnApplicationBootstrap {
     private readonly notifications: Notifications,
     private readonly jobs: Jobs,
     private readonly transactions: TransactionRetention,
+    private readonly videos: Videos,
   ) {
     jobs.register('retention.cleanup', () => this.cleanup());
     jobs.register('alerts.check', () => this.alerts());
@@ -55,6 +57,7 @@ export class Maintenance implements OnApplicationBootstrap {
         if (count < 500) break;
       }
     }
+    removed.videos = await this.videos.cleanup();
     const anonymized = await this.transactions.cleanup(config.transactionPiiYears, new Date(now));
     removed.orders_anonymized = anonymized.orders;
     removed.registrations_anonymized = anonymized.registrations;

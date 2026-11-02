@@ -1,3 +1,4 @@
+import { WorkCardDto } from '../review/review.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import { ImageDto } from '../auth/user-response.dto';
 import { I18nInfoDto, ContentCountryDto, PriceViewDto, SeoViewDto } from '../content/shared.dto';
@@ -84,13 +85,7 @@ export class EventDetailDto extends EventCardDto {
   @ApiProperty({ type: EventSeasonRefDto }) season!: EventSeasonRefDto;
   @ApiProperty({ type: [CustomerServiceItemDto] }) customerServices!: CustomerServiceItemDto[];
   @ApiProperty({ type: [ArticleCardDto] }) relatedArticles!: ArticleCardDto[];
-  @ApiProperty({
-    type: 'array',
-    items: { type: 'object' },
-    maxItems: 0,
-    description: 'Empty until P3',
-  })
-  works!: never[];
+  @ApiProperty({ type: [WorkCardDto] }) works!: WorkCardDto[];
   @ApiProperty({ type: SeoViewDto }) seo!: SeoViewDto;
   @ApiProperty({ type: [String] }) availableLocales!: string[];
 }

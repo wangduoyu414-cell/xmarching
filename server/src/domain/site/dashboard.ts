@@ -10,7 +10,7 @@ import { DashboardQueryDto } from './dashboard.dto';
 import { TranslationStore, TranslatableType, textFields } from '../content/translation-store';
 import { translationStatus } from '../content/translation-meta';
 export { businessRange as dashboardRange } from '../../common/date-range';
-// Only content exposed in P1 contributes; unpublished drafts and disabled dictionaries do not.
+// Unpublished drafts and disabled dictionaries do not contribute.
 const PUBLISHED_TYPES: TranslatableType[] = [
   'ARTICLE',
   'ARTICLE_CATEGORY',
@@ -30,6 +30,8 @@ const PUBLISHED_TYPES: TranslatableType[] = [
   'CUSTOMER_SERVICE',
   'CURRENCY',
   'COUNTRY',
+  'TEAM',
+  'WORK',
 ];
 @Injectable()
 export class Dashboard {

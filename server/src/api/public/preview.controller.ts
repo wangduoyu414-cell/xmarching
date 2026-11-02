@@ -1,3 +1,4 @@
+import { TeamDetailDto, WorkPreviewDto } from '../../domain/review/review.dto';
 import { ProductDetailDto } from '../../domain/products/product-public.dto';
 import { EventDetailDto } from '../../domain/events/event-public.dto';
 import { BaseDetailDto, ExpertDetailDto } from '../../domain/content/catalog-public.dto';
@@ -32,6 +33,8 @@ export class PreviewsController {
     ExpertDetailDto,
     EventDetailDto,
     ProductDetailDto,
+    TeamDetailDto,
+    WorkPreviewDto,
   ])
   async view(
     @Param('type') type: string,

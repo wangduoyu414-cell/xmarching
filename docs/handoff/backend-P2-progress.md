@@ -61,3 +61,5 @@
 - 会员登记补齐5次/分钟、50次/24小时提交额度；演示seed加入6种报名和7种订单状态，重复执行不覆盖已有交易、不重复扣库存。
 - 最终5套受影响集成23项全部通过（transactions、dashboard、maintenance、membership、demo）；类型检查、受影响ESLint、Prettier、OpenAPI导出通过，契约无变化。日志p2-linkage-*。P2验收映射见backend-P2.md。
 - 后端P2已完成，前端联调尚待Claude。继续P3，无需再次确认。
+
+- P2最终运行补充：5163175镜像及本地3000更新成功，健康四项ok，运行paths/components与该提交契约一致；日志p2-linkage-{build,up}.log与p2-linkage-live.json。

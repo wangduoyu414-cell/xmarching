@@ -294,8 +294,8 @@ export class TranslationStore {
       CUSTOMER_SERVICE: ['customer-services', 'articles', 'events', 'products'],
       CURRENCY: ['site'],
       COUNTRY: ['site', 'experts', 'events'],
-      TEAM: ['teams', 'team:' + row.slug],
-      WORK: ['works', 'work:' + row.id, 'home'],
+      TEAM: ['teams', 'team:' + row.slug, 'works', 'rankings', 'events', 'home'],
+      WORK: ['works', 'work:' + row.id, 'home', 'teams', 'events', 'votes', 'rankings'],
       VOTE_CAMPAIGN: ['votes', 'home'],
     };
     if (type === 'EVENT' && typeof row.seasonId === 'string') {

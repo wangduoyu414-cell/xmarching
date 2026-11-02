@@ -1,3 +1,9 @@
+import { MockVideoController } from './api/mock-video.controller';
+import { AdminTeamController, AdminWorkController } from './api/admin/review.controller';
+import { ReviewController } from './api/public/review.controller';
+import { VodCallbackController } from './api/vod.controller';
+import { PublicReview } from './domain/review/public-review';
+import { Videos } from './domain/review/videos';
 import { TransactionRetention } from './jobs/transaction-retention';
 import { MessagesController } from './api/public/messages.controller';
 import {
@@ -137,6 +143,11 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    MockVideoController,
+    AdminTeamController,
+    AdminWorkController,
+    ReviewController,
+    VodCallbackController,
     AccountResourcesController,
     DashboardController,
     SiteAggregatesController,
@@ -198,6 +209,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminNewsletterController,
   ],
   providers: [
+    PublicReview,
+    Videos,
     Addresses,
     Inbox,
     Maintenance,

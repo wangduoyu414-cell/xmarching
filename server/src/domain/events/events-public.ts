@@ -1,3 +1,4 @@
+import { PublicReview, publishedWork } from '../review/public-review';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Event, Prisma } from '../../generated/prisma/client';
@@ -26,6 +27,7 @@ export class PublicEvents {
     private readonly cs: CustomerServices,
     private readonly articles: Articles,
     private readonly providers: Providers,
+    private readonly review: PublicReview,
   ) {}
   // The key changes at the exact phase/registration boundary even before the minute worker runs.
   // Versions prevent a request that read old timing from filling the new content's cache entry.
@@ -255,7 +257,14 @@ export class PublicEvents {
       },
       customerServices: await this.cs.list('EVENT', lang),
       relatedArticles: await Promise.all(related.map((a) => this.articles.card(a, lang))),
-      works: [],
+      works: await Promise.all(
+        (
+          await this.db.client.work.findMany({
+            where: { ...publishedWork(), eventId: row.id },
+            orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }],
+          })
+        ).map((w) => this.review.workCard(w, lang, locales)),
+      ),
       seo: {
         title: resolveText(seo.title, lang, locales).value,
         description: resolveText(seo.description, lang, locales).value,

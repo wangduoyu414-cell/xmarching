@@ -1,3 +1,4 @@
+import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -215,11 +216,10 @@ export class Providers {
         await this.s3.send(new DeleteObjectCommand({ Bucket: bucket(b), Key: k }));
       },
     };
-    const videos = new Set<string>();
+    // MOCK state lives in works.video; it must survive application restarts.
     this.vod = {
       createUploadAuth: async () => {
         const videoId = ulid();
-        videos.add(videoId);
         return {
           videoId,
           uploadAddress: env.get('STORAGE_ENDPOINT'),
@@ -227,12 +227,16 @@ export class Providers {
           expiresAt: new Date(Date.now() + 3600000),
         };
       },
-      getVideoInfo: async (id) => ({ status: videos.has(id) ? 'READY' : 'FAILED' }),
+      getVideoInfo: async (id) => ({
+        status: /^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) ? 'READY' : 'FAILED',
+        durationSec: 4,
+      }),
       signPlayUrl: async (id, ttl) => {
-        if (!videos.has(id)) throw new BizException('NOT_FOUND');
-        if (!env.get('VOD_MOCK_HLS_URL')) throw new BizException('UPSTREAM_UNAVAILABLE');
+        if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new BizException('NOT_FOUND');
+        const expires = Math.floor(Date.now() / 1000) + ttl;
+        const url = `${env.get('APP_BASE_URL').replace(/\/$/, '')}/api/internal/mock-video/${id}/index.m3u8?expires=${expires}&signature=${mockVideoSignature(env, id, expires)}`;
         return {
-          hlsUrl: env.get('VOD_MOCK_HLS_URL'),
+          hlsUrl: env.get('VOD_MOCK_HLS_URL') || url,
           expiresAt: new Date(Date.now() + ttl * 1000),
         };
       },
@@ -243,9 +247,7 @@ export class Providers {
         const expected = createHmac('sha256', secret).update(body).digest();
         return actual.length === expected.length && timingSafeEqual(actual, expected);
       },
-      deleteVideo: async (id) => {
-        videos.delete(id);
-      },
+      deleteVideo: async () => undefined,
     };
   }
   async storageHealthy() {

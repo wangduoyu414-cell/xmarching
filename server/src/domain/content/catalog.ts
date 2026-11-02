@@ -22,7 +22,9 @@ export type CatalogType =
   | 'LEADER'
   | 'EXPERT'
   | 'CUSTOMER_SERVICE'
-  | 'PRODUCT_CATEGORY';
+  | 'PRODUCT_CATEGORY'
+  | 'TEAM'
+  | 'WORK';
 interface Definition {
   fields: readonly string[];
   nullable: readonly string[];
@@ -33,6 +35,42 @@ interface Definition {
   json?: string[];
 }
 const definitions: Record<CatalogType, Definition> = {
+  TEAM: {
+    fields: [
+      'slug',
+      'name',
+      'logoFileId',
+      'country',
+      'city',
+      'type',
+      'foundedYear',
+      'intro',
+      'website',
+      'socials',
+      'sort',
+    ],
+    nullable: ['logoFileId', 'foundedYear', 'intro', 'website'],
+    files: { logoFileId: 'CONTENT_IMAGE' },
+    json: ['socials'],
+    state: true,
+    sort: ['sort', 'createdAt'],
+  },
+  WORK: {
+    fields: [
+      'title',
+      'teamId',
+      'eventId',
+      'seasonId',
+      'description',
+      'coverFileId',
+      'featured',
+      'sort',
+    ],
+    nullable: ['teamId', 'eventId', 'description', 'coverFileId'],
+    files: { coverFileId: 'CONTENT_IMAGE' },
+    state: true,
+    sort: ['publishedAt', 'likeCount', 'viewCount', 'sort'],
+  },
   PRODUCT_CATEGORY: {
     fields: ['slug', 'name', 'enabled', 'sort'],
     nullable: [],
@@ -171,6 +209,10 @@ export type CatalogQuery = CatalogQueryDto & {
   scene?: string;
   position?: string;
   active?: boolean;
+  seasonId?: string;
+  eventId?: string;
+  teamId?: string;
+  videoStatus?: string;
 };
 @Injectable()
 export class ContentCatalog {
@@ -228,6 +270,12 @@ export class ContentCatalog {
             ]),
           ),
         );
+    if (type === 'WORK') {
+      const video = row.video as Record<string, unknown>;
+      result.video = video?.videoId
+        ? Object.fromEntries(Object.entries(video).filter(([key]) => key !== 'pendingDeleteIds'))
+        : null;
+    }
     return result;
   }
   async detail(type: CatalogType, id: string) {
@@ -237,8 +285,18 @@ export class ContentCatalog {
     const locale = await this.db.client.locale.findFirstOrThrow({ where: { isDefault: true } });
     const where: Record<string, unknown> = { deletedAt: q.deleted ? { not: null } : null },
       now = new Date();
-    for (const field of ['enabled', 'status', 'position', 'featured', 'country'] as const)
+    for (const field of [
+      'enabled',
+      'status',
+      'position',
+      'featured',
+      'country',
+      'seasonId',
+      'eventId',
+      'teamId',
+    ] as const)
       if (q[field] !== undefined) where[field] = q[field];
+    if (q.videoStatus) where.video = { path: '$.status', equals: q.videoStatus };
     if (q.specialty) where.specialties = { array_contains: [q.specialty] };
     if (q.scene) where.scenes = { array_contains: [q.scene] };
     const clauses: object[] = [];
@@ -318,6 +376,28 @@ export class ContentCatalog {
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'lat', message: 'Coordinates must be supplied together' },
       ]);
+    if (type === 'WORK') {
+      const season = await tx.season.findFirst({
+        where: { id: String(row.seasonId), deletedAt: null },
+      });
+      const team = row.teamId
+        ? await tx.team.findFirst({ where: { id: String(row.teamId), deletedAt: null } })
+        : null;
+      const event = row.eventId
+        ? await tx.event.findFirst({ where: { id: String(row.eventId), deletedAt: null } })
+        : null;
+      if (
+        !season ||
+        (row.teamId && !team) ||
+        (row.eventId && (!event || event.seasonId !== season.id))
+      )
+        throw new BizException('VALIDATION_FAILED', 400, [
+          { field: 'seasonId', message: 'Existing season, team and matching event required' },
+        ]);
+      row.seasonId = season.id;
+      row.teamId = team?.id ?? null;
+      row.eventId = event?.id ?? null;
+    }
     if (type === 'BANNER') {
       for (const field of ['imagePc', 'imageMobile']) {
         validateLText(row[field], locales, true, field);
@@ -445,6 +525,7 @@ export class ContentCatalog {
                   id: ulid(),
                   createdBy: actor.adminId,
                   ...(def.state ? { status: 'DRAFT' } : {}),
+                  ...(type === 'WORK' ? { video: {}, featured: next.featured ?? false } : {}),
                 },
               });
           await this.audit.write(
@@ -492,6 +573,14 @@ export class ContentCatalog {
           (await tx.product.count({ where: { categoryId: old.id } }))
         )
           throw new BizException('INVALID_STATE_TRANSITION');
+        if (
+          action === 'publish' &&
+          type === 'WORK' &&
+          (old.video as { status?: string })?.status !== 'READY'
+        )
+          throw new BizException('VALIDATION_FAILED', 400, [
+            { field: 'video', message: 'Video must be READY before publishing' },
+          ]);
         if (action === 'publish') {
           const locales = await tx.locale.findMany();
           for (const field of TRANSLATABLE[type].required)
@@ -503,7 +592,13 @@ export class ContentCatalog {
             ? { deletedAt: new Date() }
             : action === 'restore'
               ? { deletedAt: null }
-              : { status: action === 'publish' ? 'PUBLISHED' : 'DRAFT' };
+              : {
+                  status:
+                    action === 'publish' ? 'PUBLISHED' : type === 'WORK' ? 'OFFLINE' : 'DRAFT',
+                  ...(type === 'WORK' && action === 'publish'
+                    ? { publishedAt: old.publishedAt ?? new Date() }
+                    : {}),
+                };
         const saved = await this.model(type, tx).update({
           where: { id },
           data: { ...data, updatedBy: actor.adminId, version: { increment: 1 } },

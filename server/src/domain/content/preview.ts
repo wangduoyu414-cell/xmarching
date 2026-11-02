@@ -1,3 +1,4 @@
+import { PublicReview } from '../review/public-review';
 import { Products } from '../products/products';
 import { PublicProducts } from '../products/products-public';
 import { Events } from '../events/events';
@@ -12,7 +13,16 @@ import { Principal } from '../auth/sessions';
 import { AdminAuth } from '../auth/admin-auth';
 import { Articles } from './articles';
 import { Pages } from './pages';
-export const PREVIEW_TYPES = ['article', 'page', 'base', 'expert', 'event', 'product'] as const;
+export const PREVIEW_TYPES = [
+  'article',
+  'page',
+  'base',
+  'expert',
+  'event',
+  'product',
+  'team',
+  'work',
+] as const;
 export type PreviewType = (typeof PREVIEW_TYPES)[number];
 @Injectable()
 export class Previews {
@@ -28,6 +38,7 @@ export class Previews {
     private readonly publicProducts: PublicProducts,
     private readonly events: Events,
     private readonly publicEvents: PublicEvents,
+    private readonly review: PublicReview,
   ) {}
   async issue(type: PreviewType, id: string, principal: Principal) {
     const permissions = (await this.admins.me(principal.id)).permissions;
@@ -42,7 +53,16 @@ export class Previews {
             ? await this.products.detail(id)
             : type === 'event'
               ? await this.events.detail(id)
-              : await this.catalog.detail(type === 'base' ? 'BASE' : 'EXPERT', id);
+              : await this.catalog.detail(
+                  type === 'base'
+                    ? 'BASE'
+                    : type === 'team'
+                      ? 'TEAM'
+                      : type === 'work'
+                        ? 'WORK'
+                        : 'EXPERT',
+                  id,
+                );
     if ('deletedAt' in row && row.deletedAt) throw new BizException('NOT_FOUND');
     const exp = Math.floor(Date.now() / 1000) + 1800;
     const token = this.jwt.sign(
@@ -66,6 +86,8 @@ export class Previews {
     } catch {
       throw new BizException('UNAUTHENTICATED');
     }
+    if (type === 'team') return this.review.team(id, lang, true);
+    if (type === 'work') return this.review.work(id, lang, undefined, true);
     if (type === 'article') return this.articles.detail(id, lang, true, true);
     if (type === 'page') return this.pages.publicView(id, lang, undefined, true);
     if (type === 'product') return this.publicProducts.detail(id, lang, true);
