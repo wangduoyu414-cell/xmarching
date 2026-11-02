@@ -25,6 +25,13 @@
 
 修正后正常备份恢复到xmarching_restore_p5safe成功（64表/10次迁移）；无破坏的USE xmarching探针收到权限拒绝，客户端命令探针被禁用，两次失败均清理临时账号，原业务库迁移记录保持10条。最后核对临时账号数量为0。独立静态复核确认原发现关闭，脚本SHA-256为d01fba75d44d53f9e22516035a233778301cb8903ecf016042b3114cb8013984。
 
+## 最终本地运行版本
+
+- 代码提交：`2466441518ddc253d759f24c65cdb90274a3193f`。只从该提交的server归档构建，没有包含工作区前端改动；后续交接记录提交不改变此运行候选。
+- 镜像：`xmarching-backend:2466441`，本地镜像ID `sha256:82381dd3346291fe722a7b1d9a67943d0f51cb394d50d3f432663fb280b8a3b6`；容器revision标签与完整提交号一致。
+- 3000端口已更新，容器healthy；db/redis/search/storage均ok。实时Swagger的paths/components与该提交contracts/openapi.json一致：301路径、395操作、646 schema。首页4作品、当前投票、4条榜单数据正常。证据：p5-image-build.log、p5-local-update.log、p5-final-live.json。
+- 当前容器内`pnpm keys:reencrypt`只读执行exit0：会员密文检查2条、outdated0、updated0；管理员TOTP及待投递密文当前均0条。未改变密钥或数据；p5-key-dry-run.log。合成三类数据的实际改写已由隔离测试事务验证。
+
 ## 仍需上线负责人完成
 
 真实供应商适配与账号、域名/服务器、企业资质、协议法务文本、前端完整联调、生产凭据/证书与备份目标。后端的本地MOCK交付不等于网站已经可对公众收费运营。
