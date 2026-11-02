@@ -144,6 +144,9 @@ export class OAuth {
         const identity = await findOAuth(tx, proof);
         if (!identity) return null;
         await this.users.lockUser(tx, identity.userId);
+        const currentIdentity = await findOAuth(tx, proof);
+        if (!currentIdentity || currentIdentity.userId !== identity.userId)
+          throw new BizException('LOGIN_FAILED');
         await attachOAuth(tx, proof, identity.userId);
         await tx.user.update({
           where: { id: identity.userId },
@@ -192,7 +195,12 @@ export class OAuth {
               : { verifiedEmailKey: target.value },
         });
         if (!user) return null;
-        await this.users.lockUser(tx, user.id, true);
+        const current = await this.users.lockUser(tx, user.id, true);
+        if (
+          (target.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey) !==
+          target.value
+        )
+          throw new BizException('VERIFY_CODE_INVALID');
         await attachOAuth(tx, proof, user.id);
         await tx.user.update({
           where: { id: user.id },

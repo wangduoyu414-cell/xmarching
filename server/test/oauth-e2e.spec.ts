@@ -8,6 +8,7 @@ import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Env } from '../src/config/env';
 import { OAuth } from '../src/domain/auth/oauth';
+import { UserAuth } from '../src/domain/auth/user-auth';
 import { Prisma } from '../src/generated/prisma/client';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
@@ -280,7 +281,72 @@ describe('P4 local OAuth binding and session boundaries', () => {
       }),
     ).toBe(1);
   });
-  test('P4-O6 share signing accepts only website URLs; production never admits MOCK', async () => {
+  test('P4-O6 contact reassignment during bind cannot issue a session for the former owner', async () => {
+    const id = ulid(),
+      address = run.toLowerCase() + '.moved@example.test';
+    ids.push(id);
+    await db.client.user.create({
+      data: {
+        id,
+        nickname: 'Moved contact',
+        birthDate: new Date('1990-01-01'),
+        email: address,
+        verifiedEmailKey: address,
+        emailVerifiedAt: new Date(),
+        isMinor: false,
+        locale: 'en',
+        status: 'ACTIVE',
+        registerChannel: 'EMAIL',
+        registeredIp: '127.0.0.1',
+      },
+    });
+    const initial = await login(await grant('QQ', run + '_moved'));
+    const users = app.get(UserAuth),
+      original = users.lockUser.bind(users);
+    const spy = jest
+      .spyOn(users, 'lockUser')
+      .mockImplementation(async (tx, userId, active, sessionId) => {
+        if (userId === id)
+          await db.client.user.update({
+            where: { id },
+            data: { email: 'new.' + address, verifiedEmailKey: 'new.' + address },
+          });
+        return original(tx, userId, active, sessionId);
+      });
+    try {
+      expect((await bind(initial.body.data.bindTicket, address)).status).toBe(400);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await db.client.userIdentity.count({ where: { userId: id } })).toBe(0);
+    expect(await db.client.userSession.count({ where: { userId: id } })).toBe(0);
+  });
+  test('P4-O7 identity removed while login waits for account lock cannot be reattached', async () => {
+    const identity = await db.client.userIdentity.findUniqueOrThrow({
+      where: { provider_openId: { provider: 'QQ', openId: 'mock:' + run + '_new' } },
+    });
+    const g = await grant('QQ', run + '_new'),
+      users = app.get(UserAuth),
+      original = users.lockUser.bind(users);
+    const sessions = await db.client.userSession.count({ where: { userId: identity.userId } });
+    const spy = jest
+      .spyOn(users, 'lockUser')
+      .mockImplementation(async (tx, id, active, sessionId) => {
+        if (id === identity.userId)
+          await db.client.userIdentity.deleteMany({ where: { userId: id, provider: 'QQ' } });
+        return original(tx, id, active, sessionId);
+      });
+    try {
+      expect((await login(g)).status).toBe(401);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await db.client.userIdentity.count({ where: { userId: identity.userId } })).toBe(0);
+    expect(await db.client.userSession.count({ where: { userId: identity.userId } })).toBe(
+      sessions,
+    );
+  });
+  test('P4-O8 share signing accepts only website URLs; production never admits MOCK', async () => {
     const r = await api
       .get('/api/v1/wechat/jssdk-config')
       .query({ url: 'http://localhost:3001/en/works/demo#part' })
