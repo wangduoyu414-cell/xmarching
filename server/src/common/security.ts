@@ -1,4 +1,10 @@
-import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiSecurity } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiSecurity,
+  ApiExtension,
+} from '@nestjs/swagger';
 import {
   CanActivate,
   ExecutionContext,
@@ -32,7 +38,8 @@ export function Public(): ClassDecorator & MethodDecorator {
   }) as ClassDecorator & MethodDecorator;
 }
 // Signature verification is mandatory in each explicitly decorated provider endpoint.
-export const ProviderCallback = () => SetMetadata('providerCallback', true);
+export const ProviderCallback = () =>
+  applyDecorators(SetMetadata('providerCallback', true), ApiExtension('x-provider-callback', true));
 export const RequireConsents = () => SetMetadata('consents', true);
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata('permissions', permissions);

@@ -66,7 +66,10 @@ export function documentTransport(doc: OpenAPIObject) {
           content: { 'application/json': { schema: { $ref: getSchemaPath(ErrorResponseDto) } } },
         };
       }
-      if (method !== 'get')
+      if (
+        method !== 'get' &&
+        !(operation as unknown as Record<string, unknown>)['x-provider-callback']
+      )
         operation.parameters = [
           ...(operation.parameters ?? []),
           {

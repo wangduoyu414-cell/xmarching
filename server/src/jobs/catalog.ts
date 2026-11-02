@@ -18,4 +18,6 @@ export const JOB_CATALOG = [
   { name: 'vod.pollTranscoding', phase: 3, every: 600000 },
   { name: 'retention.cleanup', phase: 1, pattern: '0 4 * * *' },
   { name: 'alerts.check', phase: 1, every: 600000 },
+  { name: 'payments.expire', phase: 4, every: 600000 },
+  { name: 'payments.reconcile', phase: 4, pattern: '30 3 * * *' },
 ] as const;

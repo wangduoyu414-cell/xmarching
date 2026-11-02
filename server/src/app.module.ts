@@ -1,5 +1,10 @@
 import { VoteModeration } from './domain/voting/vote-moderation';
 import { OAuth } from './domain/auth/oauth';
+import { Payments } from './domain/payments/payments';
+import { MockPayments } from './domain/payments/mock-payments';
+import { PaymentsController } from './api/public/payments.controller';
+import { AdminPaymentsController } from './api/admin/payments.controller';
+import { MockPaymentsController } from './api/mock-payments.controller';
 import { OAuthController } from './api/public/oauth.controller';
 import { MockOAuthController } from './api/mock-oauth.controller';
 import { Results } from './domain/results/results';
@@ -214,6 +219,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AuditController,
     UserSessionController,
     OAuthController,
+    PaymentsController,
+    AdminPaymentsController,
+    MockPaymentsController,
     MockOAuthController,
     MeController,
     MembershipsController,
@@ -290,6 +298,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Consents,
     UserAuth,
     OAuth,
+    Payments,
+    MockPayments,
     AccountDeletion,
     Files,
     Memberships,

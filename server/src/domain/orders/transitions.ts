@@ -10,6 +10,7 @@ import { checkedAmount } from '../registrations/quotes';
 import { lockAccount } from '../auth/account-state';
 import { Settings } from '../site/settings';
 import { OfflinePayments } from '../payments/offline';
+import { requireOffline, closePendingPayments } from '../payments/online-boundary';
 import { Jobs } from '../../jobs/jobs';
 import { Orders, OrderActor } from './orders';
 import { OrderConfig } from './quotes';
@@ -91,12 +92,14 @@ export class OrderTransitions implements OnApplicationBootstrap {
       });
     }
   }
-  private async apply(
+  async apply(
     tx: Prisma.TransactionClient,
     row: Order,
     input: OrderTransitionDto,
     actor: OrderActor,
+    online = false,
   ) {
+    await requireOffline(tx, 'ORDER', row.id, input, online);
     const allowed = (statuses: string[]) => {
       if (!statuses.includes(row.status)) throw new BizException('INVALID_STATE_TRANSITION');
     };
@@ -162,6 +165,7 @@ export class OrderTransitions implements OnApplicationBootstrap {
         break;
       case 'CANCEL': {
         allowed(['PENDING_CONFIRM', 'AWAITING_PAYMENT']);
+        await closePendingPayments(tx, 'ORDER', row.id);
         if (actor.type === 'ADMIN' && !input.reason?.trim())
           throw new BizException('VALIDATION_FAILED');
         if (row.stockLocked)

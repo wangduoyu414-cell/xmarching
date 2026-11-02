@@ -7,6 +7,7 @@ import { HttpRequest } from '../../common/http';
 import { lockAccount } from '../auth/account-state';
 import { Settings } from '../site/settings';
 import { OfflinePayments } from '../payments/offline';
+import { requireOffline, closePendingPayments } from '../payments/online-boundary';
 import { Jobs } from '../../jobs/jobs';
 import { Registrations, RegistrationConfig } from './registrations';
 import {
@@ -36,7 +37,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     if (process.env.OPENAPI_EXPORT !== 'true')
       await this.jobs.schedule('registration.paymentTimeout', 600000);
   }
-  private async locked(tx: Prisma.TransactionClient, id: string, actor: Actor) {
+  async locked(tx: Prisma.TransactionClient, id: string, actor: Actor) {
     const found = await tx.registration.findFirst({ where: { id, targetType: 'EVENT' } });
     if (!found || (actor.type === 'USER' && found.userId !== actor.id))
       throw new BizException('NOT_FOUND');
@@ -47,12 +48,14 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     await tx.$queryRaw`SELECT id FROM registrations WHERE id=${found.id} FOR UPDATE`;
     return tx.registration.findUniqueOrThrow({ where: { id: found.id } });
   }
-  private async apply(
+  async apply(
     tx: Prisma.TransactionClient,
     row: Registration,
     input: RegistrationTransitionDto,
     actor: Actor,
+    online = false,
   ) {
+    await requireOffline(tx, 'REGISTRATION', row.id, input, online);
     const now = new Date();
     let data: Prisma.RegistrationUpdateInput;
     let key: string;
@@ -111,6 +114,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
         break;
       case 'CANCEL':
         allowed(['SUBMITTED', 'AWAITING_PAYMENT']);
+        await closePendingPayments(tx, 'REGISTRATION', row.id);
         if (actor.type === 'ADMIN') reason();
         data = {
           status: 'CANCELLED',

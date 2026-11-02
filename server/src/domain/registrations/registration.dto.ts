@@ -41,6 +41,9 @@ export const PAYMENT_METHODS = [
   'CASH',
   'PAYPAL_MANUAL',
   'OTHER',
+  'WECHAT_PAY',
+  'ALIPAY',
+  'PAYPAL',
 ];
 export class RegistrationQuoteInputDto {
   @ApiProperty() @IsString() @Length(26, 26) eventId!: string;
