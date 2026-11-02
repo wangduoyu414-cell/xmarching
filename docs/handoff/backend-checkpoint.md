@@ -3,11 +3,11 @@
 - 目标：P0～P5约定的本地后端交付已完成；2026-11-02负责人要求继续并确认首发全部功能保留，服务商未定、优先了解免费方案。真实平台接入需按选型/账号细则继续，未授权开户付费或生产发布。
 - 分工与边界：Claude负责apps/、packages/及规划原文；GPT只写server/、后端deploy/、docs/handoff/、contracts/。按模块明确路径提交、不push、不提交.env，保留共享目录他人改动。生产真实账号/付费服务/正式部署不由本轮推定授权。
 - 已完成：P0/P1及FR-1～FR-6，P2交易与联动，P3队伍作品/投票/榜单/成绩，P4三方与支付MOCK。分期交接在backend-P0.md～backend-P4.md。
-- 完成状态：P0～P5已按约定完成本地后端交付，后续投票计数答复也已落实。3000运行bded759dee470c079e99888a3caa83a18fbdcefc；镜像由该提交归档构建，revision标签一致。301路径/395操作/646 schema与提交契约一致，健康四项ok，首页4作品/当前投票/4榜单条目正常。
+- 完成状态：P0～P5按原约定完成本地交付，后续进入真实供应商适配。3000现运行d0b6f8854c21a0e8598aac8a8ec67536aae73fe2；Git归档构建，revision一致。镜像ID sha256:e02e086fd4ae6983495add7a2cf3f8e86e12b8662c93218a5ea968380041e862；301路径/395操作/647 schema与实时契约一致，健康四项ok。
 - 验证：P3最终联动22项；P4 OAuth 8项、支付6项、受影响P2回归16项；P5相关单元30项及类型/lint/契约5项已通过。会员密文格式修正后针对性单元3项及真实MySQL回归1项通过。TLS代理与64表/10次迁移隔离恢复已完成；独立复核发现的导入权限边界已修复并通过正常恢复、跨库拒绝和客户端命令禁用探针，临时账号清理为0。证据在server/.local/p5-*。
 - 运行环境：API3000，前端3001/3002；本机Docker数据库3307、Redis、Meili、MinIO、Mailpit8025。开发与测试隔离：xmarching_test/Redis15/test_content_；数据库写验收单进程串行。实际管理员密码只在.local中，不输出。
-- 后续接续：Claude继续前端联调；真实服务接入进度见backend-production-progress.md。负责人已选择Frankfurter日更、Turnstile、Azure F0；汇率代码f47e061已完成单元/DB/外部接口验证，接着实现验证码与翻译。不关闭功能，不绕过生产MOCK校验。
+- 后续接续：Claude继续前端；真实服务进度见backend-production-progress.md。Frankfurter已启用；Turnstile/Azure适配与本地流程完成，尚需负责人账号配置和Claude真实组件联调。短信/视频/OAuth/支付真实渠道待定，不关闭需求，不绕过生产MOCK校验。
 - 后续缺口：剩余短信/视频/P4真实供应商适配与资质、域名/服务器、正式协议、前端全流程与生产验收；已选三平台按新授权接入。备份/隔离恢复库只留本机，本地MOCK完成不代表生产上线。
 - 新答复已完成：flaggedCount为当前待复核数量；FLAGGED转作废或恢复均减一，恢复有效票时加voteCount，重复操作不重计。投票/迁移6项、契约5项、类型/lint/导出通过；本地第11次迁移已执行，计数差异0。更新前已备份，停旧API/worker后才迁移和启新版本；此语义变更按forward_only处理。证据vote-pending-*，前端刷新回调未计入本轮通过范围。
 - 2026-11-02回调接续：官网未启动导致当前连接拒绝；已启动3001并验证真实容器HTTP200/错误密钥401/队列completed。投票测试改为独立HTTP回调，6项通过且刷新失败0条；只改测试和文档，不重建后端。证据revalidation-*。各页面浏览器验收仍由Claude继续。
-- 2026-11-02供应商：Frankfurter适配f47e061、Turnstile适配f79f2a0、Azure适配078158e已提交。Frankfurter真实12币种通过；Turnstile官方dummy成功/失败/已使用三个实连通过，严格域名/场景验证与测试密钥隔离经独立复核。Azure协议fixture与15项真实数据库工作流通过，未做真实账号调用。接下来将最终提交归档构建到本地3000，只启用真实FX；当前无新账号密钥，不动前端、不push。
+- 2026-11-02供应商：Frankfurter适配f47e061、Turnstile适配f79f2a0、Azure适配078158e已提交。汇率12币种实连通过；Turnstile官方dummy三种结果实连通过，验证边界经独立复核。Azure fixture与15项真实DB工作流通过、最终错误原因1项复验通过；汇率最终5项通过，全后端lint/类型通过。当前配置只将FX由MOCK切FRANKFURTER，无密钥改动。运行中worker已获取全部7个已启用外币，快照2026-11-02、24小时调度、stale=false；另5个外币没有被擅自启用。运行检查初版币种数假设错误已按实际配置修正，只读复验exit0。证据providers-*；下一步需站点/Azure账号及前端组件，不可称生产验收完成。

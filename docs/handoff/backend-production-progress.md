@@ -18,7 +18,7 @@
 |---|---|
 | 人机验证 | [Cloudflare Turnstile Free](https://developers.cloudflare.com/turnstile/plans/)有免费生产套餐、无限验证请求，最多20组件；需账号/站点配置，目标用户网络可用性尚未实测。 |
 | 翻译 | [Azure Translator F0](https://www.microsoft.com/en-us/translator/business/faq/)每月200万字符；用完暂停，付费升级才继续。不同目标语言分别消耗额度，不能理解为无限翻译。 |
-| 汇率 | [Frankfurter](https://frankfurter.dev/)免费、无需API key、自动日更；已只读实测CNY基准覆盖项目另外12币种，HTTP200、无缺失、正数汇率，记录free-fx-probe.json。日更不能等同于原规划10分钟新行情，需确认口径再实现。未写入业务汇率库。 |
+| 汇率 | [Frankfurter](https://frankfurter.dev/)免费、无需API key、自动日更；实测CNY基准覆盖项目另外12币种。负责人已确认日更口径；本轮已完成适配与本地真实入库，见下方记录。 |
 | 短信 | [阿里云短信](https://help.aliyun.com/zh/sms/product-overview/billing-overview/)提供测试额度和付费发送，不能把测试包当长期免费。尚未选定或开通。 |
 | 视频 | 托管存储/播放需用量预算。例如[Cloudflare Stream](https://developers.cloudflare.com/stream/pricing/)每1000分钟存储容量5美元/月、每1000分钟观看1美元；这仅为费用示例，不是已选服务商。 |
 | 支付 | 真实交易需按最终渠道费率预算；例如[Stripe标准价](https://stripe.com/pricing)按成功交易收费。这里未选择Stripe，也未替换规划中的支付渠道。 |
@@ -61,3 +61,12 @@
 - e2e启动脚本固定SMS/CAPTCHA/FX/TRANSLATE/VOD为MOCK，与开发.env的真实供应商选择隔离。实际供应商协议通过独立适配测试/明确的实连探针验证，测试不会自动消耗真实短信或翻译额度。
 - 全后端lint首次发现测试文件的一处排版差异，格式修正后全量lint通过；类型通过。Azure最终reason回归1项通过（其余14项本次跳过，之前整组15项已通过）。
 - 本地更新属于配置切换，需要同步后端代码与FX_PROVIDER；不新增迁移，不改旧订单/报名报价。切回旧镜像前须把FX_PROVIDER还原MOCK并确认调度，不可直接用不识别FRANKFURTER的旧镜像。Turnstile/Azure本地保持MOCK，直至账号和前端准备完毕。
+
+## 本地更新结果（2026-11-02）
+
+- Execute目标仅本机3000。候选`d0b6f8854c21a0e8598aac8a8ec67536aae73fe2`从Git归档构建，未包含工作区前端变更；镜像`xmarching-backend:d0b6f88`，实际容器镜像ID `sha256:e02e086fd4ae6983495add7a2cf3f8e86e12b8662c93218a5ea968380041e862`，revision标签一致。
+- 只修改本地.env的`FX_PROVIDER=FRANKFURTER`，无密钥改动、无开户付费、无push或生产发布。旧镜像仍保留。兼容类别C、guarded回退：旧版无法识别新provider配置，回退需还原配置并核对调度；本次无新迁移或历史订单数据改写。
+- 真实BullMQ worker完成`fx.refresh`，快照来源FRANKFURTER，参考日期2026-11-02；自动周期86400000ms。数据库配置仍为10分钟，但此日更源实际下限1440分钟，建议运营在后台同步显示值为1440。
+- 当前启用币种是CNY+7个外币，实际快照与已启用集合完全一致；全12外币覆盖由独立实连证明。首次运行检查错误地要求启用12个外币而退出1，随后只读核对实际币种配置并修正检查，最终exit0，没有擅自启用额外币种或重复写入汇率。
+- 运行健康db/redis/search/storage均ok；公共汇率stale=false；`/site.captcha={provider:'MOCK',siteKey:null}`；实时Swagger paths/components与契约完全一致，301路径、395操作、647 schema。证据：`server/.local/providers-image-build.log`、`providers-local-update.log`、`providers-runtime{,-initial}.json`。
+- Claude接续：重生成前端接口类型；按本文件action表接Turnstile组件。负责人准备自己的Turnstile站点和Azure F0资源，密钥仅配置到部署端，不发聊天记录。之后再验收真实挑战和真实翻译。短信、视频、OAuth/在线支付真实渠道、正式环境与全站前端仍有后续工作。
