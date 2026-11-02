@@ -1,6 +1,6 @@
 # xmarching 后端
 
-P0 工程与 P1 业务模块。NestJS 12、Prisma 7、MySQL 8、Redis 7、BullMQ 6；TypeScript strict。官网和管理界面由前端实现。模块状态与实际验证证据见 [P1 进度](../docs/handoff/backend-P1-progress.md)，本文件不表示所有期次或生产上线已完成。
+P0～P5 后端本地交付。NestJS 12、Prisma 7、MySQL 8、Redis 7、BullMQ 6；TypeScript strict。官网和管理界面由前端实现。功能、使用方式和验证证据见 [全后端交接](../docs/handoff/backend-complete.md)；三方平台与支付按本轮范围提供 MOCK，真实适配和生产上线仍待后续完成。
 
 ## 本地运行
 
@@ -27,10 +27,10 @@ Docker Desktop 的命令若尚未进入当前终端 PATH，可先执行 `export 
 
 - 后台前缀 `/api/admin/v1`；管理员登录 `POST /auth/login`，开发人机验证票据为 `dev-pass`。需要提供 `username`、`password`、`captchaTicket`。
 - 所有写请求携带 `X-Requested-With: xmarching-admin`（官网为 `xmarching-web`）；Cookie 请求须带允许的 `Origin` 或 `Referer`。Bearer 只免除 Origin 校验。
-- Cookie 在本地 HTTP 环境不设 Secure；生产环境必须 Secure。默认不信任代理提供的客户端 IP，P5 配置实际反向代理时再设置可信代理范围。
+- Cookie 在本地 HTTP 环境不设 Secure；生产环境必须 Secure。默认不信任代理提供的客户端 IP；部署时通过 TRUST_PROXY 指定实际反向代理 IP/CIDR，不接受 true 或跳数。
 - `GET /auth/me` 返回角色、权限、`mustChangePassword`、`totpEnabled`。必须改密时仅 `/auth/me`、`/auth/password`、`/auth/logout` 可访问。
 - 管理员创建使用 `{username,password,displayName,email?,phone?,roleIds}`；更新使用 `{displayName?,email?,phone?,status?,roleIds?}`。管理员和角色没有 `version`/`sort` 字段，不能使用内容资源的排序接口。实际请求和响应详见 `contracts/openapi.json`。
-- `/api/v1/site` 返回完整 SiteConfig，名称按请求语言解析；`/home` 聚合首页。P1 账号、会员、内容、赛事展示、商品展示、搜索均已提供；下单、报名提交、站内通知、作品与投票属于后续期次，不能只依据功能开关调用。
+- `/api/v1/site` 返回完整 SiteConfig，名称按请求语言解析；`/home` 聚合首页。P1～P3 的账号、会员、内容、赛事、商品、搜索、订单、报名、站内通知、作品、投票及榜单均已提供；P4 三方登录与支付完成本地 MOCK，真实接入待资质与细则。
 - 接口响应由各模块 DTO 的 `@ApiProperty` 生成，前端从 `contracts/openapi.json` 生成类型。集成测试逐次检查实际响应的字段、状态和类型符合 OpenAPI。
 - 权限每次从数据库读取，修改下一次请求生效；暂不缓存权限，以避免遗漏缓存失效。
 
@@ -61,7 +61,7 @@ docker compose --env-file server/.env -f deploy/docker-compose.yml exec -T \
 
 宿主机可在 `server/` 执行 `NODE_ENV=development SEED_DEMO=true pnpm db:seed`。必须同时显式设置 development/test 和 SEED_DEMO=true，生产环境禁止导入；`.env` 默认保持关闭。重复导入保留后台已编辑的内容、库存、账号状态和当前赛季，不重置演示密码。
 
-包含 2026 已发布/2027 草稿赛季、4 赛事、8 文章、3 基地、8 位领导、9 位专家、6 商品/12 SKU、7 合作方、2 轮播及 3 用户。历史赛事按真实日期显示已结束，另有首次导入时未来 90 天的 ONLINE 演示赛事。文字、品牌图片与占位联系方式仅供开发，来源和限制见 `prisma/seed/assets/README.md`。
+包含 2026 已发布/2027 草稿赛季、4 赛事、8 文章、3 基地、8 位领导、9 位专家、6 商品/12 SKU、7 合作方、2 轮播及 3 用户，另有 6 种状态报名、7 种状态订单、3 个虚构队伍、4 个测试视频作品、1 个投票活动和 3 条成绩。历史赛事按真实日期显示已结束，另有首次导入时未来 90 天的 ONLINE 演示赛事。文字、品牌图片与占位联系方式仅供开发，来源和限制见 `prisma/seed/assets/README.md`。
 
 演示登录邮箱为 `approved@demo.example.test`、`pending@demo.example.test`、`minor@demo.example.test`，初始密码均为 `DemoPass1234!`；依次为通过审核的会员、待审会员、带监护人信息的 13 岁账号。种子会上传真实图片、失效缓存并异步重建搜索。素材保留公开用途前缀，如开发 `content_image/demo/v1/`、测试 `content_image/demo/test/v1/`，测试清理不会删除开发素材。
 
@@ -75,12 +75,19 @@ docker compose --env-file server/.env -f deploy/docker-compose.yml exec -T \
 
 变量完整列表在 `.env.example`。没有必需配置或非法生产 MOCK 配置时启动失败，只输出变量名称与规则。P0 短信、人机验证、汇率、翻译和点播提供本地 MOCK；邮件实际发到 Mailpit，存储通过 S3 协议访问 MinIO。短信、翻译、汇率和点播生产适配器尚未接入，生产模式拒绝静默使用 MOCK。
 
-`STORAGE_ENDPOINT` 用于服务端访问，`STORAGE_PUBLIC_ENDPOINT` 用于生成浏览器可访问的上传和下载签名，`CDN_BASE_URL` 用于公开文件。需要本地 HLS 样例时显式配置 `VOD_MOCK_HLS_URL`；P3 前不声称完成点播上传和播放流程。
+`STORAGE_ENDPOINT` 用于服务端访问，`STORAGE_PUBLIC_ENDPOINT` 用于生成浏览器可访问的上传和下载签名，`CDN_BASE_URL` 用于公开文件。P3 默认提供带签名的本地 4 秒测试 HLS，`VOD_MOCK_HLS_URL` 可覆盖示例流。MOCK 不上传/转码选取的源视频。
 
-任务目录登记全部后续任务，已激活 P0 和 P1 的通知、前端刷新、汇率、定时发布、报名时间刷新、搜索、翻译、文件清理、注销、会员到期、保留期清理和告警。P2/P3 任务未激活。通知重试间隔为 1、5、30 分钟，队列中负载加密，发送记录使用脱敏目标；SMTP 属于至少一次投递，服务商成功后而记录提交前发生故障仍可能重复投递。模板、已验证联系方式和语言选择均由 P1 业务层处理。
+任务目录登记已实现的 P0～P4 任务，包括通知、前端刷新、汇率、定时发布、搜索、翻译、文件清理、注销、会员到期、订单/报名付款超时、订单完成、播放量批写、视频轮询、投票检测、支付过期/对账、保留清理和告警。通知重试间隔为 1、5、30 分钟，队列中负载加密，发送记录使用脱敏目标；SMTP 属于至少一次投递，服务商成功后而记录提交前发生故障仍可能重复投递。模板、已验证联系方式和语言选择均由 P1 业务层处理。
 
 P0 的管理员、角色、密码、TOTP 有效状态写入与审计在同一 MySQL 事务中；审计只记录变化字段并脱敏。未授权用户不能通过 URL 大小写变体进入后台身份域。MFA 票据绑定密码和 TOTP 配置，发会话前再次核验锁定与账号状态。
 
 ## 规格差异与待续工作
 
-[问题清单](../docs/handoff/backend-questions.md) 记录答复和增量调整；P1 已扩宽翻译任务主键并完成文章赛季关联。生产服务商和 P3 空组别唯一性仍按后续期次推进。当前是本地开发服务，不包含生产发布或远程推送。
+[问题清单](../docs/handoff/backend-questions.md) 记录答复和增量调整；P1 已扩宽翻译任务主键并完成文章赛季关联。P3 空组别已完成第9个增量迁移，P4支付使用第10个迁移；真实生产服务商仍待账号和适配。当前是本地开发服务，不包含生产发布或远程推送。
+
+## 使用与维护入口
+
+- [全后端交接](../docs/handoff/backend-complete.md)：功能清单、运营使用顺序、前端分工和上线前缺口。
+- [部署维护手册](../deploy/OPERATIONS.md)：生产Compose/Nginx模板、发布与回滚、每日备份、隔离恢复、日志告警、搜索、汇率和加密密钥轮换。
+- `pnpm keys:reencrypt`只读检查密文；显式加`--apply`才用当前活动密钥分批更新。必须先部署包含新旧密钥的配置，不得提前删除旧密钥。
+- 生产模板为`.env.production.example`，不含真实凭据；未完成真实供应商适配前，生产模式会拒绝启动。

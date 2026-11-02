@@ -10,6 +10,7 @@ import { ulid } from 'ulid';
 import * as Sentry from '@sentry/node';
 import { AppModule } from './app.module';
 import { Env } from './config/env';
+import { trustedProxies } from './config/proxy';
 import { ErrorsFilter, HttpRequest, ResponseInterceptor, validationPipe } from './common/http';
 import { Response, NextFunction } from 'express';
 import { logger } from './common/logging';
@@ -35,6 +36,10 @@ export async function createApp() {
   const app = await NestFactory.create(AppModule, { logger: false, rawBody: true });
   const env = app.get(Env);
   app.getHttpAdapter().getInstance().set('case sensitive routing', true);
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .set('trust proxy', trustedProxies(env.get('TRUST_PROXY')));
   if (env.get('SENTRY_DSN')) Sentry.init({ dsn: env.get('SENTRY_DSN') });
   app.use(helmet());
   app.use(cookieParser());

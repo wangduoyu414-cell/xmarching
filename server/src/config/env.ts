@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { Injectable } from '@nestjs/common';
+import { trustedProxies } from './proxy';
 
 const required = [
   'DATABASE_URL',
@@ -91,13 +92,21 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   env.NODE_ENV ??= 'development';
   env.PORT ??= '3000';
   env.LOG_LEVEL ??= 'info';
+  env.TRUST_PROXY ??= '';
+  try {
+    trustedProxies(env.TRUST_PROXY);
+  } catch {
+    errors.push('TRUST_PROXY: invalid explicit proxy allowlist');
+  }
+  if (env.PAYMENT_CALLBACK_SECRET && env.PAYMENT_CALLBACK_SECRET.length < 32)
+    errors.push('PAYMENT_CALLBACK_SECRET: minimum 32 characters when supplied');
   env.SMTP_PORT ??= '1025';
   for (const k of ['PORT', 'SMTP_PORT'])
     if (!/^\d+$/.test(env[k]) || +env[k] < 1 || +env[k] > 65535) errors.push(`${k}: invalid port`);
   for (const k of ['SMS', 'CAPTCHA', 'FX', 'TRANSLATE', 'VOD']) {
     env[`${k}_PROVIDER`] ??= 'MOCK';
     if (env[`${k}_PROVIDER`] !== 'MOCK')
-      errors.push(`${k}_PROVIDER: production adapter not configured in P0`);
+      errors.push(`${k}_PROVIDER: real adapter not implemented; MOCK is development/test only`);
   }
   env.STORAGE_PROVIDER ??= 'MOCK';
   env.EMAIL_PROVIDER ??= 'MOCK';
@@ -107,6 +116,10 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     errors.push('EMAIL_PROVIDER: use MOCK (Mailpit) or SMTP');
   env.SWAGGER_ENABLED ??= env.NODE_ENV === 'production' ? 'false' : 'true';
   if (env.NODE_ENV === 'production') {
+    for (const key of ['APP_BASE_URL', 'WEB_ORIGIN', 'ADMIN_ORIGIN', 'CDN_BASE_URL'])
+      if (env[key] && !env[key].startsWith('https://'))
+        errors.push(`${key}: HTTPS required in production`);
+    if (env.SEED_DEMO === 'true') errors.push('SEED_DEMO is prohibited in production');
     if (Object.entries(env).some(([k, v]) => k.endsWith('_PROVIDER') && v === 'MOCK'))
       errors.push('MOCK providers are prohibited in production');
     if (env.DEV_FIXED_VERIFY_CODE) errors.push('DEV_FIXED_VERIFY_CODE is prohibited in production');
