@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
+import { Prisma } from '../../generated/prisma/client';
 import { Settings } from './settings';
 import { priceView } from '../../common/money';
 import { BizException } from '../../common/errors/biz.exception';
@@ -14,9 +15,9 @@ export class Prices {
     private readonly db: Db,
     private readonly settings: Settings,
   ) {}
-  async snapshot() {
-    const config = await this.settings.get<FxConfig>('fx.config');
-    const snapshot = await this.db.client.exchangeRateSnapshot.findFirst({
+  async snapshot(tx: Prisma.TransactionClient = this.db.client) {
+    const config = await this.settings.get<FxConfig>('fx.config', tx);
+    const snapshot = await tx.exchangeRateSnapshot.findFirst({
       where: config.locked ? { isManual: true } : {},
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });

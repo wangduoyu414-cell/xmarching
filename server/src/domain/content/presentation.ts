@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
+import { Prisma } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
 import { Locale, LText, resolveText } from '../../common/i18n';
 import { translationStatus } from './translation-meta';
@@ -18,9 +19,14 @@ export class ContentPresentation {
     private readonly db: Db,
     private readonly providers: Providers,
   ) {}
-  async image(id: string | null, lang: string, locales: Locale[]) {
+  async image(
+    id: string | null,
+    lang: string,
+    locales: Locale[],
+    tx: Prisma.TransactionClient = this.db.client,
+  ) {
     const f = id
-      ? await this.db.client.file.findFirst({
+      ? await tx.file.findFirst({
           where: { id, status: 'READY', bucket: 'PUBLIC', mime: { startsWith: 'image/' } },
         })
       : null;

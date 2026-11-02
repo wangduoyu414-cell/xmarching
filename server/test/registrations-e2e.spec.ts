@@ -1,0 +1,503 @@
+import 'reflect-metadata';
+import { INestApplication } from '@nestjs/common';
+import { Response } from 'express';
+import { randomUUID } from 'node:crypto';
+import { ulid } from 'ulid';
+import { Workbook } from 'exceljs';
+import { createApp } from '../src/bootstrap';
+import { Db } from '../src/infra/prisma';
+import { RedisStore } from '../src/infra/redis';
+import { Sessions } from '../src/domain/auth/sessions';
+import { RegistrationTransitions } from '../src/domain/registrations/transitions';
+import { RegistrationReports } from '../src/domain/registrations/reports';
+import { RegistrationQueryDto } from '../src/domain/registrations/registration.dto';
+import { User, Prisma } from '../src/generated/prisma/client';
+import { contractRequest } from './support/openapi-contract';
+import { seed } from '../prisma/seed';
+
+describe('P2 event registration with real database and OpenAPI responses', () => {
+  let app: INestApplication,
+    db: Db,
+    api: ReturnType<typeof contractRequest>,
+    admin: string[],
+    seasonId: string;
+  const users: User[] = [],
+    cookies: string[][] = [],
+    eventIds: string[] = [];
+  const run = ulid(),
+    front = { Origin: 'http://localhost:3001', 'X-Requested-With': 'xmarching-web' },
+    back = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
+  const originals: Record<string, Prisma.JsonValue> = {};
+  const at = (ms: number) => new Date(Date.now() + ms);
+  async function event(extra: Partial<Prisma.EventCreateInput> = {}) {
+    const id = ulid();
+    eventIds.push(id);
+    return db.client.event.create({
+      data: {
+        id,
+        slug: 'registration-' + id.toLowerCase(),
+        seasonId,
+        name: { 'zh-CN': '报名测试', en: 'Registration test' },
+        summary: {},
+        description: {},
+        startAt: at(86400000 * 10),
+        endAt: at(86400000 * 11),
+        timezone: 'Asia/Shanghai',
+        country: 'CN',
+        city: {},
+        venue: {},
+        divisions: [],
+        priceBase: 10000,
+        priceOverrides: {},
+        feeUnit: 'PER_TEAM',
+        registrationMode: 'ONLINE',
+        registrationOpensAt: at(-86400000),
+        registrationClosesAt: at(86400000 * 5),
+        allowInvitationLetter: true,
+        notes: {},
+        featured: false,
+        status: 'PUBLISHED',
+        publishedAt: at(-86400000),
+        seo: {},
+        ...extra,
+      },
+    });
+  }
+  const body = (eventId: string, i = 0, extra: object = {}) => ({
+    eventId,
+    teamName: 'Test Team ' + i,
+    country: 'CN',
+    city: '上海',
+    leaderName: '领队',
+    leaderPhone: { countryCode: '+86', number: '13800000000' },
+    leaderEmail: 'leader@example.test',
+    memberCount: 20,
+    displayCurrency: 'CNY',
+    ...extra,
+  });
+  const submit = (eventId: string, i = 0, extra: object = {}, key = randomUUID()) =>
+    api
+      .post('/api/v1/registrations')
+      .set(front)
+      .set('Cookie', cookies[i])
+      .set('Idempotency-Key', key)
+      .send(body(eventId, i, extra));
+  const quote = (eventId: string, i = 0, extra: object = {}) =>
+    api
+      .post('/api/v1/registrations/quote')
+      .set(front)
+      .set('Cookie', cookies[i])
+      .send({ eventId, memberCount: 20, displayCurrency: 'CNY', ...extra });
+  const transition = (id: string, action: string, extra: object = {}) =>
+    api
+      .post('/api/admin/v1/registrations/' + id + '/transition')
+      .set(back)
+      .set('Cookie', admin)
+      .send({ action, ...extra });
+  async function idFor(no: string) {
+    return (await db.client.registration.findUniqueOrThrow({ where: { no } })).id;
+  }
+  beforeAll(async () => {
+    process.env.ADMIN_BOOTSTRAP_USERNAME = 'reg_' + run.slice(-12);
+    process.env.ADMIN_BOOTSTRAP_PASSWORD = 'RegistrationTestPassword123';
+    app = await createApp();
+    db = app.get(Db);
+    await app.get(RedisStore).client.flushdb();
+    await seed(db.client);
+    await app.init();
+    api = contractRequest(app);
+    const a = await db.client.admin.update({
+      where: { username: process.env.ADMIN_BOOTSTRAP_USERNAME },
+      data: { mustChangePassword: false },
+    });
+    async function session(type: 'user' | 'admin', id: string) {
+      const values: string[] = [];
+      await app
+        .get(Sessions)
+        .issue(
+          type,
+          id,
+          { cookie: (n: string, v: string) => values.push(`${n}=${v}`) } as unknown as Response,
+          '127.0.0.1',
+          'P2 registration test',
+        );
+      return values;
+    }
+    admin = await session('admin', a.id);
+    for (const key of ['features', 'registration.config'])
+      originals[key] = (await db.client.siteSetting.findUniqueOrThrow({ where: { key } })).value;
+    await db.client.siteSetting.update({
+      where: { key: 'registration.config' },
+      data: {
+        value: {
+          ...(originals['registration.config'] as object),
+          adminNotifyEmails: ['registration-ops@example.test'],
+        },
+      },
+    });
+    seasonId = ulid();
+    const years = (await db.client.season.findMany()).map((s) => s.year);
+    await db.client.season.create({
+      data: {
+        id: seasonId,
+        year: [...Array(200)].map((_, i) => 2000 + i).find((y) => !years.includes(y))!,
+        name: {},
+        isCurrent: false,
+        notice: {},
+        scheduleNote: {},
+        status: 'PUBLISHED',
+      },
+    });
+    for (let i = 0; i < 11; i++) {
+      const id = ulid(),
+        email = `${id}@example.test`;
+      users.push(
+        await db.client.user.create({
+          data: {
+            id,
+            nickname: 'Registration reader',
+            locale: i === 0 ? 'en' : 'zh-CN',
+            status: 'ACTIVE',
+            isMinor: false,
+            email,
+            verifiedEmailKey: email,
+            emailVerifiedAt: new Date(),
+            registerChannel: 'EMAIL',
+            registeredIp: '127.0.0.1',
+          },
+        }),
+      );
+      cookies.push(await session('user', id));
+      await db.client.consent.createMany({
+        data: ['USER_AGREEMENT', 'PRIVACY_POLICY'].map((docKey) => ({
+          id: ulid(),
+          userId: id,
+          docKey: docKey as 'USER_AGREEMENT' | 'PRIVACY_POLICY',
+          version: 1,
+          locale: 'en',
+          acceptedAt: new Date(),
+          ip: '127.0.0.1',
+          ua: 'P2 test',
+        })),
+      });
+    }
+  });
+  afterAll(async () => {
+    if (db) {
+      for (const [key, value] of Object.entries(originals))
+        await db.client.siteSetting.update({
+          where: { key },
+          data: { value: value as Prisma.InputJsonValue },
+        });
+      const ids = users.map((u) => u.id),
+        registrations = await db.client.registration.findMany({
+          where: { targetId: { in: eventIds } },
+          select: { id: true },
+        });
+      await db.client.statusLog.deleteMany({
+        where: { entityType: 'REGISTRATION', entityId: { in: registrations.map((r) => r.id) } },
+      });
+      await db.client.registration.deleteMany({ where: { targetId: { in: eventIds } } });
+      await db.client.event.deleteMany({ where: { id: { in: eventIds } } });
+      if (seasonId) await db.client.season.delete({ where: { id: seasonId } });
+      await db.client.membership.deleteMany({ where: { userId: { in: ids } } });
+      await db.client.consent.deleteMany({ where: { userId: { in: ids } } });
+      await db.client.notification.deleteMany({ where: { userId: { in: ids } } });
+      await db.client.notificationDelivery.deleteMany({ where: { userId: { in: ids } } });
+      await db.client.userSession.deleteMany({ where: { userId: { in: ids } } });
+      await db.client.user.deleteMany({ where: { id: { in: ids } } });
+    }
+    await app?.close();
+  });
+  test('A2-1 CONTACT and disabled feature reject submission before creating records', async () => {
+    const e = await event({ registrationMode: 'CONTACT' });
+    const contact = await submit(e.id).expect(422);
+    expect(contact.body.error).toMatchObject({
+      code: 'REGISTRATION_CLOSED',
+      details: { reason: 'CONTACT_ONLY' },
+    });
+    await db.client.siteSetting.update({
+      where: { key: 'features' },
+      data: { value: { ...(originals.features as object), eventOnlineRegistration: false } },
+    });
+    try {
+      const disabled = await submit(e.id).expect(403);
+      expect(disabled.body.error.code).toBe('FEATURE_DISABLED');
+    } finally {
+      await db.client.siteSetting.update({
+        where: { key: 'features' },
+        data: { value: originals.features as Prisma.InputJsonValue },
+      });
+    }
+    expect(await db.client.registration.count({ where: { targetId: e.id } })).toBe(0);
+  });
+  test('A2-2 team/person/division and member discounts; foreign fixed amounts use the same discount', async () => {
+    const e = await event();
+    expect((await quote(e.id).expect(200)).body.data).toMatchObject({
+      quantity: 1,
+      finalBase: 10000,
+      discountSource: 'NONE',
+    });
+    await db.client.event.update({
+      where: { id: e.id },
+      data: {
+        feeUnit: 'PER_PERSON',
+        divisions: [
+          { code: 'junior', name: { en: 'Junior' }, priceBase: 500, priceOverrides: { USD: 100 } },
+        ],
+      },
+    });
+    expect((await quote(e.id, 0, { divisionCode: 'junior' }).expect(200)).body.data.finalBase).toBe(
+      10000,
+    );
+    const level = await db.client.membershipLevel.findFirstOrThrow({ where: { enabled: true } });
+    await db.client.event.update({ where: { id: e.id }, data: { memberDiscountRate: '0.85' } });
+    const memberNo = 'M' + run.slice(-15);
+    await db.client.membership.create({
+      data: {
+        id: ulid(),
+        userId: users[0].id,
+        levelId: level.id,
+        type: 'INDIVIDUAL',
+        role: 'ENTHUSIAST',
+        idType: 'PASSPORT',
+        idNumberKeyVersion: 1,
+        country: 'CN',
+        region: '上海',
+        occupation: '测试',
+        status: 'APPROVED',
+        memberNo,
+        activeKey: users[0].id,
+        validFrom: at(-86400000),
+        validTo: at(86400000),
+        consentVersions: {},
+        submittedAt: new Date(),
+      },
+    });
+    expect(
+      (await quote(e.id, 0, { divisionCode: 'junior', displayCurrency: 'USD' }).expect(200)).body
+        .data,
+    ).toMatchObject({
+      finalBase: 8500,
+      discountSource: 'OWN',
+      display: { currency: 'USD', amount: 1700 },
+    });
+    expect(
+      (await quote(e.id, 1, { divisionCode: 'junior', memberNo }).expect(200)).body.data
+        .discountSource,
+    ).toBe('MEMBER_NO');
+    const invalid = await quote(e.id, 0, { divisionCode: 'junior', memberNo: 'invalid' }).expect(
+      422,
+    );
+    expect(invalid.body.error.code).toBe('MEMBER_NO_INVALID');
+    await db.client.membership.deleteMany({ where: { userId: users[0].id } });
+  });
+  test('A2-3/A2-7/A2-8 duplicate keys, ownership and rejection resubmission preserve the registration number', async () => {
+    const e = await event(),
+      key = randomUUID();
+    const created = (await submit(e.id, 0, { teamName: 'ＢＡＮＤ  One' }, key).expect(201)).body
+      .data;
+    expect(
+      (await submit(e.id, 0, { teamName: 'ＢＡＮＤ  One' }, key).expect(201)).body.data,
+    ).toEqual(created);
+    expect(
+      (await submit(e.id, 0, { teamName: 'Other' }).expect(409)).body.error.details.reason,
+    ).toBe('USER');
+    expect(
+      (await submit(e.id, 1, { teamName: ' band one ' }).expect(409)).body.error.details.reason,
+    ).toBe('TEAM');
+    await api
+      .get('/api/v1/registrations/' + created.no)
+      .set('Cookie', cookies[1])
+      .expect(404);
+    await api.get('/api/admin/v1/registrations').set('Cookie', cookies[0]).expect(401);
+    const id = await idFor(created.no);
+    await transition(id, 'REJECT', { reason: 'Please correct the city' }).expect(200);
+    const data = body(e.id, 0, { city: '北京' });
+    const { eventId: _eventId, ...update } = data;
+    void _eventId;
+    const resubmitted = await api
+      .put('/api/v1/registrations/' + created.no)
+      .set(front)
+      .set('Cookie', cookies[0])
+      .set('Idempotency-Key', randomUUID())
+      .send(update)
+      .expect(200);
+    expect(resubmitted.body.data).toMatchObject({
+      no: created.no,
+      status: 'SUBMITTED',
+      rejectReason: null,
+      city: '北京',
+    });
+    expect(await db.client.registration.count({ where: { targetId: e.id } })).toBe(1);
+    expect(
+      (
+        await api.get('/api/v1/me/registrations?lang=en').set('Cookie', cookies[0]).expect(200)
+      ).body.data.items.some((r: { no: string }) => r.no === created.no),
+    ).toBe(true);
+  });
+  test('A2-4 ten concurrent approvals cannot overbook two remaining places', async () => {
+    const e = await event({ quota: 2 }),
+      ids: string[] = [];
+    for (let i = 0; i < 10; i++)
+      ids.push(await idFor((await submit(e.id, i).expect(201)).body.data.no));
+    const results = await Promise.all(ids.map((id) => transition(id, 'APPROVE')));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(
+      results.filter((r) => r.status === 422 && r.body.error.code === 'REGISTRATION_FULL'),
+    ).toHaveLength(8);
+    expect(
+      await db.client.registration.count({ where: { targetId: e.id, status: 'AWAITING_PAYMENT' } }),
+    ).toBe(2);
+    const full = await quote(e.id, 10).expect(422);
+    expect(full.body.error.code).toBe('REGISTRATION_FULL');
+  });
+  test('A2-5 approval includes deadline/instructions; reminder sends once and expiry cancels', async () => {
+    const e = await event(),
+      no = (await submit(e.id).expect(201)).body.data.no,
+      id = await idFor(no);
+    const approved = (await transition(id, 'APPROVE').expect(200)).body.data;
+    expect(approved.status).toBe('AWAITING_PAYMENT');
+    expect(new Date(approved.paymentDeadlineAt).getTime()).toBeGreaterThan(Date.now());
+    const mail = await db.client.notificationDelivery.findFirstOrThrow({
+      where: { userId: users[0].id, key: 'REGISTRATION_APPROVED', channel: 'EMAIL' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(mail.locale).toBe('en');
+    const notice = await db.client.notification.findFirstOrThrow({
+      where: { userId: users[0].id, key: 'REGISTRATION_APPROVED', link: '/me/registrations/' + no },
+    });
+    expect(notice.body).toContain(no);
+    expect(notice.body).toContain('Payment deadline:');
+    await db.client.registration.update({
+      where: { id },
+      data: { paymentDeadlineAt: at(3600000) },
+    });
+    await app.get(RegistrationTransitions).paymentTimeout();
+    await app.get(RegistrationTransitions).paymentTimeout();
+    expect(
+      await db.client.notification.count({
+        where: {
+          userId: users[0].id,
+          key: 'REGISTRATION_PAYMENT_REMINDER',
+          link: '/me/registrations/' + no,
+        },
+      }),
+    ).toBe(1);
+    await db.client.registration.update({ where: { id }, data: { paymentDeadlineAt: at(-1) } });
+    await app.get(RegistrationTransitions).paymentTimeout();
+    const row = await db.client.registration.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({
+      status: 'CANCELLED',
+      cancelledBy: 'SYSTEM',
+      cancelReason: 'PAYMENT_TIMEOUT',
+      activeKey: null,
+      teamActiveKey: null,
+    });
+  });
+  test('A2-6 payment/refund keep money and private remarks correct; stats and bilingual export include all columns', async () => {
+    const e = await event(),
+      no = (await submit(e.id).expect(201)).body.data.no,
+      id = await idFor(no);
+    await transition(id, 'APPROVE').expect(200);
+    const payment = {
+      amount: 333,
+      currency: 'USD',
+      amountBase: 2401,
+      method: 'BANK_TRANSFER',
+      paidAt: at(-1000).toISOString(),
+      remark: 'internal bank reference',
+    };
+    await transition(id, 'CONFIRM_PAYMENT', {
+      payment: { ...payment, paidAt: at(86400000).toISOString() },
+    }).expect(400);
+    expect(
+      (await transition(id, 'CONFIRM_PAYMENT', { payment }).expect(200)).body.data.status,
+    ).toBe('CONFIRMED');
+    const userView = (
+      await api
+        .get('/api/v1/registrations/' + no)
+        .set('Cookie', cookies[0])
+        .expect(200)
+    ).body.data;
+    expect(JSON.stringify(userView)).not.toContain('internal bank reference');
+    await transition(id, 'REFUND', { refund: { amount: 334, remark: 'too much' } }).expect(400);
+    const refunded = (
+      await transition(id, 'REFUND', {
+        refund: { amount: 333, remark: 'internal refund note' },
+      }).expect(200)
+    ).body.data;
+    expect(refunded.status).toBe('REFUNDED');
+    expect(await db.client.registration.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      refundAmountBase: 2401,
+      activeKey: null,
+      teamActiveKey: null,
+    });
+    const stats = await api
+      .get('/api/admin/v1/registrations/stats?eventId=' + e.id + '&lang=en')
+      .set('Cookie', admin)
+      .expect(200);
+    expect(stats.body.data).toMatchObject({
+      paidBase: 2401,
+      refundBase: 2401,
+      netBase: 0,
+      confirmedTeams: 0,
+    });
+    const query = Object.assign(new RegistrationQueryDto(), { eventId: e.id });
+    const output = await app.get(RegistrationReports).export(query, 'en'),
+      workbook = new Workbook();
+    await workbook.xlsx.load(output.buffer as never);
+    expect(workbook.worksheets[0].columnCount).toBe(25);
+    expect(workbook.worksheets[0].getRow(2).getCell(1).value).toBe(no);
+    expect(workbook.worksheets[0].getRow(2).getCell(20).value).toBe('USD 3.33');
+  });
+  test('A2-6 partial foreign refunds round the original CNY receipt to the nearest cent', async () => {
+    const e = await event(),
+      no = (await submit(e.id).expect(201)).body.data.no,
+      id = await idFor(no);
+    await transition(id, 'APPROVE').expect(200);
+    await transition(id, 'CONFIRM_PAYMENT', {
+      payment: {
+        amount: 200,
+        currency: 'USD',
+        amountBase: 1401,
+        method: 'CASH',
+        paidAt: at(-1000).toISOString(),
+      },
+    }).expect(200);
+    await transition(id, 'REFUND', { refund: { amount: 100, remark: 'Partial refund' } }).expect(
+      200,
+    );
+    expect(await db.client.registration.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      refundAmount: 100,
+      refundAmountBase: 701,
+    });
+  });
+  test('free approval confirms immediately; user cancellation releases duplicate keys', async () => {
+    const free = await event({ priceBase: 0 }),
+      no = (await submit(free.id).expect(201)).body.data.no;
+    expect((await transition(await idFor(no), 'APPROVE').expect(200)).body.data).toMatchObject({
+      status: 'CONFIRMED',
+      paymentDeadlineAt: null,
+    });
+    await api
+      .post('/api/v1/registrations/' + no + '/cancel')
+      .set(front)
+      .set('Cookie', cookies[0])
+      .send({})
+      .expect(422);
+    const paid = await event(),
+      pending = (await submit(paid.id).expect(201)).body.data.no;
+    expect(
+      (
+        await api
+          .post('/api/v1/registrations/' + pending + '/cancel')
+          .set(front)
+          .set('Cookie', cookies[0])
+          .send({})
+          .expect(200)
+      ).body.data.status,
+    ).toBe('CANCELLED');
+    await submit(paid.id).expect(201);
+  });
+});

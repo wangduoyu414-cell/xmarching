@@ -1,3 +1,9 @@
+import { RegistrationsController } from './api/public/registrations.controller';
+import { AdminRegistrationsController } from './api/admin/registrations.controller';
+import { Registrations } from './domain/registrations/registrations';
+import { RegistrationQuotes } from './domain/registrations/quotes';
+import { RegistrationTransitions } from './domain/registrations/transitions';
+import { RegistrationReports } from './domain/registrations/reports';
 import { Maintenance } from './jobs/maintenance';
 import { AccountResourcesController } from './api/public/account-resources.controller';
 import { Addresses } from './domain/orders/addresses';
@@ -165,6 +171,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminMembershipsController,
     UserFilesController,
     AdminFilesController,
+    RegistrationsController,
+    AdminRegistrationsController,
   ],
   providers: [
     Addresses,
@@ -221,6 +229,10 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Memberships,
     MembershipLevels,
     RichText,
+    Registrations,
+    RegistrationQuotes,
+    RegistrationTransitions,
+    RegistrationReports,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

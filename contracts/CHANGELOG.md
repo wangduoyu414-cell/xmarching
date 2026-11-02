@@ -125,3 +125,11 @@
 - 新增GET /me/notifications、GET /me/notifications/unread-count、POST /me/notifications/read；unreadOnly为boolean，read提交{all:true}或{ids:[...]}，成功204。通知由已启用的INBOX模板按用户语言回落渲染写入。
 - 后台POST /notification-templates/{id}/test的to：EMAIL为邮箱、SMS为E.164号码、INBOX为有效用户ID。INBOX现在实际写入站内通知，返回{jobId:null,skipped:false}，不再跳过。
 - 共282个操作，无新数据库迁移；下一模块为赛事报名。前端继续使用生成类型。
+
+
+## 2026-11-01 P2 赛事报名
+
+- 新增12个报名操作，覆盖公开登录用户的报价/提交/详情/修改/取消/个人列表，以及后台的列表/详情/更新/状态流转/统计/导出。响应使用RegistrationQuoteDto、RegistrationViewDto、AdminRegistrationDto、RegistrationStatsDto。
+- POST/PUT报名使用UUID v4幂等键；拒绝后可原号重提。后台动作APPROVE/REJECT/CONFIRM_PAYMENT/CANCEL/REFUND，金额均为最小货币单位。
+- 负责人确认：未传refund.amountBase的外币退款按paidAmountBase×refund.amount/paidAmount四舍五入到人民币分；全额退款冲回原收入。CNY忽略amountBase并使用原币金额。
+- 前台时间线隐藏收退款内部备注，后台statusLogs保留。附件仍为私有FileView，签名下载接口授权不变。后台export返回25列xlsx，lang可选en。

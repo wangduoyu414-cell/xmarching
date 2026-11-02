@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
+import { Prisma } from '../../generated/prisma/client';
 import { resolveText } from '../../common/i18n';
 import { ContentPresentation } from './presentation';
 @Injectable()
@@ -8,15 +9,15 @@ export class CustomerServices {
     private readonly db: Db,
     private readonly presentation: ContentPresentation,
   ) {}
-  async list(scene: string, lang: string) {
+  async list(scene: string, lang: string, tx: Prisma.TransactionClient = this.db.client) {
     const load = (value: string) =>
-      this.db.client.customerService.findMany({
+      tx.customerService.findMany({
         where: { enabled: true, deletedAt: null, scenes: { array_contains: [value] } },
         orderBy: [{ sort: 'asc' }, { id: 'asc' }],
       });
     let rows = await load(scene);
     if (!rows.length && scene !== 'GENERAL') rows = await load('GENERAL');
-    const locales = await this.db.client.locale.findMany();
+    const locales = await tx.locale.findMany();
     const preferred = (languages: unknown) =>
       Array.isArray(languages) && languages.includes(lang) ? 0 : 1;
     rows.sort((a, b) => preferred(a.languages) - preferred(b.languages) || a.sort - b.sort);
@@ -32,10 +33,10 @@ export class CustomerServices {
         return {
           id: r.id,
           name,
-          avatar: await this.presentation.image(r.avatarFileId, lang, locales),
+          avatar: await this.presentation.image(r.avatarFileId, lang, locales, tx),
           phone: r.phone,
           wechatId: r.wechatId,
-          wechatQr: await this.presentation.image(r.wechatQrFileId, lang, locales),
+          wechatQr: await this.presentation.image(r.wechatQrFileId, lang, locales, tx),
           email: r.email,
           workingHours: resolveText(r.workingHours, lang, locales).value,
           languages: r.languages as string[],

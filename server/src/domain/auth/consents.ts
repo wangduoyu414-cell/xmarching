@@ -78,15 +78,15 @@ export class Consents {
         })),
       });
   }
-  async pending(userId: string, lang: string) {
-    const current = await this.current(REGISTRATION_CONSENTS, lang);
+  async pending(userId: string, lang: string, tx: Prisma.TransactionClient = this.db.client) {
+    const current = await this.current(REGISTRATION_CONSENTS, lang, tx);
     const [accepted, requiring] = await Promise.all([
-      this.db.client.consent.groupBy({
+      tx.consent.groupBy({
         by: ['docKey'],
         where: { userId, docKey: { in: REGISTRATION_CONSENTS } },
         _max: { version: true },
       }),
-      this.db.client.pageVersion.findMany({
+      tx.pageVersion.findMany({
         where: { pageKey: { in: REGISTRATION_CONSENTS }, requireReconsent: true },
       }),
     ]);

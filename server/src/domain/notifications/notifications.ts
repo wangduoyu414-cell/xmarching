@@ -44,13 +44,14 @@ export class Notifications {
     const cfg = await this.settings.get<{
       channels: Record<string, string[]>;
       smsLocaleByCallingCode: Record<string, string>;
-    }>('notification.config');
+    }>('notification.config', tx);
     if (!cfg.channels[key]?.includes(channel)) return;
-    const locales = await this.db.client.locale.findMany();
+    const client = tx ?? this.db.client;
+    const locales = await client.locale.findMany();
     if (channel === 'SMS')
       locale =
         cfg.smsLocaleByCallingCode[callingCode ?? ''] ?? cfg.smsLocaleByCallingCode['*'] ?? 'en';
-    const candidates = await this.db.client.notificationTemplate.findMany({
+    const candidates = await client.notificationTemplate.findMany({
       where: { key, channel, enabled: true },
     });
     const template = localeChain(locales, locale)
@@ -85,19 +86,25 @@ export class Notifications {
     }
     const channel = template.channel,
       key = template.key;
-    const locales = await this.db.client.locale.findMany();
+    const client = tx ?? this.db.client;
+    const locales = await client.locale.findMany();
     let html: string | undefined;
     if (channel === 'EMAIL') {
       const basic = await this.settings.get<{ name: unknown; logoFileId: string | null }>(
         'site.basic',
+        tx,
       );
       const contact = await this.settings.get<{ email: string; phone: string; address: unknown }>(
         'site.contact',
+        tx,
       );
-      const icp = await this.settings.get<{ icpNumber: string; policeNumber: string }>('site.icp');
+      const icp = await this.settings.get<{ icpNumber: string; policeNumber: string }>(
+        'site.icp',
+        tx,
+      );
       const name = resolveText(basic.name, template.locale, locales).value;
       const logo = basic.logoFileId
-        ? await this.db.client.file.findFirst({
+        ? await client.file.findFirst({
             where: {
               id: basic.logoFileId,
               status: 'READY',
