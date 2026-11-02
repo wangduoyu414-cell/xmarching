@@ -1,5 +1,15 @@
 # 全功能首发：后端接续
 
+## 本组本机更新完成（2026-11-02）
+
+- 当前后端代码：`84d8c0b48d2fdef52136d31a90bb48221e513a81`；镜像 `xmarching-backend:84d8c0b`，实际运行 image ID `sha256:6420460b42fe71d84b66902d4649f76678c0357f5520907b450efb6258a4f387`。按提交的 server 子树归档构建，本地架构linux/arm64，容器内编译通过，未混入前端在途文件；远端使用前须核对其架构，未push、未部署远端。
+- 迁移前已做MySQL备份并验证gzip/SHA256，位置 `server/.local/backups/services-84d8c0b/`。队列active/waiting为0后停旧server，切换镜像，由本地既有启动流程迁移/seed。现12次迁移全部完成，新增token_cipher为可空TEXT，本地真实Apple凭据数量0。旧9451922镜像保留；新票据/真实Apple数据投入使用后不承诺直接回退旧OAuth代码，按运维说明先判断兼容性。
+- 四项健康db/redis/search/storage均ok；实时OpenAPI与contracts/openapi.json完全一致，304路径/398操作/652 schemas；英文/site读取正常。新worker执行刷新任务10539已completed，active/waiting为0。77条历史failed均为先前官网不在线的revalidate.web，未删除或盲目重播；本次已刷新site/home及主要内容标签。
+- 官网3001已用已有启动脚本启动，接口3000、后台预留3002不改。从真实容器调用刷新接口正确密钥200、错误密钥401。没有修改前端源码；Next启动自动生成的AGENTS.md已移入server/.local留档，不纳入前端或Git。页面浏览器、真实验证码/平台授权和云端上传仍由后续联合验收完成。
+- 本地.env未改：FX仍FRANKFURTER，其余短信/验证/翻译/存储/点播/邮件及OAuth仍为MOCK（邮件发往Mailpit）。没有配置真实应用、开通付费服务或发送真实短信。
+- 证据：server/.local/services-{image-build,backup,local-update,runtime-check}.log、services-runtime.json。一次切换前只读队列探针因pnpm改变工作目录而读错.env路径失败，修正工作目录后active/waiting均0；未因此切换或重复发送任务。镜像构建下载较慢但最终成功，应用与新迁移均通过验证。
+- 本轮可独立实施的后端适配和本地验收已收尾。外部待办：提供阿里资源/域名并在部署端配置凭据；各登录应用及真实人机验证前端联调；确定支付商户主体/结算币种后补正式支付渠道；确认小红书适用的网站登录产品；恢复北京SSH可登录路径后核对远端架构和隔离部署位置。用户的全功能需求保留，不能把本地通过表述为生产全部上线。
+
 ## 真实第三方登录协议（2026-11-02）
 
 - 微信网站/服务号、QQ、Google、Apple LIVE 适配及微信JS-SDK已完成；前端仍用现有authorize/login/bind/register接口。配置、固定回调和维护见[backend-oauth.md](backend-oauth.md)。新增Apple签名通知路径和可空令牌密文列，密钥轮换涵盖该列。没有配置真实应用或调用真实账号。
@@ -7,7 +17,7 @@
 - 验证：类型检查、全后端lint/OpenAPI导出通过，最后锁序修改补过定向ESLint/Prettier；平台单元6项、运维单元3项通过；第一轮账号DB回归33项通过，安全修复后最终LIVE7项通过（包含确定性交错，不累计为额外40项）。真实HTTP返回同时校验OpenAPI。契约现304路径/398操作/652 schemas。
 - 初版测试存在缺失exp的构造错误和Prisma JSON输入类型错误，已修正并复验；最终证据server/.local/oauth-{types-final,unit-security,live-final,lint,openapi}.log及oauth-e2e.log。测试期间官网未运行的revalidate失败未计为前端通过；本机更新后另验真实刷新回调。
 - 小红书仍缺适用于普通访客网站登录的正式产品协议，公开电商授权不能替代；真实支付商户/结算币种未定，按负责人答复继续保留已完成MOCK，不猜测商户接法。其余真实服务等待资源详情、应用/域名和安全配置；没有开户、购买、push或远端部署。
-- 当前模块待提交和本机镜像更新，现运行9451922；更新结果将在本页单独记录。
+- 模块已提交84d8c0b，本机更新与验收结果见本页首条。
 
 ## 阿里云点播（2026-11-02）
 
