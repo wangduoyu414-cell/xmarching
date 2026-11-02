@@ -5,6 +5,9 @@ import { Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createServer, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
+import { once } from 'node:events';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
@@ -20,7 +23,13 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
     db: Db,
     api: ReturnType<typeof contractRequest>,
     admin: string[],
-    seasonId: string;
+    seasonId: string,
+    callback: Server;
+  const callbackEnv = {
+      url: process.env.REVALIDATE_URL,
+      secret: process.env.REVALIDATE_SECRET,
+    },
+    callbackTags: string[][] = [];
   const run = ulid(),
     users: string[] = [],
     cookies: string[][] = [],
@@ -76,6 +85,20 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
     return { c: published, item, second };
   }
   beforeAll(async () => {
+    // Backend integration tests must not depend on, or invalidate, the developer's frontend.
+    process.env.REVALIDATE_SECRET = randomUUID() + randomUUID();
+    callback = createServer(async (req, res) => {
+      if (req.headers['x-revalidate-secret'] !== process.env.REVALIDATE_SECRET) {
+        res.writeHead(401).end();
+        return;
+      }
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      callbackTags.push(JSON.parse(raw).tags);
+      res.end('ok');
+    }).listen(0, '127.0.0.1');
+    await once(callback, 'listening');
+    process.env.REVALIDATE_URL = `http://127.0.0.1:${(callback.address() as AddressInfo).port}/api/revalidate`;
     process.env.ADMIN_BOOTSTRAP_USERNAME = 'votes_' + run.slice(-12);
     process.env.ADMIN_BOOTSTRAP_PASSWORD = 'VotingTestPassword123';
     app = await createApp();
@@ -194,6 +217,17 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
       await db.client.user.deleteMany({ where: { id: { in: users } } });
     }
     await app?.close();
+    if (callback)
+      await new Promise<void>((resolve, reject) =>
+        callback.close((e) => (e ? reject(e) : resolve())),
+      );
+    for (const [key, value] of [
+      ['REVALIDATE_URL', callbackEnv.url],
+      ['REVALIDATE_SECRET', callbackEnv.secret],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
   test('A3-4 non-active campaigns, phone verification, daily and per-item limits return the specified errors', async () => {
     const future = await campaign(
@@ -399,6 +433,7 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
           (e: { voteCount: number }) => e.voteCount === 0,
         ),
       ).toBe(true);
+      callbackTags.length = 0;
       const duplicateInvalidations = await Promise.all(
         [0, 1].map(() =>
           adminPost('vote-records/invalidate')
@@ -408,6 +443,16 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
       );
       expect(duplicateInvalidations.reduce((sum, r) => sum + r.body.data.affected, 0)).toBe(1);
       await checkPending(1, 0);
+      const callbackDeadline = Date.now() + 5000;
+      while (
+        !callbackTags.some((tags) =>
+          ['votes', 'rankings', 'works', 'home'].every((tag) => tags.includes(tag)),
+        )
+      ) {
+        if (Date.now() >= callbackDeadline)
+          throw new Error('Vote review frontend revalidation callback missing');
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
       expect(
         (await db.client.voteItem.findUniqueOrThrow({ where: { id: item.id } })).voteCount,
       ).toBe(0);

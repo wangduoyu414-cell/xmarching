@@ -1,0 +1,26 @@
+# 全功能首发：后端接续
+
+## 2026-11-02 范围与状态
+
+负责人确认首发“全要”：保留自动翻译、自动汇率、三方登录与在线支付等完整需求，不采用关闭可选服务或人工替代的首发方案。服务商尚未选定，负责人询问免费方案。没有授权开户、购买、连接新账号或生产发布；现有生产拒绝MOCK的校验保持。
+
+## 缓存刷新回调已核对
+
+- 当次检查，宿主机和后端容器访问官网3001均为ECONNREFUSED；前后端刷新密钥一致。说明当前失败边界是官网未监听，不能把旧日志笼统认定为后端业务缺陷。
+- voting-e2e此前没有独立HTTP回调，继承本地REVALIDATE_URL，会依赖官网是否启动并影响开发缓存。现改为测试自己创建并关闭临时HTTP回调，使用独立临时测试密钥，验证复核后的votes/rankings/works/home标签送达；没有跳过队列，也没有把失败当成功。
+- 类型与指定文件ESLint/Prettier通过；voting-e2e 6项通过，revalidate.web失败日志0条。证据server/.local/revalidation-{types,votes-e2e}.log、revalidation-test-result.json。
+- 启动已有官网`pnpm dev:web`后，真实容器到官网的回调返回200，错误密钥401；通过运行中BullMQ worker执行的一条刷新任务completed。证据revalidation-live.json。此项证明回调与队列链路，不代替所有页面的浏览器缓存验收。
+- 官网保留在3001供联调；未修改前端源码或.env。Next启动自动生成的AGENTS.md仅含框架提示，已移除本次生成且未被修改的文件，没有提交它或Claude的在途改动。后端生产代码仍为bded759，本次只改测试和交接，无需重建后端镜像。
+
+## 免费方案核对（报价与额度以实际开通时为准）
+
+| 服务 | 可选方案与边界 |
+|---|---|
+| 人机验证 | [Cloudflare Turnstile Free](https://developers.cloudflare.com/turnstile/plans/)有免费生产套餐、无限验证请求，最多20组件；需账号/站点配置，目标用户网络可用性尚未实测。 |
+| 翻译 | [Azure Translator F0](https://www.microsoft.com/en-us/translator/business/faq/)每月200万字符；用完暂停，付费升级才继续。不同目标语言分别消耗额度，不能理解为无限翻译。 |
+| 汇率 | [Frankfurter](https://frankfurter.dev/)免费、无需API key、自动日更；已只读实测CNY基准覆盖项目另外12币种，HTTP200、无缺失、正数汇率，记录free-fx-probe.json。日更不能等同于原规划10分钟新行情，需确认口径再实现。未写入业务汇率库。 |
+| 短信 | [阿里云短信](https://help.aliyun.com/zh/sms/product-overview/billing-overview/)提供测试额度和付费发送，不能把测试包当长期免费。尚未选定或开通。 |
+| 视频 | 托管存储/播放需用量预算。例如[Cloudflare Stream](https://developers.cloudflare.com/stream/pricing/)每1000分钟存储容量5美元/月、每1000分钟观看1美元；这仅为费用示例，不是已选服务商。 |
+| 支付 | 真实交易需按最终渠道费率预算；例如[Stripe标准价](https://stripe.com/pricing)按成功交易收费。这里未选择Stripe，也未替换规划中的支付渠道。 |
+
+候选建议是验证码/翻译优先用免费或限额套餐、汇率考虑免费日更；短信、视频和支付保留实际使用预算。已向负责人确认两项选择：日更免费或分钟级汇率；Turnstile/Azure免费优先或国内平台优先。未把未回复当同意，不代替负责人开通账号。三方平台/短信/视频/支付真实适配仍未开始。
