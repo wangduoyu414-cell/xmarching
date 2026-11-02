@@ -13,6 +13,8 @@ import { logger, redact } from '../../common/logging';
 import { sha256 } from '../../common/crypto';
 import { Channel, CodeScene, PhoneDto, SendCodeDto } from './user.dto';
 import { User, VerificationLogResult } from '../../generated/prisma/client';
+import { assertOAuthProof, OAuthProof } from './oauth-identity';
+import { OAUTH_FEATURES } from '../../config/oauth';
 export interface CodeTarget {
   channel: Channel;
   value: string;
@@ -129,13 +131,18 @@ export class Verification {
       throw new BizException('CAPTCHA_FAILED');
     }
     if (input.scene === 'BIND') {
-      if (!['development', 'test'].includes(this.env.get('NODE_ENV')))
-        throw new BizException('FEATURE_DISABLED');
+      const raw = input.bindTicket
+        ? await this.redis.client.get('oauth:bind:' + sha256(input.bindTicket))
+        : null;
+      if (!raw) throw new BizException('VERIFY_CODE_INVALID');
+      const proof = JSON.parse(raw) as OAuthProof;
+      assertOAuthProof(proof, this.env);
       if (
-        !input.bindTicket ||
-        !(await this.redis.client.exists('oauth:bind:' + sha256(input.bindTicket)))
+        !(await this.settings.get<Record<string, boolean>>('features'))[
+          OAUTH_FEATURES[proof.provider]
+        ]
       )
-        throw new BizException('VERIFY_CODE_INVALID');
+        throw new BizException('FEATURE_DISABLED');
     }
     if (['VERIFY_OLD', 'VERIFY_NEW', 'VERIFY_CONTACT', 'DELETE_ACCOUNT'].includes(input.scene)) {
       if (req.principal?.typ !== 'user') throw new BizException('UNAUTHENTICATED');

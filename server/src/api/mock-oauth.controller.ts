@@ -16,6 +16,7 @@ export class MockOAuthController {
     @Query('account') account: string | undefined,
     @Res() res: Response,
   ) {
+    this.oauth.mockOnly();
     await this.oauth.enabled(this.oauth.provider(provider));
     if (!/^[A-Za-z0-9_-]{20,128}$/.test(state ?? '')) throw new BizException('VALIDATION_FAILED');
     res.setHeader('Cache-Control', 'private, no-store');

@@ -358,7 +358,7 @@ describe('P4 local OAuth binding and session boundaries', () => {
     const old = env.values.NODE_ENV;
     env.values.NODE_ENV = 'production';
     try {
-      expect(() => app.get(OAuth).jssdk('http://localhost:3001')).toThrow();
+      await expect(app.get(OAuth).jssdk('http://localhost:3001')).rejects.toThrow();
     } finally {
       env.values.NODE_ENV = old;
     }

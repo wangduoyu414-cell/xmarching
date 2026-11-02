@@ -5,12 +5,14 @@ import { Prisma } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
 import { Jobs } from '../../jobs/jobs';
 import { Providers } from '../../infra/providers';
+import { OAuthPlatforms } from '../../infra/oauth-platforms';
 import { Settings, AuthPolicy } from '../site/settings';
 import { Notifications } from '../notifications/notifications';
 import { pendingObjectKey } from '../files/files';
 import { UserAuth } from './user-auth';
 import { Verification } from './verification';
 import { DeleteAccountDto } from './user.dto';
+import { revokeAppleGrant } from './oauth-identity';
 @Injectable()
 export class AccountDeletion implements OnApplicationBootstrap {
   constructor(
@@ -21,6 +23,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
     private readonly notifications: Notifications,
     private readonly providers: Providers,
     private readonly jobs: Jobs,
+    private readonly oauthPlatforms: OAuthPlatforms,
   ) {
     this.jobs.register('auth.completeDeletion', () => this.completeDue());
   }
@@ -142,6 +145,13 @@ export class AccountDeletion implements OnApplicationBootstrap {
             await tx.accountDeletion.update({ where: { id: d.id }, data: { scheduledAt } });
             return { user, postponed: true, scheduledAt };
           }
+          const apple = await tx.userIdentity.findMany({
+            where: { userId: user.id, provider: 'APPLE' },
+          });
+          await this.oauthPlatforms.revokeAppleMany(apple.map((row) => row.tokenCipher));
+          for (const row of apple)
+            if (row.tokenCipher)
+              await revokeAppleGrant(tx, row.openId, Math.floor(Date.now() / 1000));
           // Persist encrypted delivery in this transaction before removing contact data.
           await this.notifications.user('ACCOUNT_DELETION_COMPLETED', user, {}, tx);
           await tx.user.update({
@@ -222,7 +232,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
           });
           return { user, postponed: false, scheduledAt: current.scheduledAt };
         },
-        { isolationLevel: 'ReadCommitted' },
+        { isolationLevel: 'ReadCommitted', timeout: 20000 },
       );
       if (result && !result.postponed)
         await this.jobs.revalidate(['works', 'home', 'teams', 'events', 'votes', 'rankings']);

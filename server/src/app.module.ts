@@ -1,5 +1,7 @@
 import { VoteModeration } from './domain/voting/vote-moderation';
 import { OAuth } from './domain/auth/oauth';
+import { OAuthPlatforms } from './infra/oauth-platforms';
+import { AppleOAuthController } from './api/apple-oauth.controller';
 import { Payments } from './domain/payments/payments';
 import { MockPayments } from './domain/payments/mock-payments';
 import { PaymentsController } from './api/public/payments.controller';
@@ -219,6 +221,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AuditController,
     UserSessionController,
     OAuthController,
+    AppleOAuthController,
     PaymentsController,
     AdminPaymentsController,
     MockPaymentsController,
@@ -298,6 +301,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Consents,
     UserAuth,
     OAuth,
+    OAuthPlatforms,
     Payments,
     MockPayments,
     AccountDeletion,

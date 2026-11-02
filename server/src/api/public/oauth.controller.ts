@@ -29,7 +29,7 @@ import {
   WechatConfigQueryDto,
 } from '../../domain/auth/oauth.dto';
 import { NeedRegisterDto, UserLoginResultDto } from '../../domain/auth/user-response.dto';
-@ApiTags('OAuth (local MOCK)')
+@ApiTags('OAuth')
 @Controller('api/v1')
 export class OAuthController {
   constructor(

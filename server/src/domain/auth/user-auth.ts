@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { attachOAuth, lockOAuth, OAuthProof } from './oauth-identity';
+import { assertOAuthProof, attachOAuth, lockOAuth, OAuthProof } from './oauth-identity';
 import argon2 from 'argon2';
 import { Response } from 'express';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
+import { Env } from '../../config/env';
 import { RedisStore } from '../../infra/redis';
 import { Providers } from '../../infra/providers';
 import { Prisma, User } from '../../generated/prisma/client';
@@ -44,6 +45,7 @@ export class UserAuth {
     private readonly settings: Settings,
     private readonly notifications: Notifications,
     private readonly files: Files,
+    private readonly env: Env,
   ) {}
   async user(id: string, tx: Prisma.TransactionClient = this.db.client) {
     const user = await tx.user.findUnique({ where: { id } });
@@ -266,7 +268,10 @@ export class UserAuth {
     const id = ulid();
     const affected = await this.db.client.$transaction(
       async (tx) => {
-        if (verified.oauth) await lockOAuth(tx, verified.oauth);
+        if (verified.oauth) {
+          assertOAuthProof(verified.oauth, this.env);
+          await lockOAuth(tx, verified.oauth);
+        }
         await this.contactLocks(tx, [phone, email]);
         await this.available(tx, phone);
         await this.available(tx, email);

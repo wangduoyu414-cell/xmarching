@@ -8,7 +8,7 @@ import { PrismaClient } from '../src/generated/prisma/client';
 export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
   const active = env.get('ID_ENCRYPTION_ACTIVE_KEY'),
     summary: Record<string, { checked: number; outdated: number; updated: number }> = {};
-  for (const kind of ['membership', 'admin', 'notificationDelivery'] as const) {
+  for (const kind of ['membership', 'admin', 'notificationDelivery', 'userIdentity'] as const) {
     const stats = { checked: 0, outdated: 0, updated: 0 };
     summary[kind] = stats;
     let cursor: string | undefined;
@@ -35,13 +35,21 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
                   select: { id: true, totpSecretCipher: true },
                 })
               ).map((r) => ({ id: r.id, cipher: r.totpSecretCipher! }))
-            : (
-                await db.notificationDelivery.findMany({
-                  ...page,
-                  where: { payloadCipher: { not: null } },
-                  select: { id: true, payloadCipher: true },
-                })
-              ).map((r) => ({ id: r.id, cipher: r.payloadCipher! }));
+            : kind === 'userIdentity'
+              ? (
+                  await db.userIdentity.findMany({
+                    ...page,
+                    where: { tokenCipher: { not: null } },
+                    select: { id: true, tokenCipher: true },
+                  })
+                ).map((r) => ({ id: r.id, cipher: r.tokenCipher! }))
+              : (
+                  await db.notificationDelivery.findMany({
+                    ...page,
+                    where: { payloadCipher: { not: null } },
+                    select: { id: true, payloadCipher: true },
+                  })
+                ).map((r) => ({ id: r.id, cipher: r.payloadCipher! }));
       if (!rows.length) break;
       for (const row of rows) {
         const plain = decrypt(row.cipher, env);
@@ -68,10 +76,15 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
                   where: { id: row.id, totpSecretCipher: row.cipher },
                   data: { totpSecretCipher: next },
                 })
-              : await db.notificationDelivery.updateMany({
-                  where: { id: row.id, payloadCipher: row.cipher },
-                  data: { payloadCipher: next },
-                });
+              : kind === 'userIdentity'
+                ? await db.userIdentity.updateMany({
+                    where: { id: row.id, tokenCipher: row.cipher },
+                    data: { tokenCipher: next },
+                  })
+                : await db.notificationDelivery.updateMany({
+                    where: { id: row.id, payloadCipher: row.cipher },
+                    data: { payloadCipher: next },
+                  });
         stats.updated += result.count;
       }
       cursor = rows.at(-1)!.id;

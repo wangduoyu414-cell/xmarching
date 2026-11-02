@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Injectable } from '@nestjs/common';
 import { trustedProxies } from './proxy';
 import { isTurnstileTestKey } from '../infra/turnstile';
+import { validateOAuth } from './oauth';
 
 const required = [
   'DATABASE_URL',
@@ -91,6 +92,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     errors.push('ID_ENCRYPTION_KEYS: valid JSON with active 32-byte key required');
   }
   env.NODE_ENV ??= 'development';
+  validateOAuth(env, errors);
   env.PORT ??= '3000';
   env.LOG_LEVEL ??= 'info';
   env.TRUST_PROXY ??= '';

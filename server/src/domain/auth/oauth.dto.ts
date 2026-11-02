@@ -11,10 +11,16 @@ export const OAUTH_PROVIDERS = [
 ] as const;
 export class OAuthQueryDto {
   @ApiProperty({ enum: ['PC', 'WECHAT', 'MOBILE'] }) @IsIn(['PC', 'WECHAT', 'MOBILE']) env!: string;
-  @ApiProperty() @IsString() @Length(1, 1000) redirect!: string;
+  @ApiProperty({
+    description:
+      'Website callback URL. In LIVE mode it must exactly match the configured provider redirect URI.',
+  })
+  @IsString()
+  @Length(1, 1000)
+  redirect!: string;
 }
 export class OAuthLoginDto {
-  @ApiProperty() @IsString() @Length(20, 128) code!: string;
+  @ApiProperty({ minLength: 1, maxLength: 4096 }) @IsString() @Length(1, 4096) code!: string;
   @ApiProperty() @IsString() @Length(20, 128) state!: string;
 }
 export class OAuthBindDto extends TargetDto {
@@ -47,4 +53,13 @@ export class WechatConfigDto {
   @ApiProperty({ type: 'integer' }) timestamp!: number;
   @ApiProperty() nonceStr!: string;
   @ApiProperty() signature!: string;
+}
+export class AppleNotificationDto {
+  @ApiProperty({ description: 'Apple-signed server-to-server notification JWT', maxLength: 16384 })
+  @IsString()
+  @Length(1, 16384)
+  payload!: string;
+}
+export class OAuthCallbackAckDto {
+  @ApiProperty({ enum: [true] }) accepted!: boolean;
 }

@@ -73,13 +73,14 @@ describe('P5 operational boundaries', () => {
       encrypt('synthetic-id', env),
       encrypt('synthetic-totp', env),
       encrypt('synthetic-notification', env),
+      encrypt('synthetic-oauth-refresh', env),
     ];
     env.values.ID_ENCRYPTION_KEYS = JSON.stringify({
       ...old,
       '2': randomBytes(32).toString('base64'),
     });
     env.values.ID_ENCRYPTION_ACTIVE_KEY = '2';
-    const fields = ['idNumberCipher', 'totpSecretCipher', 'payloadCipher'] as const;
+    const fields = ['idNumberCipher', 'totpSecretCipher', 'payloadCipher', 'tokenCipher'] as const;
     const rows = fields.map(
       (field, i) =>
         ({
@@ -117,19 +118,27 @@ describe('P5 operational boundaries', () => {
       membership: delegates[0],
       admin: delegates[1],
       notificationDelivery: delegates[2],
+      userIdentity: delegates[3],
     } as unknown as PrismaClient;
     const dry = await reencrypt(db, env);
-    expect(Object.values(dry).map((v) => v.outdated)).toEqual([1, 1, 1]);
+    expect(Object.values(dry).map((v) => v.outdated)).toEqual([1, 1, 1, 1]);
     expect(updates.every((fn) => fn.mock.calls.length === 0)).toBe(true);
     const applied = await reencrypt(db, env, true);
-    expect(Object.values(applied).map((v) => v.updated)).toEqual([1, 1, 1]);
+    expect(Object.values(applied).map((v) => v.updated)).toEqual([1, 1, 1, 1]);
     expect(rows[0].idNumberKeyVersion).toBe(2);
     expect(
       rows.map((r, i) =>
         decrypt(i === 0 ? r.idNumberKeyVersion + ':' + r[fields[i]] : String(r[fields[i]]), env),
       ),
-    ).toEqual(['synthetic-id', 'synthetic-totp', 'synthetic-notification']);
-    expect(Object.values(await reencrypt(db, env, true)).map((v) => v.updated)).toEqual([0, 0, 0]);
+    ).toEqual([
+      'synthetic-id',
+      'synthetic-totp',
+      'synthetic-notification',
+      'synthetic-oauth-refresh',
+    ]);
+    expect(Object.values(await reencrypt(db, env, true)).map((v) => v.updated)).toEqual([
+      0, 0, 0, 0,
+    ]);
     rows[0].idNumberCipher = source[0].split(':')[1];
     rows[0].idNumberKeyVersion = 1;
     const concurrent = encrypt('newer-user-edit', env);

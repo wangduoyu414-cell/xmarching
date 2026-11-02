@@ -10,6 +10,7 @@ import { Db } from '../../infra/prisma';
 import { RedisStore } from '../../infra/redis';
 import { Providers } from '../../infra/providers';
 import { Env } from '../../config/env';
+import { oauthFeatures } from '../../config/oauth';
 import { Public } from '../../common/security';
 import { HttpRequest } from '../../common/http';
 import { requestLocale, resolveText } from '../../common/i18n';
@@ -193,7 +194,7 @@ export class SiteService {
           name: resolveText(c.name, lang, locales).value,
           exponent: c.exponent,
         })),
-        features: entries.features,
+        features: oauthFeatures(this.env, entries.features as Record<string, boolean>),
         shop: { orderMode: (entries['order.config'] as { mode: string }).mode },
       };
     };
@@ -203,7 +204,14 @@ export class SiteService {
           '/api/v1/site',
           {
             ...query,
-            schema: 3,
+            schema: 4,
+            oauth: oauthFeatures(this.env, {
+              googleLogin: true,
+              appleLogin: true,
+              qqLogin: true,
+              wechatLogin: true,
+              xhsLogin: true,
+            }),
             captchaProvider: this.env.get('CAPTCHA_PROVIDER'),
             captchaSiteKey: this.env.get('CAPTCHA_APP_ID'),
             localeRevisions: locales.map((l) => [l.code, l.updatedAt]),

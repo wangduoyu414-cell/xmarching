@@ -709,6 +709,7 @@ model UserIdentity {
   openId    String               @map("open_id") @db.VarChar(128)
   unionId   String?              @map("union_id") @db.VarChar(128)
   profile   Json
+  tokenCipher String? @map("token_cipher") @db.Text
 
   @@unique([provider, openId])
   @@index([unionId])

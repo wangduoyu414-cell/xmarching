@@ -45404,6 +45404,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
+            "description": "Website callback URL. In LIVE mode it must exactly match the configured provider redirect URI.",
             "schema": {
               "type": "string"
             }
@@ -45514,7 +45515,7 @@
         "security": [],
         "summary": "",
         "tags": [
-          "OAuth (local MOCK)"
+          "OAuth"
         ]
       }
     },
@@ -45666,7 +45667,7 @@
         "security": [],
         "summary": "",
         "tags": [
-          "OAuth (local MOCK)"
+          "OAuth"
         ]
       }
     },
@@ -45810,7 +45811,7 @@
         "security": [],
         "summary": "",
         "tags": [
-          "OAuth (local MOCK)"
+          "OAuth"
         ]
       }
     },
@@ -45921,7 +45922,7 @@
           }
         },
         "tags": [
-          "OAuth (local MOCK)"
+          "OAuth"
         ]
       }
     },
@@ -46054,7 +46055,7 @@
           }
         },
         "tags": [
-          "OAuth (local MOCK)"
+          "OAuth"
         ]
       }
     },
@@ -46176,8 +46177,132 @@
         "security": [],
         "summary": "",
         "tags": [
-          "OAuth (local MOCK)"
+          "OAuth"
         ]
+      }
+    },
+    "/api/internal/oauth/apple/notifications": {
+      "post": {
+        "operationId": "AppleOAuthController_notification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleNotificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCallbackAckDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "",
+        "tags": [
+          "Provider callbacks"
+        ],
+        "x-provider-callback": true
       }
     },
     "/api/v1/orders/{no}/pay": {
@@ -76398,7 +76523,9 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
           },
           "state": {
             "type": "string"
@@ -76526,6 +76653,49 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/WechatConfigDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OAuthCallbackAckDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "accepted"
+        ]
+      },
+      "AppleNotificationDto": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string",
+            "description": "Apple-signed server-to-server notification JWT",
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "OAuthCallbackAckDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OAuthCallbackAckDto"
               }
             ]
           }
