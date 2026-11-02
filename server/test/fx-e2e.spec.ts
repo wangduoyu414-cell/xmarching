@@ -7,6 +7,7 @@ import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Providers } from '../src/infra/providers';
+import { Env } from '../src/config/env';
 import { Prisma } from '../src/generated/prisma/client';
 import { ExchangeRates } from '../src/domain/site/fx';
 import { Prices } from '../src/domain/site/prices';
@@ -166,6 +167,24 @@ describe('P1 exchange rate management', () => {
     }
     expect((await post('refresh').expect(200)).body.data.isManual).toBe(false);
     expect((await api.get('/api/v1/exchange-rates').expect(200)).body.data.stale).toBe(false);
+  });
+  it('switches from MOCK to daily rates immediately and then observes the daily interval', async () => {
+    const env = app.get(Env),
+      old = env.values.FX_PROVIDER;
+    const provider = jest
+      .spyOn(app.get(Providers).fx, 'fetchRates')
+      .mockResolvedValue({ rates, asOf: new Date() });
+    try {
+      env.values.FX_PROVIDER = 'FRANKFURTER';
+      const first = await app.get(ExchangeRates).refresh(false);
+      extraIds.push(first.id);
+      expect(first.source).toBe('FRANKFURTER');
+      expect((await app.get(ExchangeRates).refresh(false)).id).toBe(first.id);
+      expect(provider).toHaveBeenCalledTimes(1);
+    } finally {
+      env.values.FX_PROVIDER = old;
+      provider.mockRestore();
+    }
   });
   it('retention preserves order and registration references plus latest automatic/manual snapshots', async () => {
     const make = async () => {

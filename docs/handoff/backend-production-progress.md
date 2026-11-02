@@ -54,3 +54,10 @@
 - **未验证真实Azure账号调用**：目前没有资源key，不把本地fixture当云端验收。负责人创建Translator资源时选择F0；每月200万字符额度由Azure控制，多目标语言分别计量。项目dailyCharLimit是日额度，不能等同Azure月额度；建议按每月文章量设置日额度并查看Azure实际用量。不要自动升级到收费层。
 
 参考：[Translate协议](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/translate)、[内容保护](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/how-to/prevent-translation)、[请求限制](https://learn.microsoft.com/en-us/azure/ai-services/translator/service-limits)。
+
+## 本地启用准备
+
+- 切换汇率供应商后，自动刷新不再因近期MOCK快照而跳过首次真实获取；之后按日间隔执行。此补充用例及原汇率流程共5项真实DB测试通过。
+- e2e启动脚本固定SMS/CAPTCHA/FX/TRANSLATE/VOD为MOCK，与开发.env的真实供应商选择隔离。实际供应商协议通过独立适配测试/明确的实连探针验证，测试不会自动消耗真实短信或翻译额度。
+- 全后端lint首次发现测试文件的一处排版差异，格式修正后全量lint通过；类型通过。Azure最终reason回归1项通过（其余14项本次跳过，之前整组15项已通过）。
+- 本地更新属于配置切换，需要同步后端代码与FX_PROVIDER；不新增迁移，不改旧订单/报名报价。切回旧镜像前须把FX_PROVIDER还原MOCK并确认调度，不可直接用不识别FRANKFURTER的旧镜像。Turnstile/Azure本地保持MOCK，直至账号和前端准备完毕。

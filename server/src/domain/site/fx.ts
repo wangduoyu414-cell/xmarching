@@ -209,6 +209,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
           if (
             !force &&
             latest &&
+            (latest.isManual || latest.source === this.env.get('FX_PROVIDER')) &&
             Date.now() - latest.createdAt.getTime() <
               fxRefreshMinutes(config, this.env.get('FX_PROVIDER')) * 60000
           )

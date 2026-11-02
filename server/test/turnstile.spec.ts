@@ -63,15 +63,13 @@ describe('Turnstile verification boundary', () => {
     const dummy = { ...input, ticket: 'XXXX.DUMMY.TOKEN.XXXX' };
     expect(await new Turnstile(env({ CAPTCHA_SECRET: key })).verify(dummy)).toBe(true);
     expect(await new Turnstile(env({ CAPTCHA_SECRET: key })).verify(input)).toBe(false);
-    jest
-      .spyOn(global, 'fetch')
-      .mockImplementation(async () =>
-        Response.json({
-          success: true,
-          hostname: 'example.com',
-          metadata: { result_with_testing_key: true },
-        }),
-      );
+    jest.spyOn(global, 'fetch').mockImplementation(async () =>
+      Response.json({
+        success: true,
+        hostname: 'example.com',
+        metadata: { result_with_testing_key: true },
+      }),
+    );
     expect(await new Turnstile(env({ CAPTCHA_SECRET: key })).verify(dummy)).toBe(true);
     expect(await new Turnstile(env()).verify(dummy)).toBe(false);
     expect(await new Turnstile(env()).verify(input)).toBe(false);
