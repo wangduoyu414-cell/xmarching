@@ -133,3 +133,11 @@
 - POST/PUT报名使用UUID v4幂等键；拒绝后可原号重提。后台动作APPROVE/REJECT/CONFIRM_PAYMENT/CANCEL/REFUND，金额均为最小货币单位。
 - 负责人确认：未传refund.amountBase的外币退款按paidAmountBase×refund.amount/paidAmount四舍五入到人民币分；全额退款冲回原收入。CNY忽略amountBase并使用原币金额。
 - 前台时间线隐藏收退款内部备注，后台statusLogs保留。附件仍为私有FileView，签名下载接口授权不变。后台export返回25列xlsx，lang可选en。
+
+
+## 2026-11-01 P2 订单、库存与营收
+
+- 新增订单公开6、后台5、营收2个操作，OrderQuoteDto/OrderViewDto/AdminOrderDto/RevenueStatsDto由DTO生成。下单shipping为{addressId}或完整手填地址二选一，expectedSubtotalBase必填；POST带UUID v4幂等键。
+- 确认订单需要shippingFeeBase（可0）；收款MARK_PAID、发货SHIP、完成COMPLETE、取消CANCEL、退款REFUND按状态流转。REFUND必须指定restock，外币默认人民币折算与报名一致。
+- 营收summary/series按收款与退款各自日期，items按收款日期筛选；币种汇总保留最小货币单位。订单导出21列，营收导出10列；都支持lang=en。
+- 报名（含PUT）及订单提交补齐每账号每分钟5次/24小时50次滑动窗口；429返回Retry-After，成功幂等重放不重复占额度。

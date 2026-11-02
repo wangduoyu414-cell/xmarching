@@ -1,5 +1,4 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import Decimal from 'decimal.js';
 import { Db } from '../../infra/prisma';
 import { Prisma, Registration } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
@@ -7,12 +6,10 @@ import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { lockAccount } from '../auth/account-state';
 import { Settings } from '../site/settings';
-import { Prices } from '../site/prices';
+import { OfflinePayments } from '../payments/offline';
 import { Jobs } from '../../jobs/jobs';
 import { Registrations, RegistrationConfig } from './registrations';
-import { checkedAmount } from './quotes';
 import {
-  OfflinePaymentDto,
   RegistrationAdminPatchDto,
   RegistrationQuoteDto,
   RegistrationTransitionDto,
@@ -29,7 +26,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     private readonly db: Db,
     private readonly registrations: Registrations,
     private readonly settings: Settings,
-    private readonly prices: Prices,
+    private readonly payments: OfflinePayments,
     private readonly audit: Audit,
     private readonly jobs: Jobs,
   ) {
@@ -49,41 +46,6 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     await tx.$queryRaw`SELECT id FROM events WHERE id=${found.targetId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM registrations WHERE id=${found.id} FOR UPDATE`;
     return tx.registration.findUniqueOrThrow({ where: { id: found.id } });
-  }
-  async payment(input: OfflinePaymentDto, tx: Prisma.TransactionClient) {
-    const paidAt = new Date(input.paidAt);
-    if (paidAt > new Date())
-      throw new BizException('VALIDATION_FAILED', 400, [
-        { field: 'payment.paidAt', message: 'Payment cannot be in the future' },
-      ]);
-    const currency = await tx.currency.findFirst({
-      where: { code: input.currency, enabled: true },
-    });
-    if (!currency) throw new BizException('CURRENCY_NOT_SUPPORTED');
-    let base = input.amount;
-    if (input.currency !== 'CNY') {
-      if (input.amountBase !== undefined) base = input.amountBase;
-      else {
-        const { snapshot } = await this.prices.snapshot(tx),
-          rate = (snapshot.rates as Record<string, string>)[input.currency];
-        if (!rate) throw new BizException('UPSTREAM_UNAVAILABLE');
-        base = checkedAmount(
-          new Decimal(input.amount)
-            .div(new Decimal(10).pow(currency.exponent))
-            .div(rate)
-            .mul(100)
-            .toDecimalPlaces(0, Decimal.ROUND_HALF_UP),
-        );
-      }
-    }
-    return {
-      paidAmount: input.amount,
-      paidCurrency: input.currency,
-      paidAmountBase: base,
-      paymentMethod: input.method,
-      paidAt,
-      paymentRemark: input.remark ?? null,
-    };
   }
   private async apply(
     tx: Prisma.TransactionClient,
@@ -144,7 +106,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       case 'CONFIRM_PAYMENT':
         allowed(['AWAITING_PAYMENT']);
         if (!input.payment) throw new BizException('VALIDATION_FAILED');
-        data = { status: 'CONFIRMED', ...(await this.payment(input.payment, tx)) };
+        data = { status: 'CONFIRMED', ...(await this.payments.record(input.payment, tx)) };
         key = 'REGISTRATION_CONFIRMED';
         break;
       case 'CANCEL':
@@ -161,31 +123,9 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
         break;
       case 'REFUND': {
         allowed(['CONFIRMED']);
-        const refund = input.refund;
-        if (!refund || row.paidAmount === null || !row.paidCurrency || row.paidAmountBase === null)
-          throw new BizException('VALIDATION_FAILED');
-        if (refund.amount > row.paidAmount)
-          throw new BizException('VALIDATION_FAILED', 400, [
-            { field: 'refund.amount', message: 'Refund cannot exceed the payment' },
-          ]);
-        const amountBase =
-          row.paidCurrency === 'CNY'
-            ? refund.amount
-            : (refund.amountBase ??
-              (row.paidAmount === 0
-                ? 0
-                : checkedAmount(
-                    new Decimal(row.paidAmountBase)
-                      .mul(refund.amount)
-                      .div(row.paidAmount)
-                      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP),
-                  )));
         data = {
           status: 'REFUNDED',
-          refundAmount: refund.amount,
-          refundAmountBase: amountBase,
-          refundRemark: refund.remark,
-          refundedAt: now,
+          ...this.payments.refund(input.refund, row),
           activeKey: null,
           teamActiveKey: null,
         };

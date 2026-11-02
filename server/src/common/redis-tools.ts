@@ -21,6 +21,10 @@ export function canonical(value: unknown): string {
 @Injectable()
 export class RateLimit {
   constructor(private readonly store: RedisStore) {}
+  async submission(scope: string, identity: string) {
+    await this.check(`submission:${scope}:${identity}:minute`, 5, 60000);
+    await this.check(`submission:${scope}:${identity}:day`, 50, 86400000);
+  }
   async check(
     key: string,
     limit: number,

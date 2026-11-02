@@ -4,6 +4,7 @@ import { Db } from '../../infra/prisma';
 import { Prisma, Registration, StatusLogActorType } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
 import { nextNumber } from '../../common/concurrency';
+import { RateLimit } from '../../common/redis-tools';
 import { resolveText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { HttpRequest } from '../../common/http';
@@ -45,6 +46,7 @@ export class Registrations {
     private readonly notifications: Notifications,
     private readonly cs: CustomerServices,
     private readonly changes: TranslationStore,
+    private readonly rate: RateLimit,
   ) {}
   async view(row: Registration, lang: string, admin = false) {
     const [event, country, locales, files, logs, config, customerServices] = await Promise.all([
@@ -295,6 +297,7 @@ export class Registrations {
     no?: string,
   ) {
     const p = req.principal!;
+    await this.rate.submission('registration', p.id);
     if (!no) await this.quotes.requireFeature();
     await this.codes.target('SMS', input.leaderPhone);
     if (!(await this.db.client.country.findUnique({ where: { code: input.country } })))

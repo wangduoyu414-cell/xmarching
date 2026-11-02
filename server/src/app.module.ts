@@ -1,3 +1,12 @@
+import { RevenueController } from './api/admin/revenue.controller';
+import { Revenue } from './domain/orders/revenue';
+import { OrdersController } from './api/public/orders.controller';
+import { AdminOrdersController } from './api/admin/orders.controller';
+import { Orders } from './domain/orders/orders';
+import { OrderQuotes } from './domain/orders/quotes';
+import { OrderTransitions } from './domain/orders/transitions';
+import { OrderReports } from './domain/orders/reports';
+import { OfflinePayments } from './domain/payments/offline';
 import { RegistrationsController } from './api/public/registrations.controller';
 import { AdminRegistrationsController } from './api/admin/registrations.controller';
 import { Registrations } from './domain/registrations/registrations';
@@ -173,6 +182,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminFilesController,
     RegistrationsController,
     AdminRegistrationsController,
+    OrdersController,
+    AdminOrdersController,
+    RevenueController,
   ],
   providers: [
     Addresses,
@@ -233,6 +245,12 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     RegistrationQuotes,
     RegistrationTransitions,
     RegistrationReports,
+    OfflinePayments,
+    Orders,
+    OrderQuotes,
+    OrderTransitions,
+    OrderReports,
+    Revenue,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

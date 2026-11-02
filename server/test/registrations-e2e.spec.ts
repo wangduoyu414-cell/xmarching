@@ -14,6 +14,7 @@ import { RegistrationQueryDto } from '../src/domain/registrations/registration.d
 import { User, Prisma } from '../src/generated/prisma/client';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
+import { sha256 } from '../src/common/crypto';
 
 describe('P2 event registration with real database and OpenAPI responses', () => {
   let app: INestApplication,
@@ -98,6 +99,7 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     return (await db.client.registration.findUniqueOrThrow({ where: { no } })).id;
   }
   beforeAll(async () => {
+    process.env.DEV_FIXED_VERIFY_CODE = '123456';
     process.env.ADMIN_BOOTSTRAP_USERNAME = 'reg_' + run.slice(-12);
     process.env.ADMIN_BOOTSTRAP_PASSWORD = 'RegistrationTestPassword123';
     app = await createApp();
@@ -150,7 +152,7 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     });
     for (let i = 0; i < 11; i++) {
       const id = ulid(),
-        email = `${id}@example.test`;
+        email = `${id.toLowerCase()}@example.test`;
       users.push(
         await db.client.user.create({
           data: {
@@ -182,6 +184,15 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       });
     }
   });
+  beforeEach(async () => {
+    // Each scenario owns fresh quota state for its isolated fixture accounts.
+    const keys = users.flatMap((u) =>
+      ['minute', 'day'].map(
+        (window) => 'limit:' + sha256(`submission:registration:${u.id}:${window}`),
+      ),
+    );
+    if (keys.length) await app.get(RedisStore).client.del(...keys);
+  });
   afterAll(async () => {
     if (db) {
       for (const [key, value] of Object.entries(originals))
@@ -208,6 +219,7 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       await db.client.user.deleteMany({ where: { id: { in: ids } } });
     }
     await app?.close();
+    delete process.env.DEV_FIXED_VERIFY_CODE;
   });
   test('A2-1 CONTACT and disabled feature reject submission before creating records', async () => {
     const e = await event({ registrationMode: 'CONTACT' });
@@ -352,13 +364,32 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     const full = await quote(e.id, 10).expect(422);
     expect(full.body.error.code).toBe('REGISTRATION_FULL');
   });
-  test('A2-5 approval includes deadline/instructions; reminder sends once and expiry cancels', async () => {
+  test('A2-5/A2-19 approval includes deadline/instructions; reminder sends once and expiry cancels', async () => {
     const e = await event(),
       no = (await submit(e.id).expect(201)).body.data.no,
       id = await idFor(no);
     const approved = (await transition(id, 'APPROVE').expect(200)).body.data;
     expect(approved.status).toBe('AWAITING_PAYMENT');
     expect(new Date(approved.paymentDeadlineAt).getTime()).toBeGreaterThan(Date.now());
+    await api
+      .post('/api/v1/auth/codes')
+      .set(front)
+      .set('Cookie', cookies[0])
+      .send({
+        channel: 'EMAIL',
+        email: users[0].email,
+        scene: 'DELETE_ACCOUNT',
+        captchaTicket: 'dev-pass',
+      })
+      .expect(200);
+    const deletion = await api
+      .post('/api/v1/me/deletion')
+      .set(front)
+      .set('Cookie', cookies[0])
+      .send({ channel: 'EMAIL', code: '123456' })
+      .expect(422);
+    expect(deletion.body.error.code).toBe('ACCOUNT_DELETION_BLOCKED');
+    expect(JSON.stringify(deletion.body.error.details)).toContain(no);
     const mail = await db.client.notificationDelivery.findFirstOrThrow({
       where: { userId: users[0].id, key: 'REGISTRATION_APPROVED', channel: 'EMAIL' },
       orderBy: { createdAt: 'desc' },
@@ -405,7 +436,7 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       currency: 'USD',
       amountBase: 2401,
       method: 'BANK_TRANSFER',
-      paidAt: at(-1000).toISOString(),
+      paidAt: '2025-12-01T00:00:00.000Z',
       remark: 'internal bank reference',
     };
     await transition(id, 'CONFIRM_PAYMENT', {
@@ -442,6 +473,25 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       refundBase: 2401,
       netBase: 0,
       confirmedTeams: 0,
+    });
+    await db.client.registration.update({
+      where: { id },
+      data: { refundedAt: new Date('2025-12-02T00:00:00Z') },
+    });
+    const revenue = await api
+      .get('/api/admin/v1/stats/revenue?source=REGISTRATION&from=2025-12-01&to=2025-12-02')
+      .set('Cookie', admin)
+      .expect(200);
+    expect(revenue.body.data.summary).toMatchObject({
+      paidCount: 1,
+      paidBase: 2401,
+      refundBase: 2401,
+      netBase: 0,
+    });
+    expect(revenue.body.data.items.items[0]).toMatchObject({
+      source: 'REGISTRATION',
+      refNo: no,
+      paidAmountBase: 2401,
     });
     const query = Object.assign(new RegistrationQueryDto(), { eventId: e.id });
     const output = await app.get(RegistrationReports).export(query, 'en'),
