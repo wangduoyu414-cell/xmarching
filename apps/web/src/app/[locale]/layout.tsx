@@ -12,9 +12,8 @@ import { routing } from '@/i18n/routing';
 import { getCustomerServices, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
 import { alternateLanguages } from '@/lib/seo';
+import { SITE_ORIGIN } from '@/lib/site-origin';
 import '../globals.css';
-
-const SITE_ORIGIN = process.env.SITE_ORIGIN ?? 'http://localhost:3001';
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };
 

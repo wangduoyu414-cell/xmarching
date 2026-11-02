@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { CaptchaUnavailableError } from '@/lib/captcha';
+import { UploadError } from '@/lib/upload';
 
 /** 有前端文案的错误码；其他错误码显示后端的 message（只有中英文） */
 const KNOWN = [
@@ -32,6 +33,9 @@ const KNOWN = [
   'RATE_LIMITED',
   'INTERNAL_ERROR',
   'UPSTREAM_UNAVAILABLE',
+  'FILE_TYPE_NOT_ALLOWED',
+  'FILE_TOO_LARGE',
+  'FILE_NOT_READY',
   'NETWORK_ERROR',
 ] as const;
 type KnownCode = (typeof KNOWN)[number];
@@ -48,6 +52,7 @@ export function useErrorText() {
   return useCallback(
     (error: unknown): string => {
       if (error instanceof CaptchaUnavailableError) return t('CAPTCHA_UNAVAILABLE');
+      if (error instanceof UploadError) return t('UPLOAD_FAILED');
       if (!(error instanceof ApiError)) return t('UNKNOWN');
       const known = (KNOWN as readonly string[]).includes(error.code);
       const text = known ? t(error.code as KnownCode) : error.message || t('UNKNOWN');

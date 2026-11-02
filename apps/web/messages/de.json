@@ -109,7 +109,10 @@
     "comingDesc": "Diese Seite geht online, sobald der zugehörige Datendienst bereitsteht.",
     "backHome": "Zur Startseite",
     "notFoundTitle": "Seite nicht gefunden",
-    "notFoundDesc": "Die gesuchte Seite existiert nicht oder wurde entfernt."
+    "notFoundDesc": "Die gesuchte Seite existiert nicht oder wurde entfernt.",
+    "errorTitle": "Diese Seite kann gerade nicht angezeigt werden",
+    "errorDesc": "Der Dienst ist möglicherweise ausgelastet. Bitte versuchen Sie es gleich noch einmal oder kontaktieren Sie uns, wenn das Problem bleibt.",
+    "retry": "Erneut versuchen"
   },
   "account": {
     "login": "Anmelden",
@@ -235,7 +238,11 @@
     "NETWORK_ERROR": "Netzwerkfehler. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "UNKNOWN": "Das hat nicht geklappt. Bitte versuchen Sie es später erneut.",
     "retryInSeconds": "Versuchen Sie es in {seconds} Sekunden erneut.",
-    "retryInMinutes": "Versuchen Sie es in {minutes} Minuten erneut."
+    "retryInMinutes": "Versuchen Sie es in {minutes} Minuten erneut.",
+    "FILE_TYPE_NOT_ALLOWED": "Dieses Dateiformat wird nicht unterstützt.",
+    "FILE_TOO_LARGE": "Die Datei ist zu groß. Bitte wählen Sie eine kleinere.",
+    "FILE_NOT_READY": "Die Datei wurde nicht vollständig hochgeladen. Bitte erneut hochladen.",
+    "UPLOAD_FAILED": "Hochladen fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
   },
   "me": {
     "title": "Mein Konto",
@@ -322,7 +329,12 @@
     "consentAgreeCheck": "Ich habe die oben genannten Dokumente gelesen und stimme zu",
     "consentAgree": "Zustimmen und fortfahren",
     "logoutInstead": "Abmelden",
-    "sectionComingSoon": "Dieser Bereich ist bald verfügbar."
+    "sectionComingSoon": "Dieser Bereich ist bald verfügbar.",
+    "avatar": "Profilbild",
+    "avatarHint": "JPG, PNG oder WebP. Wird sofort nach dem Hochladen übernommen.",
+    "avatarUpload": "Bild hochladen",
+    "avatarChange": "Bild ändern",
+    "avatarRemove": "Bild entfernen"
   },
   "legal": {
     "USER_AGREEMENT": "Nutzungsbedingungen",

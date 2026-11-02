@@ -6,6 +6,7 @@ import type {
   HomeView,
   PageView,
   SiteView,
+  SitemapEntry,
 } from './types';
 
 /** 服务端渲染时直接请求后端 */
@@ -107,4 +108,12 @@ export async function getPreview<T>(
     if (error instanceof ApiNotFound) return null;
     throw error;
   }
+}
+
+/** 可以被收录的内容（已发布、有哪些语言），用于生成 sitemap.xml */
+export function getSitemapEntries(): Promise<SitemapEntry[]> {
+  return apiGet<SitemapEntry[]>('/sitemap', 'zh-CN', {
+    tags: ['sitemap', 'articles', 'pages', 'events', 'products', 'experts', 'about'],
+    revalidate: 3600,
+  });
 }

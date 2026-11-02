@@ -109,7 +109,10 @@
     "comingDesc": "このページはデータの準備ができ次第公開します。",
     "backHome": "ホームに戻る",
     "notFoundTitle": "ページが見つかりません",
-    "notFoundDesc": "お探しのページは存在しないか、削除されました。"
+    "notFoundDesc": "お探しのページは存在しないか、削除されました。",
+    "errorTitle": "ページを表示できません",
+    "errorDesc": "サービスが混み合っている可能性があります。しばらくしてからもう一度お試しください。解決しない場合はお問い合わせください。",
+    "retry": "再試行"
   },
   "account": {
     "login": "ログイン",
@@ -235,7 +238,11 @@
     "NETWORK_ERROR": "通信に失敗しました。接続を確認して再度お試しください。",
     "UNKNOWN": "処理に失敗しました。しばらくしてからお試しください。",
     "retryInSeconds": "{seconds} 秒後にもう一度お試しください。",
-    "retryInMinutes": "{minutes} 分後にもう一度お試しください。"
+    "retryInMinutes": "{minutes} 分後にもう一度お試しください。",
+    "FILE_TYPE_NOT_ALLOWED": "このファイル形式には対応していません。",
+    "FILE_TOO_LARGE": "ファイルが大きすぎます。小さいファイルを選んでください。",
+    "FILE_NOT_READY": "ファイルのアップロードが完了していません。もう一度アップロードしてください。",
+    "UPLOAD_FAILED": "アップロードに失敗しました。接続を確認してもう一度お試しください。"
   },
   "me": {
     "title": "マイページ",
@@ -322,7 +329,12 @@
     "consentAgreeCheck": "上記の規約を読み、同意します",
     "consentAgree": "同意して続ける",
     "logoutInstead": "ログアウト",
-    "sectionComingSoon": "この機能は近日公開予定です。"
+    "sectionComingSoon": "この機能は近日公開予定です。",
+    "avatar": "プロフィール画像",
+    "avatarHint": "JPG、PNG、WebP に対応しています。アップロードするとすぐに反映されます。",
+    "avatarUpload": "画像をアップロード",
+    "avatarChange": "画像を変更",
+    "avatarRemove": "画像を削除"
   },
   "legal": {
     "USER_AGREEMENT": "利用規約",

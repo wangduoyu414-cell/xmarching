@@ -20,6 +20,7 @@ import { legalHref } from '@/lib/legal';
 import { ME_KEY, useCountries, type PhoneValue } from '@/lib/session';
 import { useSite } from '../providers/AppProviders';
 import { Alert, Button, Field, inputClass } from '../ui/form';
+import { AvatarPanel } from './AvatarPanel';
 import { applyFieldError, useErrorText } from './errors';
 import { defaultCallingCode, PhoneFields, TextField } from './fields';
 import { VerifiedBadge } from './MeOverview';
@@ -172,6 +173,7 @@ export function ProfileForm() {
 
   return (
     <div className="space-y-6">
+      <AvatarPanel />
       <MePanel title={t('profile')} description={t('profileIntro')}>
         <FormProvider {...form}>
           <form onSubmit={onSubmit} noValidate className="space-y-6">
@@ -244,14 +246,14 @@ export function ProfileForm() {
                         <span>
                           {ta('guardianAgree')}
                           {site.guardianConsent && (
-                            <a
+                            <Link
                               href={legalHref(site.guardianConsent.key)}
                               target="_blank"
                               rel="noreferrer"
                               className="font-medium text-navy underline underline-offset-2"
                             >
                               {ta('docTitle', { title: site.guardianConsent.title })}
-                            </a>
+                            </Link>
                           )}
                         </span>
                       </label>

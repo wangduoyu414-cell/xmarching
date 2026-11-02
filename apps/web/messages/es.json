@@ -109,7 +109,10 @@
     "comingDesc": "Esta página estará disponible cuando su servicio de datos esté listo.",
     "backHome": "Volver al inicio",
     "notFoundTitle": "Página no encontrada",
-    "notFoundDesc": "La página que buscas no existe o se ha eliminado."
+    "notFoundDesc": "La página que buscas no existe o se ha eliminado.",
+    "errorTitle": "No se puede mostrar esta página",
+    "errorDesc": "Es posible que el servicio esté ocupado. Inténtalo de nuevo en unos minutos o contáctanos si el problema continúa.",
+    "retry": "Reintentar"
   },
   "account": {
     "login": "Iniciar sesión",
@@ -235,7 +238,11 @@
     "NETWORK_ERROR": "Error de conexión. Comprueba tu red e inténtalo de nuevo.",
     "UNKNOWN": "No se ha podido completar. Inténtalo más tarde.",
     "retryInSeconds": "Inténtalo de nuevo en {seconds} segundos.",
-    "retryInMinutes": "Inténtalo de nuevo en {minutes} minutos."
+    "retryInMinutes": "Inténtalo de nuevo en {minutes} minutos.",
+    "FILE_TYPE_NOT_ALLOWED": "Este tipo de archivo no está admitido.",
+    "FILE_TOO_LARGE": "El archivo es demasiado grande. Elige uno más pequeño.",
+    "FILE_NOT_READY": "El archivo no terminó de subirse. Vuelve a subirlo.",
+    "UPLOAD_FAILED": "No se pudo subir. Revisa tu conexión e inténtalo de nuevo."
   },
   "me": {
     "title": "Mi cuenta",
@@ -322,7 +329,12 @@
     "consentAgreeCheck": "He leído y acepto los acuerdos anteriores",
     "consentAgree": "Aceptar y continuar",
     "logoutInstead": "Cerrar sesión",
-    "sectionComingSoon": "Esta sección estará disponible próximamente."
+    "sectionComingSoon": "Esta sección estará disponible próximamente.",
+    "avatar": "Foto de perfil",
+    "avatarHint": "JPG, PNG o WebP. Se aplica en cuanto se sube.",
+    "avatarUpload": "Subir foto",
+    "avatarChange": "Cambiar foto",
+    "avatarRemove": "Quitar foto"
   },
   "legal": {
     "USER_AGREEMENT": "Acuerdo de usuario",

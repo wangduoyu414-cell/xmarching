@@ -109,7 +109,10 @@
     "comingDesc": "This page will go live once its data service is ready.",
     "backHome": "Back to home",
     "notFoundTitle": "Page not found",
-    "notFoundDesc": "The page you are looking for does not exist or has been removed."
+    "notFoundDesc": "The page you are looking for does not exist or has been removed.",
+    "errorTitle": "This page can’t be shown right now",
+    "errorDesc": "The service may be busy. Please try again shortly, or contact us if the problem continues.",
+    "retry": "Try again"
   },
   "account": {
     "login": "Sign in",
@@ -235,7 +238,11 @@
     "NETWORK_ERROR": "Network error. Check your connection and try again.",
     "UNKNOWN": "Something went wrong. Please try again later.",
     "retryInSeconds": "Try again in {seconds} seconds.",
-    "retryInMinutes": "Try again in {minutes} minutes."
+    "retryInMinutes": "Try again in {minutes} minutes.",
+    "FILE_TYPE_NOT_ALLOWED": "This file type is not supported.",
+    "FILE_TOO_LARGE": "The file is too large. Please choose a smaller one.",
+    "FILE_NOT_READY": "The file has not finished uploading. Please upload it again.",
+    "UPLOAD_FAILED": "Upload failed. Check your connection and try again."
   },
   "me": {
     "title": "My account",
@@ -322,7 +329,12 @@
     "consentAgreeCheck": "I have read and agree to the agreements above",
     "consentAgree": "Accept and continue",
     "logoutInstead": "Sign out",
-    "sectionComingSoon": "This section is coming soon."
+    "sectionComingSoon": "This section is coming soon.",
+    "avatar": "Profile photo",
+    "avatarHint": "JPG, PNG or WebP. Takes effect as soon as it is uploaded.",
+    "avatarUpload": "Upload photo",
+    "avatarChange": "Change photo",
+    "avatarRemove": "Remove photo"
   },
   "legal": {
     "USER_AGREEMENT": "User Agreement",

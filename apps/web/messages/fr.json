@@ -109,7 +109,10 @@
     "comingDesc": "Cette page sera en ligne dès que son service de données sera prêt.",
     "backHome": "Retour à l’accueil",
     "notFoundTitle": "Page introuvable",
-    "notFoundDesc": "La page demandée n’existe pas ou a été supprimée."
+    "notFoundDesc": "La page demandée n’existe pas ou a été supprimée.",
+    "errorTitle": "Impossible d’afficher cette page",
+    "errorDesc": "Le service est peut-être surchargé. Réessayez dans quelques instants ou contactez-nous si le problème persiste.",
+    "retry": "Réessayer"
   },
   "account": {
     "login": "Se connecter",
@@ -235,7 +238,11 @@
     "NETWORK_ERROR": "Erreur réseau. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "L’opération a échoué. Réessayez plus tard.",
     "retryInSeconds": "Réessayez dans {seconds} secondes.",
-    "retryInMinutes": "Réessayez dans {minutes} minutes."
+    "retryInMinutes": "Réessayez dans {minutes} minutes.",
+    "FILE_TYPE_NOT_ALLOWED": "Ce type de fichier n’est pas accepté.",
+    "FILE_TOO_LARGE": "Le fichier est trop volumineux. Choisissez-en un plus petit.",
+    "FILE_NOT_READY": "Le fichier n’a pas fini d’être envoyé. Envoyez-le à nouveau.",
+    "UPLOAD_FAILED": "L’envoi a échoué. Vérifiez votre connexion et réessayez."
   },
   "me": {
     "title": "Mon compte",
@@ -322,7 +329,12 @@
     "consentAgreeCheck": "J’ai lu et j’accepte les documents ci-dessus",
     "consentAgree": "Accepter et continuer",
     "logoutInstead": "Se déconnecter",
-    "sectionComingSoon": "Cette rubrique sera bientôt disponible."
+    "sectionComingSoon": "Cette rubrique sera bientôt disponible.",
+    "avatar": "Photo de profil",
+    "avatarHint": "JPG, PNG ou WebP. Appliquée dès l’envoi.",
+    "avatarUpload": "Ajouter une photo",
+    "avatarChange": "Changer de photo",
+    "avatarRemove": "Supprimer la photo"
   },
   "legal": {
     "USER_AGREEMENT": "Conditions d’utilisation",

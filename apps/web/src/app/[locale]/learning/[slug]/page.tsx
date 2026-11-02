@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ArticleView } from '@/components/learning/ArticleView';
+import { ViewCounter } from '@/components/learning/ViewCounter';
 import type { AppLocale } from '@/i18n/routing';
 import { getArticle, getSite } from '@/lib/api';
 import { alternateLanguages } from '@/lib/seo';
@@ -39,5 +40,10 @@ export default async function ArticlePage({ params }: Props) {
   setRequestLocale(locale);
   const [article, site] = await Promise.all([getArticle(locale, slug), getSite(locale)]);
   if (!article) notFound();
-  return <ArticleView article={article} site={site} />;
+  return (
+    <>
+      <ArticleView article={article} site={site} />
+      <ViewCounter slug={slug} />
+    </>
+  );
 }

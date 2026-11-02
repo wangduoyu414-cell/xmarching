@@ -109,7 +109,10 @@
     "comingDesc": "這個頁面會在對應介面完成後上線。",
     "backHome": "返回首頁",
     "notFoundTitle": "頁面不存在",
-    "notFoundDesc": "您造訪的頁面不存在或已被移除。"
+    "notFoundDesc": "您造訪的頁面不存在或已被移除。",
+    "errorTitle": "頁面暫時無法開啟",
+    "errorDesc": "服務可能暫時繁忙，請稍後再試。如果一直出現，請聯絡客服。",
+    "retry": "重試"
   },
   "account": {
     "login": "登入",
@@ -235,7 +238,11 @@
     "NETWORK_ERROR": "網路連線失敗，請檢查網路後重試。",
     "UNKNOWN": "操作失敗，請稍後再試。",
     "retryInSeconds": "請 {seconds} 秒後再試。",
-    "retryInMinutes": "請 {minutes} 分鐘後再試。"
+    "retryInMinutes": "請 {minutes} 分鐘後再試。",
+    "FILE_TYPE_NOT_ALLOWED": "不支援這種檔案格式。",
+    "FILE_TOO_LARGE": "檔案太大，請換一個小一點的檔案。",
+    "FILE_NOT_READY": "檔案尚未上傳完成，請重新上傳。",
+    "UPLOAD_FAILED": "上傳失敗，請檢查網路後再試一次。"
   },
   "me": {
     "title": "我的",
@@ -322,7 +329,12 @@
     "consentAgreeCheck": "我已閱讀並同意以上協議",
     "consentAgree": "同意並繼續",
     "logoutInstead": "登出",
-    "sectionComingSoon": "此功能即將上線。"
+    "sectionComingSoon": "此功能即將上線。",
+    "avatar": "頭像",
+    "avatarHint": "支援 JPG、PNG、WebP 圖片，上傳後立即生效。",
+    "avatarUpload": "上傳頭像",
+    "avatarChange": "更換頭像",
+    "avatarRemove": "移除頭像"
   },
   "legal": {
     "USER_AGREEMENT": "使用者協議",

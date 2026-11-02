@@ -32,6 +32,7 @@ export type ArticleDetail = ResponseData<'/api/v1/articles/{slug}', 'get'>;
 export type ArticlePreview = Schemas['ArticlePreviewDto'];
 export type PageView = ResponseData<'/api/v1/pages/{key}', 'get'>;
 export type PagePreview = Schemas['PagePreviewDto'];
+export type SitemapEntry = ResponseData<'/api/v1/sitemap', 'get'>[number];
 
 export interface TeamRef {
   id: ID;
