@@ -1,0 +1,42 @@
+# Local UI runtime only. Build an exact commit first using build-frontends.sh.
+# Combine with docker-compose.yml; do not use this override for production.
+services:
+  server:
+    environment:
+      REVALIDATE_URL: http://web:3001/api/revalidate
+  web:
+    image: ${WEB_IMAGE:?Run deploy/build-frontends.sh local COMMIT first}
+    environment:
+      API_ORIGIN: http://server:3000
+      SITE_ORIGIN: http://localhost:3001
+      SITE_NOINDEX: 'true'
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Use server/.env for local compose interpolation}
+    ports: ['127.0.0.1:3001:3001']
+    init: true
+    restart: unless-stopped
+    depends_on:
+      server: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3001/api/v1/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 6s
+      start_period: 30s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+  admin:
+    image: ${ADMIN_IMAGE:?Run deploy/build-frontends.sh local COMMIT first}
+    ports: ['127.0.0.1:3002:3002']
+    init: true
+    restart: unless-stopped
+    depends_on:
+      server: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3002/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
