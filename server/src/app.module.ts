@@ -1,4 +1,7 @@
 import { VoteModeration } from './domain/voting/vote-moderation';
+import { OAuth } from './domain/auth/oauth';
+import { OAuthController } from './api/public/oauth.controller';
+import { MockOAuthController } from './api/mock-oauth.controller';
 import { Results } from './domain/results/results';
 import { Rankings } from './domain/results/rankings';
 import { AdminResultsController } from './api/admin/results.controller';
@@ -210,6 +213,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     RolesController,
     AuditController,
     UserSessionController,
+    OAuthController,
+    MockOAuthController,
     MeController,
     MembershipsController,
     AdminMembershipLevelsController,
@@ -284,6 +289,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Verification,
     Consents,
     UserAuth,
+    OAuth,
     AccountDeletion,
     Files,
     Memberships,

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { attachOAuth, lockOAuth, OAuthProof } from './oauth-identity';
 import argon2 from 'argon2';
 import { Response } from 'express';
 import { ulid } from 'ulid';
@@ -239,7 +240,7 @@ export class UserAuth {
       createdAt: u.createdAt,
     };
   }
-  private async result(id: string, lang: string) {
+  async result(id: string, lang: string) {
     const user = await this.me(id, lang);
     return { user, pendingConsents: user.pendingConsents };
   }
@@ -247,7 +248,7 @@ export class UserAuth {
     if (!!input.registerTicket === !!input.verify) throw new BizException('VALIDATION_FAILED');
     const phone = await this.codes.target('SMS', input.phone),
       email = await this.codes.target('EMAIL', undefined, input.email);
-    let verified: CodeTarget;
+    let verified: CodeTarget & { oauth?: OAuthProof };
     if (input.registerTicket) {
       const raw = await this.redis.client.getdel('register:' + sha256(input.registerTicket));
       if (!raw) throw new BizException('VERIFY_CODE_INVALID');
@@ -265,6 +266,7 @@ export class UserAuth {
     const id = ulid();
     const affected = await this.db.client.$transaction(
       async (tx) => {
+        if (verified.oauth) await lockOAuth(tx, verified.oauth);
         await this.contactLocks(tx, [phone, email]);
         await this.available(tx, phone);
         await this.available(tx, email);
@@ -304,6 +306,7 @@ export class UserAuth {
         if (profile.isMinor)
           accepted.push({ key: 'GUARDIAN_NOTICE', version: input.guardian!.consentVersion });
         await this.consents.record(id, accepted, lang, req, tx);
+        if (verified.oauth) await attachOAuth(tx, verified.oauth, id);
         await this.sessions.issue('user', id, res, req.ip ?? '', req.get('user-agent') ?? '', tx);
         return cleared;
       },

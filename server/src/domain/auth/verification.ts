@@ -128,7 +128,15 @@ export class Verification {
       await this.log(t, input.scene, req, 'BLOCKED', 'CAPTCHA_FAILED');
       throw new BizException('CAPTCHA_FAILED');
     }
-    if (input.scene === 'BIND') throw new BizException('FEATURE_DISABLED');
+    if (input.scene === 'BIND') {
+      if (!['development', 'test'].includes(this.env.get('NODE_ENV')))
+        throw new BizException('FEATURE_DISABLED');
+      if (
+        !input.bindTicket ||
+        !(await this.redis.client.exists('oauth:bind:' + sha256(input.bindTicket)))
+      )
+        throw new BizException('VERIFY_CODE_INVALID');
+    }
     if (['VERIFY_OLD', 'VERIFY_NEW', 'VERIFY_CONTACT', 'DELETE_ACCOUNT'].includes(input.scene)) {
       if (req.principal?.typ !== 'user') throw new BizException('UNAUTHENTICATED');
       const user = await this.db.client.user.findUniqueOrThrow({ where: { id: req.principal.id } });
