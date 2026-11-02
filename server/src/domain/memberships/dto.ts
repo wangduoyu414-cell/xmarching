@@ -60,8 +60,20 @@ export class MembershipQueryDto extends PaginationDto {
   @ApiPropertyOptional({ enum: ROLES }) @IsOptional() @IsIn(ROLES) role?: MembershipRole;
   @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(254) q?: string;
-  @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) from?: string;
-  @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) to?: string;
+  @ApiPropertyOptional({
+    description:
+      'Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  from?: string;
+  @ApiPropertyOptional({
+    description:
+      'Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  to?: string;
 }
 export class MembershipReviewDto {
   @ApiProperty({ enum: ['APPROVE', 'REJECT'] }) @IsIn(['APPROVE', 'REJECT']) action!:

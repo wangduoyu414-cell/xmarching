@@ -1,5 +1,6 @@
 import { Audit, AuditActor } from '../../common/audit';
 import { Injectable } from '@nestjs/common';
+import { businessRange } from '../../common/date-range';
 import argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulid';
@@ -313,16 +314,12 @@ export class AdminManagement {
   }
   async auditLogs(q: AuditQueryDto) {
     if (q.sort) throw new BizException('VALIDATION_FAILED');
-    if (q.from && q.to && q.from > q.to) throw new BizException('VALIDATION_FAILED');
     const where = {
       adminId: q.adminId,
       action: q.action,
       resourceType: q.resourceType,
       resourceId: q.resourceId,
-      createdAt: {
-        gte: q.from ? new Date(q.from) : undefined,
-        lte: q.to ? new Date(q.to) : undefined,
-      },
+      createdAt: businessRange(q),
     };
     const [items, total] = await Promise.all([
       this.db.client.auditLog.findMany({

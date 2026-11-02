@@ -19,6 +19,7 @@ import { HttpRequest } from '../../common/http';
 import { Audit, AuditActor } from '../../common/audit';
 import { RateLimit } from '../../common/redis-tools';
 import { pageResult, parseSort } from '../../common/pagination';
+import { businessRange } from '../../common/date-range';
 import { Settings } from '../site/settings';
 import { Consents } from '../auth/consents';
 import { lockAccount } from '../auth/account-state';
@@ -508,8 +509,7 @@ export class Memberships implements OnApplicationBootstrap {
     return this.view(row, lang, true);
   }
   async filter(q: MembershipQueryDto): Promise<Prisma.MembershipWhereInput> {
-    if (q.from && q.to && new Date(q.from) > new Date(q.to))
-      throw new BizException('VALIDATION_FAILED');
+    const range = businessRange(q);
     const level = q.levelCode
       ? await this.db.client.membershipLevel.findUnique({ where: { code: q.levelCode } })
       : null;
@@ -519,14 +519,7 @@ export class Memberships implements OnApplicationBootstrap {
       role: q.role,
       country: q.country,
       ...(q.levelCode ? { levelId: level?.id ?? '' } : {}),
-      ...(q.from || q.to
-        ? {
-            submittedAt: {
-              gte: q.from ? new Date(q.from) : undefined,
-              lte: q.to ? new Date(q.to) : undefined,
-            },
-          }
-        : {}),
+      ...(q.from || q.to ? { submittedAt: range } : {}),
       ...(q.q
         ? {
             OR: [

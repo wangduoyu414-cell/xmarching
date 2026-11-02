@@ -89,7 +89,23 @@ export class AuditQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) adminId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) action?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) resourceType?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) resourceId?: string;
-  @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string;
-  @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
+  @ApiPropertyOptional({ maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  resourceId?: string;
+  @ApiPropertyOptional({
+    description:
+      'Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  from?: string;
+  @ApiPropertyOptional({
+    description:
+      'Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  to?: string;
 }

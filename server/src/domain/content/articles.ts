@@ -1,5 +1,6 @@
 import { Translations } from './translations';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { businessRange } from '../../common/date-range';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { RedisStore } from '../../infra/redis';
@@ -82,8 +83,7 @@ export class Articles implements OnApplicationBootstrap {
     return this.adminView(row);
   }
   async adminList(q: AdminArticleQueryDto) {
-    if (q.from && q.to && new Date(q.from) > new Date(q.to))
-      throw new BizException('VALIDATION_FAILED');
+    const range = businessRange(q);
     const [locale, categories] = await Promise.all([
       this.db.client.locale.findFirstOrThrow({ where: { isDefault: true } }),
       q.channel ? this.db.client.articleCategory.findMany({ where: { channel: q.channel } }) : null,
@@ -95,14 +95,7 @@ export class Articles implements OnApplicationBootstrap {
       seasonId: q.seasonId,
       categoryCode:
         q.categoryCode ?? (categories ? { in: categories.map((c) => c.code) } : undefined),
-      ...(q.from || q.to
-        ? {
-            publishedAt: {
-              gte: q.from ? new Date(q.from) : undefined,
-              lte: q.to ? new Date(q.to) : undefined,
-            },
-          }
-        : {}),
+      ...(q.from || q.to ? { publishedAt: range } : {}),
       ...(q.q
         ? {
             OR: [

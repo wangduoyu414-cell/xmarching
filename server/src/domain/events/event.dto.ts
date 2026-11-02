@@ -182,11 +182,17 @@ export class AdminEventQueryDto extends CatalogQueryDto {
   @IsIn(['CONTACT', 'ONLINE'])
   registrationMode?: 'CONTACT' | 'ONLINE';
   @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
-  @ApiPropertyOptional({ format: 'date-time' })
+  @ApiPropertyOptional({
+    description:
+      'Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.',
+  })
   @IsOptional()
   @IsISO8601({ strict: true })
   from?: string;
-  @ApiPropertyOptional({ format: 'date-time' })
+  @ApiPropertyOptional({
+    description:
+      'Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.',
+  })
   @IsOptional()
   @IsISO8601({ strict: true })
   to?: string;

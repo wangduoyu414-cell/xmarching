@@ -21759,8 +21759,8 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.",
             "schema": {
-              "format": "date-time",
               "type": "string"
             }
           },
@@ -21768,8 +21768,8 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.",
             "schema": {
-              "format": "date-time",
               "type": "string"
             }
           }
@@ -36719,6 +36719,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -36727,6 +36728,7 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -44408,6 +44410,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -44415,6 +44418,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -44423,6 +44427,7 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -50926,6 +50931,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -50934,6 +50940,7 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -51165,6 +51172,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Inclusive start: YYYY-MM-DD at 00:00 Asia/Shanghai, or an ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }
@@ -51173,6 +51181,7 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Inclusive end: the whole YYYY-MM-DD in Asia/Shanghai, or an exact ISO timestamp with timezone.",
             "schema": {
               "type": "string"
             }

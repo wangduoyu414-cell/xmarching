@@ -1,4 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { businessRange } from '../../common/date-range';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { RedisStore } from '../../infra/redis';
@@ -130,8 +131,7 @@ export class Events implements OnApplicationBootstrap {
     return this.view(await this.row(id));
   }
   async list(q: AdminEventQueryDto) {
-    if (q.from && q.to && new Date(q.from) > new Date(q.to))
-      throw new BizException('VALIDATION_FAILED');
+    const range = businessRange(q);
     const def = await this.db.client.locale.findFirstOrThrow({ where: { isDefault: true } });
     const where: Prisma.EventWhereInput = {
       deletedAt: q.deleted ? { not: null } : null,
@@ -139,14 +139,7 @@ export class Events implements OnApplicationBootstrap {
       seasonId: q.seasonId,
       registrationMode: q.registrationMode,
       country: q.country,
-      ...(q.from || q.to
-        ? {
-            startAt: {
-              gte: q.from ? new Date(q.from) : undefined,
-              lte: q.to ? new Date(q.to) : undefined,
-            },
-          }
-        : {}),
+      ...(q.from || q.to ? { startAt: range } : {}),
       ...(q.q
         ? {
             OR: [
