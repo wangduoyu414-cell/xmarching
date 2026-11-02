@@ -9,8 +9,8 @@ import {
   Length,
   ValidateIf,
 } from 'class-validator';
-import { PaginationDto } from '../../common/pagination';
-export class InboxQueryDto extends PaginationDto {
+import { PublicContentQueryDto } from '../content/shared.dto';
+export class InboxQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ type: Boolean })
   @ValidateIf((_o, v) => v !== undefined)
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))

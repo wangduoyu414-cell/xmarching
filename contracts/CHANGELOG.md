@@ -141,3 +141,11 @@
 - 确认订单需要shippingFeeBase（可0）；收款MARK_PAID、发货SHIP、完成COMPLETE、取消CANCEL、退款REFUND按状态流转。REFUND必须指定restock，外币默认人民币折算与报名一致。
 - 营收summary/series按收款与退款各自日期，items按收款日期筛选；币种汇总保留最小货币单位。订单导出21列，营收导出10列；都支持lang=en。
 - 报名（含PUT）及订单提交补齐每账号每分钟5次/24小时50次滑动窗口；429返回Retry-After，成功幂等重放不重复占额度。
+
+
+## 2026-11-01 P2 留言与邮件订阅
+
+- 新增12个操作，响应MessageViewDto/AdminMessageDto、NewsletterPendingDto/ActiveDto/UnsubscribedDto、SubscriberDto；站内通知列表新增可选lang，与其他个人列表兼容。
+- 留言POST需要幂等键；关联ORDER/REGISTRATION的relatedId是内部ID并验证本人归属。后台关闭后回复返回INVALID_STATE_TRANSITION。
+- newsletter订阅/确认/退订为POST 200；24小时一次性确认链接，退订永久令牌仅通过邮件提供；后台接口不导出任何令牌字段。新增确认、退订页面路径见backend-P2-progress.md，前端待接入。
+- newsletter_subscribers.email使用utf8mb4_bin精确匹配，输入NFC及小写规范化；增量迁移不改变字段长度或API字段。

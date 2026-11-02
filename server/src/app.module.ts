@@ -1,3 +1,10 @@
+import { MessagesController } from './api/public/messages.controller';
+import {
+  AdminMessagesController,
+  AdminNewsletterController,
+} from './api/admin/messages.controller';
+import { Messages } from './domain/messages/messages';
+import { Newsletter } from './domain/messages/newsletter';
 import { RevenueController } from './api/admin/revenue.controller';
 import { Revenue } from './domain/orders/revenue';
 import { OrdersController } from './api/public/orders.controller';
@@ -185,6 +192,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     OrdersController,
     AdminOrdersController,
     RevenueController,
+    MessagesController,
+    AdminMessagesController,
+    AdminNewsletterController,
   ],
   providers: [
     Addresses,
@@ -251,6 +261,8 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     OrderTransitions,
     OrderReports,
     Revenue,
+    Messages,
+    Newsletter,
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

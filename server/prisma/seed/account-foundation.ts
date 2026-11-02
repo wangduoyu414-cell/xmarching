@@ -3,6 +3,7 @@ import { PrismaClient, NotificationTemplateChannel } from '../../src/generated/p
 import { DEFAULT_SETTINGS } from './defaults';
 import { registrationTemplate } from './registration-notifications';
 import { orderTemplate } from './order-notifications';
+import { messageTemplate } from './message-notifications';
 const titles: Record<string, [string, string]> = {
   ABOUT_INTRO: ['联盟简介', 'About the alliance'],
   MEMBERSHIP_NOTICE: ['会员登记须知', 'Membership notice'],
@@ -83,7 +84,10 @@ export async function seedAccountFoundation(db: PrismaClient, adminId: string) {
               : locale === 'zh-CN'
                 ? `${subject}。请登录账号查看详情。如非本人操作，请联系网站客服。`
                 : `${subject}. Sign in to view details. Contact support if you did not request this change.`;
-        const specific = registrationTemplate(key, locale) ?? orderTemplate(key, locale);
+        const specific =
+          registrationTemplate(key, locale) ??
+          orderTemplate(key, locale) ??
+          messageTemplate(key, locale);
         // Upgrade only the untouched generated placeholder; preserve operator edits.
         if (specific)
           await db.notificationTemplate.updateMany({
