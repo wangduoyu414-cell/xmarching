@@ -1,5 +1,11 @@
 # 全功能首发：后端接续
 
+## OSS 原生文件存储（2026-11-02）
+
+- 新增 `STORAGE_PROVIDER=OSS`，使用官方 SDK 原生 V4 签名，精确限定上传 key/MIME/大小/ACL。临时文件私有、ETag 条件读取/复制，公开正式素材与私有证件分桶；健康检查要求两桶默认私有。配置/权限/CORS/前端接法见 [backend-aliyun-services.md](backend-aliyun-services.md)。保留 S3/MinIO，本地没有切换存储或迁移文件。
+- 类型、全后端 lint、4 项 SDK/签名边界单元和 13 项真实 MySQL/MinIO 文件流程通过；OpenAPI 重导出无 API 变化。初版类型检查发现 SDK headers 声明仅为 object，已在适配边界收窄为字段字典，最终通过。证据 `server/.local/oss-*`。私有文件/凭据边界经独立静态复核未发现可证明缺陷，真实 OSS 请求/CORS 未验收；文件回归中与本轮无关的 `revalidate.web` 仍有失败日志，不计为页面刷新通过。
+- 短信/SMTP 已提交 `542ec90`；运行中容器仍为 `9451922`，本组后续模块完成后统一更新。
+
 ## 国际短信与 SMTP 邮件（2026-11-02）
 
 - 已实现阿里云国际站短信大陆模板/国际文本路由；SMTP 支持 DirectMail 并强制真实连接 TLS。接法、费用和投递维护见 [backend-aliyun-services.md](backend-aliyun-services.md)。无新 API/迁移，OpenAPI 导出无差异；本地配置仍 MOCK/Mailpit。

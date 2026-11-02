@@ -4,6 +4,7 @@ import { AzureTranslator } from './azure-translator';
 import { AliyunTranslator } from './aliyun-translator';
 import { AliyunSms } from './aliyun-sms';
 import { SmtpEmail } from './smtp-email';
+import { AliyunOss } from './aliyun-oss';
 import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
@@ -216,6 +217,7 @@ export class Providers {
         await this.s3.send(new DeleteObjectCommand({ Bucket: bucket(b), Key: k }));
       },
     };
+    if (env.get('STORAGE_PROVIDER') === 'OSS') this.storage = new AliyunOss(env);
     // MOCK state lives in works.video; it must survive application restarts.
     this.vod = {
       createUploadAuth: async () => {
@@ -251,6 +253,7 @@ export class Providers {
     };
   }
   async storageHealthy() {
+    if (this.storage instanceof AliyunOss) return this.storage.healthy();
     await Promise.all(
       ['STORAGE_PUBLIC_BUCKET', 'STORAGE_PRIVATE_BUCKET'].map((k) =>
         this.s3.send(new HeadBucketCommand({ Bucket: this.env.get(k) })),

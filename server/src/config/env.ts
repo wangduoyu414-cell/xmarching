@@ -159,8 +159,27 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   }
   env.STORAGE_PROVIDER ??= 'MOCK';
   env.EMAIL_PROVIDER ??= 'MOCK';
-  if (!['MOCK', 'S3'].includes(env.STORAGE_PROVIDER))
-    errors.push('STORAGE_PROVIDER: use MOCK (MinIO) or S3');
+  if (!['MOCK', 'S3', 'OSS'].includes(env.STORAGE_PROVIDER))
+    errors.push('STORAGE_PROVIDER: use MOCK (MinIO), S3 or OSS');
+  if (env.STORAGE_PROVIDER === 'OSS') {
+    const region = env.STORAGE_REGION;
+    if (!/^[a-z]{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(region ?? ''))
+      errors.push('STORAGE_REGION: use the Alibaba region ID without oss-');
+    const endpoint = `https://oss-${region}.aliyuncs.com`;
+    if (
+      ![endpoint, `https://oss-${region}-internal.aliyuncs.com`].includes(
+        (env.STORAGE_ENDPOINT ?? '').replace(/\/$/, ''),
+      )
+    )
+      errors.push('STORAGE_ENDPOINT: OSS requires the matching official HTTPS regional endpoint');
+    if (env.STORAGE_PUBLIC_ENDPOINT && env.STORAGE_PUBLIC_ENDPOINT.replace(/\/$/, '') !== endpoint)
+      errors.push('STORAGE_PUBLIC_ENDPOINT: OSS requires its public regional HTTPS endpoint');
+    for (const name of ['STORAGE_PUBLIC_BUCKET', 'STORAGE_PRIVATE_BUCKET'])
+      if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env[name] ?? ''))
+        errors.push(`${name}: invalid OSS bucket name`);
+    if (env.STORAGE_PUBLIC_BUCKET === env.STORAGE_PRIVATE_BUCKET)
+      errors.push('STORAGE_PRIVATE_BUCKET: must differ from public bucket');
+  }
   if (!['MOCK', 'SMTP'].includes(env.EMAIL_PROVIDER))
     errors.push('EMAIL_PROVIDER: use MOCK (Mailpit) or SMTP');
   if (env.EMAIL_PROVIDER === 'SMTP') {
