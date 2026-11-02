@@ -64,6 +64,15 @@ export class SiteAuthDto {
   })
   allowedSmsCallingCodes!: '*' | string[];
 }
+export class SiteCaptchaDto {
+  @ApiProperty({ enum: ['MOCK', 'TURNSTILE'] }) provider!: 'MOCK' | 'TURNSTILE';
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Public widget sitekey. Never the server secret.',
+  })
+  siteKey!: string | null;
+}
 export class CountryDto {
   @ApiProperty() code!: string;
   @ApiProperty() name!: string;
@@ -80,6 +89,7 @@ export class SiteConfigDto {
   @ApiProperty({ type: CurrentSeasonDto, nullable: true }) currentSeason!: CurrentSeasonDto | null;
   @ApiProperty({ type: SiteLegalDto }) legal!: SiteLegalDto;
   @ApiProperty({ type: SiteAuthDto }) auth!: SiteAuthDto;
+  @ApiProperty({ type: SiteCaptchaDto }) captcha!: SiteCaptchaDto;
   @ApiProperty({ type: [ConsentReqDto] }) registrationConsents!: ConsentReqDto[];
   @ApiProperty({ type: [ConsentReqDto] }) membershipConsents!: ConsentReqDto[];
   @ApiProperty({ type: ConsentReqDto, nullable: true }) guardianConsent!: ConsentReqDto | null;

@@ -1,4 +1,5 @@
 import { Frankfurter } from './frankfurter';
+import { Turnstile } from './turnstile';
 import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
@@ -123,6 +124,7 @@ export class Providers {
   readonly vod: VodProvider;
   constructor(private readonly env: Env) {
     if (env.get('FX_PROVIDER') === 'FRANKFURTER') this.fx = new Frankfurter();
+    if (env.get('CAPTCHA_PROVIDER') === 'TURNSTILE') this.captcha = new Turnstile(env);
     const transport = createTransport({
       host: env.get('SMTP_HOST'),
       port: +env.get('SMTP_PORT'),

@@ -165,7 +165,11 @@ export class VoteCampaignViewDto extends VoteCampaignCardDto {
 }
 export class VoteInputDto {
   @ApiProperty() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) itemId!: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 2000) captchaTicket?: string;
+  @ApiPropertyOptional({ maxLength: 2048 })
+  @IsOptional()
+  @IsString()
+  @Length(1, 2048)
+  captchaTicket?: string;
 }
 export class VoteResultDto {
   @ApiProperty() itemId!: string;

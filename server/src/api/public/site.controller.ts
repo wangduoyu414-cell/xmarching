@@ -167,6 +167,13 @@ export class SiteService {
           passwordMinLength: policy.passwordMinLength,
           allowedSmsCallingCodes: policy.allowedSmsCallingCodes,
         },
+        captcha: {
+          provider: this.env.get('CAPTCHA_PROVIDER'),
+          siteKey:
+            this.env.get('CAPTCHA_PROVIDER') === 'TURNSTILE'
+              ? this.env.get('CAPTCHA_APP_ID')
+              : null,
+        },
         registrationConsents,
         membershipConsents,
         guardianConsent: guardian[0] ?? null,
@@ -194,7 +201,13 @@ export class SiteService {
       ? load()
       : this.cache.remember(
           '/api/v1/site',
-          { ...query, schema: 2, localeRevisions: locales.map((l) => [l.code, l.updatedAt]) },
+          {
+            ...query,
+            schema: 3,
+            captchaProvider: this.env.get('CAPTCHA_PROVIDER'),
+            captchaSiteKey: this.env.get('CAPTCHA_APP_ID'),
+            localeRevisions: locales.map((l) => [l.code, l.updatedAt]),
+          },
           lang,
           ['site'],
           600,

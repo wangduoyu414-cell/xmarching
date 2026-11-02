@@ -303,6 +303,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     expect(Object.keys(en.body.data).sort()).toEqual(
       [
         'name',
+        'captcha',
         'logo',
         'favicon',
         'contact',

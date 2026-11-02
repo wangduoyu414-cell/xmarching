@@ -32,3 +32,14 @@
 - 缺币种、无效/未来日期、负数、重复币种或HTTP错误均拒绝入库，保留既有快照。MOCK仍按原配置运行。
 - 类型检查、指定ESLint/Prettier、5项适配/过期单元及4项真实数据库汇率流程通过，OpenAPI重新导出。无新增端点，配置字段说明注明日更最低间隔。代码提交`f47e061`。
 - 运行中容器待本组三适配完成后统一更新；未修改本地.env。
+
+## 模块：Turnstile（2026-11-02）
+
+- `CAPTCHA_PROVIDER=TURNSTILE`、`CAPTCHA_APP_ID=<公开sitekey>`、`CAPTCHA_SECRET=<服务端secret>`。正式密钥验证success、hostname和action；管理员只认ADMIN_ORIGIN域名，其余认WEB_ORIGIN域名。超时、HTTP/解析错误和无效票据均拒绝。正式环境拒绝官方测试密钥。
+- `/api/v1/site`新增`captcha: {provider: 'MOCK' | 'TURNSTILE', siteKey: string | null}`，DTO与OpenAPI同步；不包含secret。公开配置缓存包含provider/sitekey，切换配置不会沿用旧key。管理员和投票票据上限统一2048。
+- Claude前端接法：使用公开siteKey渲染官方组件，提交回调token到现有`captchaTicket`，失败或过期重新取票。action严格对应：后台登录`ADMIN_LOGIN`；发送验证码`sendCode`；用户密码登录`passwordLogin`；投票`vote`；订阅`newsletter`。每次提交使用新票，不能跨动作复用。网站与后台域名须在Cloudflare组件允许列表里。
+- 真实公开测试接口返回测试metadata，没有文档示例的action；已兼容仅非生产测试密钥+精确dummy token，正式验证不放宽。首轮实连因示例差异未通过，修正后结果见`server/.local/turnstile-live-final.json`；初次结果保留。
+- 定向单元、类型、ESLint/Prettier通过；认证/P0真实数据库流程32项先通过，1项因SiteConfig增加字段而旧清单未更新失败，修正后该项单独通过。API响应同时经过OpenAPI校验。独立审查认证边界及测试响应兼容，无已证实问题，未把fixture测试算成正式账号/浏览器验证。
+- 本地仍保留MOCK，避免前端尚未接组件时阻断登录。需要负责人创建Cloudflare Turnstile组件、提供公开sitekey并在部署端安全配置secret，再由Claude做真实浏览器联调。
+
+参考：[服务端验证](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)、[官方测试密钥](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)。

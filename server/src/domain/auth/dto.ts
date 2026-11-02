@@ -17,7 +17,7 @@ import { PaginationDto } from '../../common/pagination';
 export class LoginDto {
   @ApiProperty() @IsString() @Length(4, 50) @Matches(/^[A-Za-z0-9_]+$/) username!: string;
   @ApiProperty() @IsString() @Length(1, 64) password!: string;
-  @ApiProperty() @IsString() @Length(1, 2000) captchaTicket!: string;
+  @ApiProperty({ maxLength: 2048 }) @IsString() @Length(1, 2048) captchaTicket!: string;
 }
 export class MfaDto {
   @ApiProperty() @IsString() @Length(32, 200) mfaTicket!: string;

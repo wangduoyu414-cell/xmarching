@@ -59679,7 +59679,8 @@
             "type": "string"
           },
           "captchaTicket": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 2048
           }
         },
         "required": [
@@ -74393,6 +74394,27 @@
           "allowedSmsCallingCodes"
         ]
       },
+      "SiteCaptchaDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "MOCK",
+              "TURNSTILE"
+            ]
+          },
+          "siteKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public widget sitekey. Never the server secret."
+          }
+        },
+        "required": [
+          "provider",
+          "siteKey"
+        ]
+      },
       "ConsentReqDto": {
         "type": "object",
         "properties": {
@@ -74536,6 +74558,9 @@
           "auth": {
             "$ref": "#/components/schemas/SiteAuthDto"
           },
+          "captcha": {
+            "$ref": "#/components/schemas/SiteCaptchaDto"
+          },
           "registrationConsents": {
             "type": "array",
             "items": {
@@ -74593,6 +74618,7 @@
           "currentSeason",
           "legal",
           "auth",
+          "captcha",
           "registrationConsents",
           "membershipConsents",
           "guardianConsent",
@@ -74714,7 +74740,8 @@
             "type": "string"
           },
           "captchaTicket": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 2048
           }
         },
         "required": [
@@ -80064,7 +80091,8 @@
             "type": "string"
           },
           "captchaTicket": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 2048
           },
           "source": {
             "type": "string"

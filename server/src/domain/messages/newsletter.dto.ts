@@ -14,7 +14,7 @@ import { NewsletterSubscriberStatus } from '../../generated/prisma/client';
 export class NewsletterInputDto {
   @ApiProperty() @IsEmail() @MaxLength(254) email!: string;
   @ApiProperty() @IsString() @Length(2, 10) locale!: string;
-  @ApiProperty() @IsString() @Length(1, 4096) captchaTicket!: string;
+  @ApiProperty({ maxLength: 2048 }) @IsString() @Length(1, 2048) captchaTicket!: string;
   @ApiPropertyOptional()
   @ValidateIf((_o, v) => v !== undefined)
   @IsString()
