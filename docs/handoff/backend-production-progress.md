@@ -140,4 +140,6 @@
 - 负责人要求继续执行后，核对 Claude 会话和 Git 均无新的前端提交。继续遵守后端分工，检查下一步会员后台接法时发现：同日 from/to 会缩成 UTC 零点，遗漏当天数据；文章、赛事、审计日志有同类写法，审计还按字符串比较带不同时区的时间戳。
 - 四处复用已有 businessRange；会员列表/导出共享同一筛选。纯日期按 Asia/Shanghai 整日，精确时间戳按实际时刻且必须含时区，非法/反向范围拒绝。未改金额、会员状态、赛事时区或业务写入逻辑。审计 resourceId 上限一并由 26 修正为已有数据库字段的 64；没有新迁移。
 - 先用真实 HTTP/数据库复现日期 7 项失败，以及长资源标识查询 400；修复后最终 8 项全部通过，覆盖四个列表、边界毫秒、单侧范围、精确时间、不同偏移、非法输入、真实 XLSX 和资源标识长度。仅使用 xmarching_test、Redis 15；本次业务测试记录清理，不改开发数据。日志 server/.local/admin-dates-before.log、admin-resource-filter-before.log、admin-filters-final.log。
-- 最终 tsc --noEmit、定向 ESLint/Prettier、OpenAPI 导出通过；contracts/CHANGELOG.md 和 backend-execution.md 记录日期选择器接法。字段类型/响应结构不变，契约新增参数说明、resourceId 最大长度，赛事日期参数不再错误地仅声明 date-time。运行更新证据随后记录，不以源码通过提前声明容器已更新。
+- 最终 tsc --noEmit、定向 ESLint/Prettier、OpenAPI 导出通过；contracts/CHANGELOG.md 和 backend-execution.md 记录日期选择器接法。字段类型/响应结构不变，契约新增参数说明、resourceId 最大长度，赛事日期参数不再错误地仅声明 date-time。
+- 本地 Execute 完成：运行候选 `a53c43d8b6842fb53c21d56bdf0246b97a7a9024`，实际镜像 `sha256:4c9bbffbcfd61755b385d4ca341144e6f09a6c7750dbdc41c352e519c5b51813`，revision 与提交一致。从 Git server 快照构建，已核对依赖/锁文件/迁移与前版 cb8792a 不变，复用其 Linux 依赖后重新生成和编译。A 类兼容改动，保留前版供直接回退；仅重建本机后端容器，无配置或数据格式变化。
+- 更新后四项健康检查通过；管理后台 3002 代理上的登录、四种日期筛选/反向拒绝、跨偏移时间戳、64 位审计资源查询、退出后拒绝均通过；在线 OpenAPI paths/components 与导出完全相同（304 路径）。三个应用容器 healthy，前端仍为已验收 2f54476 快照。证据 admin-filters-{build,up,runtime}.log、admin-filters-runtime.json；未 push，未改 Claude 页面。
