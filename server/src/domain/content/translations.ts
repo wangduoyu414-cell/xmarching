@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
+import { TranslationProviderError } from '../../infra/azure-translator';
 import { Prisma, TranslationTask } from '../../generated/prisma/client';
 import { Jobs } from '../../jobs/jobs';
 import { Audit, AuditActor } from '../../common/audit';
@@ -66,6 +67,11 @@ function reason(error: unknown) {
       'HTML_CHANGED',
       'PROVIDER_RESPONSE',
       'PROVIDER_TIMEOUT',
+      'AZURE_HTTP_401',
+      'AZURE_HTTP_403',
+      'AZURE_HTTP_429',
+      'AZURE_FIELD_TOO_LONG',
+      'GLOSSARY_CHANGED',
     ].includes(error.message)
     ? error.message
     : 'PROVIDER_UNAVAILABLE';
@@ -88,7 +94,8 @@ async function withProviderRetries<T>(call: () => Promise<T>) {
     try {
       return await bounded(call());
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (attempt === 3 || (error instanceof TranslationProviderError && !error.retryable))
+        throw error;
       await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
     }
   }

@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Providers } from '../src/infra/providers';
+import { AzureTranslator } from '../src/infra/azure-translator';
+import { Env } from '../src/config/env';
 import { RedisStore } from '../src/infra/redis';
 import { Prisma } from '../src/generated/prisma/client';
 import { businessDate } from '../src/domain/site/settings';
@@ -517,6 +519,47 @@ describe('P1 translation tasks, protected writes, quotas and glossary', () => {
         where: { action: 'translation.write', resourceId: row.id },
       }),
     ).toBe(1);
+  });
+  test('Azure adapter runs through the durable workflow and does not retry permanent quota failures', async () => {
+    const row = await create('-azure');
+    const azure = new AzureTranslator({
+      get: (key: string) =>
+        (
+          ({
+            TRANSLATE_ENDPOINT: 'https://api.cognitive.microsofttranslator.com',
+            TRANSLATE_API_KEY: 'fixture-key',
+          }) as Record<string, string>
+        )[key] ?? '',
+    } as Env);
+    const nativeFetch = global.fetch;
+    let calls = 0,
+      exhausted = false;
+    jest.spyOn(global, 'fetch').mockImplementation(async (url, options) => {
+      if (!String(url).startsWith('https://api.cognitive.microsofttranslator.com/translate'))
+        return nativeFetch(url, options);
+      calls++;
+      if (exhausted) return new Response('', { status: 403 });
+      return Response.json(
+        (JSON.parse(options!.body as string) as { Text: string }[]).map((item) => ({
+          translations: [{ to: 'ja', text: item.Text.replaceAll('行进乐团', 'translated band') }],
+        })),
+      );
+    });
+    jest
+      .spyOn(provider.translate, 'translate')
+      .mockImplementation((input) => azure.translate(input));
+    expect((await complete(await submit(row.id))).status).toBe('DONE');
+    const translated = await db.client.article.findUniqueOrThrow({ where: { id: row.id } });
+    expect(translated.title).toMatchObject({ ja: 'translated band', en: 'Editorial title' });
+    exhausted = true;
+    calls = 0;
+    const failed = await complete(await submit(row.id, { overwrite: true }));
+    expect(failed.status).toBe('FAILED');
+    expect(failed.result.ja.reason).toBe('AZURE_HTTP_403');
+    expect(calls).toBe(1);
+    expect((await db.client.article.findUniqueOrThrow({ where: { id: row.id } })).title).toEqual(
+      translated.title,
+    );
   });
   test('task scope rejects unknown locales/fields and requires admin access', async () => {
     const row = await create('-validation');

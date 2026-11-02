@@ -43,3 +43,14 @@
 - 本地仍保留MOCK，避免前端尚未接组件时阻断登录。需要负责人创建Cloudflare Turnstile组件、提供公开sitekey并在部署端安全配置secret，再由Claude做真实浏览器联调。
 
 参考：[服务端验证](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)、[官方测试密钥](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)。
+
+## 模块：Azure Translator（2026-11-02）
+
+- `TRANSLATE_PROVIDER=AZURE`、`TRANSLATE_API_KEY=<服务端key>`、`TRANSLATE_ENDPOINT=https://api.cognitive.microsofttranslator.com`（省略时采用此默认值）。区域资源还须填写`TRANSLATE_REGION`为Azure资源区域；global资源可以留空。只允许该官方HTTPS端点，不向任意URL转发key。`TRANSLATE_MODEL`不用于此标准翻译适配。
+- 采用v3文本翻译，zh-CN/zh-TW映射zh-Hans/zh-Hant，其余现有语言直接使用代码。富文本保留标签/属性，术语仅替换文本节点，并用临时notranslate标签保护；输出结构或术语被上游更改则拒绝写入。纯文本会正确还原实体，不残留HTML包装。
+- 每个请求最多50000字符/1000项；按组分批，请求组整体15秒上限，避免外层超时后继续发送。单字段连同包装超过50000字符时任务失败`AZURE_FIELD_TOO_LONG`，需要编辑拆分或缩短，不截断正文。总任务额度仍由现有i18n.config控制。
+- 401/403和内容结构错误不会重复重试；429/5xx沿用现有有限重试。后台任务reason可见`AZURE_HTTP_401`（鉴权）、`AZURE_HTTP_403`（额度/权限）、`AZURE_HTTP_429`（频率）、`AZURE_FIELD_TOO_LONG`、`GLOSSARY_CHANGED`。失败保留既有内容，未覆盖人工译文；新增机器译文仍需要人工审核。
+- 类型、指定ESLint/Prettier、13项适配/富文本/契约单元和15项真实数据库翻译流程通过。新增用例经过实际队列和写库流程，Azure HTTP响应由fixture提供；随后补充失败reason展示并针对该用例复验。OpenAPI已导出，原翻译接口不变。
+- **未验证真实Azure账号调用**：目前没有资源key，不把本地fixture当云端验收。负责人创建Translator资源时选择F0；每月200万字符额度由Azure控制，多目标语言分别计量。项目dailyCharLimit是日额度，不能等同Azure月额度；建议按每月文章量设置日额度并查看Azure实际用量。不要自动升级到收费层。
+
+参考：[Translate协议](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/translate)、[内容保护](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/how-to/prevent-translation)、[请求限制](https://learn.microsoft.com/en-us/azure/ai-services/translator/service-limits)。

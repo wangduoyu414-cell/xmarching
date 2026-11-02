@@ -1,5 +1,6 @@
 import { Frankfurter } from './frankfurter';
 import { Turnstile } from './turnstile';
+import { AzureTranslator } from './azure-translator';
 import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
@@ -125,6 +126,7 @@ export class Providers {
   constructor(private readonly env: Env) {
     if (env.get('FX_PROVIDER') === 'FRANKFURTER') this.fx = new Frankfurter();
     if (env.get('CAPTCHA_PROVIDER') === 'TURNSTILE') this.captcha = new Turnstile(env);
+    if (env.get('TRANSLATE_PROVIDER') === 'AZURE') this.translate = new AzureTranslator(env);
     const transport = createTransport({
       host: env.get('SMTP_HOST'),
       port: +env.get('SMTP_PORT'),

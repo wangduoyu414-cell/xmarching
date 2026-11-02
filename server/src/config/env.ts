@@ -104,7 +104,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   env.SMTP_PORT ??= '1025';
   for (const k of ['PORT', 'SMTP_PORT'])
     if (!/^\d+$/.test(env[k]) || +env[k] < 1 || +env[k] > 65535) errors.push(`${k}: invalid port`);
-  for (const k of ['SMS', 'TRANSLATE', 'VOD']) {
+  for (const k of ['SMS', 'VOD']) {
     env[`${k}_PROVIDER`] ??= 'MOCK';
     if (env[`${k}_PROVIDER`] !== 'MOCK')
       errors.push(`${k}_PROVIDER: real adapter not implemented; MOCK is development/test only`);
@@ -121,6 +121,17 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       if (env.NODE_ENV === 'production' && isTurnstileTestKey(env[key] ?? ''))
         errors.push(`${key}: Turnstile test keys are prohibited in production`);
     }
+  }
+  env.TRANSLATE_PROVIDER ??= 'MOCK';
+  if (!['MOCK', 'AZURE'].includes(env.TRANSLATE_PROVIDER))
+    errors.push('TRANSLATE_PROVIDER: use MOCK or AZURE');
+  if (env.TRANSLATE_PROVIDER === 'AZURE') {
+    if (!env.TRANSLATE_API_KEY?.trim()) errors.push('TRANSLATE_API_KEY: required for AZURE');
+    env.TRANSLATE_ENDPOINT ||= 'https://api.cognitive.microsofttranslator.com';
+    if (!/^https:\/\/api\.cognitive\.microsofttranslator\.com\/?$/.test(env.TRANSLATE_ENDPOINT))
+      errors.push('TRANSLATE_ENDPOINT: use the Azure global HTTPS endpoint');
+    if (env.TRANSLATE_REGION && !/^[a-z0-9-]{1,64}$/.test(env.TRANSLATE_REGION))
+      errors.push('TRANSLATE_REGION: invalid Azure region');
   }
   env.STORAGE_PROVIDER ??= 'MOCK';
   env.EMAIL_PROVIDER ??= 'MOCK';
