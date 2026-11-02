@@ -23,6 +23,7 @@ docker build --file "$build_dir/deploy/frontend.Dockerfile" --target web \
   --build-arg NEXT_PUBLIC_CAPTCHA_PROVIDER=mock \
   --tag "xmarching-web:$image_suffix" "$build_dir"
 docker build --file "$build_dir/deploy/frontend.Dockerfile" --target admin \
+  --add-host server:host-gateway \
   --build-arg "SOURCE_REVISION=$source_revision" \
   --build-arg VITE_WEB_ORIGIN=http://localhost:3001 \
   --build-arg VITE_CAPTCHA_PROVIDER=mock \
