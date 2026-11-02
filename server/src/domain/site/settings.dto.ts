@@ -256,7 +256,13 @@ export class I18nSettingDto {
   maxCharsPerTask!: number;
 }
 export class FxSettingDto {
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 10080 })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: 10080,
+    description:
+      'Refresh interval in minutes. FRANKFURTER uses a minimum of 1440 minutes, including stale-age calculations.',
+  })
   @IsInt()
   @Min(1)
   @Max(10080)

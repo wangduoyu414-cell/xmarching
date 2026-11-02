@@ -1,3 +1,4 @@
+import { Frankfurter } from './frankfurter';
 import { mockVideoSignature } from '../domain/review/mock-video';
 import { mockTranslation } from '../domain/content/translation-html';
 import { Injectable } from '@nestjs/common';
@@ -121,6 +122,7 @@ export class Providers {
   readonly storage: StorageProvider;
   readonly vod: VodProvider;
   constructor(private readonly env: Env) {
+    if (env.get('FX_PROVIDER') === 'FRANKFURTER') this.fx = new Frankfurter();
     const transport = createTransport({
       host: env.get('SMTP_HOST'),
       port: +env.get('SMTP_PORT'),

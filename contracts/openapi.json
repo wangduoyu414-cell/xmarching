@@ -64877,7 +64877,8 @@
           "refreshMinutes": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10080
+            "maximum": 10080,
+            "description": "Refresh interval in minutes. FRANKFURTER uses a minimum of 1440 minutes, including stale-age calculations."
           },
           "locked": {
             "type": "boolean"

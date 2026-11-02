@@ -1,3 +1,4 @@
+import { DAILY_FX_MINUTES } from '../../infra/frankfurter';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import { ulid } from 'ulid';
@@ -14,10 +15,14 @@ import { logger } from '../../common/logging';
 import { Notifications } from '../notifications/notifications';
 import { Prices, FxConfig } from './prices';
 import { Settings } from './settings';
-export function ratesAreStale(asOf: Date, config: FxConfig, now = new Date()) {
+export function fxRefreshMinutes(config: FxConfig, provider = 'MOCK') {
+  return Math.max(config.refreshMinutes, provider === 'FRANKFURTER' ? DAILY_FX_MINUTES : 1);
+}
+export function ratesAreStale(asOf: Date, config: FxConfig, now = new Date(), provider = 'MOCK') {
   return (
     !config.locked &&
-    now.getTime() - asOf.getTime() > config.refreshMinutes * config.staleAfterCycles * 60000
+    now.getTime() - asOf.getTime() >
+      fxRefreshMinutes(config, provider) * config.staleAfterCycles * 60000
   );
 }
 @Injectable()
@@ -40,7 +45,10 @@ export class ExchangeRates implements OnApplicationBootstrap {
   }
   async reschedule() {
     const config = await this.settings.get<FxConfig>('fx.config');
-    await this.jobs.schedule('fx.refresh', config.refreshMinutes * 60000);
+    await this.jobs.schedule(
+      'fx.refresh',
+      fxRefreshMinutes(config, this.env.get('FX_PROVIDER')) * 60000,
+    );
   }
   private async staleAlert() {
     try {
@@ -54,7 +62,11 @@ export class ExchangeRates implements OnApplicationBootstrap {
   async clockKey() {
     const { snapshot, config } = await this.prices.snapshot();
     return (
-      snapshot.id + ':' + snapshot.asOf.toISOString() + ':' + ratesAreStale(snapshot.asOf, config)
+      snapshot.id +
+      ':' +
+      snapshot.asOf.toISOString() +
+      ':' +
+      ratesAreStale(snapshot.asOf, config, new Date(), this.env.get('FX_PROVIDER'))
     );
   }
   async current(admin = false) {
@@ -62,7 +74,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
       this.prices.snapshot(),
       this.db.client.currency.findMany({ where: { enabled: true } }),
     ]);
-    const stale = ratesAreStale(snapshot.asOf, config),
+    const stale = ratesAreStale(snapshot.asOf, config, new Date(), this.env.get('FX_PROVIDER')),
       rates = snapshot.rates as Record<string, string>;
     if (stale) await this.staleAlert();
     const view = {
@@ -197,7 +209,8 @@ export class ExchangeRates implements OnApplicationBootstrap {
           if (
             !force &&
             latest &&
-            Date.now() - latest.createdAt.getTime() < config.refreshMinutes * 60000
+            Date.now() - latest.createdAt.getTime() <
+              fxRefreshMinutes(config, this.env.get('FX_PROVIDER')) * 60000
           )
             return latest;
           const currencies = await tx.currency.findMany({
@@ -252,7 +265,8 @@ export class ExchangeRates implements OnApplicationBootstrap {
       logger.error({ service: 'fx' }, 'Exchange rate refresh failed');
       try {
         const { snapshot, config } = await this.prices.snapshot();
-        if (ratesAreStale(snapshot.asOf, config)) await this.staleAlert();
+        if (ratesAreStale(snapshot.asOf, config, new Date(), this.env.get('FX_PROVIDER')))
+          await this.staleAlert();
       } catch {
         await this.staleAlert();
       }

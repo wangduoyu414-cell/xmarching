@@ -103,11 +103,14 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   env.SMTP_PORT ??= '1025';
   for (const k of ['PORT', 'SMTP_PORT'])
     if (!/^\d+$/.test(env[k]) || +env[k] < 1 || +env[k] > 65535) errors.push(`${k}: invalid port`);
-  for (const k of ['SMS', 'CAPTCHA', 'FX', 'TRANSLATE', 'VOD']) {
+  for (const k of ['SMS', 'CAPTCHA', 'TRANSLATE', 'VOD']) {
     env[`${k}_PROVIDER`] ??= 'MOCK';
     if (env[`${k}_PROVIDER`] !== 'MOCK')
       errors.push(`${k}_PROVIDER: real adapter not implemented; MOCK is development/test only`);
   }
+  env.FX_PROVIDER ??= 'MOCK';
+  if (!['MOCK', 'FRANKFURTER'].includes(env.FX_PROVIDER))
+    errors.push('FX_PROVIDER: use MOCK or FRANKFURTER');
   env.STORAGE_PROVIDER ??= 'MOCK';
   env.EMAIL_PROVIDER ??= 'MOCK';
   if (!['MOCK', 'S3'].includes(env.STORAGE_PROVIDER))
