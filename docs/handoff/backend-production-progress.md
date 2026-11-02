@@ -119,3 +119,9 @@
 - 当前启用币种是CNY+7个外币，实际快照与已启用集合完全一致；全12外币覆盖由独立实连证明。首次运行检查错误地要求启用12个外币而退出1，随后只读核对实际币种配置并修正检查，最终exit0，没有擅自启用额外币种或重复写入汇率。
 - 运行健康db/redis/search/storage均ok；公共汇率stale=false；`/site.captcha={provider:'MOCK',siteKey:null}`；实时Swagger paths/components与契约完全一致，301路径、395操作、647 schema。证据：`server/.local/providers-image-build.log`、`providers-local-update.log`、`providers-runtime{,-initial}.json`。
 - Claude接续：重生成前端接口类型；按本文件action表接Turnstile组件。负责人准备自己的Turnstile站点和Azure F0资源，密钥仅配置到部署端，不发聊天记录。之后再验收真实挑战和真实翻译。短信、视频、OAuth/在线支付真实渠道、正式环境与全站前端仍有后续工作。
+
+## 接续修正：工作台日更汇率（2026-11-02）
+
+- 修复 dashboard.fx.stale 漏传 FX_PROVIDER、仍使用 MOCK 分钟周期的问题；与公共汇率接口共同按当前供应商判断。没有新接口、表、配置项或历史报价改写。
+- 先在真实 HTTP/数据库用例中复现不同结果，再修复。最终汇率 5 项通过，覆盖两小时前的日更快照有效、四天前过期、人工锁定不报过期；工作台 3 项通过。首轮修复后的用例错误地把公共响应字段写成 asOf，按现有契约改回 updatedAt 后只重跑汇率套件，未修改业务契约迁就测试。
+- tsc --noEmit、定向 ESLint/Prettier、OpenAPI 导出均通过；契约文件无变化。日志 server/.local/dashboard-fx-{before,after,final}.log。运行镜像随本轮整站本地交付更新；此条不提前声明已更新容器。

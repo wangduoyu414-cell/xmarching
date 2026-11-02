@@ -3,6 +3,7 @@ import { Revenue } from '../orders/revenue';
 import { RevenueQueryDto } from '../orders/revenue.dto';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
+import { Env } from '../../config/env';
 import { Settings, businessDate } from './settings';
 import { Prices } from './prices';
 import { ratesAreStale } from './fx';
@@ -42,6 +43,7 @@ export class Dashboard {
     private readonly prices: Prices,
     private readonly store: TranslationStore,
     private readonly revenue: Revenue,
+    private readonly env: Env,
   ) {}
   async translations() {
     const locales = await this.db.client.locale.findMany({
@@ -179,7 +181,7 @@ export class Dashboard {
       sms: { sentToday, dailyCap: sms.globalDaily },
       fx: {
         updatedAt: fx.snapshot.asOf,
-        stale: ratesAreStale(fx.snapshot.asOf, fx.config),
+        stale: ratesAreStale(fx.snapshot.asOf, fx.config, new Date(), this.env.get('FX_PROVIDER')),
         locked: fx.config.locked,
       },
       translations,

@@ -168,12 +168,12 @@ describe('P1 exchange rate management', () => {
     expect((await post('refresh').expect(200)).body.data.isManual).toBe(false);
     expect((await api.get('/api/v1/exchange-rates').expect(200)).body.data.stale).toBe(false);
   });
-  it('switches from MOCK to daily rates immediately and then observes the daily interval', async () => {
+  it('switches to daily rates and keeps dashboard and exchange-rate expiry consistent', async () => {
     const env = app.get(Env),
       old = env.values.FX_PROVIDER;
     const provider = jest
       .spyOn(app.get(Providers).fx, 'fetchRates')
-      .mockResolvedValue({ rates, asOf: new Date() });
+      .mockResolvedValue({ rates, asOf: new Date(Date.now() - 2 * 3600000) });
     try {
       env.values.FX_PROVIDER = 'FRANKFURTER';
       const first = await app.get(ExchangeRates).refresh(false);
@@ -181,7 +181,25 @@ describe('P1 exchange rate management', () => {
       expect(first.source).toBe('FRANKFURTER');
       expect((await app.get(ExchangeRates).refresh(false)).id).toBe(first.id);
       expect(provider).toHaveBeenCalledTimes(1);
+      const assertExpiry = async (stale: boolean) => {
+        const publicRates = (await api.get('/api/v1/exchange-rates').expect(200)).body.data;
+        const dashboard = (
+          await api.get('/api/admin/v1/dashboard').set('Cookie', admin).expect(200)
+        ).body.data;
+        expect(publicRates.stale).toBe(stale);
+        expect(dashboard.fx.stale).toBe(publicRates.stale);
+        expect(dashboard.fx.updatedAt).toBe(publicRates.updatedAt);
+      };
+      await assertExpiry(false);
+      await db.client.exchangeRateSnapshot.update({
+        where: { id: first.id },
+        data: { asOf: new Date(Date.now() - 4 * 86400000) },
+      });
+      await assertExpiry(true);
+      await config(true);
+      await assertExpiry(false);
     } finally {
+      await config(false);
       env.values.FX_PROVIDER = old;
       provider.mockRestore();
     }
