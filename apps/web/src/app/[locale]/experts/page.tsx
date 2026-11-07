@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { flagTone } from '@/components/brand/FlagTag';
 import { Reveal } from '@/components/brand/Reveal';
 import { ExpertProfile } from '@/components/experts/ExpertProfile';
 import { ExpertTile } from '@/components/experts/ExpertTile';
@@ -47,13 +48,7 @@ export default async function ExpertsPage({ params, searchParams }: Props) {
   // 不筛选时，排在第一位的名人做首席大版面，照片墙从第二位开始
   const lead = !specialty && list.items[0] ? await getExpert(locale, list.items[0].id) : null;
   const wall = lead ? list.items.slice(1) : list.items;
-  const chip = (active: boolean) =>
-    clsx(
-      'flag-tag transition-colors',
-      active
-        ? '[--flag-bg:var(--color-navy)]'
-        : '[--flag-bg:var(--color-card)] [--flag-fg:var(--color-ink)] [--flag-pole:var(--color-line)] hover:[--flag-pole:var(--color-navy)]',
-    );
+  const chip = (active: boolean) => clsx('flag-tag', flagTone(active));
 
   return (
     <>

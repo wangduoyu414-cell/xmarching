@@ -1,7 +1,10 @@
 import { clsx } from 'clsx';
-import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { categoryTone } from '@/components/brand/category-tone';
+import { EmptyState } from '@/components/brand/EmptyState';
+import { flagTone } from '@/components/brand/FlagTag';
 import { ArticleTile } from '@/components/learning/ArticleTile';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
@@ -51,13 +54,9 @@ export default async function LearningPage({ params, searchParams }: Props) {
   const pages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
 
   const tabs = [{ code: undefined, name: t('all') }, ...categories];
-  const chip = (active: boolean) =>
-    clsx(
-      'inline-flex rounded-full border px-4 py-1.5 text-sm transition-colors',
-      active
-        ? 'border-navy bg-navy text-white'
-        : 'border-line bg-white text-muted hover:border-navy hover:text-navy',
-    );
+  // 分类做成三角旗：选中的升起旗色，其余只留旗杆
+  const chip = (active: boolean, code?: string) =>
+    clsx('flag-tag', flagTone(active, code ? categoryTone(code) : 'navy'));
 
   return (
     <>
@@ -69,7 +68,7 @@ export default async function LearningPage({ params, searchParams }: Props) {
               <Link
                 key={item.code ?? 'all'}
                 href={hrefFor(item.code)}
-                className={chip(item.code === category)}
+                className={chip(item.code === category, item.code)}
                 aria-current={item.code === category ? 'page' : undefined}
               >
                 {item.name}
@@ -77,10 +76,7 @@ export default async function LearningPage({ params, searchParams }: Props) {
             ))}
           </nav>
           {list.items.length === 0 ? (
-            <div className="flex flex-col items-center rounded-md bg-white py-20 text-center text-muted">
-              <FileText className="size-10 text-navy/30" aria-hidden="true" />
-              <p className="mt-4">{t('empty')}</p>
-            </div>
+            <EmptyState text={t('empty')} />
           ) : (
             <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {list.items.map((article) => (
@@ -98,7 +94,7 @@ export default async function LearningPage({ params, searchParams }: Props) {
               {page > 1 ? (
                 <Link
                   href={hrefFor(category, page - 1)}
-                  className="inline-flex items-center gap-1 rounded border border-line bg-white px-3 py-2 text-navy hover:border-navy"
+                  className="inline-flex items-center gap-1 border border-line bg-card px-3 py-2 text-navy hover:border-navy"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                   {t('prev')}
@@ -109,13 +105,13 @@ export default async function LearningPage({ params, searchParams }: Props) {
                   {t('prev')}
                 </span>
               )}
-              <span className="tabular-nums text-muted">
+              <span className="font-num text-base tracking-wide text-brass-dark">
                 {t('pageOf', { page: Math.min(page, pages), total: pages })}
               </span>
               {page < pages ? (
                 <Link
                   href={hrefFor(category, page + 1)}
-                  className="inline-flex items-center gap-1 rounded border border-line bg-white px-3 py-2 text-navy hover:border-navy"
+                  className="inline-flex items-center gap-1 border border-line bg-card px-3 py-2 text-navy hover:border-navy"
                 >
                   {t('next')}
                   <ChevronRight className="size-4" aria-hidden="true" />

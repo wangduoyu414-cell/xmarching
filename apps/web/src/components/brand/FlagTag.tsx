@@ -41,6 +41,16 @@ export const REGISTRATION_TONE: Record<RegistrationStatus, FlagTone> = {
 /** 文章分类按顺序轮流用旗面四色 */
 export const CATEGORY_TONES: FlagTone[] = ['red', 'blue', 'green', 'yellow'];
 
+/**
+ * 当筛选条件用的三角旗：选中时升起旗色，没选中只留旗杆和描边，移入时旗杆变成旗色。
+ * 和 `flag-tag` 类一起用在链接上。
+ */
+export function flagTone(active: boolean, tone: FlagTone = 'navy'): string {
+  return active
+    ? TONE[tone]
+    : '[--flag-bg:var(--color-card)] [--flag-fg:var(--color-ink)] [--flag-pole:var(--color-line)] hover:[--flag-pole:var(--color-navy)]';
+}
+
 export function FlagTag({
   tone = 'navy',
   className,

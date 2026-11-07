@@ -14,9 +14,9 @@ export function ServiceContact({
   return (
     <>
       <h3 className="mb-2 text-sm font-medium text-ink">{item.name}</h3>
-      {/* 客服自动回复语（项目规划 §4.6），后台按语言维护 */}
+      {/* 客服自动回复语（项目规划 §4.6），后台按语言维护；做成对话气泡 */}
       {showAutoReply && item.autoReply && (
-        <p className="mb-3 rounded-md bg-surface px-3 py-2 text-sm leading-relaxed text-ink">
+        <p className="relative mb-3 ml-2 rounded-lg rounded-tl-none bg-navy/[0.06] px-3 py-2 text-sm leading-relaxed text-ink before:absolute before:-left-2 before:top-0 before:size-2 before:bg-navy/[0.06] before:[clip-path:polygon(0_0,100%_0,100%_100%)]">
           {item.autoReply}
         </p>
       )}

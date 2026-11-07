@@ -8,6 +8,9 @@ import type { ArticlePreview, SiteView } from '@/lib/types';
 import { Price } from '../Price';
 import { RichContent } from '../RichContent';
 import { ServiceContact } from '../ServiceContact';
+import { categoryTone } from '../brand/category-tone';
+import { FlagTag } from '../brand/FlagTag';
+import { SectionTitle } from '../ui/SectionTitle';
 import { ArticleTile } from './ArticleTile';
 
 function InfoRow({
@@ -58,7 +61,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
 
   return (
     <article>
-      <header className="border-b border-line bg-surface">
+      <header className="bg-drill-paper border-b border-line">
         <div className="container-content py-10 md:py-14">
           {/* 有右侧栏时标题和正文左对齐，没有时整体居中 */}
           <div className={clsx('max-w-4xl', !hasAside && 'mx-auto')}>
@@ -70,16 +73,17 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
               {t('back', { section: tp('learning') })}
             </Link>
             <p className="mt-5 flex flex-wrap items-center gap-3 text-sm">
-              <span className="rounded bg-white px-2 py-0.5 text-muted">
-                {article.category.name}
-              </span>
+              <FlagTag tone={categoryTone(article.category.code)}>{article.category.name}</FlagTag>
               {article.publishedAt && (
-                <time dateTime={article.publishedAt} className="font-semibold text-accent">
+                <time
+                  dateTime={article.publishedAt}
+                  className="font-num text-base tracking-wide text-brass-dark"
+                >
                   {businessDate(article.publishedAt)}
                 </time>
               )}
             </p>
-            <h1 className="mt-3 text-2xl font-bold leading-tight text-navy md:text-4xl">
+            <h1 className="mt-4 font-serif text-2xl font-bold leading-tight text-navy md:text-4xl">
               {article.title}
             </h1>
             <p className="mt-4 text-sm text-muted">
@@ -107,11 +111,11 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
             <img
               src={article.cover.url}
               alt={article.cover.alt}
-              className="mb-8 aspect-[2/1] w-full rounded-md object-cover"
+              className="mb-8 aspect-[2/1] w-full object-cover [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]"
             />
           )}
           {article.summary && (
-            <p className="mb-8 border-l-4 border-accent pl-4 text-lg leading-relaxed text-muted">
+            <p className="mb-8 border-l-4 border-accent pl-4 font-serif text-lg font-bold leading-relaxed text-navy">
               {article.summary}
             </p>
           )}
@@ -119,8 +123,8 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
           {article.tags.length > 0 && (
             <ul className="mt-10 flex flex-wrap gap-2" aria-label={t('tags')}>
               {article.tags.map((tag) => (
-                <li key={tag} className="rounded bg-surface px-2.5 py-1 text-xs text-muted">
-                  # {tag}
+                <li key={tag} className="border border-line bg-card px-2.5 py-1 text-xs text-muted">
+                  <span className="text-brass">#</span> {tag}
                 </li>
               ))}
             </ul>
@@ -136,7 +140,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
                     <ArrowLeft className="size-3.5" aria-hidden="true" />
                     {t('prevArticle')}
                   </span>
-                  <span className="mt-1 line-clamp-2 font-semibold text-ink group-hover:text-navy">
+                  <span className="mt-1 line-clamp-2 font-serif font-bold text-ink group-hover:text-navy">
                     {article.prev.title}
                   </span>
                 </Link>
@@ -149,7 +153,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
                     {t('nextArticle')}
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </span>
-                  <span className="mt-1 line-clamp-2 font-semibold text-ink group-hover:text-navy">
+                  <span className="mt-1 line-clamp-2 font-serif font-bold text-ink group-hover:text-navy">
                     {article.next.title}
                   </span>
                 </Link>
@@ -161,9 +165,14 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
         {hasAside && (
           <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
             {hasActivity && activity && (
-              <section className="rounded-md border border-line p-5">
-                <h2 className="mb-4 font-semibold text-navy">{t('activity')}</h2>
-                <dl className="space-y-4">
+              // 活动信息像一张课程票：标题下有撕口
+              <section className="relative overflow-hidden border border-line bg-card">
+                <h2 className="p-5 pb-4 font-serif text-lg font-bold text-navy">{t('activity')}</h2>
+                <div aria-hidden="true" className="relative border-t-2 border-dashed border-line">
+                  <span className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
+                  <span className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
+                </div>
+                <dl className="space-y-4 p-5">
                   {activity.startAt && (
                     <InfoRow
                       icon={<CalendarDays className="size-4" aria-hidden="true" />}
@@ -195,7 +204,10 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
                       t('free')
                     ) : (
                       <>
-                        <Price price={activity.price} className="font-semibold text-accent" />
+                        <Price
+                          price={activity.price}
+                          className="font-num text-xl text-brass-dark"
+                        />
                         <span className="block text-xs text-muted">{t('refPrice')}</span>
                       </>
                     )}
@@ -212,8 +224,8 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
               </section>
             )}
             {contacts.length > 0 && (
-              <section className="rounded-md border border-line p-5">
-                <h2 className="mb-4 font-semibold text-navy">{t('contact')}</h2>
+              <section className="border border-line bg-card p-5">
+                <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contact')}</h2>
                 <div className="space-y-5">
                   {contacts.map((item) => (
                     <div key={item.id}>
@@ -230,7 +242,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
       {article.related.length > 0 && (
         <section className="bg-surface py-14">
           <div className="container-content">
-            <h2 className="mb-6 text-xl font-bold text-navy">{t('related')}</h2>
+            <SectionTitle yard={10} title={t('related')} en="Related" />
             <ul className="grid gap-6 md:grid-cols-3">
               {article.related.slice(0, 3).map((item) => (
                 <li key={item.id}>

@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react';
+
+/** 散开的队员：几个点围成一个松散的圈，像队形还没集合（docs/04 §4“空页面”） */
+const DOTS: [number, number, 'brass' | 'navy' | 'red'][] = [
+  [30, 18, 'brass'],
+  [52, 12, 'navy'],
+  [74, 22, 'brass'],
+  [86, 44, 'red'],
+  [78, 68, 'brass'],
+  [54, 80, 'navy'],
+  [30, 72, 'brass'],
+  [16, 50, 'navy'],
+];
+const FILL = { brass: '#b48a45', navy: '#1a3a5c', red: '#b8322e' };
+
+/** 空状态：一组散开的点 + 一句说明，可以带一个按钮 */
+export function EmptyState({ text, action }: { text: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center border border-dashed border-line bg-card px-6 py-16 text-center">
+      <svg viewBox="0 0 100 92" aria-hidden="true" className="h-20 w-24">
+        <circle cx={50} cy={46} r={30} fill="none" stroke="#ddd5c4" strokeDasharray="3 5" />
+        {DOTS.map(([x, y, tone]) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill={FILL[tone]} />
+        ))}
+      </svg>
+      <p className="mt-4 max-w-sm text-muted">{text}</p>
+      {action && <div className="mt-6">{action}</div>}
+    </div>
+  );
+}
