@@ -155,7 +155,7 @@
     "shop": "Shop",
     "shopSub": "Official merchandise and season souvenirs",
     "about": "About Us",
-    "aboutSub": "The vision, mission and global footprint of xmarching",
+    "aboutSub": "A non-profit organization for performance, professional training, international exchange and platform building",
     "search": "Search",
     "searchSub": "Search events, news and announcements",
     "login": "Sign in",
@@ -553,5 +553,72 @@
     "mapTitle": "Around the world",
     "mapStats": "{experts, plural, one {# person} other {# people}} from {countries, plural, one {# country or region} other {# countries and regions}}",
     "back": "Back to the Hall of Fame"
+  },
+  "about": {
+    "photoAlt": "Teams line up at the competition",
+    "quote": "A contact platform for the international marching arts",
+    "businessTitle": "What we do",
+    "business": {
+      "performance": {
+        "title": "Performance",
+        "text": "As a professional organization and directing team, we have built the Jinbao Music Carnival and Jinbao Art Competition with Baodi for ten years."
+      },
+      "training": {
+        "title": "Professional training",
+        "text": "We invite international experts to teach and judge in China, and organize teacher training for conservatories such as the Central Conservatory of Music and Zhejiang Conservatory of Music."
+      },
+      "exchange": {
+        "title": "International exchange",
+        "text": "We work closely with marching arts organizations in many countries and lead Chinese teacher delegations abroad."
+      },
+      "platform": {
+        "title": "Platform building",
+        "text": "We built the XMarching media channels and China’s first practical training base for the marching arts."
+      }
+    },
+    "leadersTitle": "Leadership",
+    "basesTitle": "Training bases",
+    "viewBase": "View base",
+    "joinTitle": "Join us",
+    "joinText": "Enthusiasts, professional instructors and judges, and team leaders are all welcome to apply.",
+    "joinCta": "Apply to join",
+    "back": "Back to About Us",
+    "gallery": "Photos",
+    "address": "Address"
+  },
+  "education": {
+    "baseTitle": "Training base",
+    "plaqueAlt": "Base plaque: Xmarching marching arts training base, built jointly with Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "lead": "China’s first practical training base for marching arts",
+    "leadText": "Built jointly with Tianjin Jinbao Musical Instrument Co., Ltd., with a rehearsal hall and a multimedia classroom for marching instruction, it brings together up-to-date teaching resources and practice settings.",
+    "photosTitle": "Inside the base",
+    "photoEntrance": "Base sign",
+    "photoHall": "Rehearsal hall",
+    "photoLecture": "In class",
+    "photoClassroom": "Multimedia classroom",
+    "guideTitle": "Ensembles and events",
+    "guideSource": "Categories as set out in the official rules of the 2026 Jinbao 10th Music Carnival and the 9th Jinbao Art Competition.",
+    "bandGroup": "Bands (30 or more performers)",
+    "soloGroup": "Solo events",
+    "ensembles": {
+      "wind": "Marching wind band",
+      "percussion": "Marching percussion",
+      "guard": "Color guard",
+      "fife": "Fife and drum corps",
+      "bugle": "Drum and bugle corps",
+      "parade": "Parade ensemble",
+      "snare": "Marching snare",
+      "tenor": "Multi-tenor drums",
+      "flag": "Flag",
+      "mace": "Drum major mace"
+    },
+    "legendBrass": "Winds",
+    "legendBattery": "Percussion",
+    "legendGuard": "Color guard",
+    "teacherTitle": "Teacher training",
+    "teacherText1": "The alliance has repeatedly invited international marching arts experts to lead training and judge competitions in China, and has organized delegations of Chinese teachers to study abroad.",
+    "teacherText2": "In 2025 the alliance helped conservatories such as the Central Conservatory of Music and Zhejiang Conservatory of Music train marching arts teachers, building a base of talent for the long-term growth of the marching arts in China.",
+    "trainingTitle": "Training news",
+    "trainingMore": "More training"
   }
 }

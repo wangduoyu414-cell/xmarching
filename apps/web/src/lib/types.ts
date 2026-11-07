@@ -23,6 +23,11 @@ export type WorkCard = HomeView['featuredWorks'][number];
 export type RankingEntry = HomeView['topRanking'][number];
 export type ExpertCard = HomeView['featuredExperts'][number];
 
+export type AboutView = ResponseData<'/api/v1/about', 'get'>;
+export type BaseCard = AboutView['bases'][number];
+export type LeaderItem = AboutView['leaders'][number];
+export type BaseDetail = ResponseData<'/api/v1/bases/{slug}', 'get'>;
+
 export type SeasonView = ResponseData<'/api/v1/seasons/current', 'get'>;
 export type EventDetail = ResponseData<'/api/v1/events/{slug}', 'get'>;
 export type ExpertList = ResponseData<'/api/v1/experts', 'get'>;

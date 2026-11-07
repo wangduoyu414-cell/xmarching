@@ -155,7 +155,7 @@
     "shop": "Tienda",
     "shopSub": "Productos oficiales y recuerdos de temporada",
     "about": "Nosotros",
-    "aboutSub": "La visión, la misión y la presencia global de xmarching",
+    "aboutSub": "Organización sin ánimo de lucro de espectáculos, formación, intercambio internacional y plataformas",
     "search": "Buscar",
     "searchSub": "Busca competiciones, noticias y avisos",
     "login": "Iniciar sesión",
@@ -553,5 +553,72 @@
     "mapTitle": "Por el mundo",
     "mapStats": "{experts, plural, one {# persona} other {# personas}} de {countries, plural, one {# país o región} other {# países y regiones}}",
     "back": "Volver al Salón de la Fama"
+  },
+  "about": {
+    "photoAlt": "Equipos formados en la competición",
+    "quote": "Una plataforma de enlace para las artes de marcha en el mundo",
+    "businessTitle": "Qué hacemos",
+    "business": {
+      "performance": {
+        "title": "Espectáculos",
+        "text": "Como organización profesional y equipo de dirección, llevamos diez años creando con Baodi el Jinbao Music Carnival and Jinbao Art Competition."
+      },
+      "training": {
+        "title": "Formación profesional",
+        "text": "Invitamos a expertos internacionales a enseñar y juzgar en China, y organizamos formación docente para conservatorios como el Conservatorio Central de Música y el de Zhejiang."
+      },
+      "exchange": {
+        "title": "Intercambio internacional",
+        "text": "Colaboramos con organizaciones de artes de marcha de muchos países y llevamos delegaciones de docentes chinos al extranjero."
+      },
+      "platform": {
+        "title": "Plataformas",
+        "text": "Creamos los canales de XMarching y el primer centro de formación práctica en artes de marcha de China."
+      }
+    },
+    "leadersTitle": "Dirección",
+    "basesTitle": "Centros de formación",
+    "viewBase": "Ver centro",
+    "joinTitle": "Únete",
+    "joinText": "Aficionados, instructores y jueces profesionales, y responsables de equipo pueden solicitar su adhesión.",
+    "joinCta": "Solicitar adhesión",
+    "back": "Volver a Sobre nosotros",
+    "gallery": "Fotos",
+    "address": "Dirección"
+  },
+  "education": {
+    "baseTitle": "Centro de formación",
+    "plaqueAlt": "Placa del centro: centro de formación en artes de marcha Xmarching, creado junto con Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "lead": "El primer centro de formación práctica en artes de marcha de China",
+    "leadText": "Creado junto con Tianjin Jinbao Musical Instrument Co., Ltd., cuenta con sala de ensayo y aula multimedia, y reúne recursos docentes actuales y espacios de práctica.",
+    "photosTitle": "Dentro del centro",
+    "photoEntrance": "Señalética",
+    "photoHall": "Sala de ensayo",
+    "photoLecture": "En clase",
+    "photoClassroom": "Aula multimedia",
+    "guideTitle": "Formaciones y modalidades",
+    "guideSource": "Categorías según el reglamento oficial del 2026 Jinbao 10th Music Carnival and the 9th Jinbao Art Competition.",
+    "bandGroup": "Grupos (30 o más integrantes)",
+    "soloGroup": "Modalidades individuales",
+    "ensembles": {
+      "wind": "Banda de viento en marcha",
+      "percussion": "Percusión en marcha",
+      "guard": "Guardia de color",
+      "fife": "Pífanos y tambores",
+      "bugle": "Tambores y cornetas",
+      "parade": "Agrupación de desfile",
+      "snare": "Caja de marcha",
+      "tenor": "Tenores",
+      "flag": "Bandera",
+      "mace": "Bastón de tambor mayor"
+    },
+    "legendBrass": "Viento",
+    "legendBattery": "Percusión",
+    "legendGuard": "Guardia de color",
+    "teacherTitle": "Formación docente",
+    "teacherText1": "La alianza ha invitado repetidamente a expertos internacionales a impartir formación y juzgar competiciones en China, y ha organizado viajes de estudio de docentes chinos al extranjero.",
+    "teacherText2": "En 2025 la alianza ayudó a conservatorios como el Conservatorio Central de Música y el de Zhejiang a formar docentes de artes de marcha, sentando las bases de talento para su desarrollo a largo plazo en China.",
+    "trainingTitle": "Noticias de formación",
+    "trainingMore": "Más formación"
   }
 }

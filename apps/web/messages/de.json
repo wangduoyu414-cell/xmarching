@@ -155,7 +155,7 @@
     "shop": "Shop",
     "shopSub": "Offizielle Fanartikel und Saison-Souvenirs",
     "about": "Über uns",
-    "aboutSub": "Vision, Mission und weltweite Präsenz von xmarching",
+    "aboutSub": "Gemeinnützige Organisation für Aufführungen, Ausbildung, internationalen Austausch und Plattformen",
     "search": "Suche",
     "searchSub": "Wettbewerbe, Meldungen und Bekanntmachungen durchsuchen",
     "login": "Anmelden",
@@ -553,5 +553,72 @@
     "mapTitle": "Weltweit",
     "mapStats": "{experts, plural, one {# Person} other {# Personen}} aus {countries, plural, one {# Land oder Region} other {# Ländern und Regionen}}",
     "back": "Zurück zur Ruhmeshalle"
+  },
+  "about": {
+    "photoAlt": "Aufgereihte Teams beim Wettbewerb",
+    "quote": "Eine Verbindungsplattform für die internationalen Marching Arts",
+    "businessTitle": "Was wir tun",
+    "business": {
+      "performance": {
+        "title": "Aufführungen",
+        "text": "Als Fachorganisation und Regieteam gestalten wir seit zehn Jahren mit Baodi das Jinbao Music Carnival and Jinbao Art Competition."
+      },
+      "training": {
+        "title": "Fachausbildung",
+        "text": "Wir laden internationale Fachleute zum Unterrichten und Jurieren nach China ein und organisieren Lehrerfortbildungen für Musikhochschulen wie das Zentrale Musikkonservatorium und das Zhejiang-Konservatorium."
+      },
+      "exchange": {
+        "title": "Internationaler Austausch",
+        "text": "Wir arbeiten eng mit Marching-Arts-Organisationen in vielen Ländern zusammen und führen chinesische Lehrerdelegationen ins Ausland."
+      },
+      "platform": {
+        "title": "Plattformaufbau",
+        "text": "Wir haben die XMarching-Kanäle und Chinas erstes Praxis-Ausbildungszentrum für Marching Arts aufgebaut."
+      }
+    },
+    "leadersTitle": "Leitung",
+    "basesTitle": "Ausbildungszentren",
+    "viewBase": "Zum Zentrum",
+    "joinTitle": "Mitglied werden",
+    "joinText": "Begeisterte, professionelle Ausbilder und Juroren sowie Teamleitungen können die Mitgliedschaft beantragen.",
+    "joinCta": "Mitgliedschaft beantragen",
+    "back": "Zurück zu Über uns",
+    "gallery": "Fotos",
+    "address": "Adresse"
+  },
+  "education": {
+    "baseTitle": "Ausbildungszentrum",
+    "plaqueAlt": "Plakette: Xmarching Ausbildungszentrum für Marching Arts, gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet",
+    "lead": "Chinas erstes Praxis-Ausbildungszentrum für Marching Arts",
+    "leadText": "Gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet, mit Proberaum und Multimedia-Raum, verbindet es aktuelle Lehrmittel mit Praxisräumen.",
+    "photosTitle": "Einblicke",
+    "photoEntrance": "Beschilderung",
+    "photoHall": "Proberaum",
+    "photoLecture": "Im Unterricht",
+    "photoClassroom": "Multimedia-Raum",
+    "guideTitle": "Formationen und Disziplinen",
+    "guideSource": "Kategorien laut offiziellem Reglement des 2026 Jinbao 10th Music Carnival and the 9th Jinbao Art Competition.",
+    "bandGroup": "Ensembles (ab 30 Mitwirkenden)",
+    "soloGroup": "Einzelwertungen",
+    "ensembles": {
+      "wind": "Marschierendes Blasorchester",
+      "percussion": "Marschierendes Schlagwerk",
+      "guard": "Color Guard",
+      "fife": "Pfeifen und Trommeln",
+      "bugle": "Spielmannszug",
+      "parade": "Paradeformation",
+      "snare": "Marschtrommel",
+      "tenor": "Multi-Tenor",
+      "flag": "Fahne",
+      "mace": "Tambourstab"
+    },
+    "legendBrass": "Bläser",
+    "legendBattery": "Schlagwerk",
+    "legendGuard": "Color Guard",
+    "teacherTitle": "Lehrerfortbildung",
+    "teacherText1": "Die Allianz hat wiederholt internationale Fachleute zu Schulungen und als Juroren nach China eingeladen und Studienreisen chinesischer Lehrkräfte ins Ausland organisiert.",
+    "teacherText2": "2025 unterstützte die Allianz Musikhochschulen wie das Zentrale Musikkonservatorium und das Zhejiang-Konservatorium bei der Fortbildung von Lehrkräften und legte so eine Grundlage für die langfristige Entwicklung der Marching Arts in China.",
+    "trainingTitle": "Fortbildungen",
+    "trainingMore": "Mehr Fortbildungen"
   }
 }

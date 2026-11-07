@@ -1,7 +1,15 @@
+import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { ComingSoon } from '@/components/ComingSoon';
+import { BaseCards } from '@/components/about/AboutSections';
+import { Reveal } from '@/components/brand/Reveal';
+import { EnsembleGuide } from '@/components/education/EnsembleGuide';
+import { ArticleTile } from '@/components/learning/ArticleTile';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
+import { getAbout, getArticles } from '@/lib/api';
 import { alternateLanguages } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -16,10 +24,120 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** 教育（基础文案新增的服务入口）：实训基地、声部图鉴、师资培训，按 docs/04 §5.7 后续实现 */
+/** 基地照片取自素材库“关于我们/行进艺术基地” */
+const PHOTOS = [
+  { src: '/brand/base-entrance.jpg', key: 'photoEntrance', width: 1200, height: 674 },
+  { src: '/brand/base-hall.jpg', key: 'photoHall', width: 1200, height: 900 },
+  { src: '/brand/base-lecture.jpg', key: 'photoLecture', width: 1200, height: 619 },
+  { src: '/brand/base-classroom.jpg', key: 'photoClassroom', width: 1200, height: 675 },
+] as const;
+
+/**
+ * 教育（基础文案新增的服务入口）：回答“在哪里学、学什么、跟谁学”——实训基地、走进基地、
+ * 声部图鉴、师资培训与最新培训信息（docs/04 §5.7）。
+ */
 export default async function EducationPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations('pages');
-  return <ComingSoon title={t('education')} en="Education" subtitle={t('educationSub')} />;
+  const [t, tp, about, training] = await Promise.all([
+    getTranslations('education'),
+    getTranslations('pages'),
+    getAbout(locale),
+    getArticles(locale, { category: 'TRAINING', page: 1, pageSize: 3 }),
+  ]);
+
+  return (
+    <>
+      <PageHeader title={tp('education')} en="Education" subtitle={tp('educationSub')} />
+
+      <Reveal as="section" className="container-content py-12 md:py-16">
+        <SectionTitle yard={10} title={t('baseTitle')} en="Training base" />
+        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
+          <img
+            src="/brand/base-plaque.jpg"
+            alt={t('plaqueAlt')}
+            width={900}
+            height={693}
+            className="w-full shadow-card ring-1 ring-brass/40"
+          />
+          <div>
+            <p className="font-serif text-2xl font-bold leading-snug text-navy md:text-3xl">
+              {t('lead')}
+            </p>
+            <p className="mt-4 leading-relaxed text-muted">{t('leadText')}</p>
+          </div>
+        </div>
+      </Reveal>
+
+      <section className="bg-surface py-12 md:py-16">
+        <div className="container-content">
+          <SectionTitle yard={20} title={t('photosTitle')} en="Inside the base" />
+        </div>
+        <ul className="container-content flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:thin] md:grid md:grid-cols-4 md:overflow-visible md:pb-0">
+          {PHOTOS.map((photo) => (
+            <li key={photo.key} className="w-[72%] shrink-0 snap-start md:w-auto">
+              <figure className="m-0">
+                <div className="aspect-[4/5] overflow-hidden bg-navy/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
+                  <img
+                    src={photo.src}
+                    alt={t(photo.key)}
+                    width={photo.width}
+                    height={photo.height}
+                    loading="lazy"
+                    className="size-full object-cover transition-transform duration-700 ease-march hover:scale-105"
+                  />
+                </div>
+                <figcaption className="mt-2 flex items-center gap-2 text-sm text-muted">
+                  <span aria-hidden="true" className="h-px w-4 bg-brass" />
+                  {t(photo.key)}
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <EnsembleGuide />
+
+      <section className="bg-navy-deep bg-yard py-12 text-white md:py-16">
+        <Reveal className="container-content">
+          <SectionTitle yard={40} title={t('teacherTitle')} en="Teacher training" tone="light" />
+          <div className="grid gap-8 md:grid-cols-2">
+            <p className="leading-relaxed text-white/85">{t('teacherText1')}</p>
+            <p className="leading-relaxed text-white/85">{t('teacherText2')}</p>
+          </div>
+        </Reveal>
+      </section>
+
+      {training.items.length > 0 && (
+        <section className="container-content py-12 md:py-16">
+          <SectionTitle
+            yard={50}
+            title={t('trainingTitle')}
+            en="Training news"
+            action={
+              <Link
+                href={{ pathname: '/learning', query: { category: 'TRAINING' } }}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
+              >
+                {t('trainingMore')}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            }
+          />
+          <ul className="grid gap-6 md:grid-cols-3">
+            {training.items.map((article) => (
+              <li key={article.id}>
+                <ArticleTile article={article} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <BaseCards bases={about.bases} yard={40} />
+    </>
+  );
 }

@@ -155,7 +155,7 @@
     "shop": "Boutique",
     "shopSub": "Produits officiels et souvenirs de saison",
     "about": "À propos",
-    "aboutSub": "La vision, la mission et le rayonnement mondial de xmarching",
+    "aboutSub": "Organisation à but non lucratif : spectacles, formation, échanges internationaux et plateformes",
     "search": "Rechercher",
     "searchSub": "Rechercher des compétitions, actualités et annonces",
     "login": "Se connecter",
@@ -553,5 +553,72 @@
     "mapTitle": "Dans le monde",
     "mapStats": "{experts, plural, one {# personne} other {# personnes}} de {countries, plural, one {# pays ou région} other {# pays et régions}}",
     "back": "Retour au Panthéon"
+  },
+  "about": {
+    "photoAlt": "Équipes alignées lors de la compétition",
+    "quote": "Une plateforme de liaison pour les arts de la marche à l’international",
+    "businessTitle": "Nos activités",
+    "business": {
+      "performance": {
+        "title": "Spectacles",
+        "text": "Organisation spécialisée et équipe de direction artistique, nous construisons depuis dix ans avec Baodi le Jinbao Music Carnival and Jinbao Art Competition."
+      },
+      "training": {
+        "title": "Formation professionnelle",
+        "text": "Nous invitons des experts internationaux à enseigner et à juger en Chine, et organisons la formation des enseignants pour des conservatoires comme le Conservatoire central de musique et celui du Zhejiang."
+      },
+      "exchange": {
+        "title": "Échanges internationaux",
+        "text": "Nous collaborons avec des organisations d’arts de la marche de nombreux pays et conduisons des délégations d’enseignants chinois à l’étranger."
+      },
+      "platform": {
+        "title": "Plateformes",
+        "text": "Nous avons créé les canaux XMarching et le premier centre de formation pratique aux arts de la marche en Chine."
+      }
+    },
+    "leadersTitle": "Direction",
+    "basesTitle": "Centres de formation",
+    "viewBase": "Voir le centre",
+    "joinTitle": "Nous rejoindre",
+    "joinText": "Passionnés, instructeurs et juges professionnels, responsables d’équipe : tous peuvent demander à nous rejoindre.",
+    "joinCta": "Demander l’adhésion",
+    "back": "Retour à À propos",
+    "gallery": "Photos",
+    "address": "Adresse"
+  },
+  "education": {
+    "baseTitle": "Centre de formation",
+    "plaqueAlt": "Plaque du centre : centre de formation aux arts de la marche Xmarching, créé avec Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "lead": "Le premier centre de formation pratique aux arts de la marche en Chine",
+    "leadText": "Créé avec Tianjin Jinbao Musical Instrument Co., Ltd., il dispose d’une salle de répétition et d’une salle multimédia, et réunit ressources pédagogiques récentes et lieux de pratique.",
+    "photosTitle": "À l’intérieur",
+    "photoEntrance": "Signalétique",
+    "photoHall": "Salle de répétition",
+    "photoLecture": "En cours",
+    "photoClassroom": "Salle multimédia",
+    "guideTitle": "Formations et épreuves",
+    "guideSource": "Catégories selon le règlement officiel du 2026 Jinbao 10th Music Carnival and the 9th Jinbao Art Competition.",
+    "bandGroup": "Formations (30 musiciens ou plus)",
+    "soloGroup": "Épreuves individuelles",
+    "ensembles": {
+      "wind": "Harmonie en marche",
+      "percussion": "Percussions en marche",
+      "guard": "Color guard",
+      "fife": "Fifres et tambours",
+      "bugle": "Batterie-fanfare",
+      "parade": "Ensemble de parade",
+      "snare": "Caisse claire",
+      "tenor": "Toms multiples",
+      "flag": "Drapeau",
+      "mace": "Canne de tambour-major"
+    },
+    "legendBrass": "Vents",
+    "legendBattery": "Percussions",
+    "legendGuard": "Color guard",
+    "teacherTitle": "Formation des enseignants",
+    "teacherText1": "L’alliance a invité à plusieurs reprises des experts internationaux à former et à juger en Chine, et a organisé des voyages d’étude d’enseignants chinois à l’étranger.",
+    "teacherText2": "En 2025, l’alliance a aidé des conservatoires comme le Conservatoire central de musique et celui du Zhejiang à former des enseignants, posant les bases d’un vivier de talents pour l’avenir des arts de la marche en Chine.",
+    "trainingTitle": "Actualités des formations",
+    "trainingMore": "Plus de formations"
   }
 }

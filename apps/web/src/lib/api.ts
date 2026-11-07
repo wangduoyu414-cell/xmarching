@@ -1,5 +1,7 @@
 import type {
+  AboutView,
   ArticleDetail,
+  BaseDetail,
   ArticleList,
   CategoryRef,
   CSItem,
@@ -114,6 +116,20 @@ export function getEvent(locale: string, slug: string): Promise<EventDetail | nu
     apiGet<EventDetail>(`/events/${encodeURIComponent(slug)}`, locale, {
       tags: ['events', `event:${slug}`],
       revalidate: 300,
+    }),
+  );
+}
+
+/** 关于我们：简介单页、统计、基地、领导层。标签同后端（translation-store：PAGE ABOUT_INTRO、BASE、LEADER） */
+export function getAbout(locale: string): Promise<AboutView> {
+  return apiGet<AboutView>('/about', locale, { tags: ['about'], revalidate: 600 });
+}
+
+export function getBase(locale: string, slug: string): Promise<BaseDetail | null> {
+  return orNull(
+    apiGet<BaseDetail>(`/bases/${encodeURIComponent(slug)}`, locale, {
+      tags: ['about', `base:${slug}`],
+      revalidate: 600,
     }),
   );
 }

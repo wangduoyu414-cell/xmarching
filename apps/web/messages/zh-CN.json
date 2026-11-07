@@ -155,7 +155,7 @@
     "shop": "周边商品",
     "shopSub": "官方授权周边与赛季纪念品",
     "about": "关于我们",
-    "aboutSub": "探索 xmarching 的愿景、使命与全球行进艺术足迹",
+    "aboutSub": "集艺术展演、专业培训、国际交流与平台建设于一体的非盈利性民间组织",
     "search": "搜索",
     "searchSub": "搜索赛事、新闻和公告",
     "login": "登录",
@@ -553,5 +553,72 @@
     "mapTitle": "世界分布",
     "mapStats": "{experts} 位名人，来自 {countries} 个国家和地区",
     "back": "返回名人堂"
+  },
+  "about": {
+    "photoAlt": "大赛现场，参赛队伍列队",
+    "quote": "成为行进艺术国际化的联络平台",
+    "businessTitle": "四项业务",
+    "business": {
+      "performance": {
+        "title": "艺术展演",
+        "text": "作为专业组织与执导团队，连续十年与宝坻携手打造津宝音乐嘉年华暨津宝行进艺术大赛。"
+      },
+      "training": {
+        "title": "专业培训",
+        "text": "邀请国际专家来华培训、担任赛事评委，并为中央音乐学院、浙江音乐学院等高校组织师资培训。"
+      },
+      "exchange": {
+        "title": "国际交流",
+        "text": "与多个国家的行进艺术组织紧密合作，组织中国行进艺术师资团出国考察交流。"
+      },
+      "platform": {
+        "title": "平台建设",
+        "text": "打造“XMarching行进艺术”新媒体矩阵和国内首个行进艺术实训基地。"
+      }
+    },
+    "leadersTitle": "联盟领导",
+    "basesTitle": "行进艺术基地",
+    "viewBase": "查看基地",
+    "joinTitle": "加入我们",
+    "joinText": "个人爱好者、专业教练和评委、团队负责人，都可以登记加入联盟。",
+    "joinCta": "登记入会",
+    "back": "返回关于我们",
+    "gallery": "基地照片",
+    "address": "地址"
+  },
+  "education": {
+    "baseTitle": "实训基地",
+    "plaqueAlt": "基地铭牌：Xmarching 行进艺术培训基地，天津市津宝乐器有限公司联合打造",
+    "lead": "国内首个行进艺术实训基地",
+    "leadText": "由天津市津宝乐器有限公司联合打造，设有操练室和行进多媒体教室，整合前沿教学资源与实践场景。",
+    "photosTitle": "走进基地",
+    "photoEntrance": "基地标识",
+    "photoHall": "操练室",
+    "photoLecture": "授课现场",
+    "photoClassroom": "多媒体教室",
+    "guideTitle": "声部图鉴",
+    "guideSource": "项目设置摘自《2026津宝第十届音乐嘉年华暨第九届津宝行进艺术大赛章程》。",
+    "bandGroup": "团体项目（不少于 30 人）",
+    "soloGroup": "个人项目",
+    "ensembles": {
+      "wind": "行进管乐团",
+      "percussion": "行进打击乐团",
+      "guard": "行进旗舞团",
+      "fife": "行进笛鼓乐团",
+      "bugle": "行进鼓号队",
+      "parade": "行进巡游团体",
+      "snare": "行进小鼓",
+      "tenor": "行进多音鼓",
+      "flag": "行进旗舞",
+      "mace": "行进指挥杖"
+    },
+    "legendBrass": "管乐",
+    "legendBattery": "打击乐",
+    "legendGuard": "旗队",
+    "teacherTitle": "师资培训",
+    "teacherText1": "联盟多次邀请国际行进艺术专家来中国举行专家培训、担任赛事评委，并组织中国行进艺术师资团出国考察交流。",
+    "teacherText2": "2025 年，联盟助力中央音乐学院、浙江音乐学院等专业艺术高校组织行进艺术师资培训，为中国行进艺术长期发展奠定人才基础。",
+    "trainingTitle": "培训信息",
+    "trainingMore": "更多培训信息"
   }
 }
