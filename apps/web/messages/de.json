@@ -157,19 +157,21 @@
     "about": "Über uns",
     "aboutSub": "Gemeinnützige Organisation für Aufführungen, Ausbildung, internationalen Austausch und Plattformen",
     "search": "Suche",
-    "searchSub": "Wettbewerbe, Meldungen und Bekanntmachungen durchsuchen",
+    "searchSub": "Veranstaltungen, Beiträge und Shop durchsuchen",
     "login": "Anmelden",
     "loginSub": "Melden Sie sich an oder erstellen Sie ein xmarching-Konto",
     "comingTitle": "In Vorbereitung",
     "comingDesc": "Diese Seite geht online, sobald der zugehörige Datendienst bereitsteht.",
     "backHome": "Zur Startseite",
-    "notFoundTitle": "Seite nicht gefunden",
-    "notFoundDesc": "Die gesuchte Seite existiert nicht oder wurde entfernt.",
-    "errorTitle": "Diese Seite kann gerade nicht angezeigt werden",
-    "errorDesc": "Der Dienst ist möglicherweise ausgelastet. Bitte versuchen Sie es gleich noch einmal oder kontaktieren Sie uns, wenn das Problem bleibt.",
+    "notFoundTitle": "Aus der Formation geraten",
+    "notFoundDesc": "Die gesuchte Seite ist nicht auf dem Feld – vielleicht wurde sie verschoben oder die Adresse ist falsch.",
+    "errorTitle": "Vorstellung unterbrochen",
+    "errorDesc": "Diese Seite kann gerade nicht angezeigt werden – der Dienst ist möglicherweise ausgelastet. Bitte versuchen Sie es gleich noch einmal oder kontaktieren Sie uns, wenn das Problem bleibt.",
     "retry": "Erneut versuchen",
     "education": "Bildung",
-    "educationSub": "Ausbildungszentrum, Kurse und Lehrerfortbildung"
+    "educationSub": "Ausbildungszentrum, Kurse und Lehrerfortbildung",
+    "regroup": "Antreten",
+    "loading": "Wird geladen…"
   },
   "account": {
     "login": "Anmelden",
@@ -910,5 +912,24 @@
     "cancelConfirm": "Ihr Platz wird freigegeben; für eine Teilnahme müssten Sie sich neu anmelden.",
     "cancelReason": "Grund (optional)",
     "keep": "Behalten"
+  },
+  "search": {
+    "placeholder": "Suchbegriff eingeben",
+    "submit": "Suchen",
+    "browse": "Oder nach Bereich stöbern",
+    "all": "Alle",
+    "filter": "Nach Typ filtern",
+    "type": {
+      "EVENT": "Veranstaltungen",
+      "ARTICLE": "Beiträge",
+      "PRODUCT": "Shop"
+    },
+    "resultCount": "{count} Treffer für „{q}“",
+    "empty": "Keine Treffer für „{q}“. Versuchen Sie einen anderen Suchbegriff.",
+    "failed": "Die Suche ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+    "viewAll": "Alle {count} ansehen",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "pageOf": "Seite {page} von {pages}"
   }
 }

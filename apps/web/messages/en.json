@@ -157,19 +157,21 @@
     "about": "About Us",
     "aboutSub": "A non-profit organization for performance, professional training, international exchange and platform building",
     "search": "Search",
-    "searchSub": "Search events, news and announcements",
+    "searchSub": "Search events, articles and the shop",
     "login": "Sign in",
     "loginSub": "Sign in to or create your xmarching account",
     "comingTitle": "Coming soon",
     "comingDesc": "This page will go live once its data service is ready.",
     "backHome": "Back to home",
-    "notFoundTitle": "Page not found",
-    "notFoundDesc": "The page you are looking for does not exist or has been removed.",
-    "errorTitle": "This page can’t be shown right now",
-    "errorDesc": "The service may be busy. Please try again shortly, or contact us if the problem continues.",
+    "notFoundTitle": "Out of formation",
+    "notFoundDesc": "The page you’re looking for isn’t on the field — it may have moved, or the address is wrong.",
+    "errorTitle": "Performance paused",
+    "errorDesc": "This page can’t be shown right now — the service may be busy. Please try again shortly, or contact us if the problem continues.",
     "retry": "Try again",
     "education": "Education",
-    "educationSub": "Training base, courses and teacher training"
+    "educationSub": "Training base, courses and teacher training",
+    "regroup": "Fall in",
+    "loading": "Loading…"
   },
   "account": {
     "login": "Sign in",
@@ -910,5 +912,24 @@
     "cancelConfirm": "Your place will be released. To take part, you’d need to register again.",
     "cancelReason": "Reason (optional)",
     "keep": "Keep registration"
+  },
+  "search": {
+    "placeholder": "Enter a keyword",
+    "submit": "Search",
+    "browse": "Or browse by section",
+    "all": "All",
+    "filter": "Filter by type",
+    "type": {
+      "EVENT": "Events",
+      "ARTICLE": "Articles",
+      "PRODUCT": "Shop"
+    },
+    "resultCount": "{count, plural, one {# result} other {# results}} for “{q}”",
+    "empty": "Nothing found for “{q}”. Try another keyword.",
+    "failed": "Search is temporarily unavailable. Please try again later.",
+    "viewAll": "See all {count}",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {pages}"
   }
 }

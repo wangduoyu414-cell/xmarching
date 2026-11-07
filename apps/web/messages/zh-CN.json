@@ -157,19 +157,21 @@
     "about": "关于我们",
     "aboutSub": "集艺术展演、专业培训、国际交流与平台建设于一体的非盈利性民间组织",
     "search": "搜索",
-    "searchSub": "搜索赛事、新闻和公告",
+    "searchSub": "搜索赛事、文章和周边商品",
     "login": "登录",
     "loginSub": "登录或注册 xmarching 账号",
     "comingTitle": "页面建设中",
     "comingDesc": "这个页面会在对应接口完成后上线。",
     "backHome": "返回首页",
-    "notFoundTitle": "页面不存在",
-    "notFoundDesc": "你访问的页面不存在或已被移除。",
-    "errorTitle": "页面暂时打不开",
-    "errorDesc": "服务可能暂时繁忙，请稍后重试。如果一直出现，请联系客服。",
+    "notFoundTitle": "队形走散了",
+    "notFoundDesc": "你要找的页面不在场上——可能已经移走，或者地址有误。",
+    "errorTitle": "暂停演奏",
+    "errorDesc": "页面暂时打不开，服务可能有些忙。请稍后重试；如果一直出现，请联系客服。",
     "retry": "重试",
     "education": "教育",
-    "educationSub": "实训基地、课程与师资培训"
+    "educationSub": "实训基地、课程与师资培训",
+    "regroup": "归队",
+    "loading": "正在加载…"
   },
   "account": {
     "login": "登录",
@@ -910,5 +912,24 @@
     "cancelConfirm": "取消后名额会释放，如还想参赛需要重新报名。",
     "cancelReason": "取消原因（选填）",
     "keep": "先不取消"
+  },
+  "search": {
+    "placeholder": "输入关键词",
+    "submit": "搜索",
+    "browse": "也可以直接逛逛",
+    "all": "全部",
+    "filter": "按类型筛选",
+    "type": {
+      "EVENT": "赛事",
+      "ARTICLE": "文章",
+      "PRODUCT": "周边商品"
+    },
+    "resultCount": "找到 {count} 条与“{q}”有关的结果",
+    "empty": "没有找到与“{q}”有关的内容，换个关键词试试。",
+    "failed": "搜索服务暂时不可用，请稍后再试。",
+    "viewAll": "查看全部 {count} 条",
+    "prev": "上一页",
+    "next": "下一页",
+    "pageOf": "第 {page} / {pages} 页"
   }
 }

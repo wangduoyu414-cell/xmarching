@@ -19,6 +19,8 @@ import type {
   RankingType,
   RankingView,
   ResultsView,
+  SearchResult,
+  SearchType,
   SeasonView,
   SiteView,
   SitemapEntry,
@@ -240,6 +242,20 @@ export function getProducts(
     locale,
     query.q ? 'no-store' : { tags: ['products'], revalidate: 300 },
   );
+}
+
+/** 站内搜索（赛事、文章、商品）：结果来自搜索服务，不缓存 */
+export function getSearch(
+  locale: string,
+  query: { q: string; type?: SearchType; page?: number; pageSize?: number },
+): Promise<SearchResult> {
+  const search = new URLSearchParams({
+    q: query.q,
+    page: String(query.page ?? 1),
+    pageSize: String(query.pageSize ?? 20),
+  });
+  if (query.type) search.set('type', query.type);
+  return apiGet<SearchResult>(`/search?${search}`, locale, 'no-store');
 }
 
 export function getProduct(locale: string, slug: string): Promise<ProductDetail | null> {

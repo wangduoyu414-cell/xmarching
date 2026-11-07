@@ -60,6 +60,10 @@ export type ExpertSpecialty = ResponseData<'/api/v1/expert-specialties', 'get'>[
 
 export type CSItem = ResponseData<'/api/v1/customer-services', 'get'>[number];
 
+export type SearchResult = ResponseData<'/api/v1/search', 'get'>;
+export type SearchItem = SearchResult['items'][number];
+export type SearchType = SearchItem['type'];
+
 export type CategoryRef = ResponseData<'/api/v1/article-categories', 'get'>[number];
 export type ArticleList = ResponseData<'/api/v1/articles', 'get'>;
 export type ArticleDetail = ResponseData<'/api/v1/articles/{slug}', 'get'>;

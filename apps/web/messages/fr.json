@@ -157,19 +157,21 @@
     "about": "À propos",
     "aboutSub": "Organisation à but non lucratif : spectacles, formation, échanges internationaux et plateformes",
     "search": "Rechercher",
-    "searchSub": "Rechercher des compétitions, actualités et annonces",
+    "searchSub": "Recherchez des événements, des articles et la boutique",
     "login": "Se connecter",
     "loginSub": "Connectez-vous ou créez votre compte xmarching",
     "comingTitle": "Bientôt disponible",
     "comingDesc": "Cette page sera en ligne dès que son service de données sera prêt.",
     "backHome": "Retour à l’accueil",
-    "notFoundTitle": "Page introuvable",
-    "notFoundDesc": "La page demandée n’existe pas ou a été supprimée.",
-    "errorTitle": "Impossible d’afficher cette page",
-    "errorDesc": "Le service est peut-être surchargé. Réessayez dans quelques instants ou contactez-nous si le problème persiste.",
+    "notFoundTitle": "Hors formation",
+    "notFoundDesc": "La page que vous cherchez n’est pas sur le terrain : elle a peut-être été déplacée, ou l’adresse est erronée.",
+    "errorTitle": "Représentation interrompue",
+    "errorDesc": "Impossible d’afficher cette page : le service est peut-être surchargé. Réessayez dans quelques instants ou contactez-nous si le problème persiste.",
     "retry": "Réessayer",
     "education": "Éducation",
-    "educationSub": "Centre de formation, cours et formation des enseignants"
+    "educationSub": "Centre de formation, cours et formation des enseignants",
+    "regroup": "Rassemblement",
+    "loading": "Chargement…"
   },
   "account": {
     "login": "Se connecter",
@@ -910,5 +912,24 @@
     "cancelConfirm": "Votre place sera libérée ; pour participer, il faudra vous réinscrire.",
     "cancelReason": "Motif (facultatif)",
     "keep": "Conserver"
+  },
+  "search": {
+    "placeholder": "Saisissez un mot-clé",
+    "submit": "Rechercher",
+    "browse": "Ou parcourez par rubrique",
+    "all": "Tout",
+    "filter": "Filtrer par type",
+    "type": {
+      "EVENT": "Événements",
+      "ARTICLE": "Articles",
+      "PRODUCT": "Boutique"
+    },
+    "resultCount": "{count, plural, one {# résultat} other {# résultats}} pour « {q} »",
+    "empty": "Aucun résultat pour « {q} ». Essayez un autre mot-clé.",
+    "failed": "La recherche est momentanément indisponible. Réessayez plus tard.",
+    "viewAll": "Voir les {count}",
+    "prev": "Précédent",
+    "next": "Suivant",
+    "pageOf": "Page {page} sur {pages}"
   }
 }

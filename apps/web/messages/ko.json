@@ -157,19 +157,21 @@
     "about": "연맹 소개",
     "aboutSub": "예술 공연·전문 교육·국제 교류·플랫폼 구축을 아우르는 비영리 민간단체",
     "search": "검색",
-    "searchSub": "대회, 소식, 공지 검색",
+    "searchSub": "대회, 글, 굿즈 검색",
     "login": "로그인",
     "loginSub": "xmarching 계정에 로그인하거나 가입하세요",
     "comingTitle": "준비 중입니다",
     "comingDesc": "이 페이지는 데이터가 준비되면 공개됩니다.",
     "backHome": "홈으로",
-    "notFoundTitle": "페이지를 찾을 수 없습니다",
-    "notFoundDesc": "찾으시는 페이지가 없거나 삭제되었습니다.",
-    "errorTitle": "페이지를 표시할 수 없습니다",
-    "errorDesc": "서비스가 일시적으로 혼잡할 수 있습니다. 잠시 후 다시 시도해 주세요. 계속되면 고객센터로 문의해 주세요.",
+    "notFoundTitle": "대형이 흩어졌어요",
+    "notFoundDesc": "찾으시는 페이지가 없습니다. 이동했거나 주소가 잘못되었을 수 있습니다.",
+    "errorTitle": "연주 일시 중지",
+    "errorDesc": "페이지를 표시할 수 없습니다. 서비스가 일시적으로 혼잡할 수 있습니다. 잠시 후 다시 시도해 주세요. 계속되면 고객센터로 문의해 주세요.",
     "retry": "다시 시도",
     "education": "교육",
-    "educationSub": "실습 기지, 강좌, 교사 연수"
+    "educationSub": "실습 기지, 강좌, 교사 연수",
+    "regroup": "집합",
+    "loading": "불러오는 중…"
   },
   "account": {
     "login": "로그인",
@@ -910,5 +912,24 @@
     "cancelConfirm": "취소하면 자리가 해제되며, 참가하려면 다시 신청해야 합니다.",
     "cancelReason": "사유(선택)",
     "keep": "취소 안 함"
+  },
+  "search": {
+    "placeholder": "검색어 입력",
+    "submit": "검색",
+    "browse": "카테고리별로 둘러보기",
+    "all": "전체",
+    "filter": "유형별 보기",
+    "type": {
+      "EVENT": "대회",
+      "ARTICLE": "글",
+      "PRODUCT": "굿즈"
+    },
+    "resultCount": "‘{q}’ 검색 결과 {count}건",
+    "empty": "‘{q}’에 대한 결과가 없습니다. 다른 검색어로 시도해 보세요.",
+    "failed": "검색 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+    "viewAll": "전체 보기({count}건)",
+    "prev": "이전",
+    "next": "다음",
+    "pageOf": "{page} / {pages} 페이지"
   }
 }

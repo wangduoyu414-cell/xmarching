@@ -157,19 +157,21 @@
     "about": "Nosotros",
     "aboutSub": "Organización sin ánimo de lucro de espectáculos, formación, intercambio internacional y plataformas",
     "search": "Buscar",
-    "searchSub": "Busca competiciones, noticias y avisos",
+    "searchSub": "Busca eventos, artículos y productos de la tienda",
     "login": "Iniciar sesión",
     "loginSub": "Inicia sesión o crea tu cuenta de xmarching",
     "comingTitle": "Próximamente",
     "comingDesc": "Esta página estará disponible cuando su servicio de datos esté listo.",
     "backHome": "Volver al inicio",
-    "notFoundTitle": "Página no encontrada",
-    "notFoundDesc": "La página que buscas no existe o se ha eliminado.",
-    "errorTitle": "No se puede mostrar esta página",
-    "errorDesc": "Es posible que el servicio esté ocupado. Inténtalo de nuevo en unos minutos o contáctanos si el problema continúa.",
+    "notFoundTitle": "Fuera de formación",
+    "notFoundDesc": "La página que buscas no está en el campo: puede que se haya movido o que la dirección no sea correcta.",
+    "errorTitle": "Actuación en pausa",
+    "errorDesc": "No se puede mostrar esta página: es posible que el servicio esté ocupado. Inténtalo de nuevo en unos minutos o contáctanos si el problema continúa.",
     "retry": "Reintentar",
     "education": "Educación",
-    "educationSub": "Centro de formación, cursos y formación de docentes"
+    "educationSub": "Centro de formación, cursos y formación de docentes",
+    "regroup": "A formar",
+    "loading": "Cargando…"
   },
   "account": {
     "login": "Iniciar sesión",
@@ -910,5 +912,24 @@
     "cancelConfirm": "Tu plaza quedará libre; para participar tendrías que inscribirte de nuevo.",
     "cancelReason": "Motivo (opcional)",
     "keep": "Mantener"
+  },
+  "search": {
+    "placeholder": "Escribe una palabra clave",
+    "submit": "Buscar",
+    "browse": "O explora por sección",
+    "all": "Todo",
+    "filter": "Filtrar por tipo",
+    "type": {
+      "EVENT": "Eventos",
+      "ARTICLE": "Artículos",
+      "PRODUCT": "Tienda"
+    },
+    "resultCount": "{count, plural, one {# resultado} other {# resultados}} para «{q}»",
+    "empty": "No hay resultados para «{q}». Prueba con otra palabra.",
+    "failed": "La búsqueda no está disponible en este momento. Inténtalo más tarde.",
+    "viewAll": "Ver los {count}",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "pageOf": "Página {page} de {pages}"
   }
 }
