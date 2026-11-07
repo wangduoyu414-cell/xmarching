@@ -14,52 +14,12 @@ import { useErrorText } from '../account/errors';
 import { MePanel } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { FlagTag } from '../brand/FlagTag';
+import { StepBar } from '../brand/StepBar';
 import { useCurrency } from '../CurrencyProvider';
 import { ServiceContact } from '../ServiceContact';
 import { Alert, Button, inputClass } from '../ui/form';
 import { Modal } from '../ui/Modal';
 import { ORDER_STEPS, ORDER_TONE, canCancel, canReceive } from './order-status';
-
-/** 订单状态步骤条：SET 1–5（待确认 → 待付款 → 已付款 → 已发货 → 已完成） */
-function Steps({ status }: { status: OrderView['status'] }) {
-  const t = useTranslations('orders');
-  const at = ORDER_STEPS.indexOf(status);
-  return (
-    <ol className="flex">
-      {ORDER_STEPS.map((step, index) => (
-        <li key={step} className="relative flex-1">
-          {index > 0 && (
-            <span
-              aria-hidden="true"
-              className={clsx(
-                'absolute right-1/2 top-2.5 h-0.5 w-full',
-                index <= at ? 'bg-navy' : 'bg-line',
-              )}
-            />
-          )}
-          <span
-            aria-current={index === at ? 'step' : undefined}
-            className={clsx(
-              'relative z-10 flex flex-col items-center gap-1 text-center',
-              index === at ? 'text-ink' : 'text-muted',
-            )}
-          >
-            <span
-              className={clsx(
-                'size-5 rounded-full border-2',
-                index < at && 'border-navy bg-navy',
-                index === at && 'scale-110 border-accent bg-accent',
-                index > at && 'border-navy bg-card',
-              )}
-            />
-            <span className="font-num text-[11px] tracking-widest">SET {index + 1}</span>
-            <span className="text-xs">{t(`status.${step}`)}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** 订单详情：状态、付款说明、商品与金额、联系人和收货地址、物流、时间线；可取消或确认收货 */
 export function OrderDetailView({ orderNo }: { orderNo: string }) {
@@ -134,7 +94,10 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
         actions={<FlagTag tone={ORDER_TONE[data.status]}>{t(`status.${data.status}`)}</FlagTag>}
       >
         {ORDER_STEPS.includes(data.status) ? (
-          <Steps status={data.status} />
+          <StepBar
+            steps={ORDER_STEPS.map((step) => t(`status.${step}`))}
+            current={ORDER_STEPS.indexOf(data.status)}
+          />
         ) : (
           <p className="text-sm text-muted">
             {data.status === 'CANCELLED'

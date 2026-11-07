@@ -268,6 +268,18 @@
   }
 }
 
+/* 印章“盖下”：从大到小、从透明到落定（SuccessStamp） */
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(2.2);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+  }
+}
+
 @keyframes xmark-spin {
   to {
     transform: rotate(360deg);

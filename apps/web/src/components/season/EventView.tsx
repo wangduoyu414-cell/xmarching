@@ -2,6 +2,7 @@ import { CalendarDays, Download, ExternalLink, MapPin, Play } from 'lucide-react
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { longDateRange, scheduleWhen } from '@/lib/event-dates';
+import { fileSize } from '@/lib/file-size';
 import type { EventDetail } from '@/lib/types';
 import { FlagTag } from '../brand/FlagTag';
 import { Reveal } from '../brand/Reveal';
@@ -12,12 +13,6 @@ import { RichContent } from '../RichContent';
 import { ServiceContact } from '../ServiceContact';
 import { SectionTitle } from '../ui/SectionTitle';
 import { eventStatus } from './EventTicket';
-
-function fileSize(bytes: number): string {
-  return bytes >= 1024 * 1024
-    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 /** 右栏报名卡：像一张票，费用和项目之间有撕口（docs/04 §5.3“费用与办理”） */
 function EntryCard({ event }: { event: EventDetail }) {

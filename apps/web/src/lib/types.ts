@@ -47,6 +47,10 @@ export type OrderStatus = OrderView['status'];
 export type OrderQuote = ResponseData<'/api/v1/orders/quote', 'post'>;
 export type Address = ResponseData<'/api/v1/me/addresses', 'get'>[number];
 
+export type RegistrationView = ResponseData<'/api/v1/registrations/{no}', 'get'>;
+/** 一条报名的处理状态（区别于赛事的报名开放状态 RegistrationStatus） */
+export type EntryStatus = RegistrationView['status'];
+
 export type SeasonView = ResponseData<'/api/v1/seasons/current', 'get'>;
 export type EventDetail = ResponseData<'/api/v1/events/{slug}', 'get'>;
 export type ExpertList = ResponseData<'/api/v1/experts', 'get'>;
