@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Link } from '@/i18n/navigation';
 import type { ExpertDistribution } from '@/lib/types';
 import { WORLD_COLS, WORLD_ROWS, WORLD_STEP, WORLD_TOP } from './world-land';
@@ -41,11 +42,14 @@ export function WorldMap({ points }: { points: ExpertDistribution['points'] }) {
       <ul>
         {points.map((point) => {
           const place = [point.country.name, point.city].filter(Boolean).join(' · ');
+          const at = position(point.lat, point.lng);
+          // 名单浮层：靠左的点向右展开，靠右的点向左展开，免得在窄屏上撑出页面
+          const x = parseFloat(at.left);
           return (
             <li
               key={`${point.country.code}-${point.city}-${point.lat}`}
               className="group absolute z-0 -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
-              style={position(point.lat, point.lng)}
+              style={at}
             >
               <button
                 type="button"
@@ -61,7 +65,12 @@ export function WorldMap({ points }: { points: ExpertDistribution['points'] }) {
                 )}
               </button>
               {/* 外层留出透明的下边距，鼠标从点移到名单上时不会断开 */}
-              <div className="invisible absolute bottom-full left-1/2 w-max max-w-56 -translate-x-1/2 pb-1.5 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+              <div
+                className={clsx(
+                  'invisible absolute bottom-full w-max max-w-56 pb-1.5 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100',
+                  x < 30 ? 'left-0' : x > 70 ? 'right-0' : 'left-1/2 -translate-x-1/2',
+                )}
+              >
                 <div className="border border-line bg-card p-3 text-left text-sm shadow-card">
                   <p className="font-semibold text-navy">{place}</p>
                   <ul className="mt-1 space-y-0.5">
