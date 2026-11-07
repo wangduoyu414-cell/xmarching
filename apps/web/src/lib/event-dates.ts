@@ -12,6 +12,78 @@ function dateParts(iso: string, timeZone: string) {
 }
 
 /**
+ * 赛事日期（长格式）：按赛事所在时区。中文、日文的区间写法由我们拼：2026年7月19日—21日、
+ * 2026年7月30日～8月2日（运行环境自带的区间格式会写成 2026/7/19 – 2026/7/21）；其他语言用标准写法。
+ */
+export function longDateRange(
+  startAt: string,
+  endAt: string,
+  timeZone: string,
+  locale: string,
+): string {
+  const start = dateParts(startAt, timeZone);
+  const end = dateParts(endAt, timeZone);
+  const sameDay = start.year === end.year && start.month === end.month && start.day === end.day;
+  if (locale.startsWith('zh') || locale === 'ja') {
+    const n = (value: string) => String(Number(value));
+    const head = `${start.year}年${n(start.month)}月${n(start.day)}日`;
+    if (sameDay) return head;
+    const dash = locale === 'ja' ? '～' : '—';
+    if (start.year !== end.year)
+      return `${head}${dash}${end.year}年${n(end.month)}月${n(end.day)}日`;
+    if (start.month !== end.month) return `${head}${dash}${n(end.month)}月${n(end.day)}日`;
+    return `${head}${dash}${n(end.day)}日`;
+  }
+  const format = new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'long' });
+  return sameDay
+    ? format.format(new Date(startAt))
+    : format.formatRange(new Date(startAt), new Date(endAt));
+}
+
+/** 是否是当地零点：后台只给了日期、没有具体时刻的日程按零点录入，只显示日期 */
+export function isMidnight(iso: string, timeZone: string): boolean {
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(iso));
+  return time === '00:00';
+}
+
+/** 日程时间：只有日期的显示日期（跨天显示日期范围），有时刻的再带上时刻；都按赛事所在时区 */
+export function scheduleWhen(
+  startAt: string,
+  endAt: string | null,
+  timeZone: string,
+  locale: string,
+): string {
+  const dateOnly = isMidnight(startAt, timeZone) && (!endAt || isMidnight(endAt, timeZone));
+  if (dateOnly && (locale.startsWith('zh') || locale === 'ja')) {
+    // 中文、日文同 longDateRange：7月19日—20日 / 7月30日～8月2日
+    const n = (value: string) => String(Number(value));
+    const start = dateParts(startAt, timeZone);
+    const head = `${n(start.month)}月${n(start.day)}日`;
+    if (!endAt) return head;
+    const end = dateParts(endAt, timeZone);
+    const dash = locale === 'ja' ? '～' : '—';
+    if (start.month === end.month && start.day === end.day) return head;
+    return start.month === end.month
+      ? `${head}${dash}${n(end.day)}日`
+      : `${head}${dash}${n(end.month)}月${n(end.day)}日`;
+  }
+  const format = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    ...(dateOnly ? {} : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' as const }),
+  });
+  return endAt
+    ? format.formatRange(new Date(startAt), new Date(endAt))
+    : format.format(new Date(startAt));
+}
+
+/**
  * 票根上的日期：按赛事所在时区，写成 07.19—21 / 07.30—08.02 / 07.19（协作文档 §5.6）。
  * 跨年时不再省略月份，年份取开始那天。
  */

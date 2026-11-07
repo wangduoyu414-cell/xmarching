@@ -1,5 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { ticketDate } from './event-dates';
+import { isMidnight, longDateRange, scheduleWhen, ticketDate } from './event-dates';
+
+describe('longDateRange', () => {
+  const start = '2026-07-18T16:00:00Z';
+  const end = '2026-07-21T15:59:00Z';
+  it('中文、日文按“年月日”拼区间', () => {
+    expect(longDateRange(start, end, 'Asia/Shanghai', 'zh-CN')).toBe('2026年7月19日—21日');
+    expect(longDateRange(start, end, 'Asia/Shanghai', 'ja')).toBe('2026年7月19日～21日');
+    expect(
+      longDateRange('2026-07-30T02:00:00Z', '2026-08-02T02:00:00Z', 'Asia/Shanghai', 'zh-TW'),
+    ).toBe('2026年7月30日—8月2日');
+    expect(longDateRange(start, start, 'Asia/Shanghai', 'zh-CN')).toBe('2026年7月19日');
+  });
+
+  it('其他语言用标准区间写法', () => {
+    expect(longDateRange(start, end, 'Asia/Shanghai', 'en')).toMatch(/July 19.+21, 2026/);
+  });
+});
+
+describe('scheduleWhen', () => {
+  it('只有日期的日程不显示时刻，跨天显示日期范围', () => {
+    // 津宝 2026：走台、竞赛 7 月 19–20 日（北京时间零点录入）
+    // 区间写法随浏览器的 ICU 版本略有不同，只检查起止日期和没有时刻
+    const range = scheduleWhen(
+      '2026-07-18T16:00:00Z',
+      '2026-07-19T16:00:00Z',
+      'Asia/Shanghai',
+      'zh-CN',
+    );
+    expect(range).toBe('7月19日—20日');
+    expect(scheduleWhen('2026-07-20T16:00:00Z', null, 'Asia/Shanghai', 'en')).toBe('Jul 21');
+  });
+
+  it('有具体时刻时带上时刻', () => {
+    expect(isMidnight('2026-07-21T01:30:00Z', 'Asia/Shanghai')).toBe(false);
+    expect(scheduleWhen('2026-07-21T01:30:00Z', null, 'Asia/Shanghai', 'en')).toBe('Jul 21, 09:30');
+  });
+});
 
 describe('ticketDate', () => {
   it('同月多天只写一次月份', () => {

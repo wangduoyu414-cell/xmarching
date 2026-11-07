@@ -1,0 +1,386 @@
+import { CalendarDays, Download, ExternalLink, MapPin, Play } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import { longDateRange, scheduleWhen } from '@/lib/event-dates';
+import type { EventDetail } from '@/lib/types';
+import { FlagTag } from '../brand/FlagTag';
+import { Reveal } from '../brand/Reveal';
+import { Countdown } from '../Countdown';
+import { ArticleTile } from '../learning/ArticleTile';
+import { Price } from '../Price';
+import { RichContent } from '../RichContent';
+import { ServiceContact } from '../ServiceContact';
+import { SectionTitle } from '../ui/SectionTitle';
+import { eventStatus } from './EventTicket';
+
+function fileSize(bytes: number): string {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** 右栏报名卡：像一张票，费用和项目之间有撕口（docs/04 §5.3“费用与办理”） */
+function EntryCard({ event }: { event: EventDetail }) {
+  const t = useTranslations('event');
+  const th = useTranslations('home');
+  const locale = useLocale();
+  const ended = event.phase === 'ENDED';
+  const canRegister =
+    !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { timeZone: event.timezone, dateStyle: 'medium' }).format(
+      new Date(iso),
+    );
+
+  return (
+    <section className="relative overflow-hidden border border-line bg-card">
+      <div className="p-5">
+        <h2 className="font-serif text-lg font-bold text-navy">{t('entry')}</h2>
+        <p className="mt-3 text-sm text-muted">{t('fee')}</p>
+        {event.price ? (
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+            <Price price={event.price} className="font-num text-3xl text-brass-dark" />
+            <span className="text-sm text-muted">
+              {event.feeUnit === 'PER_TEAM' ? th('perTeam') : th('perPerson')}
+            </span>
+          </p>
+        ) : (
+          <p className="mt-0.5 text-sm">{t('feeOnRequest')}</p>
+        )}
+        {event.price && <p className="mt-1 text-xs text-muted">{t('fxNote')}</p>}
+        {event.feeNote && (
+          <p className="mt-3 text-xs leading-relaxed text-muted">{event.feeNote}</p>
+        )}
+        {/* 会员折扣在在线报名报价时生效；联系组委会报名的赛事由组委会收费，不显示 */}
+        {event.registrationMode === 'ONLINE' &&
+          event.memberDiscountRate !== null &&
+          event.memberDiscountRate < 1 && (
+            <p className="mt-3 text-sm font-semibold text-accent">
+              {t('memberDiscount', { off: Math.round((1 - event.memberDiscountRate) * 100) })}
+            </p>
+          )}
+      </div>
+      <div aria-hidden="true" className="relative border-t-2 border-dashed border-line">
+        <span className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
+        <span className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
+      </div>
+      {event.divisions.length > 0 && (
+        <div className="px-5 pt-5">
+          <h3 className="text-sm font-semibold text-navy">{t('divisions')}</h3>
+          <ul className="mt-2 divide-y divide-line text-sm">
+            {event.divisions.map((division) => (
+              <li key={division.code} className="flex items-baseline justify-between gap-3 py-2">
+                <span>{division.name}</span>
+                {division.price && (
+                  <Price
+                    price={division.price}
+                    className="whitespace-nowrap font-num text-base text-brass-dark"
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <dl className="space-y-2 p-5 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted">{t('mode')}</dt>
+          <dd className="text-right">
+            {event.registrationMode === 'ONLINE' ? t('modeOnline') : t('modeContact')}
+          </dd>
+        </div>
+        {(event.registrationOpensAt || event.registrationClosesAt) && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">{t('window')}</dt>
+            <dd className="text-right">
+              {event.registrationOpensAt && (
+                <span className="block">
+                  {t('opensAt', { date: date(event.registrationOpensAt) })}
+                </span>
+              )}
+              {event.registrationClosesAt && (
+                <span className="block">
+                  {t('closesAt', { date: date(event.registrationClosesAt) })}
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
+        {event.quota !== null && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">{t('quotaLabel')}</dt>
+            <dd className="text-right font-num">
+              {t('quota', { remaining: event.remainingQuota ?? event.quota, quota: event.quota })}
+            </dd>
+          </div>
+        )}
+        {event.allowInvitationLetter && <p className="text-xs text-muted">{t('invitation')}</p>}
+      </dl>
+      <div className="border-t border-line p-5">
+        {canRegister ? (
+          <Link href={`/events/${event.slug}/register`} className="btn btn-red w-full">
+            {t('registerOnline')}
+          </Link>
+        ) : ended ? (
+          <p className="text-sm text-muted">{t('endedNote')}</p>
+        ) : (
+          <a href="#contacts" className="btn btn-navy w-full">
+            {t('contactCta')}
+          </a>
+        )}
+        {!ended && (
+          <p className="mt-3 text-center text-sm">
+            <Countdown target={event.startAt} />
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 赛事详情：首屏是赛事封面（全景）和票根式日期地点；主栏日程按 SET 编号排成时间线，
+ * 再是介绍、注意事项、相册、资料、节目、相关资讯；右栏报名卡和报名咨询（docs/04 §5.3）。
+ */
+export function EventView({ event }: { event: EventDetail }) {
+  const t = useTranslations('event');
+  const tAll = useTranslations();
+  const locale = useLocale();
+  const status = eventStatus(event);
+  const when = longDateRange(event.startAt, event.endAt, event.timezone, locale);
+  const place = [event.venue.name, event.city, event.country.name].filter(Boolean).join(' · ');
+
+  return (
+    <>
+      <section className="relative overflow-hidden bg-navy-deep text-white">
+        {event.cover && (
+          // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
+          <img
+            src={event.cover.url}
+            alt={event.cover.alt}
+            className="absolute inset-0 size-full object-cover opacity-55"
+            fetchPriority="high"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-navy-deep via-navy-deep/75 to-navy-deep/25" />
+        <div className="container-content relative pb-10 pt-24 md:pb-14 md:pt-36">
+          <p className="flex flex-wrap items-center gap-3">
+            <FlagTag tone={status.tone}>{tAll(status.key)}</FlagTag>
+            <Link
+              href="/season"
+              className="font-num text-sm tracking-[0.3em] text-brass-light hover:text-white"
+            >
+              SEASON {event.season.year} · Q{event.quarter}
+            </Link>
+          </p>
+          <h1 className="mt-4 max-w-4xl font-serif text-3xl font-bold leading-tight md:text-[2.6rem]">
+            {event.name}
+          </h1>
+          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm text-white/85 md:text-base">
+            <div className="flex items-center gap-2">
+              <dt className="sr-only">{t('when')}</dt>
+              <CalendarDays className="size-4 shrink-0 text-brass-light" aria-hidden="true" />
+              <dd>{when}</dd>
+            </div>
+            <div className="flex items-center gap-2">
+              <dt className="sr-only">{t('where')}</dt>
+              <MapPin className="size-4 shrink-0 text-brass-light" aria-hidden="true" />
+              <dd>{place}</dd>
+            </div>
+            {event.mapUrl && (
+              <a
+                href={event.mapUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-brass-light hover:text-white"
+              >
+                {t('map')}
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            )}
+          </dl>
+          {event.venue.address && (
+            <p className="mt-2 text-xs text-white/60 md:text-sm">{event.venue.address}</p>
+          )}
+        </div>
+        <div aria-hidden="true" className="yard-ruler-light relative h-2.5" />
+      </section>
+
+      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+        <div className="min-w-0 space-y-14">
+          {event.summary && (
+            <p className="font-serif text-lg font-bold leading-relaxed text-navy md:text-xl">
+              {event.summary}
+            </p>
+          )}
+
+          {event.scheduleItems.length > 0 && (
+            <Reveal as="section">
+              <SectionTitle yard={10} title={t('schedule')} en="Schedule" />
+              <ol className="ml-2.5 border-l-2 border-navy pl-7">
+                {event.scheduleItems.map((item, index) => (
+                  <li key={`${item.startAt}-${index}`} className="relative pb-7 last:pb-0">
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-[38px] top-0.5 size-5 rounded-full border-2 border-accent bg-paper"
+                    />
+                    <p className="font-num text-xs tracking-[0.2em] text-accent">SET {index + 1}</p>
+                    <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="font-num text-lg text-brass-dark">
+                        {scheduleWhen(item.startAt, item.endAt, event.timezone, locale)}
+                      </span>
+                      <span className="font-serif text-lg font-bold text-navy">{item.title}</span>
+                    </p>
+                    {item.description && (
+                      <p className="mt-1 text-sm leading-relaxed text-muted">{item.description}</p>
+                    )}
+                    {item.team && <p className="mt-1 text-sm text-ink">{item.team.name}</p>}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-4 text-xs text-muted">{t('localTime', { zone: event.timezone })}</p>
+            </Reveal>
+          )}
+
+          {event.description && (
+            <section>
+              <SectionTitle yard={20} title={t('about')} en="About" />
+              <RichContent html={event.description} />
+            </section>
+          )}
+
+          {event.notes && (
+            <section className="border-l-4 border-brass bg-card p-5">
+              <h2 className="font-serif text-lg font-bold text-navy">{t('notes')}</h2>
+              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{event.notes}</p>
+            </section>
+          )}
+
+          {event.gallery.length > 0 && (
+            <Reveal as="section">
+              <SectionTitle yard={30} title={t('gallery')} en="Gallery" />
+              <ul className="columns-2 gap-3 md:columns-3">
+                {event.gallery.map((photo) => (
+                  <li key={photo.id} className="mb-3 break-inside-avoid">
+                    <a href={photo.url} target="_blank" rel="noreferrer" className="group block">
+                      <span className="block overflow-hidden bg-navy/10">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- 相册来自 CDN */}
+                        <img
+                          src={photo.url}
+                          alt={photo.alt || photo.caption}
+                          width={photo.width ?? undefined}
+                          height={photo.height ?? undefined}
+                          loading="lazy"
+                          className="w-full transition-transform duration-700 ease-march group-hover:scale-105"
+                        />
+                      </span>
+                      {photo.caption && (
+                        <span className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+                          <span aria-hidden="true" className="h-px w-3 bg-brass" />
+                          {photo.caption}
+                        </span>
+                      )}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          )}
+
+          {event.documents.length > 0 && (
+            <section>
+              <SectionTitle yard={40} title={t('documents')} en="Downloads" />
+              <ul className="divide-y divide-line border-y border-line">
+                {event.documents.map((doc) => (
+                  <li key={doc.id}>
+                    <a
+                      href={doc.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-4 py-3 hover:text-navy"
+                    >
+                      <Download className="size-5 shrink-0 text-brass" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">
+                          {doc.caption || doc.name}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {doc.name} · {fileSize(doc.size)}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {event.works.length > 0 && (
+            <section>
+              <SectionTitle yard={50} title={t('works')} en="Shows" />
+              <ul className="grid gap-5 sm:grid-cols-2">
+                {event.works.map((work) => (
+                  <li key={work.id}>
+                    <Link href={`/works/${work.id}`} className="group block">
+                      <span className="relative block aspect-video overflow-hidden bg-navy-deep">
+                        {work.cover && (
+                          // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
+                          <img
+                            src={work.cover.url}
+                            alt={work.cover.alt}
+                            loading="lazy"
+                            className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                        )}
+                        <span className="absolute inset-0 grid place-items-center">
+                          <span className="grid size-11 place-items-center rounded-full border-2 border-white/85 bg-navy-deep/40 text-white">
+                            <Play className="ml-0.5 size-4 fill-current" aria-hidden="true" />
+                          </span>
+                        </span>
+                      </span>
+                      <span className="mt-2 block font-serif font-bold text-navy group-hover:underline">
+                        {work.title}
+                      </span>
+                      {work.team && (
+                        <span className="block text-sm text-muted">{work.team.name}</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {event.relatedArticles.length > 0 && (
+            <section>
+              <SectionTitle yard={40} title={t('related')} en="Related news" />
+              <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {event.relatedArticles.map((article) => (
+                  <li key={article.id}>
+                    <ArticleTile article={article} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          <EntryCard event={event} />
+          {event.customerServices.length > 0 && (
+            <section id="contacts" className="scroll-mt-24 border border-line bg-card p-5">
+              <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>
+              <div className="space-y-6">
+                {event.customerServices.map((item) => (
+                  <div key={item.id}>
+                    <ServiceContact item={item} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}

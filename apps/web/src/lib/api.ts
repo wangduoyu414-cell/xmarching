@@ -3,8 +3,10 @@ import type {
   ArticleList,
   CategoryRef,
   CSItem,
+  EventDetail,
   HomeView,
   PageView,
+  SeasonView,
   SiteView,
   SitemapEntry,
 } from './types';
@@ -90,6 +92,25 @@ export function getArticle(locale: string, slug: string): Promise<ArticleDetail 
 export function getPage(locale: string, key: string): Promise<PageView | null> {
   return orNull(
     apiGet<PageView>(`/pages/${key}`, locale, { tags: ['pages', `page:${key}`], revalidate: 600 }),
+  );
+}
+
+/** 当前赛季：按季度分组的赛事、赛季须知、报名咨询客服。标签同后端（translation-store：SEASON、EVENT） */
+export function getCurrentSeason(locale: string): Promise<SeasonView | null> {
+  return orNull(
+    apiGet<SeasonView>('/seasons/current', locale, {
+      tags: ['seasons', 'events'],
+      revalidate: 300,
+    }),
+  );
+}
+
+export function getEvent(locale: string, slug: string): Promise<EventDetail | null> {
+  return orNull(
+    apiGet<EventDetail>(`/events/${encodeURIComponent(slug)}`, locale, {
+      tags: ['events', `event:${slug}`],
+      revalidate: 300,
+    }),
   );
 }
 
