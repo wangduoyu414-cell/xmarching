@@ -543,5 +543,15 @@
     "registerOnline": "オンラインで申し込む",
     "contactCta": "申込について問い合わせる",
     "endedNote": "今回の大会は終了しました。日程・概要・写真をご覧いただけます。"
+  },
+  "experts": {
+    "specialties": "専門分野",
+    "all": "すべて",
+    "viewProfile": "詳しく見る",
+    "wallTitle": "殿堂の顔ぶれ",
+    "empty": "この分野にはまだ登録がありません。",
+    "mapTitle": "世界の分布",
+    "mapStats": "{countries} の国と地域から {experts} 名",
+    "back": "殿堂に戻る"
   }
 }

@@ -543,5 +543,15 @@
     "registerOnline": "Inscribirse en línea",
     "contactCta": "Contactar para inscribirse",
     "endedNote": "Esta edición ha terminado. El programa, la información y la galería siguen disponibles."
+  },
+  "experts": {
+    "specialties": "Especialidades",
+    "all": "Todos",
+    "viewProfile": "Ver perfil",
+    "wallTitle": "La galería",
+    "empty": "Aún no hay nadie en esta especialidad.",
+    "mapTitle": "Por el mundo",
+    "mapStats": "{experts, plural, one {# persona} other {# personas}} de {countries, plural, one {# país o región} other {# países y regiones}}",
+    "back": "Volver al Salón de la Fama"
   }
 }

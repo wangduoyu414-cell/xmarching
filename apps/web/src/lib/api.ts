@@ -4,6 +4,10 @@ import type {
   CategoryRef,
   CSItem,
   EventDetail,
+  ExpertDetail,
+  ExpertDistribution,
+  ExpertList,
+  ExpertSpecialty,
   HomeView,
   PageView,
   SeasonView,
@@ -112,6 +116,39 @@ export function getEvent(locale: string, slug: string): Promise<EventDetail | nu
       revalidate: 300,
     }),
   );
+}
+
+/** 名人堂：按后台排序；可按专长筛选。标签同后端（translation-store：EXPERT） */
+export function getExperts(
+  locale: string,
+  { specialty, pageSize = 60 }: { specialty?: string; pageSize?: number } = {},
+): Promise<ExpertList> {
+  const query = new URLSearchParams({ page: '1', pageSize: String(pageSize) });
+  if (specialty) query.set('specialty', specialty);
+  return apiGet<ExpertList>(`/experts?${query}`, locale, { tags: ['experts'], revalidate: 600 });
+}
+
+export function getExpert(locale: string, id: string): Promise<ExpertDetail | null> {
+  return orNull(
+    apiGet<ExpertDetail>(`/experts/${encodeURIComponent(id)}`, locale, {
+      tags: ['experts', `expert:${id}`],
+      revalidate: 600,
+    }),
+  );
+}
+
+export function getExpertDistribution(locale: string): Promise<ExpertDistribution> {
+  return apiGet<ExpertDistribution>('/experts/distribution', locale, {
+    tags: ['experts'],
+    revalidate: 600,
+  });
+}
+
+export function getExpertSpecialties(locale: string): Promise<ExpertSpecialty[]> {
+  return apiGet<ExpertSpecialty[]>('/expert-specialties', locale, {
+    tags: ['experts'],
+    revalidate: 600,
+  });
 }
 
 /** 后台预览草稿：不缓存；token 无效或过期返回 null */

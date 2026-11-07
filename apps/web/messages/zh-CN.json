@@ -543,5 +543,15 @@
     "registerOnline": "在线报名",
     "contactCta": "联系报名",
     "endedNote": "本届赛事已结束，可以查阅日程、介绍和相册。"
+  },
+  "experts": {
+    "specialties": "专长",
+    "all": "全部",
+    "viewProfile": "查看详情",
+    "wallTitle": "名人方阵",
+    "empty": "这个专长下暂时没有名人。",
+    "mapTitle": "世界分布",
+    "mapStats": "{experts} 位名人，来自 {countries} 个国家和地区",
+    "back": "返回名人堂"
   }
 }

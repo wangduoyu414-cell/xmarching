@@ -543,5 +543,15 @@
     "registerOnline": "Enter online",
     "contactCta": "Contact to enter",
     "endedNote": "This edition has ended. The schedule, details and gallery remain available."
+  },
+  "experts": {
+    "specialties": "Specialties",
+    "all": "All",
+    "viewProfile": "View profile",
+    "wallTitle": "The wall",
+    "empty": "No one in this specialty yet.",
+    "mapTitle": "Around the world",
+    "mapStats": "{experts, plural, one {# person} other {# people}} from {countries, plural, one {# country or region} other {# countries and regions}}",
+    "back": "Back to the Hall of Fame"
   }
 }

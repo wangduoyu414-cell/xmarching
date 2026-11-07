@@ -543,5 +543,15 @@
     "registerOnline": "온라인 신청",
     "contactCta": "신청 문의하기",
     "endedNote": "이번 대회는 종료되었습니다. 일정, 소개, 갤러리는 계속 볼 수 있습니다."
+  },
+  "experts": {
+    "specialties": "전문 분야",
+    "all": "전체",
+    "viewProfile": "자세히 보기",
+    "wallTitle": "명예의 전당 인물",
+    "empty": "이 분야에는 아직 인물이 없습니다.",
+    "mapTitle": "세계 분포",
+    "mapStats": "{countries}개 국가·지역의 {experts}명",
+    "back": "명예의 전당으로"
   }
 }

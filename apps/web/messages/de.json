@@ -543,5 +543,15 @@
     "registerOnline": "Online anmelden",
     "contactCta": "Zur Anmeldung kontaktieren",
     "endedNote": "Diese Ausgabe ist beendet. Programm, Infos und Galerie bleiben verfügbar."
+  },
+  "experts": {
+    "specialties": "Fachgebiete",
+    "all": "Alle",
+    "viewProfile": "Profil ansehen",
+    "wallTitle": "Die Galerie",
+    "empty": "In diesem Fachgebiet ist noch niemand eingetragen.",
+    "mapTitle": "Weltweit",
+    "mapStats": "{experts, plural, one {# Person} other {# Personen}} aus {countries, plural, one {# Land oder Region} other {# Ländern und Regionen}}",
+    "back": "Zurück zur Ruhmeshalle"
   }
 }

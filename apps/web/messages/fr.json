@@ -543,5 +543,15 @@
     "registerOnline": "S’inscrire en ligne",
     "contactCta": "Contacter pour s’inscrire",
     "endedNote": "Cette édition est terminée. Le programme, la présentation et la galerie restent consultables."
+  },
+  "experts": {
+    "specialties": "Spécialités",
+    "all": "Tous",
+    "viewProfile": "Voir le profil",
+    "wallTitle": "La galerie",
+    "empty": "Personne dans cette spécialité pour l’instant.",
+    "mapTitle": "Dans le monde",
+    "mapStats": "{experts, plural, one {# personne} other {# personnes}} de {countries, plural, one {# pays ou région} other {# pays et régions}}",
+    "back": "Retour au Panthéon"
   }
 }
