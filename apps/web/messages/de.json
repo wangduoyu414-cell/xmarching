@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "Die Datei wurde nicht vollständig hochgeladen. Bitte erneut hochladen.",
     "UPLOAD_FAILED": "Hochladen fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "MEMBERSHIP_EXISTS": "Sie haben bereits eine laufende oder aktive Mitgliedschaft.",
-    "ID_NUMBER_IN_USE": "Diese Ausweisnummer ist bereits registriert. Bei Fragen kontaktieren Sie uns bitte."
+    "ID_NUMBER_IN_USE": "Diese Ausweisnummer ist bereits registriert. Bei Fragen kontaktieren Sie uns bitte.",
+    "VOTE_NOT_ACTIVE": "Diese Abstimmung ist gerade nicht geöffnet.",
+    "VOTE_LIMIT_REACHED": "Du hast heute alle Stimmen vergeben. Morgen geht es weiter.",
+    "ALREADY_VOTED": "Du hast heute schon für diese Show gestimmt."
   },
   "me": {
     "title": "Mein Konto",
@@ -542,7 +545,8 @@
     "invitation": "Einladungsschreiben für internationale Teams möglich",
     "registerOnline": "Online anmelden",
     "contactCta": "Zur Anmeldung kontaktieren",
-    "endedNote": "Diese Ausgabe ist beendet. Programm, Infos und Galerie bleiben verfügbar."
+    "endedNote": "Diese Ausgabe ist beendet. Programm, Infos und Galerie bleiben verfügbar.",
+    "viewResults": "Ergebnisse ansehen"
   },
   "experts": {
     "specialties": "Fachgebiete",
@@ -620,5 +624,73 @@
     "teacherText2": "2025 unterstützte die Allianz Musikhochschulen wie das Zentrale Musikkonservatorium und das Zhejiang-Konservatorium bei der Fortbildung von Lehrkräften und legte so eine Grundlage für die langfristige Entwicklung der Marching Arts in China.",
     "trainingTitle": "Fortbildungen",
     "trainingMore": "Mehr Fortbildungen"
+  },
+  "review": {
+    "title": "Saisonrückblick",
+    "subtitle": "Komplette Shows, Abstimmungen und Ranglisten",
+    "voteNow": "Laufende Abstimmung",
+    "goVote": "Abstimmen",
+    "worksTitle": "Shows dieser Saison",
+    "worksEmpty": "Die Shows dieser Saison folgen in Kürze.",
+    "pagination": "Seiten",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "rankingsTitle": "Ranglisten",
+    "rankingsSub": "Publikumswahl, Likes und offizielle Ergebnisse",
+    "allRankings": "Alle Ranglisten",
+    "type": {
+      "POPULAR": "Publikumswahl",
+      "LIKES": "Meiste Likes",
+      "OFFICIAL": "Offizielle Ergebnisse"
+    },
+    "back": "Zurück zum Rückblick",
+    "plays": "{count} Wiedergaben",
+    "moreFromEvent": "Mehr von diesem Wettbewerb",
+    "like": "Gefällt mir",
+    "favorite": "Merken",
+    "favorited": "Zu deinen Merklisten hinzugefügt.",
+    "viewFavorites": "Merkliste ansehen",
+    "voteForThis": "Abstimmen",
+    "viewCampaign": "Zur Abstimmung",
+    "voted": "Stimme gezählt. Heute {remaining, plural, one {bleibt # Stimme} other {bleiben # Stimmen}}.",
+    "loading": "Wird geladen",
+    "noVideo": "Das Video wird noch verarbeitet",
+    "remainingToday": "Heute noch {count, plural, one {# Stimme} other {# Stimmen}}",
+    "loginToVote": "Zum Abstimmen bitte anmelden",
+    "ruleDaily": "Bis zu {count} Stimmen pro Person und Tag",
+    "rulePerItem": "Bis zu {count} pro Show und Tag",
+    "rulePhone": "Eine bestätigte Telefonnummer ist nötig",
+    "login": "Anmelden",
+    "votesUnit": "Stimmen",
+    "hidden": "Noch nicht öffentlich",
+    "votedLabel": "Abgestimmt",
+    "phase": {
+      "NOT_STARTED": "Noch nicht gestartet",
+      "ONGOING": "Läuft",
+      "ENDED": "Beendet"
+    },
+    "rank": "Platz",
+    "team": "Team",
+    "latestScore": "Letzte Wertung",
+    "avgLast3": "Schnitt der letzten 3",
+    "eventsCount": "Wettbewerbe",
+    "rankingEmpty": "Noch keine Rangliste.",
+    "updatedAt": "Aktualisiert am {time}",
+    "teamTypeLabel": "Art",
+    "teamType": {
+      "SCHOOL": "Schule",
+      "COMMUNITY": "Verein",
+      "PROFESSIONAL": "Professionell",
+      "OTHER": "Sonstige"
+    },
+    "founded": "Gegründet",
+    "region": "Region",
+    "website": "Website",
+    "resultsTitle": "Ergebnisse",
+    "teamWorks": "Shows",
+    "backToEvent": "Zurück zum Wettbewerb",
+    "resultsEmpty": "Die Ergebnisse dieses Wettbewerbs sind noch nicht veröffentlicht.",
+    "place": "Platz",
+    "totalScore": "Gesamt"
   }
 }

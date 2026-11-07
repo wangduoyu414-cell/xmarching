@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "ファイルのアップロードが完了していません。もう一度アップロードしてください。",
     "UPLOAD_FAILED": "アップロードに失敗しました。接続を確認してもう一度お試しください。",
     "MEMBERSHIP_EXISTS": "審査中または有効な会員登録がすでにあります。",
-    "ID_NUMBER_IN_USE": "この書類番号はすでに会員登録されています。ご不明な点はお問い合わせください。"
+    "ID_NUMBER_IN_USE": "この書類番号はすでに会員登録されています。ご不明な点はお問い合わせください。",
+    "VOTE_NOT_ACTIVE": "この投票は現在受付期間外です。",
+    "VOTE_LIMIT_REACHED": "本日の投票数を使い切りました。また明日どうぞ。",
+    "ALREADY_VOTED": "本日はこのショーにすでに投票しています。"
   },
   "me": {
     "title": "マイページ",
@@ -542,7 +545,8 @@
     "invitation": "海外チームには招待状を発行できます",
     "registerOnline": "オンラインで申し込む",
     "contactCta": "申込について問い合わせる",
-    "endedNote": "今回の大会は終了しました。日程・概要・写真をご覧いただけます。"
+    "endedNote": "今回の大会は終了しました。日程・概要・写真をご覧いただけます。",
+    "viewResults": "結果を見る"
   },
   "experts": {
     "specialties": "専門分野",
@@ -620,5 +624,73 @@
     "teacherText2": "2025年には中央音楽学院、浙江音楽学院などの芸術系大学によるマーチング芸術の指導者研修を支援し、長期的な人材育成の基盤づくりに取り組みました。",
     "trainingTitle": "研修のお知らせ",
     "trainingMore": "研修をもっと見る"
+  },
+  "review": {
+    "title": "シーズンの振り返り",
+    "subtitle": "ショーの全編映像、投票、ランキング",
+    "voteNow": "開催中の投票",
+    "goVote": "投票する",
+    "worksTitle": "今シーズンのショー",
+    "worksEmpty": "今シーズンのショーは準備中です。",
+    "pagination": "ページ",
+    "prev": "前へ",
+    "next": "次へ",
+    "rankingsTitle": "ランキング",
+    "rankingsSub": "人気投票・いいね・公式結果",
+    "allRankings": "すべてのランキング",
+    "type": {
+      "POPULAR": "人気投票",
+      "LIKES": "いいね",
+      "OFFICIAL": "公式結果"
+    },
+    "back": "振り返りに戻る",
+    "plays": "再生 {count} 回",
+    "moreFromEvent": "同じ大会のショー",
+    "like": "いいね",
+    "favorite": "保存",
+    "favorited": "保存リストに追加しました。",
+    "viewFavorites": "保存を見る",
+    "voteForThis": "投票",
+    "viewCampaign": "投票ページへ",
+    "voted": "投票しました。本日の残りは {remaining} 票です。",
+    "loading": "読み込み中",
+    "noVideo": "動画は処理中です",
+    "remainingToday": "本日あと {count} 票",
+    "loginToVote": "投票にはログインが必要です",
+    "ruleDaily": "1人1日 {count} 票まで",
+    "rulePerItem": "同じショーへは1日 {count} 票まで",
+    "rulePhone": "電話番号の認証が必要です",
+    "login": "ログイン",
+    "votesUnit": "票",
+    "hidden": "非公開",
+    "votedLabel": "投票済み",
+    "phase": {
+      "NOT_STARTED": "開始前",
+      "ONGOING": "受付中",
+      "ENDED": "終了"
+    },
+    "rank": "順位",
+    "team": "チーム",
+    "latestScore": "直近スコア",
+    "avgLast3": "直近3大会の平均",
+    "eventsCount": "出場数",
+    "rankingEmpty": "ランキングはまだありません。",
+    "updatedAt": "{time} 更新",
+    "teamTypeLabel": "種別",
+    "teamType": {
+      "SCHOOL": "学校",
+      "COMMUNITY": "一般団体",
+      "PROFESSIONAL": "プロ団体",
+      "OTHER": "その他"
+    },
+    "founded": "設立",
+    "region": "地域",
+    "website": "公式サイト",
+    "resultsTitle": "結果",
+    "teamWorks": "これまでのショー",
+    "backToEvent": "大会に戻る",
+    "resultsEmpty": "この大会の結果はまだ公表されていません。",
+    "place": "順位",
+    "totalScore": "総合得点"
   }
 }

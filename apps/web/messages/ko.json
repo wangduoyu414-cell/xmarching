@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "파일 업로드가 완료되지 않았습니다. 다시 업로드해 주세요.",
     "UPLOAD_FAILED": "업로드에 실패했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.",
     "MEMBERSHIP_EXISTS": "심사 중이거나 유효한 회원 등록이 이미 있습니다.",
-    "ID_NUMBER_IN_USE": "이 신분증 번호로 이미 회원 등록이 되어 있습니다. 궁금한 점은 문의해 주세요."
+    "ID_NUMBER_IN_USE": "이 신분증 번호로 이미 회원 등록이 되어 있습니다. 궁금한 점은 문의해 주세요.",
+    "VOTE_NOT_ACTIVE": "지금은 진행 중인 투표가 아닙니다.",
+    "VOTE_LIMIT_REACHED": "오늘의 투표를 모두 사용했습니다. 내일 다시 참여하세요.",
+    "ALREADY_VOTED": "오늘 이 공연에 이미 투표했습니다."
   },
   "me": {
     "title": "마이페이지",
@@ -542,7 +545,8 @@
     "invitation": "해외 팀에 초청장을 발급할 수 있습니다",
     "registerOnline": "온라인 신청",
     "contactCta": "신청 문의하기",
-    "endedNote": "이번 대회는 종료되었습니다. 일정, 소개, 갤러리는 계속 볼 수 있습니다."
+    "endedNote": "이번 대회는 종료되었습니다. 일정, 소개, 갤러리는 계속 볼 수 있습니다.",
+    "viewResults": "결과 보기"
   },
   "experts": {
     "specialties": "전문 분야",
@@ -620,5 +624,73 @@
     "teacherText2": "2025년에는 중앙음악학원, 저장음악학원 등 예술대학의 마칭 아트 교사 연수를 지원해 장기적인 인재 기반을 다졌습니다.",
     "trainingTitle": "교육 소식",
     "trainingMore": "교육 더 보기"
+  },
+  "review": {
+    "title": "시즌 리뷰",
+    "subtitle": "공연 전체 영상, 투표, 순위",
+    "voteNow": "진행 중인 투표",
+    "goVote": "투표하기",
+    "worksTitle": "이번 시즌 공연",
+    "worksEmpty": "이번 시즌 공연을 준비하고 있습니다.",
+    "pagination": "페이지",
+    "prev": "이전",
+    "next": "다음",
+    "rankingsTitle": "순위",
+    "rankingsSub": "인기 투표, 좋아요, 공식 결과",
+    "allRankings": "전체 순위",
+    "type": {
+      "POPULAR": "인기 투표",
+      "LIKES": "좋아요 순위",
+      "OFFICIAL": "공식 결과"
+    },
+    "back": "시즌 리뷰로",
+    "plays": "재생 {count}회",
+    "moreFromEvent": "같은 대회의 공연",
+    "like": "좋아요",
+    "favorite": "저장",
+    "favorited": "저장 목록에 추가했습니다.",
+    "viewFavorites": "저장 목록 보기",
+    "voteForThis": "투표",
+    "viewCampaign": "투표 보기",
+    "voted": "투표했습니다. 오늘 {remaining}표 남았습니다.",
+    "loading": "불러오는 중",
+    "noVideo": "영상을 처리하고 있습니다",
+    "remainingToday": "오늘 {count}표 남음",
+    "loginToVote": "로그인 후 투표할 수 있습니다",
+    "ruleDaily": "1인 1일 최대 {count}표",
+    "rulePerItem": "같은 공연에는 하루 최대 {count}표",
+    "rulePhone": "휴대폰 번호 인증이 필요합니다",
+    "login": "로그인",
+    "votesUnit": "표",
+    "hidden": "비공개",
+    "votedLabel": "투표함",
+    "phase": {
+      "NOT_STARTED": "시작 전",
+      "ONGOING": "진행 중",
+      "ENDED": "종료"
+    },
+    "rank": "순위",
+    "team": "팀",
+    "latestScore": "최근 점수",
+    "avgLast3": "최근 3회 평균",
+    "eventsCount": "출전 수",
+    "rankingEmpty": "아직 순위가 없습니다.",
+    "updatedAt": "{time} 업데이트",
+    "teamTypeLabel": "유형",
+    "teamType": {
+      "SCHOOL": "학교",
+      "COMMUNITY": "지역 단체",
+      "PROFESSIONAL": "전문 단체",
+      "OTHER": "기타"
+    },
+    "founded": "창단",
+    "region": "지역",
+    "website": "웹사이트",
+    "resultsTitle": "결과",
+    "teamWorks": "역대 공연",
+    "backToEvent": "대회로 돌아가기",
+    "resultsEmpty": "이 대회의 결과는 아직 발표되지 않았습니다.",
+    "place": "순위",
+    "totalScore": "총점"
   }
 }

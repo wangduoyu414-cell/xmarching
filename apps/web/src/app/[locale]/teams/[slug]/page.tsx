@@ -1,0 +1,164 @@
+import { ExternalLink, MapPin } from 'lucide-react';
+import type { Metadata } from 'next';
+import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { Reveal } from '@/components/brand/Reveal';
+import { RichContent } from '@/components/RichContent';
+import { WorkTile } from '@/components/review/WorkTile';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { Link } from '@/i18n/navigation';
+import type { AppLocale } from '@/i18n/routing';
+import { getTeam } from '@/lib/api';
+import { alternateLanguages } from '@/lib/seo';
+
+type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const team = await getTeam(locale, slug);
+  if (!team) return {};
+  const languages = Object.fromEntries(
+    Object.entries(alternateLanguages(`/teams/${slug}`)).filter(([code]) =>
+      team.availableLocales.includes(code),
+    ),
+  );
+  return { title: team.name, alternates: { languages } };
+}
+
+const TYPES = ['SCHOOL', 'COMMUNITY', 'PROFESSIONAL', 'OTHER'] as const;
+
+/** 队伍档案：队徽、地区、类型、简介、历届节目和成绩（docs/04 §5.4） */
+export default async function TeamPage({ params }: Props) {
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
+  const [t, format, team] = await Promise.all([
+    getTranslations('review'),
+    getFormatter(),
+    getTeam(locale, slug),
+  ]);
+  if (!team) notFound();
+  const type = TYPES.find((item) => item === team.type);
+
+  return (
+    <>
+      <PageHeader
+        title={team.name}
+        en=""
+        kicker={[team.country.name, team.city].filter(Boolean).join(' · ')}
+      />
+      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <div className="grid aspect-square place-items-center overflow-hidden border border-line bg-card">
+            {team.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- 队徽来自 CDN
+              <img src={team.logo.url} alt="" className="size-3/4 object-contain" />
+            ) : (
+              <span aria-hidden="true" className="font-serif text-7xl font-bold text-navy/25">
+                {[...team.name][0]}
+              </span>
+            )}
+          </div>
+          <dl className="space-y-2 text-sm">
+            {type && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{t('teamTypeLabel')}</dt>
+                <dd>{t(`teamType.${type}`)}</dd>
+              </div>
+            )}
+            {team.foundedYear && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{t('founded')}</dt>
+                <dd className="font-num">{team.foundedYear}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">{t('region')}</dt>
+              <dd className="flex items-center gap-1">
+                <MapPin className="size-3.5 text-brass" aria-hidden="true" />
+                {[team.country.name, team.city].filter(Boolean).join(' · ')}
+              </dd>
+            </div>
+          </dl>
+          {(team.website || team.socials.length > 0) && (
+            <ul className="space-y-1.5 border-t border-line pt-4 text-sm">
+              {team.website && (
+                <li>
+                  <a
+                    href={team.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-navy hover:text-accent"
+                  >
+                    {t('website')}
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                </li>
+              )}
+              {team.socials.map((social) => (
+                <li key={social.url}>
+                  <a
+                    href={social.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-navy hover:text-accent"
+                  >
+                    {social.platform}
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+        <div className="min-w-0 space-y-14">
+          {team.intro && <RichContent html={team.intro} />}
+          {team.results.length > 0 && (
+            <Reveal as="section">
+              <SectionTitle yard={10} title={t('resultsTitle')} en="Results" />
+              <ol className="divide-y divide-line border-y border-line">
+                {team.results.map((result) => (
+                  <li
+                    key={`${result.event.id}-${result.division}`}
+                    className="flex items-center gap-4 py-3"
+                  >
+                    <span className="grid h-10 w-9 shrink-0 place-items-center bg-brass-plate font-num text-lg text-navy-deep">
+                      {result.place}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <Link
+                        href={`/events/${result.event.slug}/results`}
+                        className="block truncate font-serif font-bold text-navy hover:underline"
+                      >
+                        {result.event.name}
+                      </Link>
+                      <span className="block text-xs text-muted">
+                        {format.dateTime(new Date(result.event.startAt), { dateStyle: 'medium' })}
+                        {result.division ? ` · ${result.division}` : ''}
+                      </span>
+                    </span>
+                    <span className="font-num text-xl text-brass-dark">
+                      {format.number(result.totalScore, { maximumFractionDigits: 2 })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Reveal>
+          )}
+          {team.works.length > 0 && (
+            <section>
+              <SectionTitle yard={20} title={t('teamWorks')} en="Shows" />
+              <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
+                {team.works.map((work) => (
+                  <li key={work.id}>
+                    <WorkTile work={work} tone="light" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

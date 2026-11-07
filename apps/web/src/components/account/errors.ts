@@ -38,6 +38,9 @@ const KNOWN = [
   'FILE_NOT_READY',
   'MEMBERSHIP_EXISTS',
   'ID_NUMBER_IN_USE',
+  'VOTE_NOT_ACTIVE',
+  'VOTE_LIMIT_REACHED',
+  'ALREADY_VOTED',
   'NETWORK_ERROR',
 ] as const;
 type KnownCode = (typeof KNOWN)[number];

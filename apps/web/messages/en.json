@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "The file has not finished uploading. Please upload it again.",
     "UPLOAD_FAILED": "Upload failed. Check your connection and try again.",
     "MEMBERSHIP_EXISTS": "You already have a pending or active membership.",
-    "ID_NUMBER_IN_USE": "This ID number is already registered. Please contact us if you have questions."
+    "ID_NUMBER_IN_USE": "This ID number is already registered. Please contact us if you have questions.",
+    "VOTE_NOT_ACTIVE": "This vote isn’t open right now.",
+    "VOTE_LIMIT_REACHED": "You’ve used all your votes for today. Come back tomorrow.",
+    "ALREADY_VOTED": "You’ve already voted for this show today."
   },
   "me": {
     "title": "My account",
@@ -542,7 +545,8 @@
     "invitation": "Invitation letters are available for international teams",
     "registerOnline": "Enter online",
     "contactCta": "Contact to enter",
-    "endedNote": "This edition has ended. The schedule, details and gallery remain available."
+    "endedNote": "This edition has ended. The schedule, details and gallery remain available.",
+    "viewResults": "View results"
   },
   "experts": {
     "specialties": "Specialties",
@@ -620,5 +624,73 @@
     "teacherText2": "In 2025 the alliance helped conservatories such as the Central Conservatory of Music and Zhejiang Conservatory of Music train marching arts teachers, building a base of talent for the long-term growth of the marching arts in China.",
     "trainingTitle": "Training news",
     "trainingMore": "More training"
+  },
+  "review": {
+    "title": "Season Review",
+    "subtitle": "Full shows, voting and rankings",
+    "voteNow": "Voting now",
+    "goVote": "Vote now",
+    "worksTitle": "This season’s shows",
+    "worksEmpty": "This season’s shows are on their way.",
+    "pagination": "Pages",
+    "prev": "Previous",
+    "next": "Next",
+    "rankingsTitle": "Rankings",
+    "rankingsSub": "Popular vote, likes and official results",
+    "allRankings": "All rankings",
+    "type": {
+      "POPULAR": "Popular vote",
+      "LIKES": "Most liked",
+      "OFFICIAL": "Official results"
+    },
+    "back": "Back to Season Review",
+    "plays": "{count} plays",
+    "moreFromEvent": "More from this event",
+    "like": "Like",
+    "favorite": "Save",
+    "favorited": "Added to your saved shows.",
+    "viewFavorites": "View saved",
+    "voteForThis": "Vote",
+    "viewCampaign": "See the vote",
+    "voted": "Vote counted. {remaining, plural, one {# vote} other {# votes}} left today.",
+    "loading": "Loading",
+    "noVideo": "The video is still being processed",
+    "remainingToday": "{count, plural, one {# vote} other {# votes}} left today",
+    "loginToVote": "Log in to vote",
+    "ruleDaily": "Up to {count} votes per person per day",
+    "rulePerItem": "Up to {count} per show per day",
+    "rulePhone": "A verified phone number is required",
+    "login": "Log in",
+    "votesUnit": "votes",
+    "hidden": "Not public yet",
+    "votedLabel": "Voted",
+    "phase": {
+      "NOT_STARTED": "Not started",
+      "ONGOING": "Open",
+      "ENDED": "Ended"
+    },
+    "rank": "Rank",
+    "team": "Team",
+    "latestScore": "Latest score",
+    "avgLast3": "Last 3 average",
+    "eventsCount": "Events",
+    "rankingEmpty": "No rankings yet.",
+    "updatedAt": "Updated {time}",
+    "teamTypeLabel": "Type",
+    "teamType": {
+      "SCHOOL": "School",
+      "COMMUNITY": "Community",
+      "PROFESSIONAL": "Professional",
+      "OTHER": "Other"
+    },
+    "founded": "Founded",
+    "region": "Region",
+    "website": "Website",
+    "resultsTitle": "Results",
+    "teamWorks": "Shows",
+    "backToEvent": "Back to the event",
+    "resultsEmpty": "Results for this event haven’t been published yet.",
+    "place": "Place",
+    "totalScore": "Total"
   }
 }

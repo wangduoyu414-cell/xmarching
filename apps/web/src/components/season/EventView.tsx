@@ -122,7 +122,12 @@ function EntryCard({ event }: { event: EventDetail }) {
             {t('registerOnline')}
           </Link>
         ) : ended ? (
-          <p className="text-sm text-muted">{t('endedNote')}</p>
+          <>
+            <p className="text-sm text-muted">{t('endedNote')}</p>
+            <Link href={`/events/${event.slug}/results`} className="btn btn-navy mt-4 w-full">
+              {t('viewResults')}
+            </Link>
+          </>
         ) : (
           <a href="#contacts" className="btn btn-navy w-full">
             {t('contactCta')}

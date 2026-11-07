@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "文件还没有上传完成，请重新上传。",
     "UPLOAD_FAILED": "上传失败，请检查网络后重试。",
     "MEMBERSHIP_EXISTS": "你已经有一条待审核或有效的会员登记。",
-    "ID_NUMBER_IN_USE": "这个证件号已经登记过会员。如有疑问请联系客服。"
+    "ID_NUMBER_IN_USE": "这个证件号已经登记过会员。如有疑问请联系客服。",
+    "VOTE_NOT_ACTIVE": "这个投票现在不在进行中。",
+    "VOTE_LIMIT_REACHED": "今天的票已经投完了，明天再来。",
+    "ALREADY_VOTED": "今天已经给这个节目投过票了。"
   },
   "me": {
     "title": "我的",
@@ -542,7 +545,8 @@
     "invitation": "可为国际参赛团队提供邀请函",
     "registerOnline": "在线报名",
     "contactCta": "联系报名",
-    "endedNote": "本届赛事已结束，可以查阅日程、介绍和相册。"
+    "endedNote": "本届赛事已结束，可以查阅日程、介绍和相册。",
+    "viewResults": "查看成绩"
   },
   "experts": {
     "specialties": "专长",
@@ -620,5 +624,73 @@
     "teacherText2": "2025 年，联盟助力中央音乐学院、浙江音乐学院等专业艺术高校组织行进艺术师资培训，为中国行进艺术长期发展奠定人才基础。",
     "trainingTitle": "培训信息",
     "trainingMore": "更多培训信息"
+  },
+  "review": {
+    "title": "赛季回顾",
+    "subtitle": "完整节目视频、投票与榜单",
+    "voteNow": "正在进行的投票",
+    "goVote": "去投票",
+    "worksTitle": "本赛季节目",
+    "worksEmpty": "本赛季的节目还在整理中。",
+    "pagination": "分页",
+    "prev": "上一页",
+    "next": "下一页",
+    "rankingsTitle": "榜单",
+    "rankingsSub": "人气榜、点赞榜与官方成绩",
+    "allRankings": "全部榜单",
+    "type": {
+      "POPULAR": "人气榜",
+      "LIKES": "点赞榜",
+      "OFFICIAL": "官方成绩"
+    },
+    "back": "返回赛季回顾",
+    "plays": "{count} 次播放",
+    "moreFromEvent": "同一赛事的节目",
+    "like": "点赞",
+    "favorite": "收藏",
+    "favorited": "已加入我的收藏。",
+    "viewFavorites": "查看收藏",
+    "voteForThis": "投一票",
+    "viewCampaign": "查看投票",
+    "voted": "投票成功，今天还剩 {remaining} 票。",
+    "loading": "加载中",
+    "noVideo": "视频正在上传或处理中",
+    "remainingToday": "今天还可以投 {count} 票",
+    "loginToVote": "登录后才能投票",
+    "ruleDaily": "每人每天最多 {count} 票",
+    "rulePerItem": "同一节目每天最多 {count} 票",
+    "rulePhone": "需要先验证手机号",
+    "login": "去登录",
+    "votesUnit": "票",
+    "hidden": "暂未公开",
+    "votedLabel": "已投票",
+    "phase": {
+      "NOT_STARTED": "未开始",
+      "ONGOING": "进行中",
+      "ENDED": "已结束"
+    },
+    "rank": "名次",
+    "team": "队伍",
+    "latestScore": "最近成绩",
+    "avgLast3": "近三场平均",
+    "eventsCount": "场次",
+    "rankingEmpty": "榜单还没有数据。",
+    "updatedAt": "更新于 {time}",
+    "teamTypeLabel": "类型",
+    "teamType": {
+      "SCHOOL": "学校",
+      "COMMUNITY": "社会团体",
+      "PROFESSIONAL": "专业团体",
+      "OTHER": "其他"
+    },
+    "founded": "成立",
+    "region": "地区",
+    "website": "官网",
+    "resultsTitle": "成绩",
+    "teamWorks": "历届节目",
+    "backToEvent": "返回赛事",
+    "resultsEmpty": "这场赛事的成绩还没有公布。",
+    "place": "名次",
+    "totalScore": "总分"
   }
 }

@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "El archivo no terminó de subirse. Vuelve a subirlo.",
     "UPLOAD_FAILED": "No se pudo subir. Revisa tu conexión e inténtalo de nuevo.",
     "MEMBERSHIP_EXISTS": "Ya tienes una membresía pendiente o activa.",
-    "ID_NUMBER_IN_USE": "Este número de documento ya está registrado. Contáctanos si tienes dudas."
+    "ID_NUMBER_IN_USE": "Este número de documento ya está registrado. Contáctanos si tienes dudas.",
+    "VOTE_NOT_ACTIVE": "Esta votación no está abierta ahora.",
+    "VOTE_LIMIT_REACHED": "Ya has usado todos tus votos de hoy. Vuelve mañana.",
+    "ALREADY_VOTED": "Hoy ya has votado por este espectáculo."
   },
   "me": {
     "title": "Mi cuenta",
@@ -542,7 +545,8 @@
     "invitation": "Se emiten cartas de invitación para equipos internacionales",
     "registerOnline": "Inscribirse en línea",
     "contactCta": "Contactar para inscribirse",
-    "endedNote": "Esta edición ha terminado. El programa, la información y la galería siguen disponibles."
+    "endedNote": "Esta edición ha terminado. El programa, la información y la galería siguen disponibles.",
+    "viewResults": "Ver resultados"
   },
   "experts": {
     "specialties": "Especialidades",
@@ -620,5 +624,73 @@
     "teacherText2": "En 2025 la alianza ayudó a conservatorios como el Conservatorio Central de Música y el de Zhejiang a formar docentes de artes de marcha, sentando las bases de talento para su desarrollo a largo plazo en China.",
     "trainingTitle": "Noticias de formación",
     "trainingMore": "Más formación"
+  },
+  "review": {
+    "title": "Resumen de la temporada",
+    "subtitle": "Espectáculos completos, votaciones y clasificaciones",
+    "voteNow": "Votación en curso",
+    "goVote": "Votar",
+    "worksTitle": "Espectáculos de la temporada",
+    "worksEmpty": "Los espectáculos de la temporada están en camino.",
+    "pagination": "Páginas",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "rankingsTitle": "Clasificaciones",
+    "rankingsSub": "Votación popular, me gusta y resultados oficiales",
+    "allRankings": "Todas las clasificaciones",
+    "type": {
+      "POPULAR": "Votación popular",
+      "LIKES": "Más gustados",
+      "OFFICIAL": "Resultados oficiales"
+    },
+    "back": "Volver al resumen",
+    "plays": "{count} reproducciones",
+    "moreFromEvent": "Más de esta competición",
+    "like": "Me gusta",
+    "favorite": "Guardar",
+    "favorited": "Añadido a tus guardados.",
+    "viewFavorites": "Ver guardados",
+    "voteForThis": "Votar",
+    "viewCampaign": "Ver la votación",
+    "voted": "Voto registrado. Te {remaining, plural, one {queda # voto} other {quedan # votos}} hoy.",
+    "loading": "Cargando",
+    "noVideo": "El vídeo aún se está procesando",
+    "remainingToday": "Te {count, plural, one {queda # voto} other {quedan # votos}} hoy",
+    "loginToVote": "Inicia sesión para votar",
+    "ruleDaily": "Hasta {count} votos por persona y día",
+    "rulePerItem": "Hasta {count} por espectáculo y día",
+    "rulePhone": "Se necesita un teléfono verificado",
+    "login": "Iniciar sesión",
+    "votesUnit": "votos",
+    "hidden": "Aún no público",
+    "votedLabel": "Votado",
+    "phase": {
+      "NOT_STARTED": "No iniciada",
+      "ONGOING": "Abierta",
+      "ENDED": "Finalizada"
+    },
+    "rank": "Puesto",
+    "team": "Equipo",
+    "latestScore": "Última puntuación",
+    "avgLast3": "Media de las últimas 3",
+    "eventsCount": "Competiciones",
+    "rankingEmpty": "Aún no hay clasificación.",
+    "updatedAt": "Actualizado el {time}",
+    "teamTypeLabel": "Tipo",
+    "teamType": {
+      "SCHOOL": "Escuela",
+      "COMMUNITY": "Comunitario",
+      "PROFESSIONAL": "Profesional",
+      "OTHER": "Otro"
+    },
+    "founded": "Fundación",
+    "region": "Región",
+    "website": "Sitio web",
+    "resultsTitle": "Resultados",
+    "teamWorks": "Espectáculos",
+    "backToEvent": "Volver a la competición",
+    "resultsEmpty": "Los resultados de esta competición aún no se han publicado.",
+    "place": "Puesto",
+    "totalScore": "Total"
   }
 }

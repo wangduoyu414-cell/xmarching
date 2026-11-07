@@ -1,0 +1,112 @@
+import { ArrowLeft } from 'lucide-react';
+import type { Metadata } from 'next';
+import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { EmptyState } from '@/components/brand/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { Link } from '@/i18n/navigation';
+import type { AppLocale } from '@/i18n/routing';
+import { getEventResults } from '@/lib/api';
+
+type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const [t, results] = await Promise.all([
+    getTranslations({ locale, namespace: 'review' }),
+    getEventResults(locale, slug),
+  ]);
+  return results ? { title: `${results.event.name} · ${t('resultsTitle')}` } : {};
+}
+
+const MEDALS = ['bg-[#d8b673]', 'bg-[#c9c9c9]', 'bg-[#c98d5b]'];
+
+/** 赛事成绩：按组别列出名次、队伍、总分和各分项（官方成绩） */
+export default async function EventResultsPage({ params }: Props) {
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
+  const [t, format, results] = await Promise.all([
+    getTranslations('review'),
+    getFormatter(),
+    getEventResults(locale, slug),
+  ]);
+  if (!results) notFound();
+  const score = (value: number) => format.number(value, { maximumFractionDigits: 2 });
+
+  return (
+    <>
+      <PageHeader
+        kicker={format.dateTime(new Date(results.event.startAt), { dateStyle: 'medium' })}
+        title={results.event.name}
+        en="Results"
+        subtitle={t('resultsTitle')}
+      />
+      <div className="container-content py-10 md:py-14">
+        <Link
+          href={`/events/${results.event.slug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t('backToEvent')}
+        </Link>
+        {results.divisions.length === 0 ? (
+          <div className="mt-8">
+            <EmptyState text={t('resultsEmpty')} />
+          </div>
+        ) : (
+          results.divisions.map((division, index) => (
+            <section key={division.code ?? `division-${index}`} className="mt-10">
+              <SectionTitle yard={(index + 1) * 10} title={division.name} en="Division" />
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-navy/30 text-left text-xs text-muted">
+                    <th className="w-14 py-2 font-normal">{t('place')}</th>
+                    <th className="py-2 font-normal">{t('team')}</th>
+                    <th className="py-2 text-right font-normal">{t('totalScore')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {division.entries.map((entry) => (
+                    <tr key={`${entry.place}-${entry.team.id}`} className="border-b border-line">
+                      <td className="py-3">
+                        <span
+                          className={`grid h-8 w-7 place-items-center font-num text-base ${
+                            MEDALS[entry.place - 1] ?? 'bg-surface'
+                          } text-navy-deep`}
+                        >
+                          {entry.place}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <Link
+                          href={`/teams/${entry.team.slug}`}
+                          className="font-serif font-bold text-navy hover:underline"
+                        >
+                          {entry.team.name}
+                        </Link>
+                        {entry.captions.length > 0 && (
+                          <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                            {entry.captions.map((caption) => (
+                              <span key={caption.code}>
+                                {caption.name}{' '}
+                                <span className="font-num">{score(caption.score)}</span>
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 text-right font-num text-xl text-brass-dark">
+                        {score(entry.totalScore)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))
+        )}
+      </div>
+    </>
+  );
+}

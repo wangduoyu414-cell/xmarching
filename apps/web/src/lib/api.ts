@@ -12,9 +12,16 @@ import type {
   ExpertSpecialty,
   HomeView,
   PageView,
+  RankingType,
+  RankingView,
+  ResultsView,
   SeasonView,
   SiteView,
   SitemapEntry,
+  TeamDetail,
+  VoteCampaign,
+  WorkDetail,
+  WorkList,
 } from './types';
 
 /** 服务端渲染时直接请求后端 */
@@ -115,6 +122,90 @@ export function getEvent(locale: string, slug: string): Promise<EventDetail | nu
   return orNull(
     apiGet<EventDetail>(`/events/${encodeURIComponent(slug)}`, locale, {
       tags: ['events', `event:${slug}`],
+      revalidate: 300,
+    }),
+  );
+}
+
+/** 节目：按赛季、赛事、队伍筛选。标签同后端（translation-store：WORK） */
+export function getWorks(
+  locale: string,
+  query: {
+    seasonId?: string;
+    eventId?: string;
+    teamId?: string;
+    featured?: boolean;
+    page?: number;
+    pageSize?: number;
+  } = {},
+): Promise<WorkList> {
+  const search = new URLSearchParams({
+    page: String(query.page ?? 1),
+    pageSize: String(query.pageSize ?? 12),
+  });
+  if (query.seasonId) search.set('seasonId', query.seasonId);
+  if (query.eventId) search.set('eventId', query.eventId);
+  if (query.teamId) search.set('teamId', query.teamId);
+  if (query.featured) search.set('featured', 'true');
+  return apiGet<WorkList>(`/works?${search}`, locale, { tags: ['works'], revalidate: 120 });
+}
+
+/** 节目详情（不含本人的点赞、收藏；播放地址带签名和有效期，由浏览器再取一次） */
+export function getWork(locale: string, id: string): Promise<WorkDetail | null> {
+  return orNull(
+    apiGet<WorkDetail>(`/works/${encodeURIComponent(id)}`, locale, {
+      tags: ['works', `work:${id}`],
+      revalidate: 120,
+    }),
+  );
+}
+
+export async function getCurrentVote(locale: string): Promise<VoteCampaign | null> {
+  return apiGet<VoteCampaign | null>('/vote-campaigns/current', locale, {
+    tags: ['votes'],
+    revalidate: 60,
+  });
+}
+
+export function getVoteCampaign(locale: string, id: string): Promise<VoteCampaign | null> {
+  return orNull(
+    apiGet<VoteCampaign>(`/vote-campaigns/${encodeURIComponent(id)}`, locale, {
+      tags: ['votes'],
+      revalidate: 60,
+    }),
+  );
+}
+
+export function getRankings(
+  locale: string,
+  query: { type: RankingType; campaignId?: string; seasonId?: string; pageSize?: number },
+): Promise<RankingView> {
+  const search = new URLSearchParams({
+    type: query.type,
+    page: '1',
+    pageSize: String(query.pageSize ?? 20),
+  });
+  if (query.campaignId) search.set('campaignId', query.campaignId);
+  if (query.seasonId) search.set('seasonId', query.seasonId);
+  return apiGet<RankingView>(`/rankings?${search}`, locale, {
+    tags: ['rankings'],
+    revalidate: 60,
+  });
+}
+
+export function getTeam(locale: string, slug: string): Promise<TeamDetail | null> {
+  return orNull(
+    apiGet<TeamDetail>(`/teams/${encodeURIComponent(slug)}`, locale, {
+      tags: ['teams', `team:${slug}`],
+      revalidate: 300,
+    }),
+  );
+}
+
+export function getEventResults(locale: string, slug: string): Promise<ResultsView | null> {
+  return orNull(
+    apiGet<ResultsView>(`/events/${encodeURIComponent(slug)}/results`, locale, {
+      tags: ['events', `event:${slug}`, 'rankings'],
       revalidate: 300,
     }),
   );

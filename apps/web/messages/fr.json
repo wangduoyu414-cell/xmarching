@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "Le fichier n’a pas fini d’être envoyé. Envoyez-le à nouveau.",
     "UPLOAD_FAILED": "L’envoi a échoué. Vérifiez votre connexion et réessayez.",
     "MEMBERSHIP_EXISTS": "Vous avez déjà une adhésion en cours ou active.",
-    "ID_NUMBER_IN_USE": "Ce numéro de pièce est déjà enregistré. Contactez-nous pour toute question."
+    "ID_NUMBER_IN_USE": "Ce numéro de pièce est déjà enregistré. Contactez-nous pour toute question.",
+    "VOTE_NOT_ACTIVE": "Ce vote n’est pas ouvert pour le moment.",
+    "VOTE_LIMIT_REACHED": "Vous avez utilisé tous vos votes du jour. Revenez demain.",
+    "ALREADY_VOTED": "Vous avez déjà voté pour ce spectacle aujourd’hui."
   },
   "me": {
     "title": "Mon compte",
@@ -542,7 +545,8 @@
     "invitation": "Des lettres d’invitation sont disponibles pour les équipes étrangères",
     "registerOnline": "S’inscrire en ligne",
     "contactCta": "Contacter pour s’inscrire",
-    "endedNote": "Cette édition est terminée. Le programme, la présentation et la galerie restent consultables."
+    "endedNote": "Cette édition est terminée. Le programme, la présentation et la galerie restent consultables.",
+    "viewResults": "Voir les résultats"
   },
   "experts": {
     "specialties": "Spécialités",
@@ -620,5 +624,73 @@
     "teacherText2": "En 2025, l’alliance a aidé des conservatoires comme le Conservatoire central de musique et celui du Zhejiang à former des enseignants, posant les bases d’un vivier de talents pour l’avenir des arts de la marche en Chine.",
     "trainingTitle": "Actualités des formations",
     "trainingMore": "Plus de formations"
+  },
+  "review": {
+    "title": "Retour sur la saison",
+    "subtitle": "Spectacles complets, votes et classements",
+    "voteNow": "Vote en cours",
+    "goVote": "Voter",
+    "worksTitle": "Spectacles de la saison",
+    "worksEmpty": "Les spectacles de la saison arrivent bientôt.",
+    "pagination": "Pages",
+    "prev": "Précédent",
+    "next": "Suivant",
+    "rankingsTitle": "Classements",
+    "rankingsSub": "Vote du public, mentions j’aime et résultats officiels",
+    "allRankings": "Tous les classements",
+    "type": {
+      "POPULAR": "Vote du public",
+      "LIKES": "Les plus aimés",
+      "OFFICIAL": "Résultats officiels"
+    },
+    "back": "Retour à la saison",
+    "plays": "{count} lectures",
+    "moreFromEvent": "Du même événement",
+    "like": "J’aime",
+    "favorite": "Enregistrer",
+    "favorited": "Ajouté à vos favoris.",
+    "viewFavorites": "Voir les favoris",
+    "voteForThis": "Voter",
+    "viewCampaign": "Voir le vote",
+    "voted": "Vote enregistré. Il vous reste {remaining, plural, one {# vote} other {# votes}} aujourd’hui.",
+    "loading": "Chargement",
+    "noVideo": "La vidéo est en cours de traitement",
+    "remainingToday": "Il vous reste {count, plural, one {# vote} other {# votes}} aujourd’hui",
+    "loginToVote": "Connectez-vous pour voter",
+    "ruleDaily": "Jusqu’à {count} votes par personne et par jour",
+    "rulePerItem": "Jusqu’à {count} par spectacle et par jour",
+    "rulePhone": "Un numéro de téléphone vérifié est requis",
+    "login": "Se connecter",
+    "votesUnit": "votes",
+    "hidden": "Pas encore public",
+    "votedLabel": "Voté",
+    "phase": {
+      "NOT_STARTED": "Pas commencé",
+      "ONGOING": "Ouvert",
+      "ENDED": "Terminé"
+    },
+    "rank": "Rang",
+    "team": "Équipe",
+    "latestScore": "Dernier score",
+    "avgLast3": "Moyenne des 3 derniers",
+    "eventsCount": "Compétitions",
+    "rankingEmpty": "Pas encore de classement.",
+    "updatedAt": "Mis à jour le {time}",
+    "teamTypeLabel": "Type",
+    "teamType": {
+      "SCHOOL": "Établissement scolaire",
+      "COMMUNITY": "Association",
+      "PROFESSIONAL": "Professionnel",
+      "OTHER": "Autre"
+    },
+    "founded": "Création",
+    "region": "Région",
+    "website": "Site web",
+    "resultsTitle": "Résultats",
+    "teamWorks": "Spectacles",
+    "backToEvent": "Retour à l’événement",
+    "resultsEmpty": "Les résultats de cet événement ne sont pas encore publiés.",
+    "place": "Place",
+    "totalScore": "Total"
   }
 }

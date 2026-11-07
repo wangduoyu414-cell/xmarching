@@ -301,7 +301,10 @@
     "FILE_NOT_READY": "檔案尚未上傳完成，請重新上傳。",
     "UPLOAD_FAILED": "上傳失敗，請檢查網路後再試一次。",
     "MEMBERSHIP_EXISTS": "你已經有一筆待審核或有效的會員登記。",
-    "ID_NUMBER_IN_USE": "這個證件號碼已登記過會員。如有疑問請聯絡客服。"
+    "ID_NUMBER_IN_USE": "這個證件號碼已登記過會員。如有疑問請聯絡客服。",
+    "VOTE_NOT_ACTIVE": "這個投票現在不在進行中。",
+    "VOTE_LIMIT_REACHED": "今天的票已經投完了，明天再來。",
+    "ALREADY_VOTED": "今天已經給這個節目投過票了。"
   },
   "me": {
     "title": "我的",
@@ -542,7 +545,8 @@
     "invitation": "可為國際參賽團隊提供邀請函",
     "registerOnline": "線上報名",
     "contactCta": "聯繫報名",
-    "endedNote": "本屆賽事已結束，可以查閱日程、介紹和相簿。"
+    "endedNote": "本屆賽事已結束，可以查閱日程、介紹和相簿。",
+    "viewResults": "查看成績"
   },
   "experts": {
     "specialties": "專長",
@@ -620,5 +624,73 @@
     "teacherText2": "2025 年，聯盟助力中央音樂學院、浙江音樂學院等專業藝術高校組織行進藝術師資培訓，為中國行進藝術長期發展奠定人才基礎。",
     "trainingTitle": "培訓資訊",
     "trainingMore": "更多培訓資訊"
+  },
+  "review": {
+    "title": "賽季回顧",
+    "subtitle": "完整節目影片、投票與榜單",
+    "voteNow": "正在進行的投票",
+    "goVote": "去投票",
+    "worksTitle": "本賽季節目",
+    "worksEmpty": "本賽季的節目還在整理中。",
+    "pagination": "分頁",
+    "prev": "上一頁",
+    "next": "下一頁",
+    "rankingsTitle": "榜單",
+    "rankingsSub": "人氣榜、按讚榜與官方成績",
+    "allRankings": "全部榜單",
+    "type": {
+      "POPULAR": "人氣榜",
+      "LIKES": "按讚榜",
+      "OFFICIAL": "官方成績"
+    },
+    "back": "返回賽季回顧",
+    "plays": "{count} 次播放",
+    "moreFromEvent": "同一賽事的節目",
+    "like": "按讚",
+    "favorite": "收藏",
+    "favorited": "已加入我的收藏。",
+    "viewFavorites": "查看收藏",
+    "voteForThis": "投一票",
+    "viewCampaign": "查看投票",
+    "voted": "投票成功，今天還剩 {remaining} 票。",
+    "loading": "載入中",
+    "noVideo": "影片正在上傳或處理中",
+    "remainingToday": "今天還可以投 {count} 票",
+    "loginToVote": "登入後才能投票",
+    "ruleDaily": "每人每天最多 {count} 票",
+    "rulePerItem": "同一節目每天最多 {count} 票",
+    "rulePhone": "需要先驗證手機號碼",
+    "login": "去登入",
+    "votesUnit": "票",
+    "hidden": "暫未公開",
+    "votedLabel": "已投票",
+    "phase": {
+      "NOT_STARTED": "未開始",
+      "ONGOING": "進行中",
+      "ENDED": "已結束"
+    },
+    "rank": "名次",
+    "team": "隊伍",
+    "latestScore": "最近成績",
+    "avgLast3": "近三場平均",
+    "eventsCount": "場次",
+    "rankingEmpty": "榜單還沒有資料。",
+    "updatedAt": "更新於 {time}",
+    "teamTypeLabel": "類型",
+    "teamType": {
+      "SCHOOL": "學校",
+      "COMMUNITY": "社會團體",
+      "PROFESSIONAL": "專業團體",
+      "OTHER": "其他"
+    },
+    "founded": "成立",
+    "region": "地區",
+    "website": "官網",
+    "resultsTitle": "成績",
+    "teamWorks": "歷屆節目",
+    "backToEvent": "返回賽事",
+    "resultsEmpty": "這場賽事的成績還沒有公布。",
+    "place": "名次",
+    "totalScore": "總分"
   }
 }

@@ -28,6 +28,15 @@ export type BaseCard = AboutView['bases'][number];
 export type LeaderItem = AboutView['leaders'][number];
 export type BaseDetail = ResponseData<'/api/v1/bases/{slug}', 'get'>;
 
+export type WorkList = ResponseData<'/api/v1/works', 'get'>;
+export type WorkDetail = ResponseData<'/api/v1/works/{id}', 'get'>;
+export type VoteCampaign = ResponseData<'/api/v1/vote-campaigns/{id}', 'get'>;
+export type VoteCandidate = VoteCampaign['items'][number];
+export type RankingView = ResponseData<'/api/v1/rankings', 'get'>;
+export type RankingType = RankingView['type'];
+export type TeamDetail = ResponseData<'/api/v1/teams/{slug}', 'get'>;
+export type ResultsView = ResponseData<'/api/v1/events/{slug}/results', 'get'>;
+
 export type SeasonView = ResponseData<'/api/v1/seasons/current', 'get'>;
 export type EventDetail = ResponseData<'/api/v1/events/{slug}', 'get'>;
 export type ExpertList = ResponseData<'/api/v1/experts', 'get'>;
