@@ -1,0 +1,146 @@
+'use client';
+
+import { clsx } from 'clsx';
+import { Minus, Plus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { Link } from '@/i18n/navigation';
+import type { ProductDetail } from '@/lib/types';
+import { Price } from '../Price';
+
+type Sku = ProductDetail['skus'][number];
+type Selection = Record<string, string>;
+
+const specValues = (sku: Sku) => sku.specValues as Record<string, string>;
+const matches = (sku: Sku, selection: Selection) =>
+  Object.entries(selection).every(([spec, value]) => specValues(sku)[spec] === value);
+
+/**
+ * 选规格、数量和下单方式（思维导图 #11、#21）：选规格时价格、库存一起更新；
+ * “仅咨询”的商品只显示咨询按钮，其余进入下单确认页（登录后下单）。
+ */
+export function ProductPurchase({ product }: { product: ProductDetail }) {
+  const t = useTranslations('shop');
+  const first = product.skus.find((sku) => sku.available) ?? product.skus[0];
+  const [selection, setSelection] = useState<Selection>(() => (first ? specValues(first) : {}));
+  const [quantity, setQuantity] = useState(1);
+  const sku = product.skus.find((item) => matches(item, selection)) ?? null;
+  const stock = sku?.stock ?? 0;
+  const contactOnly = product.orderMode === 'CONTACT_ONLY';
+  const max = Math.max(1, Math.min(stock, 99));
+
+  const choose = (spec: string, value: string) => {
+    const next = { ...selection, [spec]: value };
+    // 新组合没有对应规格时，换成包含这个值的第一个可售规格
+    const exact = product.skus.find((item) => matches(item, next));
+    const fallback = product.skus.find(
+      (item) => item.available && specValues(item)[spec] === value,
+    );
+    setSelection(exact ? next : fallback ? specValues(fallback) : next);
+    setQuantity(1);
+  };
+  const possible = (spec: string, value: string) =>
+    product.skus.some(
+      (item) =>
+        item.available &&
+        specValues(item)[spec] === value &&
+        Object.entries(selection).every(([other, chosen]) =>
+          other === spec ? true : specValues(item)[other] === chosen,
+        ),
+    );
+
+  return (
+    <div>
+      <p className="flex items-baseline gap-2">
+        <Price price={sku?.price ?? product.price} className="font-num text-4xl text-brass-dark" />
+        {!sku && product.hasMultiplePrices && (
+          <span className="text-sm text-muted">{t('from')}</span>
+        )}
+      </p>
+      <p className="mt-1 text-xs text-muted">{t('refPrice')}</p>
+
+      {product.specs.map((spec) => (
+        <fieldset key={spec.code} className="mt-6">
+          <legend className="mb-2 text-sm font-semibold text-navy">{spec.name}</legend>
+          <div className="flex flex-wrap gap-2">
+            {spec.values.map((value) => {
+              const active = selection[spec.code] === value.code;
+              const enabled = possible(spec.code, value.code);
+              return (
+                <button
+                  key={value.code}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => choose(spec.code, value.code)}
+                  className={clsx(
+                    'border px-3 py-1.5 text-sm transition-colors',
+                    active
+                      ? 'border-navy bg-navy text-white'
+                      : 'border-line bg-card text-ink hover:border-navy',
+                    !enabled && !active && 'text-muted line-through decoration-muted/60',
+                  )}
+                >
+                  {value.name}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+
+      {!contactOnly && (
+        <div className="mt-6 flex items-center gap-4">
+          <span className="text-sm font-semibold text-navy">{t('quantity')}</span>
+          <div className="flex items-center border border-line bg-card">
+            <button
+              type="button"
+              onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+              disabled={quantity <= 1}
+              aria-label={t('decrease')}
+              className="grid size-9 place-items-center text-navy disabled:text-line"
+            >
+              <Minus className="size-4" aria-hidden="true" />
+            </button>
+            <span className="w-10 text-center font-num text-lg" aria-live="polite">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuantity((value) => Math.min(max, value + 1))}
+              disabled={quantity >= max}
+              aria-label={t('increase')}
+              className="grid size-9 place-items-center text-navy disabled:text-line"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          <span className="text-sm text-muted">
+            {sku?.available ? t('stock', { count: stock }) : t('soldOut')}
+          </span>
+        </div>
+      )}
+
+      <div className="mt-8 flex flex-wrap gap-3">
+        {contactOnly ? (
+          <a href="#contacts" className="btn btn-navy">
+            {t('consult')}
+          </a>
+        ) : sku?.available ? (
+          <Link
+            href={{ pathname: '/shop/checkout', query: { sku: sku.id, qty: quantity } }}
+            className="btn btn-red"
+          >
+            {t('buyNow')}
+          </Link>
+        ) : (
+          <span className="btn cursor-not-allowed bg-surface text-muted hover:translate-y-0">
+            {t('soldOut')}
+          </span>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-muted">
+        {contactOnly ? t('contactOnlyNote') : t('offlineNote')}
+      </p>
+    </div>
+  );
+}

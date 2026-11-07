@@ -12,6 +12,10 @@ import type {
   ExpertSpecialty,
   HomeView,
   PageView,
+  ProductCategory,
+  ProductDetail,
+  ProductList,
+  ProductSort,
   RankingType,
   RankingView,
   ResultsView,
@@ -206,6 +210,42 @@ export function getEventResults(locale: string, slug: string): Promise<ResultsVi
   return orNull(
     apiGet<ResultsView>(`/events/${encodeURIComponent(slug)}/results`, locale, {
       tags: ['events', `event:${slug}`, 'rankings'],
+      revalidate: 300,
+    }),
+  );
+}
+
+/** 周边商品：分类、列表（分类、页内搜索、排序）、详情。标签同后端（translation-store：PRODUCT） */
+export function getProductCategories(locale: string): Promise<ProductCategory[]> {
+  return apiGet<ProductCategory[]>('/product-categories', locale, {
+    tags: ['products', 'product-categories'],
+    revalidate: 600,
+  });
+}
+
+export function getProducts(
+  locale: string,
+  query: { category?: string; q?: string; sort?: ProductSort; page?: number; pageSize?: number },
+): Promise<ProductList> {
+  const search = new URLSearchParams({
+    page: String(query.page ?? 1),
+    pageSize: String(query.pageSize ?? 12),
+    sort: query.sort ?? 'newest',
+  });
+  if (query.category) search.set('category', query.category);
+  if (query.q) search.set('q', query.q);
+  // 有搜索词时不缓存（结果来自搜索服务，组合太多）
+  return apiGet<ProductList>(
+    `/products?${search}`,
+    locale,
+    query.q ? 'no-store' : { tags: ['products'], revalidate: 300 },
+  );
+}
+
+export function getProduct(locale: string, slug: string): Promise<ProductDetail | null> {
+  return orNull(
+    apiGet<ProductDetail>(`/products/${encodeURIComponent(slug)}`, locale, {
+      tags: ['products', `product:${slug}`],
       revalidate: 300,
     }),
   );

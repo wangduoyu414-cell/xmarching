@@ -37,6 +37,16 @@ export type RankingType = RankingView['type'];
 export type TeamDetail = ResponseData<'/api/v1/teams/{slug}', 'get'>;
 export type ResultsView = ResponseData<'/api/v1/events/{slug}/results', 'get'>;
 
+export type ProductCategory = ResponseData<'/api/v1/product-categories', 'get'>[number];
+export type ProductList = ResponseData<'/api/v1/products', 'get'>;
+export type ProductCard = ProductList['items'][number];
+export type ProductDetail = ResponseData<'/api/v1/products/{slug}', 'get'>;
+export type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'sales';
+export type OrderView = ResponseData<'/api/v1/orders/{orderNo}', 'get'>;
+export type OrderStatus = OrderView['status'];
+export type OrderQuote = ResponseData<'/api/v1/orders/quote', 'post'>;
+export type Address = ResponseData<'/api/v1/me/addresses', 'get'>[number];
+
 export type SeasonView = ResponseData<'/api/v1/seasons/current', 'get'>;
 export type EventDetail = ResponseData<'/api/v1/events/{slug}', 'get'>;
 export type ExpertList = ResponseData<'/api/v1/experts', 'get'>;

@@ -5,8 +5,8 @@ import { notFound } from 'next/navigation';
 import { MePanel } from '@/components/account/MeShell';
 import type { AppLocale } from '@/i18n/routing';
 
-/** 还没开放的记录页：报名、订单、留言（P2）、收藏（P3） */
-const SECTIONS = ['registrations', 'orders', 'favorites', 'messages'] as const;
+/** 还没开放的记录页：报名、留言（订单、收藏已有自己的页面） */
+const SECTIONS = ['registrations', 'messages'] as const;
 type Section = (typeof SECTIONS)[number];
 type Props = { params: Promise<{ locale: AppLocale; section: string }> };
 
