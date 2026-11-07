@@ -18,7 +18,7 @@ import {
 import type { ReactNode } from 'react';
 import type { Bilingual } from './i18n';
 
-/** 尚未接入的模块对应的后端期次（05 文档 §1） */
+/** 尚未做好页面的模块（后端各期都已完成，标记只用来显示“页面开发中”） */
 export type Phase = 'P1' | 'P2' | 'P3';
 
 export interface MenuNode {
@@ -139,7 +139,11 @@ export const MENU: MenuNode[] = [
         path: '/members/memberships',
         name: ['会员登记', 'Memberships'],
         permission: 'membership:read',
-        phase: 'P1',
+      },
+      {
+        path: '/members/levels',
+        name: ['会员等级', 'Membership levels'],
+        permission: 'membership:read',
       },
     ],
   },

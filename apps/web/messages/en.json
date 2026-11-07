@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "This file type is not supported.",
     "FILE_TOO_LARGE": "The file is too large. Please choose a smaller one.",
     "FILE_NOT_READY": "The file has not finished uploading. Please upload it again.",
-    "UPLOAD_FAILED": "Upload failed. Check your connection and try again."
+    "UPLOAD_FAILED": "Upload failed. Check your connection and try again.",
+    "MEMBERSHIP_EXISTS": "You already have a pending or active membership.",
+    "ID_NUMBER_IN_USE": "This ID number is already registered. Please contact us if you have questions."
   },
   "me": {
     "title": "My account",
@@ -381,5 +383,73 @@
     "contact": "Enquiries & registration",
     "previewBanner": "Preview: this is an unpublished draft, visible only to people with the preview link.",
     "previewExpired": "This preview link is invalid or has expired (links last 30 minutes). Open the preview again from the admin."
+  },
+  "membership": {
+    "joinTitle": "Join us",
+    "joinSubtitle": "Become a member of the alliance and enjoy member rates on event registration",
+    "loginRequired": "Please sign in to register as a member. No account yet? Verify your phone or email to sign up.",
+    "loginNow": "Sign in / Sign up",
+    "benefitDiscount": "{value}% off event registration fees",
+    "benefitValidity": "Valid for {months, plural, one {# month} other {# months}}",
+    "noExpiry": "No expiry",
+    "benefitReview": "Applications are reviewed by our staff; you will be notified by text or email",
+    "benefitInstant": "Effective as soon as you submit",
+    "sectionMember": "Membership",
+    "sectionIdentity": "Identity",
+    "sectionOther": "Other details",
+    "type": "Membership type",
+    "types": {
+      "INDIVIDUAL": "Individual",
+      "ORGANIZATION": "Organization"
+    },
+    "role": "Role",
+    "roles": {
+      "ENTHUSIAST": "Marching arts enthusiast",
+      "COACH_JUDGE": "Coach or judge",
+      "TEAM_LEADER": "Band director",
+      "OTHER": "Other"
+    },
+    "organizationName": "Organization or band name",
+    "level": "Membership level",
+    "levelDefault": "Default level",
+    "realName": "Full legal name",
+    "realNameHint": "As shown on your ID",
+    "idType": "ID type",
+    "idTypes": {
+      "ID_CARD": "Chinese Mainland ID card",
+      "PASSPORT": "Passport",
+      "OTHER": "Other ID"
+    },
+    "idNumber": "ID number",
+    "idNumberHint": "Your ID number is stored encrypted; only authorized staff can see it in full during review.",
+    "invalidIdNumber": "This ID number is not valid",
+    "contacts": "Contact details",
+    "contactsHint": "We use the verified phone number and email on your account.",
+    "contactsChange": "Change in Account security",
+    "noVerifiedContact": "Please verify your phone number or email before registering.",
+    "goVerify": "Verify now",
+    "country": "Country or region",
+    "region": "City or area",
+    "occupation": "Occupation",
+    "remark": "Notes",
+    "remarkHint": "For example, about your band or a contact person",
+    "submit": "Submit application",
+    "statusHint": {
+      "PENDING": "Your application has been submitted. We will notify you by text or email after review.",
+      "APPROVED": "You are a member. Member rates apply automatically when you register for events.",
+      "REJECTED": "Your application was not approved. You can apply again after addressing the reason below.",
+      "EXPIRED": "Your membership has expired. You can apply again.",
+      "REVOKED": "Your membership has been revoked. Please contact us if you have questions.",
+      "WITHDRAWN": "You withdrew this application. You can apply again."
+    },
+    "rejectReason": "Reason: {reason}",
+    "revokeReason": "Reason for revocation: {reason}",
+    "validity": "Valid",
+    "submittedAt": "Submitted",
+    "reviewedAt": "Reviewed",
+    "withdraw": "Withdraw application",
+    "withdrawConfirm": "This application will be cancelled; you can apply again later. Withdraw it?",
+    "cancel": "Cancel",
+    "reapply": "Apply again"
   }
 }

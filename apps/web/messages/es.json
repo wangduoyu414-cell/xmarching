@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "Este tipo de archivo no está admitido.",
     "FILE_TOO_LARGE": "El archivo es demasiado grande. Elige uno más pequeño.",
     "FILE_NOT_READY": "El archivo no terminó de subirse. Vuelve a subirlo.",
-    "UPLOAD_FAILED": "No se pudo subir. Revisa tu conexión e inténtalo de nuevo."
+    "UPLOAD_FAILED": "No se pudo subir. Revisa tu conexión e inténtalo de nuevo.",
+    "MEMBERSHIP_EXISTS": "Ya tienes una membresía pendiente o activa.",
+    "ID_NUMBER_IN_USE": "Este número de documento ya está registrado. Contáctanos si tienes dudas."
   },
   "me": {
     "title": "Mi cuenta",
@@ -381,5 +383,73 @@
     "contact": "Información e inscripción",
     "previewBanner": "Vista previa: es un borrador sin publicar, visible solo para quien tenga el enlace.",
     "previewExpired": "El enlace de vista previa no es válido o ha caducado (dura 30 minutos). Vuelve a abrir la vista previa desde el panel de administración."
+  },
+  "membership": {
+    "joinTitle": "Únete",
+    "joinSubtitle": "Hazte miembro de la alianza y disfruta de tarifas reducidas en las inscripciones",
+    "loginRequired": "Inicia sesión para registrarte como miembro. ¿Aún no tienes cuenta? Verifica tu teléfono o correo para crearla.",
+    "loginNow": "Iniciar sesión / Registrarse",
+    "benefitDiscount": "{value} % de descuento en las inscripciones",
+    "benefitValidity": "Válida durante {months, plural, one {# mes} other {# meses}}",
+    "noExpiry": "Sin caducidad",
+    "benefitReview": "Nuestro equipo revisa cada solicitud y te avisará por SMS o correo",
+    "benefitInstant": "Válida en cuanto la envías",
+    "sectionMember": "Membresía",
+    "sectionIdentity": "Identidad",
+    "sectionOther": "Otros datos",
+    "type": "Tipo de miembro",
+    "types": {
+      "INDIVIDUAL": "Individual",
+      "ORGANIZATION": "Organización"
+    },
+    "role": "Perfil",
+    "roles": {
+      "ENTHUSIAST": "Aficionado",
+      "COACH_JUDGE": "Instructor o juez",
+      "TEAM_LEADER": "Director de banda",
+      "OTHER": "Otro"
+    },
+    "organizationName": "Organización o banda",
+    "level": "Nivel",
+    "levelDefault": "Nivel predeterminado",
+    "realName": "Nombre completo",
+    "realNameHint": "Como figura en tu documento",
+    "idType": "Tipo de documento",
+    "idTypes": {
+      "ID_CARD": "DNI de China continental",
+      "PASSPORT": "Pasaporte",
+      "OTHER": "Otro documento"
+    },
+    "idNumber": "Número de documento",
+    "idNumberHint": "El número se guarda cifrado; solo el personal autorizado puede verlo completo durante la revisión.",
+    "invalidIdNumber": "El número de documento no es válido",
+    "contacts": "Datos de contacto",
+    "contactsHint": "Usamos el teléfono y el correo verificados de tu cuenta.",
+    "contactsChange": "Cambiar en Seguridad de la cuenta",
+    "noVerifiedContact": "Verifica tu teléfono o correo antes de registrarte.",
+    "goVerify": "Verificar",
+    "country": "País o región",
+    "region": "Ciudad o zona",
+    "occupation": "Profesión",
+    "remark": "Notas",
+    "remarkHint": "Por ejemplo, sobre tu banda o una persona de contacto",
+    "submit": "Enviar solicitud",
+    "statusHint": {
+      "PENDING": "Hemos recibido tu solicitud. Te avisaremos por SMS o correo tras la revisión.",
+      "APPROVED": "Ya eres miembro. Las tarifas de miembro se aplican automáticamente al inscribirte.",
+      "REJECTED": "Tu solicitud no fue aprobada. Puedes volver a solicitarla tras revisar el motivo.",
+      "EXPIRED": "Tu membresía ha caducado. Puedes volver a solicitarla.",
+      "REVOKED": "Tu membresía ha sido revocada. Contáctanos si tienes dudas.",
+      "WITHDRAWN": "Retiraste esta solicitud. Puedes volver a enviarla."
+    },
+    "rejectReason": "Motivo: {reason}",
+    "revokeReason": "Motivo de la revocación: {reason}",
+    "validity": "Vigencia",
+    "submittedAt": "Enviada",
+    "reviewedAt": "Revisada",
+    "withdraw": "Retirar solicitud",
+    "withdrawConfirm": "La solicitud quedará anulada y podrás enviar otra más adelante. ¿Retirarla?",
+    "cancel": "Cancelar",
+    "reapply": "Volver a solicitar"
   }
 }

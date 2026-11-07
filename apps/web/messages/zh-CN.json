@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "不支持这种文件格式。",
     "FILE_TOO_LARGE": "文件太大，请换一个小一些的文件。",
     "FILE_NOT_READY": "文件还没有上传完成，请重新上传。",
-    "UPLOAD_FAILED": "上传失败，请检查网络后重试。"
+    "UPLOAD_FAILED": "上传失败，请检查网络后重试。",
+    "MEMBERSHIP_EXISTS": "你已经有一条待审核或有效的会员登记。",
+    "ID_NUMBER_IN_USE": "这个证件号已经登记过会员。如有疑问请联系客服。"
   },
   "me": {
     "title": "我的",
@@ -381,5 +383,73 @@
     "contact": "咨询与报名",
     "previewBanner": "预览模式：这是还没有发布的草稿，只有拿到预览链接的人能看到。",
     "previewExpired": "预览链接无效或已过期（30 分钟内有效），请回到管理后台重新点“预览”。"
+  },
+  "membership": {
+    "joinTitle": "加入我们",
+    "joinSubtitle": "登记成为联盟会员，报名赛事享受会员优惠",
+    "loginRequired": "登记会员需要先登录。还没有账号？验证手机号或邮箱即可注册。",
+    "loginNow": "登录 / 注册",
+    "benefitDiscount": "报名赛事享 {value} 折",
+    "benefitValidity": "有效期 {months} 个月",
+    "noExpiry": "长期有效",
+    "benefitReview": "提交后由工作人员审核，结果会通过短信或邮件通知你",
+    "benefitInstant": "提交后立即生效",
+    "sectionMember": "会员信息",
+    "sectionIdentity": "身份信息",
+    "sectionOther": "其他信息",
+    "type": "会员类型",
+    "types": {
+      "INDIVIDUAL": "个人会员",
+      "ORGANIZATION": "团体会员"
+    },
+    "role": "身份",
+    "roles": {
+      "ENTHUSIAST": "行进爱好者",
+      "COACH_JUDGE": "教练或评委",
+      "TEAM_LEADER": "乐团负责人",
+      "OTHER": "其他"
+    },
+    "organizationName": "单位或乐团名称",
+    "level": "会员等级",
+    "levelDefault": "默认等级",
+    "realName": "真实姓名",
+    "realNameHint": "与证件一致",
+    "idType": "证件类型",
+    "idTypes": {
+      "ID_CARD": "中国大陆居民身份证",
+      "PASSPORT": "护照",
+      "OTHER": "其他证件"
+    },
+    "idNumber": "证件号码",
+    "idNumberHint": "证件号加密保存，只有经授权的工作人员在审核时可以查看完整号码。",
+    "invalidIdNumber": "证件号码格式不正确",
+    "contacts": "联系方式",
+    "contactsHint": "登记使用你账号里已验证的手机号和邮箱。",
+    "contactsChange": "去账号安全修改",
+    "noVerifiedContact": "请先验证手机号或邮箱，再登记会员。",
+    "goVerify": "去验证",
+    "country": "国家/地区",
+    "region": "省市/地区",
+    "occupation": "职业",
+    "remark": "备注",
+    "remarkHint": "如乐团介绍、联系人等",
+    "submit": "提交登记",
+    "statusHint": {
+      "PENDING": "登记已提交，工作人员审核后会通过短信或邮件通知你。",
+      "APPROVED": "你已经是联盟会员，报名赛事时会自动享受会员优惠。",
+      "REJECTED": "登记没有通过审核。可以按原因修改后重新登记。",
+      "EXPIRED": "会员已过期，可以重新登记。",
+      "REVOKED": "会员资格已被撤销。如有疑问请联系客服。",
+      "WITHDRAWN": "你已撤回这次登记，可以重新登记。"
+    },
+    "rejectReason": "未通过原因：{reason}",
+    "revokeReason": "撤销原因：{reason}",
+    "validity": "有效期",
+    "submittedAt": "提交时间",
+    "reviewedAt": "审核时间",
+    "withdraw": "撤回登记",
+    "withdrawConfirm": "撤回后这次登记作废，之后可以重新登记。确定撤回吗？",
+    "cancel": "取消",
+    "reapply": "重新登记"
   }
 }

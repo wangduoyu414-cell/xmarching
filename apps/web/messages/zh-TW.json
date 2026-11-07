@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "不支援這種檔案格式。",
     "FILE_TOO_LARGE": "檔案太大，請換一個小一點的檔案。",
     "FILE_NOT_READY": "檔案尚未上傳完成，請重新上傳。",
-    "UPLOAD_FAILED": "上傳失敗，請檢查網路後再試一次。"
+    "UPLOAD_FAILED": "上傳失敗，請檢查網路後再試一次。",
+    "MEMBERSHIP_EXISTS": "你已經有一筆待審核或有效的會員登記。",
+    "ID_NUMBER_IN_USE": "這個證件號碼已登記過會員。如有疑問請聯絡客服。"
   },
   "me": {
     "title": "我的",
@@ -381,5 +383,73 @@
     "contact": "諮詢與報名",
     "previewBanner": "預覽模式：這是尚未發布的草稿，只有取得預覽連結的人能看到。",
     "previewExpired": "預覽連結無效或已過期（30 分鐘內有效），請回到管理後台重新點選「預覽」。"
+  },
+  "membership": {
+    "joinTitle": "加入我們",
+    "joinSubtitle": "登記成為聯盟會員，報名賽事享有會員優惠",
+    "loginRequired": "登記會員需要先登入。還沒有帳號？驗證手機號碼或電子郵件即可註冊。",
+    "loginNow": "登入 / 註冊",
+    "benefitDiscount": "報名賽事享 {value} 折",
+    "benefitValidity": "有效期 {months} 個月",
+    "noExpiry": "長期有效",
+    "benefitReview": "送出後由工作人員審核，結果會以簡訊或電子郵件通知你",
+    "benefitInstant": "送出後立即生效",
+    "sectionMember": "會員資訊",
+    "sectionIdentity": "身分資訊",
+    "sectionOther": "其他資訊",
+    "type": "會員類型",
+    "types": {
+      "INDIVIDUAL": "個人會員",
+      "ORGANIZATION": "團體會員"
+    },
+    "role": "身分",
+    "roles": {
+      "ENTHUSIAST": "行進愛好者",
+      "COACH_JUDGE": "教練或評審",
+      "TEAM_LEADER": "樂團負責人",
+      "OTHER": "其他"
+    },
+    "organizationName": "單位或樂團名稱",
+    "level": "會員等級",
+    "levelDefault": "預設等級",
+    "realName": "真實姓名",
+    "realNameHint": "與證件一致",
+    "idType": "證件類型",
+    "idTypes": {
+      "ID_CARD": "中國大陸居民身分證",
+      "PASSPORT": "護照",
+      "OTHER": "其他證件"
+    },
+    "idNumber": "證件號碼",
+    "idNumberHint": "證件號碼加密保存，只有經授權的工作人員在審核時可以查看完整號碼。",
+    "invalidIdNumber": "證件號碼格式不正確",
+    "contacts": "聯絡方式",
+    "contactsHint": "登記使用你帳號中已驗證的手機號碼和電子郵件。",
+    "contactsChange": "前往帳號安全修改",
+    "noVerifiedContact": "請先驗證手機號碼或電子郵件，再登記會員。",
+    "goVerify": "前往驗證",
+    "country": "國家/地區",
+    "region": "省市/地區",
+    "occupation": "職業",
+    "remark": "備註",
+    "remarkHint": "如樂團介紹、聯絡人等",
+    "submit": "送出登記",
+    "statusHint": {
+      "PENDING": "登記已送出，工作人員審核後會以簡訊或電子郵件通知你。",
+      "APPROVED": "你已經是聯盟會員，報名賽事時會自動享有會員優惠。",
+      "REJECTED": "登記未通過審核。可依原因修改後重新登記。",
+      "EXPIRED": "會員已過期，可以重新登記。",
+      "REVOKED": "會員資格已被撤銷。如有疑問請聯絡客服。",
+      "WITHDRAWN": "你已撤回這次登記，可以重新登記。"
+    },
+    "rejectReason": "未通過原因：{reason}",
+    "revokeReason": "撤銷原因：{reason}",
+    "validity": "有效期",
+    "submittedAt": "送出時間",
+    "reviewedAt": "審核時間",
+    "withdraw": "撤回登記",
+    "withdrawConfirm": "撤回後這次登記作廢，之後可以重新登記。確定撤回嗎？",
+    "cancel": "取消",
+    "reapply": "重新登記"
   }
 }

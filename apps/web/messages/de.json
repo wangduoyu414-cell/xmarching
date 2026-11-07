@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "Dieses Dateiformat wird nicht unterstützt.",
     "FILE_TOO_LARGE": "Die Datei ist zu groß. Bitte wählen Sie eine kleinere.",
     "FILE_NOT_READY": "Die Datei wurde nicht vollständig hochgeladen. Bitte erneut hochladen.",
-    "UPLOAD_FAILED": "Hochladen fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+    "UPLOAD_FAILED": "Hochladen fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "MEMBERSHIP_EXISTS": "Sie haben bereits eine laufende oder aktive Mitgliedschaft.",
+    "ID_NUMBER_IN_USE": "Diese Ausweisnummer ist bereits registriert. Bei Fragen kontaktieren Sie uns bitte."
   },
   "me": {
     "title": "Mein Konto",
@@ -381,5 +383,73 @@
     "contact": "Anfragen und Anmeldung",
     "previewBanner": "Vorschau: Dies ist ein unveröffentlichter Entwurf, sichtbar nur mit dem Vorschaulink.",
     "previewExpired": "Der Vorschaulink ist ungültig oder abgelaufen (30 Minuten gültig). Öffnen Sie die Vorschau erneut im Verwaltungsbereich."
+  },
+  "membership": {
+    "joinTitle": "Mitglied werden",
+    "joinSubtitle": "Werden Sie Mitglied der Allianz und erhalten Sie Mitgliederpreise bei Anmeldungen",
+    "loginRequired": "Bitte melden Sie sich an, um Mitglied zu werden. Noch kein Konto? Bestätigen Sie Telefonnummer oder E-Mail, um sich zu registrieren.",
+    "loginNow": "Anmelden / Registrieren",
+    "benefitDiscount": "{value} % Rabatt auf Anmeldegebühren",
+    "benefitValidity": "Gültig für {months, plural, one {# Monat} other {# Monate}}",
+    "noExpiry": "Unbefristet",
+    "benefitReview": "Anträge werden von unserem Team geprüft; Sie erhalten Bescheid per SMS oder E-Mail",
+    "benefitInstant": "Sofort nach dem Absenden gültig",
+    "sectionMember": "Mitgliedschaft",
+    "sectionIdentity": "Identität",
+    "sectionOther": "Weitere Angaben",
+    "type": "Mitgliedsart",
+    "types": {
+      "INDIVIDUAL": "Einzelmitglied",
+      "ORGANIZATION": "Organisation"
+    },
+    "role": "Rolle",
+    "roles": {
+      "ENTHUSIAST": "Begeisterte/r",
+      "COACH_JUDGE": "Trainer/in oder Wertungsrichter/in",
+      "TEAM_LEADER": "Ensembleleitung",
+      "OTHER": "Sonstiges"
+    },
+    "organizationName": "Organisation oder Ensemble",
+    "level": "Mitgliedsstufe",
+    "levelDefault": "Standardstufe",
+    "realName": "Vollständiger Name",
+    "realNameHint": "Wie im Ausweis",
+    "idType": "Ausweisart",
+    "idTypes": {
+      "ID_CARD": "Personalausweis (Festlandchina)",
+      "PASSPORT": "Reisepass",
+      "OTHER": "Anderer Ausweis"
+    },
+    "idNumber": "Ausweisnummer",
+    "idNumberHint": "Die Nummer wird verschlüsselt gespeichert; nur berechtigte Mitarbeitende sehen sie bei der Prüfung vollständig.",
+    "invalidIdNumber": "Diese Ausweisnummer ist ungültig",
+    "contacts": "Kontaktdaten",
+    "contactsHint": "Wir verwenden die bestätigte Telefonnummer und E-Mail-Adresse Ihres Kontos.",
+    "contactsChange": "Unter Kontosicherheit ändern",
+    "noVerifiedContact": "Bitte bestätigen Sie zuerst Ihre Telefonnummer oder E-Mail-Adresse.",
+    "goVerify": "Jetzt bestätigen",
+    "country": "Land oder Region",
+    "region": "Stadt oder Region",
+    "occupation": "Beruf",
+    "remark": "Anmerkungen",
+    "remarkHint": "Zum Beispiel Angaben zum Ensemble oder eine Kontaktperson",
+    "submit": "Antrag absenden",
+    "statusHint": {
+      "PENDING": "Ihr Antrag ist eingegangen. Nach der Prüfung benachrichtigen wir Sie per SMS oder E-Mail.",
+      "APPROVED": "Sie sind Mitglied. Mitgliederpreise gelten bei Anmeldungen automatisch.",
+      "REJECTED": "Ihr Antrag wurde nicht angenommen. Sie können ihn nach Berücksichtigung des Grundes erneut stellen.",
+      "EXPIRED": "Ihre Mitgliedschaft ist abgelaufen. Sie können sie erneut beantragen.",
+      "REVOKED": "Ihre Mitgliedschaft wurde widerrufen. Bei Fragen kontaktieren Sie uns bitte.",
+      "WITHDRAWN": "Sie haben diesen Antrag zurückgezogen. Sie können einen neuen stellen."
+    },
+    "rejectReason": "Grund: {reason}",
+    "revokeReason": "Grund für den Widerruf: {reason}",
+    "validity": "Gültigkeit",
+    "submittedAt": "Eingereicht",
+    "reviewedAt": "Geprüft",
+    "withdraw": "Antrag zurückziehen",
+    "withdrawConfirm": "Der Antrag wird ungültig; Sie können später einen neuen stellen. Zurückziehen?",
+    "cancel": "Abbrechen",
+    "reapply": "Erneut beantragen"
   }
 }

@@ -252,3 +252,37 @@ export function PasswordField({
     </Field>
   );
 }
+
+/**
+ * 国家/地区下拉（名称取后端，协作文档 §5.4）。选项异步加载，加载完再挂到表单上：
+ * 否则默认值（如 CN）在空列表里对不上，界面显示“请选择”，提交的却是默认值。
+ */
+export function CountrySelect({
+  name,
+  id,
+  invalid,
+}: {
+  name: string;
+  id: string;
+  invalid?: boolean;
+}) {
+  const t = useTranslations('account');
+  const countries = useCountries();
+  const { register } = useFormContext();
+  if (countries.length === 0)
+    return (
+      <select id={id} disabled className={inputClass()}>
+        <option>{t('countryPlaceholder')}</option>
+      </select>
+    );
+  return (
+    <select id={id} {...register(name)} className={inputClass(invalid)}>
+      <option value="">{t('countryPlaceholder')}</option>
+      {countries.map((item) => (
+        <option key={item.code} value={item.code}>
+          {item.name}
+        </option>
+      ))}
+    </select>
+  );
+}

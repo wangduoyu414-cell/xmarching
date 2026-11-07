@@ -4,22 +4,59 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
-import { Alert, Button, Card, Col, List, Row, Space, Tag, Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, Card, Col, List, Row, Space, Statistic, Tag, Typography } from 'antd';
 import { Link } from 'react-router';
+import { call, client } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { MENU, menuLeaves, visibleMenu } from '../menu';
 
-/** 工作台。统计数据接口在 P1（GET /dashboard），接入前先显示账号状态和各模块接入进度。 */
+/**
+ * 工作台：待办（只列已经有处理页面的事项）、账号状态和各模块页面的进度。
+ * 待办数来自 GET /dashboard；其他事项在对应管理页面做好后再加入口。
+ */
 export function DashboardPage() {
   const { me, can } = useAuth();
   const { t, pick } = useI18n();
+  const stats = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => call(() => client.GET('/api/admin/v1/dashboard')),
+    enabled: can('dashboard:view'),
+  });
   if (!me) return null;
+  const todos = [
+    can('membership:read') && {
+      path: '/members/memberships',
+      title: t('dashboard.pendingMemberships'),
+      value: stats.data?.memberships.pending,
+    },
+  ].filter(Boolean) as { path: string; title: string; value?: number }[];
   const modules = menuLeaves(visibleMenu(MENU, can)).filter((node) => node.path !== '/');
 
   return (
     <PageContainer title={t('dashboard.welcome', { name: me.displayName })}>
       <Row gutter={[16, 16]}>
+        {todos.length > 0 && (
+          <Col span={24}>
+            <Card title={t('dashboard.todo')}>
+              <Row gutter={[16, 16]}>
+                {todos.map((todo) => (
+                  <Col key={todo.path} xs={12} md={6}>
+                    <Link to={todo.path}>
+                      <Statistic
+                        title={todo.title}
+                        value={todo.value ?? '—'}
+                        loading={stats.isLoading}
+                        valueStyle={todo.value ? { color: '#C8283F' } : undefined}
+                      />
+                    </Link>
+                  </Col>
+                ))}
+              </Row>
+            </Card>
+          </Col>
+        )}
         <Col xs={24} lg={16}>
           <Card title={t('dashboard.modules')}>
             <Typography.Paragraph type="secondary">

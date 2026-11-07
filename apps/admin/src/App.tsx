@@ -16,6 +16,8 @@ import { AuditLogsPage } from './pages/AuditLogsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { MembershipLevelsPage } from './pages/MembershipLevelsPage';
+import { MembershipsPage } from './pages/MembershipsPage';
 import { PageEditPage } from './pages/PageEditPage';
 import { PagesPage } from './pages/PagesPage';
 import { RolesPage } from './pages/RolesPage';
@@ -31,6 +33,8 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/articles/list': () => <ArticlesPage />,
   '/articles/categories': () => <ArticleCategoriesPage />,
   '/pages': () => <PagesPage />,
+  '/members/memberships': () => <MembershipsPage />,
+  '/members/levels': () => <MembershipLevelsPage />,
 };
 
 function pageFor(node: MenuNode) {

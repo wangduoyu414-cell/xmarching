@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "このファイル形式には対応していません。",
     "FILE_TOO_LARGE": "ファイルが大きすぎます。小さいファイルを選んでください。",
     "FILE_NOT_READY": "ファイルのアップロードが完了していません。もう一度アップロードしてください。",
-    "UPLOAD_FAILED": "アップロードに失敗しました。接続を確認してもう一度お試しください。"
+    "UPLOAD_FAILED": "アップロードに失敗しました。接続を確認してもう一度お試しください。",
+    "MEMBERSHIP_EXISTS": "審査中または有効な会員登録がすでにあります。",
+    "ID_NUMBER_IN_USE": "この書類番号はすでに会員登録されています。ご不明な点はお問い合わせください。"
   },
   "me": {
     "title": "マイページ",
@@ -381,5 +383,73 @@
     "contact": "お問い合わせ・お申し込み",
     "previewBanner": "プレビュー：公開前の下書きです。プレビューリンクを持つ人だけが閲覧できます。",
     "previewExpired": "プレビューリンクが無効か、有効期限（30 分）が切れています。管理画面からもう一度プレビューを開いてください。"
+  },
+  "membership": {
+    "joinTitle": "入会のご案内",
+    "joinSubtitle": "連盟の会員になると、大会参加費の会員割引を受けられます",
+    "loginRequired": "会員登録にはログインが必要です。アカウントがない場合は、電話番号またはメールアドレスの認証で登録できます。",
+    "loginNow": "ログイン / 新規登録",
+    "benefitDiscount": "大会参加費が{value}%割引",
+    "benefitValidity": "有効期間 {months} か月",
+    "noExpiry": "期限なし",
+    "benefitReview": "申請はスタッフが審査し、結果は SMS またはメールでお知らせします",
+    "benefitInstant": "申請するとすぐに有効になります",
+    "sectionMember": "会員情報",
+    "sectionIdentity": "本人確認",
+    "sectionOther": "その他",
+    "type": "会員種別",
+    "types": {
+      "INDIVIDUAL": "個人会員",
+      "ORGANIZATION": "団体会員"
+    },
+    "role": "立場",
+    "roles": {
+      "ENTHUSIAST": "マーチング愛好者",
+      "COACH_JUDGE": "指導者・審査員",
+      "TEAM_LEADER": "バンド責任者",
+      "OTHER": "その他"
+    },
+    "organizationName": "所属団体・バンド名",
+    "level": "会員ランク",
+    "levelDefault": "標準ランク",
+    "realName": "氏名",
+    "realNameHint": "本人確認書類と同じ表記",
+    "idType": "本人確認書類",
+    "idTypes": {
+      "ID_CARD": "中国大陸の居民身分証",
+      "PASSPORT": "パスポート",
+      "OTHER": "その他の書類"
+    },
+    "idNumber": "書類番号",
+    "idNumberHint": "書類番号は暗号化して保存され、審査時に権限のあるスタッフだけが全桁を確認できます。",
+    "invalidIdNumber": "書類番号の形式が正しくありません",
+    "contacts": "連絡先",
+    "contactsHint": "アカウントで認証済みの電話番号とメールアドレスを使用します。",
+    "contactsChange": "アカウントのセキュリティで変更",
+    "noVerifiedContact": "会員登録の前に電話番号またはメールアドレスを認証してください。",
+    "goVerify": "認証する",
+    "country": "国・地域",
+    "region": "都道府県・地域",
+    "occupation": "職業",
+    "remark": "備考",
+    "remarkHint": "バンドの紹介や連絡担当者など",
+    "submit": "申請する",
+    "statusHint": {
+      "PENDING": "申請を受け付けました。審査後に SMS またはメールでお知らせします。",
+      "APPROVED": "連盟の会員です。大会に申し込むと会員割引が自動で適用されます。",
+      "REJECTED": "申請は承認されませんでした。理由を確認のうえ、再度申請できます。",
+      "EXPIRED": "会員資格の有効期限が切れています。再度申請できます。",
+      "REVOKED": "会員資格は取り消されました。ご不明な点はお問い合わせください。",
+      "WITHDRAWN": "この申請は取り下げられました。再度申請できます。"
+    },
+    "rejectReason": "理由：{reason}",
+    "revokeReason": "取り消し理由：{reason}",
+    "validity": "有効期間",
+    "submittedAt": "申請日",
+    "reviewedAt": "審査日",
+    "withdraw": "申請を取り下げる",
+    "withdrawConfirm": "この申請は無効になり、後で再度申請できます。取り下げますか？",
+    "cancel": "キャンセル",
+    "reapply": "再度申請する"
   }
 }

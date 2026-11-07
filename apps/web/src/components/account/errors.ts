@@ -36,6 +36,8 @@ const KNOWN = [
   'FILE_TYPE_NOT_ALLOWED',
   'FILE_TOO_LARGE',
   'FILE_NOT_READY',
+  'MEMBERSHIP_EXISTS',
+  'ID_NUMBER_IN_USE',
   'NETWORK_ERROR',
 ] as const;
 type KnownCode = (typeof KNOWN)[number];

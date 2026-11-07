@@ -13,6 +13,13 @@ export type AdminListItem = ResponseData<'/api/admin/v1/admins', 'get'>['items']
 export type AdminDetail = ResponseData<'/api/admin/v1/admins/{id}', 'get'>;
 export type Role = ResponseData<'/api/admin/v1/roles/{id}', 'get'>;
 export type AuditLog = ResponseData<'/api/admin/v1/audit-logs', 'get'>['items'][number];
+export type MembershipItem = ResponseData<'/api/admin/v1/memberships', 'get'>['items'][number];
+export type MembershipDetail = ResponseData<'/api/admin/v1/memberships/{id}', 'get'>;
+export type MembershipStatus = MembershipItem['status'];
+export type MembershipLevel = ResponseData<
+  '/api/admin/v1/membership-levels',
+  'get'
+>['items'][number];
 
 /** 同源请求：开发时由 Vite、生产时由 Nginx 把 /api 转发给后端 */
 export const client = createApiClient({ app: 'admin' });
@@ -69,3 +76,30 @@ export const queryClient = new QueryClient({
 
 /** 列表接口一页最多 100 条（协作文档 §5.2）；角色、管理员下拉框都在这个范围内 */
 export const MAX_PAGE_SIZE = 100;
+
+/**
+ * 下载后台导出的 Excel（接口直接返回文件，不是 JSON）。
+ * 同源请求带上登录 Cookie；出错时按统一错误格式抛出 ApiError。
+ */
+export async function downloadExport(
+  path: string,
+  query: Record<string, unknown>,
+  fileName: string,
+) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query))
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  const send = () =>
+    fetch(`${path}?${params}`, {
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'xmarching-admin', 'Accept-Language': getLocale() },
+    });
+  let response = await send();
+  if (response.status === 401 && (await refreshSession())) response = await send();
+  if (!response.ok)
+    throw ApiError.fromResponse(response, await response.json().catch(() => undefined));
+  const url = URL.createObjectURL(await response.blob());
+  const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
+  link.click();
+  URL.revokeObjectURL(url);
+}

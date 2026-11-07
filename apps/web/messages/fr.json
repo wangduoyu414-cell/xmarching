@@ -242,7 +242,9 @@
     "FILE_TYPE_NOT_ALLOWED": "Ce type de fichier n’est pas accepté.",
     "FILE_TOO_LARGE": "Le fichier est trop volumineux. Choisissez-en un plus petit.",
     "FILE_NOT_READY": "Le fichier n’a pas fini d’être envoyé. Envoyez-le à nouveau.",
-    "UPLOAD_FAILED": "L’envoi a échoué. Vérifiez votre connexion et réessayez."
+    "UPLOAD_FAILED": "L’envoi a échoué. Vérifiez votre connexion et réessayez.",
+    "MEMBERSHIP_EXISTS": "Vous avez déjà une adhésion en cours ou active.",
+    "ID_NUMBER_IN_USE": "Ce numéro de pièce est déjà enregistré. Contactez-nous pour toute question."
   },
   "me": {
     "title": "Mon compte",
@@ -381,5 +383,73 @@
     "contact": "Renseignements et inscription",
     "previewBanner": "Aperçu : ce brouillon n’est pas publié et n’est visible qu’avec le lien d’aperçu.",
     "previewExpired": "Ce lien d’aperçu est invalide ou a expiré (valable 30 minutes). Rouvrez l’aperçu depuis l’administration."
+  },
+  "membership": {
+    "joinTitle": "Nous rejoindre",
+    "joinSubtitle": "Devenez membre de l’alliance et profitez de tarifs réduits pour les inscriptions",
+    "loginRequired": "Connectez-vous pour adhérer. Pas encore de compte ? Vérifiez votre téléphone ou votre e-mail pour en créer un.",
+    "loginNow": "Se connecter / S’inscrire",
+    "benefitDiscount": "{value} % de réduction sur les inscriptions",
+    "benefitValidity": "Valable {months} mois",
+    "noExpiry": "Sans date d’expiration",
+    "benefitReview": "Chaque demande est examinée par notre équipe ; vous serez prévenu par SMS ou e-mail",
+    "benefitInstant": "Effective dès l’envoi",
+    "sectionMember": "Adhésion",
+    "sectionIdentity": "Identité",
+    "sectionOther": "Autres informations",
+    "type": "Type d’adhésion",
+    "types": {
+      "INDIVIDUAL": "Individuelle",
+      "ORGANIZATION": "Organisation"
+    },
+    "role": "Profil",
+    "roles": {
+      "ENTHUSIAST": "Passionné",
+      "COACH_JUDGE": "Entraîneur ou juge",
+      "TEAM_LEADER": "Responsable d’ensemble",
+      "OTHER": "Autre"
+    },
+    "organizationName": "Organisation ou ensemble",
+    "level": "Niveau",
+    "levelDefault": "Niveau par défaut",
+    "realName": "Nom complet",
+    "realNameHint": "Comme sur votre pièce d’identité",
+    "idType": "Type de pièce",
+    "idTypes": {
+      "ID_CARD": "Carte d’identité de Chine continentale",
+      "PASSPORT": "Passeport",
+      "OTHER": "Autre pièce"
+    },
+    "idNumber": "Numéro de pièce",
+    "idNumberHint": "Le numéro est stocké chiffré ; seul le personnel habilité peut le voir en entier lors de l’examen.",
+    "invalidIdNumber": "Ce numéro de pièce n’est pas valide",
+    "contacts": "Coordonnées",
+    "contactsHint": "Nous utilisons le téléphone et l’e-mail vérifiés de votre compte.",
+    "contactsChange": "Modifier dans Sécurité du compte",
+    "noVerifiedContact": "Vérifiez votre téléphone ou votre e-mail avant d’adhérer.",
+    "goVerify": "Vérifier",
+    "country": "Pays ou région",
+    "region": "Ville ou région",
+    "occupation": "Profession",
+    "remark": "Remarques",
+    "remarkHint": "Par exemple, présentation de l’ensemble ou personne à contacter",
+    "submit": "Envoyer la demande",
+    "statusHint": {
+      "PENDING": "Votre demande a été envoyée. Nous vous préviendrons par SMS ou e-mail après examen.",
+      "APPROVED": "Vous êtes membre. Le tarif adhérent s’applique automatiquement à vos inscriptions.",
+      "REJECTED": "Votre demande n’a pas été acceptée. Vous pouvez la renouveler après avoir pris en compte le motif.",
+      "EXPIRED": "Votre adhésion a expiré. Vous pouvez la renouveler.",
+      "REVOKED": "Votre adhésion a été révoquée. Contactez-nous pour toute question.",
+      "WITHDRAWN": "Vous avez retiré cette demande. Vous pouvez en déposer une nouvelle."
+    },
+    "rejectReason": "Motif : {reason}",
+    "revokeReason": "Motif de la révocation : {reason}",
+    "validity": "Validité",
+    "submittedAt": "Envoyée le",
+    "reviewedAt": "Examinée le",
+    "withdraw": "Retirer la demande",
+    "withdrawConfirm": "La demande sera annulée et vous pourrez en déposer une autre plus tard. La retirer ?",
+    "cancel": "Annuler",
+    "reapply": "Faire une nouvelle demande"
   }
 }

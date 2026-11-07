@@ -17,12 +17,12 @@ import {
 } from '@/lib/account-rules';
 import { api, call } from '@/lib/client';
 import { legalHref } from '@/lib/legal';
-import { ME_KEY, useCountries, type PhoneValue } from '@/lib/session';
+import { ME_KEY, type PhoneValue } from '@/lib/session';
 import { useSite } from '../providers/AppProviders';
 import { Alert, Button, Field, inputClass } from '../ui/form';
 import { AvatarPanel } from './AvatarPanel';
 import { applyFieldError, useErrorText } from './errors';
-import { defaultCallingCode, PhoneFields, TextField } from './fields';
+import { CountrySelect, defaultCallingCode, PhoneFields, TextField } from './fields';
 import { VerifiedBadge } from './MeOverview';
 import { MePanel, useCurrentUser } from './MeShell';
 
@@ -48,7 +48,6 @@ export function ProfileForm() {
   const locale = useLocale();
   const site = useSite();
   const me = useCurrentUser();
-  const countries = useCountries();
   const queryClient = useQueryClient();
   const errorText = useErrorText();
   const [today] = useState(() => businessToday());
@@ -183,14 +182,7 @@ export function ProfileForm() {
               <TextField name="birthDate" type="date" label={ta('birthDate')} max={today} />
               <TextField name="occupation" label={ta('occupation')} />
               <Field label={ta('country')} optional htmlFor="profile-country">
-                <select id="profile-country" {...form.register('country')} className={inputClass()}>
-                  <option value="">{ta('countryPlaceholder')}</option>
-                  {countries.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+                <CountrySelect name="country" id="profile-country" />
               </Field>
               <TextField name="region" label={ta('region')} optional />
               <Field
