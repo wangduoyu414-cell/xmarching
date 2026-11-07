@@ -6,7 +6,7 @@
   "nav": {
     "home": "Accueil",
     "season": "Saison {year}",
-    "experts": "Experts",
+    "experts": "Panthéon",
     "learning": "Formation",
     "shop": "Boutique",
     "about": "À propos",
@@ -17,32 +17,33 @@
     "closeMenu": "Fermer le menu",
     "language": "Langue",
     "currency": "Devise",
-    "skip": "Aller au contenu principal"
+    "skip": "Aller au contenu principal",
+    "education": "Éducation"
   },
   "footer": {
-    "intro": "L’Alliance internationale des arts de la marche (xmarching) est une organisation à but non lucratif qui œuvre au développement mondial des arts de la marche.",
+    "intro": "Organisation à but non lucratif réunissant spectacles, formation professionnelle, échanges internationaux et création de plateformes, pour des arts de la marche en Chine plus répandus, mieux structurés, plus professionnels et plus internationaux.",
     "quickLinks": "Liens rapides",
     "contact": "Contact",
     "wechat": "Assistance WeChat",
     "wechatHint": "Scannez pour vous renseigner sur l’inscription",
     "seasonRegistration": "Inscriptions saison {year}",
-    "experts": "Experts du Panthéon",
     "shop": "Boutique officielle",
     "join": "Nous rejoindre",
     "privacy": "Politique de confidentialité",
     "terms": "Conditions d’utilisation",
     "legal": "Mentions légales",
-    "rights": "© {year} xmarching International Marching Arts Alliance. Tous droits réservés.",
-    "social": "Réseaux sociaux"
+    "rights": "© {year} Xmarching Arts International. Tous droits réservés.",
+    "social": "Réseaux sociaux",
+    "platformWechatOfficial": "Compte officiel WeChat",
+    "platformWechatChannels": "WeChat Channels",
+    "platformWeibo": "Weibo",
+    "platformDouyin": "Douyin",
+    "platformXiaohongshu": "Xiaohongshu (RED)"
   },
   "home": {
     "heroPrev": "Diapositive précédente",
     "heroNext": "Diapositive suivante",
     "heroGoTo": "Aller à la diapositive {index}",
-    "quickSeasonDesc": "Calendrier de l’année, inscriptions et frais dans votre devise.",
-    "quickExpertsDesc": "Rencontrez au Panthéon les meilleurs experts et juges du monde.",
-    "quickLearningDesc": "Formations internationales, voyages d’études et actualités du secteur.",
-    "quickShopDesc": "Vêtements, accessoires et souvenirs officiels en édition limitée.",
     "learnMore": "En savoir plus",
     "eventsTitle": "Prochaines compétitions",
     "eventsAll": "Toutes les compétitions",
@@ -52,7 +53,6 @@
     "fee": "Frais d’inscription",
     "perTeam": "par équipe",
     "perPerson": "par personne",
-    "refPrice": "Prix indicatif. Le montant final est confirmé au paiement.",
     "register": "S’inscrire",
     "consult": "Se renseigner",
     "details": "Voir le détail",
@@ -68,18 +68,73 @@
     "votes": "{count} votes",
     "newsTitle": "Dernières actualités",
     "newsAll": "Toutes les actualités",
-    "aboutTitle": "Relier le monde par les arts de la marche",
-    "aboutP1": "xmarching promeut, développe et relie les arts de la marche dans le monde entier. Grâce à des compétitions standardisées, des formations internationales et un réseau mondial d’experts, nous offrons aux passionnés comme aux professionnels une plateforme ouverte, équitable et exigeante.",
-    "aboutP2": "Que vous soyez une équipe en quête de défis ou une personne désireuse de progresser, xmarching est votre passerelle vers la scène internationale.",
     "aboutMore": "En savoir plus sur nous",
-    "partnersTitle": "Partenaires"
+    "partnersTitle": "Partenariats et échanges",
+    "heroName": "Arts International",
+    "tagline": "Spectacles · Formation professionnelle · Échanges internationaux · Plateformes",
+    "heroSeason": "Voir la saison {year}",
+    "heroAbout": "À propos",
+    "xNote": "Le X du terrain est le X de notre logo",
+    "heroAlt": "Une fanfare formant un X sur le terrain",
+    "lens": "Vue",
+    "lensAll": "Ensemble",
+    "lensDrums": "Batterie",
+    "lensBrass": "Cuivres",
+    "lensGuard": "Color guard",
+    "drill": "Voir la formation",
+    "set1": "Comme sur la photo",
+    "set2": "Cercle ensō",
+    "set3": "Trois rangs",
+    "drillCaption": "Les points du SET 1 suivent les musiciens de la photo ; les SET 2 et 3 sont illustratifs.",
+    "sound": "Son du terrain",
+    "entrySeason": "Compétitions, inscriptions et frais",
+    "entryExperts": "Les grands noms des arts de la marche dans le monde",
+    "entryLearning": "Formations, voyages d’étude et actualités",
+    "entryEducation": "Centre de formation et formation des enseignants",
+    "entryAbout": "Notre histoire, nos centres et l’adhésion",
+    "eventReview": "Voir l’édition",
+    "baseTitle": "Au cœur du centre de formation",
+    "baseMore": "Découvrir l’éducation",
+    "basePlaqueAlt": "Plaque du centre : centre de formation aux arts de la marche Xmarching, créé avec Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "baseLead": "Le premier centre de formation pratique aux arts de la marche en Chine",
+    "baseText": "Il réunit des ressources pédagogiques récentes et des lieux de pratique, et accompagne des conservatoires comme le Conservatoire central de musique et le Conservatoire de musique du Zhejiang dans la formation des enseignants.",
+    "baseHall": "Salle de répétition",
+    "baseLecture": "En cours",
+    "baseClassroom": "Salle multimédia",
+    "storyTitle": "Notre histoire",
+    "story": {
+      "origin": {
+        "title": "Tout a commencé entre amis",
+        "text": "Né d’un cercle d’amis entre experts internationaux des arts de la marche, il s’est développé pendant plus de vingt ans."
+      },
+      "y2008": {
+        "title": "Jeux olympiques de Pékin",
+        "text": "Le 2008 International University & Secondary School Massed Marching Band a ouvert une fenêtre d’échange sur les arts de la marche entre artistes chinois et étrangers."
+      },
+      "y2015": {
+        "title": "Dix ans avec Baodi",
+        "text": "En tant qu’organisation spécialisée et équipe de direction artistique, nous avons bâti avec le gouvernement du district de Baodi (Tianjin) le Jinbao Music Carnival and Jinbao Art Competition."
+      },
+      "y2024": {
+        "title": "Nouveaux médias · Visite au Japon",
+        "text": "Nous avons réuni WeChat, WeChat Channels, Douyin et Xiaohongshu sous la bannière XMarching et conduit une délégation d’enseignants chinois au Japon."
+      },
+      "y2025": {
+        "title": "Première participation à DCI",
+        "text": "Nous avons conduit pour la première fois une fanfare chinoise à DCI, la plus haute compétition internationale ; lancé le documentaire d’entretiens 管乐新说 ; créé le premier centre de formation pratique en Chine ; et soutenu des conservatoires dans la formation des enseignants."
+      }
+    },
+    "hallTitle": "Panthéon",
+    "hallMore": "Voir le Panthéon"
   },
   "status": {
     "NOT_OPEN": "Inscriptions non ouvertes",
     "COMING_SOON": "Inscriptions bientôt ouvertes",
     "OPEN": "Inscriptions ouvertes",
     "FULL": "Complet",
-    "CLOSED": "Inscriptions closes"
+    "CLOSED": "Inscriptions closes",
+    "ENDED": "Terminé",
+    "ONGOING": "En cours"
   },
   "cs": {
     "open": "Contacter le service client",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "Saison {year}",
     "seasonSub": "Inscriptions et calendrier des compétitions de l’année",
-    "experts": "Experts",
-    "expertsSub": "Les meilleurs experts des arts de la marche dans le monde",
+    "experts": "Panthéon",
+    "expertsSub": "Les grands noms des arts de la marche et leur présence dans le monde",
     "learning": "Formation",
     "learningSub": "Formations, voyages d’études et actualités du secteur",
     "shop": "Boutique",
@@ -112,7 +167,9 @@
     "notFoundDesc": "La page demandée n’existe pas ou a été supprimée.",
     "errorTitle": "Impossible d’afficher cette page",
     "errorDesc": "Le service est peut-être surchargé. Réessayez dans quelques instants ou contactez-nous si le problème persiste.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "education": "Éducation",
+    "educationSub": "Centre de formation, cours et formation des enseignants"
   },
   "account": {
     "login": "Se connecter",

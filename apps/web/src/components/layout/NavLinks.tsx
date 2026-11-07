@@ -12,25 +12,34 @@ export function isActive(pathname: string, href: string): boolean {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** 顶部导航：当前栏目用强调红（设计稿） */
+/** 顶部导航：当前栏目下方插一面红色三角旗，其他栏目移入时旗子半透明摆动 */
 export function NavLinks({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
   return (
-    <nav aria-label={label} className="hidden lg:block">
-      <ul className="flex items-center gap-1 xl:gap-2">
+    <nav aria-label={label} className="hidden h-full lg:block">
+      <ul className="flex h-full items-center gap-0.5 xl:gap-1.5">
         {items.map((item) => {
           const active = isActive(pathname, item.href);
           return (
-            <li key={item.href}>
+            <li key={item.href} className="h-full">
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={clsx(
-                  'block whitespace-nowrap rounded px-2.5 py-2 text-[15px] font-medium transition-colors xl:px-3',
-                  active ? 'text-accent' : 'text-ink hover:text-navy',
+                  'group relative flex h-full items-center whitespace-nowrap px-2 text-[15px] transition-colors xl:px-3',
+                  active ? 'font-semibold text-navy' : 'font-medium text-ink hover:text-navy',
                 )}
               >
                 {item.label}
+                <span
+                  aria-hidden="true"
+                  className={clsx(
+                    'absolute bottom-0.5 left-1/2 -ml-[9px] h-[9px] w-[18px] origin-left bg-accent [clip-path:polygon(0_0,100%_50%,0_100%)] transition-opacity',
+                    active
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:animate-[pennant-wave_0.9s_ease-in-out_infinite] group-hover:opacity-50',
+                  )}
+                />
               </Link>
             </li>
           );

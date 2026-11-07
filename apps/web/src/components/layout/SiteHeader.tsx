@@ -3,12 +3,16 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { SiteView } from '@/lib/types';
 import { UserMenu } from '../account/UserMenu';
+import { YardRuler } from '../brand/YardRuler';
 import { Logo } from '../ui/Logo';
 import { MobileMenu } from './MobileMenu';
 import { NavLinks, type NavItem } from './NavLinks';
 import { CurrencyMenu, LocaleMenu } from './PreferenceMenus';
 
-/** 顶部：[LOGO] 首页 2026赛季 专家团队 学习交流 周边商品 关于我们 · 搜索 语言 币种 登录（项目规划 §3.1） */
+/**
+ * 顶部：字标 · 首页 赛季 名人堂 学习交流 教育 周边商品 关于我们 · 搜索 语言 币种 登录。
+ * 五个服务入口按基础文案（“专家团队”改为“名人堂”，新增“教育”）；下沿是随滚动前进的码线刻度尺。
+ */
 export function SiteHeader({ site }: { site: SiteView }) {
   const t = useTranslations('nav');
   const year = site.currentSeason?.year ?? new Date().getFullYear();
@@ -17,17 +21,18 @@ export function SiteHeader({ site }: { site: SiteView }) {
     { href: '/season', label: t('season', { year }) },
     { href: '/experts', label: t('experts') },
     { href: '/learning', label: t('learning') },
+    { href: '/education', label: t('education') },
     { href: '/shop', label: t('shop') },
     { href: '/about', label: t('about') },
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+    <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
       <div className="container-content flex h-16 items-center justify-between gap-4">
         <Link href="/" aria-label={site.name} className="shrink-0">
-          <Logo />
+          <Logo className="h-7 xl:h-8" />
         </Link>
-        <div className="flex items-center gap-1 xl:gap-3">
+        <div className="flex h-full items-center gap-1 xl:gap-2">
           <NavLinks items={items} label={t('main')} />
           <span className="mx-1 hidden h-5 w-px bg-line lg:block" aria-hidden="true" />
           <Link
@@ -45,6 +50,7 @@ export function SiteHeader({ site }: { site: SiteView }) {
           <MobileMenu items={items} locales={site.locales} />
         </div>
       </div>
+      <YardRuler />
     </header>
   );
 }

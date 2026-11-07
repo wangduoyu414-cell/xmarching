@@ -6,7 +6,7 @@
   "nav": {
     "home": "Startseite",
     "season": "Saison {year}",
-    "experts": "Experten",
+    "experts": "Ruhmeshalle",
     "learning": "Weiterbildung",
     "shop": "Shop",
     "about": "Über uns",
@@ -17,32 +17,33 @@
     "closeMenu": "Menü schließen",
     "language": "Sprache",
     "currency": "Währung",
-    "skip": "Zum Hauptinhalt springen"
+    "skip": "Zum Hauptinhalt springen",
+    "education": "Bildung"
   },
   "footer": {
-    "intro": "Die Internationale Allianz der Marching Arts (xmarching) ist eine gemeinnützige Organisation, die sich für die weltweite Entwicklung der Marching Arts einsetzt.",
+    "intro": "Gemeinnützige Organisation, die Aufführungen, Fachausbildung, internationalen Austausch und Plattformaufbau vereint und die Marching Arts in China verbreiteter, einheitlicher, professioneller und internationaler macht.",
     "quickLinks": "Schnellzugriff",
     "contact": "Kontakt",
     "wechat": "WeChat-Support",
     "wechatHint": "Scannen und zur Anmeldung beraten lassen",
     "seasonRegistration": "Anmeldung Saison {year}",
-    "experts": "Experten der Hall of Fame",
     "shop": "Offizieller Shop",
     "join": "Mitglied werden",
     "privacy": "Datenschutzerklärung",
     "terms": "Nutzungsbedingungen",
     "legal": "Impressum",
-    "rights": "© {year} xmarching International Marching Arts Alliance. Alle Rechte vorbehalten.",
-    "social": "Soziale Medien"
+    "rights": "© {year} Xmarching Arts International. Alle Rechte vorbehalten.",
+    "social": "Soziale Medien",
+    "platformWechatOfficial": "WeChat Official Account",
+    "platformWechatChannels": "WeChat Channels",
+    "platformWeibo": "Weibo",
+    "platformDouyin": "Douyin",
+    "platformXiaohongshu": "Xiaohongshu (RED)"
   },
   "home": {
     "heroPrev": "Vorherige Folie",
     "heroNext": "Nächste Folie",
     "heroGoTo": "Zu Folie {index}",
-    "quickSeasonDesc": "Termine des Jahres, Anmeldung und Gebühren in Ihrer Währung.",
-    "quickExpertsDesc": "Lernen Sie in der Hall of Fame die besten Experten und Juroren der Welt kennen.",
-    "quickLearningDesc": "Internationale Schulungen, Studienreisen und Branchennews.",
-    "quickShopDesc": "Offizielle Bekleidung, Accessoires und limitierte Saison-Souvenirs.",
     "learnMore": "Mehr erfahren",
     "eventsTitle": "Kommende Wettbewerbe",
     "eventsAll": "Alle Wettbewerbe",
@@ -52,7 +53,6 @@
     "fee": "Teilnahmegebühr",
     "perTeam": "pro Team",
     "perPerson": "pro Person",
-    "refPrice": "Richtpreis. Der endgültige Betrag wird bei der Zahlung bestätigt.",
     "register": "Jetzt anmelden",
     "consult": "Zur Anmeldung beraten lassen",
     "details": "Details ansehen",
@@ -68,18 +68,73 @@
     "votes": "{count} Stimmen",
     "newsTitle": "Aktuelles",
     "newsAll": "Alle Meldungen",
-    "aboutTitle": "Die Welt durch Marching Arts verbinden",
-    "aboutP1": "xmarching fördert, entwickelt und vernetzt die Marching Arts weltweit. Mit standardisierten Wettbewerben, internationalen Schulungen und einem globalen Expertennetzwerk bieten wir Begeisterten und Profis eine offene, faire und professionelle Plattform.",
-    "aboutP2": "Ob Team auf der Suche nach einer Herausforderung oder Einzelperson mit dem Wunsch zu wachsen – xmarching ist Ihre Brücke zur internationalen Bühne.",
     "aboutMore": "Mehr über uns",
-    "partnersTitle": "Partner"
+    "partnersTitle": "Partner und Austausch",
+    "heroName": "Arts International",
+    "tagline": "Aufführungen · Fachausbildung · Internationaler Austausch · Plattformen",
+    "heroSeason": "Saison {year} ansehen",
+    "heroAbout": "Über uns",
+    "xNote": "Das X auf dem Feld ist das X in unserem Logo",
+    "heroAlt": "Eine Marching Band bildet ein X auf dem Spielfeld",
+    "lens": "Ansicht",
+    "lensAll": "Gesamte Band",
+    "lensDrums": "Drumline",
+    "lensBrass": "Blech",
+    "lensGuard": "Color Guard",
+    "drill": "Formation zeigen",
+    "set1": "Wie auf dem Foto",
+    "set2": "Ensō-Kreis",
+    "set3": "Drei Reihen",
+    "drillCaption": "Die Punkte in SET 1 folgen den Musizierenden auf dem Foto; SET 2 und 3 sind beispielhaft.",
+    "sound": "Feldsound",
+    "entrySeason": "Wettbewerbe, Anmeldung und Gebühren",
+    "entryExperts": "Meister der Marching Arts weltweit",
+    "entryLearning": "Fortbildung, Studienreisen und News",
+    "entryEducation": "Ausbildungszentrum und Lehrerfortbildung",
+    "entryAbout": "Geschichte, Standorte und Mitgliedschaft",
+    "eventReview": "Ausgabe ansehen",
+    "baseTitle": "Einblick ins Ausbildungszentrum",
+    "baseMore": "Mehr zur Bildung",
+    "basePlaqueAlt": "Plakette: Xmarching Ausbildungszentrum für Marching Arts, gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet",
+    "baseLead": "Chinas erstes Praxis-Ausbildungszentrum für Marching Arts",
+    "baseText": "Es verbindet aktuelle Lehrmittel mit Praxisräumen und unterstützt Musikhochschulen wie das Zentrale Musikkonservatorium und das Zhejiang-Konservatorium bei der Fortbildung von Lehrkräften für Marching Arts.",
+    "baseHall": "Proberaum",
+    "baseLecture": "Im Unterricht",
+    "baseClassroom": "Multimedia-Raum",
+    "storyTitle": "Unsere Geschichte",
+    "story": {
+      "origin": {
+        "title": "Es begann im Freundeskreis",
+        "text": "Entstanden aus einem Freundeskreis internationaler Marching-Arts-Fachleute und über mehr als zwanzig Jahre gewachsen."
+      },
+      "y2008": {
+        "title": "Olympische Spiele Peking",
+        "text": "Die 2008 International University & Secondary School Massed Marching Band öffnete ein Fenster für den Austausch chinesischer und internationaler Künstler über die Marching Arts."
+      },
+      "y2015": {
+        "title": "Zehn Jahre mit Baodi",
+        "text": "Als Fachorganisation und Regieteam haben wir mit der Bezirksregierung Baodi (Tianjin) das Jinbao Music Carnival and Jinbao Art Competition aufgebaut."
+      },
+      "y2024": {
+        "title": "Neue Medien · Japanreise",
+        "text": "Wir haben WeChat, WeChat Channels, Douyin und Xiaohongshu zu den XMarching-Kanälen gebündelt und eine Delegation chinesischer Marching-Arts-Lehrkräfte nach Japan geführt."
+      },
+      "y2025": {
+        "title": "Erstmals bei DCI",
+        "text": "Wir führten erstmals eine chinesische Marching Band zu DCI, dem wichtigsten internationalen Wettbewerb, starteten die Interview-Dokumentation 管乐新说, eröffneten Chinas erstes Praxis-Ausbildungszentrum und unterstützten Musikhochschulen bei der Lehrerfortbildung."
+      }
+    },
+    "hallTitle": "Ruhmeshalle",
+    "hallMore": "Zur Ruhmeshalle"
   },
   "status": {
     "NOT_OPEN": "Anmeldung noch nicht geöffnet",
     "COMING_SOON": "Anmeldung startet bald",
     "OPEN": "Anmeldung geöffnet",
     "FULL": "Ausgebucht",
-    "CLOSED": "Anmeldung geschlossen"
+    "CLOSED": "Anmeldung geschlossen",
+    "ENDED": "Beendet",
+    "ONGOING": "Läuft"
   },
   "cs": {
     "open": "Kundenservice kontaktieren",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "Saison {year}",
     "seasonSub": "Anmeldung und Termine aller Wettbewerbe des Jahres",
-    "experts": "Experten",
-    "expertsSub": "Die führenden Marching-Arts-Experten der Welt",
+    "experts": "Ruhmeshalle",
+    "expertsSub": "Meister der Marching Arts und ihre Wirkungsorte",
     "learning": "Weiterbildung",
     "learningSub": "Schulungen, Studienreisen und Branchennews",
     "shop": "Shop",
@@ -112,7 +167,9 @@
     "notFoundDesc": "Die gesuchte Seite existiert nicht oder wurde entfernt.",
     "errorTitle": "Diese Seite kann gerade nicht angezeigt werden",
     "errorDesc": "Der Dienst ist möglicherweise ausgelastet. Bitte versuchen Sie es gleich noch einmal oder kontaktieren Sie uns, wenn das Problem bleibt.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "education": "Bildung",
+    "educationSub": "Ausbildungszentrum, Kurse und Lehrerfortbildung"
   },
   "account": {
     "login": "Anmelden",

@@ -1,6 +1,9 @@
 import { clsx } from 'clsx';
 
-/** 品牌标识：方块里的白色 X + XMARCHING 字标（页头藏青、页脚红色，与设计稿一致） */
+/**
+ * 联盟字标：素材库“首页/xmarching蓝色”裁掉透明边后导出（public/brand/logo.png）。
+ * 深色底上反白。字标不重画，拿到矢量原件后再替换。
+ */
 export function Logo({
   tone = 'navy',
   className,
@@ -8,24 +11,14 @@ export function Logo({
   tone?: 'navy' | 'light';
   className?: string;
 }) {
-  const light = tone === 'light';
   return (
-    <span className={clsx('inline-flex items-center gap-2', className)}>
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
-        <rect width="32" height="32" rx="3" className={light ? 'fill-accent' : 'fill-navy'} />
-        <path
-          d="M9 8h4.2l2.8 4.6L18.8 8H23l-4.9 7.9L23.2 24H19l-3-4.9-3 4.9H8.8l5.1-8.1z"
-          fill="#fff"
-        />
-      </svg>
-      <span
-        className={clsx(
-          'text-lg font-extrabold tracking-tight',
-          light ? 'text-white' : 'text-navy',
-        )}
-      >
-        XMARCHING
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element -- 静态字标，尺寸固定
+    <img
+      src="/brand/logo.png"
+      alt=""
+      width={720}
+      height={247}
+      className={clsx('block h-8 w-auto', tone === 'light' && 'brightness-0 invert', className)}
+    />
   );
 }

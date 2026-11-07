@@ -1,51 +1,72 @@
 @import 'tailwindcss';
 
-/* 设计令牌：颜色取自设计稿（协作文档 §2.1） */
+/*
+ * 品牌色：字标蓝、夜场蓝、暖纸白、旗红、黄铜，旗面四色只用于装饰（docs/04-官网视觉与交互方案.md §3）。
+ * navy-deep 即夜场蓝，accent 即旗红。
+ */
 @theme {
-  --color-navy: #1f4b6e;
-  --color-navy-dark: #173a56;
-  --color-navy-deep: #102a40;
-  --color-accent: #c8283f;
-  --color-accent-dark: #a51f33;
-  --color-ink: #1c2633;
-  --color-muted: #5d6978;
-  --color-line: #e2e8ee;
-  --color-surface: #f4f7f9;
-  --color-footer: #222222;
+  --color-navy: #1a3a5c;
+  --color-navy-dark: #132d48;
+  --color-navy-deep: #0e1e33;
+  --color-accent: #b8322e;
+  --color-accent-dark: #9a2824;
+  --color-brass: #b48a45;
+  --color-brass-dark: #8c6a2f;
+  --color-brass-light: #d8b673;
+  --color-paper: #f8f6ef;
+  --color-card: #fffdf8;
+  --color-ink: #243341;
+  --color-muted: #5d6874;
+  --color-line: #ddd5c4;
+  --color-surface: #f1ede3;
+  --color-footer: #0e1e33;
+  --color-flag-red: #d6402e;
+  --color-flag-yellow: #f2b437;
+  --color-flag-blue: #2457a6;
+  --color-flag-green: #2e8b5a;
   --container-content: 75rem;
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 5%), 0 4px 16px rgb(16 24 40 / 6%);
+  --shadow-card: 0 1px 2px rgb(36 51 65 / 5%), 0 6px 18px rgb(36 51 65 / 7%);
+  --font-display: 'Bodoni Moda', Didot, 'Bodoni 72', serif;
+  --font-num: Oswald, 'DIN Condensed', 'Arial Narrow', sans-serif;
+  --font-hand: Caveat, 'Bradley Hand', cursive;
+  --ease-march: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @theme inline {
   --font-sans: var(--font-locale);
+  --font-serif: var(--font-serif-locale);
 }
 
-/* 系统字体优先，中日韩各用对应字体栈，保证繁体、日文、韩文字形正确 */
+/* 正文用系统字体；题名用宋体/明朝，中日韩各用对应字体，保证繁体、日文、韩文字形正确 */
 :root {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-serif-locale: 'Noto Serif SC', 'Songti SC', STSong, SimSun, serif;
 }
 :root:lang(zh-TW) {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang TC',
     'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  --font-serif-locale: 'Songti TC', PMingLiU, 'Noto Serif TC', serif;
 }
 :root:lang(ja) {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans',
     'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, 'Noto Sans JP', sans-serif;
+  --font-serif-locale: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
 }
 :root:lang(ko) {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Apple SD Gothic Neo', 'Malgun Gothic',
     'Noto Sans KR', sans-serif;
+  --font-serif-locale: AppleMyungjo, 'Nanum Myeongjo', 'Noto Serif KR', Batang, serif;
 }
 
 @layer base {
   html {
     color: var(--color-ink);
-    background: #fff;
+    background: var(--color-paper);
     -webkit-font-smoothing: antialiased;
     text-size-adjust: 100%;
   }
@@ -53,6 +74,160 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* 按钮：右上角旗角缺口，移入向前“踏”一步 */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    transition:
+      transform 0.15s var(--ease-march),
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .btn:hover {
+    transform: translateY(-2px);
+  }
+  .btn:active {
+    transform: none;
+  }
+  .btn-red {
+    background: var(--color-accent);
+    color: #fff;
+  }
+  .btn-red:hover {
+    background: var(--color-accent-dark);
+  }
+  .btn-navy {
+    background: var(--color-navy);
+    color: #fff;
+  }
+  .btn-navy:hover {
+    background: var(--color-navy-dark);
+  }
+  .btn-ghost {
+    color: var(--color-navy);
+    box-shadow: inset 0 0 0 1.5px var(--color-navy);
+  }
+  .btn-ghost:hover {
+    background: var(--color-navy);
+    color: #fff;
+  }
+  .btn-light {
+    color: #fff;
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 70%);
+  }
+  .btn-light:hover {
+    background: #fff;
+    color: var(--color-navy-deep);
+  }
+  .btn-sm {
+    padding: 0.4375rem 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 三角旗标签：分类、状态；移入轻摆 */
+  .flag-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 1.625rem;
+    padding: 0 1rem 0 0.625rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--flag-fg, #fff);
+    background: var(--flag-bg, var(--color-navy));
+    border-left: 3px solid var(--flag-pole, rgb(0 0 0 / 30%));
+    clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
+    transform-origin: 0 50%;
+  }
+  .flag-tag:hover,
+  a:hover .flag-tag {
+    animation: pennant-wave 0.9s ease-in-out infinite;
+  }
+
+  /* 码线：深色区块的纵向码线底纹、浅色区块的图谱纸方格 */
+  .bg-yard {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 5%) 0 1px,
+      transparent 1px 96px
+    );
+  }
+  .bg-drill-paper {
+    background-image:
+      linear-gradient(rgb(26 58 92 / 6%) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(26 58 92 / 6%) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  /* 页头下沿的码线刻度尺（每 5 码一短刻度，每 25 码一长刻度） */
+  .yard-ruler {
+    background:
+      repeating-linear-gradient(90deg, rgb(26 58 92 / 45%) 0 1px, transparent 1px 120px) left
+        bottom / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, rgb(26 58 92 / 22%) 0 1px, transparent 1px 24px) left
+        bottom / 100% 5px no-repeat;
+  }
+  .yard-ruler-light {
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 35%) 0 1px, transparent 1px 120px) left
+        bottom / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 16%) 0 1px, transparent 1px 24px) left
+        bottom / 100% 5px no-repeat;
+  }
+
+  .yard-ticks {
+    background: repeating-linear-gradient(90deg, rgb(26 58 92 / 35%) 0 1px, transparent 1px 40px);
+  }
+  .yard-ticks-light {
+    background: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 25%) 0 1px,
+      transparent 1px 40px
+    );
+  }
+
+  /* 栏目标题下的码线：进入视口时从左向右画出 */
+  .yard-line {
+    transform-origin: 0 50%;
+    transition: transform 1s var(--ease-march) 0.2s;
+  }
+  [data-reveal]:not([data-in]) .yard-line {
+    transform: scaleX(0);
+  }
+
+  /* 一笔圆：在 Reveal 里进入视口时描出，其他地方直接显示 */
+  .enso path {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+  }
+  [data-reveal]:not([data-in]) .enso path {
+    stroke-dashoffset: 1;
+  }
+  [data-in] .enso path {
+    animation: enso-draw 1.3s var(--ease-march) both;
+  }
+  [data-in] .enso path + path {
+    animation-delay: 0.35s;
+  }
+
+  /* 拉丝黄铜：铭牌、奖牌、会员证 */
+  .bg-brass-plate {
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 13%) 0 1px, transparent 1px 3px),
+      linear-gradient(120deg, #9c7433, #d8b673 42%, #b48a45 62%, #8c6a2f);
   }
 }
 
@@ -78,10 +253,97 @@
   .animate-marquee {
     animation: marquee 40s linear infinite;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .animate-marquee {
-      animation: none;
-    }
+}
+
+@keyframes pennant-wave {
+  0%,
+  100% {
+    transform: skewY(0) scaleX(1);
+  }
+  30% {
+    transform: skewY(-10deg) scaleX(0.92);
+  }
+  70% {
+    transform: skewY(7deg) scaleX(1.04);
+  }
+}
+
+@keyframes xmark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes enso-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 页脚上沿的“巡游”小点：一边前进一边踏步 */
+@keyframes parade-march {
+  from {
+    transform: translateX(-3%);
+  }
+  to {
+    transform: translateX(103%);
+  }
+}
+@keyframes parade-step {
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+/*
+ * 8 拍入场：区块进入视口后，子元素按四分之一拍（125ms）依次出现，最多 8 拍。
+ * 只在脚本可用时先隐藏，没有脚本的浏览器直接显示。
+ */
+[data-reveal] > * {
+  transition:
+    opacity 0.5s var(--ease-march),
+    transform 0.5s var(--ease-march);
+  transition-delay: calc(var(--beat, 0) * 125ms);
+}
+[data-reveal] > :nth-child(2) {
+  --beat: 1;
+}
+[data-reveal] > :nth-child(3) {
+  --beat: 2;
+}
+[data-reveal] > :nth-child(4) {
+  --beat: 3;
+}
+[data-reveal] > :nth-child(5) {
+  --beat: 4;
+}
+[data-reveal] > :nth-child(6) {
+  --beat: 5;
+}
+[data-reveal] > :nth-child(7) {
+  --beat: 6;
+}
+[data-reveal] > :nth-child(n + 8) {
+  --beat: 7;
+}
+@media (scripting: enabled) {
+  [data-reveal]:not([data-in]) > * {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 
@@ -97,6 +359,7 @@
   }
   .rich-content h2 {
     margin-top: 1.75em;
+    font-family: var(--font-serif);
     font-size: 1.375rem;
     font-weight: 700;
     line-height: 1.4;
@@ -104,6 +367,7 @@
   }
   .rich-content h3 {
     margin-top: 1.5em;
+    font-family: var(--font-serif);
     font-size: 1.15rem;
     font-weight: 700;
     line-height: 1.45;
@@ -124,20 +388,25 @@
   .rich-content li + li {
     margin-top: 0.35em;
   }
+  .rich-content li::marker {
+    color: var(--color-brass);
+  }
   .rich-content blockquote {
     padding-left: 1em;
     border-left: 3px solid var(--color-accent);
     color: var(--color-muted);
+    font-family: var(--font-serif);
   }
   .rich-content a {
     color: var(--color-navy);
     text-decoration: underline;
-    text-underline-offset: 2px;
+    text-decoration-color: var(--color-brass);
+    text-underline-offset: 3px;
   }
   .rich-content img {
     max-width: 100%;
     height: auto;
-    border-radius: 0.375rem;
+    border-radius: 0.25rem;
   }
   .rich-content hr {
     border-color: var(--color-line);

@@ -6,7 +6,7 @@
   "nav": {
     "home": "홈",
     "season": "{year} 시즌",
-    "experts": "전문가",
+    "experts": "명예의 전당",
     "learning": "학습 교류",
     "shop": "굿즈",
     "about": "연맹 소개",
@@ -17,32 +17,33 @@
     "closeMenu": "메뉴 닫기",
     "language": "언어",
     "currency": "통화",
-    "skip": "본문으로 건너뛰기"
+    "skip": "본문으로 건너뛰기",
+    "education": "교육"
   },
   "footer": {
-    "intro": "국제 마칭아트 연맹(xmarching)은 마칭아트의 세계적 발전을 위해 활동하는 비영리 단체입니다.",
+    "intro": "예술 공연, 전문 교육, 국제 교류, 플랫폼 구축을 아우르는 비영리 민간단체로서 중국 마칭 예술의 대중화·표준화·전문화·국제화를 이끌고 있습니다.",
     "quickLinks": "바로가기",
     "contact": "문의",
     "wechat": "WeChat 상담",
     "wechatHint": "QR 코드를 스캔해 참가 문의",
     "seasonRegistration": "{year} 시즌 참가 신청",
-    "experts": "명예의 전당 전문가",
     "shop": "공식 스토어",
     "join": "가입하기",
     "privacy": "개인정보 처리방침",
     "terms": "이용약관",
     "legal": "법적 고지",
-    "rights": "© {year} xmarching International Marching Arts Alliance. All rights reserved.",
-    "social": "소셜 미디어"
+    "rights": "© {year} Xmarching Arts International. 모든 권리 보유.",
+    "social": "소셜 미디어",
+    "platformWechatOfficial": "위챗 공식 계정",
+    "platformWechatChannels": "위챗 채널",
+    "platformWeibo": "웨이보",
+    "platformDouyin": "더우인",
+    "platformXiaohongshu": "샤오훙수"
   },
   "home": {
     "heroPrev": "이전 슬라이드",
     "heroNext": "다음 슬라이드",
     "heroGoTo": "{index}번째 슬라이드로 이동",
-    "quickSeasonDesc": "연간 대회 일정, 신청 방법, 통화별 참가비 안내.",
-    "quickExpertsDesc": "명예의 전당에서 세계 최고의 마칭 전문가와 심사위원을 만나 보세요.",
-    "quickLearningDesc": "국제 연수, 스터디 투어, 업계 소식으로 실력을 키우세요.",
-    "quickShopDesc": "공식 의류, 액세서리, 시즌 한정 기념품.",
     "learnMore": "자세히 보기",
     "eventsTitle": "다가오는 대회",
     "eventsAll": "전체 대회",
@@ -52,7 +53,6 @@
     "fee": "참가비",
     "perTeam": "팀당",
     "perPerson": "1인당",
-    "refPrice": "참고 가격이며 실제 결제 금액이 기준입니다.",
     "register": "지금 신청",
     "consult": "참가 문의",
     "details": "자세히 보기",
@@ -68,18 +68,73 @@
     "votes": "{count}표",
     "newsTitle": "최신 소식",
     "newsAll": "전체 소식",
-    "aboutTitle": "마칭아트로 세계를 잇다",
-    "aboutP1": "xmarching은 전 세계에서 마칭아트를 알리고 발전시키며 교류를 이끌고 있습니다. 표준화된 대회, 국제 연수, 글로벌 전문가 네트워크를 통해 애호가와 전문가에게 개방적이고 공정하며 전문적인 무대를 제공합니다.",
-    "aboutP2": "도전을 찾는 팀이든 성장을 꿈꾸는 개인이든, xmarching이 국제 무대로 가는 다리가 되어 드립니다.",
     "aboutMore": "연맹 소개 더 보기",
-    "partnersTitle": "파트너"
+    "partnersTitle": "협력과 교류",
+    "heroName": "Arts International",
+    "tagline": "예술 공연 · 전문 교육 · 국제 교류 · 플랫폼 구축",
+    "heroSeason": "{year} 시즌 보기",
+    "heroAbout": "연맹 소개",
+    "xNote": "필드 위의 X가 바로 로고의 X",
+    "heroAlt": "필드 위에서 X자 대형을 이룬 마칭 밴드",
+    "lens": "시점",
+    "lensAll": "전체",
+    "lensDrums": "드럼라인",
+    "lensBrass": "브라스",
+    "lensGuard": "컬러가드",
+    "drill": "대형 보기",
+    "set1": "사진 그대로",
+    "set2": "한붓 원",
+    "set3": "3열 횡대",
+    "drillCaption": "SET 1의 점은 사진 속 대원 위치를 따랐고, SET 2·3은 예시 대형입니다.",
+    "sound": "현장음",
+    "entrySeason": "연간 대회, 신청 방법, 참가비",
+    "entryExperts": "세계의 마칭 예술 명인들",
+    "entryLearning": "교육, 연수 프로그램, 소식",
+    "entryEducation": "실습 기지와 교사 연수",
+    "entryAbout": "연맹 이야기, 기지, 가입 안내",
+    "eventReview": "대회 보기",
+    "baseTitle": "실습 기지 둘러보기",
+    "baseMore": "교육 알아보기",
+    "basePlaqueAlt": "기지 명판: Xmarching 마칭 아트 교육 기지(톈진 진바오 악기 유한회사와 공동 설립)",
+    "baseLead": "중국 최초의 마칭 아트 실습 기지",
+    "baseText": "최신 교육 자원과 실습 환경을 갖추고 중앙음악학원, 저장음악학원 등 예술대학의 마칭 아트 교사 연수를 지원합니다.",
+    "baseHall": "연습실",
+    "baseLecture": "강의 현장",
+    "baseClassroom": "멀티미디어 강의실",
+    "storyTitle": "연맹 이야기",
+    "story": {
+      "origin": {
+        "title": "동료들의 모임에서",
+        "text": "국제 마칭 아트 전문가들의 모임에서 시작해 20여 년에 걸쳐 성장했습니다."
+      },
+      "y2008": {
+        "title": "베이징 올림픽",
+        "text": "‘2008 International University & Secondary School Massed Marching Band’이 열리며 중국과 해외 예술가들이 마칭 예술을 교류하는 창이 열렸습니다."
+      },
+      "y2015": {
+        "title": "바오디와 함께한 10년",
+        "text": "전문 단체이자 연출팀으로서 톈진시 바오디구 정부와 함께 ‘진바오 음악 카니발 및 진바오 마칭 아트 대회’를 만들어 왔습니다."
+      },
+      "y2024": {
+        "title": "뉴미디어 · 일본 교류",
+        "text": "위챗 공식 계정, 위챗 채널, 더우인, 샤오훙수를 묶어 ‘XMarching’ 채널을 만들고, 중국 마칭 아트 교사 대표단의 일본 방문 교류를 이끌었습니다."
+      },
+      "y2025": {
+        "title": "DCI 첫 참가",
+        "text": "중국 마칭 밴드를 이끌고 국제 최고 대회 DCI에 처음 참가했으며, 인터뷰 다큐멘터리 《관악신설》을 제작하고, 중국 최초의 마칭 아트 실습 기지를 열고, 예술대학의 교사 연수를 지원했습니다."
+      }
+    },
+    "hallTitle": "명예의 전당",
+    "hallMore": "명예의 전당 보기"
   },
   "status": {
     "NOT_OPEN": "신청 전",
     "COMING_SOON": "곧 신청 시작",
     "OPEN": "신청 중",
     "FULL": "정원 마감",
-    "CLOSED": "신청 마감"
+    "CLOSED": "신청 마감",
+    "ENDED": "종료",
+    "ONGOING": "진행 중"
   },
   "cs": {
     "open": "고객센터 문의",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "{year} 시즌",
     "seasonSub": "연간 대회 신청과 일정",
-    "experts": "전문가",
-    "expertsSub": "세계 최고의 마칭아트 전문가",
+    "experts": "명예의 전당",
+    "expertsSub": "마칭 예술 명인들과 그들의 발자취",
     "learning": "학습 교류",
     "learningSub": "연수 정보, 스터디 투어, 업계 소식",
     "shop": "굿즈",
@@ -112,7 +167,9 @@
     "notFoundDesc": "찾으시는 페이지가 없거나 삭제되었습니다.",
     "errorTitle": "페이지를 표시할 수 없습니다",
     "errorDesc": "서비스가 일시적으로 혼잡할 수 있습니다. 잠시 후 다시 시도해 주세요. 계속되면 고객센터로 문의해 주세요.",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "education": "교육",
+    "educationSub": "실습 기지, 강좌, 교사 연수"
   },
   "account": {
     "login": "로그인",

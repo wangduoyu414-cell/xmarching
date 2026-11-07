@@ -6,7 +6,7 @@
   "nav": {
     "home": "Home",
     "season": "{year} Season",
-    "experts": "Experts",
+    "experts": "Hall of Fame",
     "learning": "Learning",
     "shop": "Shop",
     "about": "About",
@@ -17,32 +17,33 @@
     "closeMenu": "Close menu",
     "language": "Language",
     "currency": "Currency",
-    "skip": "Skip to main content"
+    "skip": "Skip to main content",
+    "education": "Education"
   },
   "footer": {
-    "intro": "The International Marching Arts Alliance (xmarching) is a non-profit organization dedicated to the global growth of the marching arts.",
+    "intro": "A non-profit organization bringing together performance, professional training, international exchange and platform building, helping the marching arts in China grow more widespread, standardized, professional and international.",
     "quickLinks": "Quick links",
     "contact": "Contact",
     "wechat": "WeChat support",
     "wechatHint": "Scan to ask about registration",
     "seasonRegistration": "{year} season registration",
-    "experts": "Hall of Fame experts",
     "shop": "Official store",
     "join": "Join us",
     "privacy": "Privacy policy",
     "terms": "Terms of use",
     "legal": "Legal notice",
-    "rights": "© {year} xmarching International Marching Arts Alliance. All rights reserved.",
-    "social": "Social media"
+    "rights": "© {year} Xmarching Arts International. All rights reserved.",
+    "social": "Social media",
+    "platformWechatOfficial": "WeChat Official Account",
+    "platformWechatChannels": "WeChat Channels",
+    "platformWeibo": "Weibo",
+    "platformDouyin": "Douyin",
+    "platformXiaohongshu": "Xiaohongshu (RED)"
   },
   "home": {
     "heroPrev": "Previous slide",
     "heroNext": "Next slide",
     "heroGoTo": "Go to slide {index}",
-    "quickSeasonDesc": "This year's events, how to register, and fees in your currency.",
-    "quickExpertsDesc": "Meet the world's leading marching arts experts and judges in our Hall of Fame.",
-    "quickLearningDesc": "International training, study tours and industry news to grow your skills.",
-    "quickShopDesc": "Official apparel, accessories and limited-edition season souvenirs.",
     "learnMore": "Learn more",
     "eventsTitle": "Upcoming Events",
     "eventsAll": "All events",
@@ -52,7 +53,6 @@
     "fee": "Entry fee",
     "perTeam": "per team",
     "perPerson": "per person",
-    "refPrice": "Reference price. The final amount is confirmed at payment.",
     "register": "Register now",
     "consult": "Ask about registration",
     "details": "View details",
@@ -68,18 +68,73 @@
     "votes": "{count} votes",
     "newsTitle": "Latest News",
     "newsAll": "All news",
-    "aboutTitle": "Connecting the World Through Marching Arts",
-    "aboutP1": "xmarching promotes, develops and connects the marching arts around the world. Through standardized competitions, international training and a global network of experts, we give enthusiasts and professionals an open, fair and professional platform.",
-    "aboutP2": "Whether you are a team looking for a challenge or an individual eager to grow, xmarching is your bridge to the international stage.",
     "aboutMore": "More about us",
-    "partnersTitle": "Partners"
+    "partnersTitle": "Partners and exchange",
+    "heroName": "Arts International",
+    "tagline": "Performance · Professional training · International exchange · Platform building",
+    "heroSeason": "Explore Season {year}",
+    "heroAbout": "About us",
+    "xNote": "The X on the field is the X in our mark",
+    "heroAlt": "A marching band forming an X on the field",
+    "lens": "View",
+    "lensAll": "Full band",
+    "lensDrums": "Drumline",
+    "lensBrass": "Brass",
+    "lensGuard": "Color guard",
+    "drill": "Drill view",
+    "set1": "As photographed",
+    "set2": "Ensō circle",
+    "set3": "Three company fronts",
+    "drillCaption": "SET 1 dots follow the performers in the photo; SETs 2 and 3 are illustrative.",
+    "sound": "Field sound",
+    "entrySeason": "Events, how to enter and entry fees",
+    "entryExperts": "Masters of the marching arts around the world",
+    "entryLearning": "Training, study tours and news",
+    "entryEducation": "Training base and teacher training",
+    "entryAbout": "Our story, bases and joining us",
+    "eventReview": "View edition",
+    "baseTitle": "Inside the training base",
+    "baseMore": "About education",
+    "basePlaqueAlt": "Base plaque: Xmarching marching arts training base, built jointly with Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "baseLead": "China’s first practical training base for marching arts",
+    "baseText": "It brings together up-to-date teaching resources and practice settings, and supports conservatories such as the Central Conservatory of Music and Zhejiang Conservatory of Music in training marching arts teachers.",
+    "baseHall": "Rehearsal hall",
+    "baseLecture": "In class",
+    "baseClassroom": "Multimedia classroom",
+    "storyTitle": "Our story",
+    "story": {
+      "origin": {
+        "title": "It began with friends",
+        "text": "It started as a circle of friends among international marching arts experts and has grown over more than twenty years."
+      },
+      "y2008": {
+        "title": "Beijing Olympics",
+        "text": "The 2008 International University & Secondary School Massed Marching Band opened a window for Chinese and international artists to exchange ideas on the marching arts."
+      },
+      "y2015": {
+        "title": "Ten years with Baodi",
+        "text": "As a professional organization and directing team, we have worked closely with the Baodi District Government of Tianjin to build the Jinbao Music Carnival and Jinbao Art Competition."
+      },
+      "y2024": {
+        "title": "New media · Japan visit",
+        "text": "We brought WeChat, WeChat Channels, Douyin and Xiaohongshu together as the XMarching media channels, and led a delegation of Chinese marching arts teachers to Japan."
+      },
+      "y2025": {
+        "title": "First time at DCI",
+        "text": "We led a Chinese marching band to DCI, the top international marching competition, for the first time; launched the interview documentary 管乐新说; built China’s first practical training base for marching arts; and supported conservatories with teacher training."
+      }
+    },
+    "hallTitle": "Hall of Fame",
+    "hallMore": "Visit the Hall of Fame"
   },
   "status": {
     "NOT_OPEN": "Registration not open",
     "COMING_SOON": "Registration opens soon",
     "OPEN": "Registration open",
     "FULL": "Fully booked",
-    "CLOSED": "Registration closed"
+    "CLOSED": "Registration closed",
+    "ENDED": "Ended",
+    "ONGOING": "In progress"
   },
   "cs": {
     "open": "Contact support",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "{year} Season",
     "seasonSub": "Event registration and schedules for the whole year",
-    "experts": "Experts",
-    "expertsSub": "Leading marching arts experts from around the world",
+    "experts": "Hall of Fame",
+    "expertsSub": "Masters of the marching arts and where they are",
     "learning": "Learning",
     "learningSub": "Training, study tours and industry news",
     "shop": "Shop",
@@ -112,7 +167,9 @@
     "notFoundDesc": "The page you are looking for does not exist or has been removed.",
     "errorTitle": "This page can’t be shown right now",
     "errorDesc": "The service may be busy. Please try again shortly, or contact us if the problem continues.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "education": "Education",
+    "educationSub": "Training base, courses and teacher training"
   },
   "account": {
     "login": "Sign in",

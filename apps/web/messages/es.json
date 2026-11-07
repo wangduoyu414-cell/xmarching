@@ -6,7 +6,7 @@
   "nav": {
     "home": "Inicio",
     "season": "Temporada {year}",
-    "experts": "Expertos",
+    "experts": "Salón de la Fama",
     "learning": "Formación",
     "shop": "Tienda",
     "about": "Nosotros",
@@ -17,32 +17,33 @@
     "closeMenu": "Cerrar menú",
     "language": "Idioma",
     "currency": "Moneda",
-    "skip": "Ir al contenido principal"
+    "skip": "Ir al contenido principal",
+    "education": "Educación"
   },
   "footer": {
-    "intro": "La Alianza Internacional de Artes de Marcha (xmarching) es una organización sin ánimo de lucro dedicada al desarrollo global de las artes de marcha.",
+    "intro": "Organización sin ánimo de lucro que reúne espectáculos, formación profesional, intercambio internacional y creación de plataformas para que las artes de marcha en China sean más difundidas, normalizadas, profesionales e internacionales.",
     "quickLinks": "Enlaces rápidos",
     "contact": "Contacto",
     "wechat": "Atención por WeChat",
     "wechatHint": "Escanea para consultar sobre la inscripción",
     "seasonRegistration": "Inscripción temporada {year}",
-    "experts": "Expertos del Salón de la Fama",
     "shop": "Tienda oficial",
     "join": "Únete",
     "privacy": "Política de privacidad",
     "terms": "Condiciones de uso",
     "legal": "Aviso legal",
-    "rights": "© {year} xmarching International Marching Arts Alliance. Todos los derechos reservados.",
-    "social": "Redes sociales"
+    "rights": "© {year} Xmarching Arts International. Todos los derechos reservados.",
+    "social": "Redes sociales",
+    "platformWechatOfficial": "Cuenta oficial de WeChat",
+    "platformWechatChannels": "WeChat Channels",
+    "platformWeibo": "Weibo",
+    "platformDouyin": "Douyin",
+    "platformXiaohongshu": "Xiaohongshu (RED)"
   },
   "home": {
     "heroPrev": "Diapositiva anterior",
     "heroNext": "Diapositiva siguiente",
     "heroGoTo": "Ir a la diapositiva {index}",
-    "quickSeasonDesc": "Calendario anual, cómo inscribirse y cuotas en tu moneda.",
-    "quickExpertsDesc": "Conoce en el Salón de la Fama a los mejores expertos y jueces del mundo.",
-    "quickLearningDesc": "Formación internacional, viajes de estudio y novedades del sector.",
-    "quickShopDesc": "Ropa, accesorios y recuerdos oficiales de edición limitada.",
     "learnMore": "Más información",
     "eventsTitle": "Próximas competiciones",
     "eventsAll": "Todas las competiciones",
@@ -52,7 +53,6 @@
     "fee": "Cuota de inscripción",
     "perTeam": "por equipo",
     "perPerson": "por persona",
-    "refPrice": "Precio orientativo. El importe final se confirma al pagar.",
     "register": "Inscríbete",
     "consult": "Consultar inscripción",
     "details": "Ver detalles",
@@ -68,18 +68,73 @@
     "votes": "{count} votos",
     "newsTitle": "Últimas noticias",
     "newsAll": "Todas las noticias",
-    "aboutTitle": "Conectando el mundo a través de las artes de marcha",
-    "aboutP1": "xmarching promueve, desarrolla y conecta las artes de marcha en todo el mundo. Con competiciones estandarizadas, formación internacional y una red global de expertos, ofrecemos a aficionados y profesionales una plataforma abierta, justa y profesional.",
-    "aboutP2": "Tanto si eres un equipo que busca un reto como una persona con ganas de crecer, xmarching es tu puente hacia el escenario internacional.",
     "aboutMore": "Más sobre nosotros",
-    "partnersTitle": "Socios"
+    "partnersTitle": "Colaboración e intercambio",
+    "heroName": "Arts International",
+    "tagline": "Espectáculos · Formación profesional · Intercambio internacional · Plataformas",
+    "heroSeason": "Ver la temporada {year}",
+    "heroAbout": "Sobre nosotros",
+    "xNote": "La X del campo es la X de nuestro logotipo",
+    "heroAlt": "Una banda de marcha formando una X en el campo",
+    "lens": "Vista",
+    "lensAll": "Banda completa",
+    "lensDrums": "Percusión",
+    "lensBrass": "Metales",
+    "lensGuard": "Guardia de color",
+    "drill": "Ver formación",
+    "set1": "Como en la foto",
+    "set2": "Círculo ensō",
+    "set3": "Tres frentes",
+    "drillCaption": "Los puntos del SET 1 siguen a los integrantes de la foto; los SET 2 y 3 son ilustrativos.",
+    "sound": "Sonido",
+    "entrySeason": "Competiciones, inscripción y cuotas",
+    "entryExperts": "Maestros de las artes de marcha en el mundo",
+    "entryLearning": "Formación, viajes de estudio y noticias",
+    "entryEducation": "Centro de formación y formación docente",
+    "entryAbout": "Nuestra historia, sedes y cómo unirse",
+    "eventReview": "Ver edición",
+    "baseTitle": "Dentro del centro de formación",
+    "baseMore": "Sobre la educación",
+    "basePlaqueAlt": "Placa del centro: centro de formación en artes de marcha Xmarching, creado junto con Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "baseLead": "El primer centro de formación práctica en artes de marcha de China",
+    "baseText": "Reúne recursos docentes actuales y espacios de práctica, y apoya a conservatorios como el Conservatorio Central de Música y el Conservatorio de Música de Zhejiang en la formación de docentes de artes de marcha.",
+    "baseHall": "Sala de ensayo",
+    "baseLecture": "En clase",
+    "baseClassroom": "Aula multimedia",
+    "storyTitle": "Nuestra historia",
+    "story": {
+      "origin": {
+        "title": "Empezó entre amigos",
+        "text": "Nació como un círculo de amigos entre expertos internacionales en artes de marcha y ha crecido durante más de veinte años."
+      },
+      "y2008": {
+        "title": "Juegos Olímpicos de Pekín",
+        "text": "La 2008 International University & Secondary School Massed Marching Band abrió una ventana de intercambio sobre las artes de marcha entre artistas chinos e internacionales."
+      },
+      "y2015": {
+        "title": "Diez años con Baodi",
+        "text": "Como organización profesional y equipo de dirección, colaboramos con el Gobierno del distrito de Baodi (Tianjin) en el Jinbao Music Carnival and Jinbao Art Competition."
+      },
+      "y2024": {
+        "title": "Nuevos medios · Visita a Japón",
+        "text": "Unimos WeChat, WeChat Channels, Douyin y Xiaohongshu como canales de XMarching y llevamos a una delegación de docentes chinos de artes de marcha a Japón."
+      },
+      "y2025": {
+        "title": "Primera vez en DCI",
+        "text": "Llevamos por primera vez a una banda de marcha china a DCI, la competición internacional más importante; lanzamos el documental de entrevistas 管乐新说; creamos el primer centro de formación práctica de China y apoyamos a conservatorios en la formación docente."
+      }
+    },
+    "hallTitle": "Salón de la Fama",
+    "hallMore": "Ver el Salón de la Fama"
   },
   "status": {
     "NOT_OPEN": "Inscripción no abierta",
     "COMING_SOON": "Inscripción próximamente",
     "OPEN": "Inscripción abierta",
     "FULL": "Plazas agotadas",
-    "CLOSED": "Inscripción cerrada"
+    "CLOSED": "Inscripción cerrada",
+    "ENDED": "Finalizado",
+    "ONGOING": "En curso"
   },
   "cs": {
     "open": "Contactar con atención al cliente",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "Temporada {year}",
     "seasonSub": "Inscripción y calendario de competiciones del año",
-    "experts": "Expertos",
-    "expertsSub": "Los mejores expertos en artes de marcha del mundo",
+    "experts": "Salón de la Fama",
+    "expertsSub": "Grandes maestros de las artes de marcha y su presencia en el mundo",
     "learning": "Formación",
     "learningSub": "Cursos, viajes de estudio y novedades del sector",
     "shop": "Tienda",
@@ -112,7 +167,9 @@
     "notFoundDesc": "La página que buscas no existe o se ha eliminado.",
     "errorTitle": "No se puede mostrar esta página",
     "errorDesc": "Es posible que el servicio esté ocupado. Inténtalo de nuevo en unos minutos o contáctanos si el problema continúa.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "education": "Educación",
+    "educationSub": "Centro de formación, cursos y formación de docentes"
   },
   "account": {
     "login": "Iniciar sesión",

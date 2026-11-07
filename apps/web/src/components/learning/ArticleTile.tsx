@@ -3,6 +3,8 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { businessDate } from '@/lib/format';
 import type { ArticleCard } from '@/lib/types';
+import { categoryTone } from '../brand/category-tone';
+import { FlagTag } from '../brand/FlagTag';
 
 /** 文章卡片：封面、日期、分类、标题、摘要；培训和研学再显示活动时间和地点 */
 export function ArticleTile({ article }: { article: ArticleCard }) {
@@ -11,7 +13,7 @@ export function ArticleTile({ article }: { article: ArticleCard }) {
   return (
     <Link
       href={`/learning/${article.slug}`}
-      className="group flex h-full flex-col overflow-hidden rounded-md bg-white shadow-card"
+      className="group flex h-full flex-col overflow-hidden border border-line bg-card transition-shadow hover:shadow-card"
     >
       <div className="relative aspect-[2/1] overflow-hidden bg-navy/10">
         {article.cover && (
@@ -26,12 +28,10 @@ export function ArticleTile({ article }: { article: ArticleCard }) {
       </div>
       <div className="flex flex-1 flex-col p-6">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
-          <time dateTime={article.publishedAt} className="text-accent">
+          <FlagTag tone={categoryTone(article.category.code)}>{article.category.name}</FlagTag>
+          <time dateTime={article.publishedAt} className="font-num text-sm text-brass-dark">
             {businessDate(article.publishedAt)}
           </time>
-          <span className="rounded bg-surface px-2 py-0.5 font-medium text-muted">
-            {article.category.name}
-          </span>
           {article.pinned && (
             <span className="inline-flex items-center gap-1 font-medium text-accent">
               <Pin className="size-3" aria-hidden="true" />
@@ -39,7 +39,7 @@ export function ArticleTile({ article }: { article: ArticleCard }) {
             </span>
           )}
         </p>
-        <h3 className="mt-3 line-clamp-2 font-bold leading-snug text-ink group-hover:text-navy">
+        <h3 className="mt-3 line-clamp-2 font-serif font-bold leading-snug text-ink group-hover:text-navy">
           {article.title}
         </h3>
         {article.summary && (

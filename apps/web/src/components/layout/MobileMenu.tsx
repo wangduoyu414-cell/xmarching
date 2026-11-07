@@ -42,9 +42,11 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-white p-5 shadow-xl">
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-paper p-5 shadow-xl">
           <div className="mb-4 flex items-center justify-between">
-            <Dialog.Title className="text-base font-semibold text-navy">{t('main')}</Dialog.Title>
+            <Dialog.Title className="font-serif text-lg font-bold text-navy">
+              {t('main')}
+            </Dialog.Title>
             <Dialog.Close
               className="rounded p-2 text-muted hover:text-ink"
               aria-label={t('closeMenu')}
@@ -54,8 +56,9 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
           </div>
           <Dialog.Description className="sr-only">{t('main')}</Dialog.Description>
           <nav aria-label={t('main')}>
+            {/* 像秩序册目录：每个栏目前面是码数 05、10、15… */}
             <ul className="divide-y divide-line border-y border-line">
-              {items.map((item) => {
+              {items.map((item, index) => {
                 const active = isActive(pathname, item.href);
                 return (
                   <li key={item.href}>
@@ -64,10 +67,13 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
                       onClick={() => setOpen(false)}
                       aria-current={active ? 'page' : undefined}
                       className={clsx(
-                        'block py-3.5 text-base font-medium',
+                        'flex items-baseline gap-4 py-3.5 text-base font-medium',
                         active ? 'text-accent' : 'text-ink',
                       )}
                     >
+                      <span aria-hidden="true" className="w-7 font-num text-sm text-brass">
+                        {String((index + 1) * 5).padStart(2, '0')}
+                      </span>
                       {item.label}
                     </Link>
                   </li>

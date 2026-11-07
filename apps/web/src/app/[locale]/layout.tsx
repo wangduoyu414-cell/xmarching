@@ -13,6 +13,12 @@ import { getCustomerServices, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
 import { alternateLanguages } from '@/lib/seo';
 import { SITE_ORIGIN } from '@/lib/site-origin';
+// 字体自托管（不依赖境外字体服务）：思源宋体只取粗体做题名，Bodoni 做西文题名，Oswald 做码数，Caveat 做手写批注
+import '@fontsource/noto-serif-sc/700.css';
+import '@fontsource/bodoni-moda/500.css';
+import '@fontsource/bodoni-moda/500-italic.css';
+import '@fontsource/oswald/500.css';
+import '@fontsource/caveat/500.css';
 import '../globals.css';
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };
@@ -64,7 +70,7 @@ export default async function LocaleLayout({ children, params }: Props) {
             <main id="main" className="flex-1">
               {children}
             </main>
-            <SiteFooter site={site} />
+            <SiteFooter site={site} services={customerServices} />
             <CustomerService items={customerServices} />
           </AppProviders>
         </NextIntlClientProvider>

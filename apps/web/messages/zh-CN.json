@@ -6,7 +6,7 @@
   "nav": {
     "home": "首页",
     "season": "{year}赛季",
-    "experts": "专家团队",
+    "experts": "名人堂",
     "learning": "学习交流",
     "shop": "周边商品",
     "about": "关于我们",
@@ -17,32 +17,33 @@
     "closeMenu": "关闭菜单",
     "language": "语言",
     "currency": "币种",
-    "skip": "跳到主要内容"
+    "skip": "跳到主要内容",
+    "education": "教育"
   },
   "footer": {
-    "intro": "国际行进艺术联盟（xmarching）是致力于推动行进艺术全球化发展的非营利性组织。",
+    "intro": "集艺术展演、专业培训、国际交流与平台建设于一体的非盈利性民间组织，推动中国行进艺术普及化、规范化、专业化、国际化。",
     "quickLinks": "快速链接",
     "contact": "联系我们",
     "wechat": "微信客服",
     "wechatHint": "扫码咨询报名详情",
     "seasonRegistration": "{year}赛季报名",
-    "experts": "名人堂专家",
     "shop": "官方商城",
     "join": "加入我们",
     "privacy": "隐私政策",
     "terms": "用户协议",
     "legal": "法律声明",
-    "rights": "© {year} xmarching International Marching Arts Alliance. 保留所有权利。",
-    "social": "社交媒体"
+    "rights": "© {year} Xmarching Arts International. 保留所有权利。",
+    "social": "社交媒体",
+    "platformWechatOfficial": "微信公众号",
+    "platformWechatChannels": "视频号",
+    "platformWeibo": "微博",
+    "platformDouyin": "抖音",
+    "platformXiaohongshu": "小红书"
   },
   "home": {
     "heroPrev": "上一张",
     "heroNext": "下一张",
     "heroGoTo": "第 {index} 张",
-    "quickSeasonDesc": "全年赛事安排、报名方式与多币种报名费参考。",
-    "quickExpertsDesc": "走进名人堂，结识来自世界各地的行进艺术顶级专家与评审。",
-    "quickLearningDesc": "国际培训、研学活动与行业资讯，提升专业能力。",
-    "quickShopDesc": "官方授权周边：服装、配件及赛季限定纪念品。",
     "learnMore": "了解更多",
     "eventsTitle": "近期赛事",
     "eventsAll": "全部赛事",
@@ -52,7 +53,6 @@
     "fee": "报名费",
     "perTeam": "每队",
     "perPerson": "每人",
-    "refPrice": "参考价，以实际支付为准",
     "register": "立即报名",
     "consult": "咨询报名",
     "details": "查看详情",
@@ -68,18 +68,73 @@
     "votes": "{count} 票",
     "newsTitle": "最新资讯",
     "newsAll": "全部资讯",
-    "aboutTitle": "以行进艺术联结世界",
-    "aboutP1": "xmarching 国际行进艺术联盟致力于在全球范围内推广、发展和交流行进艺术。我们通过建立标准化赛事、组织国际化培训以及构建全球专家网络，为行进艺术爱好者和专业人士提供一个开放、公平、专业的平台。",
-    "aboutP2": "无论您是寻求挑战的团队，还是渴望成长的个人，xmarching 都将是您通往国际舞台的桥梁。",
     "aboutMore": "了解更多关于我们",
-    "partnersTitle": "合作联盟"
+    "partnersTitle": "合作与交流",
+    "heroName": "国际行进艺术联盟",
+    "tagline": "艺术展演 · 专业培训 · 国际交流 · 平台建设",
+    "heroSeason": "查阅 {year} 赛季",
+    "heroAbout": "关于联盟",
+    "xNote": "场上的 X，就是字标的 X",
+    "heroAlt": "球场上排成 X 形的行进乐团",
+    "lens": "镜头",
+    "lensAll": "全队",
+    "lensDrums": "鼓线",
+    "lensBrass": "铜管",
+    "lensGuard": "旗队",
+    "drill": "队形示意",
+    "set1": "照片原位",
+    "set2": "一笔圆",
+    "set3": "三排横队",
+    "drillCaption": "SET 1 的点按照片中的队员位置生成；SET 2、3 为示意队形。",
+    "sound": "现场声",
+    "entrySeason": "全年赛事、报名方式与报名费",
+    "entryExperts": "行进艺术名家的照片墙与世界分布",
+    "entryLearning": "培训、研学信息与行业新闻",
+    "entryEducation": "实训基地与师资培训",
+    "entryAbout": "联盟故事、基地与加入我们",
+    "eventReview": "查阅本届",
+    "baseTitle": "走进实训基地",
+    "baseMore": "了解教育",
+    "basePlaqueAlt": "基地铭牌：Xmarching 行进艺术培训基地，天津市津宝乐器有限公司联合打造",
+    "baseLead": "国内首个行进艺术实训基地",
+    "baseText": "整合前沿教学资源与实践场景，并助力中央音乐学院、浙江音乐学院等专业艺术高校组织行进艺术师资培训。",
+    "baseHall": "操练室",
+    "baseLecture": "授课现场",
+    "baseClassroom": "多媒体教室",
+    "storyTitle": "联盟故事",
+    "story": {
+      "origin": {
+        "title": "从朋友圈出发",
+        "text": "起始于一群国际行进艺术专家的朋友圈，历经二十余载发展壮大。"
+      },
+      "y2008": {
+        "title": "北京奥运会",
+        "text": "“国际奥林匹克行进乐团”成功举办，开启了中外艺术家交流探讨行进艺术的窗口。"
+      },
+      "y2015": {
+        "title": "连续十年携手宝坻",
+        "text": "作为行进艺术专业组织、执导团队，与天津宝坻区政府深度携手，打造“津宝音乐嘉年华暨津宝行进艺术大赛”。"
+      },
+      "y2024": {
+        "title": "新媒体矩阵 · 赴日交流",
+        "text": "整合微信公众号、视频号、抖音、小红书，打造“XMarching行进艺术”传播阵地；组织中国行进艺术师资代表团赴日本观摩交流。"
+      },
+      "y2025": {
+        "title": "首次参加 DCI",
+        "text": "引领中国行进乐团首次参加国际行进艺术最高赛事 DCI；开创行进访谈纪录片《管乐新说》；打造国内首个行进艺术实训基地；助力专业艺术高校组织师资培训。"
+      }
+    },
+    "hallTitle": "名人堂",
+    "hallMore": "进入名人堂"
   },
   "status": {
     "NOT_OPEN": "报名未开放",
     "COMING_SOON": "即将开放报名",
     "OPEN": "报名中",
     "FULL": "名额已满",
-    "CLOSED": "报名已截止"
+    "CLOSED": "报名已截止",
+    "ENDED": "已结束",
+    "ONGOING": "进行中"
   },
   "cs": {
     "open": "联系客服",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "{year}赛季",
     "seasonSub": "全年赛事报名及时间详情",
-    "experts": "专家团队",
-    "expertsSub": "汇聚全球行进艺术顶级专家，引领行业专业标准",
+    "experts": "名人堂",
+    "expertsSub": "行进艺术名家与他们的足迹",
     "learning": "学习交流",
     "learningSub": "培训信息、研学活动与行业资讯",
     "shop": "周边商品",
@@ -112,7 +167,9 @@
     "notFoundDesc": "你访问的页面不存在或已被移除。",
     "errorTitle": "页面暂时打不开",
     "errorDesc": "服务可能暂时繁忙，请稍后重试。如果一直出现，请联系客服。",
-    "retry": "重试"
+    "retry": "重试",
+    "education": "教育",
+    "educationSub": "实训基地、课程与师资培训"
   },
   "account": {
     "login": "登录",

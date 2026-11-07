@@ -6,7 +6,7 @@
   "nav": {
     "home": "ホーム",
     "season": "{year}シーズン",
-    "experts": "専門家",
+    "experts": "殿堂",
     "learning": "学習・交流",
     "shop": "グッズ",
     "about": "連盟について",
@@ -17,32 +17,33 @@
     "closeMenu": "メニューを閉じる",
     "language": "言語",
     "currency": "通貨",
-    "skip": "本文へスキップ"
+    "skip": "本文へスキップ",
+    "education": "教育"
   },
   "footer": {
-    "intro": "国際マーチングアーツ連盟（xmarching）は、マーチングアーツの世界的な発展を目指す非営利団体です。",
+    "intro": "芸術公演、専門研修、国際交流、プラットフォーム構築を一体化した非営利の民間団体として、中国のマーチング芸術の普及化・規範化・専門化・国際化を推進しています。",
     "quickLinks": "クイックリンク",
     "contact": "お問い合わせ",
     "wechat": "WeChat サポート",
     "wechatHint": "QR コードを読み取って参加についてお問い合わせ",
     "seasonRegistration": "{year}シーズン参加申込",
-    "experts": "殿堂入り専門家",
     "shop": "公式ストア",
     "join": "入会する",
     "privacy": "プライバシーポリシー",
     "terms": "利用規約",
     "legal": "法的事項",
-    "rights": "© {year} xmarching International Marching Arts Alliance. All rights reserved.",
-    "social": "ソーシャルメディア"
+    "rights": "© {year} Xmarching Arts International. 無断転載を禁じます。",
+    "social": "ソーシャルメディア",
+    "platformWechatOfficial": "WeChat公式アカウント",
+    "platformWechatChannels": "WeChatチャンネル",
+    "platformWeibo": "Weibo",
+    "platformDouyin": "抖音（Douyin）",
+    "platformXiaohongshu": "小紅書（RED）"
   },
   "home": {
     "heroPrev": "前のスライド",
     "heroNext": "次のスライド",
     "heroGoTo": "{index} 枚目のスライドへ",
-    "quickSeasonDesc": "年間の大会日程、申込方法、各通貨での参加費の目安。",
-    "quickExpertsDesc": "殿堂で、世界トップクラスのマーチング専門家・審査員に出会う。",
-    "quickLearningDesc": "国際研修、スタディツアー、業界ニュースでスキルアップ。",
-    "quickShopDesc": "公式ウェア、アクセサリー、シーズン限定記念品。",
     "learnMore": "詳しく見る",
     "eventsTitle": "近日開催の大会",
     "eventsAll": "すべての大会",
@@ -52,7 +53,6 @@
     "fee": "参加費",
     "perTeam": "1チームあたり",
     "perPerson": "1人あたり",
-    "refPrice": "参考価格です。実際のお支払い額が優先されます。",
     "register": "今すぐ申し込む",
     "consult": "申込について問い合わせる",
     "details": "詳細を見る",
@@ -68,18 +68,73 @@
     "votes": "{count} 票",
     "newsTitle": "最新ニュース",
     "newsAll": "すべてのニュース",
-    "aboutTitle": "マーチングアーツで世界をつなぐ",
-    "aboutP1": "xmarching は、世界中でマーチングアーツの普及・発展・交流に取り組んでいます。標準化された大会、国際的な研修、世界規模の専門家ネットワークを通じて、愛好家とプロフェッショナルにオープンで公正かつ専門的な場を提供します。",
-    "aboutP2": "挑戦を求めるチームにも、成長を目指す個人にも、xmarching は国際舞台への架け橋となります。",
     "aboutMore": "連盟について詳しく",
-    "partnersTitle": "パートナー"
+    "partnersTitle": "協力と交流",
+    "heroName": "Arts International",
+    "tagline": "芸術公演 · 専門研修 · 国際交流 · プラットフォーム構築",
+    "heroSeason": "{year}シーズンを見る",
+    "heroAbout": "連盟について",
+    "xNote": "フィールドの X は、ロゴの X",
+    "heroAlt": "フィールドで X 字を描くマーチングバンド",
+    "lens": "視点",
+    "lensAll": "全体",
+    "lensDrums": "ドラムライン",
+    "lensBrass": "ブラス",
+    "lensGuard": "カラーガード",
+    "drill": "ドリル表示",
+    "set1": "写真のとおり",
+    "set2": "円相",
+    "set3": "三列横隊",
+    "drillCaption": "SET 1 の点は写真の隊員の位置から作成。SET 2・3 はイメージです。",
+    "sound": "会場の音",
+    "entrySeason": "年間大会・申込方法・参加費",
+    "entryExperts": "世界のマーチング芸術の名匠たち",
+    "entryLearning": "研修・スタディツアー・ニュース",
+    "entryEducation": "実習拠点と指導者研修",
+    "entryAbout": "連盟の歩み・拠点・入会",
+    "eventReview": "大会を見る",
+    "baseTitle": "実習拠点へ",
+    "baseMore": "教育について",
+    "basePlaqueAlt": "拠点の銘板：Xmarching マーチング芸術研修拠点（天津市津宝楽器有限公司と共同で設立）",
+    "baseLead": "中国初のマーチング芸術実習拠点",
+    "baseText": "最新の教育資源と実践の場を備え、中央音楽学院、浙江音楽学院などの芸術系大学によるマーチング芸術の指導者研修を支援しています。",
+    "baseHall": "練習室",
+    "baseLecture": "講義の様子",
+    "baseClassroom": "マルチメディア教室",
+    "storyTitle": "連盟の歩み",
+    "story": {
+      "origin": {
+        "title": "仲間の輪から",
+        "text": "国際的なマーチング芸術の専門家たちの仲間の輪から始まり、二十余年をかけて成長してきました。"
+      },
+      "y2008": {
+        "title": "北京オリンピック",
+        "text": "「2008 International University & Secondary School Massed Marching Band」が開催され、中国と海外の芸術家がマーチング芸術を語り合う窓口が開かれました。"
+      },
+      "y2015": {
+        "title": "宝坻とともに10年",
+        "text": "専門団体・演出チームとして天津市宝坻区政府と連携し、「津宝音楽カーニバル・津宝マーチング芸術コンテスト」を築いてきました。"
+      },
+      "y2024": {
+        "title": "ニューメディア · 訪日交流",
+        "text": "WeChat公式アカウント、WeChatチャンネル、抖音、小紅書をまとめて「XMarching」の発信拠点を築き、中国のマーチング芸術指導者代表団を日本へ派遣しました。"
+      },
+      "y2025": {
+        "title": "DCI に初参加",
+        "text": "中国のマーチングバンドを率いて国際最高峰の大会 DCI に初参加。インタビュー・ドキュメンタリー『管楽新説』を制作し、中国初のマーチング芸術実習拠点を開設、芸術系大学の指導者研修を支援しました。"
+      }
+    },
+    "hallTitle": "殿堂",
+    "hallMore": "殿堂を見る"
   },
   "status": {
     "NOT_OPEN": "申込受付前",
     "COMING_SOON": "まもなく受付開始",
     "OPEN": "申込受付中",
     "FULL": "定員に達しました",
-    "CLOSED": "申込受付終了"
+    "CLOSED": "申込受付終了",
+    "ENDED": "終了",
+    "ONGOING": "開催中"
   },
   "cs": {
     "open": "サポートに問い合わせる",
@@ -93,8 +148,8 @@
   "pages": {
     "season": "{year}シーズン",
     "seasonSub": "年間の大会申込とスケジュール",
-    "experts": "専門家",
-    "expertsSub": "世界トップクラスのマーチングアーツ専門家",
+    "experts": "殿堂",
+    "expertsSub": "マーチング芸術の名匠たちとその足跡",
     "learning": "学習・交流",
     "learningSub": "研修情報、スタディツアー、業界ニュース",
     "shop": "グッズ",
@@ -112,7 +167,9 @@
     "notFoundDesc": "お探しのページは存在しないか、削除されました。",
     "errorTitle": "ページを表示できません",
     "errorDesc": "サービスが混み合っている可能性があります。しばらくしてからもう一度お試しください。解決しない場合はお問い合わせください。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "education": "教育",
+    "educationSub": "実習拠点・講座・指導者研修"
   },
   "account": {
     "login": "ログイン",
