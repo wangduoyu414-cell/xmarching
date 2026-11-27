@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { Loader2 } from 'lucide-react';
@@ -49,6 +49,7 @@ export function Checkout() {
   const locale = useLocale();
   const errorText = useErrorText();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { me, loading } = useMe({ required: true });
@@ -242,6 +243,7 @@ export function Checkout() {
           },
         }),
       );
+      queryClient.setQueryData(['submitted-order', order.orderNo], true);
       router.push(`/me/orders/${order.orderNo}`);
     } catch (error) {
       if (error instanceof ApiError && ['PRICE_CHANGED', 'OUT_OF_STOCK'].includes(error.code))

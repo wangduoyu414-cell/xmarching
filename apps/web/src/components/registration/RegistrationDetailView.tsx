@@ -1,11 +1,14 @@
 'use client';
+import { PaymentPanel } from '../payments/PaymentPanel';
+import { AskLink } from '@/components/account/AskLink';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { ArrowLeft, FileText, Loader2 } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
+import { zonedTime } from '@/lib/format';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
 import { fileSize } from '@/lib/file-size';
@@ -50,7 +53,6 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 /** 报名详情：进度步骤条、审核与缴费说明、报名信息、费用、进度记录；待审核或未通过可修改，待审核或待缴费可取消 */
 export function RegistrationDetailView({ no }: { no: string }) {
   const t = useTranslations('registration');
-  const format = useFormatter();
   const locale = useLocale();
   const errorText = useErrorText();
   const queryClient = useQueryClient();
@@ -75,8 +77,7 @@ export function RegistrationDetailView({ no }: { no: string }) {
     return <EmptyState text={entry.error ? errorText(entry.error) : t('notFound')} />;
 
   const data = entry.data;
-  const date = (iso: string) =>
-    format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+  const date = (iso: string) => zonedTime(iso, locale);
   const money = (value: { amount: number; currency: string }) =>
     formatMoney(
       value.amount,
@@ -117,6 +118,7 @@ export function RegistrationDetailView({ no }: { no: string }) {
         {t('backToList')}
       </Link>
 
+      <AskLink type="REGISTRATION" id={data.no} name={data.no} />
       <MePanel
         title={t('detailTitle', { no: data.no })}
         description={t('submittedAt', { time: date(data.submittedAt) })}
@@ -140,6 +142,7 @@ export function RegistrationDetailView({ no }: { no: string }) {
                   {t('deadline', { time: date(data.paymentDeadlineAt) })}
                 </p>
               )}
+              <PaymentPanel business="REGISTRATION" no={no} amountBase={data.quote.finalBase} />
               {data.paymentInstructions && (
                 <p className="mt-2 whitespace-pre-line leading-relaxed">
                   {data.paymentInstructions}

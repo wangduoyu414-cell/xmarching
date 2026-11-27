@@ -11,12 +11,21 @@ export const ID_TYPES: IdType[] = ['ID_CARD', 'PASSPORT', 'OTHER'];
 export const MEMBER_TYPES: MemberType[] = ['INDIVIDUAL', 'ORGANIZATION'];
 export const MEMBER_ROLES: MemberRole[] = ['ENTHUSIAST', 'COACH_JUDGE', 'TEAM_LEADER', 'OTHER'];
 
+export function isActiveMembership(
+  membership: { status: string; validTo: string | null },
+  now = Date.now(),
+) {
+  return (
+    membership.status === 'APPROVED' &&
+    (!membership.validTo || new Date(membership.validTo).getTime() >= now)
+  );
+}
+
 /** 待审核或仍在有效期内的会员不能再登记（04 文档 §6.1 前置条件） */
 export function blocksNewRegistration(membership: Membership | null, now = Date.now()): boolean {
   if (!membership) return false;
   if (membership.status === 'PENDING') return true;
-  if (membership.status !== 'APPROVED') return false;
-  return !membership.validTo || new Date(membership.validTo).getTime() >= now;
+  return isActiveMembership(membership, now);
 }
 
 /** 团体会员或乐团负责人要填单位名称（04 文档 §6.1 第 3 条） */

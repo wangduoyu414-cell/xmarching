@@ -24,6 +24,14 @@ export function setSoundEnabled(value: boolean) {
   if (value) play('hit');
 }
 
+export function useSoundSupported() {
+  return useSyncExternalStore(
+    subscribe,
+    () => typeof AudioContext !== 'undefined',
+    () => false,
+  );
+}
+
 export function useSoundEnabled(): boolean {
   return useSyncExternalStore(
     subscribe,

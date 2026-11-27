@@ -1,3 +1,4 @@
+import { ContentSocial } from '@/components/social/SocialHub';
 import { clsx } from 'clsx';
 import { ArrowLeft, ArrowRight, CalendarDays, MapPin, Ticket, Users } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -239,10 +240,11 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
         )}
       </div>
 
+      <ContentSocial accounts={site.social} />
       {article.related.length > 0 && (
         <section className="bg-surface py-14">
           <div className="container-content">
-            <SectionTitle yard={10} title={t('related')} en="Related" />
+            <SectionTitle title={t('related')} en="Related" />
             <ul className="grid gap-6 md:grid-cols-3">
               {article.related.slice(0, 3).map((item) => (
                 <li key={item.id}>

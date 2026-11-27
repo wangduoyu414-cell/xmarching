@@ -14,7 +14,6 @@ export function HallGlimpse({ experts }: { experts: ExpertCard[] }) {
     <section className="bg-surface py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
-          yard={40}
           title={t('hallTitle')}
           en="Hall of Fame"
           action={

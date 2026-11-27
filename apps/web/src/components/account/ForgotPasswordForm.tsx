@@ -26,7 +26,7 @@ interface Values {
 }
 
 /** 找回密码：只能用已验证的手机号或邮箱（04 文档 §2.1）；成功后所有设备需要重新登录 */
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ from }: { from: string }) {
   const t = useTranslations('account');
   const tf = useTranslations('form');
   const locale = useLocale();
@@ -107,7 +107,7 @@ export function ForgotPasswordForm() {
         }),
       );
       setFlash('passwordReset');
-      router.replace('/login');
+      router.replace('/login?from=' + encodeURIComponent(from));
     } catch (error) {
       const message = errorText(error);
       if (!applyFieldError(error, form.setError, message, { VERIFY_CODE_INVALID: 'code' }))
@@ -153,7 +153,10 @@ export function ForgotPasswordForm() {
           {t('resetSubmit')}
         </Button>
         <p className="text-center text-sm text-muted">
-          <Link href="/login" className="font-semibold text-navy hover:underline">
+          <Link
+            href={'/login?from=' + encodeURIComponent(from)}
+            className="font-semibold text-navy hover:underline"
+          >
             {t('backToLogin')}
           </Link>
         </p>

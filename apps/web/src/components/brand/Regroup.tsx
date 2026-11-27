@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { SystemIllustration } from './SystemIllustration';
 import { useRouter } from '@/i18n/navigation';
 
 /** 站成 X 的 17 个点（与 DrillX 相同），以及走散时各自偏开的位置（固定值，服务端和浏览器一致） */
@@ -39,32 +40,50 @@ export function Regroup({ label }: { label: string }) {
   const router = useRouter();
   const [formed, setFormed] = useState(false);
 
+  useEffect(() => {
+    if (!formed) return;
+    const timer = setTimeout(() => router.push('/'), 1200);
+    return () => clearTimeout(timer);
+  }, [formed, router]);
+
   const regroup = () => {
     if (formed) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return router.push('/');
     setFormed(true);
-    setTimeout(() => router.push('/'), 1200);
   };
 
   return (
     <div className="flex flex-col items-center">
-      <svg viewBox="0 0 200 200" aria-hidden="true" className="size-44 overflow-visible sm:size-52">
-        {X.map(([x, y], index) => (
-          <circle
-            key={`${x}-${y}`}
-            cx={x}
-            cy={y}
-            r={6}
-            fill={FILL[index % FILL.length]}
-            style={{
-              transform: formed
-                ? 'none'
-                : `translate(${DRIFT[index]![0]}px, ${DRIFT[index]![1]}px)`,
-              transition: `transform 0.8s cubic-bezier(.3,1.3,.5,1) ${index * 30}ms`,
-            }}
-          />
-        ))}
-      </svg>
+      <div className="flex items-center justify-center gap-4">
+        <SystemIllustration
+          name="lost"
+          className={
+            'size-24 sm:size-32 transition-opacity motion-reduce:transition-none ' +
+            (formed ? 'opacity-0' : 'opacity-100')
+          }
+        />
+        <svg
+          viewBox="0 0 200 200"
+          aria-hidden="true"
+          className="size-44 overflow-visible sm:size-52"
+        >
+          {X.map(([x, y], index) => (
+            <circle
+              key={`${x}-${y}`}
+              cx={x}
+              cy={y}
+              r={6}
+              fill={FILL[index % FILL.length]}
+              style={{
+                transform: formed
+                  ? 'none'
+                  : `translate(${DRIFT[index]![0]}px, ${DRIFT[index]![1]}px)`,
+                transition: `transform 0.8s cubic-bezier(.3,1.3,.5,1) ${index * 20}ms`,
+              }}
+            />
+          ))}
+        </svg>
+      </div>
       <button type="button" onClick={regroup} className="btn btn-red mt-10">
         {label}
       </button>

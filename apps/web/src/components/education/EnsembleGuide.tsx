@@ -153,7 +153,7 @@ export function EnsembleGuide() {
   );
   return (
     <section className="container-content py-12 md:py-16">
-      <SectionTitle yard={30} title={t('guideTitle')} en="Ensembles and events" />
+      <SectionTitle title={t('guideTitle')} en="Ensembles and events" />
       <p className="-mt-4 mb-8 text-sm text-muted">{t('guideSource')}</p>
       <div className="space-y-10">
         {group(t('bandGroup'), BANDS)}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSite } from '../providers/AppProviders';
 import { useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Lock } from 'lucide-react';
@@ -9,7 +10,8 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useMe } from '@/lib/session';
 import type { VoteCampaign } from '@/lib/types';
 import { useErrorText } from '../account/errors';
-import { buzz, campaignKey, useCampaign, useVote } from './hooks';
+import { buzz, campaignKey, useCampaign, useVote, voteLimit } from './hooks';
+import { TeamTile } from './TeamTile';
 import { WorkTile } from './WorkTile';
 
 /**
@@ -30,7 +32,7 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
   const live = data ?? campaign;
   const my = data?.my ?? null;
   const { rules } = live;
-  const ongoing = live.phase === 'ONGOING';
+  const voting = useSite().features.voting;
   const perItem = (my?.perItem ?? {}) as Record<string, number>;
   const remaining = my ? my.remainingToday : rules.votesPerUserPerDay;
 
@@ -50,14 +52,15 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
                 item.itemId === itemId ? { ...item, voteCount: result.voteCount } : item,
               ),
               my: {
-                votesToday: rules.votesPerUserPerDay - result.remainingToday,
+                votesToday: result.myVotesToday,
                 remainingToday: result.remainingToday,
-                perItem: { ...perItem, [itemId]: result.myVotesToday },
+                perItem: { ...perItem, [itemId]: (perItem[itemId] ?? 0) + 1 },
                 captchaRequired: result.captchaRequired,
               },
             }
           : old,
       );
+      await queryClient.invalidateQueries({ queryKey: campaignKey(live.id) });
       buzz();
       setMessage({ tone: 'ok', text: t('voted', { remaining: result.remainingToday }) });
     } catch (error) {
@@ -110,15 +113,26 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
       )}
       <ul className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
         {live.items.map((item) => {
-          const used = perItem[item.itemId] ?? 0;
-          const blocked = !ongoing || remaining <= 0 || used >= rules.maxVotesPerItemPerUserPerDay;
+          const limit = voteLimit(live, item.itemId);
+          const disabledLabel = !voting
+            ? t('votingClosed')
+            : live.phase !== 'ONGOING'
+              ? t(`phase.${live.phase}`)
+              : limit
+                ? t(limit)
+                : null;
+          const blocked = !!disabledLabel || (!!me && !my) || pending !== null;
           return (
             <li key={item.itemId}>
-              <WorkTile work={item.work} />
+              {item.work ? (
+                <WorkTile work={item.work} />
+              ) : item.team ? (
+                <TeamTile team={item.team} />
+              ) : null}
               <div className="mt-3 flex items-center justify-between gap-3">
                 {item.voteCount !== null ? (
                   <span className="flex items-baseline gap-2">
-                    {item.rank !== null && (
+                    {item.rank !== null && item.voteCount > 0 && (
                       <span className="bg-brass-plate px-1.5 font-num text-sm text-navy-deep">
                         {item.rank}
                       </span>
@@ -136,11 +150,11 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
                 )}
                 <button
                   type="button"
-                  disabled={blocked || pending === item.itemId}
+                  disabled={blocked}
                   onClick={() => cast(item.itemId)}
                   className="btn btn-sm btn-red disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50 disabled:hover:translate-y-0"
                 >
-                  {used > 0 && !ongoing ? t('votedLabel') : t('voteForThis')}
+                  {disabledLabel ?? t('voteForThis')}
                 </button>
               </div>
             </li>

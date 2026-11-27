@@ -1,38 +1,48 @@
 'use client';
+import { PageSkeleton } from '../brand/PageSkeleton';
 
+import { useState } from 'react';
+import { AccountPager } from '../account/AccountPager';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
-import { MePanel } from '../account/MeShell';
+import { useErrorText } from '../account/errors';
+import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { StatusStamp } from '../brand/StatusStamp';
 import { ENTRY_STAMP } from './entry-status';
 
 /** 报名记录（思维导图 #28）：每条报名是一张票根，状态是印章（docs/04 §5.3） */
 export function MyRegistrations() {
+  const errorText = useErrorText();
   const t = useTranslations('registration');
   const tm = useTranslations('me');
   const format = useFormatter();
   const locale = useLocale();
+  const [page, setPage] = useState(1),
+    user = useCurrentUser();
   const list = useQuery({
-    queryKey: ['my-registrations'],
+    queryKey: ['my-registrations', user.id, page],
     queryFn: () =>
       call(() =>
-        api.GET('/api/v1/me/registrations', { params: { query: { page: 1, pageSize: 50 } } }),
+        api.GET('/api/v1/me/registrations', { params: { query: { page, pageSize: 50 } } }),
       ),
   });
 
   return (
     <MePanel title={tm('registrations')}>
       {list.isLoading ? (
-        <div className="flex justify-center py-10 text-navy/50">
-          <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-        </div>
+        <PageSkeleton />
+      ) : list.isError ? (
+        <p role="alert" className="py-6 text-accent">
+          {errorText(list.error)}
+        </p>
       ) : !list.data || list.data.items.length === 0 ? (
         <EmptyState
+          illustration="registrations"
           text={t('myEmpty')}
           action={
             <Link href="/season" className="btn btn-navy">
@@ -85,6 +95,7 @@ export function MyRegistrations() {
           ))}
         </ul>
       )}
+      <AccountPager page={page} total={list.data?.total ?? 0} size={50} onChange={setPage} />
     </MePanel>
   );
 }

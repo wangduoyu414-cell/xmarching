@@ -7,3 +7,17 @@ export function alternateLanguages(href: string): Record<string, string> {
     routing.locales.map((locale) => [locale, getPathname({ locale, href })]),
   );
 }
+
+/** The social card pairs the page's published title with its cover or the alliance field image. */
+export function shareCard(
+  title: string,
+  description?: string,
+  image?: string,
+  type: 'website' | 'article' = 'website',
+) {
+  const images = [image || '/brand/share-card.jpg'];
+  return {
+    openGraph: { type, title, description, images, siteName: 'Xmarching Arts International' },
+    twitter: { card: 'summary_large_image' as const, title, description, images },
+  };
+}

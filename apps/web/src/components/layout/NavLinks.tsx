@@ -9,6 +9,8 @@ export interface NavItem {
 }
 
 export function isActive(pathname: string, href: string): boolean {
+  if (href === '/review' && /^\/(works|teams)(\/|$)/.test(pathname)) return true;
+  if (href === '/season' && pathname.startsWith('/events/')) return true;
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -16,7 +18,7 @@ export function isActive(pathname: string, href: string): boolean {
 export function NavLinks({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
   return (
-    <nav aria-label={label} className="hidden h-full lg:block">
+    <nav aria-label={label} className="header-nav h-full">
       <ul className="flex h-full items-center gap-0.5 xl:gap-1.5">
         {items.map((item) => {
           const active = isActive(pathname, item.href);

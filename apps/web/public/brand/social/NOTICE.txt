@@ -1,0 +1,10 @@
+Platform marks identify the named services; trademarks belong to their respective owners.
+Default assets are hosted locally, not loaded from the platforms.
+
+Simple Icons contributors: https://github.com/simple-icons/simple-icons (CC0-1.0).
+Source: @iconify-json/simple-icons 1.2.101.
+Remix Icon contributors: https://github.com/cyberalien/RemixIcon (Apache-2.0 distribution).
+Source: @iconify-json/ri 1.2.10, wechat-channels-fill.
+ByteDance IconPark contributors: https://github.com/bytedance/IconPark (Apache-2.0).
+Source: @iconify-json/icon-park-solid 1.2.2, tiktok and jinritoutiao.
+SVG viewBox and monochrome rendering adapted for the site. Apache license: ./Apache-2.0.txt

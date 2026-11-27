@@ -201,6 +201,13 @@ export function MembershipForm({
     </span>
   ));
 
+  if (
+    !['MEMBERSHIP_NOTICE', 'ID_INFO_NOTICE'].every((key) =>
+      site.membershipConsents.some((page) => page.key === key),
+    )
+  ) {
+    return <Alert tone="warning">{t('termsUnavailable')}</Alert>;
+  }
   if (!hasContact)
     return (
       <Alert tone="warning">

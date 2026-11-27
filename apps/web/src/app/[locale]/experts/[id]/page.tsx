@@ -1,3 +1,4 @@
+import { EditorialLinks } from '@/components/content/EditorialLinks';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -7,7 +8,7 @@ import { ExpertProfile } from '@/components/experts/ExpertProfile';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getExpert } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; id: string }> };
 
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: expert.name,
     description: expert.title,
     alternates: { languages },
-    openGraph: { title: expert.name, description: expert.title, images: [expert.photo.url] },
+    ...shareCard(expert.name, expert.title, expert.photo.url),
     robots: expert.isFallback ? { index: false } : undefined,
   };
 }
@@ -49,6 +50,7 @@ export default async function ExpertPage({ params }: Props) {
           <ExpertProfile expert={expert} headingLevel="h1" />
         </Reveal>
       </div>
+      <EditorialLinks type="EXPERT" id={expert.id} locale={locale} />
     </div>
   );
 }

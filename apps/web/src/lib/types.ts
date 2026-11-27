@@ -72,3 +72,16 @@ export type ArticlePreview = Schemas['ArticlePreviewDto'];
 export type PageView = ResponseData<'/api/v1/pages/{key}', 'get'>;
 export type PagePreview = Schemas['PagePreviewDto'];
 export type SitemapEntry = ResponseData<'/api/v1/sitemap', 'get'>[number];
+
+export type SeasonWinners = ResponseData<'/api/v1/seasons/{year}/winners', 'get'>;
+export type SeasonDocument = SeasonView['documents'][number];
+export type CourseCatalog = ResponseData<'/api/v1/courses/catalog', 'get'>;
+export type CourseCard = CourseCatalog['courses'][number];
+export type CourseList = ResponseData<'/api/v1/courses', 'get'>;
+export type CourseDetail = ResponseData<'/api/v1/courses/{slug}', 'get'>;
+export type LessonItem = CourseDetail['lessons'][number];
+export type LessonPlay = ResponseData<'/api/v1/lessons/{id}/play', 'post'>;
+export type MyCourse = ResponseData<'/api/v1/me/learning', 'get'>[number];
+export type EnrollmentView = ResponseData<'/api/v1/enrollments/{no}', 'get'>;
+export type ActivityView = NonNullable<ArticleDetail['activity']>;
+export type EventFollow = ResponseData<'/api/v1/events/{id}/follow', 'get'>;

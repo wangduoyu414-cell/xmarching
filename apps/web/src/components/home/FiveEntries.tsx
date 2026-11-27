@@ -4,8 +4,8 @@ import { Link } from '@/i18n/navigation';
 import { Reveal } from '../brand/Reveal';
 
 /**
- * 五项服务入口（基础文案“五大服务入口卡片”）：沿一条球场边线排开，码数 10–50。
- * 移入时整项向前一步，码数变红（docs/04 §5.1 ③）。
+ * 五项服务入口（基础文案“五大服务入口卡片”）：用图标标出各入口，下面以球场刻度收尾。
+ * 移入时整项向前一步，图标变红（docs/04 §5.1 ③）。
  */
 export function FiveEntries({ year }: { year: number }) {
   const t = useTranslations();
@@ -54,7 +54,7 @@ export function FiveEntries({ year }: { year: number }) {
         as="ol"
         className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0"
       >
-        {entries.map(({ href, icon: Icon, title, en, desc }, index) => (
+        {entries.map(({ href, icon: Icon, title, en, desc }) => (
           <li
             key={href}
             className="lg:border-l lg:border-navy/20 lg:px-5 lg:first:border-l-0 lg:first:pl-0"
@@ -63,14 +63,11 @@ export function FiveEntries({ year }: { year: number }) {
               href={href}
               className="group block transition-transform duration-200 ease-march hover:-translate-y-1"
             >
-              <span
+              <Icon
+                className="size-9 text-brass-dark transition-colors group-hover:text-accent"
                 aria-hidden="true"
-                className="font-num text-4xl leading-none text-brass transition-colors group-hover:text-accent"
-              >
-                {(index + 1) * 10}
-              </span>
+              />
               <span className="mt-4 flex items-center gap-2 text-navy">
-                <Icon className="size-5 shrink-0" aria-hidden="true" />
                 <span className="font-serif text-lg font-bold">{title}</span>
               </span>
               {showEnglish && (

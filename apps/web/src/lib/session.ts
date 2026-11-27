@@ -43,13 +43,21 @@ function setSignedInHint(on: boolean) {
 
 export const ME_KEY = ['me'] as const;
 
-async function fetchMe(): Promise<Me | null> {
+async function fetchMe(queryClient: ReturnType<typeof useQueryClient>): Promise<Me | null> {
   try {
     const me = await call(() => api.GET('/api/v1/me'));
+    const previous = queryClient.getQueryData<Me | null>(ME_KEY);
+    if (previous?.id !== me.id)
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
+      });
     setSignedInHint(true);
     return me;
   } catch (error) {
     if (isUnauthenticated(error)) {
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
+      });
       setSignedInHint(false);
       return null;
     }
@@ -62,10 +70,11 @@ async function fetchMe(): Promise<Me | null> {
  * required：需要登录的页面不看本地标记，一定向后端确认一次。
  */
 export function useMe({ required = false }: { required?: boolean } = {}) {
+  const queryClient = useQueryClient();
   const hinted = useSyncExternalStore(subscribeHint, readHint, () => false);
   const query = useQuery({
     queryKey: ME_KEY,
-    queryFn: fetchMe,
+    queryFn: () => fetchMe(queryClient),
     enabled: hinted || required,
     staleTime: 60_000,
     retry: false,
@@ -78,6 +87,9 @@ export function useSession() {
 
   const signedIn = useCallback(
     (me: Me) => {
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
+      });
       queryClient.setQueryData(ME_KEY, me);
       setSignedInHint(true);
     },
@@ -119,6 +131,7 @@ export function useCountries(): Country[] {
 }
 
 export type CodeScene =
+  | 'BIND'
   | 'LOGIN'
   | 'REGISTER'
   | 'RESET_PASSWORD'
@@ -139,7 +152,7 @@ export async function sendCode(input: {
   phone?: PhoneValue;
   email?: string;
 }): Promise<number> {
-  const captchaTicket = await getCaptchaTicket();
+  const captchaTicket = await getCaptchaTicket('sendCode');
   const result = await call(() =>
     api.POST('/api/v1/auth/codes', { body: { ...input, captchaTicket } }),
   );

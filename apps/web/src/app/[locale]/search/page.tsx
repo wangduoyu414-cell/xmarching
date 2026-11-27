@@ -9,7 +9,7 @@ import { SEARCH_TYPES, SearchHit, TYPE_ICON } from '@/components/search/SearchHi
 import { getPathname, Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getSearch } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 import type { SearchResult, SearchType } from '@/lib/types';
 
 type Param = string | string[] | undefined;
@@ -24,6 +24,7 @@ const ALL_SIZE = 60;
 const GROUP_SIZE = 5;
 /** 没有搜索词时，按类型直接去对应栏目 */
 const BROWSE: Record<SearchType, string> = {
+  EXPERT: '/experts',
   EVENT: '/season',
   ARTICLE: '/learning',
   PRODUCT: '/shop',
@@ -37,13 +38,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('search'),
+    ...shareCard(t('search'), t('searchSub')),
     description: t('searchSub'),
     alternates: { languages: alternateLanguages('/search') },
     ...(one(q) ? { robots: { index: false } } : {}),
   };
 }
 
-/** 搜索“检阅台”（docs/04 §5.10）：大搜索框，结果按赛事、文章、商品分组，每组有类型图标 */
+/** 搜索“检阅台”（docs/04 §5.10）：大搜索框，结果按赛事、文章、商品、人物分组，每组有类型图标 */
 export default async function SearchPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -133,7 +135,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
         ) : !result ? (
           <EmptyState text={t('failed')} />
         ) : total === 0 ? (
-          <EmptyState text={t('empty', { q })} />
+          <EmptyState illustration="search" text={t('empty', { q })} />
         ) : (
           <>
             <p className="text-sm text-muted">{t('resultCount', { count: total, q })}</p>

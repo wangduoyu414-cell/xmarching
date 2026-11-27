@@ -21,7 +21,6 @@ export function EducationGlimpse() {
     <section className="bg-surface py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
-          yard={40}
           title={t('baseTitle')}
           en="Training Base"
           action={

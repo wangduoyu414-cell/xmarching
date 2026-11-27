@@ -1,26 +1,11 @@
-import { Mail, MapPin, Phone, QrCode } from 'lucide-react';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { CSItem, SiteView } from '@/lib/types';
 import { Logo } from '../ui/Logo';
 
-/** 后台“社交平台”设置的平台代码（SocialSettingItemDto.platform）：国内平台按语言翻译，国际平台用品牌名 */
-const LOCAL_PLATFORMS = {
-  WECHAT_OFFICIAL: 'platformWechatOfficial',
-  WECHAT_CHANNELS: 'platformWechatChannels',
-  WEIBO: 'platformWeibo',
-  DOUYIN: 'platformDouyin',
-  XIAOHONGSHU: 'platformXiaohongshu',
-} as const;
-const BRAND_PLATFORMS: Record<string, string> = {
-  BILIBILI: 'bilibili',
-  FACEBOOK: 'Facebook',
-  INSTAGRAM: 'Instagram',
-  X: 'X',
-  YOUTUBE: 'YouTube',
-  LINE: 'LINE',
-  TIKTOK: 'TikTok',
-};
+import { SharePage } from './SharePage';
+import { SocialAccounts } from '../about/SocialAccounts';
 
 const PARADE_COLORS = [
   'var(--color-brass)',
@@ -57,9 +42,18 @@ function Parade() {
  * 页脚：夜场蓝底 + 码线 + 巡游小点。联系信息、企业微信客服二维码、官方平台按基础文案，
  * 内容都取自后台设置（站点联系方式、社交平台、通用客服）。
  */
-export function SiteFooter({ site, services }: { site: SiteView; services: CSItem[] }) {
+export function SiteFooter({
+  site,
+  services,
+  hasLegalNotice,
+}: {
+  site: SiteView;
+  services: CSItem[];
+  hasLegalNotice: boolean;
+}) {
   const t = useTranslations('footer');
   const nav = useTranslations('nav');
+  const tools = useTranslations('accountTools');
   const year = site.currentSeason?.year ?? 2026;
   const qr = services.find((item) => item.wechatQr)?.wechatQr ?? null;
   const links = [
@@ -69,6 +63,7 @@ export function SiteFooter({ site, services }: { site: SiteView; services: CSIte
     { href: '/education', label: nav('education') },
     { href: '/shop', label: t('shop') },
     { href: '/about/join', label: t('join') },
+    ...(site.features.newsletter ? [{ href: '/newsletter', label: tools('newsletter') }] : []),
   ];
 
   return (
@@ -81,27 +76,7 @@ export function SiteFooter({ site, services }: { site: SiteView; services: CSIte
             Xmarching Arts International
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed">{t('intro')}</p>
-          {site.social.length > 0 && (
-            <ul className="mt-5 flex flex-wrap gap-2" aria-label={t('social')}>
-              {site.social.map((item) => {
-                const local = LOCAL_PLATFORMS[item.platform as keyof typeof LOCAL_PLATFORMS];
-                const label = local ? t(local) : (BRAND_PLATFORMS[item.platform] ?? item.platform);
-                const className =
-                  'block border border-white/20 px-2.5 py-1 text-xs text-white/80 hover:border-brass-light hover:text-white';
-                return (
-                  <li key={item.platform}>
-                    {item.url ? (
-                      <a href={item.url} target="_blank" rel="noreferrer" className={className}>
-                        {label}
-                      </a>
-                    ) : (
-                      <span className={className}>{label}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <SocialAccounts accounts={site.social} dark />
         </div>
         <nav aria-label={t('quickLinks')}>
           <h2 className="mb-4 font-serif font-bold tracking-wider text-white">{t('quickLinks')}</h2>
@@ -149,23 +124,31 @@ export function SiteFooter({ site, services }: { site: SiteView; services: CSIte
             )}
           </ul>
         </div>
-        <div>
-          <h2 className="mb-4 font-serif font-bold tracking-wider text-white">{t('wechat')}</h2>
-          <div className="grid size-28 place-items-center bg-white p-1.5 ring-1 ring-brass/60 ring-offset-4 ring-offset-footer">
-            {qr ? (
-              // eslint-disable-next-line @next/next/no-img-element -- 二维码来自 CDN，原样显示以保证能扫
-              <img src={qr.url} alt={qr.alt || t('wechat')} className="size-full object-contain" />
-            ) : (
-              <QrCode className="size-14 text-navy/40" aria-hidden="true" />
-            )}
+        {qr && (
+          <div>
+            <h2 className="mb-4 font-serif font-bold tracking-wider text-white">{t('wechat')}</h2>
+            <div className="grid size-40 place-items-center bg-white p-1.5 ring-1 ring-brass/60 ring-offset-4 ring-offset-footer">
+              <a href={qr.url} target="_blank" rel="noreferrer" className="block size-full">
+                {/* eslint-disable-next-line @next/next/no-img-element -- Use the supplied QR at its original proportions. */}
+                <img
+                  src={qr.url}
+                  alt={qr.alt || t('wechat')}
+                  className="size-full object-contain"
+                />
+              </a>
+            </div>
+            <p className="mt-4 text-xs">{t('wechatHint')}</p>
           </div>
-          <p className="mt-4 text-xs">{t('wechatHint')}</p>
-        </div>
+        )}
       </div>
       <div className="border-t border-white/10">
         <div className="container-content flex flex-col gap-3 py-5 text-xs md:flex-row md:items-center md:justify-between">
-          <p>{t('rights', { year: new Date().getFullYear() })}</p>
+          <div>
+            <p>{t('rights', { year: new Date().getFullYear() })}</p>
+            <p>{t('timeZoneNote')}</p>
+          </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <SharePage />
             {site.icp.icpNumber && (
               <a
                 href={site.icp.icpUrl}
@@ -186,15 +169,21 @@ export function SiteFooter({ site, services }: { site: SiteView; services: CSIte
                 {site.icp.policeNumber}
               </a>
             )}
-            <Link href="/legal/privacy-policy" className="hover:text-white">
-              {t('privacy')}
-            </Link>
-            <Link href="/legal/user-agreement" className="hover:text-white">
-              {t('terms')}
-            </Link>
-            <Link href="/legal/legal-notice" className="hover:text-white">
-              {t('legal')}
-            </Link>
+            {site.registrationConsents.some((page) => page.key === 'PRIVACY_POLICY') && (
+              <Link href="/legal/privacy-policy" className="hover:text-white">
+                {t('privacy')}
+              </Link>
+            )}
+            {site.registrationConsents.some((page) => page.key === 'USER_AGREEMENT') && (
+              <Link href="/legal/user-agreement" className="hover:text-white">
+                {t('terms')}
+              </Link>
+            )}
+            {hasLegalNotice && (
+              <Link href="/legal/legal-notice" className="hover:text-white">
+                {t('legal')}
+              </Link>
+            )}
           </div>
         </div>
       </div>

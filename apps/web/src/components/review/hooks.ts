@@ -4,6 +4,7 @@ import { ApiError } from '@xmarching/api-types';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getCaptchaTicket } from '@/lib/captcha';
+import type { VoteCampaign } from '@/lib/types';
 import { api, call } from '@/lib/client';
 
 export const workKey = (id: string) => ['work', id] as const;
@@ -25,6 +26,18 @@ export function useCampaign(id: string) {
     queryFn: () => call(() => api.GET('/api/v1/vote-campaigns/{id}', { params: { path: { id } } })),
     staleTime: 30_000,
   });
+}
+
+/** Only a reached limit disables another vote. An earlier vote may still leave votes on this item. */
+export function voteLimit(campaign: VoteCampaign | undefined, itemId: string) {
+  if (!campaign?.my) return null;
+  if (
+    (campaign.my.perItem as Record<string, number>)[itemId] >=
+    campaign.rules.maxVotesPerItemPerUserPerDay
+  )
+    return 'itemLimit' as const;
+  if (campaign.my.remainingToday <= 0) return 'dailyLimit' as const;
+  return null;
 }
 
 /**
@@ -50,7 +63,7 @@ export function useVote() {
         return await send();
       } catch (error) {
         if (error instanceof ApiError && error.code === 'CAPTCHA_REQUIRED')
-          return await send(await getCaptchaTicket());
+          return await send(await getCaptchaTicket('vote'));
         throw error;
       }
     } finally {

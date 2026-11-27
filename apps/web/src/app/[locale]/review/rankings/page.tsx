@@ -1,14 +1,15 @@
 import { clsx } from 'clsx';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
-import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { RankingBoard } from '@/components/review/RankingBoard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getRankings } from '@/lib/api';
 import type { RankingType } from '@/lib/types';
-import { alternateLanguages } from '@/lib/seo';
+import { zonedTime } from '@/lib/format';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = {
   params: Promise<{ locale: AppLocale }>;
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'review' });
   return {
     title: t('rankingsTitle'),
+    ...shareCard(t('rankingsTitle'), t('rankingsSub')),
     alternates: { languages: alternateLanguages('/review/rankings') },
   };
 }
@@ -34,9 +36,8 @@ export default async function RankingsPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const requested = (await searchParams).type as RankingType | undefined;
   const type = requested && TYPES.includes(requested) ? requested : 'POPULAR';
-  const [t, format, view] = await Promise.all([
+  const [t, view] = await Promise.all([
     getTranslations('review'),
-    getFormatter(),
     getRankings(locale, { type, pageSize: 50 }),
   ]);
   const scope = view.campaign?.title ?? view.season?.name ?? null;
@@ -77,10 +78,7 @@ export default async function RankingsPage({ params, searchParams }: Props) {
             </h2>
             <p className="text-xs text-white/50">
               {t('updatedAt', {
-                time: format.dateTime(new Date(view.updatedAt), {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }),
+                time: zonedTime(view.updatedAt, locale),
               })}
             </p>
           </div>

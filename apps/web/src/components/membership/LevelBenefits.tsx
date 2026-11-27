@@ -2,6 +2,7 @@
 
 import { BadgePercent, CalendarClock, ClipboardCheck } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useSite } from '../providers/AppProviders';
 import { discountText } from '@/lib/membership';
 import { useMembershipLevels } from './hooks';
 
@@ -10,7 +11,11 @@ export function LevelBenefits() {
   const t = useTranslations('membership');
   const locale = useLocale();
   const { data: levels = [] } = useMembershipLevels();
-  if (levels.length === 0) return <div />;
+  const { membershipConsents } = useSite();
+  const open = ['MEMBERSHIP_NOTICE', 'ID_INFO_NOTICE'].every((key) =>
+    membershipConsents.some((page) => page.key === key),
+  );
+  if (!open || levels.length === 0) return <div />;
   return (
     <aside className="space-y-4">
       {levels.map((level) => {

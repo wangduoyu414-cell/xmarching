@@ -1,12 +1,16 @@
 'use client';
+import { PageSkeleton } from '../brand/PageSkeleton';
 
+import { useState } from 'react';
+import { AccountPager } from '../account/AccountPager';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
-import { MePanel } from '../account/MeShell';
+import { useErrorText } from '../account/errors';
+import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { FlagTag } from '../brand/FlagTag';
 import { useCurrency } from '../CurrencyProvider';
@@ -14,25 +18,31 @@ import { ORDER_TONE } from './order-status';
 
 /** 我的订单（思维导图 #28）：每笔订单像一张票根，状态是三角旗 */
 export function MyOrders() {
+  const errorText = useErrorText();
   const t = useTranslations('orders');
   const tm = useTranslations('me');
   const format = useFormatter();
   const locale = useLocale();
   const { currencies } = useCurrency();
+  const [page, setPage] = useState(1),
+    user = useCurrentUser();
   const orders = useQuery({
-    queryKey: ['my-orders'],
+    queryKey: ['my-orders', user.id, page],
     queryFn: () =>
-      call(() => api.GET('/api/v1/me/orders', { params: { query: { page: 1, pageSize: 20 } } })),
+      call(() => api.GET('/api/v1/me/orders', { params: { query: { page, pageSize: 20 } } })),
   });
 
   return (
     <MePanel title={tm('orders')}>
       {orders.isLoading ? (
-        <div className="flex justify-center py-10 text-navy/50">
-          <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-        </div>
+        <PageSkeleton />
+      ) : orders.isError ? (
+        <p role="alert" className="py-6 text-accent">
+          {errorText(orders.error)}
+        </p>
       ) : !orders.data || orders.data.items.length === 0 ? (
         <EmptyState
+          illustration="orders"
           text={t('empty')}
           action={
             <Link href="/shop" className="btn btn-navy">
@@ -93,6 +103,7 @@ export function MyOrders() {
           })}
         </ul>
       )}
+      <AccountPager page={page} total={orders.data?.total ?? 0} size={20} onChange={setPage} />
     </MePanel>
   );
 }

@@ -1,9 +1,10 @@
 import { clsx } from 'clsx';
 import { ArrowRight, Trophy } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { HomeView } from '@/lib/types';
 import { Reveal } from '../brand/Reveal';
+import { zonedTime } from '@/lib/format';
 import { WorkTile } from '../review/WorkTile';
 import { SectionTitle } from '../ui/SectionTitle';
 
@@ -18,12 +19,14 @@ export function SeasonReview({
 }) {
   const t = useTranslations('home');
   const format = useFormatter();
-  const { featuredWorks, currentVote, topRanking } = home;
+  const locale = useLocale();
+  const { featuredWorks, currentVote } = home;
+  const topRanking = home.topRanking.filter((e) => (e.voteCount ?? 0) > 0);
   const hasSidebar = Boolean(currentVote) || topRanking.length > 0;
   if (featuredWorks.length === 0 && !hasSidebar) return null;
 
   return (
-    <section className="relative overflow-hidden bg-navy-deep bg-yard py-16 text-white md:py-20">
+    <section className="relative overflow-hidden bg-navy-deep review-lights py-16 text-white md:py-20">
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-40 left-1/4 size-[36rem] rounded-full bg-[radial-gradient(circle,rgb(242_180_55/16%),transparent_65%)]"
@@ -34,7 +37,6 @@ export function SeasonReview({
       />
       <Reveal className="container-content relative">
         <SectionTitle
-          yard={20}
           title={t('reviewTitle')}
           en="Season Review"
           tone="light"
@@ -74,14 +76,11 @@ export function SeasonReview({
                   <p className="mt-1 font-serif text-xl font-bold">{currentVote.title}</p>
                   <p className="mt-2 text-sm text-white/80">
                     {t('voteEnds', {
-                      date: format.dateTime(new Date(currentVote.endAt), {
-                        month: 'long',
-                        day: 'numeric',
-                      }),
+                      date: zonedTime(currentVote.endAt, locale),
                     })}
                   </p>
                   <Link
-                    href="/review"
+                    href={`/review/vote/${currentVote.id}`}
                     className="btn btn-sm mt-5 bg-white text-accent hover:bg-white/90"
                   >
                     {t('voteNow')}

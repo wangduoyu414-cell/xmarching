@@ -49,7 +49,11 @@ export function isValidBirthDate(birthDate: string, today: string): boolean {
 
 /** 只允许跳回站内地址，防止 ?from= 被用来跳到外部网站 */
 export function safeRedirect(from: string | null | undefined, fallback = '/me'): string {
-  return from && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/\\')
+  return from &&
+    from.startsWith('/') &&
+    !from.startsWith('//') &&
+    !from.includes('\\') &&
+    !Array.from(from).some((c) => c.charCodeAt(0) < 32)
     ? from
     : fallback;
 }

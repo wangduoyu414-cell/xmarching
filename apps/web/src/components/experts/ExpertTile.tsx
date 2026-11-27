@@ -1,6 +1,6 @@
 import { Link } from '@/i18n/navigation';
 import type { ExpertCard } from '@/lib/types';
-import { Enso } from '../brand/Enso';
+import { ExpertPortrait } from './ExpertPortrait';
 
 /**
  * 名人卡：肖像在一笔圆里，名字压在黄铜铭牌上，移入时照片转为原色、铭牌掠过一道光（docs/04 §5.5）。
@@ -9,16 +9,7 @@ import { Enso } from '../brand/Enso';
 export function ExpertTile({ expert }: { expert: ExpertCard }) {
   return (
     <Link href={`/experts/${expert.id}`} className="group block text-center">
-      <span className="relative mx-auto block aspect-square w-full max-w-[13rem]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 肖像来自 CDN */}
-        <img
-          src={expert.photo.url}
-          alt=""
-          loading="lazy"
-          className="absolute left-[11%] top-[11%] size-[78%] rounded-full object-cover object-top grayscale-[30%] transition duration-500 group-hover:grayscale-0"
-        />
-        <Enso className="absolute inset-0 size-full text-accent" />
-      </span>
+      <ExpertPortrait src={expert.photo.url} alt="" />
       <span className="relative mt-4 inline-block overflow-hidden bg-brass-plate px-4 py-1 font-serif text-lg font-bold tracking-wider text-navy-deep">
         {expert.name}
         <span

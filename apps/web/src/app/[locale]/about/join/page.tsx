@@ -5,7 +5,7 @@ import { LevelBenefits } from '@/components/membership/LevelBenefits';
 import { JoinFlow, Loading } from '@/components/membership/JoinFlow';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { AppLocale } from '@/i18n/routing';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale }> };
 
@@ -14,6 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'membership' });
   return {
     title: t('joinTitle'),
+    ...shareCard(t('joinTitle'), t('joinSubtitle')),
     description: t('joinSubtitle'),
     alternates: { languages: alternateLanguages('/about/join') },
   };

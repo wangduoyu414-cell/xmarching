@@ -1,3 +1,5 @@
+import { AskLink } from '@/components/account/AskLink';
+import { EditorialLinks } from '@/components/content/EditorialLinks';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -11,7 +13,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getProduct } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -29,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: product.seo.description || product.subtitle || undefined,
     alternates: { languages },
-    openGraph: { title, images: product.cover ? [product.cover.url] : undefined },
+    ...shareCard(title, product.subtitle || undefined, product.cover?.url),
     robots: product.isFallback ? { index: false } : undefined,
   };
 }
@@ -73,7 +75,7 @@ export default async function ProductPage({ params }: Props) {
       <div className="mt-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {product.description && (
           <section className="min-w-0">
-            <SectionTitle yard={10} title={t('details')} en="Details" />
+            <SectionTitle title={t('details')} en="Details" />
             <RichContent html={product.description} />
           </section>
         )}
@@ -92,6 +94,8 @@ export default async function ProductPage({ params }: Props) {
           </aside>
         )}
       </div>
+      <AskLink type="PRODUCT" id={product.id} name={product.name} />
+      <EditorialLinks type="PRODUCT" id={product.id} locale={locale} />
     </div>
   );
 }

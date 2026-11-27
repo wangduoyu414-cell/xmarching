@@ -9,10 +9,27 @@ import type { SitemapEntry } from '@/lib/types';
 export const revalidate = 3600;
 
 /** 栏目首页，每种语言都有 */
-const SECTIONS = ['/', '/season', '/experts', '/learning', '/shop', '/about'];
+const SECTIONS = [
+  '/',
+  '/season',
+  '/experts',
+  '/learning',
+  '/shop',
+  '/about',
+  '/education',
+  '/review',
+  '/review/rankings',
+];
 
 /** 内容详情的地址。还没有页面的类型先不列，对应页面上线时补上 */
 const DETAIL_PATHS: Partial<Record<SitemapEntry['type'], (key: string) => string | null>> = {
+  EVENT: (key) => `/events/${key}`,
+  EXPERT: (key) => `/experts/${key}`,
+  BASE: (key) => `/about/bases/${key}`,
+  PRODUCT: (key) => `/shop/${key}`,
+  TEAM: (key) => `/teams/${key}`,
+  WORK: (key) => `/works/${key}`,
+  SEASON: (key) => `/review?year=${key}`,
   ARTICLE: (key) => `/learning/${key}`,
   PAGE: pagePath,
 };

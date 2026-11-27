@@ -1,4 +1,5 @@
 import { Eye } from 'lucide-react';
+import { DraftProfile, type ProfileDraft } from '@/components/content/DraftProfile';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -14,8 +15,7 @@ type Props = {
   searchParams: Promise<{ token?: string }>;
 };
 
-/** 后台已接入预览的内容类型；其余类型随对应页面上线再加 */
-const TYPES = new Set(['article', 'page']);
+const TYPES = new Set(['article', 'page', 'base', 'expert', 'event', 'product', 'team', 'work']);
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -31,7 +31,7 @@ export default async function PreviewPage({ params, searchParams }: Props) {
   const [t, site, data] = await Promise.all([
     getTranslations('learning'),
     getSite(locale),
-    getPreview<ArticlePreview | PagePreview>(type, id, token, locale),
+    getPreview<ArticlePreview | PagePreview | ProfileDraft>(type, id, token, locale),
   ]);
 
   return (
@@ -45,12 +45,14 @@ export default async function PreviewPage({ params, searchParams }: Props) {
       {data &&
         (type === 'article' ? (
           <ArticleView article={data as ArticlePreview} site={site} />
-        ) : (
+        ) : type === 'page' ? (
           <LegalView
             page={data as PagePreview}
             site={site}
             english={LEGAL_ENGLISH[id as LegalKey]}
           />
+        ) : (
+          <DraftProfile type={type} data={data as ProfileDraft} />
         ))}
     </>
   );

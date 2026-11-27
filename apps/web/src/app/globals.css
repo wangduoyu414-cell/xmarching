@@ -66,7 +66,8 @@
 @layer base {
   html {
     color: var(--color-ink);
-    background: var(--color-paper);
+    background: var(--color-paper) url('/brand/paper.webp') repeat;
+    background-size: 560px;
     -webkit-font-smoothing: antialiased;
     text-size-adjust: 100%;
   }
@@ -163,6 +164,20 @@
       transparent 1px 96px
     );
   }
+  .flag-silk-strip {
+    height: 0.55rem;
+    background: var(--color-navy) url('/brand/silk.webp') center 50% / 28rem auto repeat-x;
+  }
+  .review-lights {
+    background:
+      linear-gradient(105deg, rgb(14 30 51 / 96%), rgb(14 30 51 / 72%)),
+      url('/brand/lights.webp') center / cover;
+  }
+  .season-turf {
+    background:
+      linear-gradient(115deg, rgb(14 30 51 / 94%), rgb(14 30 51 / 84%)),
+      url('/brand/turf.webp') center / 48rem;
+  }
   .bg-drill-paper {
     background-image:
       linear-gradient(rgb(26 58 92 / 6%) 1px, transparent 1px),
@@ -207,27 +222,21 @@
   }
 
   /* 一笔圆：在 Reveal 里进入视口时描出，其他地方直接显示 */
-  .enso path {
+  .enso circle {
     fill: none;
     stroke: currentColor;
-    stroke-linecap: round;
     stroke-dasharray: 1;
   }
-  [data-reveal]:not([data-in]) .enso path {
+  [data-reveal]:not([data-in]) .enso circle {
     stroke-dashoffset: 1;
   }
-  [data-in] .enso path {
+  [data-in] .enso circle {
     animation: enso-draw 1.3s var(--ease-march) both;
-  }
-  [data-in] .enso path + path {
-    animation-delay: 0.35s;
   }
 
   /* 拉丝黄铜：铭牌、奖牌、会员证 */
   .bg-brass-plate {
-    background:
-      repeating-linear-gradient(90deg, rgb(255 255 255 / 13%) 0 1px, transparent 1px 3px),
-      linear-gradient(120deg, #9c7433, #d8b673 42%, #b48a45 62%, #8c6a2f);
+    background: #b48a45 url('/brand/brass.webp') center / 24rem;
   }
 }
 
@@ -453,5 +462,101 @@
   .rich-content iframe {
     width: 100%;
     aspect-ratio: 16 / 9;
+  }
+}
+
+.membership-pass {
+  background-image: repeating-radial-gradient(
+    ellipse at 110% 130%,
+    transparent 0 6px,
+    rgb(239 201 132 / 15%) 6px 7px
+  );
+}
+.field-plan {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(12.5% - 1px),
+    rgb(255 255 255 / 25%) calc(12.5% - 1px) 12.5%
+  );
+}
+.archive-poster {
+  background: repeating-linear-gradient(135deg, #1a3a5c 0 12px, #213f60 12px 13px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drill-assemble circle {
+    animation: drill-assemble 0.65s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+  }
+  .drill-assemble circle:nth-child(2n) {
+    --dx: 42px;
+    --dy: -34px;
+    animation-delay: 70ms;
+  }
+  .drill-assemble circle:nth-child(3n) {
+    --dx: -28px;
+    --dy: -45px;
+    animation-delay: 120ms;
+  }
+  .score-reveal {
+    display: inline-block;
+    transform-origin: center bottom;
+    animation: score-settle 0.45s ease-out;
+  }
+  .ticket-fold[open] > div {
+    animation: ticket-unfold 0.25s ease-out;
+  }
+  @keyframes drill-assemble {
+    from {
+      opacity: 0.1;
+      transform: translate(var(--dx, -45px), var(--dy, 32px));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes score-settle {
+    from {
+      opacity: 0.2;
+      transform: perspective(90px) rotateX(-55deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes ticket-unfold {
+    from {
+      opacity: 0.3;
+      transform: translateY(-0.35rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Container-relative ems also collapse the long translated navigation at enlarged text sizes. */
+.site-header {
+  container: site-header / inline-size;
+}
+.site-header .site-header-row {
+  max-width: 92rem;
+}
+.header-nav,
+.header-divider,
+.header-tools {
+  display: none;
+}
+@container site-header (min-width: 88em) {
+  .header-nav,
+  .header-divider {
+    display: block;
+  }
+  .header-tools {
+    display: flex;
+  }
+  .header-menu {
+    display: none;
   }
 }

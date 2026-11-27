@@ -9,7 +9,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getWork, getWorks } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; id: string }> };
 
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: work.title,
     description: work.description || work.team?.name,
     alternates: { languages },
-    openGraph: { title: work.title, images: work.cover ? [work.cover.url] : undefined },
+    ...shareCard(work.title, work.team?.name, work.cover?.url),
     robots: work.isFallback ? { index: false } : undefined,
   };
 }
@@ -109,7 +109,7 @@ export default async function WorkPage({ params }: Props) {
         )}
         {related.length > 0 && (
           <section className="mt-14">
-            <SectionTitle yard={10} title={t('moreFromEvent')} en="More shows" tone="light" />
+            <SectionTitle title={t('moreFromEvent')} en="More shows" tone="light" />
             <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((item) => (
                 <li key={item.id}>

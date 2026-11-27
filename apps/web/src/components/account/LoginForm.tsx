@@ -1,4 +1,5 @@
 'use client';
+import { OAuthButtons } from './OAuth';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError } from '@xmarching/api-types';
@@ -8,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, useRouter } from '@/i18n/navigation';
-import { isValidEmail, isValidPhone, safeRedirect } from '@/lib/account-rules';
+import { isValidEmail, isValidPhone } from '@/lib/account-rules';
 import { getCaptchaTicket } from '@/lib/captcha';
 import { api, call } from '@/lib/client';
 import { saveRegisterTicket, takeFlash, type FlashKey } from '@/lib/flash';
@@ -44,7 +45,7 @@ async function login(body: {
       error.code === 'CAPTCHA_REQUIRED' &&
       body.method === 'PASSWORD'
     ) {
-      const captchaTicket = await getCaptchaTicket();
+      const captchaTicket = await getCaptchaTicket('passwordLogin');
       return call(() => api.POST('/api/v1/auth/login', { body: { ...body, captchaTicket } }));
     }
     throw error;
@@ -52,7 +53,7 @@ async function login(body: {
 }
 
 /** 登录：验证码登录（手机号或邮箱）、密码登录；未注册的号码验证后进入注册（04 文档 §1.4） */
-export function LoginForm() {
+export function LoginForm({ from }: { from: string }) {
   const t = useTranslations('account');
   const tf = useTranslations('form');
   const locale = useLocale();
@@ -155,11 +156,11 @@ export function LoginForm() {
           expiresIn: result.expiresIn,
           ...(result.channel === 'SMS' ? { phone: values.phone } : { email }),
         });
-        router.push('/register');
+        router.push('/register?from=' + encodeURIComponent(from));
         return;
       }
       signedIn(result.user);
-      router.replace(safeRedirect(new URLSearchParams(window.location.search).get('from'), '/me'));
+      router.replace(from);
     } catch (error) {
       const message = errorText(error);
       if (!applyFieldError(error, form.setError, message, { VERIFY_CODE_INVALID: 'code' }))
@@ -174,6 +175,7 @@ export function LoginForm() {
 
   return (
     <FormProvider {...form}>
+      <OAuthButtons from={from} />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {flash && <Alert tone="success">{t(`flash.${flash}`)}</Alert>}
         <div
@@ -220,7 +222,10 @@ export function LoginForm() {
             name="password"
             label={t('password')}
             extra={
-              <Link href="/forgot-password" className="text-xs text-navy hover:underline">
+              <Link
+                href={'/forgot-password?from=' + encodeURIComponent(from)}
+                className="text-xs text-navy hover:underline"
+              >
                 {t('forgotPassword')}
               </Link>
             }
@@ -236,7 +241,10 @@ export function LoginForm() {
         </Button>
         <p className="text-center text-sm text-muted">
           {t('noAccount')}{' '}
-          <Link href="/register" className="font-semibold text-navy hover:underline">
+          <Link
+            href={'/register?from=' + encodeURIComponent(from)}
+            className="font-semibold text-navy hover:underline"
+          >
             {t('goRegister')}
           </Link>
         </p>

@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/brand/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
+import { CountryFlag } from '@/components/brand/CountryFlag';
+import { AwardBadge } from '@/components/review/AwardBadge';
 import type { AppLocale } from '@/i18n/routing';
 import { getEventResults } from '@/lib/api';
 
@@ -57,7 +59,7 @@ export default async function EventResultsPage({ params }: Props) {
         ) : (
           results.divisions.map((division, index) => (
             <section key={division.code ?? `division-${index}`} className="mt-10">
-              <SectionTitle yard={(index + 1) * 10} title={division.name} en="Division" />
+              <SectionTitle title={division.name} en="Division" />
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-navy/30 text-left text-xs text-muted">
@@ -79,12 +81,16 @@ export default async function EventResultsPage({ params }: Props) {
                         </span>
                       </td>
                       <td className="py-3">
-                        <Link
-                          href={`/teams/${entry.team.slug}`}
-                          className="font-serif font-bold text-navy hover:underline"
-                        >
-                          {entry.team.name}
-                        </Link>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/teams/${entry.team.slug}`}
+                            className="inline-flex items-center gap-2 font-serif font-bold text-navy hover:underline"
+                          >
+                            <CountryFlag code={entry.team.countryCode} />
+                            {entry.team.name}
+                          </Link>
+                          <AwardBadge award={entry.award} label={entry.awardLabel} />
+                        </span>
                         {entry.captions.length > 0 && (
                           <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                             {entry.captions.map((caption) => (

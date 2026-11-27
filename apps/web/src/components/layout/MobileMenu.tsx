@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useMe, useSession } from '@/lib/session';
 import type { SiteLocale } from '@/lib/types';
+import { DrillX } from '../brand/DrillX';
 import { useCurrency } from '../CurrencyProvider';
 import { isActive, type NavItem } from './NavLinks';
 import { useChangeLocale, useSwitchableLocales } from './PreferenceMenus';
@@ -35,7 +36,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
-        className="rounded p-2 text-ink hover:text-navy lg:hidden"
+        className="header-menu rounded p-2 text-ink hover:text-navy"
         aria-label={t('menu')}
       >
         <Menu className="size-6" aria-hidden="true" />
@@ -44,7 +45,8 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-paper p-5 shadow-xl">
           <div className="mb-4 flex items-center justify-between">
-            <Dialog.Title className="font-serif text-lg font-bold text-navy">
+            <Dialog.Title className="flex items-center gap-3 font-serif text-lg font-bold text-navy">
+              <DrillX animated className="size-8" />
               {t('main')}
             </Dialog.Title>
             <Dialog.Close
@@ -56,9 +58,8 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
           </div>
           <Dialog.Description className="sr-only">{t('main')}</Dialog.Description>
           <nav aria-label={t('main')}>
-            {/* 像秩序册目录：每个栏目前面是码数 05、10、15… */}
             <ul className="divide-y divide-line border-y border-line">
-              {items.map((item, index) => {
+              {items.map((item) => {
                 const active = isActive(pathname, item.href);
                 return (
                   <li key={item.href}>
@@ -71,9 +72,6 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
                         active ? 'text-accent' : 'text-ink',
                       )}
                     >
-                      <span aria-hidden="true" className="w-7 font-num text-sm text-brass">
-                        {String((index + 1) * 5).padStart(2, '0')}
-                      </span>
                       {item.label}
                     </Link>
                   </li>

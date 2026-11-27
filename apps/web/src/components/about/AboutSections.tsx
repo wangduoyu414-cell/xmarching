@@ -15,7 +15,7 @@ export function AboutIntro({ intro }: { intro: AboutView['intro'] }) {
   if (!intro) return null;
   return (
     <Reveal as="section" className="container-content py-12 md:py-16">
-      <SectionTitle yard={10} title={intro.title} en="Who we are" />
+      <SectionTitle title={intro.title} en="Who we are" />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
         <figure className="m-0 lg:sticky lg:top-24 lg:self-start">
           {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
@@ -57,7 +57,7 @@ export function Businesses() {
   return (
     <section className="bg-surface py-12 md:py-16">
       <Reveal className="container-content">
-        <SectionTitle yard={20} title={t('businessTitle')} en="What we do" />
+        <SectionTitle title={t('businessTitle')} en="What we do" />
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {BUSINESSES.map(({ key, icon: Icon }, index) => (
             <li key={key} className="relative border border-line bg-card p-6">
@@ -105,7 +105,7 @@ export function Leaders({ leaders }: { leaders: LeaderItem[] }) {
   if (leaders.length === 0) return null;
   return (
     <section className="container-content py-12 md:py-16">
-      <SectionTitle yard={40} title={t('leadersTitle')} en="Leadership" />
+      <SectionTitle title={t('leadersTitle')} en="Leadership" />
       <Reveal as="ul" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
         {leaders.map((leader) => (
           <li key={leader.id} className="text-center">
@@ -135,13 +135,13 @@ export function Leaders({ leaders }: { leaders: LeaderItem[] }) {
 }
 
 /** 基地卡片：封面、地区、名称、简介 → 基地详情 */
-export function BaseCards({ bases, yard = 50 }: { bases: BaseCard[]; yard?: number }) {
+export function BaseCards({ bases }: { bases: BaseCard[] }) {
   const t = useTranslations('about');
   if (bases.length === 0) return null;
   return (
     <section className="bg-surface py-12 md:py-16">
       <div className="container-content">
-        <SectionTitle yard={yard} title={t('basesTitle')} en="Training bases" />
+        <SectionTitle title={t('basesTitle')} en="Training bases" />
         <Reveal as="ul" className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {bases.map((base) => (
             <li key={base.id}>

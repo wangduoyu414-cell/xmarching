@@ -2,6 +2,7 @@ import { CalendarDays, Download, ExternalLink, MapPin, Play } from 'lucide-react
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { longDateRange, scheduleWhen } from '@/lib/event-dates';
+import { zonedTime } from '@/lib/format';
 import { fileSize } from '@/lib/file-size';
 import type { EventDetail } from '@/lib/types';
 import { FlagTag } from '../brand/FlagTag';
@@ -12,39 +13,51 @@ import { Price } from '../Price';
 import { RichContent } from '../RichContent';
 import { ServiceContact } from '../ServiceContact';
 import { SectionTitle } from '../ui/SectionTitle';
+import { JINBAO_2026_ID } from '@/lib/jinbao';
+import { JinbaoRules, JinbaoFees } from './JinbaoRules';
 import { eventStatus } from './EventTicket';
 
 /** 右栏报名卡：像一张票，费用和项目之间有撕口（docs/04 §5.3“费用与办理”） */
-function EntryCard({ event }: { event: EventDetail }) {
+function EntryCard({
+  event,
+  online,
+  hasResults,
+}: {
+  event: EventDetail;
+  online: boolean;
+  hasResults: boolean;
+}) {
   const t = useTranslations('event');
   const th = useTranslations('home');
   const locale = useLocale();
+  const charterFees = event.id === JINBAO_2026_ID && event.registrationMode === 'CONTACT';
   const ended = event.phase === 'ENDED';
   const canRegister =
-    !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { timeZone: event.timezone, dateStyle: 'medium' }).format(
-      new Date(iso),
-    );
+    online && !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
+  const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
     <section className="relative overflow-hidden border border-line bg-card">
       <div className="p-5">
         <h2 className="font-serif text-lg font-bold text-navy">{t('entry')}</h2>
-        <p className="mt-3 text-sm text-muted">{t('fee')}</p>
-        {event.price ? (
-          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-            <Price price={event.price} className="font-num text-3xl text-brass-dark" />
-            <span className="text-sm text-muted">
-              {event.feeUnit === 'PER_TEAM' ? th('perTeam') : th('perPerson')}
-            </span>
-          </p>
-        ) : (
-          <p className="mt-0.5 text-sm">{t('feeOnRequest')}</p>
-        )}
-        {event.price && <p className="mt-1 text-xs text-muted">{t('fxNote')}</p>}
-        {event.feeNote && (
-          <p className="mt-3 text-xs leading-relaxed text-muted">{event.feeNote}</p>
+        {!charterFees && (
+          <>
+            <p className="mt-3 text-sm text-muted">{t('fee')}</p>
+            {event.price ? (
+              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                <Price price={event.price} className="font-num text-3xl text-brass-dark" />
+                <span className="text-sm text-muted">
+                  {event.feeUnit === 'PER_TEAM' ? th('perTeam') : th('perPerson')}
+                </span>
+              </p>
+            ) : (
+              <p className="mt-0.5 text-sm">{t('feeOnRequest')}</p>
+            )}
+            {event.price && <p className="mt-1 text-xs text-muted">{t('fxNote')}</p>}
+            {event.feeNote && (
+              <p className="mt-3 text-xs leading-relaxed text-muted">{event.feeNote}</p>
+            )}
+          </>
         )}
         {/* 会员折扣在在线报名报价时生效；联系组委会报名的赛事由组委会收费，不显示 */}
         {event.registrationMode === 'ONLINE' &&
@@ -59,23 +72,27 @@ function EntryCard({ event }: { event: EventDetail }) {
         <span className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
         <span className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
       </div>
-      {event.divisions.length > 0 && (
-        <div className="px-5 pt-5">
-          <h3 className="text-sm font-semibold text-navy">{t('divisions')}</h3>
-          <ul className="mt-2 divide-y divide-line text-sm">
-            {event.divisions.map((division) => (
-              <li key={division.code} className="flex items-baseline justify-between gap-3 py-2">
-                <span>{division.name}</span>
-                {division.price && (
-                  <Price
-                    price={division.price}
-                    className="whitespace-nowrap font-num text-base text-brass-dark"
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {charterFees ? (
+        <JinbaoFees event={event} />
+      ) : (
+        event.divisions.length > 0 && (
+          <div className="px-5 pt-5">
+            <h3 className="text-sm font-semibold text-navy">{t('divisions')}</h3>
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {event.divisions.map((division) => (
+                <li key={division.code} className="flex items-baseline justify-between gap-3 py-2">
+                  <span>{division.name}</span>
+                  {division.price && (
+                    <Price
+                      price={division.price}
+                      className="whitespace-nowrap font-num text-base text-brass-dark"
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
       )}
       <dl className="space-y-2 p-5 text-sm">
         <div className="flex justify-between gap-3">
@@ -119,15 +136,17 @@ function EntryCard({ event }: { event: EventDetail }) {
         ) : ended ? (
           <>
             <p className="text-sm text-muted">{t('endedNote')}</p>
-            <Link href={`/events/${event.slug}/results`} className="btn btn-navy mt-4 w-full">
-              {t('viewResults')}
-            </Link>
+            {hasResults && (
+              <Link href={`/events/${event.slug}/results`} className="btn btn-navy mt-4 w-full">
+                {t('viewResults')}
+              </Link>
+            )}
           </>
-        ) : (
+        ) : event.customerServices.length > 0 ? (
           <a href="#contacts" className="btn btn-navy w-full">
             {t('contactCta')}
           </a>
-        )}
+        ) : null}
         {!ended && (
           <p className="mt-3 text-center text-sm">
             <Countdown target={event.startAt} />
@@ -142,11 +161,23 @@ function EntryCard({ event }: { event: EventDetail }) {
  * 赛事详情：首屏是赛事封面（全景）和票根式日期地点；主栏日程按 SET 编号排成时间线，
  * 再是介绍、注意事项、相册、资料、节目、相关资讯；右栏报名卡和报名咨询（docs/04 §5.3）。
  */
-export function EventView({ event }: { event: EventDetail }) {
+export function EventView({
+  event,
+  online = false,
+  hasResults = false,
+}: {
+  event: EventDetail;
+  online?: boolean;
+  hasResults?: boolean;
+}) {
   const t = useTranslations('event');
   const tAll = useTranslations();
   const locale = useLocale();
   const status = eventStatus(event);
+  const calendarYear = new Intl.DateTimeFormat('en', {
+    year: 'numeric',
+    timeZone: event.timezone,
+  }).format(new Date(event.startAt));
   const when = longDateRange(event.startAt, event.endAt, event.timezone, locale);
   const place = [event.venue.name, event.city, event.country.name].filter(Boolean).join(' · ');
 
@@ -170,7 +201,8 @@ export function EventView({ event }: { event: EventDetail }) {
               href="/season"
               className="font-num text-sm tracking-[0.3em] text-brass-light hover:text-white"
             >
-              SEASON {event.season.year} · Q{event.quarter}
+              SEASON {event.season.year} ·{' '}
+              {calendarYear !== String(event.season.year) && calendarYear + ' '}Q{event.quarter}
             </Link>
           </p>
           <h1 className="mt-4 max-w-4xl font-serif text-3xl font-bold leading-tight md:text-[2.6rem]">
@@ -216,7 +248,7 @@ export function EventView({ event }: { event: EventDetail }) {
 
           {event.scheduleItems.length > 0 && (
             <Reveal as="section">
-              <SectionTitle yard={10} title={t('schedule')} en="Schedule" />
+              <SectionTitle title={t('schedule')} en="Schedule" />
               <ol className="ml-2.5 border-l-2 border-navy pl-7">
                 {event.scheduleItems.map((item, index) => (
                   <li key={`${item.startAt}-${index}`} className="relative pb-7 last:pb-0">
@@ -244,7 +276,7 @@ export function EventView({ event }: { event: EventDetail }) {
 
           {event.description && (
             <section>
-              <SectionTitle yard={20} title={t('about')} en="About" />
+              <SectionTitle title={t('about')} en="About" />
               <RichContent html={event.description} />
             </section>
           )}
@@ -252,13 +284,15 @@ export function EventView({ event }: { event: EventDetail }) {
           {event.notes && (
             <section className="border-l-4 border-brass bg-card p-5">
               <h2 className="font-serif text-lg font-bold text-navy">{t('notes')}</h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{event.notes}</p>
+              <RichContent html={event.notes} className="mt-2 whitespace-pre-line text-sm" />
             </section>
           )}
 
+          {event.id === JINBAO_2026_ID && <JinbaoRules editionLocale={event.locale ?? locale} />}
+
           {event.gallery.length > 0 && (
             <Reveal as="section">
-              <SectionTitle yard={30} title={t('gallery')} en="Gallery" />
+              <SectionTitle title={t('gallery')} en="Gallery" />
               <ul className="columns-2 gap-3 md:columns-3">
                 {event.gallery.map((photo) => (
                   <li key={photo.id} className="mb-3 break-inside-avoid">
@@ -289,7 +323,7 @@ export function EventView({ event }: { event: EventDetail }) {
 
           {event.documents.length > 0 && (
             <section>
-              <SectionTitle yard={40} title={t('documents')} en="Downloads" />
+              <SectionTitle title={t('documents')} en="Downloads" />
               <ul className="divide-y divide-line border-y border-line">
                 {event.documents.map((doc) => (
                   <li key={doc.id}>
@@ -317,7 +351,7 @@ export function EventView({ event }: { event: EventDetail }) {
 
           {event.works.length > 0 && (
             <section>
-              <SectionTitle yard={50} title={t('works')} en="Shows" />
+              <SectionTitle title={t('works')} en="Shows" />
               <ul className="grid gap-5 sm:grid-cols-2">
                 {event.works.map((work) => (
                   <li key={work.id}>
@@ -353,7 +387,7 @@ export function EventView({ event }: { event: EventDetail }) {
 
           {event.relatedArticles.length > 0 && (
             <section>
-              <SectionTitle yard={40} title={t('related')} en="Related news" />
+              <SectionTitle title={t('related')} en="Season news" />
               <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {event.relatedArticles.map((article) => (
                   <li key={article.id}>
@@ -366,7 +400,7 @@ export function EventView({ event }: { event: EventDetail }) {
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <EntryCard event={event} />
+          <EntryCard event={event} online={online} hasResults={hasResults} />
           {event.customerServices.length > 0 && (
             <section id="contacts" className="scroll-mt-24 border border-line bg-card p-5">
               <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>

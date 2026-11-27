@@ -1,4 +1,17 @@
 {
+  "onlinePay": {
+    "payment": "Paiement en ligne",
+    "amount": "Montant à payer en CNY : {amount}",
+    "alipay": "Payer avec Alipay",
+    "wxpay": "WeChat Pay",
+    "demo": "Paiement simulé en développement",
+    "waiting": "Confirmation du paiement en attente",
+    "change": "Clore cette tentative et changer de moyen de paiement",
+    "refresh": "Actualiser le paiement",
+    "scan": "Scannez avec WeChat pour payer",
+    "wechat": "Connectez-vous dans WeChat avec votre compte lié ou choisissez un autre moyen de paiement.",
+    "closing": "Actualisez dans un instant. Si la clôture reste à confirmer, attendez l’expiration avant de changer."
+  },
   "meta": {
     "title": "xmarching Alliance internationale des arts de la marche",
     "description": "xmarching, Alliance internationale des arts de la marche : compétitions de fanfares, experts, formation et produits officiels dans le monde entier."
@@ -18,9 +31,12 @@
     "language": "Langue",
     "currency": "Devise",
     "skip": "Aller au contenu principal",
-    "education": "Éducation"
+    "education": "Éducation",
+    "demoSite": "Site de démonstration. Les personnes, épreuves, produits, conditions et coordonnées comprennent des données de test.",
+    "publicPreview": "Voir la version éditoriale"
   },
   "footer": {
+    "timeZoneNote": "Le site utilise l’heure de Pékin (UTC+8). Les horaires des épreuves sont en heure locale.",
     "intro": "Organisation à but non lucratif réunissant spectacles, formation professionnelle, échanges internationaux et création de plateformes, pour des arts de la marche en Chine plus répandus, mieux structurés, plus professionnels et plus internationaux.",
     "quickLinks": "Liens rapides",
     "contact": "Contact",
@@ -38,9 +54,12 @@
     "platformWechatChannels": "WeChat Channels",
     "platformWeibo": "Weibo",
     "platformDouyin": "Douyin",
-    "platformXiaohongshu": "Xiaohongshu (RED)"
+    "platformXiaohongshu": "Xiaohongshu (RED)",
+    "share": "Partager cette page",
+    "copied": "Lien copié"
   },
   "home": {
+    "pastEvents": "Épreuves passées de la saison",
     "heroPrev": "Diapositive précédente",
     "heroNext": "Diapositive suivante",
     "heroGoTo": "Aller à la diapositive {index}",
@@ -74,19 +93,18 @@
     "tagline": "Spectacles · Formation professionnelle · Échanges internationaux · Plateformes",
     "heroSeason": "Voir la saison {year}",
     "heroAbout": "À propos",
-    "xNote": "Le X du terrain est le X de notre logo",
     "heroAlt": "Une fanfare formant un X sur le terrain",
     "lens": "Vue",
     "lensAll": "Ensemble",
-    "lensDrums": "Batterie",
+    "lensDrums": "Percussions",
     "lensBrass": "Cuivres",
     "lensGuard": "Color guard",
-    "drill": "Voir la formation",
-    "set1": "Comme sur la photo",
+    "drill": "Afficher les positions",
+    "set1": "Formation de la photo",
     "set2": "Cercle ensō",
     "set3": "Trois rangs",
-    "drillCaption": "Les points du SET 1 suivent les musiciens de la photo ; les SET 2 et 3 sont illustratifs.",
-    "sound": "Son du terrain",
+    "drillCaption": "Les points indiquent des musiciens visibles. Choisissez le cercle ou les rangs pour voir la formation évoluer.",
+    "sound": "Effets sonores",
     "entrySeason": "Compétitions, inscriptions et frais",
     "entryExperts": "Les grands noms des arts de la marche dans le monde",
     "entryLearning": "Formations, voyages d’étude et actualités",
@@ -125,7 +143,10 @@
       }
     },
     "hallTitle": "Panthéon",
-    "hallMore": "Voir le Panthéon"
+    "hallMore": "Voir le Panthéon",
+    "seasonIllustration": "Illustration de la saison 2026 · Gymnase de Baodi",
+    "heroCaption": "Choisissez une vue pour observer un pupitre de près.",
+    "jinbaoRole": "Le règlement cite Jinbao et Drum Corps Asia parmi les organisateurs, et Xmarching Arts International comme coorganisateur."
   },
   "status": {
     "NOT_OPEN": "Inscriptions non ouvertes",
@@ -157,11 +178,11 @@
     "about": "À propos",
     "aboutSub": "Organisation à but non lucratif : spectacles, formation, échanges internationaux et plateformes",
     "search": "Rechercher",
-    "searchSub": "Recherchez des événements, des articles et la boutique",
+    "searchSub": "Recherchez des événements, des personnalités, des articles et des produits",
     "login": "Se connecter",
     "loginSub": "Connectez-vous ou créez votre compte xmarching",
-    "comingTitle": "Bientôt disponible",
-    "comingDesc": "Cette page sera en ligne dès que son service de données sera prêt.",
+    "comingTitle": "Aucun contenu publié pour le moment",
+    "comingDesc": "Revenez à l’accueil pour découvrir les autres rubriques.",
     "backHome": "Retour à l’accueil",
     "notFoundTitle": "Hors formation",
     "notFoundDesc": "La page que vous cherchez n’est pas sur le terrain : elle a peut-être été déplacée, ou l’adresse est erronée.",
@@ -174,6 +195,7 @@
     "loading": "Chargement…"
   },
   "account": {
+    "termsUnavailable": "Les inscriptions ouvriront à la publication des conditions. Les titulaires d’un compte peuvent se connecter.",
     "login": "Se connecter",
     "logout": "Se déconnecter",
     "myAccount": "Mon compte",
@@ -354,7 +376,6 @@
     "notSet": "Non défini",
     "verified": "Vérifié",
     "unverified": "Non vérifié",
-    "comingSoon": "Bientôt disponible",
     "profileIntro": "Votre nom complet sert aux inscriptions et à l’adhésion. Saisissez-le comme sur votre pièce d’identité.",
     "preferredLocale": "Langue préférée",
     "preferredLocaleHint": "Utilisée pour les notifications, e-mails et SMS",
@@ -402,12 +423,13 @@
     "consentAgreeCheck": "J’ai lu et j’accepte les documents ci-dessus",
     "consentAgree": "Accepter et continuer",
     "logoutInstead": "Se déconnecter",
-    "sectionComingSoon": "Cette rubrique sera bientôt disponible.",
     "avatar": "Photo de profil",
     "avatarHint": "JPG, PNG ou WebP. Appliquée dès l’envoi.",
     "avatarUpload": "Ajouter une photo",
     "avatarChange": "Changer de photo",
-    "avatarRemove": "Supprimer la photo"
+    "avatarRemove": "Supprimer la photo",
+    "addresses": "Adresses de livraison",
+    "notifications": "Notifications"
   },
   "legal": {
     "USER_AGREEMENT": "Conditions d’utilisation",
@@ -456,6 +478,9 @@
     "previewExpired": "Ce lien d’aperçu est invalide ou a expiré (valable 30 minutes). Rouvrez l’aperçu depuis l’administration."
   },
   "membership": {
+    "memberCard": "Carte de membre",
+    "submittedStamp": "Envoyé",
+    "termsUnavailable": "Les demandes d’adhésion ouvriront à la publication des notices requises.",
     "joinTitle": "Nous rejoindre",
     "joinSubtitle": "Devenez membre de l’alliance et profitez de tarifs réduits pour les inscriptions",
     "loginRequired": "Connectez-vous pour adhérer. Pas encore de compte ? Vérifiez votre téléphone ou votre e-mail pour en créer un.",
@@ -463,7 +488,7 @@
     "benefitDiscount": "{value} % de réduction sur les inscriptions",
     "benefitValidity": "Valable {months} mois",
     "noExpiry": "Sans date d’expiration",
-    "benefitReview": "Chaque demande est examinée par notre équipe ; vous serez prévenu par SMS ou e-mail",
+    "benefitReview": "Le personnel examine les demandes. Suivez la vôtre dans Mon adhésion.",
     "benefitInstant": "Effective dès l’envoi",
     "sectionMember": "Adhésion",
     "sectionIdentity": "Identité",
@@ -506,8 +531,8 @@
     "remarkHint": "Par exemple, présentation de l’ensemble ou personne à contacter",
     "submit": "Envoyer la demande",
     "statusHint": {
-      "PENDING": "Votre demande a été envoyée. Nous vous préviendrons par SMS ou e-mail après examen.",
-      "APPROVED": "Vous êtes membre. Le tarif adhérent s’applique automatiquement à vos inscriptions.",
+      "PENDING": "Votre demande est à l’étude. Consultez le résultat dans Mon adhésion. Selon les paramètres, vous pouvez aussi recevoir un avis sur le site, par e-mail ou SMS.",
+      "APPROVED": "Votre adhésion est active. Les réductions dépendent du règlement de chaque épreuve.",
       "REJECTED": "Votre demande n’a pas été acceptée. Vous pouvez la renouveler après avoir pris en compte le motif.",
       "EXPIRED": "Votre adhésion a expiré. Vous pouvez la renouveler.",
       "REVOKED": "Votre adhésion a été révoquée. Contactez-nous pour toute question.",
@@ -524,6 +549,7 @@
     "reapply": "Faire une nouvelle demande"
   },
   "event": {
+    "ticketDetails": "Informations sur l’épreuve",
     "quarter": "Trimestre {quarter}",
     "empty": "Les compétitions de la saison sont en cours de programmation.",
     "fxNote": "Les montants sont convertis dans la devise choisie à titre indicatif ; le montant réellement facturé fait foi.",
@@ -539,7 +565,7 @@
     "gallery": "Galerie",
     "documents": "Téléchargements",
     "works": "Spectacles",
-    "related": "Actualités liées",
+    "related": "Actualités de cette saison",
     "entry": "Inscription",
     "fee": "Frais d’inscription",
     "feeOnRequest": "Renseignez-vous auprès des organisateurs",
@@ -557,7 +583,15 @@
     "registerOnline": "S’inscrire en ligne",
     "contactCta": "Contacter pour s’inscrire",
     "endedNote": "Cette édition est terminée. Le programme, la présentation et la galerie restent consultables.",
-    "viewResults": "Voir les résultats"
+    "viewResults": "Voir les résultats",
+    "charterFees": "Tarifs du règlement",
+    "internationalTeams": "Équipes étrangères",
+    "itinerary": "Comprend l’inscription, les repas, l’hébergement et les transports du programme officiel.",
+    "perPersonFee": "par personne",
+    "perTeamFee": "par équipe",
+    "perTeamEntry": "par équipe et par discipline",
+    "perPersonEntry": "par personne et par discipline",
+    "compareCurrency": "Conversion indicative des tarifs en CNY"
   },
   "experts": {
     "specialties": "Spécialités",
@@ -637,6 +671,7 @@
     "trainingMore": "Plus de formations"
   },
   "review": {
+    "seasons": "Archives des saisons",
     "title": "Retour sur la saison",
     "subtitle": "Spectacles complets, votes et classements",
     "voteNow": "Vote en cours",
@@ -703,7 +738,25 @@
     "resultsEmpty": "Les résultats de cet événement ne sont pas encore publiés.",
     "place": "Place",
     "totalScore": "Total",
-    "favoritesEmpty": "Aucun spectacle enregistré. Touchez Enregistrer sur un spectacle pour le retrouver ici."
+    "favoritesEmpty": "Aucun spectacle enregistré. Touchez Enregistrer sur un spectacle pour le retrouver ici.",
+    "itemLimit": "Limite du jour atteinte pour ce spectacle",
+    "dailyLimit": "Plus de votes disponibles aujourd’hui",
+    "votingClosed": "Vote indisponible",
+    "award": {
+      "GOLD": "Or",
+      "SILVER": "Argent",
+      "BRONZE": "Bronze",
+      "EXCELLENCE": "Mention",
+      "SPECIAL": "Prix spécial"
+    },
+    "placeLabel": "N° {place}",
+    "winnersTitle": "Lauréats",
+    "winnersHint": "Seuls les résultats publiés par les organisateurs. Le drapeau indique le pays ou la région de l'équipe.",
+    "teamVoteTitle": "Vote du public",
+    "teamVoteRank": "N° {rank} · {count} voix",
+    "teamVoteHidden": "Résultats pas encore publics",
+    "shareTeam": "Faire voter pour l'équipe",
+    "shareCopied": "Lien copié : partagez-le pour faire voter"
   },
   "shop": {
     "categories": "Catégories",
@@ -879,7 +932,7 @@
     "backToList": "Retour aux inscriptions",
     "detailTitle": "Inscription {no}",
     "submittedAt": "Envoyée le {time}",
-    "pendingNote": "Le comité d’organisation examine votre inscription. Nous vous informerons du résultat.",
+    "pendingNote": "Votre inscription est en cours d’examen. Consultez le résultat ici. Selon les paramètres, un avis peut aussi vous parvenir sur le site, par e-mail ou SMS.",
     "paymentTitle": "Comment payer",
     "deadline": "Veuillez payer avant le {time} ; passé ce délai, l’inscription est annulée automatiquement.",
     "confirmedNote": "Inscription confirmée — rendez-vous sur le terrain !",
@@ -922,7 +975,8 @@
     "type": {
       "EVENT": "Événements",
       "ARTICLE": "Articles",
-      "PRODUCT": "Boutique"
+      "PRODUCT": "Boutique",
+      "EXPERT": "Personnes"
     },
     "resultCount": "{count, plural, one {# résultat} other {# résultats}} pour « {q} »",
     "empty": "Aucun résultat pour « {q} ». Essayez un autre mot-clé.",
@@ -931,5 +985,92 @@
     "prev": "Précédent",
     "next": "Suivant",
     "pageOf": "Page {page} sur {pages}"
+  },
+  "userMessages": {
+    "category": "Catégorie",
+    "subject": "Objet",
+    "content": "Votre message",
+    "send": "Envoyer le message",
+    "sent": "Message envoyé",
+    "empty": "Aucun message pour le moment",
+    "reply": "Réponse de l’équipe",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "GENERAL": "Demande générale",
+    "EVENT": "Événement",
+    "TRAINING": "Formation",
+    "SHOP": "Boutique",
+    "MEMBERSHIP": "Adhésion",
+    "OTHER": "Autre",
+    "PENDING": "En attente de réponse",
+    "REPLIED": "Répondu",
+    "CLOSED": "Clôturé"
+  },
+  "editorial": {
+    "related": "À découvrir aussi"
+  },
+  "accountTools": {
+    "newsletter": "Lettre d’information",
+    "confirmSubscription": "Confirmer l’abonnement",
+    "unsubscribe": "Se désabonner",
+    "subscribed": "Votre abonnement est confirmé.",
+    "unsubscribed": "Vous êtes désabonné.",
+    "checkMail": "Confirmez votre abonnement avec le lien reçu par courriel.",
+    "invalidLink": "Ce lien est incorrect ou a expiré.",
+    "email": "Adresse électronique",
+    "notifications": "Notifications",
+    "unread": "Non lues uniquement",
+    "readAll": "Tout marquer comme lu",
+    "open": "Voir le détail",
+    "markRead": "Marquer comme lu",
+    "empty": "Aucun élément",
+    "loading": "Chargement…",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "disabled": "Cette fonction est indisponible.",
+    "addresses": "Adresses de livraison",
+    "default": "Adresse par défaut",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "confirmDelete": "Confirmer la suppression",
+    "cancel": "Annuler",
+    "newAddress": "Ajouter une adresse",
+    "recipient": "Destinataire",
+    "country": "Pays ou région",
+    "phone": "Téléphone",
+    "callingCode": "Indicatif",
+    "province": "État / province",
+    "city": "Ville",
+    "district": "Quartier",
+    "addressLine": "Adresse",
+    "postcode": "Code postal",
+    "save": "Enregistrer",
+    "ask": "Poser une question à ce sujet",
+    "related": "Au sujet de",
+    "paid": "Montant payé",
+    "refunded": "Montant remboursé",
+    "paidAt": "Date de paiement",
+    "refundedAt": "Date de remboursement",
+    "linkedAccounts": "Comptes associés",
+    "unlink": "Dissocier le compte",
+    "verifyContact": "Vérifier un contact"
+  },
+  "socialHub": {
+    "title": "Suivre l’alliance",
+    "short": "Suivre",
+    "all": "Tous les comptes",
+    "intro": "Choisissez une plateforme pour trouver notre compte.",
+    "profileIntro": "Utilisez les options ci-dessous pour retrouver ce compte.",
+    "name": "Nom du compte",
+    "qr": "Code QR du compte {platform}",
+    "scan": "Scannez le code ou appuyez dessus dans l’application.",
+    "qrMissing": "Le code QR est indisponible.",
+    "searchHint": "Recherchez ce nom exact sur {platform}.",
+    "visit": "Ouvrir le profil",
+    "copy": "Copier le nom",
+    "copied": "Copié",
+    "manual": "Sélectionnez et copiez le nom du compte.",
+    "view": "Voir le compte",
+    "mail": "Écrire à l’alliance"
   }
 }

@@ -2,14 +2,16 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { api, call } from '@/lib/client';
-import { blocksNewRegistration, type Membership } from '@/lib/membership';
+import { blocksNewRegistration, isActiveMembership, type Membership } from '@/lib/membership';
+import { zonedTime } from '@/lib/format';
 import { ME_KEY } from '@/lib/session';
 import { useErrorText } from '../account/errors';
 import { Alert, Button } from '../ui/form';
 import { Modal } from '../ui/Modal';
+import { MembershipPass } from './MembershipPass';
 import { MEMBERSHIP_KEY } from './hooks';
 
 const BADGE: Record<Membership['status'], string> = {
@@ -41,6 +43,7 @@ export function MembershipStatus({
 }) {
   const t = useTranslations('membership');
   const tm = useTranslations('me');
+  const locale = useLocale();
   const format = useFormatter();
   const queryClient = useQueryClient();
   const errorText = useErrorText();
@@ -69,6 +72,14 @@ export function MembershipStatus({
 
   return (
     <div className="space-y-5">
+      {isActiveMembership(membership) && membership.memberNo && (
+        <MembershipPass
+          name={membership.organizationName || membership.realName}
+          number={membership.memberNo}
+          level={membership.level.name}
+          validTo={membership.validTo}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={clsx('rounded px-2.5 py-1 text-sm font-semibold', BADGE[membership.status])}
@@ -110,9 +121,9 @@ export function MembershipStatus({
         <Item label={t('country')}>
           {membership.country.name} · {membership.region}
         </Item>
-        <Item label={t('submittedAt')}>{date(membership.submittedAt)}</Item>
+        <Item label={t('submittedAt')}>{zonedTime(membership.submittedAt, locale)}</Item>
         {membership.reviewedAt && (
-          <Item label={t('reviewedAt')}>{date(membership.reviewedAt)}</Item>
+          <Item label={t('reviewedAt')}>{zonedTime(membership.reviewedAt, locale)}</Item>
         )}
       </dl>
       {error && <Alert tone="error">{error}</Alert>}

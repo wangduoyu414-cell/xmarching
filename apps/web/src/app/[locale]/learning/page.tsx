@@ -1,3 +1,5 @@
+import { PageSkeleton } from '@/components/brand/PageSkeleton';
+import { Suspense } from 'react';
 import { clsx } from 'clsx';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -10,7 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getArticleCategories, getArticles } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = {
   params: Promise<{ locale: AppLocale }>;
@@ -24,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('learning'),
+    ...shareCard(t('learning'), t('learningSub')),
     description: t('learningSub'),
     alternates: { languages: alternateLanguages('/learning') },
   };
@@ -37,7 +40,15 @@ function hrefFor(category: string | undefined, page = 1) {
 }
 
 /** 学习交流：新闻、公告、培训、研学都在这里，按分类筛选（03 文档 D8，项目规划 §4.6） */
-export default async function LearningPage({ params, searchParams }: Props) {
+export default function LearningPage(props: Props) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <PageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function PageContent({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const query = await searchParams;

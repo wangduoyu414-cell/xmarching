@@ -1,3 +1,4 @@
+import { EditorialLinks } from '@/components/content/EditorialLinks';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -8,7 +9,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getBase } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: base.name,
     description: base.summary,
     alternates: { languages },
-    openGraph: { title: base.name, description: base.summary, images: [base.cover.url] },
+    ...shareCard(base.name, base.summary, base.cover.url),
     robots: base.isFallback ? { index: false } : undefined,
   };
 }
@@ -68,7 +69,7 @@ export default async function BasePage({ params }: Props) {
           {base.content && <RichContent html={base.content} />}
           {base.gallery.length > 0 && (
             <Reveal as="section">
-              <SectionTitle yard={10} title={t('gallery')} en="Gallery" />
+              <SectionTitle title={t('gallery')} en="Gallery" />
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {base.gallery.map((photo) => (
                   <li key={photo.id}>
@@ -101,6 +102,7 @@ export default async function BasePage({ params }: Props) {
           </aside>
         )}
       </div>
+      <EditorialLinks type="BASE" id={base.id} locale={locale} />
     </>
   );
 }

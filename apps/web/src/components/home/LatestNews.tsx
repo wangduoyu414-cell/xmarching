@@ -21,7 +21,6 @@ export function LatestNews({ articles }: { articles: ArticleCard[] }) {
     <section className="py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
-          yard={30}
           title={t('newsTitle')}
           en="Latest News"
           action={

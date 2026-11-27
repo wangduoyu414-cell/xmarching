@@ -100,3 +100,18 @@ export function ticketDate(
     range = start.day === end.day ? head : `${head}—${end.day}`;
   return { range, year: start.year };
 }
+
+/** A season can extend into the following calendar year. Keep its local quarters chronological. */
+export function calendarQuarters<T extends { startAt: string; timezone: string; quarter: number }>(
+  events: T[],
+) {
+  const groups = new Map<string, { year: string; quarter: number; events: T[] }>();
+  for (const event of [...events].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))) {
+    const { year } = dateParts(event.startAt, event.timezone);
+    const key = year + '-Q' + event.quarter;
+    const group = groups.get(key) ?? { year, quarter: event.quarter, events: [] };
+    group.events.push(event);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}

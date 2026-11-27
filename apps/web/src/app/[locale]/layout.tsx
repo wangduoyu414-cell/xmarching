@@ -1,3 +1,4 @@
+import { SocialHub, SocialRail } from '@/components/social/SocialHub';
 import type { Metadata } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -8,10 +9,11 @@ import { AppProviders } from '@/components/providers/AppProviders';
 import { CustomerService } from '@/components/CustomerService';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
+import { getPathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
-import { getCustomerServices, getSite } from '@/lib/api';
+import { getCustomerServices, getPage, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 import { SITE_ORIGIN } from '@/lib/site-origin';
 // 字体自托管（不依赖境外字体服务）：思源宋体只取粗体做题名，Bodoni 做西文题名，Oswald 做码数，Caveat 做手写批注
 import '@fontsource/noto-serif-sc/700.css';
@@ -37,6 +39,7 @@ export async function generateMetadata({ params }: Omit<Props, 'children'>): Pro
     metadataBase: new URL(SITE_ORIGIN),
     title: { default: t('title'), template: `%s | ${t('title')}` },
     description: t('description'),
+    ...shareCard(t('title'), t('description')),
     alternates: { languages: alternateLanguages('/') },
   };
 }
@@ -45,9 +48,10 @@ export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const [site, customerServices, t] = await Promise.all([
+  const [site, customerServices, legalNotice, t] = await Promise.all([
     getSite(locale),
     getCustomerServices(locale),
+    getPage(locale, 'LEGAL_NOTICE'),
     getTranslations({ locale, namespace: 'nav' }),
   ]);
 
@@ -59,19 +63,40 @@ export default async function LocaleLayout({ children, params }: Props) {
       <body className="flex min-h-screen flex-col">
         <NextIntlClientProvider>
           <AppProviders site={site} defaultCurrency={defaultCurrencyFor(site, locale)}>
-            <a
-              href="#main"
-              className="sr-only z-50 rounded bg-navy px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-            >
-              {t('skip')}
-            </a>
-            <SiteHeader site={site} />
-            <AccountNotices />
-            <main id="main" className="flex-1">
-              {children}
-            </main>
-            <SiteFooter site={site} services={customerServices} />
-            <CustomerService items={customerServices} />
+            <SocialHub>
+              <a
+                href="#main"
+                className="sr-only z-50 rounded bg-navy px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+              >
+                {t('skip')}
+              </a>
+              {process.env.SITE_DEMO === 'true' && (
+                <aside className="bg-brass-light px-4 py-2 text-center text-sm font-medium text-navy-deep">
+                  {t('demoSite')}{' '}
+                  {process.env.PUBLIC_PREVIEW_ORIGIN && (
+                    <a
+                      className="underline underline-offset-2"
+                      href={
+                        new URL(
+                          getPathname({ locale, href: '/' }),
+                          process.env.PUBLIC_PREVIEW_ORIGIN,
+                        ).href
+                      }
+                    >
+                      {t('publicPreview')}
+                    </a>
+                  )}
+                </aside>
+              )}
+              <SiteHeader site={site} />
+              <AccountNotices />
+              <main id="main" className="flex-1">
+                {children}
+              </main>
+              <SiteFooter site={site} services={customerServices} hasLegalNotice={!!legalNotice} />
+              <SocialRail />
+              <CustomerService items={customerServices} />
+            </SocialHub>
           </AppProviders>
         </NextIntlClientProvider>
       </body>

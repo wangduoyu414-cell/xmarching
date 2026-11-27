@@ -50,10 +50,13 @@ export function ArticleTile({ article }: { article: ArticleCard }) {
             {activity.startAt && (
               <p className="flex items-center gap-1.5">
                 <CalendarDays className="size-3.5 text-accent" aria-hidden="true" />
-                {businessDate(activity.startAt)}
-                {activity.endAt && businessDate(activity.endAt) !== businessDate(activity.startAt)
-                  ? ` – ${businessDate(activity.endAt)}`
-                  : ''}
+                {businessDate(activity.startAt, activity.timezone ?? 'Asia/Shanghai')}
+                {activity.endAt &&
+                businessDate(activity.endAt, activity.timezone ?? 'Asia/Shanghai') !==
+                  businessDate(activity.startAt, activity.timezone ?? 'Asia/Shanghai')
+                  ? ` – ${businessDate(activity.endAt, activity.timezone ?? 'Asia/Shanghai')}`
+                  : ''}{' '}
+                · {activity.timezone ?? 'Asia/Shanghai'}
               </p>
             )}
             {activity.location && (

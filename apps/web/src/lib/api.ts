@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
   ArticleDetail,
@@ -28,6 +29,10 @@ import type {
   VoteCampaign,
   WorkDetail,
   WorkList,
+  CourseCatalog,
+  CourseDetail,
+  CourseList,
+  SeasonWinners,
 } from './types';
 
 /** 服务端渲染时直接请求后端 */
@@ -42,11 +47,16 @@ class ApiNotFound extends Error {}
  * 后台改了内容，后端调用 /api/revalidate 让对应标签失效（协作文档 §5.12）；
  * 文章用 articles、article:{slug}，单页用 pages、page:{key}（server/src/domain/content/translation-store.ts）。
  */
-async function apiGet<T>(path: string, locale: string, cache: CacheOptions): Promise<T> {
+async function apiGet<T>(
+  path: string,
+  locale: string,
+  cache: CacheOptions,
+  headers?: Record<string, string>,
+): Promise<T> {
   const url = new URL(`/api/v1${path}`, API_ORIGIN);
   url.searchParams.set('lang', locale);
   const response = await fetch(url, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...headers },
     ...(cache === 'no-store' ? { cache: 'no-store' } : { next: cache }),
   });
   if (response.status === 404) throw new ApiNotFound(url.pathname);
@@ -65,7 +75,12 @@ async function orNull<T>(request: Promise<T>): Promise<T | null> {
 }
 
 export function getSite(locale: string): Promise<SiteView> {
-  return apiGet<SiteView>('/site', locale, { tags: ['site'], revalidate: 600 });
+  return apiGet<SiteView>(
+    '/site',
+    locale,
+    { tags: ['site'], revalidate: 600 },
+    { 'X-XMarching-Social-View': 'placements' },
+  );
 }
 
 export function getHome(locale: string): Promise<HomeView> {
@@ -89,10 +104,26 @@ export function getArticleCategories(locale: string): Promise<CategoryRef[]> {
 
 export function getArticles(
   locale: string,
-  { category, page, pageSize }: { category?: string; page: number; pageSize: number },
+  {
+    category,
+    page,
+    pageSize,
+    channel,
+    season,
+  }: {
+    category?: string;
+    page: number;
+    pageSize: number;
+    /** LEARNING：培训、研学、师资交流；NEWS：新闻、公告 */
+    channel?: 'NEWS' | 'LEARNING';
+    /** 只看挂在这个赛季的文章 */
+    season?: number;
+  },
 ): Promise<ArticleList> {
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   if (category) query.set('category', category);
+  if (channel) query.set('channel', channel);
+  if (season) query.set('season', String(season));
   return apiGet<ArticleList>(`/articles?${query}`, locale, {
     tags: category ? ['articles', `articles:${category}`] : ['articles'],
     revalidate: 300,
@@ -109,9 +140,12 @@ export function getArticle(locale: string, slug: string): Promise<ArticleDetail 
 }
 
 export function getPage(locale: string, key: string): Promise<PageView | null> {
-  return orNull(
-    apiGet<PageView>(`/pages/${key}`, locale, { tags: ['pages', `page:${key}`], revalidate: 600 }),
-  );
+  // 页脚也要查询尚未发布的法律声明。缓存 null，并在发布或下线时按原标签失效。
+  return unstable_cache(
+    () => orNull(apiGet<PageView>(`/pages/${key}`, locale, 'no-store')),
+    ['published-page', API_ORIGIN, locale, key],
+    { tags: ['pages', `page:${key}`], revalidate: 600 },
+  )();
 }
 
 /** 当前赛季：按季度分组的赛事、赛季须知、报名咨询客服。标签同后端（translation-store：SEASON、EVENT） */
@@ -119,6 +153,15 @@ export function getCurrentSeason(locale: string): Promise<SeasonView | null> {
   return orNull(
     apiGet<SeasonView>('/seasons/current', locale, {
       tags: ['seasons', 'events'],
+      revalidate: 300,
+    }),
+  );
+}
+
+export function getSeason(locale: string, year: number): Promise<SeasonView | null> {
+  return orNull(
+    apiGet<SeasonView>(`/seasons/${year}`, locale, {
+      tags: ['seasons', 'events', `season:${year}`],
       revalidate: 300,
     }),
   );
@@ -244,7 +287,7 @@ export function getProducts(
   );
 }
 
-/** 站内搜索（赛事、文章、商品）：结果来自搜索服务，不缓存 */
+/** 站内搜索（赛事、文章、商品、人物）：结果来自搜索服务，不缓存 */
 export function getSearch(
   locale: string,
   query: { q: string; type?: SearchType; page?: number; pageSize?: number },
@@ -334,7 +377,57 @@ export async function getPreview<T>(
 /** 可以被收录的内容（已发布、有哪些语言），用于生成 sitemap.xml */
 export function getSitemapEntries(): Promise<SitemapEntry[]> {
   return apiGet<SitemapEntry[]>('/sitemap', 'zh-CN', {
-    tags: ['sitemap', 'articles', 'pages', 'events', 'products', 'experts', 'about'],
+    tags: [
+      'sitemap',
+      'articles',
+      'pages',
+      'events',
+      'products',
+      'experts',
+      'about',
+      'seasons',
+      'works',
+      'teams',
+    ],
     revalidate: 3600,
   });
+}
+
+export function getEditorialLinks(type: string, id: string, locale: string) {
+  return apiGet<{ id: string; type: string; title: string; path: string; sourceCode?: string }[]>(
+    '/editorial-links/' + encodeURIComponent(type) + '/' + encodeURIComponent(id),
+    locale,
+    'no-store',
+  );
+}
+
+/** 在线学习课程表：方向 × 级别 */
+export function getCourseCatalog(locale: string): Promise<CourseCatalog> {
+  return apiGet<CourseCatalog>('/courses/catalog', locale, { tags: ['courses'], revalidate: 300 });
+}
+
+/** 某位老师主讲的课程（名人堂人物页） */
+export function getCourses(locale: string, teacherId: string): Promise<CourseList> {
+  const query = new URLSearchParams({ teacherId, page: '1', pageSize: '20' });
+  return apiGet<CourseList>(`/courses?${query}`, locale, { tags: ['courses'], revalidate: 300 });
+}
+
+/** 课程公开信息（不含个人进度；登录后的观看状态在浏览器端再取） */
+export function getCourse(locale: string, slug: string): Promise<CourseDetail | null> {
+  return orNull(
+    apiGet<CourseDetail>(`/courses/${encodeURIComponent(slug)}`, locale, {
+      tags: ['courses', `course:${slug}`],
+      revalidate: 300,
+    }),
+  );
+}
+
+/** 往期回顾与赛后：本季各场赛事的获奖队伍 */
+export function getSeasonWinners(locale: string, year: number): Promise<SeasonWinners | null> {
+  return orNull(
+    apiGet<SeasonWinners>(`/seasons/${year}/winners`, locale, {
+      tags: ['events', 'rankings', 'teams', `season:${year}`],
+      revalidate: 300,
+    }),
+  );
 }

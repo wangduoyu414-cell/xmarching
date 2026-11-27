@@ -24,13 +24,24 @@ export function eventStatus(event: Pick<EventCard, 'phase' | 'registrationStatus
  * 赛事票根：左边是赛事信息，右边撕口后是日期（按赛事所在时区）和下一步按钮（docs/04 §5.2）。
  * 赛后按钮改为“查阅本届”。
  */
-export function EventTicket({ event }: { event: EventCard }) {
+export function EventTicket({
+  event,
+  registrationEnabled,
+  showCover = false,
+}: {
+  event: EventCard;
+  showCover?: boolean;
+  registrationEnabled: boolean;
+}) {
   const t = useTranslations();
   const { range, year } = ticketDate(event.startAt, event.endAt, event.timezone);
   const status = eventStatus(event);
   const ended = event.phase === 'ENDED';
   const canRegister =
-    !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
+    registrationEnabled &&
+    !ended &&
+    event.registrationMode === 'ONLINE' &&
+    event.registrationStatus === 'OPEN';
   const href = `/events/${event.slug}`;
   const cta = ended
     ? t('home.eventReview')
@@ -42,6 +53,15 @@ export function EventTicket({ event }: { event: EventCard }) {
 
   return (
     <article className="relative grid h-full overflow-hidden border border-line bg-card transition-shadow hover:shadow-card sm:grid-cols-[minmax(0,1fr)_9.5rem]">
+      {showCover && event.cover && (
+        // eslint-disable-next-line @next/next/no-img-element -- Show only this event’s published cover.
+        <img
+          src={event.cover.url}
+          alt={event.cover.alt}
+          loading="lazy"
+          className="h-36 w-full object-cover sm:col-span-2 md:h-48"
+        />
+      )}
       <div className="flex min-w-0 flex-col p-5 md:p-6">
         <div className="flex flex-wrap items-center gap-2.5">
           <FlagTag tone={status.tone}>{t(status.key)}</FlagTag>
@@ -58,9 +78,19 @@ export function EventTicket({ event }: { event: EventCard }) {
           <MapPin className="size-4 shrink-0 text-brass" aria-hidden="true" />
           {event.city} · {event.country.name}
         </p>
-        {event.summary && (
-          <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted">{event.summary}</p>
-        )}
+        <details className="ticket-fold mt-4 border-t border-dashed border-line text-sm">
+          <summary className="cursor-pointer py-2 font-semibold text-navy">
+            {t('event.ticketDetails')}
+          </summary>
+          <div className="pb-2 leading-relaxed text-muted">
+            {event.summary && <p>{event.summary}</p>}
+            <p>
+              {t('event.mode')} ·{' '}
+              {t(event.registrationMode === 'ONLINE' ? 'event.modeOnline' : 'event.modeContact')}
+            </p>
+            <p>{t('event.localTime', { zone: event.timezone })}</p>
+          </div>
+        </details>
         {event.price && !ended && (
           <p className="mt-auto pt-4 text-sm text-muted">
             {t('home.fee')}{' '}
@@ -84,7 +114,10 @@ export function EventTicket({ event }: { event: EventCard }) {
           </span>
           <span className="mt-1.5 font-num text-xs tracking-[0.3em] text-brass-dark">{year}</span>
         </span>
-        <Link href={href} className={clsx('btn btn-sm', canRegister ? 'btn-red' : 'btn-navy')}>
+        <Link
+          href={canRegister ? href + '/register' : href}
+          className={clsx('btn btn-sm', canRegister ? 'btn-red' : 'btn-navy')}
+        >
           {cta}
         </Link>
       </div>

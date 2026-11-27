@@ -1,3 +1,5 @@
+import { PageSkeleton } from '@/components/brand/PageSkeleton';
+import { Suspense } from 'react';
 import { clsx } from 'clsx';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -12,7 +14,7 @@ import { getPathname, Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getProductCategories, getProducts } from '@/lib/api';
 import type { ProductSort } from '@/lib/types';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = {
   params: Promise<{ locale: AppLocale }>;
@@ -27,6 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('shop'),
+    ...shareCard(t('shop'), t('shopSub')),
     description: t('shopSub'),
     alternates: { languages: alternateLanguages('/shop') },
   };
@@ -36,7 +39,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * 周边商品（思维导图 #10）：左侧分类像旗杆上挂着三角旗，右侧商品图与价格、排序、页内搜索；
  * 价格按所选币种显示（docs/04 §5.9）。
  */
-export default async function ShopPage({ params, searchParams }: Props) {
+export default function ShopPage(props: Props) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <PageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function PageContent({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const query = await searchParams;

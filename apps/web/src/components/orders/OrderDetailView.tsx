@@ -1,17 +1,21 @@
 'use client';
+import { PaymentPanel } from '../payments/PaymentPanel';
+import { AskLink } from '@/components/account/AskLink';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { ArrowLeft, Loader2, Truck } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
+import { zonedTime } from '@/lib/format';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
 import { useCountries } from '@/lib/session';
 import type { OrderView } from '@/lib/types';
 import { useErrorText } from '../account/errors';
 import { MePanel } from '../account/MeShell';
+import { SuccessStamp } from '../brand/SuccessStamp';
 import { EmptyState } from '../brand/EmptyState';
 import { FlagTag } from '../brand/FlagTag';
 import { StepBar } from '../brand/StepBar';
@@ -24,10 +28,17 @@ import { ORDER_STEPS, ORDER_TONE, canCancel, canReceive } from './order-status';
 /** 订单详情：状态、付款说明、商品与金额、联系人和收货地址、物流、时间线；可取消或确认收货 */
 export function OrderDetailView({ orderNo }: { orderNo: string }) {
   const t = useTranslations('orders');
-  const format = useFormatter();
   const locale = useLocale();
+  const ta = useTranslations('accountTools');
   const errorText = useErrorText();
   const queryClient = useQueryClient();
+  const stamp = useTranslations('registration');
+  const [justSubmitted] = useState(
+    () => queryClient.getQueryData(['submitted-order', orderNo]) === true,
+  );
+  useEffect(() => {
+    queryClient.removeQueries({ queryKey: ['submitted-order', orderNo], exact: true });
+  }, [queryClient, orderNo]);
   const { currencies } = useCurrency();
   const countries = useCountries();
   const key = ['order', orderNo];
@@ -53,8 +64,7 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
   const data = order.data;
   const cny = (amount: number) => formatMoney(amount, 'CNY', 2, locale);
   const exponent = currencies.find((item) => item.code === data.display.currency)?.exponent ?? 2;
-  const date = (iso: string) =>
-    format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+  const date = (iso: string) => zonedTime(iso, locale);
   const address = data.shipping;
 
   const act = async (action: 'cancel' | 'receive') => {
@@ -88,6 +98,11 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
         <ArrowLeft className="size-4" aria-hidden="true" />
         {t('back')}
       </Link>
+      {justSubmitted && (
+        <SuccessStamp stamp={stamp('stamp')}>
+          <p className="mt-3 font-num text-navy">{data.orderNo}</p>
+        </SuccessStamp>
+      )}
       <MePanel
         title={t('orderNo', { no: data.orderNo })}
         description={t('createdAt', { time: date(data.createdAt) })}
@@ -113,6 +128,7 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
                 {t('deadline', { time: date(data.paymentDeadlineAt) })}
               </p>
             )}
+            <PaymentPanel business="ORDER" no={orderNo} amountBase={data.totalBase} />
             {data.paymentInstructions && (
               <p className="mt-2 whitespace-pre-line leading-relaxed">{data.paymentInstructions}</p>
             )}
@@ -220,6 +236,23 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
               .join(' ')}
             {address.postcode ? ` · ${address.postcode}` : ''}
           </p>
+          {(['paid', 'refunded'] as const).map((kind) => {
+            const amount = kind === 'paid' ? data.paidAmount : data.refundAmount,
+              when = kind === 'paid' ? data.paidAt : data.refundedAt;
+            if (!amount) return null;
+            const digits = currencies.find((c) => c.code === amount.currency)?.exponent ?? 2;
+            return (
+              <p className="mt-3 text-sm" key={kind}>
+                {ta(kind)} · {formatMoney(amount.amount, amount.currency, digits, locale)}
+                {when && (
+                  <>
+                    {' '}
+                    · {ta(kind === 'paid' ? 'paidAt' : 'refundedAt')} {zonedTime(when, locale)}
+                  </>
+                )}
+              </p>
+            );
+          })}
           {data.buyerRemark && (
             <p className="mt-3 text-sm">{t('remark', { text: data.buyerRemark })}</p>
           )}
@@ -252,6 +285,7 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
 
       {data.customerServices.length > 0 && (
         <MePanel title={t('help')}>
+          <AskLink type="ORDER" id={data.orderNo} name={data.orderNo} />
           <div className="grid gap-6 sm:grid-cols-2">
             {data.customerServices.map((item) => (
               <div key={item.id}>

@@ -10,7 +10,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getAbout, getArticles } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale }> };
 
@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('education'),
+    ...shareCard(t('education'), t('educationSub')),
     description: t('educationSub'),
     alternates: { languages: alternateLanguages('/education') },
   };
@@ -51,7 +52,7 @@ export default async function EducationPage({ params }: Props) {
       <PageHeader title={tp('education')} en="Education" subtitle={tp('educationSub')} />
 
       <Reveal as="section" className="container-content py-12 md:py-16">
-        <SectionTitle yard={10} title={t('baseTitle')} en="Training base" />
+        <SectionTitle title={t('baseTitle')} en="Training base" />
         <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
           <img
@@ -72,7 +73,7 @@ export default async function EducationPage({ params }: Props) {
 
       <section className="bg-surface py-12 md:py-16">
         <div className="container-content">
-          <SectionTitle yard={20} title={t('photosTitle')} en="Inside the base" />
+          <SectionTitle title={t('photosTitle')} en="Inside the base" />
         </div>
         <ul className="container-content flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:thin] md:grid md:grid-cols-4 md:overflow-visible md:pb-0">
           {PHOTOS.map((photo) => (
@@ -103,7 +104,7 @@ export default async function EducationPage({ params }: Props) {
 
       <section className="bg-navy-deep bg-yard py-12 text-white md:py-16">
         <Reveal className="container-content">
-          <SectionTitle yard={40} title={t('teacherTitle')} en="Teacher training" tone="light" />
+          <SectionTitle title={t('teacherTitle')} en="Teacher training" tone="light" />
           <div className="grid gap-8 md:grid-cols-2">
             <p className="leading-relaxed text-white/85">{t('teacherText1')}</p>
             <p className="leading-relaxed text-white/85">{t('teacherText2')}</p>
@@ -114,7 +115,6 @@ export default async function EducationPage({ params }: Props) {
       {training.items.length > 0 && (
         <section className="container-content py-12 md:py-16">
           <SectionTitle
-            yard={50}
             title={t('trainingTitle')}
             en="Training news"
             action={
@@ -137,7 +137,7 @@ export default async function EducationPage({ params }: Props) {
         </section>
       )}
 
-      <BaseCards bases={about.bases} yard={40} />
+      <BaseCards bases={about.bases} />
     </>
   );
 }

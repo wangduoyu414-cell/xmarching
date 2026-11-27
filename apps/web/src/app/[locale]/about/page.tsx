@@ -1,3 +1,4 @@
+import { accountsAt } from '@xmarching/api-types/social';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import {
@@ -8,11 +9,13 @@ import {
   JoinCallout,
   Leaders,
 } from '@/components/about/AboutSections';
+import { SocialAccounts } from '@/components/about/SocialAccounts';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { StoryTimeline } from '@/components/home/StoryTimeline';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { AppLocale } from '@/i18n/routing';
-import { getAbout } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { getAbout, getSite } from '@/lib/api';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale }> };
 
@@ -21,6 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('about'),
+    ...shareCard(t('about'), t('aboutSub')),
     description: t('aboutSub'),
     alternates: { languages: alternateLanguages('/about') },
   };
@@ -33,16 +37,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AboutPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, about] = await Promise.all([getTranslations('pages'), getAbout(locale)]);
+  const [t, about, site, footer] = await Promise.all([
+    getTranslations('pages'),
+    getAbout(locale),
+    getSite(locale),
+    getTranslations('footer'),
+  ]);
   return (
     <>
       <PageHeader title={t('about')} en="About Us" subtitle={t('aboutSub')} />
       <AboutIntro intro={about.intro} />
       <Businesses />
-      <StoryTimeline yard={30} more={false} />
+      <StoryTimeline more={false} />
       <AboutStats stats={about.stats} />
       <Leaders leaders={about.leaders} />
       <BaseCards bases={about.bases} />
+      {accountsAt(site.social, 'ABOUT').length > 0 && (
+        <section id="social-accounts" className="container-content scroll-mt-20 py-12">
+          <SectionTitle title={footer('social')} en="Social media" />
+          <SocialAccounts accounts={site.social} />
+        </section>
+      )}
       <JoinCallout />
     </>
   );

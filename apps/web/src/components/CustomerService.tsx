@@ -4,12 +4,16 @@ import { Headset, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Popover } from 'radix-ui';
 import type { CSItem } from '@/lib/types';
+import { Link } from '@/i18n/navigation';
+import { useSite } from './providers/AppProviders';
 import { ServiceContact } from './ServiceContact';
 
 /** 右下角客服浮窗（项目规划 §3.3 第 10 项） */
 export function CustomerService({ items }: { items: CSItem[] }) {
   const t = useTranslations('cs');
-  if (items.length === 0) return null;
+  const messages = useSite().features.messages;
+  const me = useTranslations('me');
+  if (!messages && items.length === 0) return null;
   return (
     <Popover.Root>
       <Popover.Trigger
@@ -42,6 +46,13 @@ export function CustomerService({ items }: { items: CSItem[] }) {
               <ServiceContact item={item} />
             </section>
           ))}
+          {messages && (
+            <Popover.Close asChild>
+              <Link href="/me/messages" className="btn btn-navy w-full">
+                {me('messages')}
+              </Link>
+            </Popover.Close>
+          )}
           <Popover.Arrow className="fill-white" />
         </Popover.Content>
       </Popover.Portal>

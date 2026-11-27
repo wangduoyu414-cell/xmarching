@@ -53,7 +53,7 @@ interface Values {
  * 注册（04 文档 §1.5）：真实姓名、手机号、邮箱、出生日期、职业、昵称、密码，
  * 手机号和邮箱至少验证一个；未满年龄门槛的需要监护人声明（§4）。
  */
-export function RegisterForm() {
+export function RegisterForm({ from }: { from: string }) {
   const t = useTranslations('account');
   const tf = useTranslations('form');
   const locale = useLocale();
@@ -231,7 +231,7 @@ export function RegisterForm() {
       );
       clearRegisterTicket();
       signedIn(result.user);
-      router.replace('/me');
+      router.replace(from);
     } catch (error) {
       const message = errorText(error);
       // registerTicket 过期或已用过：清掉，让用户改用验证码
@@ -273,6 +273,10 @@ export function RegisterForm() {
       </Link>
     </span>
   ));
+  const published = ['USER_AGREEMENT', 'PRIVACY_POLICY'].every((key) =>
+    site.registrationConsents.some((page) => page.key === key),
+  );
+  if (!published) return <Alert tone="warning">{t('termsUnavailable')}</Alert>;
   const codeField = <CodeField onSend={send} hint={t('codeHint', { channel })} />;
   const agreeError = form.formState.errors.agree?.message;
   const guardianAgreeError = form.formState.errors.guardianAgree?.message;
@@ -373,6 +377,7 @@ export function RegisterForm() {
                     />
                     <span>
                       {t('guardianAgree')}
+                      {!site.guardianConsent && <span>{t('termsUnavailable')}</span>}
                       {site.guardianConsent && (
                         <Link
                           href={legalHref(site.guardianConsent.key)}
@@ -426,14 +431,17 @@ export function RegisterForm() {
         <Button
           type="submit"
           loading={form.formState.isSubmitting}
-          disabled={blocked}
+          disabled={blocked || (isMinor && !site.guardianConsent)}
           className="w-full py-3 text-base"
         >
           {t('registerSubmit')}
         </Button>
         <p className="text-center text-sm text-muted">
           {t('hasAccount')}{' '}
-          <Link href="/login" className="font-semibold text-navy hover:underline">
+          <Link
+            href={'/login?from=' + encodeURIComponent(from)}
+            className="font-semibold text-navy hover:underline"
+          >
             {t('goLogin')}
           </Link>
         </p>

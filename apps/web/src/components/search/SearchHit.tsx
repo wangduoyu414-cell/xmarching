@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ShoppingBag } from 'lucide-react';
+import { BookOpen, CalendarDays, ShoppingBag, UserRound } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Fragment } from 'react';
 import { Link } from '@/i18n/navigation';
@@ -6,9 +6,15 @@ import { highlightParts } from '@/lib/highlight';
 import type { SearchItem, SearchType } from '@/lib/types';
 
 /** 结果分组的顺序（docs/04 §5.10：赛事、文章、商品…） */
-export const SEARCH_TYPES: SearchType[] = ['EVENT', 'ARTICLE', 'PRODUCT'];
-export const TYPE_ICON = { EVENT: CalendarDays, ARTICLE: BookOpen, PRODUCT: ShoppingBag } as const;
+export const SEARCH_TYPES: SearchType[] = ['EVENT', 'ARTICLE', 'PRODUCT', 'EXPERT'];
+export const TYPE_ICON = {
+  EVENT: CalendarDays,
+  ARTICLE: BookOpen,
+  PRODUCT: ShoppingBag,
+  EXPERT: UserRound,
+} as const;
 const HREF: Record<SearchType, (slug: string) => string> = {
+  EXPERT: (id) => `/experts/${id}`,
   EVENT: (slug) => `/events/${slug}`,
   ARTICLE: (slug) => `/learning/${slug}`,
   PRODUCT: (slug) => `/shop/${slug}`,
@@ -42,7 +48,7 @@ export function SearchHit({ item, showType = true }: { item: SearchItem; showTyp
   return (
     <li>
       <Link
-        href={HREF[item.type](item.slug)}
+        href={HREF[item.type](item.type === 'EXPERT' ? item.id : item.slug)}
         className="group flex gap-4 border-b border-line py-5 sm:gap-6"
       >
         <span className="min-w-0 flex-1">

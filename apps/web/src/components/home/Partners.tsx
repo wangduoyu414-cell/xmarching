@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
-import type { PartnerItem } from '@/lib/types';
+import { Link } from '@/i18n/navigation';
+import type { PartnerItem, EventCard } from '@/lib/types';
 import { SectionTitle } from '../ui/SectionTitle';
 
 function PartnerLogo({ partner }: { partner: PartnerItem }) {
@@ -28,27 +29,39 @@ function PartnerLogo({ partner }: { partner: PartnerItem }) {
 }
 
 /** 合作与交流：标志单色滚动，移入显示原色（docs/04 §5.1 ⑩）。合作关系以后台维护的为准 */
-export function Partners({ partners }: { partners: PartnerItem[] }) {
+export function Partners({ partners, event }: { partners: PartnerItem[]; event?: EventCard }) {
   const t = useTranslations('home');
-  if (partners.length === 0) return null;
+  if (!partners.length && !event) return null;
   return (
     <section className="py-14">
       <div className="container-content">
-        <SectionTitle yard={30} title={t('partnersTitle')} en="Partners" />
+        <SectionTitle title={t('partnersTitle')} en="Collaborations" />
+        {event && (
+          <article className="mb-5 max-w-3xl border-l-4 border-brass bg-card px-5 py-4">
+            <h3 className="font-serif text-lg font-bold text-navy">
+              <Link href={`/events/${event.slug}`} className="hover:underline">
+                {event.name}
+              </Link>
+            </h3>
+            <p className="mt-2 leading-relaxed text-muted">{t('jinbaoRole')}</p>
+          </article>
+        )}
       </div>
-      <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-        <ul className="flex w-max animate-marquee gap-6 hover:[animation-play-state:paused] motion-reduce:w-auto motion-reduce:flex-wrap motion-reduce:justify-center">
-          {[...partners, ...partners].map((partner, index) => (
-            <li
-              key={`${partner.id}-${index}`}
-              aria-hidden={index >= partners.length}
-              className={index >= partners.length ? 'motion-reduce:hidden' : undefined}
-            >
-              <PartnerLogo partner={partner} />
-            </li>
-          ))}
-        </ul>
-      </div>
+      {partners.length > 0 && (
+        <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+          <ul className="flex w-max animate-marquee gap-6 hover:[animation-play-state:paused] motion-reduce:w-auto motion-reduce:flex-wrap motion-reduce:justify-center">
+            {[...partners, ...partners].map((partner, index) => (
+              <li
+                key={`${partner.id}-${index}`}
+                aria-hidden={index >= partners.length}
+                className={index >= partners.length ? 'motion-reduce:hidden' : undefined}
+              >
+                <PartnerLogo partner={partner} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

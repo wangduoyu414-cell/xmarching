@@ -1,6 +1,8 @@
+import { shareCard } from '@/lib/seo';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
-import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { zonedTime } from '@/lib/format';
 import { notFound } from 'next/navigation';
 import { FlagTag } from '@/components/brand/FlagTag';
 import { RichContent } from '@/components/RichContent';
@@ -14,7 +16,9 @@ type Props = { params: Promise<{ locale: AppLocale; id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
   const campaign = await getVoteCampaign(locale, id);
-  return campaign ? { title: campaign.title } : {};
+  return campaign
+    ? { title: campaign.title, ...shareCard(campaign.title, undefined, campaign.cover?.url) }
+    : {};
 }
 
 const PHASE_TONE = { NOT_STARTED: 'soon', ONGOING: 'open', ENDED: 'closed' } as const;
@@ -23,11 +27,7 @@ const PHASE_TONE = { NOT_STARTED: 'soon', ONGOING: 'open', ENDED: 'closed' } as 
 export default async function VotePage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const [t, format, campaign] = await Promise.all([
-    getTranslations('review'),
-    getFormatter(),
-    getVoteCampaign(locale, id),
-  ]);
+  const [t, campaign] = await Promise.all([getTranslations('review'), getVoteCampaign(locale, id)]);
   if (!campaign) notFound();
 
   return (
@@ -45,9 +45,7 @@ export default async function VotePage({ params }: Props) {
             <p className="flex flex-wrap items-center gap-3">
               <FlagTag tone={PHASE_TONE[campaign.phase]}>{t(`phase.${campaign.phase}`)}</FlagTag>
               <span className="font-num text-sm tracking-wider text-brass-light">
-                {format.dateTimeRange(new Date(campaign.startAt), new Date(campaign.endAt), {
-                  dateStyle: 'medium',
-                })}
+                {zonedTime(campaign.startAt, locale)} – {zonedTime(campaign.endAt, locale)}
               </span>
             </p>
             <h1 className="mt-4 font-serif text-3xl font-bold leading-tight md:text-4xl">

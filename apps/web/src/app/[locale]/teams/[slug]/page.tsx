@@ -10,7 +10,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getTeam } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -23,7 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       team.availableLocales.includes(code),
     ),
   );
-  return { title: team.name, alternates: { languages } };
+  return {
+    title: team.name,
+    ...shareCard(team.name, undefined, team.logo?.url),
+    alternates: { languages },
+  };
 }
 
 const TYPES = ['SCHOOL', 'COMMUNITY', 'PROFESSIONAL', 'OTHER'] as const;
@@ -115,7 +119,7 @@ export default async function TeamPage({ params }: Props) {
           {team.intro && <RichContent html={team.intro} />}
           {team.results.length > 0 && (
             <Reveal as="section">
-              <SectionTitle yard={10} title={t('resultsTitle')} en="Results" />
+              <SectionTitle title={t('resultsTitle')} en="Results" />
               <ol className="divide-y divide-line border-y border-line">
                 {team.results.map((result) => (
                   <li
@@ -147,7 +151,7 @@ export default async function TeamPage({ params }: Props) {
           )}
           {team.works.length > 0 && (
             <section>
-              <SectionTitle yard={20} title={t('teamWorks')} en="Shows" />
+              <SectionTitle title={t('teamWorks')} en="Shows" />
               <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
                 {team.works.map((work) => (
                   <li key={work.id}>

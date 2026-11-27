@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isImageFile, useImageCrop } from '@xmarching/image-editor';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { FileText, Loader2, Paperclip, X } from 'lucide-react';
@@ -147,6 +148,7 @@ function WizardForm({
   const th = useTranslations('home');
   const tf = useTranslations('form');
   const locale = useLocale();
+  const crop = useImageCrop(locale, 'web');
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const membership = useMembership(true);
@@ -330,8 +332,13 @@ function WizardForm({
     setFormError(null);
     setUploading(true);
     try {
-      for (const file of [...list].slice(0, MAX_FILES - files.length)) {
+      let remaining = MAX_FILES - files.length;
+      for (const source of Array.from(list)) {
+        if (remaining <= 0) break;
+        const file = isImageFile(source) ? await crop.editFile(source) : source;
+        if (!file) continue;
         const uploaded = await uploadFile(file, 'REGISTRATION_ATTACHMENT');
+        remaining--;
         setFiles((current) => [
           ...current,
           { id: uploaded.id, name: uploaded.name, size: uploaded.size },
@@ -394,6 +401,7 @@ function WizardForm({
 
   return (
     <FormProvider {...form}>
+      {crop.dialog}
       <form ref={top} onSubmit={onSubmit} noValidate className="scroll-mt-24 space-y-8">
         <StepBar steps={[t('step1'), t('step2'), t('step3'), t('step4')]} current={step} />
 

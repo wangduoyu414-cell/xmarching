@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { ExpertDetail } from '@/lib/types';
-import { Enso } from '../brand/Enso';
+import { ExpertPortrait } from './ExpertPortrait';
 import { FlagTag } from '../brand/FlagTag';
 import { RichContent } from '../RichContent';
 
@@ -24,15 +24,7 @@ export function ExpertProfile({
   const Heading = headingLevel;
   return (
     <div className="grid items-center gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
-      <div className="relative mx-auto aspect-square w-full max-w-[22rem]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 肖像来自 CDN */}
-        <img
-          src={expert.photo.url}
-          alt={expert.photo.alt || expert.name}
-          className="absolute left-[10%] top-[10%] size-[80%] rounded-full object-cover object-top"
-        />
-        <Enso className="absolute inset-0 size-full text-accent" />
-      </div>
+      <ExpertPortrait src={expert.photo.url} alt={expert.photo.alt || expert.name} featured />
       <div>
         <p className="text-sm tracking-[0.2em] text-brass-dark">
           {expert.country.name}

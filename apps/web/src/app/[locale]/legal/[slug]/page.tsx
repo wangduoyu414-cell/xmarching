@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { ComingSoon } from '@/components/ComingSoon';
 import { LegalView } from '@/components/legal/LegalView';
 import type { AppLocale } from '@/i18n/routing';
 import { getPage, getSite } from '@/lib/api';
 import { LEGAL_ENGLISH, LEGAL_PAGES, legalKeyOf } from '@/lib/legal';
-import { alternateLanguages } from '@/lib/seo';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -26,6 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   ]);
   return {
     title: page?.title || t(key),
+    ...shareCard(page?.title || t(key)),
     alternates: { languages: alternateLanguages(`/legal/${slug}`) },
   };
 }
@@ -36,13 +36,7 @@ export default async function LegalPage({ params }: Props) {
   const key = legalKeyOf(slug);
   if (!key) notFound();
   setRequestLocale(locale);
-  const [t, page, site] = await Promise.all([
-    getTranslations('legal'),
-    getPage(locale, key),
-    getSite(locale),
-  ]);
-  // 还没发布过的单页（如法律声明）先显示标题和说明
-  if (!page)
-    return <ComingSoon title={t(key)} en={LEGAL_ENGLISH[key]} subtitle={t('notPublished')} />;
+  const [page, site] = await Promise.all([getPage(locale, key), getSite(locale)]);
+  if (!page) notFound();
   return <LegalView page={page} site={site} english={LEGAL_ENGLISH[key]} />;
 }

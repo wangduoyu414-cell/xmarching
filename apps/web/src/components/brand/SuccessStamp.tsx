@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { SystemIllustration } from './SystemIllustration';
 import { Enso } from './Enso';
 
 const COLORS = ['#d6402e', '#f2b437', '#2457a6', '#2e8b5a', '#b48a45'];
@@ -53,9 +54,13 @@ export function SuccessStamp({ stamp, children }: { stamp: string; children?: Re
   return (
     <div ref={host} className="relative flex flex-col items-center text-center">
       <div data-in="" className="relative size-40 text-navy">
-        <Enso className="absolute inset-0 size-full" />
+        <SystemIllustration
+          name="success"
+          className="absolute top-6 left-1/2 size-20 -translate-x-1/2"
+        />
+        <Enso variant="stamp" className="absolute inset-0 size-full" />
         {/* 位置和角度都由 stamp-in 动画的 transform 决定（停在最后一帧），不要再加 translate、rotate 类 */}
-        <span className="absolute left-1/2 top-1/2 animate-[stamp-in_0.5s_cubic-bezier(.3,1.4,.5,1)_0.55s_both] whitespace-nowrap border-[3px] border-double border-accent bg-accent/5 px-3 py-1.5 font-serif text-2xl font-bold tracking-[0.2em] text-accent">
+        <span className="absolute left-1/2 top-[70%] animate-[stamp-in_0.5s_cubic-bezier(.3,1.4,.5,1)_0.55s_both] whitespace-nowrap border-[3px] border-double border-accent bg-accent/5 px-3 py-1.5 font-serif text-2xl font-bold tracking-[0.2em] text-accent">
           {stamp}
         </span>
       </div>

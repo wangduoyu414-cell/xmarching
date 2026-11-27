@@ -1,10 +1,13 @@
+import { ContentSocial } from '@/components/social/SocialHub';
+import { AskLink } from '@/components/account/AskLink';
+import { EditorialLinks } from '@/components/content/EditorialLinks';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { EventView } from '@/components/season/EventView';
 import type { AppLocale } from '@/i18n/routing';
-import { getEvent } from '@/lib/api';
-import { alternateLanguages } from '@/lib/seo';
+import { getEvent, getEventResults, getSite } from '@/lib/api';
+import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -24,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { languages },
-    openGraph: { title, description, images: event.cover ? [event.cover.url] : undefined },
+    ...shareCard(title, description, event.cover?.url),
     robots: event.isFallback ? { index: false } : undefined,
   };
 }
@@ -33,7 +36,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EventPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const event = await getEvent(locale, slug);
+  const [event, site] = await Promise.all([getEvent(locale, slug), getSite(locale)]);
   if (!event) notFound();
-  return <EventView event={event} />;
+  const results = event.phase === 'ENDED' ? await getEventResults(locale, slug) : null;
+  return (
+    <>
+      <EventView
+        event={event}
+        hasResults={results?.divisions.some((d) => d.entries.length > 0)}
+        online={site.features.eventOnlineRegistration}
+      />
+      <AskLink type="EVENT" id={event.id} name={event.name} />
+      <ContentSocial accounts={site.social} />
+      <EditorialLinks type="EVENT" id={event.id} locale={locale} />
+    </>
+  );
 }

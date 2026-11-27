@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isMidnight, longDateRange, scheduleWhen, ticketDate } from './event-dates';
+import {
+  calendarQuarters,
+  isMidnight,
+  longDateRange,
+  scheduleWhen,
+  ticketDate,
+} from './event-dates';
 
 describe('longDateRange', () => {
   const start = '2026-07-18T16:00:00Z';
@@ -60,4 +66,18 @@ describe('ticketDate', () => {
       '07.30—08.02',
     );
   });
+});
+
+it('跨年赛事按举办地日历先后排列，同一季度的次年赛事单列', () => {
+  const e = (startAt: string, quarter: number) => ({ startAt, timezone: 'Asia/Shanghai', quarter });
+  const prior = e('2026-12-31T15:00:00Z', 4),
+    next = e('2026-12-31T16:00:00Z', 1),
+    first = e('2026-02-01T00:00:00Z', 1);
+  expect(
+    calendarQuarters([next, prior, first]).map((g) => [g.year, g.quarter, g.events[0]]),
+  ).toEqual([
+    ['2026', 1, first],
+    ['2026', 4, prior],
+    ['2027', 1, next],
+  ]);
 });

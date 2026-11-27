@@ -69,7 +69,12 @@ function Cta({ link, label }: { link: BannerItem['link']; label: string }) {
 export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
   const t = useTranslations('home');
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: banners.length > 1 }, [
-    Autoplay({ delay: 4000, stopOnInteraction: false, stopOnMouseEnter: true }),
+    Autoplay({
+      delay: 4000,
+      stopOnInteraction: false,
+      stopOnMouseEnter: true,
+      breakpoints: { '(prefers-reduced-motion: reduce)': { active: false } },
+    }),
   ]);
   const [selected, setSelected] = useState(0);
 

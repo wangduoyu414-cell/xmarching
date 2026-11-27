@@ -1,4 +1,5 @@
 'use client';
+import { IdentitySettings } from './OAuth';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import {
   isValidEmail,
   isValidPhone,
@@ -71,6 +72,7 @@ export function SecurityPanel() {
     <div className="space-y-6">
       <PasswordSection />
       <ContactsSection />
+      <IdentitySettings />
       <DeletionSection />
     </div>
   );
@@ -516,9 +518,18 @@ function DeletionSection() {
           <ul className="mt-2 list-inside list-disc">
             {blockers.map((item) => (
               <li key={item.refNo}>
-                {t(item.type === 'ORDER' ? 'blockerOrder' : 'blockerRegistration', {
-                  no: item.refNo,
-                })}
+                <Link
+                  className="underline"
+                  href={
+                    item.type === 'ORDER'
+                      ? '/me/orders/' + encodeURIComponent(item.refNo)
+                      : '/me/registrations/' + encodeURIComponent(item.refNo)
+                  }
+                >
+                  {t(item.type === 'ORDER' ? 'blockerOrder' : 'blockerRegistration', {
+                    no: item.refNo,
+                  })}
+                </Link>
               </li>
             ))}
           </ul>

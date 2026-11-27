@@ -1,8 +1,9 @@
 import { clsx } from 'clsx';
-import { Lock } from 'lucide-react';
+import { Heart, Lock } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { RankingView } from '@/lib/types';
+import { CountryFlag } from '../brand/CountryFlag';
 
 type Entry = RankingView['entries'][number];
 const DOTS = 14;
@@ -37,7 +38,13 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
             key={`${entry.rank}-${work?.id ?? entry.team?.id}`}
             className="flex items-center gap-3"
           >
-            <RankPlate rank={entry.rank} />
+            {count && count > 0 ? (
+              <RankPlate rank={entry.rank} />
+            ) : (
+              <span aria-hidden="true" className="w-8 text-center">
+                —
+              </span>
+            )}
             <span className="min-w-0 flex-1">
               {work ? (
                 <Link
@@ -46,11 +53,20 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
                 >
                   {work.title}
                 </Link>
-              ) : (
-                <span className="block truncate font-medium text-white">{entry.team?.name}</span>
-              )}
+              ) : entry.team ? (
+                <Link
+                  href={`/teams/${entry.team.slug}`}
+                  className="flex items-center gap-2 truncate font-medium text-white hover:underline"
+                >
+                  <CountryFlag code={entry.team.countryCode} />
+                  <span className="truncate">{entry.team.name}</span>
+                </Link>
+              ) : null}
               {work?.team && (
-                <span className="block truncate text-xs text-white/55">{work.team.name}</span>
+                <span className="flex items-center gap-1.5 truncate text-xs text-white/55">
+                  <CountryFlag code={work.team.countryCode} />
+                  {work.team.name}
+                </span>
               )}
             </span>
             {count === undefined ? (
@@ -60,18 +76,25 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
               </span>
             ) : (
               <>
-                <span aria-hidden="true" className="hidden gap-1 sm:flex">
-                  {Array.from({ length: DOTS }, (_, index) => (
-                    <span
-                      key={index}
-                      className={clsx(
-                        'size-2 rounded-full',
-                        index < dots ? 'bg-flag-yellow' : 'bg-white/10',
-                      )}
-                    />
-                  ))}
-                </span>
-                <span className="w-16 shrink-0 text-right font-num text-lg text-brass-light">
+                {view.type === 'LIKES' ? (
+                  <Heart aria-hidden="true" className="size-4 fill-current text-flag-red" />
+                ) : (
+                  <span aria-hidden="true" className="hidden gap-1 sm:flex">
+                    {Array.from({ length: DOTS }, (_, index) => (
+                      <span
+                        key={index}
+                        className={clsx(
+                          'size-2 rounded-full',
+                          index < dots ? 'bg-flag-yellow' : 'bg-white/10',
+                        )}
+                      />
+                    ))}
+                  </span>
+                )}
+                <span
+                  key={count}
+                  className="score-reveal w-16 shrink-0 text-right font-num text-lg text-brass-light"
+                >
                   {format.number(count)}
                 </span>
               </>
@@ -95,25 +118,31 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
   const format = useFormatter();
   const score = (value: number | undefined) =>
     value === undefined ? '—' : format.number(value, { maximumFractionDigits: 2 });
-  const byPlace = new Map(entries.map((entry) => [entry.rank, entry]));
+  const remaining = entries.filter((entry) => entry.rank > 3);
   return (
     <div>
       <div className="mx-auto grid max-w-xl grid-cols-3 items-end gap-3">
         {PODIUM.map(({ place, height, tone }) => {
-          const entry = byPlace.get(place);
+          const winners = entries.filter((entry) => entry.rank === place);
+          if (!winners.length) return <div key={place} />;
           return (
             <div key={place} className="text-center">
-              {entry?.team && (
-                <Link
-                  href={`/teams/${entry.team.slug}`}
-                  className="mb-2 block truncate text-sm font-medium text-white hover:underline"
-                >
-                  {entry.team.name}
-                </Link>
-              )}
-              {entry && (
-                <p className="mb-2 font-num text-xl text-brass-light">{score(entry.latestScore)}</p>
-              )}
+              {winners.map((entry) => (
+                <div key={entry.team?.id ?? entry.team?.slug}>
+                  {entry.team && (
+                    <Link
+                      href={`/teams/${entry.team.slug}`}
+                      className="mb-2 block text-sm font-medium text-white hover:underline"
+                    >
+                      <CountryFlag code={entry.team.countryCode} className="mr-1.5" />
+                      {entry.team.name}
+                    </Link>
+                  )}
+                  <p className="score-reveal mb-2 font-num text-xl text-brass-light">
+                    {score(entry.latestScore)}
+                  </p>
+                </div>
+              ))}
               <div
                 className={clsx(
                   'grid place-items-center bg-gradient-to-b font-num text-3xl text-navy-deep',
@@ -127,7 +156,7 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
           );
         })}
       </div>
-      {entries.length > 3 && (
+      {remaining.length > 0 && (
         <table className="mt-8 w-full text-sm">
           <thead>
             <tr className="border-b border-white/15 text-left text-xs text-white/55">
@@ -141,12 +170,13 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
             </tr>
           </thead>
           <tbody>
-            {entries.slice(3).map((entry) => (
+            {remaining.map((entry) => (
               <tr key={`${entry.rank}-${entry.team?.id}`} className="border-b border-white/10">
                 <td className="py-2.5 font-num text-white/80">{entry.rank}</td>
                 <td className="py-2.5">
                   {entry.team && (
                     <Link href={`/teams/${entry.team.slug}`} className="text-white hover:underline">
+                      <CountryFlag code={entry.team.countryCode} className="mr-1.5" />
                       {entry.team.name}
                     </Link>
                   )}

@@ -7,17 +7,23 @@ import { EventTicket } from '../season/EventTicket';
 import { SectionTitle } from '../ui/SectionTitle';
 
 /** 近期赛事：后端给出最近几场，做成票根（docs/04 §5.1 ④） */
-export function UpcomingEvents({ events, year }: { events: EventCard[]; year: number }) {
+export function UpcomingEvents({
+  events,
+  registrationEnabled,
+  recent = false,
+}: {
+  events: EventCard[];
+  recent?: boolean;
+  registrationEnabled: boolean;
+}) {
   const t = useTranslations('home');
   if (events.length === 0) return null;
   return (
     <section className="py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
-          yard={10}
-          title={t('eventsTitle')}
-          en="Upcoming Events"
-          note={`Season ${year}`}
+          title={t(recent ? 'pastEvents' : 'eventsTitle')}
+          en={recent ? 'Season in Review' : 'Upcoming Events'}
           action={
             <Link
               href="/season"
@@ -28,10 +34,10 @@ export function UpcomingEvents({ events, year }: { events: EventCard[]; year: nu
             </Link>
           }
         />
-        <ul className="grid gap-5 lg:grid-cols-2">
+        <ul className={events.length > 1 ? 'grid gap-5 lg:grid-cols-2' : 'grid gap-5'}>
           {events.map((event) => (
             <li key={event.id}>
-              <EventTicket event={event} />
+              <EventTicket event={event} registrationEnabled={registrationEnabled} showCover />
             </li>
           ))}
         </ul>

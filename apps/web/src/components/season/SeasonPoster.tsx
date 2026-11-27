@@ -1,0 +1,26 @@
+import { useTranslations } from 'next-intl';
+/** 只用于 2026 赛季。图注始终与插画一起展示。 */
+export function SeasonPoster({ compact = false }: { compact?: boolean }) {
+  const t = useTranslations('home');
+  return (
+    <figure className="relative overflow-hidden rounded-sm bg-paper">
+      <picture>
+        {!compact && <source media="(max-width: 639px)" srcSet="/brand/season-tall.webp" />}
+        <img
+          src="/brand/season-wide.webp"
+          width={1600}
+          height={900}
+          alt=""
+          loading={compact ? 'lazy' : 'eager'}
+          className={
+            'block w-full object-cover ' +
+            (compact ? 'aspect-[3/1]' : 'aspect-[3/4] sm:aspect-video')
+          }
+        />
+      </picture>
+      <figcaption className="absolute bottom-2 right-2 bg-navy-deep px-2 py-1 text-xs text-white">
+        {t('seasonIllustration')}
+      </figcaption>
+    </figure>
+  );
+}

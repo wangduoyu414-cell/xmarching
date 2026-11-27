@@ -1,0 +1,368 @@
+.mark,
+.customMark {
+  display: inline-block;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+}
+.mark {
+  background: currentColor;
+  mask: var(--social-icon) center / contain no-repeat;
+}
+.customMark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.rail {
+  display: none;
+}
+.headerTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 0.4rem;
+  color: var(--color-navy);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.headerTrigger:hover {
+  background: var(--color-surface);
+}
+@media (max-width: 370px) {
+  .headerTrigger span {
+    display: none;
+  }
+}
+@media (min-width: 88em) and (min-height: 42em) {
+  .headerTrigger {
+    display: none;
+  }
+  .rail {
+    position: fixed;
+    inset-inline-end: clamp(0.5rem, calc((100vw - 75rem) / 4 - 24px), 2.25rem);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 24;
+    display: flex;
+    flex-direction: column;
+    width: 48px;
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-top: 3px solid var(--color-brass);
+    border-radius: 3px;
+    box-shadow: 0 5px 16px #0e1e3315;
+    color: var(--color-navy);
+  }
+  .railCap {
+    height: 22px;
+    display: grid;
+    place-items: center;
+    color: var(--color-brass-dark);
+  }
+  .rail button,
+  .rail a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 46px;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-navy);
+    transition: background-color 0.15s;
+  }
+  .rail button:hover,
+  .rail a:hover,
+  .rail :focus-visible {
+    background: var(--color-surface);
+    color: var(--color-navy-deep);
+  }
+  .tip {
+    position: absolute;
+    inset-inline-end: calc(100% + 9px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.3rem 0.6rem;
+    color: white;
+    background: var(--color-navy-deep);
+    font-size: 0.78rem;
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .rail :is(button, a):is(:hover, :focus-visible) .tip {
+    visibility: visible;
+  }
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(14 30 51 / 55%);
+}
+.panel {
+  position: fixed;
+  z-index: 61;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-inline: auto;
+  max-height: min(82dvh, 700px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: min(440px, calc(100% - 2rem));
+  border-top: 3px solid var(--color-brass);
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: 0 18px 60px #0e1e3340;
+}
+.panelHead {
+  position: relative;
+  padding: 20px 52px 15px 22px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-paper);
+}
+.kicker {
+  font:
+    500 0.65rem var(--font-num),
+    sans-serif;
+  letter-spacing: 0.15em;
+  color: var(--color-brass-dark);
+}
+.panelHead h2 {
+  font:
+    700 1.45rem/1.35 var(--font-serif),
+    serif;
+  color: var(--color-navy);
+  margin: 0.35rem 0;
+}
+.panelHead h2:focus {
+  outline: none;
+}
+.panelHead p,
+.help,
+.qr figcaption,
+.manual {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.close {
+  position: absolute;
+  inset-inline-end: 0.65rem;
+  top: 0.65rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-navy);
+}
+.close:hover,
+.directory button:hover {
+  background: var(--color-surface);
+}
+.panelBody,
+.directory {
+  padding: 17px 22px;
+}
+.directory {
+  list-style: none;
+}
+.directory li + li {
+  border-top: 1px solid var(--color-line);
+}
+.directory button,
+.about button,
+.footer li button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  min-height: 48px;
+}
+.directory button {
+  padding: 9px 5px;
+  color: var(--color-navy);
+}
+.directory button > span:nth-child(2),
+.about button > span:nth-child(2),
+.footer li button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.directory small,
+.about small,
+.identity small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.identity .mark,
+.identity .customMark {
+  width: 32px;
+  height: 32px;
+  color: var(--color-navy);
+}
+.identity strong {
+  display: block;
+  font-size: 1.07rem;
+  overflow-wrap: anywhere;
+}
+.qr {
+  text-align: center;
+  margin: 12px 0;
+}
+.qr img {
+  display: block;
+  box-sizing: content-box;
+  margin: 0 auto 8px;
+  width: min(180px, 62vw);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: 12px solid white;
+  outline: 1px solid var(--color-line);
+  background: white;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+}
+.back,
+.all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.back {
+  margin-top: 10px;
+  color: var(--color-muted);
+}
+.manual {
+  display: block;
+  margin-top: 9px;
+}
+.manual input {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--color-line);
+  background: white;
+  padding: 5px;
+}
+.footer {
+  margin-top: 18px;
+}
+.footer h2 {
+  color: white;
+  font-weight: 650;
+  font-size: 0.87rem;
+}
+.footer ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
+  gap: 0 8px;
+  margin-top: 5px;
+}
+.footer li button {
+  gap: 7px;
+  color: #e8e4da;
+  border-bottom: 1px solid #ffffff28;
+  font-size: 0.81rem;
+}
+.footer li button strong {
+  font-weight: 500;
+}
+.footer .mark,
+.footer .customMark {
+  width: 17px;
+  height: 17px;
+}
+.footer li button:hover,
+.footer .all {
+  color: var(--color-brass-light);
+}
+.about ul {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr));
+}
+.about button {
+  padding: 13px;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-inline-start: 2px solid var(--color-brass);
+  color: var(--color-navy);
+}
+.about button:hover,
+.content button:hover {
+  background: var(--color-surface);
+}
+.content {
+  padding-block: 18px;
+}
+.content > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-block: 1px solid var(--color-line);
+  color: var(--color-navy);
+}
+.contentMarks {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-brass-dark);
+}
+.contentMarks :is(.mark, .customMark) {
+  width: 17px;
+  height: 17px;
+}
+.content h2 {
+  font:
+    650 1rem var(--font-serif),
+    serif;
+}
+.content button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  font-size: 0.875rem;
+  min-height: 44px;
+}
+@media (max-width: 40em) {
+  .panel {
+    inset-inline: 0;
+    top: auto;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail button,
+  .rail a {
+    transition: none;
+  }
+}

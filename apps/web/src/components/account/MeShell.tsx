@@ -3,6 +3,8 @@
 import { clsx } from 'clsx';
 import {
   BadgeCheck,
+  Bell,
+  MapPin,
   ClipboardList,
   Heart,
   LayoutDashboard,
@@ -18,6 +20,7 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import type { Me } from '@/lib/client';
 import { useMe } from '@/lib/session';
 import { Alert } from '../ui/form';
+import { useSite } from '../providers/AppProviders';
 
 const CurrentUser = createContext<Me | null>(null);
 
@@ -34,20 +37,36 @@ export const ME_SECTIONS = [
   { href: '/me/security', key: 'security', icon: ShieldCheck },
   { href: '/me/membership', key: 'membership', icon: BadgeCheck },
   { href: '/me/registrations', key: 'registrations', icon: ClipboardList },
+  { href: '/me/notifications', key: 'notifications', icon: Bell },
+  { href: '/me/addresses', key: 'addresses', icon: MapPin },
   { href: '/me/orders', key: 'orders', icon: Package },
   { href: '/me/favorites', key: 'favorites', icon: Heart },
   { href: '/me/messages', key: 'messages', icon: MessageSquare },
 ] as const;
 
+export function useMeSections() {
+  const { features } = useSite();
+  return ME_SECTIONS.filter(
+    ({ key }) =>
+      (key !== 'notifications' || features.notificationsInbox) &&
+      (key !== 'messages' || features.messages) &&
+      (key !== 'favorites' || features.favorites),
+  );
+}
+
 /** 需要登录：未登录跳到登录页，登录后回到原页面 */
 export function MeShell({ children }: { children: ReactNode }) {
   const t = useTranslations('me');
+  const sections = useMeSections();
   const { me, loading } = useMe({ required: true });
   const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !me) router.replace(`/login?from=${encodeURIComponent(pathname)}`);
+    if (!loading && !me)
+      router.replace(
+        `/login?from=${encodeURIComponent(pathname + window.location.search + window.location.hash)}`,
+      );
   }, [loading, me, pathname, router]);
 
   if (!me)
@@ -65,8 +84,9 @@ export function MeShell({ children }: { children: ReactNode }) {
       <div className="container-content grid gap-8 py-8 md:py-12 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label={t('title')} className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           <ul className="flex gap-1 lg:flex-col">
-            {ME_SECTIONS.map(({ href, key, icon: Icon }) => {
-              const active = pathname === href;
+            {sections.map(({ href, key, icon: Icon }) => {
+              const active =
+                pathname === href || (href !== '/me' && pathname.startsWith(href + '/'));
               return (
                 <li key={href}>
                   <Link
