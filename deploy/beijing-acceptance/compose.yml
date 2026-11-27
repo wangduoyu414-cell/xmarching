@@ -1,0 +1,119 @@
+name: xmarching-acceptance
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "3"}
+x-api: &api
+  image: xmarching-beijing-api:${RELEASE_ID:?missing source release}
+  env_file: [/srv/xmarching/shared/acceptance.env]
+services:
+  mysql:
+    <<: *runtime
+    image: mysql:8.0.44
+    mem_limit: 560m
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --default-time-zone=+00:00, --innodb-buffer-pool-size=96M, --max-connections=50, --performance-schema=OFF]
+    environment:
+      MYSQL_DATABASE: xmarching
+      MYSQL_USER: xmarching
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, mysqladmin, ping, -h, 127.0.0.1, --silent]
+      interval: 5s
+      timeout: 4s
+      retries: 35
+  redis:
+    <<: *runtime
+    image: redis:7.4.7-alpine
+    command: [redis-server, --appendonly, "yes"]
+    volumes: [redis:/data]
+    mem_limit: 96m
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  meilisearch:
+    <<: *runtime
+    image: getmeili/meilisearch:v1.56.0
+    mem_limit: 320m
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?required}
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: 'true'
+      MEILI_MAX_INDEXING_MEMORY: 96MiB
+      MEILI_MAX_INDEXING_THREADS: '1'
+    volumes: [search:/meili_data]
+  minio:
+    <<: *runtime
+    image: xmarching-beijing-minio:2025-10-15
+    mem_limit: 440m
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY_ID:?required}
+      MINIO_ROOT_PASSWORD: ${STORAGE_ACCESS_KEY_SECRET:?required}
+      MINIO_API_CORS_ALLOW_ORIGIN: https://xmarching.wangduoyu.online,https://xmarching-admin.wangduoyu.online
+      GOMEMLIMIT: 240MiB
+    ports: ["127.0.0.1:18313:9000"]
+    volumes: [media:/data]
+  mailpit:
+    <<: *runtime
+    image: axllent/mailpit:v1.33.0
+    mem_limit: 72m
+    environment: {MP_MAX_MESSAGES: '100'}
+  init:
+    <<: *api
+    restart: "no"
+    mem_limit: 550m
+    command: [sh, -ec, "node scripts/storage-init.cjs && pnpm db:migrate && pnpm db:seed"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio: {condition: service_started}
+      meilisearch: {condition: service_started}
+  server:
+    <<: [*api, *runtime]
+    command: [node, dist/src/main.js]
+    mem_limit: 480m
+    ports: ["127.0.0.1:18310:3000"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      mailpit: {condition: service_started}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/v1/health',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 12s
+      timeout: 6s
+      retries: 10
+      start_period: 40s
+  web:
+    <<: *runtime
+    image: xmarching-beijing-web:${RELEASE_ID:?missing source release}
+    mem_limit: 320m
+    environment:
+      API_ORIGIN: http://server:3000
+      SITE_ORIGIN: https://xmarching.wangduoyu.online
+      SITE_NOINDEX: "true"
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?required}
+    ports: ["127.0.0.1:18311:3001"]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/zh-cn',{signal:AbortSignal.timeout(7000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 60s
+      timeout: 9s
+      retries: 3
+      start_period: 60s
+  admin:
+    <<: *runtime
+    image: xmarching-beijing-admin:${RELEASE_ID:?missing source release}
+    mem_limit: 64m
+    ports: ["127.0.0.1:18312:3002"]
+    depends_on: [server]
+volumes:
+  mysql: {}
+  redis: {}
+  search: {}
+  media: {}
+networks:
+  default:
+    ipam:
+      config: [{subnet: 172.30.89.0/24, gateway: 172.30.89.1}]

@@ -1,5 +1,7 @@
 # 后端部署与维护
 
+北京验收站的官网和后台登录页可直接通过 HTTPS 打开。两站使用本项目独立的数据库、账号和邮件收件箱。实际部署、入口与恢复命令见[北京验收站](beijing-acceptance/README.md)，公开运营需要甲方办理的事项见[开通清单](../docs/handoff/client-launch-checklist.md)。
+
 ## 当前范围
 
 本仓库提供单机Compose模板、Nginx配置和本地验证过的备份/隔离恢复工具；官网与后台的本地镜像也已交付，构建、启动和切回源码开发见[本地整站运行](LOCAL-FULLSTACK.md)。真实生产未部署；正式域名、证书、服务器配置和供应商账号仍需就位，不能直接发布含MOCK配置的本地前端镜像。已具备Frankfurter日更汇率、Turnstile、阿里云国际站翻译/短信/OSS/点播、SMTP，以及微信/QQ/Google/Apple登录适配；Azure翻译保留。真实云账号和平台浏览器验收尚未执行。真实支付受商户主体/结算币种约束、小红书网站登录缺适用的正式协议，仍待接入；本地MOCK流程不等于生产功能。生产拒绝MOCK，不能把NODE_ENV改为development后向公网开放。已选服务配置和验收边界见[后端接续](../docs/handoff/backend-production-progress.md)。

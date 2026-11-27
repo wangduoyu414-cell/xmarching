@@ -5,12 +5,14 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
 COPY apps/admin/package.json apps/admin/package.json
 COPY packages/api-types/package.json packages/api-types/package.json
+COPY packages/image-editor/package.json packages/image-editor/package.json
 RUN --mount=type=cache,id=xmarching-ui-pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir /pnpm/store --network-concurrency 4 --fetch-timeout 300000
 COPY tsconfig.base.json ./
 COPY apps/web apps/web
 COPY apps/admin apps/admin
 COPY packages/api-types packages/api-types
+COPY packages/image-editor packages/image-editor
 
 FROM dependencies AS web-build
 ARG API_ORIGIN=http://server:3000
@@ -37,6 +39,7 @@ EXPOSE 3001
 CMD ["node", "apps/web/server.js"]
 
 FROM dependencies AS admin-build
+COPY contracts/openapi.json contracts/openapi.json
 ARG VITE_WEB_ORIGIN
 ARG VITE_CAPTCHA_PROVIDER
 ENV VITE_WEB_ORIGIN=$VITE_WEB_ORIGIN VITE_CAPTCHA_PROVIDER=$VITE_CAPTCHA_PROVIDER

@@ -1,0 +1,26 @@
+# Local editorial preview. Use with docker-compose.yml and project xmarching-public-preview.
+name: xmarching-public-preview
+services:
+  mysql:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  meilisearch:
+    ports: !reset []
+  mailpit:
+    ports: !reset []
+  minio:
+    ports: !override ["127.0.0.1:9010:9000"]
+  storage-init:
+    image: xmarching-public-preview-server
+  server:
+    image: xmarching-public-preview-server
+    ports: !override ["127.0.0.1:3010:3000"]
+    environment:
+      WEB_ORIGIN: http://127.0.0.1:3011
+      APP_BASE_URL: http://localhost:3010
+      REVALIDATE_URL: http://host.docker.internal:3011/api/revalidate
+      SEED_DEMO: "false"
+      SEED_PUBLIC_CONTENT: "true"
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:9010
+      CDN_BASE_URL: http://localhost:9010/xmarching-public

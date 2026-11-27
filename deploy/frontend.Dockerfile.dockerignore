@@ -11,6 +11,10 @@
 !packages/
 !packages/api-types/
 !packages/api-types/**
+!packages/image-editor/
+!packages/image-editor/**
+!contracts/
+!contracts/openapi.json
 !deploy/
 !deploy/nginx/
 !deploy/nginx/admin.conf
