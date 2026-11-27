@@ -38,6 +38,8 @@ xmarching 国际行进艺术联盟的官方网站（8 种语言，PC 与手机�
 
 本地管理员账号见 `.local/dev-credentials.md`（不进 Git）。
 
+资料版官网使用独立数据与本地地址 [127.0.0.1:3011](http://127.0.0.1:3011/zh-cn)。[3001 演示站](http://localhost:3001/zh-cn) 连接开发库，可继续使用既有测试账号。开发库含演示内容时以 `SITE_DEMO=true` 运行官网。启动方法、已核实的页面和待补资料见[官网完成度走查](docs/handoff/public-web-completion-audit.md)。
+
 ## 检查
 
 ```bash
