@@ -9,3 +9,102 @@ body {
   background: #f4f7f9;
   -webkit-font-smoothing: antialiased;
 }
+
+.event-desk {
+  --sheet-paper: #faf8f3;
+  --sheet-ink: #302731;
+  --sheet-brass: #a37a39;
+}
+.event-desk .ant-page-header {
+  background: var(--sheet-paper);
+  border-block-end: 1px solid #ded8cb;
+}
+.event-desk .ant-page-header-heading-title,
+.event-sheet .ant-drawer-title {
+  color: #442f40;
+  font-family: 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+}
+.event-desk .ant-table-thead > tr > th {
+  background: var(--sheet-paper);
+  color: var(--sheet-ink);
+}
+.event-desk .ant-table-cell,
+.event-sheet .ant-descriptions-item-content {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.event-sheet .ant-drawer-header {
+  border-block-start: 3px solid #a37a39;
+  background: #faf8f3;
+}
+
+.desk-toolbar,
+.desk-filters {
+  margin-block-end: 14px;
+}
+.desk-toolbar:empty,
+.desk-filters:empty {
+  display: none;
+}
+.desk-filters .ant-select {
+  min-width: 115px;
+}
+.desk-filters label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.desk-cell {
+  display: inline-block;
+  max-width: 26rem;
+  white-space: normal;
+  vertical-align: middle;
+}
+.desk-subrecord {
+  border-inline-start: 2px solid #d5c2a2;
+  padding-inline-start: 12px;
+  margin-block-end: 12px;
+}
+.event-sheet .ant-form-item {
+  margin-block-end: 14px;
+}
+.event-sheet .ant-select,
+.event-sheet .ant-input-number {
+  max-width: 100%;
+}
+.desk-portrait {
+  position: relative;
+  width: 150px;
+  aspect-ratio: 1;
+}
+.desk-portrait img {
+  position: absolute;
+  inset: 6.388889%;
+  width: 87.222222%;
+  height: 87.222222%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+}
+.desk-portrait .desk-portrait-ink {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  pointer-events: none;
+}
+.desk-properties {
+  margin: 0;
+}
+.desk-properties > div {
+  display: grid;
+  grid-template-columns: minmax(4rem, auto) 1fr;
+  gap: 0.75rem;
+}
+.desk-properties dt {
+  color: #59545a;
+}
+.desk-properties dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

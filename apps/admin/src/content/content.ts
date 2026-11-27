@@ -41,7 +41,13 @@ export function useContentLocales() {
 }
 
 export type UploadedFile = ResponseData<'/api/admin/v1/uploads/{fileId}/complete', 'post'>;
-type UploadPurpose = 'CONTENT_IMAGE' | 'BANNER_IMAGE' | 'QR_CODE' | 'DOCUMENT';
+type UploadPurpose =
+  | 'CONTENT_IMAGE'
+  | 'BANNER_IMAGE'
+  | 'QR_CODE'
+  | 'DOCUMENT'
+  | 'RESULT_IMPORT'
+  | 'REGISTRATION_DOCUMENT';
 
 export class UploadError extends Error {}
 
@@ -73,7 +79,7 @@ export async function uploadFile(file: File, purpose: UploadPurpose): Promise<Up
   );
 }
 
-type PreviewType = 'article' | 'page';
+type PreviewType = 'article' | 'page' | 'expert' | 'base' | 'product' | 'team' | 'work';
 
 /**
  * 在官网打开草稿预览（token 30 分钟有效）。

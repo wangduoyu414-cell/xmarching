@@ -2,6 +2,7 @@ import {
   BarChartOutlined,
   CalendarOutlined,
   DashboardOutlined,
+  PlayCircleOutlined,
   FileTextOutlined,
   MailOutlined,
   MessageOutlined,
@@ -18,17 +19,12 @@ import {
 import type { ReactNode } from 'react';
 import type { Bilingual } from './i18n';
 
-/** 尚未做好页面的模块（后端各期都已完成，标记只用来显示“页面开发中”） */
-export type Phase = 'P1' | 'P2' | 'P3';
-
 export interface MenuNode {
   path: string;
   name: Bilingual;
   icon?: ReactNode;
   /** 看到这个菜单需要的权限码 */
   permission?: string;
-  /** 设置了表示后端接口还没做，页面显示“尚未接入” */
-  phase?: Phase;
   children?: MenuNode[];
 }
 
@@ -49,13 +45,11 @@ export const MENU: MenuNode[] = [
         path: '/display/banners',
         name: ['首页轮播', 'Home banners'],
         permission: 'banner:read',
-        phase: 'P1',
       },
       {
         path: '/display/partners',
         name: ['合作方 Logo', 'Partners'],
         permission: 'partner:read',
-        phase: 'P1',
       },
     ],
   },
@@ -74,6 +68,28 @@ export const MENU: MenuNode[] = [
         name: ['文章分类', 'Categories'],
         permission: 'article:read',
       },
+      {
+        path: '/articles/marketing',
+        name: ['内容关联与推广', 'Content links and sources'],
+        permission: 'article:read',
+      },
+    ],
+  },
+  {
+    path: '/learning',
+    name: ['学习交流', 'Learning'],
+    icon: <PlayCircleOutlined />,
+    children: [
+      {
+        path: '/learning/courses',
+        name: ['在线课程', 'Online courses'],
+        permission: 'course:read',
+      },
+      {
+        path: '/learning/enrollments',
+        name: ['培训与研学报名', 'Activity sign-ups'],
+        permission: 'registration:read',
+      },
     ],
   },
   {
@@ -85,33 +101,29 @@ export const MENU: MenuNode[] = [
         path: '/events/seasons',
         name: ['赛季', 'Seasons'],
         permission: 'season:read',
-        phase: 'P1',
       },
-      { path: '/events/list', name: ['赛事', 'Events'], permission: 'event:read', phase: 'P1' },
+      { path: '/events/list', name: ['赛事', 'Events'], permission: 'event:read' },
       {
         path: '/events/registrations',
         name: ['报名', 'Registrations'],
         permission: 'registration:read',
-        phase: 'P2',
       },
     ],
   },
   {
     path: '/shop',
-    name: ['商城', 'Shop'],
+    name: ['货柜', 'Store'],
     icon: <ShopOutlined />,
     children: [
       {
         path: '/shop/categories',
         name: ['商品分类', 'Categories'],
         permission: 'product:read',
-        phase: 'P1',
       },
       {
         path: '/shop/products',
         name: ['商品', 'Products'],
         permission: 'product:read',
-        phase: 'P1',
       },
     ],
   },
@@ -120,21 +132,19 @@ export const MENU: MenuNode[] = [
     name: ['订单管理', 'Orders'],
     icon: <ShoppingCartOutlined />,
     permission: 'order:read',
-    phase: 'P2',
   },
   {
     path: '/revenue',
     name: ['营收统计', 'Revenue'],
     icon: <BarChartOutlined />,
     permission: 'revenue:read',
-    phase: 'P2',
   },
   {
     path: '/members',
     name: ['注册成员', 'Members'],
     icon: <TeamOutlined />,
     children: [
-      { path: '/members/users', name: ['注册用户', 'Users'], permission: 'user:read', phase: 'P1' },
+      { path: '/members/users', name: ['注册用户', 'Users'], permission: 'user:read' },
       {
         path: '/members/memberships',
         name: ['会员登记', 'Memberships'],
@@ -152,30 +162,26 @@ export const MENU: MenuNode[] = [
     name: ['联盟信息', 'About'],
     icon: <ProfileOutlined />,
     children: [
-      { path: '/about/stats', name: ['统计数字', 'Stats'], permission: 'about:read', phase: 'P1' },
+      { path: '/about/stats', name: ['统计数字', 'Stats'], permission: 'about:read' },
       {
         path: '/about/bases',
         name: ['行进艺术基地', 'Bases'],
         permission: 'about:read',
-        phase: 'P1',
       },
       {
         path: '/about/leaders',
-        name: ['联盟成员', 'Leaders'],
+        name: ['中国区优秀行进人', 'Outstanding marchers'],
         permission: 'about:read',
-        phase: 'P1',
       },
       {
         path: '/about/experts',
-        name: ['专家团队', 'Experts'],
+        name: ['名人堂', 'Hall of Fame'],
         permission: 'expert:read',
-        phase: 'P1',
       },
       {
         path: '/about/specialties',
-        name: ['专业分类', 'Specialties'],
+        name: ['专业方向', 'Disciplines'],
         permission: 'expert:read',
-        phase: 'P1',
       },
     ],
   },
@@ -190,14 +196,13 @@ export const MENU: MenuNode[] = [
     name: ['赛季回顾', 'Season review'],
     icon: <TrophyOutlined />,
     children: [
-      { path: '/review/teams', name: ['队伍', 'Teams'], permission: 'team:read', phase: 'P3' },
-      { path: '/review/works', name: ['作品视频', 'Works'], permission: 'work:read', phase: 'P3' },
-      { path: '/review/votes', name: ['投票活动', 'Voting'], permission: 'vote:read', phase: 'P3' },
+      { path: '/review/teams', name: ['队伍', 'Teams'], permission: 'team:read' },
+      { path: '/review/works', name: ['作品视频', 'Works'], permission: 'work:read' },
+      { path: '/review/votes', name: ['投票活动', 'Voting'], permission: 'vote:read' },
       {
         path: '/review/results',
         name: ['成绩', 'Results'],
         permission: 'result:write',
-        phase: 'P3',
       },
     ],
   },
@@ -206,14 +211,12 @@ export const MENU: MenuNode[] = [
     name: ['留言', 'Messages'],
     icon: <MessageOutlined />,
     permission: 'message:read',
-    phase: 'P2',
   },
   {
     path: '/newsletter',
     name: ['邮件订阅', 'Newsletter'],
     icon: <MailOutlined />,
     permission: 'newsletter:read',
-    phase: 'P2',
   },
   {
     path: '/settings',
@@ -224,55 +227,51 @@ export const MENU: MenuNode[] = [
         path: '/settings/site',
         name: ['站点配置', 'Site'],
         permission: 'setting:read',
-        phase: 'P1',
+      },
+      {
+        path: '/settings/social',
+        name: ['官方社媒账号', 'Official social accounts'],
+        permission: 'setting:read',
       },
       {
         path: '/settings/customer-services',
         name: ['客服', 'Customer service'],
         permission: 'cs:read',
-        phase: 'P1',
       },
       {
         path: '/settings/locales',
         name: ['语言', 'Languages'],
         permission: 'setting:read',
-        phase: 'P1',
       },
       {
         path: '/settings/currencies',
         name: ['币种与汇率', 'Currencies & rates'],
         permission: 'setting:read',
-        phase: 'P1',
       },
       {
         path: '/settings/countries',
         name: ['国家/地区', 'Countries & regions'],
         permission: 'setting:read',
-        phase: 'P1',
       },
       {
         path: '/settings/glossary',
         name: ['术语表', 'Glossary'],
         permission: 'setting:read',
-        phase: 'P1',
       },
       {
         path: '/settings/translations',
         name: ['翻译任务', 'Translation tasks'],
         permission: 'translation:run',
-        phase: 'P1',
       },
       {
         path: '/settings/files',
         name: ['素材库', 'Media library'],
         permission: 'file:read',
-        phase: 'P1',
       },
       {
         path: '/settings/notification-templates',
         name: ['通知模板', 'Notification templates'],
         permission: 'notification_template:read',
-        phase: 'P2',
       },
     ],
   },

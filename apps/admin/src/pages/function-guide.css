@@ -1,0 +1,109 @@
+.desk-guide {
+  --guide-ink: #1f4b6e;
+  --guide-rule: #dce4e9;
+}
+.desk-guide__intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.desk-guide__intro p,
+.desk-guide__groups section > p {
+  color: #586675;
+  line-height: 1.6;
+  margin: 0;
+}
+.desk-guide__intro .ant-input-affix-wrapper {
+  flex: 1 1 180px;
+  max-width: 260px;
+}
+.desk-guide__intro .ant-input-prefix {
+  color: #687986;
+}
+.desk-guide__count {
+  margin: 10px 0 16px;
+  color: #637482;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.desk-guide__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 14px;
+}
+.desk-guide__groups section {
+  min-width: 0;
+  border: 1px solid var(--guide-rule);
+  border-radius: 6px;
+  padding: 15px;
+}
+.desk-guide__groups h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--guide-ink);
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 0 0 5px;
+}
+.desk-guide__groups h3 > span {
+  display: grid;
+  place-items: center;
+  color: var(--guide-ink);
+  background: #edf2f5;
+  border-radius: 5px;
+  width: 29px;
+  height: 29px;
+}
+.desk-guide__groups section > p {
+  font-size: 13px;
+}
+.desk-guide__groups ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  gap: 3px 8px;
+  list-style: none;
+  margin: 11px 0 0;
+  padding: 9px 0 0;
+  border-top: 1px solid var(--guide-rule);
+}
+.desk-guide__groups li {
+  min-width: 0;
+}
+.desk-guide__groups a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 35px;
+  padding: 4px 6px;
+  color: var(--guide-ink);
+  border-radius: 4px;
+  line-height: 1.35;
+}
+.desk-guide__groups a > span {
+  font-size: 11px;
+  color: #6a8191;
+}
+.desk-guide__groups a:hover,
+.desk-guide__groups a:focus-visible {
+  background: #edf2f5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.desk-guide__groups a:focus-visible {
+  outline: 2px solid var(--guide-ink);
+}
+@media (max-width: 600px) {
+  .desk-guide .ant-card-body {
+    padding: 16px;
+  }
+  .desk-guide__intro .ant-input-affix-wrapper {
+    max-width: none;
+  }
+  .desk-guide__groups a {
+    min-height: 42px;
+  }
+}

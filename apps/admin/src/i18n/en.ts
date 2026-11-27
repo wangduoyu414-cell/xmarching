@@ -73,9 +73,8 @@ export const en: Record<keyof typeof zh, string> = {
 
   'dashboard.welcome': 'Hello, {name}',
   'dashboard.roles': 'Your roles',
-  'dashboard.modules': 'Modules',
-  'dashboard.modulesHint':
-    'Modules are connected as the backend APIs are delivered in phases. Connected modules are ready to use.',
+  'dashboard.modules': 'Feature guide',
+  'dashboard.modulesHint': 'Choose a work area, then select a tool to open its page.',
   'dashboard.ready': 'Ready',
   'dashboard.waiting': 'In development',
   'dashboard.mfaOff': 'Two-step verification is not on for your account.',
@@ -273,6 +272,15 @@ export const en: Record<keyof typeof zh, string> = {
   'articles.activityPriceHint':
     'Converted to other currencies on the site. Leave empty if free or on request.',
   'articles.activityQuota': 'Places',
+  'articles.activityQuotaHint': 'Counted in people; online sign-up stops when full',
+  'articles.activityOnline': 'Online sign-up',
+  'articles.activityOnlineHint':
+    'Off: show contact details only. On: visitors sign up on the article page; review them under Activity sign-ups',
+  'articles.activityClosesAt': 'Sign-up closes',
+  'articles.activityMaxPer': 'Participants per sign-up',
+  'articles.activityCollect': 'List each participant (name, birth date, ID)',
+  'articles.activityCollectHint':
+    'Use for study tours that need travel arrangements; ID numbers are encrypted and shown masked',
   'articles.seo': 'Search engine settings (optional)',
   'articles.seoTitle': 'Page title',
   'articles.seoTitleHint': 'Defaults to the article title',

@@ -8,6 +8,10 @@ import { queryClient } from './api';
 import { AuthProvider, RequireAuth, RequirePermission } from './auth';
 import { I18nProvider, useI18n } from './i18n';
 import { menuLeaves, type MenuNode } from './menu';
+import { SeasonsPage } from './events/SeasonsPage';
+import { EventsPage } from './events/EventsPage';
+import { RegistrationsPage } from './events/RegistrationsPage';
+import { MessagesPage } from './pages/MessagesPage';
 import { AdminsPage } from './pages/AdminsPage';
 import { ArticleCategoriesPage } from './pages/ArticleCategoriesPage';
 import { ArticleEditPage } from './pages/ArticleEditPage';
@@ -22,16 +26,23 @@ import { PageEditPage } from './pages/PageEditPage';
 import { PagesPage } from './pages/PagesPage';
 import { RolesPage } from './pages/RolesPage';
 import { SecurityPage } from './pages/SecurityPage';
-import { ComingSoonPage, NotFoundPage } from './pages/StatusPages';
+import { NotFoundPage } from './pages/StatusPages';
+import { DeskPage } from './management/DeskPage';
+import { MarketingDesk } from './management/Marketing';
 
-/** 已接入后端的页面；菜单里其余页面显示“尚未接入” */
+/** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/': () => <DashboardPage />,
+  '/events/seasons': () => <SeasonsPage />,
+  '/events/list': () => <EventsPage />,
+  '/events/registrations': () => <RegistrationsPage />,
+  '/messages': () => <MessagesPage />,
   '/system/admins': () => <AdminsPage />,
   '/system/roles': () => <RolesPage />,
   '/system/audit-logs': () => <AuditLogsPage />,
   '/articles/list': () => <ArticlesPage />,
   '/articles/categories': () => <ArticleCategoriesPage />,
+  '/articles/marketing': () => <MarketingDesk />,
   '/pages': () => <PagesPage />,
   '/members/memberships': () => <MembershipsPage />,
   '/members/levels': () => <MembershipLevelsPage />,
@@ -41,7 +52,7 @@ function pageFor(node: MenuNode) {
   const ready = READY_PAGES[node.path];
   return (
     <RequirePermission permission={node.permission}>
-      {ready && !node.phase ? ready() : <ComingSoonPage node={node} />}
+      {ready ? ready() : <DeskPage node={node} />}
     </RequirePermission>
   );
 }
@@ -69,6 +80,14 @@ const router = createBrowserRouter([
           {
             element: <AdminLayout />,
             children: [
+              {
+                path: '/messages/:id',
+                element: (
+                  <RequirePermission permission="message:read">
+                    <MessagesPage />
+                  </RequirePermission>
+                ),
+              },
               ...menuLeaves().map((node) =>
                 node.path === '/'
                   ? { index: true, element: pageFor(node) }

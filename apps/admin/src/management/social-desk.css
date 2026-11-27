@@ -1,0 +1,86 @@
+.desk-social-help,
+.desk-social-list small,
+.desk-social-summary small {
+  color: #576976;
+  font-size: 13px;
+}
+.desk-social-list,
+.desk-social-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.desk-social-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid #dce4e9;
+}
+.desk-social-summary,
+.desk-social-tools,
+.desk-social-order li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk-social-summary div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk-social-summary small {
+  display: block;
+}
+.desk-social-mark {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex: none;
+}
+.desk-social-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block: 10px;
+}
+.desk-social-order li {
+  margin: 5px 0;
+}
+.desk-social-select {
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.desk-social-select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-social-form {
+  margin-top: 16px;
+  border-top: 1px solid #dce4e9;
+}
+.desk-social-preview {
+  padding: 12px;
+  background: #faf8f3;
+  margin: 12px 0;
+  border-inline-start: 3px solid #a37a39;
+}
+.desk-social-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.desk-social-fields .ant-select {
+  width: 100%;
+}
+.desk-social-form .ant-checkbox-group {
+  gap: 6px;
+}
+@media (max-width: 540px) {
+  .desk-social-fields {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

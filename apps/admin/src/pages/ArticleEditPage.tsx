@@ -21,6 +21,7 @@ import {
   Skeleton,
   Space,
   Switch,
+  Checkbox,
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -66,6 +67,10 @@ interface FormValues {
   /** 费用，单位元（后端存分） */
   activityPrice?: number | null;
   activityQuota?: number | null;
+  activityOnline: boolean;
+  activityClosesAt?: Dayjs | null;
+  activityCollect: boolean;
+  activityMaxPer: number;
 }
 
 const TIMEZONES = [
@@ -115,6 +120,10 @@ function toForm(article: Article): FormValues {
     activityLocation: activity?.location ?? {},
     activityPrice: activity?.priceBase != null ? activity.priceBase / 100 : null,
     activityQuota: activity?.quota ?? null,
+    activityOnline: activity?.registrationMode === 'ONLINE',
+    activityClosesAt: activity?.registrationClosesAt ? dayjs(activity.registrationClosesAt) : null,
+    activityCollect: activity?.collectParticipants ?? false,
+    activityMaxPer: activity?.maxPerEnrollment ?? 10,
   };
 }
 
@@ -129,6 +138,9 @@ const EMPTY: FormValues = {
   tags: [],
   pinned: false,
   hasActivity: false,
+  activityOnline: false,
+  activityCollect: false,
+  activityMaxPer: 10,
   activityTimezone: 'Asia/Shanghai',
   activityLocation: {},
 };
@@ -219,6 +231,7 @@ export function ArticleEditPage() {
 
   const categoryCode = Form.useWatch('categoryCode', form);
   const hasActivity = Form.useWatch('hasActivity', form);
+  const activityOnline = Form.useWatch('activityOnline', form);
   const channel = categories.data?.find((item) => item.code === categoryCode)?.channel;
 
   const showError = (error: unknown) => {
@@ -266,6 +279,11 @@ export function ArticleEditPage() {
             priceBase: values.activityPrice != null ? Math.round(values.activityPrice * 100) : null,
             priceOverrides: null,
             quota: values.activityQuota ?? null,
+            registrationMode: (values.activityOnline ? 'ONLINE' : 'CONTACT') as
+              'ONLINE' | 'CONTACT',
+            registrationClosesAt: values.activityClosesAt?.toISOString() ?? null,
+            collectParticipants: !!values.activityCollect,
+            maxPerEnrollment: values.activityMaxPer ?? 10,
           }
         : null,
       seo: {
@@ -614,9 +632,42 @@ export function ArticleEditPage() {
                           style={{ width: '100%' }}
                         />
                       </Form.Item>
-                      <Form.Item name="activityQuota" label={t('articles.activityQuota')}>
+                      <Form.Item
+                        name="activityQuota"
+                        label={t('articles.activityQuota')}
+                        extra={t('articles.activityQuotaHint')}
+                      >
                         <InputNumber min={0} precision={0} style={{ width: '100%' }} />
                       </Form.Item>
+                      <Form.Item
+                        name="activityOnline"
+                        valuePropName="checked"
+                        label={t('articles.activityOnline')}
+                        extra={t('articles.activityOnlineHint')}
+                      >
+                        <Switch />
+                      </Form.Item>
+                      {activityOnline && (
+                        <>
+                          <Form.Item name="activityClosesAt" label={t('articles.activityClosesAt')}>
+                            <DatePicker
+                              showTime={{ format: 'HH:mm' }}
+                              format="YYYY-MM-DD HH:mm"
+                              style={{ width: '100%' }}
+                            />
+                          </Form.Item>
+                          <Form.Item name="activityMaxPer" label={t('articles.activityMaxPer')}>
+                            <InputNumber min={1} max={50} precision={0} style={{ width: '100%' }} />
+                          </Form.Item>
+                          <Form.Item
+                            name="activityCollect"
+                            valuePropName="checked"
+                            extra={t('articles.activityCollectHint')}
+                          >
+                            <Checkbox>{t('articles.activityCollect')}</Checkbox>
+                          </Form.Item>
+                        </>
+                      )}
                     </>
                   )}
                 </Card>

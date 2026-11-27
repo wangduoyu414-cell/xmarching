@@ -24,6 +24,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   call,
   client,
@@ -401,7 +402,15 @@ export function MembershipsPage() {
   const actionRef = useRef<ActionType>(null);
   const lastQuery = useRef<Record<string, unknown>>({});
   const [tab, setTab] = useState<Filters['tab']>('pending');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('id');
+  const setOpenId = (id: string | null) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id) next.set('id', id);
+      else next.delete('id');
+      return next;
+    });
   const [exporting, setExporting] = useState(false);
 
   const columns: ProColumns<MembershipItem>[] = [

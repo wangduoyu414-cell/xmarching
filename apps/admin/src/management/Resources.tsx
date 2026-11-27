@@ -1,0 +1,685 @@
+import { TranslationCopy } from './TranslationCopy';
+import { useCallback, useState, type ReactNode } from 'react';
+import { ApiError } from '@xmarching/api-types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Alert,
+  App,
+  Button,
+  Checkbox,
+  Descriptions,
+  Drawer,
+  Form,
+  Input,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+} from 'antd';
+import { useAuth } from '../auth';
+import { call, client, downloadExport } from '../api';
+import { LanguageSelect } from '../events/EventFields';
+import { useI18n, type Bilingual } from '../i18n';
+import { initialData, payload, RecordFields, UploadActivity } from './Fields';
+import {
+  display,
+  fieldsFor,
+  isRow,
+  label,
+  money,
+  queryFor,
+  recordKey,
+  request,
+  rowsOf,
+  supports,
+  urlFor,
+  type Method,
+  type Params,
+  type Row,
+} from './model';
+import type { FieldSchema } from './contract';
+
+export interface Action {
+  title: Bilingual;
+  route: string;
+  method: Method;
+  permission: string;
+  allowed?: (row: Row) => boolean;
+  prepare?: (row: Row) => Row;
+  fields?: string[];
+  keys?: (row: Row) => Params;
+  result?: boolean;
+  idempotent?: boolean;
+}
+export interface Resource {
+  list: string;
+  detail?: string;
+  columns: string[];
+  write?: string;
+  publish?: string;
+  exports?: string;
+  actions?: Action[];
+  filters?: string[];
+  /** Values filled into a new record, for example the parent course of a lesson. */
+  createPreset?: (filters: Params) => Row;
+}
+export function Money({ amount, currency = 'CNY' }: { amount: number; currency?: string }) {
+  const { locale } = useI18n();
+  const site = useQuery({
+    queryKey: ['desk-money', locale],
+    staleTime: 600000,
+    queryFn: () => call(() => client.GET('/api/v1/site', { params: { query: { lang: locale } } })),
+  });
+  const unit = site.data?.currencies.find((c) => c.code === currency)?.exponent;
+  return <>{money(amount, currency, locale, unit)}</>;
+}
+export function detailValue(v: unknown, locale: 'zh-CN' | 'en', key = ''): ReactNode {
+  if (Array.isArray(v))
+    return (
+      <ul>
+        {v.map((x, i) => (
+          <li key={i}>{detailValue(x, locale)}</li>
+        ))}
+      </ul>
+    );
+  if (isRow(v)) {
+    if (typeof v.amount === 'number' && typeof v.currency === 'string')
+      return <Money amount={v.amount} currency={v.currency} />;
+    return (
+      <dl className="desk-properties">
+        {Object.entries(v).map(([k, x]) => (
+          <div key={k}>
+            <dt>{label(k, locale)}</dt>
+            <dd>
+              {typeof x === 'number' &&
+              typeof v.currency === 'string' &&
+              ['paid', 'refund', 'refunds'].includes(k) ? (
+                <Money amount={x} currency={v.currency} />
+              ) : (
+                detailValue(x, locale, k)
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  if (typeof v === 'string' && key === 'url' && /^https?:\/\//.test(v))
+    return (
+      <a href={v} target="_blank" rel="noreferrer">
+        {v}
+      </a>
+    );
+  if (typeof v === 'number' && key.endsWith('Base')) return <Money amount={v} />;
+  return display(v, locale);
+}
+export function describe(data: Row, locale: 'zh-CN' | 'en') {
+  return Object.entries(data)
+    .filter(
+      ([k, v]) => !['translationMeta', 'translationStatus'].includes(k) && v != null && v !== '',
+    )
+    .map(([k, v]) => ({ key: k, label: label(k, locale), children: detailValue(v, locale, k) }));
+}
+function rebaseEdits(previous: unknown, draft: unknown, current: unknown): unknown {
+  if (JSON.stringify(previous) === JSON.stringify(draft)) return current;
+  if (isRow(previous) && isRow(draft) && isRow(current)) {
+    return Object.fromEntries(
+      [...new Set([...Object.keys(current), ...Object.keys(draft)])].map((k) => [
+        k,
+        rebaseEdits(previous[k], draft[k], current[k]),
+      ]),
+    );
+  }
+  return draft;
+}
+export function FormSheet({
+  title,
+  schema,
+  initial,
+  submit,
+  close,
+  omit,
+  children,
+  keepResult = false,
+  latest,
+}: {
+  title: string;
+  schema: FieldSchema;
+  initial: Row;
+  submit: (v: Row, baseline: Row) => Promise<unknown>;
+  close: () => void;
+  omit?: string[];
+  children?: ReactNode;
+  keepResult?: boolean;
+  latest?: () => Promise<Row>;
+}) {
+  const { locale, pick } = useI18n(),
+    { message } = App.useApp();
+  const [baseline, setBaseline] = useState(initial);
+  const [conflict, setConflict] = useState<Row | null>(null);
+  const [uploads, setUploads] = useState(0);
+  const busyUpload = useCallback(
+    (adding: boolean) => setUploads((n) => Math.max(0, n + (adding ? 1 : -1))),
+    [],
+  );
+  const [draft, setDraft] = useState(initial),
+    [language, setLanguage] = useState('zh-CN'),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [result, setResult] = useState<unknown>();
+  const fields = Object.keys(schema.properties ?? {}).filter(
+    (k) => k !== 'version' && !omit?.includes(k),
+  );
+  async function save() {
+    if (busy || uploads > 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await submit(draft, baseline);
+      message.success(pick(['操作成功', 'Action completed']));
+      if (keepResult && res != null) setResult(res);
+      else close();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof ApiError && e.code === 'VERSION_CONFLICT' && latest)
+        try {
+          setConflict(await latest());
+        } catch (err) {
+          setError((err as Error).message);
+        }
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Drawer
+      rootClassName="event-sheet"
+      open
+      width="min(620px, 100vw)"
+      title={title}
+      onClose={() => {
+        if (!busy && !uploads) close();
+      }}
+      footer={
+        <Space>
+          <Button onClick={close} disabled={busy || !!uploads}>
+            {pick(['关闭', 'Close'])}
+          </Button>
+          {result === undefined && (
+            <Button type="primary" loading={busy} disabled={!!uploads || !!conflict} onClick={save}>
+              {pick(['确认', 'Confirm'])}
+            </Button>
+          )}
+        </Space>
+      }
+    >
+      {error && <Alert type="error" showIcon message={error} />}
+      {conflict && (
+        <section>
+          <h3>{pick(['服务端最新版本', 'Latest saved version'])}</h3>
+          <Descriptions column={1} items={describe(conflict, locale)} />
+          <Button
+            onClick={() => {
+              setDraft({
+                ...(rebaseEdits(baseline, draft, conflict) as Row),
+                version: conflict.version,
+              });
+              setBaseline(conflict);
+              setConflict(null);
+              setError('');
+            }}
+          >
+            {pick(['保留我的改动，核对最新版', 'Keep my edits and reconcile'])}
+          </Button>
+        </section>
+      )}
+      {result !== undefined ? (
+        <Descriptions
+          column={1}
+          items={
+            isRow(result)
+              ? describe(result, locale)
+              : [{ label: title, children: display(result, locale) }]
+          }
+        />
+      ) : (
+        <UploadActivity.Provider value={busyUpload}>
+          <Form layout="vertical" component="div">
+            {children}
+            {schema.properties?.reviewed && (
+              <TranslationCopy
+                type={String(draft.entityType)}
+                id={String(draft.entityId ?? '')}
+                language={String(draft.locale ?? language)}
+              />
+            )}
+            {fields.length > 0 && (
+              <>
+                <LanguageSelect value={language} onChange={setLanguage} />
+                <RecordFields
+                  schema={schema}
+                  value={draft}
+                  onChange={setDraft}
+                  language={language}
+                  omit={omit}
+                />
+              </>
+            )}
+            {fields.length === 0 && !children && (
+              <p>{pick(['确认执行此操作？', 'Perform this action?'])}</p>
+            )}
+          </Form>
+        </UploadActivity.Provider>
+      )}
+    </Drawer>
+  );
+}
+
+export function Filters({
+  path,
+  keys,
+  values,
+  onChange,
+}: {
+  path: string;
+  keys: string[];
+  values: Params;
+  onChange: (q: Params) => void;
+}) {
+  const { locale, pick } = useI18n(),
+    spec = queryFor(path);
+  return (
+    <Space wrap className="desk-filters">
+      {keys
+        .filter((k) => k in spec)
+        .map((k) => {
+          const schema = spec[k],
+            name = k === 'to' ? pick(['结束日期', 'End date']) : label(k, locale);
+          const change = (v: Params[string]) => onChange({ ...values, [k]: v });
+          if (schema.enum)
+            return (
+              <Select
+                key={k}
+                aria-label={name}
+                placeholder={name}
+                value={values[k] || undefined}
+                allowClear
+                options={schema.enum.map((e) => ({ label: label(String(e), locale), value: e }))}
+                onChange={change}
+              />
+            );
+          if (schema.type === 'boolean')
+            return (
+              <Checkbox
+                key={k}
+                checked={values[k] === true}
+                onChange={(e) => change(e.target.checked || undefined)}
+              >
+                {name}
+              </Checkbox>
+            );
+          if (['from', 'to', 'date'].includes(k))
+            return (
+              <label key={k}>
+                {name}
+                <Input
+                  type="date"
+                  value={String(values[k] ?? '')}
+                  onChange={(e) => change(e.target.value)}
+                />
+              </label>
+            );
+          return (
+            <Input
+              key={k}
+              aria-label={name}
+              placeholder={name}
+              value={String(values[k] ?? '')}
+              allowClear
+              onChange={(e) => change(e.target.value)}
+            />
+          );
+        })}
+    </Space>
+  );
+}
+
+type Sheet = {
+  type: 'detail' | 'edit' | 'create' | 'action';
+  row: Row;
+  action?: Action;
+  requestId?: string;
+};
+export function ResourceTable({
+  resource,
+  keys = {},
+  initialFilters,
+  extra,
+  rowChildren,
+  onFiltersChange,
+}: {
+  resource: Resource;
+  keys?: Params;
+  initialFilters?: Params;
+  onFiltersChange?: (filters: Params) => void;
+  extra?: ReactNode;
+  rowChildren?: (row: Row) => ReactNode;
+}) {
+  const { locale, pick } = useI18n(),
+    { can, me } = useAuth(),
+    { message } = App.useApp(),
+    cache = useQueryClient();
+  const { list, detail, columns } = resource,
+    query = queryFor(list);
+  const [page, setPage] = useState(1),
+    [filters, setFilters] = useState<Params>(initialFilters ?? {}),
+    [sheet, setSheet] = useState<Sheet | null>(null);
+  const paged = 'page' in query;
+  const params = { ...filters, ...(paged ? { page, pageSize: 20 } : {}) };
+  const records = useQuery({
+    queryKey: ['desk', list, keys, params, locale],
+    queryFn: () => request('get', list, { keys, query: params }),
+  });
+  const keyOf = (r: Row): Params => ({
+    id: recordKey(r),
+    code: String(r.code ?? ''),
+    itemId: recordKey(r),
+    ...keys,
+  });
+  const wantsDetail =
+    !!sheet && ['edit', 'detail'].includes(sheet.type) && !!detail && supports(detail, 'get');
+  const one = useQuery({
+    queryKey: [
+      'desk',
+      detail,
+      sheet ? keyOf(sheet.row) : {},
+      locale,
+      me?.id,
+      can('user:view_contact'),
+    ],
+    gcTime: list === 'users' ? 0 : undefined,
+    enabled: wantsDetail,
+    queryFn: () => request<Row>('get', detail!, { keys: keyOf(sheet!.row) }),
+  });
+  const active = wantsDetail ? one.data : sheet?.row;
+  const rows = rowsOf(records.data);
+  const reload = async () => {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: ['desk'] }),
+      cache.invalidateQueries({ queryKey: ['desk-options'] }),
+      cache.invalidateQueries({ queryKey: ['dashboard'] }),
+    ]);
+  };
+  const exportData = async () => {
+    try {
+      await downloadExport(
+        '/api/admin/v1/' + urlFor(list, keys) + '/export',
+        filters,
+        list.split('/').at(-1) + '.xlsx',
+      );
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const write = !!resource.write && can(resource.write);
+  const editOrView = (row: Row, type: 'detail' | 'edit') => setSheet({ type, row });
+  const editing = sheet?.type === 'edit' || sheet?.type === 'create',
+    method = sheet?.type === 'create' ? 'post' : 'patch',
+    editPath = sheet?.type === 'create' ? list : (detail ?? list);
+  const action = sheet?.type === 'action' ? sheet.action : undefined;
+  function rowActions(row: Row) {
+    const acts = [...(resource.actions ?? [])];
+    if (detail && write && row.deletedAt && supports(detail + '/restore', 'post'))
+      acts.push({
+        title: ['恢复', 'Restore'],
+        method: 'post',
+        route: detail + '/restore',
+        permission: resource.write!,
+      });
+    if (detail && write && !row.deletedAt && supports(detail, 'delete'))
+      acts.push({
+        title: ['删除', 'Delete'],
+        method: 'delete',
+        route: detail,
+        permission: resource.write!,
+      });
+    return (
+      <Space wrap size={[8, 2]}>
+        <Button type="link" size="small" onClick={() => editOrView(row, 'detail')}>
+          {pick(['详情', 'Details'])}
+        </Button>
+        {detail && write && !row.deletedAt && supports(detail, 'patch') && (
+          <Button type="link" size="small" onClick={() => editOrView(row, 'edit')}>
+            {pick(['编辑', 'Edit'])}
+          </Button>
+        )}
+        {acts
+          .filter(
+            (a) =>
+              can(a.permission) &&
+              (!row.deletedAt || a.route.endsWith('/restore')) &&
+              (!a.allowed || a.allowed(row)),
+          )
+          .map((a) => (
+            <Button
+              key={a.route + pick(a.title)}
+              size="small"
+              type="link"
+              danger={a.method === 'delete'}
+              onClick={() =>
+                setSheet({ type: 'action', row, action: a, requestId: crypto.randomUUID() })
+              }
+            >
+              {pick(a.title)}
+            </Button>
+          ))}
+      </Space>
+    );
+  }
+  const selected = sheet?.row;
+  return (
+    <div className="desk-resource">
+      <Space wrap className="desk-toolbar">
+        {write && supports(list, 'post') && !filters.deleted && (
+          <Button
+            type="primary"
+            onClick={() =>
+              setSheet({ type: 'create', row: resource.createPreset?.(filters) ?? {} })
+            }
+          >
+            {pick(['新建', 'Create'])}
+          </Button>
+        )}
+        {resource.exports && can(resource.exports) && (
+          <Button onClick={exportData}>{pick(['导出 Excel', 'Export Excel'])}</Button>
+        )}
+        {extra}
+      </Space>
+      <Filters
+        path={list}
+        keys={resource.filters ?? ['q', 'status', 'enabled', 'deleted']}
+        values={filters}
+        onChange={(v) => {
+          setPage(1);
+          setFilters(v);
+          onFiltersChange?.(v);
+        }}
+      />
+      {records.isError && (
+        <Alert
+          type="error"
+          showIcon
+          message={records.error.message}
+          action={<Button onClick={() => records.refetch()}>{pick(['重试', 'Retry'])}</Button>}
+        />
+      )}
+      <Table<Row>
+        size="middle"
+        loading={records.isFetching}
+        dataSource={rows}
+        rowKey={(r) => recordKey(r) || JSON.stringify(r)}
+        pagination={
+          paged
+            ? {
+                current: page,
+                pageSize: 20,
+                showSizeChanger: false,
+                total: isRow(records.data) ? Number(records.data.total ?? 0) : 0,
+                onChange: setPage,
+              }
+            : false
+        }
+        scroll={{ x: 'max-content' }}
+        columns={[
+          ...columns.map((k) => ({
+            title: k === 'priceBase' ? pick(['人民币价', 'Price in CNY']) : label(k, locale),
+            key: k,
+            render: (_: unknown, row: Row) =>
+              k === 'status' ? (
+                <Tag>{display(row[k], locale)}</Tag>
+              ) : (
+                <span className="desk-cell">
+                  {k.endsWith('Base') && typeof row[k] === 'number' ? (
+                    <Money amount={row[k]} />
+                  ) : (
+                    display(row[k], locale)
+                  )}
+                </span>
+              ),
+          })),
+          {
+            title: pick(['操作', 'Actions']),
+            key: 'actions',
+            render: (_: unknown, row: Row) => rowActions(row),
+          },
+        ]}
+      />
+      {sheet && wantsDetail && !active && (
+        <Drawer open title={pick(['读取记录', 'Loading record'])} onClose={() => setSheet(null)}>
+          {one.isError ? <Alert type="error" message={one.error.message} /> : <Spin />}
+        </Drawer>
+      )}
+      {sheet && active && sheet.type === 'detail' && (
+        <Drawer
+          rootClassName="event-sheet"
+          width="min(780px, 100vw)"
+          open
+          onClose={() => setSheet(null)}
+          title={display(
+            active.name ?? active.title ?? active.no ?? active.fileName ?? active.key ?? active.id,
+            locale,
+          )}
+        >
+          {rowChildren?.(active)}
+          <Descriptions bordered size="small" column={1} items={describe(active, locale)} />
+        </Drawer>
+      )}
+      {sheet && active && editing && (
+        <FormSheet
+          title={pick(
+            sheet.type === 'create' ? ['新建记录', 'Create record'] : ['编辑记录', 'Edit record'],
+          )}
+          schema={fieldsFor(editPath, method)}
+          initial={{ ...initialData(fieldsFor(editPath, method), active), version: active.version }}
+          latest={
+            sheet.type === 'edit' && detail && supports(detail, 'get')
+              ? async () => {
+                  const row = await request<Row>('get', detail, { keys: keyOf(active) });
+                  return { ...initialData(fieldsFor(editPath, method), row), version: row.version };
+                }
+              : undefined
+          }
+          close={() => setSheet(null)}
+          submit={async (v, baseline) => {
+            await request(method, editPath, {
+              keys: keyOf(active),
+              body: payload(
+                fieldsFor(editPath, method),
+                v,
+                sheet.type === 'edit' ? baseline : undefined,
+              ),
+            });
+            await reload();
+          }}
+        />
+      )}
+      {action &&
+        selected &&
+        active &&
+        (() => {
+          const all = fieldsFor(action.route, action.method);
+          const schema = action.fields
+            ? {
+                ...all,
+                properties: Object.fromEntries(
+                  action.fields
+                    .filter((k) => all.properties?.[k])
+                    .map((k) => [k, all.properties![k]]),
+                ),
+              }
+            : all;
+          const preset = action.prepare?.(active) ?? {};
+          return (
+            <FormSheet
+              title={pick(action.title)}
+              schema={schema}
+              initial={{ ...initialData(schema), ...preset }}
+              close={() => setSheet(null)}
+              keepResult={action.result}
+              submit={async (v) => {
+                const result = await request(action.method, action.route, {
+                  keys: { ...keyOf(active), ...action.keys?.(active) },
+                  body: all.properties ? { ...payload(schema, v), ...preset } : undefined,
+                  idempotencyKey: action.idempotent ? sheet?.requestId : undefined,
+                });
+                await reload();
+                if (isRow(result) && result.affected === 0)
+                  throw new Error(
+                    pick([
+                      '记录状态已变化，本次没有修改选票。',
+                      'The vote state changed. No vote was updated.',
+                    ]),
+                  );
+                return result;
+              }}
+            >
+              <p>
+                {display(
+                  active.title ??
+                    active.name ??
+                    active.orderNo ??
+                    active.no ??
+                    active.skuCode ??
+                    active.email ??
+                    recordKey(active),
+                  locale,
+                )}
+              </p>
+              {list === 'orders' && (
+                <Descriptions
+                  size="small"
+                  column={1}
+                  items={describe(
+                    Object.fromEntries(
+                      [
+                        'status',
+                        'totalBase',
+                        'paidAmountBase',
+                        'paidAmount',
+                        'paidAt',
+                        'paymentMethod',
+                      ]
+                        .filter((k) => active[k] != null)
+                        .map((k) => [k, active[k]]),
+                    ),
+                    locale,
+                  )}
+                />
+              )}
+            </FormSheet>
+          );
+        })()}
+    </div>
+  );
+}

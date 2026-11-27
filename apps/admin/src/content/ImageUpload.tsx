@@ -1,56 +1,98 @@
-import { DeleteOutlined, LoadingOutlined, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, LoadingOutlined, UploadOutlined } from '@ant-design/icons';
+import { cropCopy, useImageCrop, type CropOptions } from '@xmarching/image-editor';
 import { App, Button, Image, Space, Typography } from 'antd';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { call, client } from '../api';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { uploadFile, UploadError } from './content';
 
-/** 已上传的图片：表单里保存它，提交时只传 id */
 export interface ImageValue {
   id: string;
   url: string | null;
 }
+export type ImagePurpose = 'CONTENT_IMAGE' | 'BANNER_IMAGE' | 'QR_CODE';
+export const imageAccept = (purpose: ImagePurpose) =>
+  'image/jpeg,image/png,image/webp' + (purpose === 'CONTENT_IMAGE' ? ',image/gif' : '');
+export const existingSource = (v: ImageValue) => ({
+  url:
+    v.url ||
+    (async () =>
+      (
+        await call(() =>
+          client.GET('/api/admin/v1/files/{id}/url', { params: { path: { id: v.id } } }),
+        )
+      ).url),
+});
 
-/** 单张图片（封面等）：上传、预览、更换、移除 */
 export function ImageUpload({
   value,
   onChange,
   hint,
+  purpose = 'CONTENT_IMAGE',
+  onBusy,
+  options,
 }: {
   value?: ImageValue | null;
   onChange?: (value: ImageValue | null) => void;
   hint?: string;
+  purpose?: ImagePurpose;
+  onBusy?: (busy: boolean) => void;
+  options?: CropOptions;
 }) {
-  const { t } = useI18n();
-  const { message } = App.useApp();
-  const handleError = useApiErrorHandler();
+  const { t, locale } = useI18n();
+  const crop = useImageCrop(locale, 'admin');
+  const { message } = App.useApp(),
+    handleError = useApiErrorHandler();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+    return () => {
+      latest.current = undefined;
+    };
+  }, [onChange]);
 
-  const upload = async (file: File) => {
+  const adjust = async (source: File | ImageValue) => {
     setUploading(true);
+    onBusy?.(true);
     try {
-      const uploaded = await uploadFile(file, 'CONTENT_IMAGE');
-      onChange?.({ id: uploaded.id, url: uploaded.url });
+      const result = await crop.edit(source instanceof File ? source : existingSource(source), {
+        ...options,
+        qr: purpose === 'QR_CODE',
+      });
+      if (!result) return;
+      const file = result.kind === 'crop' ? result.file : source instanceof File ? source : null;
+      if (!file) return;
+      const uploaded = await uploadFile(file, purpose);
+      latest.current?.({ id: uploaded.id, url: uploaded.url });
     } catch (error) {
       if (error instanceof UploadError) message.error(t('upload.failed'));
       else handleError(error);
     } finally {
       setUploading(false);
+      onBusy?.(false);
     }
   };
-
   return (
     <div>
+      {crop.dialog}
       {value?.url && (
         <Image
           src={value.url}
           alt=""
           width="100%"
-          style={{ aspectRatio: '2 / 1', objectFit: 'cover', borderRadius: 6, marginBottom: 8 }}
+          style={{
+            maxHeight: 190,
+            objectFit: 'contain',
+            borderRadius: 6,
+            marginBottom: 8,
+            background: '#f4f6f7',
+          }}
         />
       )}
-      <Space>
+      <Space wrap>
         <Button
           icon={uploading ? <LoadingOutlined /> : <UploadOutlined />}
           disabled={uploading}
@@ -59,9 +101,14 @@ export function ImageUpload({
           {value ? t('upload.replace') : t('upload.image')}
         </Button>
         {value && (
-          <Button icon={<DeleteOutlined />} onClick={() => onChange?.(null)}>
-            {t('upload.remove')}
-          </Button>
+          <>
+            <Button icon={<EditOutlined />} disabled={uploading} onClick={() => void adjust(value)}>
+              {cropCopy(locale).title}
+            </Button>
+            <Button icon={<DeleteOutlined />} disabled={uploading} onClick={() => onChange?.(null)}>
+              {t('upload.remove')}
+            </Button>
+          </>
         )}
       </Space>
       {hint && (
@@ -72,12 +119,12 @@ export function ImageUpload({
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={imageAccept(purpose)}
         style={{ display: 'none' }}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          if (file) void upload(file);
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void adjust(f);
         }}
       />
     </div>

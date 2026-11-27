@@ -41,7 +41,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const meQuery = useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000 });
   const me = meQuery.data ?? null;
 
-  const setMe = useCallback((value: AdminMe | null) => qc.setQueryData(ME_KEY, value), [qc]);
+  const setMe = useCallback(
+    (value: AdminMe | null) => {
+      qc.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+      qc.setQueryData(ME_KEY, value);
+    },
+    [qc],
+  );
   const logout = useCallback(async () => {
     try {
       await call(() => client.POST('/api/admin/v1/auth/logout'));

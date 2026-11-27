@@ -79,3 +79,19 @@
   color: #1f4b6e;
   text-decoration: underline;
 }
+.xm-editor-content table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.xm-editor-content td,
+.xm-editor-content th {
+  border: 1px solid #c9c2b8;
+  padding: 6px 8px;
+  min-width: 2em;
+}
+.xm-editor-content th {
+  background: #f4f0e8;
+}
+.xm-editor-content .selectedCell {
+  background: #e5eff8;
+}

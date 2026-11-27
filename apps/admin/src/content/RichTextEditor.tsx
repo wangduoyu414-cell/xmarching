@@ -1,5 +1,11 @@
 import {
   BoldOutlined,
+  EditOutlined,
+  TableOutlined,
+  InsertRowBelowOutlined,
+  InsertRowRightOutlined,
+  DeleteRowOutlined,
+  DeleteColumnOutlined,
   ItalicOutlined,
   LinkOutlined,
   LoadingOutlined,
@@ -12,11 +18,14 @@ import {
   UndoOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
+import { cropCopy, isImageFile, useImageCrop } from '@xmarching/image-editor';
 import Image from '@tiptap/extension-image';
+import { TableKit } from '@tiptap/extension-table';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { App, Button, Divider, Input, Popover, Space, Tooltip } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAuth } from '../auth';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { uploadFile, UploadError } from './content';
@@ -24,7 +33,7 @@ import './rich-text.css';
 
 /**
  * 只开放后端富文本清洗允许的格式（server/src/domain/content/rich-text.ts）：
- * 段落、二到四级标题、加粗、斜体、下划线、删除线、引用、列表、分隔线、链接、图片。
+ * 段落、二到四级标题、加粗、斜体、下划线、删除线、引用、列表、分隔线、链接、图片和表格。
  * 图片必须是上传到素材库的文件，外部图片会被后端去掉。
  */
 const extensions = [
@@ -35,6 +44,7 @@ const extensions = [
     link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
   }),
   Image,
+  TableKit,
 ];
 
 function ToolButton({
@@ -112,18 +122,40 @@ function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
 }
 
 /** 富文本编辑器，值为 HTML；空内容返回空字符串 */
-export function RichTextEditor({
-  value,
-  onChange,
-  disabled = false,
-  minHeight = 320,
-}: {
+type EditorProps = {
   value?: string;
   onChange?: (html: string) => void;
   disabled?: boolean;
   minHeight?: number;
-}) {
-  const { t } = useI18n();
+};
+export function RichTextEditor(props: EditorProps) {
+  const { pick } = useI18n();
+  const [editingSource, setEditingSource] = useState(false);
+  // Tiptap 没有对应节点或样式时保留原 HTML，避免修改其他段落时抹去旧内容。
+  if (
+    editingSource ||
+    /<(?:figure|figcaption|iframe)\b|<span\b[^>]*\sstyle\s*=/i.test(props.value ?? '')
+  ) {
+    return (
+      <label>
+        {pick(['正文 HTML（保留原有格式）', 'Article HTML (preserves original formatting)'])}
+        <Input.TextArea
+          value={props.value}
+          disabled={props.disabled}
+          rows={12}
+          onFocus={() => setEditingSource(true)}
+          onBlur={() => setEditingSource(false)}
+          onChange={(e) => props.onChange?.(e.target.value)}
+        />
+      </label>
+    );
+  }
+  return <VisualEditor {...props} />;
+}
+function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: EditorProps) {
+  const { t, pick, locale } = useI18n();
+  const crop = useImageCrop(locale, 'admin');
+  const { can } = useAuth();
   const { message } = App.useApp();
   const handleError = useApiErrorHandler();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -137,8 +169,10 @@ export function RichTextEditor({
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
+      image: current.isActive('image'),
       h2: current.isActive('heading', { level: 2 }),
       h3: current.isActive('heading', { level: 3 }),
+      table: current.isActive('table'),
       bold: current.isActive('bold'),
       italic: current.isActive('italic'),
       underline: current.isActive('underline'),
@@ -164,22 +198,70 @@ export function RichTextEditor({
       editor.commands.setContent(html, { emitUpdate: false });
   }, [editor, value]);
 
-  const insertImage = async (file: File) => {
+  const handleImageError = (error: unknown) => {
+    if (error instanceof UploadError) message.error(t('upload.failed'));
+    else handleError(error);
+  };
+  const insertImages = async (files: File[]) => {
+    if (disabled || uploading || !can('file:write')) return;
     setUploading(true);
     try {
-      const uploaded = await uploadFile(file, 'CONTENT_IMAGE');
-      if (uploaded.url) editor.chain().focus().setImage({ src: uploaded.url, alt: '' }).run();
+      for (const source of files) {
+        const file = await crop.editFile(source);
+        if (!file || editor.isDestroyed) continue;
+        const uploaded = await uploadFile(file, 'CONTENT_IMAGE');
+        if (uploaded.url && !editor.isDestroyed)
+          editor.chain().focus().setImage({ src: uploaded.url, alt: '' }).run();
+      }
     } catch (error) {
-      if (error instanceof UploadError) message.error(t('upload.failed'));
-      else handleError(error);
+      handleImageError(error);
     } finally {
       setUploading(false);
     }
   };
-
+  const adjustSelected = async () => {
+    const pos = editor.state.selection.from;
+    const node = editor.state.doc.nodeAt(pos);
+    if (node?.type.name !== 'image') return;
+    setUploading(true);
+    try {
+      const result = await crop.edit({ url: node.attrs.src });
+      if (result?.kind !== 'crop' || editor.isDestroyed) return;
+      const uploaded = await uploadFile(result.file, 'CONTENT_IMAGE');
+      if (uploaded.url && !editor.isDestroyed && editor.state.doc.nodeAt(pos) === node)
+        editor.view.dispatch(
+          editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: uploaded.url }),
+        );
+    } catch (error) {
+      handleImageError(error);
+    } finally {
+      setUploading(false);
+    }
+  };
   const chain = () => editor.chain().focus();
   return (
-    <div className="xm-editor">
+    <div
+      className="xm-editor"
+      onPasteCapture={(e) => {
+        const files = Array.from(e.clipboardData.files).filter(isImageFile);
+        if (files.length && !disabled) {
+          e.preventDefault();
+          e.stopPropagation();
+          void insertImages(files);
+        }
+      }}
+      onDropCapture={(e) => {
+        const files = Array.from(e.dataTransfer.files).filter(isImageFile);
+        if (files.length && !disabled) {
+          e.preventDefault();
+          e.stopPropagation();
+          const pos = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
+          if (pos) editor.commands.setTextSelection(pos.pos);
+          void insertImages(files);
+        }
+      }}
+    >
+      {crop.dialog}
       <div className="xm-editor-toolbar" hidden={disabled}>
         <ToolButton
           title={t('editor.heading2')}
@@ -243,13 +325,50 @@ export function RichTextEditor({
           onClick={() => chain().setHorizontalRule().run()}
         />
         <Divider type="vertical" />
+        <ToolButton
+          title={pick(['插入表格', 'Insert table'])}
+          icon={<TableOutlined />}
+          onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+        />
+        {state.table && (
+          <>
+            <ToolButton
+              title={pick(['在下方插入行', 'Add row below'])}
+              icon={<InsertRowBelowOutlined />}
+              onClick={() => chain().addRowAfter().run()}
+            />
+            <ToolButton
+              title={pick(['在右侧插入列', 'Add column to right'])}
+              icon={<InsertRowRightOutlined />}
+              onClick={() => chain().addColumnAfter().run()}
+            />
+            <ToolButton
+              title={pick(['删除当前行', 'Delete row'])}
+              icon={<DeleteRowOutlined />}
+              onClick={() => chain().deleteRow().run()}
+            />
+            <ToolButton
+              title={pick(['删除当前列', 'Delete column'])}
+              icon={<DeleteColumnOutlined />}
+              onClick={() => chain().deleteColumn().run()}
+            />
+          </>
+        )}
         <LinkButton editor={editor} active={state.link} />
         <ToolButton
           title={t('editor.image')}
           icon={uploading ? <LoadingOutlined /> : <PictureOutlined />}
-          disabled={uploading}
+          disabled={uploading || !can('file:write')}
           onClick={() => fileInput.current?.click()}
         />
+        {state.image && (
+          <ToolButton
+            title={cropCopy(locale).title}
+            icon={<EditOutlined />}
+            disabled={uploading || !can('file:write')}
+            onClick={() => void adjustSelected()}
+          />
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -258,7 +377,7 @@ export function RichTextEditor({
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = '';
-            if (file) void insertImage(file);
+            if (file) void insertImages([file]);
           }}
         />
         <Divider type="vertical" />

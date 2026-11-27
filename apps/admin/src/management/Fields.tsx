@@ -1,0 +1,714 @@
+import { translationTargets } from './translationTargets';
+import { createContext, useContext, useId, useState } from 'react';
+import { type CropOptions, useImageCrop } from '@xmarching/image-editor';
+import { App, Button, Checkbox, Form, Input, InputNumber, Select, Space } from 'antd';
+import type { FieldSchema } from './contract';
+import { useQuery } from '@tanstack/react-query';
+import { call, client } from '../api';
+import { WEB_ORIGIN } from '../config';
+import { useAuth } from '../auth';
+export const UploadActivity = createContext<((busy: boolean) => void) | undefined>(undefined);
+import { uploadFile, useContentLocales } from '../content/content';
+import { existingSource, ImageUpload, type ImageValue } from '../content/ImageUpload';
+import { RichTextEditor } from '../content/RichTextEditor';
+import { useI18n } from '../i18n';
+import {
+  display,
+  fieldSpec,
+  isRow,
+  label,
+  queryFor,
+  recordKey,
+  request,
+  rowsOf,
+  type Row,
+} from './model';
+
+export const optionSources: Record<string, string> = {
+  categoryId: 'product-categories',
+  seasonId: 'seasons',
+  eventId: 'events',
+  teamId: 'teams',
+  workId: 'works',
+  specialties: 'expert-specialties',
+  track: 'expert-specialties',
+  teacherId: 'experts',
+  courseId: 'courses',
+  country: 'countries',
+  defaultCurrency: 'currencies',
+  currency: 'currencies',
+};
+const fileField = (name: string) =>
+  /FileId$/.test(name) ||
+  name === 'images' ||
+  name === 'gallery' ||
+  name === 'imagePc' ||
+  name === 'imageMobile';
+const isMap = (name: string) => ['priceOverrides', 'specValues', 'rates'].includes(name);
+const isRich = (name: string) => ['bio', 'description', 'content', 'intro'].includes(name);
+export function initialData(schema: FieldSchema, row: Row = {}): Row {
+  const result: Row = {};
+  for (const [name, raw] of Object.entries(fieldSpec(schema).properties ?? {})) {
+    const f = fieldSpec(raw);
+    if (name === 'version') continue;
+    if (row[name] !== undefined) {
+      result[name] = row[name];
+      continue;
+    }
+    if (f.default !== undefined) result[name] = f.default;
+    else if (f.type === 'array') result[name] = [];
+    else if (f.enum?.length === 1) result[name] = f.enum[0];
+    else if (f.type === 'boolean') result[name] = name === 'enabled';
+    else if (f.type === 'object' && !f.nullable) result[name] = initialData(f);
+  }
+  return result;
+}
+function fileId(v: unknown) {
+  return isRow(v) ? v.id : v;
+}
+export function payload(schema: FieldSchema, draft: Row, old?: Row): Row {
+  const out: Row = {};
+  for (const [k, f] of Object.entries(fieldSpec(schema).properties ?? {})) {
+    if ((k === 'phone' && draft.channel === 'EMAIL') || (k === 'email' && draft.channel === 'SMS'))
+      continue;
+    if (k === 'version') {
+      if (old && old.version != null) out[k] = old.version;
+      continue;
+    }
+    let v = draft[k];
+    if (v === undefined || (old && JSON.stringify(old[k]) === JSON.stringify(v))) continue;
+    if ((v === null || v === '') && f.nullable) {
+      out[k] = null;
+      continue;
+    }
+    if (fileField(k)) {
+      if (['imagePc', 'imageMobile'].includes(k) && isRow(v))
+        v = Object.fromEntries(
+          Object.entries(v)
+            .filter(([, id]) => !!fileId(id))
+            .map(([l, id]) => [l, fileId(id)]),
+        );
+      else if (Array.isArray(v)) v = v.map(fileId);
+      else v = fileId(v);
+    } else if (fieldSpec(f).properties && isRow(v)) v = payload(f, v);
+    else if (f.items && fieldSpec(f.items).properties && Array.isArray(v))
+      v = v.map((entry) => (isRow(entry) ? payload(f.items!, entry) : entry));
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+export function ReferenceSelect({
+  resource,
+  value,
+  onChange,
+  multiple = false,
+  labelText,
+  code = false,
+}: {
+  resource: string;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  multiple?: boolean;
+  labelText: string;
+  code?: boolean;
+}) {
+  const { locale } = useI18n();
+  const [search, setSearch] = useState(''),
+    [page, setPage] = useState(1);
+  const publicList = resource === 'countries' || resource === 'currencies';
+  const paged = !publicList && 'page' in queryFor(resource);
+  const q = useQuery({
+    queryKey: ['desk-options', resource, locale, publicList ? '' : search, page],
+    queryFn: async () => {
+      if (resource === 'countries')
+        return call(() => client.GET('/api/v1/countries', { params: { query: { lang: locale } } }));
+      if (resource === 'currencies')
+        return (
+          await call(() => client.GET('/api/v1/site', { params: { query: { lang: locale } } }))
+        ).currencies;
+      return request('get', resource, {
+        query: {
+          ...(paged ? { page, pageSize: 100 } : {}),
+          ...('q' in queryFor(resource) ? { q: search } : {}),
+        },
+      });
+    },
+  });
+  const rows = rowsOf(q.data);
+  const options = rows.map((r) => ({
+    value: String(
+      (code ? r.code : null) ??
+        (resource === 'countries' || resource === 'currencies' || resource === 'expert-specialties'
+          ? r.code
+          : null) ??
+        recordKey(r),
+    ),
+    label: display(r.name ?? r.title ?? r.nativeName ?? r.key ?? r.no ?? r.code, locale),
+  }));
+  return (
+    <Select
+      aria-label={labelText}
+      style={{ width: '100%' }}
+      allowClear
+      mode={multiple ? 'multiple' : undefined}
+      showSearch
+      value={
+        (multiple ? (Array.isArray(value) ? value : []) : (value ?? undefined)) as
+          string | string[] | undefined
+      }
+      onChange={(v) => onChange(v ?? null)}
+      onSearch={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      optionFilterProp="label"
+      filterOption={!publicList && 'q' in queryFor(resource) ? false : undefined}
+      loading={q.isFetching}
+      status={q.isError ? 'error' : undefined}
+      options={options}
+      notFoundContent={q.isError ? q.error.message : undefined}
+      popupRender={(menu) => (
+        <>
+          {menu}
+          {paged && isRow(q.data) && Number(q.data.total) > 100 && (
+            <Space>
+              <Button size="small" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+                ‹
+              </Button>
+              {page}
+              <Button
+                size="small"
+                disabled={page * 100 >= Number(q.data.total)}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                ›
+              </Button>
+            </Space>
+          )}
+        </>
+      )}
+    />
+  );
+}
+
+export function FileInput({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: unknown;
+  onChange: (v: unknown) => void;
+}) {
+  const onBusy = useContext(UploadActivity);
+  const { can } = useAuth(),
+    { pick, locale } = useI18n(),
+    [search, setSearch] = useState(''),
+    [open, setOpen] = useState(false),
+    [page, setPage] = useState(1);
+  const purpose =
+    name === 'imagePc' || name === 'imageMobile'
+      ? 'BANNER_IMAGE'
+      : /qrfileid/i.test(name)
+        ? 'QR_CODE'
+        : 'CONTENT_IMAGE';
+  const options: CropOptions =
+    name === 'imagePc'
+      ? { ratio: '16:9' }
+      : name === 'imageMobile'
+        ? { ratio: '9:16' }
+        : name === 'photoFileId'
+          ? { ratio: '1:1' }
+          : {};
+  const crop = useImageCrop(locale, 'admin');
+  const { message } = App.useApp();
+  const [choosing, setChoosing] = useState(false);
+  const chooseAsset = async (asset: ImageValue) => {
+    if (!can('file:write')) {
+      onChange(asset);
+      return;
+    }
+    setChoosing(true);
+    onBusy?.(true);
+    try {
+      const result = await crop.edit(existingSource(asset), {
+        ...options,
+        qr: purpose === 'QR_CODE',
+      });
+      if (result?.kind === 'original') onChange(asset);
+      if (result?.kind === 'crop') {
+        const variant = await uploadFile(result.file, purpose);
+        onChange({ id: variant.id, url: variant.url });
+      }
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setChoosing(false);
+      onBusy?.(false);
+    }
+  };
+  const files = useQuery({
+    queryKey: ['desk-asset-options', purpose, search, page],
+    enabled: open && can('file:read'),
+    queryFn: () => request('get', 'files', { query: { purpose, q: search, page, pageSize: 50 } }),
+  });
+  const entry: ImageValue | null =
+    isRow(value) && typeof value.id === 'string'
+      ? { id: value.id, url: typeof value.url === 'string' ? value.url : null }
+      : typeof value === 'string' && value
+        ? { id: value, url: null }
+        : null;
+  return (
+    <>
+      {crop.dialog}
+      {name === 'photoFileId' && entry?.url && (
+        <div className="desk-portrait">
+          <img src={entry.url} alt="" />
+          <img
+            className="desk-portrait-ink"
+            src={WEB_ORIGIN + '/brand/portrait-brush.svg'}
+            alt=""
+          />
+        </div>
+      )}
+      {can('file:write') && (
+        <ImageUpload
+          value={entry}
+          onChange={onChange}
+          onBusy={onBusy}
+          purpose={purpose}
+          options={options}
+        />
+      )}
+      {can('file:read') && (
+        <Select
+          aria-label={pick(['选择已有素材', 'Choose existing asset'])}
+          placeholder={pick(['从素材库选择', 'Select from library'])}
+          value={undefined}
+          showSearch
+          filterOption={false}
+          onOpenChange={setOpen}
+          onSearch={(q) => {
+            setSearch(q);
+            setPage(1);
+          }}
+          loading={files.isFetching || choosing}
+          disabled={choosing}
+          options={rowsOf(files.data).map((r) => ({ value: String(r.id), label: String(r.name) }))}
+          onChange={(id) => {
+            const r = rowsOf(files.data).find((f) => f.id === id);
+            if (r)
+              void chooseAsset({ id: String(r.id), url: typeof r.url === 'string' ? r.url : null });
+          }}
+          popupRender={(menu) => (
+            <>
+              {menu}
+              {isRow(files.data) && Number(files.data.total) > 50 && (
+                <Space>
+                  <Button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+                    ‹
+                  </Button>
+                  {page}
+                  <Button
+                    disabled={page * 50 >= Number(files.data.total)}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    ›
+                  </Button>
+                </Space>
+              )}
+            </>
+          )}
+        />
+      )}
+    </>
+  );
+}
+function Entries({
+  value,
+  onChange,
+  numeric,
+}: {
+  value: unknown;
+  onChange: (v: Row) => void;
+  numeric: boolean;
+}) {
+  const { pick } = useI18n(),
+    [newKey, setKey] = useState('');
+  const map = isRow(value) ? value : {};
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      {Object.entries(map).map(([key, v]) => (
+        <Space key={key}>
+          <span>{key}</span>
+          {numeric ? (
+            <InputNumber
+              aria-label={key}
+              value={v == null ? null : Number(v)}
+              onChange={(n) => onChange({ ...map, [key]: n })}
+            />
+          ) : (
+            <Input
+              aria-label={key}
+              value={String(v ?? '')}
+              onChange={(e) => onChange({ ...map, [key]: e.target.value })}
+            />
+          )}
+          <Button
+            onClick={() =>
+              onChange(Object.fromEntries(Object.entries(map).filter(([k]) => k !== key)))
+            }
+          >
+            {pick(['移除', 'Remove'])}
+          </Button>
+        </Space>
+      ))}
+      <Space>
+        <Input
+          aria-label={pick(['代码', 'Code'])}
+          value={newKey}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        <Button
+          disabled={!newKey.trim() || Object.hasOwn(map, newKey.trim())}
+          onClick={() => {
+            onChange({ ...map, [newKey.trim()]: numeric ? 0 : '' });
+            setKey('');
+          }}
+        >
+          {pick(['添加', 'Add'])}
+        </Button>
+      </Space>
+    </Space>
+  );
+}
+
+export function RecordFields({
+  schema,
+  value,
+  onChange,
+  language,
+  omit = [],
+}: {
+  schema: FieldSchema;
+  value: Row;
+  onChange: (v: Row) => void;
+  language: string;
+  omit?: string[];
+}) {
+  const s = fieldSpec(schema);
+  return (
+    <>
+      {Object.entries(s.properties ?? {})
+        .filter(([k]) => k !== 'version' && !omit.includes(k))
+        .map(([k, f]) => (
+          <Field
+            key={k}
+            name={k}
+            schema={f}
+            value={value[k]}
+            language={language}
+            required={s.required?.includes(k)}
+            onChange={(v) => onChange({ ...value, [k]: v })}
+            context={value}
+          />
+        ))}
+    </>
+  );
+}
+export function Field({
+  name,
+  schema,
+  value,
+  onChange,
+  language,
+  required,
+  context = {},
+}: {
+  name: string;
+  schema: FieldSchema;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  language: string;
+  required?: boolean;
+  context?: Row;
+}) {
+  const { locale, pick } = useI18n(),
+    l = label(name, locale),
+    id = useId();
+  const { locales } = useContentLocales(),
+    f = fieldSpec(schema);
+  let control;
+  const options = (items: readonly (string | number)[]) =>
+    items.map((v) => ({ value: v, label: label(String(v), locale) }));
+  const text = typeof value === 'string' ? value : '';
+  if (
+    (name === 'phone' && context.channel === 'EMAIL') ||
+    (name === 'email' && context.channel === 'SMS')
+  )
+    return null;
+  if (f.enum)
+    control = (
+      <Select
+        id={id}
+        aria-label={l}
+        allowClear={!required}
+        value={value ?? undefined}
+        options={options(
+          name === 'method'
+            ? f.enum.filter((v) => !['WECHAT_PAY', 'ALIPAY', 'PAYPAL'].includes(String(v)))
+            : f.enum,
+        )}
+        onChange={(v) => onChange(v ?? null)}
+      />
+    );
+  else if (name === 'linkTarget' && context.linkType === 'NONE') return null;
+  else if (
+    name === 'linkTarget' &&
+    ['ARTICLE', 'EVENT', 'PRODUCT', 'WORK', 'PAGE'].includes(String(context.linkType))
+  )
+    control = (
+      <ReferenceSelect
+        labelText={l}
+        resource={
+          {
+            ARTICLE: 'articles',
+            EVENT: 'events',
+            PRODUCT: 'products',
+            WORK: 'works',
+            PAGE: 'pages',
+          }[String(context.linkType)]!
+        }
+        value={value}
+        onChange={onChange}
+      />
+    );
+  else if (
+    (name === 'ownerId' || name === 'targetId') &&
+    (context.ownerType || context.targetType)
+  ) {
+    const kind = String(context[name === 'ownerId' ? 'ownerType' : 'targetType'] ?? '');
+    const res: Record<string, string> = {
+      EVENT: 'events',
+      EXPERT: 'experts',
+      BASE: 'bases',
+      ARTICLE: 'articles',
+      PRODUCT: 'products',
+    };
+    control = res[kind] ? (
+      <ReferenceSelect resource={res[kind]} labelText={l} value={value} onChange={onChange} />
+    ) : (
+      <Input id={id} disabled />
+    );
+  } else if (name === 'ownerSource' || name === 'targetSource')
+    control = (
+      <ReferenceSelect
+        resource="marketing-sources"
+        labelText={l}
+        value={value}
+        code
+        onChange={onChange}
+      />
+    );
+  else if (name === 'entityId' && translationTargets[String(context.entityType)]) {
+    const target = translationTargets[String(context.entityType)];
+    control = (
+      <ReferenceSelect
+        resource={target.list}
+        labelText={l}
+        value={value}
+        code={target.key === 'code'}
+        onChange={onChange}
+      />
+    );
+  } else if (optionSources[name])
+    control = (
+      <ReferenceSelect
+        resource={optionSources[name]}
+        labelText={l}
+        value={value}
+        onChange={onChange}
+        multiple={f.type === 'array'}
+      />
+    );
+  else if (['imagePc', 'imageMobile'].includes(name)) {
+    const map = isRow(value) ? value : {};
+    control = (
+      <FileInput
+        name={name}
+        value={map[language]}
+        onChange={(v) => onChange({ ...map, [language]: v })}
+      />
+    );
+  } else if (name.endsWith('FileId'))
+    control = <FileInput name={name} value={value} onChange={onChange} />;
+  else if (f.type === 'boolean')
+    control = (
+      <Checkbox id={id} checked={value === true} onChange={(e) => onChange(e.target.checked)}>
+        {pick(['启用', 'Enabled'])}
+      </Checkbox>
+    );
+  else if (f.type === 'integer' || f.type === 'number')
+    control = (
+      <InputNumber
+        id={id}
+        style={{ width: '100%' }}
+        value={typeof value === 'number' ? value : null}
+        precision={f.type === 'integer' ? 0 : undefined}
+        min={f.minimum}
+        max={f.maximum}
+        onChange={onChange}
+      />
+    );
+  else if (f.format === 'date-time') {
+    const date = text ? new Date(text) : null,
+      formatted =
+        date && !Number.isNaN(+date)
+          ? new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+          : '';
+    control = (
+      <Input
+        id={id}
+        type="datetime-local"
+        value={formatted}
+        onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)}
+      />
+    );
+  } else if (f.type === 'array' && (fieldSpec(f.items ?? {}).properties || fileField(name))) {
+    const array = Array.isArray(value) ? value : [],
+      item = fieldSpec(f.items ?? {});
+    control = (
+      <Space direction="vertical" style={{ width: '100%' }}>
+        {array.map((entry, i) => (
+          <div className="desk-subrecord" key={i}>
+            {fileField(name) ? (
+              <FileInput
+                name={name}
+                value={entry}
+                onChange={(v) =>
+                  onChange(
+                    v ? array.map((a, j) => (j === i ? v : a)) : array.filter((_, j) => j !== i),
+                  )
+                }
+              />
+            ) : (
+              <RecordFields
+                schema={item}
+                value={isRow(entry) ? entry : {}}
+                language={language}
+                onChange={(v) => onChange(array.map((a, j) => (j === i ? v : a)))}
+              />
+            )}
+            <Button size="small" onClick={() => onChange(array.filter((_, j) => j !== i))}>
+              {pick(['移除', 'Remove'])}
+            </Button>
+          </div>
+        ))}
+        <Button onClick={() => onChange([...array, fileField(name) ? null : initialData(item)])}>
+          {pick(['添加', 'Add'])}
+        </Button>
+      </Space>
+    );
+  } else if (name === 'targetLocales' || f.type === 'array') {
+    const codes = locales.map((l) => l.code);
+    const known = ['targetLocales', 'languages', 'fallbackChain', 'enabledLocales'].includes(name)
+      ? codes
+      : name === 'scenes'
+        ? (queryFor('customer-services').scene?.enum ?? [])
+        : (f.items?.enum ?? []);
+    control = (
+      <Select
+        id={id}
+        mode={known.length ? 'multiple' : 'tags'}
+        value={Array.isArray(value) ? value : []}
+        options={options(known)}
+        onChange={onChange}
+        tokenSeparators={[',', '，']}
+      />
+    );
+  } else if (name === 'allowedSmsCallingCodes')
+    control = (
+      <Select
+        id={id}
+        mode="tags"
+        value={value === '*' ? ['*'] : Array.isArray(value) ? value : []}
+        onChange={(codes) =>
+          onChange(codes.at(-1) === '*' ? '*' : codes.filter((v: string) => v !== '*'))
+        }
+      />
+    );
+  else if (name === 'channels' && isRow(value))
+    control = (
+      <Space direction="vertical">
+        {Object.entries(value).map(([key, v]) => (
+          <label key={key}>
+            {key}
+            <Select
+              aria-label={key}
+              mode="multiple"
+              value={Array.isArray(v) ? v : []}
+              options={options(['EMAIL', 'INBOX', 'SMS'])}
+              onChange={(channels) => onChange({ ...value, [key]: channels })}
+            />
+          </label>
+        ))}
+      </Space>
+    );
+  else if (name === 'smsLocaleByCallingCode')
+    control = <Entries value={value} onChange={onChange} numeric={false} />;
+  else if (f.properties)
+    control = (
+      <div className="desk-subrecord">
+        <RecordFields
+          schema={f}
+          value={isRow(value) ? value : {}}
+          onChange={onChange}
+          language={language}
+        />
+      </div>
+    );
+  else if (isMap(name))
+    control = <Entries value={value} onChange={onChange} numeric={name === 'priceOverrides'} />;
+  else if (f.type === 'object' && f.additionalProperties) {
+    const map = isRow(value) ? value : {},
+      current = typeof map[language] === 'string' ? (map[language] as string) : '';
+    const update = (v: string) => onChange({ ...map, [language]: v });
+    control = isRich(name) ? (
+      <RichTextEditor value={current} onChange={update} />
+    ) : (
+      <Input.TextArea
+        id={id}
+        autoSize={{ minRows: 1, maxRows: 7 }}
+        value={current}
+        onChange={(e) => update(e.target.value)}
+      />
+    );
+  } else if (name === 'locale' || name === 'sourceLocale')
+    control = (
+      <Select
+        id={id}
+        showSearch
+        value={text || undefined}
+        options={locales.map((l) => ({ value: l.code, label: l.name }))}
+        onChange={onChange}
+      />
+    );
+  else if (['body', 'remark', 'reason', 'adminRemark', 'note'].includes(name))
+    control = (
+      <Input.TextArea id={id} rows={4} value={text} onChange={(e) => onChange(e.target.value)} />
+    );
+  else
+    control = (
+      <Input
+        id={id}
+        value={text}
+        maxLength={f.maxLength}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  return (
+    <Form.Item label={l} htmlFor={id} required={required}>
+      {control}
+    </Form.Item>
+  );
+}

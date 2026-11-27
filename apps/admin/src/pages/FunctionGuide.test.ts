@@ -1,0 +1,33 @@
+import { describe, expect, it, vi } from 'vitest';
+import { menuLeaves } from '../menu';
+import { guideSections } from './FunctionGuide';
+
+vi.mock('../i18n', () => ({ useI18n: () => ({}) }));
+const paths = (can: (p?: string) => boolean, search?: string) =>
+  guideSections(can, search).flatMap((s) => s.entries.map((n) => n.path));
+describe('workbench feature guide', () => {
+  it('gives every menu destination and personal account security exactly one home', () => {
+    expect(paths(() => true).sort()).toEqual(
+      [
+        ...menuLeaves()
+          .map((n) => n.path)
+          .filter((p) => p !== '/'),
+        '/account/security',
+      ].sort(),
+    );
+  });
+  it('removes restricted destinations and empty sections before searching', () => {
+    const registrationOnly = (p?: string) => p === 'registration:read';
+    expect(paths(registrationOnly)).toEqual([
+      '/learning/enrollments',
+      '/events/registrations',
+      '/account/security',
+    ]);
+    expect(paths(registrationOnly, 'Orders')).toEqual([]);
+    expect(paths(registrationOnly, '报名')).toEqual([
+      '/learning/enrollments',
+      '/events/registrations',
+    ]);
+    expect(paths(registrationOnly, 'EVENTS regi')).toEqual(['/events/registrations']);
+  });
+});

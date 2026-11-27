@@ -1,19 +1,15 @@
-import {
-  CheckCircleFilled,
-  ClockCircleOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons';
+import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, List, Row, Space, Statistic, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Row, Space, Statistic, Tag } from 'antd';
 import { Link } from 'react-router';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
-import { MENU, menuLeaves, visibleMenu } from '../menu';
+import { FunctionGuide } from './FunctionGuide';
 
 /**
- * 工作台：待办（只列已经有处理页面的事项）、账号状态和各模块页面的进度。
+ * 工作台：待办（只列已经有处理页面的事项）、账号状态和按权限筛选的功能导览。
  * 待办数来自 GET /dashboard；其他事项在对应管理页面做好后再加入口。
  */
 export function DashboardPage() {
@@ -26,17 +22,63 @@ export function DashboardPage() {
   });
   if (!me) return null;
   const todos = [
+    can('registration:read') && {
+      path: '/events/registrations?status=SUBMITTED',
+      title: pick(['待审核报名', 'Entries awaiting review']),
+      value: stats.data?.registrations.submitted,
+    },
+    can('registration:read') && {
+      path: '/events/registrations?status=AWAITING_PAYMENT',
+      title: pick(['待收款报名', 'Registration payments due']),
+      value: stats.data?.registrations.awaitingPayment,
+    },
+    can('order:read') && {
+      path: '/orders?status=PENDING_CONFIRM',
+      title: pick(['待确认订单', 'Orders awaiting confirmation']),
+      value: stats.data?.orders.pendingConfirm,
+    },
+    can('order:read') && {
+      path: '/orders?status=AWAITING_PAYMENT',
+      title: pick(['待收款订单', 'Order payments due']),
+      value: stats.data?.orders.awaitingPayment,
+    },
+    can('vote:read') && {
+      path: '/review/votes?moderation=FLAGGED',
+      title: pick(['待复核选票', 'Flagged votes']),
+      value: stats.data?.votes.flaggedPending,
+    },
+    can('message:read') && {
+      path: '/messages?status=PENDING',
+      title: pick(['待回复留言', 'Messages awaiting reply']),
+      value: stats.data?.messages.pending,
+    },
     can('membership:read') && {
       path: '/members/memberships',
       title: t('dashboard.pendingMemberships'),
       value: stats.data?.memberships.pending,
     },
   ].filter(Boolean) as { path: string; title: string; value?: number }[];
-  const modules = menuLeaves(visibleMenu(MENU, can)).filter((node) => node.path !== '/');
 
   return (
     <PageContainer title={t('dashboard.welcome', { name: me.displayName })}>
       <Row gutter={[16, 16]}>
+        {stats.isError && (
+          <Col span={24}>
+            <Alert type="error" message={stats.error.message} />
+          </Col>
+        )}
+        {can('setting:read') && stats.data?.fx.stale && (
+          <Col span={24}>
+            <Alert
+              type="warning"
+              message={
+                <Link to="/settings/currencies">
+                  {pick(['汇率需要更新', 'Exchange rates need updating'])}
+                </Link>
+              }
+            />
+          </Col>
+        )}
         {todos.length > 0 && (
           <Col span={24}>
             <Card title={t('dashboard.todo')}>
@@ -58,35 +100,7 @@ export function DashboardPage() {
           </Col>
         )}
         <Col xs={24} lg={16}>
-          <Card title={t('dashboard.modules')}>
-            <Typography.Paragraph type="secondary">
-              {t('dashboard.modulesHint')}
-            </Typography.Paragraph>
-            <List
-              grid={{ gutter: 12, xs: 1, sm: 2, md: 3 }}
-              dataSource={modules}
-              renderItem={(node) => (
-                <List.Item>
-                  <Link to={node.path} style={{ display: 'block' }}>
-                    <Card size="small" hoverable>
-                      <Space direction="vertical" size={4}>
-                        <Typography.Text strong>{pick(node.name)}</Typography.Text>
-                        {node.phase ? (
-                          <Tag icon={<ClockCircleOutlined />}>
-                            {t('dashboard.waiting', { phase: node.phase })}
-                          </Tag>
-                        ) : (
-                          <Tag color="success" icon={<CheckCircleFilled />}>
-                            {t('dashboard.ready')}
-                          </Tag>
-                        )}
-                      </Space>
-                    </Card>
-                  </Link>
-                </List.Item>
-              )}
-            />
-          </Card>
+          <FunctionGuide can={can} />
         </Col>
         <Col xs={24} lg={8}>
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
