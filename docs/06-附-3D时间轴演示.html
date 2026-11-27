@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 时间轴演示</title>
+<style>
+  :root { --paper: #FFF8EC; --ink: #2B2A33; --muted: #6B6670; --red: #D9452F; --yellow: #F2B33D; --blue: #2C6FA8; --line: #E8DCC6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 16px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .tag { flex: none; font-size: 12px; color: #fff; background: var(--red); border-radius: 999px; padding: 3px 10px; }
+  .stage { position: relative; height: 320px; border-radius: 20px; overflow: hidden; background: #CFE8F3; }
+  .stage canvas { display: block; }
+  .chips { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 0; border-radius: 999px; padding: 7px 12px; font-size: 13px; background: rgba(255, 255, 255, 0.92); color: var(--ink); }
+  .chip.on { background: var(--ink); color: #fff; }
+  .count { display: flex; align-items: baseline; gap: 10px; margin: 12px 2px 6px; }
+  .count b { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .count span { font-size: 14px; color: var(--muted); }
+  input[type=range] { width: 100%; accent-color: var(--red); }
+  .marks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ctrl { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; border: 0; border-radius: 14px; padding: 12px; font-size: 15px; background: var(--red); color: #fff; }
+  .btn.alt { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .legend { display: flex; gap: 12px; font-size: 13px; color: var(--muted); margin-top: 12px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+  .fail { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><h1>第 3 课 · 从方阵走成「中」字</h1><span class="tag">3D 演示</span></div>
+  <div class="stage" id="stage">
+    <div class="chips" id="chips">
+      <button class="chip on" data-cam="stands">看台</button>
+      <button class="chip" data-cam="top">俯视</button>
+      <button class="chip" data-cam="side">侧面</button>
+      <button class="chip" data-cam="me">我的位置</button>
+    </div>
+  </div>
+  <div class="count"><b id="cnt">第 1 拍</b><span id="phase">SET 1 · 方阵，原地踏步</span></div>
+  <input type="range" id="tl" min="0" max="48" step="0.05" value="0" aria-label="时间轴（拍）">
+  <div class="marks"><span>SET 1</span><span>SET 2</span><span>SET 3</span><span>结束</span></div>
+  <div class="ctrl"><button class="btn" id="play">播放</button><button class="btn alt" id="speed">慢放 0.5×</button></div>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--blue)"></i>打击乐</span>
+    <span><i class="dot" style="background:var(--yellow)"></i>铜管</span>
+    <span><i class="dot" style="background:var(--red)"></i>旗舞</span>
+    <span><i class="dot" style="background:#fff;border:2px solid var(--ink)"></i>我</span>
+  </div>
+  <p class="note">拖动画面换视角，拖时间轴看每一拍的位置和动作。表演区按 40 × 30 米绘制，速度 120 拍/分钟。人物和动作是占位造型，正式版用角色模型和动作捕捉数据。</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var tl = document.getElementById('tl');
+  var cntEl = document.getElementById('cnt');
+  var phaseEl = document.getElementById('phase');
+  var playBtn = document.getElementById('play');
+  var speedBtn = document.getElementById('speed');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('#chips .chip'));
+  if (!window.THREE || !THREE.OrbitControls) {
+    stage.insertAdjacentHTML('beforeend', '<p class="fail">3D 库没有加载成功，请检查网络后刷新。</p>');
+    return;
+  }
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', '3D 队形演示，可以拖动旋转视角');
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xcfe8f3);
+  var camera = new THREE.PerspectiveCamera(45, stage.clientWidth / stage.clientHeight, 0.1, 400);
+  camera.position.set(0, 16, 30);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enablePan = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.12;
+  controls.minDistance = 6;
+  controls.maxDistance = 70;
+  controls.maxPolarAngle = Math.PI * 0.48;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f8f6f, 0.62));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.42);
+  sun.position.set(12, 30, 18);
+  scene.add(sun);
+
+  function plane(w, d, color, y) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ color: color }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = y;
+    scene.add(m);
+  }
+  plane(80, 60, 0x3f8a4f, 0);
+  plane(40, 30, 0x4fa35f, 0.01);
+  var lineMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+  function line(points) {
+    var g = new THREE.BufferGeometry().setFromPoints(points.map(function (p) { return new THREE.Vector3(p[0], 0.03, p[1]); }));
+    scene.add(new THREE.Line(g, lineMat));
+  }
+  for (var lx = -20; lx <= 20; lx += 5) line([[lx, -15], [lx, 15]]);
+  line([[-20, -15], [20, -15]]);
+  line([[-20, 15], [20, 15]]);
+
+  var COLORS = { perc: 0x2c6fa8, brass: 0xf2b33d, guard: 0xd9452f };
+  var rowX = [];
+  for (var c = 0; c < 8; c++) rowX.push(-8.75 + c * 2.5);
+  var S1 = {
+    brass: rowX.map(function (x) { return [x, 2.5]; }),
+    perc: rowX.map(function (x) { return [x, 0]; }),
+    guard: rowX.map(function (x) { return [x, -2.5]; })
+  };
+  var S2 = {
+    brass: [[-6, 0.7], [-6, 2.1], [-6, 3.5], [-2, 3.5], [2, 3.5], [6, 3.5], [6, 2.1], [6, 0.7]],
+    guard: [[-6, -0.7], [-6, -2.1], [-6, -3.5], [-2, -3.5], [2, -3.5], [6, -3.5], [6, -2.1], [6, -0.7]],
+    perc: [-10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5].map(function (z) { return [0, z]; })
+  };
+  var performers = [];
+  ['perc', 'brass', 'guard'].forEach(function (sec) {
+    for (var i = 0; i < 8; i++) performers.push({ sec: sec, p1: S1[sec][i], p2: S2[sec][i] });
+  });
+  var circle = [];
+  for (var k = 0; k < 24; k++) {
+    var a = (7.5 + 15 * k) * Math.PI / 180;
+    circle.push([9 * Math.sin(a), 9 * Math.cos(a)]);
+  }
+  function ang(p) { return Math.atan2(p[0], p[1]); }
+  var byAng = performers.slice().sort(function (a, b) {
+    return ang(a.p2) - ang(b.p2) || Math.hypot(a.p2[0], a.p2[1]) - Math.hypot(b.p2[0], b.p2[1]);
+  });
+  var circSorted = circle.slice().sort(function (a, b) { return ang(a) - ang(b); });
+  var best = 0, bestCost = Infinity;
+  for (var off = 0; off < 24; off++) {
+    var cost = 0;
+    for (var j = 0; j < 24; j++) {
+      var q = circSorted[(j + off) % 24], p = byAng[j].p2;
+      cost += (q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]);
+    }
+    if (cost < bestCost) { bestCost = cost; best = off; }
+  }
+  byAng.forEach(function (pf, j) { pf.p3 = circSorted[(j + best) % 24]; });
+
+  var SEG = [
+    { from: 0, to: 4, hold: 'p1' },
+    { from: 4, to: 16, a: 'p1', b: 'p2' },
+    { from: 16, to: 20, hold: 'p2' },
+    { from: 20, to: 32, a: 'p2', b: 'p3' },
+    { from: 32, to: 48.001, hold: 'p3' }
+  ];
+  function stateAt(pf, t) {
+    var s = SEG[SEG.length - 1];
+    for (var i = 0; i < SEG.length; i++) if (t >= SEG[i].from && t < SEG[i].to) { s = SEG[i]; break; }
+    if (s.hold) return { x: pf[s.hold][0], z: pf[s.hold][1], moving: false };
+    var u = (t - s.from) / (s.to - s.from), A = pf[s.a], B = pf[s.b];
+    return { x: A[0] + (B[0] - A[0]) * u, z: A[1] + (B[1] - A[1]) * u, moving: true, dir: Math.atan2(B[0] - A[0], B[1] - A[1]), u: u, len: s.to - s.from };
+  }
+  function lerpAngle(a, b, k) {
+    var d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    return a + d * k;
+  }
+  function win(t, a, b, r) {
+    if (t < a - r || t > b + r) return 0;
+    if (t < a) return (t - (a - r)) / r;
+    if (t > b) return 1 - (t - b) / r;
+    return 1;
+  }
+
+  var matSkin = new THREE.MeshLambertMaterial({ color: 0xf1c9a5 });
+  var matDark = new THREE.MeshLambertMaterial({ color: 0x23263a });
+  var matWhite = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  var matBrassMetal = new THREE.MeshLambertMaterial({ color: 0xd9a400, side: THREE.DoubleSide });
+  var geoBody = new THREE.CylinderGeometry(0.28, 0.34, 1.1, 12);
+  var geoHead = new THREE.SphereGeometry(0.22, 14, 10);
+  var geoHat = new THREE.CylinderGeometry(0.17, 0.2, 0.34, 12);
+  var geoLeg = new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8);
+  performers.forEach(function (pf, idx) {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(geoBody, new THREE.MeshLambertMaterial({ color: COLORS[pf.sec] }));
+    body.position.y = 1.0;
+    g.add(body);
+    var head = new THREE.Mesh(geoHead, matSkin);
+    head.position.y = 1.75;
+    g.add(head);
+    var hat = new THREE.Mesh(geoHat, matDark);
+    hat.position.y = 2.05;
+    g.add(hat);
+    var legL = new THREE.Mesh(geoLeg, matDark);
+    legL.position.set(-0.13, 0.25, 0);
+    var legR = new THREE.Mesh(geoLeg, matDark);
+    legR.position.set(0.13, 0.25, 0);
+    g.add(legL);
+    g.add(legR);
+    pf.legs = [legL, legR];
+    if (pf.sec === 'brass') {
+      var pivot = new THREE.Group();
+      pivot.position.set(0, 1.4, 0.2);
+      var tube = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8), matBrassMetal);
+      tube.rotation.x = Math.PI / 2;
+      tube.position.z = 0.3;
+      pivot.add(tube);
+      var bell = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.22, 12, 1, true), matBrassMetal);
+      bell.rotation.x = -Math.PI / 2;
+      bell.position.z = 0.65;
+      pivot.add(bell);
+      g.add(pivot);
+      pf.horn = pivot;
+    }
+    if (pf.sec === 'perc') {
+      var drum = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.26, 16), matWhite);
+      drum.position.set(0, 0.95, 0.42);
+      g.add(drum);
+    }
+    if (pf.sec === 'guard') {
+      var fp = new THREE.Group();
+      fp.position.set(0.38, 0.4, 0.1);
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), matWhite);
+      pole.position.y = 1.2;
+      fp.add(pole);
+      var flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), new THREE.MeshLambertMaterial({ color: idx % 2 ? 0xf2b33d : 0xd9452f, side: THREE.DoubleSide }));
+      flag.position.set(0.45, 2.05, 0);
+      fp.add(flag);
+      g.add(fp);
+      pf.flag = fp;
+    }
+    scene.add(g);
+    pf.mesh = g;
+  });
+
+  var meIdx = 10;
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  scene.add(ring);
+  var cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 128;
+  var cx = cv.getContext('2d');
+  cx.fillStyle = '#ffffff';
+  cx.beginPath();
+  cx.arc(64, 64, 56, 0, Math.PI * 2);
+  cx.fill();
+  cx.fillStyle = '#d9452f';
+  cx.font = 'bold 64px sans-serif';
+  cx.textAlign = 'center';
+  cx.textBaseline = 'middle';
+  cx.fillText('我', 64, 68);
+  var sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false }));
+  sprite.scale.set(0.9, 0.9, 0.9);
+  scene.add(sprite);
+
+  var t = 0, playing = false, speed = 1, camMode = 'stands';
+  function phaseText(t) {
+    if (t < 4) return 'SET 1 · 方阵，原地踏步';
+    if (t < 16) return '行进中 → SET 2';
+    if (t < 20) return 'SET 2 ·「中」字，铜管举号、旗手抛旗';
+    if (t < 32) return '行进中 → SET 3';
+    if (t < 40) return 'SET 3 · 圆，旗手转旗';
+    return 'SET 3 · 圆，定位';
+  }
+  function update() {
+    performers.forEach(function (pf) {
+      var s = stateAt(pf, t);
+      var bob = s.moving ? 0.12 * Math.abs(Math.sin(Math.PI * t)) : (t < 4 ? 0.06 * Math.abs(Math.sin(Math.PI * t)) : 0);
+      pf.mesh.position.set(s.x, bob, s.z);
+      var h = 0;
+      if (s.moving) {
+        var tin = s.u * s.len, tout = (1 - s.u) * s.len;
+        h = s.dir;
+        if (tin < 0.75) h = lerpAngle(0, s.dir, tin / 0.75);
+        else if (tout < 0.75) h = lerpAngle(0, s.dir, tout / 0.75);
+      }
+      pf.mesh.rotation.y = h;
+      var amp = s.moving ? 0.5 : (t < 4 ? 0.3 : 0);
+      pf.legs[0].rotation.x = amp * Math.sin(Math.PI * t);
+      pf.legs[1].rotation.x = -amp * Math.sin(Math.PI * t);
+      if (pf.horn) {
+        var up = Math.max(win(t, 16, 19.5, 0.5), win(t, 32, 43.5, 0.5));
+        pf.horn.rotation.x = 0.9 * (1 - up) - 0.15 * up;
+      }
+      if (pf.flag) {
+        pf.flag.rotation.y = t >= 32 && t < 40 ? (t - 32) * Math.PI : 0;
+        pf.flag.position.y = 0.4 + (t >= 16 && t < 20 ? 1.2 * Math.sin(Math.PI * (t - 16) / 4) : 0);
+      }
+    });
+    var me = performers[meIdx].mesh.position;
+    ring.position.set(me.x, 0.04, me.z);
+    sprite.position.set(me.x, 2.9 + me.y, me.z);
+    cntEl.textContent = '第 ' + Math.min(48, Math.floor(t) + 1) + ' 拍';
+    phaseEl.textContent = phaseText(t);
+  }
+
+  var PRESETS = { stands: [0, 16, 30], top: [0, 46, 0.01], side: [34, 8, 0] };
+  var camFrom = camera.position.clone(), camTo = camera.position.clone(), camK = 1;
+  function setCam(mode) {
+    camMode = mode;
+    chips.forEach(function (chip) { chip.classList.toggle('on', chip.dataset.cam === mode); });
+    controls.enabled = mode !== 'me';
+    if (mode !== 'me' && PRESETS[mode]) {
+      camFrom = camera.position.clone();
+      camTo = new THREE.Vector3().fromArray(PRESETS[mode]);
+      camK = 0;
+      controls.target.set(0, 0, 0);
+    }
+  }
+  chips.forEach(function (chip) { chip.addEventListener('click', function () { setCam(chip.dataset.cam); }); });
+  controls.addEventListener('start', function () {
+    camK = 1;
+    camMode = 'free';
+    chips.forEach(function (chip) { chip.classList.remove('on'); });
+  });
+  function followMe() {
+    var pf = performers[meIdx], p = pf.mesh.position, h = pf.mesh.rotation.y;
+    var fx = Math.sin(h), fz = Math.cos(h);
+    camera.position.lerp(new THREE.Vector3(p.x - fx * 5, 3.2, p.z - fz * 5), 0.15);
+    camera.lookAt(p.x + fx * 6, 1.2, p.z + fz * 6);
+  }
+
+  tl.addEventListener('input', function () {
+    t = parseFloat(tl.value);
+    playing = false;
+    playBtn.textContent = '播放';
+  });
+  playBtn.addEventListener('click', function () {
+    playing = !playing;
+    playBtn.textContent = playing ? '暂停' : '播放';
+  });
+  speedBtn.addEventListener('click', function () {
+    speed = speed === 1 ? 0.5 : 1;
+    speedBtn.textContent = speed === 1 ? '慢放 0.5×' : '正常速度';
+  });
+
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  else window.addEventListener('resize', resize);
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (playing) {
+      t += dt * 2 * speed;
+      if (t >= 48) t = 0;
+      tl.value = t.toFixed(2);
+    }
+    update();
+    if (camMode === 'me') {
+      followMe();
+    } else {
+      if (camK < 1) {
+        camK = Math.min(1, camK + dt / 0.6);
+        camera.position.lerpVectors(camFrom, camTo, 1 - Math.pow(1 - camK, 3));
+      }
+      controls.update();
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  window.__demo = { setT: function (v) { t = v; tl.value = v; }, setCam: setCam, performers: performers };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

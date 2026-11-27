@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>虚拟示范员演示</title>
+<style>
+  :root { --paper: #F7F4EE; --ink: #1F2433; --muted: #646A78; --navy: #1A3A5C; --red: #D9452F; --line: #E4DDD0; --card: #FFFFFF; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-text-size-adjust: 100%; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 16px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .tag { flex: none; font-size: 12px; color: #fff; background: var(--navy); border-radius: 999px; padding: 3px 10px; }
+  .src { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+  .stage { position: relative; height: 380px; border-radius: 20px; overflow: hidden; background: #E3ECEF; }
+  .stage canvas { display: block; }
+  .stage canvas.mirror { transform: scaleX(-1); }
+  .chips { position: absolute; left: 10px; top: 10px; right: 84px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 0; border-radius: 999px; padding: 7px 11px; font-size: 13px; background: rgba(255, 255, 255, 0.92); color: var(--ink); font-family: inherit; }
+  .chip.on { background: var(--ink); color: #fff; }
+  .beat { position: absolute; right: 10px; top: 10px; width: 66px; height: 66px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
+  .beat b { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .beat small { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+  .beat.one b { color: var(--red); }
+  .beat.pulse { animation: pulse 0.22s ease-out; }
+  @keyframes pulse { from { transform: scale(1.14); } to { transform: scale(1); } }
+  .mirror-tag { position: absolute; left: 10px; bottom: 10px; font-size: 12px; color: #fff; background: rgba(31, 36, 51, 0.75); border-radius: 999px; padding: 4px 10px; display: none; }
+  .stage.mirrored .mirror-tag { display: block; }
+  .stamp { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(247, 244, 238, 0.6); }
+  .stamp.show { display: flex; }
+  .seal { width: 116px; height: 116px; border: 5px solid var(--red); border-radius: 14px; color: var(--red); background: rgba(255, 255, 255, 0.75); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; place-items: center; padding: 8px; font-family: "Songti SC", "STSong", "SimSun", serif; font-weight: 700; font-size: 36px; line-height: 1; transform: rotate(-8deg); }
+  .stamp.show .seal { animation: press 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  @keyframes press { from { transform: rotate(-8deg) scale(1.9); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+  .stamp p { margin: 16px 0 0; font-size: 14px; }
+  .cue { margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-height: 70px; }
+  .cue strong { display: block; font-size: 15px; }
+  .cue span { display: block; font-size: 14px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+  .parts { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 2px; padding-bottom: 2px; scrollbar-width: none; }
+  .parts::-webkit-scrollbar { display: none; }
+  .part { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 14px; color: var(--ink); font-family: inherit; }
+  .part.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 2px 4px; }
+  .row b { font-size: 15px; }
+  .row span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; accent-color: var(--red); }
+  .ctrl { display: flex; gap: 8px; margin-top: 10px; }
+  .btn { flex: 1; border: 0; border-radius: 14px; padding: 12px 6px; font-size: 15px; background: var(--red); color: #fff; font-family: inherit; }
+  .btn.alt { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.6; }
+  .fail { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .beat.pulse, .stamp.show .seal { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><h1>第一课 · 关节活动跟练</h1><span class="tag">虚拟示范员</span></div>
+  <p class="src">依据《小学生行进艺术手册·鼓队篇》第一课 · 教材速度 ♩=80</p>
+  <div class="stage" id="stage">
+    <div class="chips" id="cams">
+      <button class="chip on" data-cam="story">分镜</button>
+      <button class="chip" data-cam="front">正面</button>
+      <button class="chip" data-cam="side">侧面</button>
+      <button class="chip" data-cam="angle">斜前</button>
+      <button class="chip" data-cam="mirror">镜像跟练</button>
+    </div>
+    <div class="beat" id="beat"><b id="beatN">1</b><small id="beatOf">预备</small></div>
+    <span class="mirror-tag">镜像：示范员和你在同一侧</span>
+    <div class="stamp" id="stamp"><div class="seal" role="img" aria-label="今日打卡"><span>打</span><span>今</span><span>卡</span><span>日</span></div><p>第一课 · 关节活动 · 已完成</p></div>
+  </div>
+  <div class="cue" aria-live="polite"><strong id="cueT">预备 · 头部运动</strong><span id="cueX"></span></div>
+  <div class="parts" id="parts"></div>
+  <div class="row"><b id="exName">头部运动</b><span id="clock">0:00 / 8:18</span></div>
+  <input type="range" id="tl" min="0" max="664" step="0.05" value="0" aria-label="时间轴（拍）">
+  <div class="ctrl">
+    <button class="btn" id="play">播放</button>
+    <button class="btn alt" id="tempo">速度 ♩=80</button>
+    <button class="btn alt" id="metro">节拍器 开</button>
+  </div>
+  <p class="note">按教材拍数编排：头、肩、腰、膝、腕踝五组，每组前加 4 拍预备。“分镜”按课程的机位轨自动切换视角，拖动画面可自由旋转。几拍到位、几拍保持，以及“顺时针”从哪一侧看，都是演示用的假设，正式版以教研组的拍点分解表为准。人物是占位造型，正式版换成原创示范员，并配口令录音。</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var tl = document.getElementById('tl');
+  var playBtn = document.getElementById('play');
+  var tempoBtn = document.getElementById('tempo');
+  var metroBtn = document.getElementById('metro');
+  var beatEl = document.getElementById('beat');
+  var beatN = document.getElementById('beatN');
+  var beatOf = document.getElementById('beatOf');
+  var cueT = document.getElementById('cueT');
+  var cueX = document.getElementById('cueX');
+  var exName = document.getElementById('exName');
+  var clock = document.getElementById('clock');
+  var stamp = document.getElementById('stamp');
+  var partsEl = document.getElementById('parts');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('#cams .chip'));
+  if (!window.THREE || !THREE.OrbitControls) {
+    stage.insertAdjacentHTML('beforeend', '<p class="fail">3D 库没有加载成功，请检查网络后刷新。</p>');
+    return;
+  }
+  var PI = Math.PI, TAU = 2 * PI;
+  function V(x, y, z) { return new THREE.Vector3(x || 0, y || 0, z || 0); }
+  function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function ease(x) { x = clamp01(x); return x * x * (3 - 2 * x); }
+  function env(l, len, r) { return Math.min(ease(l / r), ease((len - l) / r)); }
+  function wrap(a) { a = a % TAU; if (a > PI) a -= TAU; if (a < -PI) a += TAU; return a; }
+
+  // ---------- 场景 ----------
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', '虚拟示范员 3D 演示，可以拖动旋转视角');
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe3ecef);
+  var camera = new THREE.PerspectiveCamera(40, stage.clientWidth / stage.clientHeight, 0.05, 60);
+  var TARGET = V(0, 0.98, 0);
+  var PRE = { front: [0, 1.15, 3.35], side: [-3.35, 1.15, 0], angle: [2.2, 1.45, 2.6] };
+  camera.position.set(PRE.front[0], PRE.front[1], PRE.front[2]);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.12;
+  controls.minDistance = 1.8; controls.maxDistance = 6; controls.maxPolarAngle = PI * 0.5;
+  controls.target.copy(TARGET);
+  controls.update();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb5a3, 0.72));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.5);
+  sun.position.set(2.5, 4, 3.5);
+  scene.add(sun);
+
+  function flat(geo, color, y, opts) {
+    var m = new THREE.Mesh(geo, opts || new THREE.MeshLambertMaterial({ color: color }));
+    m.rotation.x = -PI / 2; m.position.y = y; scene.add(m); return m;
+  }
+  flat(new THREE.CircleGeometry(8, 48), 0xd3dfe2, 0);
+  flat(new THREE.CircleGeometry(1.35, 64), 0x3f8a4f, 0.002);
+  flat(new THREE.RingGeometry(1.33, 1.37, 64), 0xffffff, 0.003);
+  var lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  [-0.9, -0.45, 0, 0.45, 0.9].forEach(function (x) {
+    var hc = Math.sqrt(1.35 * 1.35 - x * x) - 0.02;
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(x, 0.004, -hc), V(x, 0.004, hc)]), lineMat));
+  });
+  var shadow = flat(new THREE.CircleGeometry(0.3, 32), 0, 0.006, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false }));
+
+  // ---------- 示范员 ----------
+  function lam(c) { return new THREE.MeshLambertMaterial({ color: c }); }
+  var M = { skin: lam(0xf1c7a3), shirt: lam(0xe9823a), pants: lam(0x22304f), shoe: lam(0x1b1b1f), sock: lam(0xf4f4f4), hair: lam(0x221c19), white: lam(0xffffff), eye: new THREE.MeshBasicMaterial({ color: 0x1f1f24 }) };
+  var UP = V(0, 1, 0);
+  var CYL = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+  var SPH = new THREE.SphereGeometry(1, 20, 14);
+  function seg(mat, r) { var m = new THREE.Mesh(CYL, mat); m.userData.r = r; scene.add(m); return m; }
+  function ball(mat, r) { var m = new THREE.Mesh(SPH, mat); m.scale.setScalar(r); scene.add(m); return m; }
+  var _d = V();
+  function place(m, a, b) {
+    _d.subVectors(b, a);
+    var len = _d.length();
+    m.position.copy(a).addScaledVector(_d, 0.5);
+    if (len > 1e-6) m.quaternion.setFromUnitVectors(UP, _d.multiplyScalar(1 / len));
+    m.scale.set(m.userData.r, Math.max(len, 1e-4), m.userData.r);
+  }
+  var legs = [0, 1].map(function () {
+    return { hip: ball(M.pants, 0.072), thigh: seg(M.pants, 0.068), knee: ball(M.pants, 0.062), shin: seg(M.pants, 0.056),
+      ankle: ball(M.sock, 0.044), foot: seg(M.shoe, 0.046), heel: ball(M.shoe, 0.048), toe: ball(M.shoe, 0.046) };
+  });
+  var arms = [0, 1].map(function () {
+    return { shoulder: ball(M.shirt, 0.064), sleeve: seg(M.shirt, 0.06), upper: seg(M.skin, 0.044), elbow: ball(M.skin, 0.043),
+      fore: seg(M.skin, 0.039), hand: ball(M.skin, 0.047) };
+  });
+  var pelvis = new THREE.Mesh(SPH, M.pants); pelvis.scale.set(0.155, 0.1, 0.115); scene.add(pelvis);
+  var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.14, 1, 24), M.shirt); scene.add(torso);
+  var shoulderCap = new THREE.Mesh(SPH, M.shirt); scene.add(shoulderCap);
+  var collar = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.014, 8, 24), M.white); scene.add(collar);
+  var neck = seg(M.skin, 0.047);
+  var head = new THREE.Group(); scene.add(head);
+  var skull = new THREE.Mesh(SPH, M.skin); skull.scale.setScalar(0.112); head.add(skull);
+  var hair = new THREE.Mesh(SPH, M.hair); hair.scale.setScalar(0.12); hair.position.set(0, 0.016, -0.02); head.add(hair);
+  var bun = new THREE.Mesh(SPH, M.hair); bun.scale.setScalar(0.048); bun.position.set(0, 0.09, -0.105); head.add(bun);
+  [1, -1].forEach(function (s) {
+    var e = new THREE.Mesh(SPH, M.eye); e.scale.set(0.012, 0.016, 0.008); e.position.set(s * 0.04, 0.008, 0.105); head.add(e);
+  });
+  var qX90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), PI / 2);
+
+  // ---------- 姿势参数与求解 ----------
+  // 示范员面朝 +z；s = 1 是示范员的左侧（+x），s = -1 是右侧。
+  var ATTN = { fw: 0.075, px: 0, py: 0, pz: 0, tp: 0, tr: 0, hp: 0, hr: 0, shY: 0, shZ: 0,
+    wHip: 0, wKnee: 0, wChest: 0, wDir: 1, aPhi: 0, aAbd: 0.07, chX: 0, chY: 0, kSide: 0, liftL: 0, liftR: 0, ankA: 0 };
+  function P(over) { var o = {}, key; for (key in ATTN) o[key] = ATTN[key]; for (key in over) o[key] = over[key]; return o; }
+  function lerpP(a, b, x) { var o = {}; for (var key in a) o[key] = a[key] + (b[key] - a[key]) * x; return o; }
+  var ST = {
+    attn: P({}),
+    head: P({ wHip: 1, wDir: 0 }),
+    shoulder: P({}),
+    waist: P({ fw: 0.17, wHip: 1, wDir: 0 }),
+    knee: P({ py: -0.16, pz: -0.15, tp: 0.7, hp: -0.5, wKnee: 1, wDir: 0 }),
+    wrist: P({ wChest: 1, wDir: 0 })
+  };
+  var SIDES = [1, -1];
+  var J = { P: V(), W: V(), N: V(), Hc: V(), hip: [V(), V()], knee: [V(), V()], ankle: [V(), V()], toe: [V(), V()], heel: [V(), V()],
+    sh: [V(), V()], el: [V(), V()], wr: [V(), V()], hand: [V(), V()] };
+  var qT = new THREE.Quaternion(), qH = new THREE.Quaternion(), qL = new THREE.Quaternion(), eul = new THREE.Euler();
+  var t1 = V(), t2 = V(), t3 = V(), tA = V(), tB = V(), tgt = V(), pl = V();
+  function T(x, y, z, out) { return out.set(x, y, z).applyQuaternion(qT).add(J.W); }
+  function ik(root, target, a, b, pole, outJ, outE) {
+    var d = t1.subVectors(target, root), dist = d.length();
+    var dc = Math.min(Math.max(dist, Math.abs(a - b) + 1e-4), a + b - 1e-4);
+    if (dist < 1e-6) d.set(0, -1, 0); else d.multiplyScalar(1 / dist);
+    var cosA = (a * a + dc * dc - b * b) / (2 * a * dc), along = a * cosA, h = Math.sqrt(Math.max(0, a * a - along * along));
+    var perp = t2.copy(pole).addScaledVector(d, -pole.dot(d));
+    if (perp.lengthSq() < 1e-8) perp.set(1, 0, 0).addScaledVector(d, -d.x);
+    perp.normalize();
+    outJ.copy(root).addScaledVector(d, along).addScaledVector(perp, h);
+    outE.copy(root).addScaledVector(d, dc);
+  }
+  function solve(p) {
+    J.P.set(p.px, 0.93 + p.py, p.pz);
+    J.W.set(J.P.x, J.P.y + 0.07, J.P.z);
+    qT.setFromEuler(eul.set(p.tp, 0, -p.tr, 'XYZ'));
+    T(0, 0.42, 0, J.N);
+    qL.setFromEuler(eul.set(p.hp, 0, -p.hr, 'XYZ'));
+    qH.copy(qT).multiply(qL);
+    J.Hc.set(0, 0.13, 0.005).applyQuaternion(qH).add(J.N);
+    for (var i = 0; i < 2; i++) {
+      var s = SIDES[i];
+      var hip = J.hip[i].set(J.P.x + s * 0.085, J.P.y - 0.05, J.P.z);
+      var ankle = J.ankle[i].set(s * p.fw, 0.075, 0), toe = J.toe[i].set(s * p.fw, 0.04, 0.13);
+      var lift = s > 0 ? p.liftL : p.liftR;
+      if (lift > 0) {
+        ankle.lerp(t3.set(s * p.fw + 0.03 * Math.cos(p.ankA), 0.155, 0.09 + 0.03 * Math.sin(p.ankA)), lift);
+        toe.z += 0.02 * lift;
+      }
+      ik(hip, ankle, 0.41, 0.40, t3.set(p.kSide, 0, 1).normalize(), J.knee[i], ankle);
+      J.heel[i].subVectors(toe, ankle).multiplyScalar(-0.3).add(ankle);
+      J.heel[i].y -= 0.025;
+      var S = T(s * 0.175, 0.37 + p.shY, p.shZ, J.sh[i]);
+      tgt.set(0, 0, 0); pl.set(0, 0, 0);
+      if (p.wHip > 1e-4) {
+        tgt.addScaledVector(T(s * 0.19, 0.01, -0.01, tA), p.wHip);
+        pl.addScaledVector(tB.set(s, -0.1, -0.6), p.wHip);
+      }
+      if (p.wKnee > 1e-4) {
+        tA.subVectors(hip, J.knee[i]).multiplyScalar(0.28).add(J.knee[i]);
+        tA.y += 0.1; tA.z += 0.02;
+        tgt.addScaledVector(tA, p.wKnee);
+        pl.addScaledVector(tB.set(s, 0, -0.3), p.wKnee);
+      }
+      if (p.wChest > 1e-4) {
+        tgt.addScaledVector(T(s * 0.03 + p.chX, 0.16 + p.chY, 0.21, tA), p.wChest);
+        pl.addScaledVector(tB.set(s * 0.8, -1, -0.1), p.wChest);
+      }
+      if (p.wDir > 1e-4) {
+        tA.set(s * p.aAbd, -Math.cos(p.aPhi), Math.sin(p.aPhi)).normalize().multiplyScalar(0.545).add(S);
+        tgt.addScaledVector(tA, p.wDir);
+        pl.addScaledVector(tB.set(s * 0.3, 0, -1), p.wDir);
+      }
+      if (pl.lengthSq() < 1e-8) pl.set(s, 0, 0);
+      ik(S, tgt, 0.29, 0.26, pl.normalize(), J.el[i], J.wr[i]);
+      J.hand[i].subVectors(J.wr[i], J.el[i]).normalize().multiplyScalar(0.035).add(J.wr[i]);
+    }
+  }
+  function draw() {
+    pelvis.position.copy(J.P);
+    T(0, -0.04, 0, tA); T(0, 0.40, 0, tB);
+    torso.position.addVectors(tA, tB).multiplyScalar(0.5);
+    torso.quaternion.copy(qT); torso.scale.set(1, 0.44, 0.68);
+    T(0, 0.385, 0, shoulderCap.position); shoulderCap.quaternion.copy(qT); shoulderCap.scale.set(0.185, 0.07, 0.125);
+    T(0, 0.405, 0.004, collar.position); collar.quaternion.copy(qT).multiply(qX90);
+    T(0, 0.37, 0, tA); tB.set(0, -0.085, 0).applyQuaternion(qH).add(J.Hc); place(neck, tA, tB);
+    head.position.copy(J.Hc); head.quaternion.copy(qH);
+    for (var i = 0; i < 2; i++) {
+      var L = legs[i], A = arms[i];
+      L.hip.position.copy(J.hip[i]); place(L.thigh, J.hip[i], J.knee[i]); L.knee.position.copy(J.knee[i]);
+      place(L.shin, J.knee[i], J.ankle[i]); L.ankle.position.copy(J.ankle[i]);
+      place(L.foot, J.heel[i], J.toe[i]); L.heel.position.copy(J.heel[i]); L.toe.position.copy(J.toe[i]);
+      A.shoulder.position.copy(J.sh[i]); place(A.sleeve, J.sh[i], tA.lerpVectors(J.sh[i], J.el[i], 0.42));
+      place(A.upper, J.sh[i], J.el[i]); A.elbow.position.copy(J.el[i]); place(A.fore, J.el[i], J.wr[i]); A.hand.position.copy(J.hand[i]);
+    }
+    shadow.position.set(J.P.x, 0.006, J.P.z);
+  }
+
+  // ---------- 动作（按拍计算，拖到任意一拍都能直接算出姿势） ----------
+  function stretchAmt(u) { return u < 2 ? ease(u / 2) : u < 6 ? 1 : 1 - ease((u - 6) / 2); }
+  function neckStretch(l) {
+    var p = P(ST.head), d = [[0.55, 0], [-0.5, 0], [0, 0.45], [0, -0.45]][Math.floor(l / 8) % 4], a = stretchAmt(l % 8);
+    p.hp = d[0] * a; p.hr = d[1] * a; return p;
+  }
+  function neckCircle(l) {
+    var p = P(ST.head), cw = l < 32, th = ((cw ? l : l - 32) / 8) * TAU, e = env(l, 64, 1.5);
+    p.hp = 0.42 * Math.cos(th) * e; p.hr = (cw ? -1 : 1) * 0.42 * Math.sin(th) * e; return p;
+  }
+  function shoulderRoll(l) {
+    var p = P(ST.shoulder), fwd = l < 32, ph = (fwd ? 1 : -1) * ((fwd ? l : l - 32) / 4) * TAU, e = env(l, 64, 1);
+    p.shY = 0.045 * Math.sin(ph) * e; p.shZ = -0.04 * Math.cos(ph) * e; return p;
+  }
+  function armCircle(l) {
+    var p = P(ST.shoulder), fwd = l < 32, ph = (fwd ? 1 : -1) * ((fwd ? l : l - 32) / 4) * TAU;
+    p.aPhi = wrap(ph); p.aAbd = 0.1 + 0.4 * Math.max(0, -Math.sin(ph)); return p;
+  }
+  function waistStretch(l) {
+    var p = P(ST.waist), d = [[0.75, 0, 0.1], [-0.3, 0, -0.35], [0, 0.42, 0], [0, -0.42, 0]][Math.floor(l / 8) % 4], a = stretchAmt(l % 8);
+    p.tp = d[0] * a; p.tr = d[1] * a; p.hp = d[2] * a; return p;
+  }
+  function waistCircle(l, cw) {
+    var p = P(ST.waist), th = (l / 8) * TAU, e = env(l, 64, 1.5), c = Math.cos(th);
+    p.tp = (c > 0 ? 0.6 : 0.28) * c * e; p.tr = (cw ? -1 : 1) * 0.4 * Math.sin(th) * e; p.hp = (c < 0 ? 0.35 : 0.05) * c * e;
+    return p;
+  }
+  function kneeCircle(l) {
+    var p = P(ST.knee), cw = l < 32, th = ((cw ? l : l - 32) / 8) * TAU, e = env(l, 64, 1.5), c = Math.cos(th);
+    p.kSide = (cw ? 1 : -1) * 0.75 * Math.sin(th) * e;
+    p.py = ST.knee.py - 0.025 * c * e; p.pz = ST.knee.pz - 0.01 * c * e; p.px = -0.02 * p.kSide; return p;
+  }
+  function wristAnkle(l, cw) {
+    var p = P(ST.wrist), sg = cw ? 1 : -1;
+    if (l < 32) {
+      var th = sg * (l / 4) * TAU;
+      p.chX = 0.04 * Math.sin(th); p.chY = 0.04 * (Math.cos(th) - 1);
+    } else {
+      var m = l - 32, right = m < 16, k = right ? m : m - 16, e = env(k, 16, 1.2);
+      if (right) p.liftR = e; else p.liftL = e;
+      p.ankA = sg * (k / 4) * TAU; p.px = (right ? 1 : -1) * 0.03 * e;
+    }
+    return p;
+  }
+  function fixed(v) { return function () { return v; }; }
+  function half(a, b) { return function (l) { return l < 32 ? a : b; }; }
+  function dir4(l) { return ['向前', '向后', '向左', '向右'][Math.floor(l / 8) % 4]; }
+  function camStretch(l) { return Math.floor(l / 8) % 4 < 2 ? 'side' : 'front'; }
+  function camWA(l) { return l < 32 ? 'front' : 'angle'; }
+  function wa(dir) { return function (l) { return dir + ' · ' + (l < 32 ? '手腕' : l < 48 ? '右脚腕' : '左脚腕'); }; }
+  var GROUPS = [
+    { name: '头部运动', short: '头部', stance: ST.head, prepCam: 'front', cue: '并脚夹腿，双手叉腰，背挺直，脖子立正', ex: [
+      { name: '颈拉伸', len: 64, f: neckStretch, sub: dir4, cam: camStretch, cue: '前、后、左、右各 8 拍：两拍到位，停四拍，两拍回正' },
+      { name: '颈绕环', len: 64, f: neckCircle, sub: half('顺时针', '逆时针'), cam: fixed('front'), cue: '低头 → 右 → 仰头 → 左，画一个慢而匀的圆；肩膀不耸' }] },
+    { name: '肩部运动', short: '肩部', stance: ST.shoulder, prepCam: 'front', cue: '并脚站直，两臂自然下垂', ex: [
+      { name: '肩绕环', len: 64, f: shoulderRoll, sub: half('向前', '向后'), cam: fixed('side'), cue: '肩膀画圆：向前 4 个八拍，再向后 4 个八拍；手臂放松' },
+      { name: '臂绕环', len: 64, f: armCircle, sub: half('向前', '向后'), cam: fixed('angle'), cue: '手臂伸直画大圆，4 拍一圈；向前 4 个八拍，再向后' }] },
+    { name: '腰部运动', short: '腰部', stance: ST.waist, prepCam: 'front', cue: '两脚与肩同宽，双手叉腰，背挺直', ex: [
+      { name: '腰拉伸', len: 64, f: waistStretch, sub: dir4, cam: camStretch, cue: '前、后、左、右各 8 拍；腿不动，只动上身' },
+      { name: '腰绕环', len: 64, f: function (l) { return waistCircle(l, true); }, sub: fixed('顺时针'), cam: fixed('angle'), cue: '上身画大圆，8 拍一圈；向后时抬头' },
+      { name: '腰绕环', len: 64, f: function (l) { return waistCircle(l, false); }, sub: fixed('逆时针'), cam: fixed('angle'), cue: '换方向，幅度和速度保持一致' }] },
+    { name: '膝部运动', short: '膝部', stance: ST.knee, prepCam: 'side', cue: '并脚屈膝，膝盖不超过脚尖，双手扶膝', ex: [
+      { name: '膝绕环', len: 64, f: kneeCircle, sub: half('顺时针', '逆时针'), cam: fixed('angle'), cue: '膝盖画圆，8 拍一圈；顺时针 4 个八拍，再逆时针' }] },
+    { name: '腕踝运动', short: '腕踝', stance: ST.wrist, prepCam: 'front', cue: '并脚站直，十指交叉放在胸前', ex: [
+      { name: '腕踝绕环', len: 64, f: function (l) { return wristAnkle(l, true); }, sub: wa('顺时针'), cam: camWA, cue: '手腕 4 个八拍，再脚腕 4 个八拍（右脚、左脚各 2 个八拍）' },
+      { name: '腕踝绕环', len: 64, f: function (l) { return wristAnkle(l, false); }, sub: wa('逆时针'), cam: camWA, cue: '同样的顺序，换成逆时针' }] }
+  ];
+  var SEGS = [], t0 = 0;
+  GROUPS.forEach(function (g, gi) {
+    g.from = t0;
+    SEGS.push({ type: 'prep', from: t0, to: t0 + 4, g: gi }); t0 += 4;
+    g.ex.forEach(function (ex) { SEGS.push({ type: 'ex', from: t0, to: t0 + ex.len, g: gi, ex: ex }); t0 += ex.len; });
+  });
+  SEGS.push({ type: 'end', from: t0, to: t0 + 4, g: GROUPS.length - 1 }); t0 += 4;
+  var TOTAL = t0;
+  SEGS.forEach(function (sg, i) {
+    sg.startPose = i === 0 ? P(ST.attn) : SEGS[i - 1].endPose;
+    sg.endPose = sg.type === 'ex' ? sg.ex.f(sg.to - sg.from) : sg.type === 'prep' ? P(GROUPS[sg.g].stance) : P(ST.attn);
+  });
+  function segAt(t) { for (var i = 0; i < SEGS.length; i++) if (t < SEGS[i].to) return SEGS[i]; return SEGS[SEGS.length - 1]; }
+  function poseAt(t) {
+    var sg = segAt(t), l = Math.min(t - sg.from, sg.to - sg.from);
+    if (sg.type === 'ex') return sg.ex.f(l);
+    return lerpP(sg.startPose, sg.type === 'prep' ? GROUPS[sg.g].stance : ST.attn, ease(l / 3));
+  }
+  function camFor(t) {
+    var sg = segAt(t), l = t - sg.from;
+    if (sg.type === 'ex') return sg.ex.cam(l);
+    return sg.type === 'prep' ? GROUPS[sg.g].prepCam : 'front';
+  }
+
+  // ---------- 界面 ----------
+  var t = 0, playing = false, bpm = 80, metroOn = true, lastBeat = -1, camMode = 'story', storyPreset = 'front', camEase = null;
+  var partBtns = GROUPS.map(function (g) {
+    var b = document.createElement('button');
+    b.className = 'part'; b.textContent = g.short; b.type = 'button';
+    b.addEventListener('click', function () { setT(g.from); });
+    partsEl.appendChild(b);
+    return b;
+  });
+  tl.max = TOTAL;
+  function fmt(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+  var shown = {};
+  function setText(el, key, v) { if (shown[key] !== v) { shown[key] = v; el.textContent = v; } }
+  function labels() {
+    var sg = segAt(t), g = GROUPS[sg.g], l = t - sg.from, n, of, title, cue, name, one;
+    if (sg.type === 'ex') {
+      var lc = Math.min(l, sg.to - sg.from - 1e-6);
+      n = Math.floor(lc % 8) + 1; one = n === 1;
+      of = (Math.floor(lc / 8) + 1) + '/' + (sg.ex.len / 8) + ' 八拍';
+      title = sg.ex.name + ' · ' + sg.ex.sub(lc); cue = sg.ex.cue; name = g.name + ' · ' + sg.ex.name;
+    } else {
+      n = Math.min(4, Math.floor(l) + 1); one = n === 1;
+      if (sg.type === 'prep') { of = '预备'; title = '预备 · ' + g.name; cue = g.cue; name = g.name; }
+      else { of = '还原'; title = '还原 · 立正'; cue = '放松站好，深呼吸，准备打卡'; name = '结束'; }
+    }
+    setText(beatN, 'n', String(n)); setText(beatOf, 'of', of); setText(cueT, 't', title); setText(cueX, 'x', cue); setText(exName, 'e', name);
+    beatEl.classList.toggle('one', one);
+    setText(clock, 'c', fmt(t * 60 / bpm) + ' / ' + fmt(TOTAL * 60 / bpm));
+    partBtns.forEach(function (b, i) { b.classList.toggle('on', i === sg.g && sg.type !== 'end'); });
+    stamp.classList.toggle('show', t >= TOTAL - 1e-3);
+    return one;
+  }
+  var actx = null;
+  function ensureAudio() {
+    if (!actx) { var C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); }
+    if (actx && actx.state === 'suspended') actx.resume();
+  }
+  function click(accent) {
+    if (!actx) return;
+    var o = actx.createOscillator(), g = actx.createGain(), n = actx.currentTime;
+    o.type = 'triangle'; o.frequency.value = accent ? 1568 : 1046;
+    g.gain.setValueAtTime(0.0001, n);
+    g.gain.exponentialRampToValueAtTime(accent ? 0.35 : 0.2, n + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, n + 0.07);
+    o.connect(g); g.connect(actx.destination); o.start(n); o.stop(n + 0.09);
+  }
+  function setT(v) {
+    t = Math.max(0, Math.min(TOTAL, v)); tl.value = t;
+    if (t < TOTAL && playBtn.textContent === '再练一遍') playBtn.textContent = '播放';
+  }
+  // 镜头绕着示范员转过去（球面插值），不会从人身上穿过去
+  var sphA = new THREE.Spherical(), sphB = new THREE.Spherical(), sphC = new THREE.Spherical(), rel = V();
+  function goTo(name) {
+    var p = PRE[name];
+    sphA.setFromVector3(rel.subVectors(camera.position, TARGET));
+    sphB.setFromVector3(rel.set(p[0], p[1], p[2]).sub(TARGET));
+    var dth = sphB.theta - sphA.theta;
+    camEase = { r0: sphA.radius, r1: sphB.radius, p0: sphA.phi, p1: sphB.phi, a0: sphA.theta, da: Math.atan2(Math.sin(dth), Math.cos(dth)), k: 0 };
+  }
+  function setCam(mode) {
+    camMode = mode;
+    chips.forEach(function (c) { c.classList.toggle('on', c.dataset.cam === mode); });
+    var mir = mode === 'mirror';
+    renderer.domElement.classList.toggle('mirror', mir);
+    stage.classList.toggle('mirrored', mir);
+    controls.enabled = !mir;
+    if (mode === 'story') { storyPreset = camFor(t); goTo(storyPreset); }
+    else goTo(mir ? 'front' : mode);
+  }
+  chips.forEach(function (c) { c.addEventListener('click', function () { setCam(c.dataset.cam); }); });
+  controls.addEventListener('start', function () {
+    if (camMode === 'free') return;
+    camMode = 'free'; camEase = null;
+    chips.forEach(function (c) { c.classList.remove('on'); });
+  });
+  tl.addEventListener('input', function () { playing = false; playBtn.textContent = '播放'; setT(parseFloat(tl.value)); });
+  playBtn.addEventListener('click', function () {
+    ensureAudio();
+    if (t >= TOTAL - 1e-3) setT(0);
+    playing = !playing;
+    playBtn.textContent = playing ? '暂停' : '播放';
+  });
+  var TEMPOS = [80, 60, 100];
+  tempoBtn.addEventListener('click', function () {
+    bpm = TEMPOS[(TEMPOS.indexOf(bpm) + 1) % TEMPOS.length];
+    tempoBtn.textContent = '速度 ♩=' + bpm;
+  });
+  metroBtn.addEventListener('click', function () {
+    ensureAudio();
+    metroOn = !metroOn;
+    metroBtn.textContent = metroOn ? '节拍器 开' : '节拍器 关';
+  });
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    camera.aspect = stage.clientWidth / stage.clientHeight; camera.updateProjectionMatrix();
+  }).observe(stage);
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing) {
+      t += dt * bpm / 60;
+      if (t >= TOTAL) { t = TOTAL; playing = false; playBtn.textContent = '再练一遍'; }
+      tl.value = t;
+    }
+    solve(poseAt(t)); draw();
+    var one = labels();
+    var b = Math.floor(t + 1e-6);
+    if (b !== lastBeat) {
+      lastBeat = b;
+      beatEl.classList.remove('pulse'); void beatEl.offsetWidth; beatEl.classList.add('pulse');
+      if (playing && metroOn && t < TOTAL) click(one);
+    }
+    if (camMode === 'story') { var want = camFor(t); if (want !== storyPreset) { storyPreset = want; goTo(want); } }
+    if (camEase) {
+      camEase.k = Math.min(1, camEase.k + dt / 0.6);
+      var k = camEase.k < 0.5 ? 4 * camEase.k * camEase.k * camEase.k : 1 - Math.pow(-2 * camEase.k + 2, 3) / 2;
+      sphC.set(camEase.r0 + (camEase.r1 - camEase.r0) * k, camEase.p0 + (camEase.p1 - camEase.p0) * k, camEase.a0 + camEase.da * k);
+      camera.position.setFromSpherical(sphC).add(TARGET);
+      camera.lookAt(TARGET);
+      if (camEase.k >= 1) camEase = null;
+    } else if (controls.enabled) controls.update();
+    else camera.lookAt(TARGET);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  window.__demo = { setT: setT, setCam: setCam, total: TOTAL, segs: SEGS, groups: GROUPS, joints: J, poseAt: poseAt };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
