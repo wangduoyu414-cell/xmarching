@@ -293,6 +293,23 @@ export class LeaderInputDto extends CatalogInputDto {
   @IsOptional()
   @IsObject()
   positionLabel?: Record<string, string> | null;
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+    description: '省份或地区（展示为“中国 · 浙江”）',
+  })
+  @IsOptional()
+  @IsObject()
+  region?: Record<string, string> | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'ISO 3166-2 地区码，用于地图定位，例如 CN-ZJ',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}-[A-Z0-9]{1,3}$/)
+  regionCode?: string | null;
   @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
   @IsOptional()
   @IsObject()
@@ -313,6 +330,9 @@ export class AdminLeaderDto extends AdminContentDto {
   @ApiProperty({ enum: LEADER_POSITIONS }) position!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
   positionLabel!: Record<string, string> | null;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  region!: Record<string, string> | null;
+  @ApiProperty({ type: String, nullable: true }) regionCode!: string | null;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
   bio!: Record<string, string> | null;
   @ApiProperty({ type: Boolean }) enabled!: boolean;

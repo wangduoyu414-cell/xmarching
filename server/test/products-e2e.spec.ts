@@ -240,7 +240,17 @@ describe('P1 products, stock and search', () => {
     await patch('products/' + p.id + '/skus/' + s.id, { version: s.version, stock: 50 }).expect(
       400,
     );
-    await post('product-skus/' + s.id + '/stock-adjust', { delta: 1, remark: '入库' }).expect(200);
+    const adjustment = randomUUID();
+    const add = (delta: number) =>
+      post('product-skus/' + s.id + '/stock-adjust', { delta, remark: '入库' }).set(
+        'Idempotency-Key',
+        adjustment,
+      );
+    for (const response of await Promise.all([add(1), add(1)])) {
+      expect(response.status).toBe(200);
+      expect(response.body.data.stock).toBe(1);
+    }
+    await add(2).expect(409);
     const attempts = await Promise.all(
       [1, 2].map(() =>
         post('product-skus/' + s.id + '/stock-adjust', { delta: -1, remark: '并发出库' }),

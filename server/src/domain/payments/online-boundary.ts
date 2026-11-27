@@ -1,5 +1,19 @@
-import { Prisma, PaymentBusinessType } from '../../generated/prisma/client';
+import { Payment, Prisma, PaymentBusinessType } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
+const separateReceipts = [
+  'LATE_RECEIPT',
+  'LATE_RECEIPT_REFUNDED',
+  'REFUND_LATE_ABNORMAL',
+  'REFUND_LATE_CLOSED',
+];
+const onlineStates = ['CREATED', 'PAID', 'REFUNDING', 'REFUNDED'] as const;
+export function blocksOffline(row: Payment) {
+  return (
+    (onlineStates.some((s) => s === row.status) &&
+      !separateReceipts.includes(row.exception ?? '')) ||
+    (row.status === 'CLOSED' && row.channelMode !== 'MOCK' && !row.gatewayClosedAt)
+  );
+}
 export async function requireOffline(
   tx: Prisma.TransactionClient,
   type: PaymentBusinessType,
@@ -20,7 +34,13 @@ export async function requireOffline(
       where: {
         businessType: type,
         businessId: id,
-        status: { in: ['CREATED', 'PAID', 'REFUNDING', 'REFUNDED'] },
+        OR: [
+          {
+            status: { in: [...onlineStates] },
+            OR: [{ exception: null }, { exception: { notIn: separateReceipts } }],
+          },
+          { status: 'CLOSED', channelMode: { not: 'MOCK' }, gatewayClosedAt: null },
+        ],
       },
     })
   )

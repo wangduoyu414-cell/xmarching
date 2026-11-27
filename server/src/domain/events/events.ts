@@ -26,8 +26,18 @@ import {
   EventDivisionDto,
   EventVenueDto,
 } from './event.dto';
-const textKeys = ['name', 'summary', 'description', 'city', 'feeNote', 'notes'] as const;
+const textKeys = [
+  'name',
+  'summary',
+  'description',
+  'city',
+  'feeNote',
+  'notes',
+  'organizer',
+] as const;
 const nullable = [
+  'organizer',
+  'officialUrl',
   'coverFileId',
   'mapUrl',
   'priceBase',
@@ -138,6 +148,7 @@ export class Events implements OnApplicationBootstrap {
       status: q.status,
       seasonId: q.seasonId,
       registrationMode: q.registrationMode,
+      allianceRole: q.allianceRole,
       country: q.country,
       ...(q.from || q.to ? { startAt: range } : {}),
       ...(q.q
@@ -236,7 +247,9 @@ export class Events implements OnApplicationBootstrap {
           for (const field of textKeys) {
             next[field] =
               raw[field] === null ||
-              (field === 'feeNote' && raw[field] === undefined && old?.feeNote == null)
+              ((field === 'feeNote' || field === 'organizer') &&
+                raw[field] === undefined &&
+                old?.[field] == null)
                 ? null
                 : { ...((old?.[field] ?? {}) as LText), ...((raw[field] ?? {}) as LText) };
           }
@@ -268,6 +281,8 @@ export class Events implements OnApplicationBootstrap {
             if (typeof next[field] === 'string') next[field] = new Date(next[field] as string);
           next.feeUnit ??= 'PER_TEAM';
           next.registrationMode ??= 'CONTACT';
+          next.allianceRole ??= 'HOST';
+          next.datePrecision ??= 'DAY';
           next.sort ??= 0;
           await this.validate(next as unknown as Event, tx, p, !!old && old.status !== 'DRAFT');
           const prior = translationBefore(old, next.divisions as EventDivisionDto[]),
@@ -295,6 +310,7 @@ export class Events implements OnApplicationBootstrap {
           ])
             delete data[key];
           if (data.feeNote === null) data.feeNote = Prisma.DbNull;
+          if (data.organizer === null) data.organizer = Prisma.DbNull;
           const saved = old
             ? await tx.event.update({
                 where: { id },

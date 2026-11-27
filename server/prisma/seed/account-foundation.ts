@@ -3,7 +3,9 @@ import { PrismaClient, NotificationTemplateChannel } from '../../src/generated/p
 import { DEFAULT_SETTINGS } from './defaults';
 import { registrationTemplate } from './registration-notifications';
 import { orderTemplate } from './order-notifications';
+import { accountTemplate } from './account-notifications';
 import { messageTemplate } from './message-notifications';
+import { revampTemplate } from './revamp-notifications';
 const titles: Record<string, [string, string]> = {
   ABOUT_INTRO: ['联盟简介', 'About the alliance'],
   MEMBERSHIP_NOTICE: ['会员登记须知', 'Membership notice'],
@@ -29,20 +31,31 @@ export async function seedAccountFoundation(db: PrismaClient, adminId: string) {
         en: '<p>Pending legal review. Development placeholder; replace and publish before launch.</p>',
       };
     const required = consentKeys.includes(key);
+    const publishFixture =
+      required &&
+      (process.env.NODE_ENV === 'test' ||
+        (process.env.NODE_ENV === 'development' && process.env.SEED_DEMO === 'true')) &&
+      process.env.SEED_PUBLIC_CONTENT !== 'true';
     await db.$transaction(async (tx) => {
       const existing = await tx.page.findUnique({ where: { key } });
-      if (existing) return;
-      await tx.page.create({
-        data: {
-          key,
-          title,
-          content,
-          requiresConsent: required,
-          currentVersion: required ? 1 : 0,
-          publishedAt: required ? new Date() : null,
-        },
-      });
-      if (required)
+      if (existing && (!publishFixture || existing.currentVersion || existing.version)) return;
+      if (existing) {
+        await tx.page.update({
+          where: { key },
+          data: { currentVersion: 1, publishedAt: new Date(), content },
+        });
+      } else
+        await tx.page.create({
+          data: {
+            key,
+            title,
+            content: publishFixture ? content : {},
+            requiresConsent: required,
+            currentVersion: publishFixture ? 1 : 0,
+            publishedAt: publishFixture ? new Date() : null,
+          },
+        });
+      if (publishFixture)
         await tx.pageVersion.create({
           data: {
             id: ulid(),
@@ -87,11 +100,31 @@ export async function seedAccountFoundation(db: PrismaClient, adminId: string) {
         const specific =
           registrationTemplate(key, locale) ??
           orderTemplate(key, locale) ??
-          messageTemplate(key, locale);
+          messageTemplate(key, locale) ??
+          revampTemplate(key, locale) ??
+          accountTemplate(key, locale);
         // Upgrade only the untouched generated placeholder; preserve operator edits.
         if (specific)
           await db.notificationTemplate.updateMany({
-            where: { key, channel: channel as NotificationTemplateChannel, locale, body },
+            where: {
+              key,
+              channel: channel as NotificationTemplateChannel,
+              locale,
+              OR: [
+                { body, subject: channel === 'SMS' ? null : subject },
+                ...(key === 'MEMBERSHIP_APPROVED'
+                  ? [
+                      {
+                        subject: channel === 'SMS' ? null : specific.subject,
+                        body:
+                          locale === 'zh-CN'
+                            ? '您的会员编号是 {{memberNo}}，有效期至 {{validTo}}。'
+                            : 'Your member number is {{memberNo}}. Your membership is valid until {{validTo}}.',
+                      },
+                    ]
+                  : []),
+              ],
+            },
             data: { subject: channel === 'SMS' ? null : specific.subject, body: specific.body },
           });
         await db.notificationTemplate.upsert({

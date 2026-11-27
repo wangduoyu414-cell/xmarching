@@ -284,6 +284,8 @@ describe('P3 result entry, Excel import and rankings', () => {
       'place',
       'totalScore',
       'captionsJson',
+      'award',
+      'awardLabel',
     ]);
     sheet.addRow(['', teams[2], 3, 90.125, '[]']);
     sheet.addRow(['', ulid(), 4, 80, '[]']);

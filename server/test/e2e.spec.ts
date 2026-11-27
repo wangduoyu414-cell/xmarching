@@ -321,6 +321,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
         'registrationConsents',
         'membershipConsents',
         'guardianConsent',
+        'wechatShare',
       ].sort(),
     );
     expect(en.body.data.name).toContain('International');

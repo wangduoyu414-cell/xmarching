@@ -7,6 +7,14 @@ export class SpecialtyInputDto {
   @IsObject()
   name!: Record<string, string>;
   @ApiProperty() @IsBoolean() enabled!: boolean;
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description: '作为在线学习的课程方向（课程表的一行）',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsBoolean()
+  track?: boolean;
   @ApiPropertyOptional({ type: 'integer', default: 0 })
   @ValidateIf((_o, v) => v !== undefined)
   @IsInt()
@@ -22,6 +30,7 @@ export class AdminSpecialtyDto extends DictionaryTranslationDto {
     string
   >;
   @ApiProperty() enabled!: boolean;
+  @ApiProperty() track!: boolean;
   @ApiProperty({ type: 'integer' }) sort!: number;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;

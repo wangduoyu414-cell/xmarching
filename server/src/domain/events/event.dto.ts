@@ -31,6 +31,17 @@ import { CatalogQueryDto } from '../content/catalog.dto';
 export const EVENT_PHASES = ['UPCOMING', 'ONGOING', 'ENDED'] as const;
 export const REGISTRATION_STATES = ['NOT_OPEN', 'COMING_SOON', 'OPEN', 'FULL', 'CLOSED'] as const;
 export const REGISTRATION_OVERRIDES = ['NOT_OPEN', 'OPEN', 'CLOSED', 'FULL'] as const;
+export const REGISTRATION_MODES = ['CONTACT', 'ONLINE', 'EXTERNAL'] as const;
+/** 联盟在这场赛事里的角色：主办、承办、协办、参与，或只是收录到全球赛历的外部赛事 */
+export const EVENT_ALLIANCE_ROLES = [
+  'HOST',
+  'ORGANIZER',
+  'CO_ORGANIZER',
+  'PARTICIPANT',
+  'LISTED',
+] as const;
+/** 日期精度：确定到日、只确定月份、待定（规划阶段） */
+export const EVENT_DATE_PRECISIONS = ['DAY', 'MONTH', 'TBD'] as const;
 export class EventVenueDto {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   @IsObject()
@@ -131,10 +142,40 @@ export class EventInputDto {
   @Min(0)
   @Max(1)
   memberDiscountRate?: number | null;
-  @ApiPropertyOptional({ enum: ['CONTACT', 'ONLINE'], default: 'CONTACT' })
+  @ApiPropertyOptional({
+    enum: REGISTRATION_MODES,
+    default: 'CONTACT',
+    description: 'CONTACT 联系组委会；ONLINE 本站在线报名；EXTERNAL 到赛事官网报名',
+  })
   @ValidateIf((_o, v) => v !== undefined)
-  @IsIn(['CONTACT', 'ONLINE'])
-  registrationMode?: 'CONTACT' | 'ONLINE';
+  @IsIn(REGISTRATION_MODES)
+  registrationMode?: (typeof REGISTRATION_MODES)[number];
+  @ApiPropertyOptional({ enum: EVENT_ALLIANCE_ROLES, default: 'HOST' })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(EVENT_ALLIANCE_ROLES)
+  allianceRole?: (typeof EVENT_ALLIANCE_ROLES)[number];
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+    description: '主办方名称（收录的外部赛事必填）',
+  })
+  @IsOptional()
+  @IsObject()
+  organizer?: Record<string, string> | null;
+  @ApiPropertyOptional({ type: String, nullable: true, description: '赛事官网' })
+  @IsOptional()
+  @IsUrl({ protocols: ['https', 'http'], require_protocol: true })
+  @MaxLength(500)
+  officialUrl?: string | null;
+  @ApiPropertyOptional({
+    enum: EVENT_DATE_PRECISIONS,
+    default: 'DAY',
+    description: 'MONTH 只显示月份；TBD 显示“时间待定”',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(EVENT_DATE_PRECISIONS)
+  datePrecision?: (typeof EVENT_DATE_PRECISIONS)[number];
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   @IsOptional()
   @IsISO8601({ strict: true })
@@ -177,10 +218,14 @@ export class AdminEventQueryDto extends CatalogQueryDto {
   @IsOptional()
   @IsIn(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
   status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-  @ApiPropertyOptional({ enum: ['CONTACT', 'ONLINE'] })
+  @ApiPropertyOptional({ enum: REGISTRATION_MODES })
   @IsOptional()
-  @IsIn(['CONTACT', 'ONLINE'])
-  registrationMode?: 'CONTACT' | 'ONLINE';
+  @IsIn(REGISTRATION_MODES)
+  registrationMode?: (typeof REGISTRATION_MODES)[number];
+  @ApiPropertyOptional({ enum: EVENT_ALLIANCE_ROLES })
+  @IsOptional()
+  @IsIn(EVENT_ALLIANCE_ROLES)
+  allianceRole?: (typeof EVENT_ALLIANCE_ROLES)[number];
   @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
   @ApiPropertyOptional({
     description:
@@ -262,7 +307,12 @@ export class AdminEventDto extends AdminContentDto {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
   feeNote!: Record<string, string> | null;
   @ApiProperty({ type: Number, nullable: true }) memberDiscountRate!: number | null;
-  @ApiProperty({ enum: ['CONTACT', 'ONLINE'] }) registrationMode!: string;
+  @ApiProperty({ enum: REGISTRATION_MODES }) registrationMode!: string;
+  @ApiProperty({ enum: EVENT_ALLIANCE_ROLES }) allianceRole!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  organizer!: Record<string, string> | null;
+  @ApiProperty({ type: String, nullable: true }) officialUrl!: string | null;
+  @ApiProperty({ enum: EVENT_DATE_PRECISIONS }) datePrecision!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   registrationOpensAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })

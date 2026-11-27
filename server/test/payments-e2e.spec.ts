@@ -4,6 +4,11 @@ import { Response } from 'express';
 import request from 'supertest';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
+import { createCipheriv, generateKeyPairSync, sign } from 'node:crypto';
+import { Env } from '../src/config/env';
+import { WechatPayGateway } from '../src/domain/payments/wechat-pay';
+import { AlipayGateway } from '../src/domain/payments/alipay';
+import { Movement } from '../src/domain/payments/gateway-types';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Sessions } from '../src/domain/auth/sessions';
@@ -516,5 +521,295 @@ describe('P4 local online payment receipt, refund and reconciliation', () => {
       (await db.client.product.findUniqueOrThrow({ where: { id: productId } })).salesCount,
     ).toBe(sales);
     expect((await callback(p)).status).toBe(200);
+  });
+  test('signed Alipay receipt posts once, preserves CNY, and separately refunds a late receipt by its own attempt ID', async () => {
+    const env = app.get(Env),
+      settings = env.values,
+      adminSite = await db.client.siteSetting.findUniqueOrThrow({ where: { key: 'order.config' } });
+    const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const config = {
+      PAYMENT_MODE: 'GATEWAY',
+      ALIPAY_ENV: 'SANDBOX',
+      ALIPAY_APP_ID: '2026000000000001',
+      ALIPAY_SELLER_ID: '2088000000000001',
+      ALIPAY_METHODS: 'PC,WAP',
+      ALIPAY_BUSINESSES: 'ORDER,REGISTRATION',
+      APP_BASE_URL: 'https://api.example.test',
+      ALIPAY_PRIVATE_KEY: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+      ALIPAY_PUBLIC_KEY: keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+    };
+    const saved = Object.fromEntries(Object.keys(config).map((k) => [k, settings[k]]));
+    Object.assign(settings, config);
+    async function notify(rowId: string, trade: string) {
+      const body: Record<string, string> = {
+        app_id: config.ALIPAY_APP_ID,
+        seller_id: config.ALIPAY_SELLER_ID,
+        out_trade_no: rowId,
+        trade_no: trade,
+        trade_status: 'TRADE_SUCCESS',
+        total_amount: '10.00',
+      };
+      const sig = sign(
+        'RSA-SHA256',
+        Buffer.from(
+          Object.keys(body)
+            .sort()
+            .map((k) => k + '=' + body[k])
+            .join('&'),
+        ),
+        keys.privateKey,
+      ).toString('base64');
+      return request(app.getHttpServer())
+        .post('/api/v1/payments/notify/alipay')
+        .type('form')
+        .send({ ...body, sign_type: 'RSA2', sign: sig });
+    }
+    try {
+      const g = app.get(AlipayGateway),
+        o = await order('USD', 1000, 155);
+      const buy = (no: string, confirmed: boolean) =>
+        post('orders/' + no + '/pay').send({
+          method: 'PC',
+          returnUrl: '/en/me/orders',
+          ...(confirmed ? { expectedAmountBase: 1000 } : {}),
+        });
+      await db.client.siteSetting.update({
+        where: { key: 'order.config' },
+        data: { value: { ...(adminSite.value as object), mode: 'OFFLINE_CONFIRM' } },
+      });
+      await buy(o.orderNo, true).expect(403);
+      await db.client.siteSetting.update({
+        where: { key: 'order.config' },
+        data: { value: { ...(adminSite.value as object), mode: 'ONLINE_PAYMENT' } },
+      });
+      await buy(o.orderNo, false).expect(400);
+      const p = (await buy(o.orderNo, true).expect(200)).body.data;
+      expect(p).toMatchObject({
+        amount: 1000,
+        currency: 'CNY',
+        channelMode: 'SANDBOX',
+        mockUrl: null,
+        checkout: { kind: 'redirect' },
+      });
+      expect((await notify(p.id, 'ali-' + p.id)).text).toBe('success');
+      expect((await notify(p.id, 'ali-' + p.id)).text).toBe('success');
+      expect(await db.client.order.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({
+        status: 'PAID',
+        paidAmount: 1000,
+        paidCurrency: 'CNY',
+      });
+      expect(
+        await db.client.statusLog.count({
+          where: { entityId: o.id, entityType: 'ORDER', toStatus: 'PAID' },
+        }),
+      ).toBe(1);
+      await db.client.payment.update({
+        where: { id: p.id },
+        data: { status: 'REFUNDING', exception: 'REFUND_ABNORMAL' },
+      });
+      await adminPost('orders/' + o.id + '/transition')
+        .send({
+          action: 'REFUND',
+          refund: { amount: 1000, remark: 'offline bypass', restock: true },
+        })
+        .expect(422);
+      expect(await db.client.order.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({
+        status: 'PAID',
+        refundAmount: null,
+        restocked: false,
+      });
+      const other = await order(),
+        late = (await buy(other.orderNo, true).expect(200)).body.data;
+      const query = jest.spyOn(g, 'query').mockResolvedValue(null),
+        close = jest.spyOn(g, 'close').mockResolvedValue(false);
+      await post('orders/' + other.orderNo + '/payment/close')
+        .send({})
+        .expect(409);
+      expect(await db.client.payment.findUniqueOrThrow({ where: { id: late.id } })).toMatchObject({
+        status: 'CREATED',
+      });
+      query.mockRestore();
+      close.mockRestore();
+      await adminPost('orders/' + other.id + '/transition')
+        .send({ action: 'CANCEL', reason: 'before receipt' })
+        .expect(200);
+      expect((await notify(late.id, 'ali-' + late.id)).text).toBe('success');
+      expect(await db.client.payment.findUniqueOrThrow({ where: { id: late.id } })).toMatchObject({
+        status: 'PAID',
+        exception: 'LATE_RECEIPT',
+      });
+      const movement: Movement = {
+        paymentId: late.id,
+        transactionId: late.id,
+        status: 'REFUNDED',
+        amount: 1000,
+        currency: 'CNY',
+        timestamp: Math.floor(Date.now() / 1000),
+      };
+      jest.spyOn(g, 'queryRefund').mockResolvedValue(null);
+      jest.spyOn(g, 'refund').mockResolvedValue(movement);
+      await adminPost('orders/' + other.id + '/payment/refund')
+        .send({ paymentId: late.id, amount: 1000, remark: 'late receipt' })
+        .expect(200);
+      expect(await db.client.order.findUniqueOrThrow({ where: { id: other.id } })).toMatchObject({
+        status: 'CANCELLED',
+        paidAmount: null,
+      });
+      expect(await db.client.payment.findUniqueOrThrow({ where: { id: late.id } })).toMatchObject({
+        status: 'REFUNDED',
+        exception: 'LATE_RECEIPT_REFUNDED',
+      });
+    } finally {
+      jest.restoreAllMocks();
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete settings[k];
+        else settings[k] = v;
+      }
+      await db.client.siteSetting.update({
+        where: { key: 'order.config' },
+        data: { value: adminSite.value as Prisma.InputJsonValue },
+      });
+    }
+  });
+  test('lost JSAPI response retains the verified payer, and the encrypted provider notification credits the payment once', async () => {
+    const env = app.get(Env),
+      pair = generateKeyPairSync('rsa', { modulusLength: 2048 }),
+      liveApp = 'wx123456abcdef7890';
+    const setup = {
+      PAYMENT_MODE: 'GATEWAY',
+      ALIPAY_ENV: 'OFF',
+      WX_PAY_APP_ID: liveApp,
+      WX_PAY_MCH_ID: '1000000001',
+      WX_PAY_SERIAL: 'AB12',
+      WX_PAY_PUBLIC_KEY_ID: 'PUB_KEY_ID_123',
+      WX_PAY_PRIVATE_KEY: pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+      WX_PAY_PUBLIC_KEY: pair.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+      WX_PAY_API_V3_KEY: 'w'.repeat(32),
+      WX_PAY_METHODS: 'JSAPI',
+      WX_PAY_BUSINESSES: 'ORDER',
+      APP_BASE_URL: 'https://api.example.test',
+    };
+    const previous = Object.fromEntries(Object.keys(setup).map((k) => [k, env.values[k]]));
+    const config = await db.client.siteSetting.findUniqueOrThrow({
+      where: { key: 'order.config' },
+    });
+    Object.assign(env.values, setup);
+    const ids = [ulid(), ulid()];
+    try {
+      await db.client.siteSetting.update({
+        where: { key: 'order.config' },
+        data: { value: { ...(config.value as object), mode: 'ONLINE_PAYMENT' } },
+      });
+      const logins: string[][] = [];
+      for (const id of ids) {
+        await db.client.userIdentity.create({
+          data: {
+            id,
+            userId: users[0],
+            provider: 'WECHAT_MP',
+            openId: 'test-' + id,
+            verifiedAppId: liveApp,
+            profile: {},
+          },
+        });
+        const c: string[] = [];
+        await app
+          .get(Sessions)
+          .issue(
+            'user',
+            users[0],
+            { cookie: (n: string, v: string) => c.push(n + '=' + v) } as unknown as Response,
+            '127.0.0.1',
+            'test',
+            db.client,
+            id,
+          );
+        logins.push(c);
+      }
+      const o = await order(),
+        g = app.get(WechatPayGateway);
+      const start = jest
+        .spyOn(g, 'start')
+        .mockRejectedValueOnce(new Error('fixture: provider reply lost'))
+        .mockResolvedValue({ kind: 'jsapi', parameters: { timeStamp: '123' } });
+      const create = (i: number) =>
+        api
+          .post('/api/v1/orders/' + o.orderNo + '/pay')
+          .set(front)
+          .set('Cookie', logins[i])
+          .send({ method: 'JSAPI', returnUrl: '/en/me/orders', expectedAmountBase: 1000 });
+      await create(0).expect(500);
+      await create(1).expect(422);
+      expect(start).toHaveBeenCalledTimes(1);
+      const p = (await create(0).expect(200)).body.data;
+      expect(start.mock.calls[1][2]).toBe('test-' + ids[0]);
+      const now = String(Math.floor(Date.now() / 1000)),
+        nonce = 'abcdefghijkl',
+        data = {
+          appid: liveApp,
+          mchid: setup.WX_PAY_MCH_ID,
+          out_trade_no: p.id,
+          transaction_id: 'wx-' + p.id,
+          trade_state: 'SUCCESS',
+          amount: { total: 1000, currency: 'CNY' },
+        };
+      const aes = createCipheriv(
+        'aes-256-gcm',
+        Buffer.from(setup.WX_PAY_API_V3_KEY),
+        Buffer.from(nonce),
+      );
+      aes.setAAD(Buffer.from('transaction'));
+      const raw = JSON.stringify({
+        event_type: 'TRANSACTION.SUCCESS',
+        resource: {
+          algorithm: 'AEAD_AES_256_GCM',
+          nonce,
+          associated_data: 'transaction',
+          ciphertext: Buffer.concat([
+            aes.update(JSON.stringify(data)),
+            aes.final(),
+            aes.getAuthTag(),
+          ]).toString('base64'),
+        },
+      });
+      const verified = {
+        'wechatpay-timestamp': now,
+        'wechatpay-nonce': nonce,
+        'wechatpay-serial': setup.WX_PAY_PUBLIC_KEY_ID,
+        'wechatpay-signature': sign(
+          'RSA-SHA256',
+          Buffer.from([now, nonce, raw, ''].join('\n')),
+          pair.privateKey,
+        ).toString('base64'),
+      };
+      for (let i = 0; i < 2; i++)
+        await request(app.getHttpServer())
+          .post('/api/v1/payments/notify/wechat')
+          .type('json')
+          .set(verified)
+          .send(raw)
+          .expect(204);
+      expect(await db.client.order.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({
+        status: 'PAID',
+        paidAmount: 1000,
+        paymentMethod: 'WECHAT_PAY',
+      });
+      expect(
+        await db.client.statusLog.count({
+          where: { entityType: 'ORDER', entityId: o.id, toStatus: 'PAID' },
+        }),
+      ).toBe(1);
+    } finally {
+      jest.restoreAllMocks();
+      await db.client.userIdentity.deleteMany({ where: { id: { in: ids } } });
+      for (const [k, v] of Object.entries(previous)) {
+        if (v === undefined) delete env.values[k];
+        else env.values[k] = v;
+      }
+      await db.client.siteSetting.update({
+        where: { key: 'order.config' },
+        data: { value: config.value as Prisma.InputJsonValue },
+      });
+    }
   });
 });

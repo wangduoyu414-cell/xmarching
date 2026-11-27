@@ -5,6 +5,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNumber,
   IsObject,
@@ -15,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { TeamRefDto, TeamResultEventDto } from '../review/review.dto';
+import { RESULT_AWARDS } from './result-awards';
 export class ResultCaptionInputDto {
   @ApiProperty() @Matches(/^[A-Za-z0-9_-]{1,30}$/) code!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
@@ -38,6 +40,23 @@ export class ResultInputDto {
   @Min(0)
   @Max(999.999)
   totalScore!: number;
+  @ApiPropertyOptional({
+    enum: RESULT_AWARDS,
+    nullable: true,
+    description: '奖项分档：金/银/铜/优秀/单项奖。国内赛事一档可有多队',
+  })
+  @IsOptional()
+  @IsIn(RESULT_AWARDS)
+  award?: (typeof RESULT_AWARDS)[number] | null;
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+    description: '奖项名称，例如“金奖”“最佳视觉奖”；不填按分档显示默认名称',
+  })
+  @IsOptional()
+  @IsObject()
+  awardLabel?: Record<string, string> | null;
   @ApiProperty({ type: [ResultCaptionInputDto] })
   @IsArray()
   @ArrayMaxSize(100)
@@ -47,6 +66,13 @@ export class ResultInputDto {
   captions!: ResultCaptionInputDto[];
 }
 export class ReplaceResultsDto {
+  @ApiPropertyOptional({
+    description:
+      'SHA-256 of the last results list JSON. A concurrent change returns VERSION_CONFLICT.',
+  })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{64}$/)
+  expectedRevision?: string;
   @ApiProperty({ type: [ResultInputDto] })
   @IsArray()
   @ArrayMaxSize(5000)
@@ -64,6 +90,10 @@ export class AdminResultDto {
   @ApiProperty() teamId!: string;
   @ApiProperty({ type: 'integer' }) place!: number;
   @ApiProperty() totalScore!: number;
+  @ApiProperty({ type: String, nullable: true, enum: [...RESULT_AWARDS, null] }) award!:
+    string | null;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  awardLabel!: Record<string, string> | null;
   @ApiProperty({ type: [ResultCaptionInputDto] }) captions!: ResultCaptionInputDto[];
   @ApiProperty() published!: boolean;
   @ApiProperty({ type: 'integer' }) sort!: number;
@@ -88,6 +118,9 @@ export class ResultEntryDto {
   @ApiProperty({ type: 'integer' }) place!: number;
   @ApiProperty({ type: TeamRefDto }) team!: TeamRefDto;
   @ApiProperty() totalScore!: number;
+  @ApiProperty({ type: String, nullable: true, enum: [...RESULT_AWARDS, null] }) award!:
+    string | null;
+  @ApiProperty({ description: '奖项名称（已按语言解析，未填写时为空字符串）' }) awardLabel!: string;
   @ApiProperty({ type: [ResultCaptionDto] }) captions!: ResultCaptionDto[];
 }
 export class ResultDivisionDto {
@@ -98,4 +131,9 @@ export class ResultDivisionDto {
 export class ResultsViewDto {
   @ApiProperty({ type: TeamResultEventDto }) event!: TeamResultEventDto;
   @ApiProperty({ type: [ResultDivisionDto] }) divisions!: ResultDivisionDto[];
+}
+export class SeasonWinnersDto {
+  @ApiProperty({ type: 'integer' }) year!: number;
+  @ApiProperty({ type: [ResultsViewDto], description: '本季已公布成绩的赛事，只含获奖或前三名' })
+  events!: ResultsViewDto[];
 }

@@ -3,6 +3,7 @@ import Client, {
   RefreshUploadVideoRequest,
   GetVideoInfoRequest,
   GetPlayInfoRequest,
+  GetVideoPlayAuthRequest,
   DeleteVideoRequest,
 } from '@alicloud/vod20170321';
 import { $OpenApiUtil } from '@alicloud/openapi-core';
@@ -111,7 +112,7 @@ export class AliyunVod implements VodProvider {
           title: p.title,
           fileName: p.fileName,
           fileSize: p.size,
-          templateGroupId: this.env.get('VOD_TRANSCODE_TEMPLATE_GROUP_ID'),
+          templateGroupId: p.templateGroupId || this.env.get('VOD_TRANSCODE_TEMPLATE_GROUP_ID'),
           enableFirstFrameCover: true,
         }),
         this.runtime(),
@@ -189,6 +190,19 @@ export class AliyunVod implements VodProvider {
     url.search = '';
     url.searchParams.set('auth_key', `${timestamp}-${rand}-${uid}-${hash}`);
     return { url: url.toString(), expiresAt };
+  }
+  async playAuth(videoId: string, ttlSec: number) {
+    this.validId(videoId);
+    const timeout = Math.min(Math.max(ttlSec, 100), 3000);
+    const result = await this.request(() =>
+      this.client.getVideoPlayAuthWithOptions(
+        new GetVideoPlayAuthRequest({ videoId, authInfoTimeout: timeout }),
+        this.runtime(),
+      ),
+    );
+    if (result.body?.videoMeta?.videoId !== videoId || !result.body.playAuth)
+      throw this.unavailable('ALIYUN_VOD_NOT_READY');
+    return { playAuth: result.body.playAuth, expiresAt: new Date(Date.now() + timeout * 1000) };
   }
   async signPlayUrl(videoId: string, ttlSec: number) {
     this.validId(videoId);

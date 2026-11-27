@@ -92,7 +92,7 @@ export class Newsletter {
             confirmedAt: null,
           },
         });
-        const base = this.env.get('WEB_ORIGIN') + '/' + input.locale;
+        const base = this.env.get('WEB_ORIGIN') + '/' + input.locale.toLowerCase();
         await this.notifications.send(
           'NEWSLETTER_CONFIRM',
           'EMAIL',

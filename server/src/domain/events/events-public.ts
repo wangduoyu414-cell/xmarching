@@ -77,6 +77,10 @@ export class PublicEvents {
       city: resolveText(row.city, lang, locales).value,
       phase: state.phase,
       registrationMode: row.registrationMode,
+      allianceRole: row.allianceRole,
+      organizer: resolveText(row.organizer, lang, locales).value,
+      officialUrl: row.officialUrl,
+      datePrecision: row.datePrecision,
       registrationStatus: state.registrationStatus,
       registrationOpensAt: row.registrationOpensAt,
       registrationClosesAt: row.registrationClosesAt,
@@ -150,11 +154,12 @@ export class PublicEvents {
       seo = row.seo as { title: LText; description: LText },
       state = eventState(row, occupied.get(row.id) ?? 0);
     const level =
-      row.memberDiscountRate === null
+      row.registrationMode === 'ONLINE' && row.memberDiscountRate === null
         ? await this.db.client.membershipLevel.findFirst({
             where: { code: membership.defaultLevelCode, enabled: true, deletedAt: null },
           })
         : null;
+    const discount = row.memberDiscountRate ?? level?.registrationDiscountRate ?? null;
     const related = await this.db.client.article.findMany({
       where: {
         seasonId: row.seasonId,
@@ -216,11 +221,7 @@ export class PublicEvents {
       ),
       feeNote: resolveText(row.feeNote, lang, locales).value,
       memberDiscountRate:
-        row.memberDiscountRate !== null
-          ? Number(row.memberDiscountRate)
-          : level?.registrationDiscountRate === null || !level
-            ? null
-            : Number(level.registrationDiscountRate),
+        row.registrationMode === 'ONLINE' && discount !== null ? Number(discount) : null,
       quota: state.quota,
       remainingQuota: state.remainingQuota,
       allowInvitationLetter: row.allowInvitationLetter,
@@ -243,6 +244,7 @@ export class PublicEvents {
                   slug: team.slug,
                   name: resolveText(team.name, lang, locales).value,
                   logo: await this.presentation.image(team.logoFileId, lang, locales),
+                  countryCode: team.country,
                 }
               : null,
           };
@@ -281,13 +283,24 @@ export class PublicEvents {
       },
     });
     if (!season) throw new BizException('NOT_FOUND');
-    const [locales, rows] = await Promise.all([
+    const [locales, rows, documents, seasons] = await Promise.all([
       this.db.client.locale.findMany(),
       this.db.client.event.findMany({
         where: { status: 'PUBLISHED', deletedAt: null, seasonId: season.id },
         orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
       }),
+      this.db.client.seasonDocument.findMany({
+        where: { seasonId: season.id },
+        orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+      }),
+      this.db.client.season.findMany({
+        where: { status: 'PUBLISHED', deletedAt: null },
+        orderBy: { year: 'desc' },
+      }),
     ]);
+    const files = await this.db.client.file.findMany({
+      where: { id: { in: documents.map((d) => d.fileId) }, status: 'READY', bucket: 'PUBLIC' },
+    });
     const occupied = await this.events.occupied(rows.map((r) => r.id)),
       now = new Date();
     const cards = await Promise.all(
@@ -304,6 +317,27 @@ export class PublicEvents {
         .map((quarter) => ({ quarter, events: cards.filter((c) => c.quarter === quarter) }))
         .filter((q) => q.events.length),
       registrationContacts: await this.cs.list('EVENT', lang),
+      documents: documents.flatMap((d) => {
+        const f = files.find((f) => f.id === d.fileId);
+        return f
+          ? [
+              {
+                id: d.id,
+                title: resolveText(d.title, lang, locales).value || f.originalName,
+                url: this.providers.storage.publicUrl(f.objectKey),
+                name: f.originalName,
+                size: f.size,
+                mime: f.mime,
+              },
+            ]
+          : [];
+      }),
+      seasons: seasons.map((s) => ({
+        year: s.year,
+        name: resolveText(s.name, lang, locales).value,
+        isCurrent: s.isCurrent,
+      })),
+      planning: !rows.some((r) => r.datePrecision === 'DAY'),
       ...localizedInfo(season.name, lang, locales),
     };
   }

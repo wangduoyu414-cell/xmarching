@@ -18,6 +18,7 @@ export const ADMIN_PURPOSES = [
   'QR_CODE',
   'DOCUMENT',
   'RESULT_IMPORT',
+  'REGISTRATION_DOCUMENT',
 ] as const;
 export class UploadInputDto {
   @ApiProperty() @IsString() @Length(1, 255) fileName!: string;
@@ -60,6 +61,13 @@ export class FileViewDto {
   @ApiProperty({ type: 'integer' }) size!: number;
   @ApiProperty({ type: 'integer', nullable: true }) width!: number | null;
   @ApiProperty({ type: 'integer', nullable: true }) height!: number | null;
+}
+export class AdminFileViewDto extends FileViewDto {
+  @ApiProperty({ enum: ADMIN_PURPOSES }) purpose!: string;
+  @ApiProperty({ enum: ['PUBLIC', 'PRIVATE'] }) visibility!: string;
+  @ApiProperty({ enum: ['READY'] }) status!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  alt!: Record<string, string> | null;
 }
 export class FileUrlDto {
   @ApiProperty() url!: string;

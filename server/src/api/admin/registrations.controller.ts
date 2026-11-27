@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -23,12 +24,16 @@ import { Settings } from '../../domain/site/settings';
 import { Registrations } from '../../domain/registrations/registrations';
 import { RegistrationTransitions } from '../../domain/registrations/transitions';
 import { RegistrationReports } from '../../domain/registrations/reports';
+import { RegistrationDocuments } from '../../domain/registrations/registration-documents';
+import { ApiEmptyResponse } from '../../common/openapi';
 import {
   AdminRegistrationDto,
   RegistrationAdminPatchDto,
   RegistrationQueryDto,
   RegistrationStatsDto,
   RegistrationTransitionDto,
+  RegistrationDocumentInputDto,
+  RegistrationDocumentViewDto,
 } from '../../domain/registrations/registration.dto';
 class RegistrationStatsQueryDto extends SiteQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) eventId?: string;
@@ -44,7 +49,35 @@ export class AdminRegistrationsController {
     private readonly reports: RegistrationReports,
     private readonly settings: Settings,
     private readonly audit: Audit,
+    private readonly documents: RegistrationDocuments,
   ) {}
+  @Get(':id/documents')
+  @RequirePermissions('registration:read')
+  @ApiDataResponse(RegistrationDocumentViewDto, { array: true })
+  documentList(@Param('id') id: string) {
+    return this.documents.list(id);
+  }
+  @Post(':id/documents')
+  @RequirePermissions('registration:process')
+  @ApiDataResponse(RegistrationDocumentViewDto, { status: 201 })
+  documentAdd(
+    @Param('id') id: string,
+    @Body() input: RegistrationDocumentInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.documents.add(id, input, req.principal!, auditActor(req));
+  }
+  @Delete(':id/documents/:documentId')
+  @HttpCode(204)
+  @RequirePermissions('registration:process')
+  @ApiEmptyResponse()
+  documentRemove(
+    @Param('id') id: string,
+    @Param('documentId') documentId: string,
+    @Req() req: HttpRequest,
+  ) {
+    return this.documents.remove(id, documentId, auditActor(req));
+  }
   @Get()
   @RequirePermissions('registration:read')
   @ApiDataResponse(AdminRegistrationDto, { page: true })

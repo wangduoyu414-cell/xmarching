@@ -2,7 +2,7 @@ import { Prisma } from '../generated/prisma/client';
 import { BizException } from './errors/biz.exception';
 export async function nextNumber(
   tx: Prisma.TransactionClient,
-  type: 'order' | 'registration' | 'member',
+  type: 'order' | 'registration' | 'member' | 'enrollment',
   now: Date,
   timezone = 'Asia/Shanghai',
 ) {
@@ -23,8 +23,13 @@ export async function nextNumber(
   if (next > 999999n) throw new BizException('INTERNAL_ERROR');
   await tx.sequence.update({ where: { name: key }, data: { value: next } });
   return (
-    (type === 'member' ? `XM-${part('year')}-` : type === 'order' ? `O${date}` : `R${date}`) +
-    String(next).padStart(6, '0')
+    (type === 'member'
+      ? `XM-${part('year')}-`
+      : type === 'order'
+        ? `O${date}`
+        : type === 'enrollment'
+          ? `E${date}`
+          : `R${date}`) + String(next).padStart(6, '0')
   );
 }
 export async function optimisticUpdate(

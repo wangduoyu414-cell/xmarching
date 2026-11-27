@@ -36,10 +36,10 @@ export class MessageInputDto {
   @ValidateIf((_o, v) => v !== undefined)
   @IsIn(['EVENT', 'ARTICLE', 'PRODUCT', 'ORDER', 'REGISTRATION'])
   relatedType?: MessageRelatedType;
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Content ID, or the owner’s order or registration number.' })
   @ValidateIf((_o, v) => v !== undefined)
   @IsString()
-  @Length(26, 26)
+  @Length(1, 26)
   relatedId?: string;
 }
 export class MessageViewDto {

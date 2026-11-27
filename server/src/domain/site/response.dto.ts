@@ -1,3 +1,4 @@
+import { SOCIAL_PLACEMENTS, type SocialPlacement } from './social';
 import { ApiProperty } from '@nestjs/swagger';
 import { ConsentReqDto, ImageDto } from '../auth/user-response.dto';
 export class HealthDto {
@@ -29,6 +30,12 @@ export class SiteContactDto {
   @ApiProperty() address!: string;
 }
 export class SiteSocialDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, nullable: true }) label!: string | null;
+  @ApiProperty({ type: ImageDto, nullable: true }) icon!: ImageDto | null;
+  @ApiProperty({ enum: [...SOCIAL_PLACEMENTS], isArray: true }) placements!: SocialPlacement[];
+
+  @ApiProperty({ type: String, nullable: true }) accountName!: string | null;
   @ApiProperty() platform!: string;
   @ApiProperty({ type: String, nullable: true }) url!: string | null;
   @ApiProperty({ type: ImageDto, nullable: true }) qr!: ImageDto | null;
@@ -89,6 +96,7 @@ export class SiteConfigDto {
   @ApiProperty({ type: CurrentSeasonDto, nullable: true }) currentSeason!: CurrentSeasonDto | null;
   @ApiProperty({ type: SiteLegalDto }) legal!: SiteLegalDto;
   @ApiProperty({ type: SiteAuthDto }) auth!: SiteAuthDto;
+  @ApiProperty() wechatShare!: boolean;
   @ApiProperty({ type: SiteCaptchaDto }) captcha!: SiteCaptchaDto;
   @ApiProperty({ type: [ConsentReqDto] }) registrationConsents!: ConsentReqDto[];
   @ApiProperty({ type: [ConsentReqDto] }) membershipConsents!: ConsentReqDto[];

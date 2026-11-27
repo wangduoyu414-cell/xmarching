@@ -204,6 +204,94 @@ describe('P1 settings and dictionaries', () => {
     });
     expect(audit).not.toBeNull();
   });
+  it('publishes ordered social profiles with bounded placements and only the right public media', async () => {
+    const socialWrite = async (value: unknown) => {
+      const now = (await get('settings/site.social')).body.data.version;
+      return put('settings/site.social', { value, version: now, socialFormat: 2 });
+    };
+    const publicSocial = () =>
+      api.get('/api/v1/site').set('X-XMarching-Social-View', 'placements').expect(200);
+    const ids = [ulid(), ulid(), ulid()];
+    const base = {
+      ownerType: 'ADMIN' as const,
+      ownerId: adminId,
+      mime: 'image/png',
+      size: 123,
+      status: 'READY' as const,
+    };
+    await db.client.file.createMany({
+      data: ids.map((id, i) => ({
+        ...base,
+        id,
+        objectKey: 'test/social/' + id,
+        originalName: 'logo.png',
+        bucket: i === 2 ? 'PRIVATE' : 'PUBLIC',
+        purpose: i === 0 ? 'CONTENT_IMAGE' : 'QR_CODE',
+      })),
+    });
+    const legacy = { platform: 'WECHAT_OFFICIAL', accountName: '联盟', enabled: true };
+    const profiles = [
+      {
+        platform: 'CUSTOM',
+        id: 'partner',
+        label: '社区',
+        url: 'https://example.test/community',
+        iconFileId: ids[0],
+        qrFileId: ids[1],
+        enabled: true,
+        placements: ['ABOUT', 'DETAIL'],
+      },
+      legacy,
+      {
+        platform: 'WECHAT_OFFICIAL',
+        id: 'alternate',
+        accountName: 'Second channel',
+        placements: ['QUICK'],
+        enabled: true,
+      },
+      { platform: 'YOUTUBE', id: 'hidden', enabled: false, placements: [] },
+    ];
+    try {
+      expect((await socialWrite(profiles)).status).toBe(200);
+      const published = (await publicSocial()).body.data.social;
+      const compatible = (await api.get('/api/v1/site').expect(200)).body.data.social;
+      expect(compatible.map((s: { id: string }) => s.id)).toEqual(['WECHAT_OFFICIAL']);
+      const stored = (await get('settings/site.social')).body.data;
+      expect(Object.keys(stored.imageUrls).sort()).toEqual(ids.slice(0, 2).sort());
+      await put('settings/site.social', { version: stored.version, value: [legacy] }).expect(409);
+      expect(published.map((s: { id: string }) => s.id)).toEqual([
+        'partner',
+        'WECHAT_OFFICIAL',
+        'alternate',
+      ]);
+      expect(published[0]).toMatchObject({
+        placements: ['ABOUT', 'DETAIL'],
+        icon: { id: ids[0] },
+        qr: { id: ids[1] },
+      });
+      expect(published[1]).toMatchObject({
+        placements: ['QUICK', 'FOOTER', 'ABOUT', 'DETAIL'],
+        accountName: '联盟',
+      });
+      for (const invalid of [
+        [legacy, legacy],
+        [{ ...legacy, url: 'javascript:alert(1)' }],
+        [{ ...legacy, placements: [] }],
+        [{ ...legacy, placements: ['QUICK', 'QUICK'] }],
+        [{ ...legacy, qrFileId: ids[2] }],
+        [{ ...legacy, iconFileId: ids[1] }],
+        [{ ...legacy, platform: 'CUSTOM' }],
+      ])
+        expect((await socialWrite(invalid)).status).toBeGreaterThanOrEqual(400);
+      const version = (await get('settings/site.social')).body.data.version;
+      await put('settings/site.social', { version: version - 1, value: [] }).expect(409);
+      expect((await publicSocial()).body.data.social).toEqual(published);
+      expect((await socialWrite([])).status).toBe(200);
+      expect((await publicSocial()).body.data.social).toEqual([]);
+    } finally {
+      await db.client.file.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
   it('keeps exactly one default locale and mirrors default changes through either entry point', async () => {
     await patch('locales/zh-CN', { enabled: false }).expect(422);
     await patch('locales/en', { isDefault: true }).expect(200);

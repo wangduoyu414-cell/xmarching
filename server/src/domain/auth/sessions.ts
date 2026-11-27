@@ -62,10 +62,11 @@ export class Sessions {
     ip: string,
     ua: string,
     tx: Prisma.TransactionClient = this.db.client,
+    wxIdentityId?: string,
   ) {
     const v = this.values(typ, owner, ip, ua);
     if (typ === 'admin') await tx.adminSession.create({ data: { ...v.row, adminId: owner } });
-    else await tx.userSession.create({ data: { ...v.row, userId: owner } });
+    else await tx.userSession.create({ data: { ...v.row, userId: owner, wxIdentityId } });
     this.cookies(typ, owner, v.row.id, v.refresh, res);
   }
   private cookies(typ: Audience, owner: string, sid: string, refresh: string, res: Response) {
@@ -167,7 +168,13 @@ export class Sessions {
             data: { revokedAt: new Date(), replacedById: v.row.id },
           });
         } else {
-          await tx.userSession.create({ data: { ...v.row, userId: owner } });
+          await tx.userSession.create({
+            data: {
+              ...v.row,
+              userId: owner,
+              wxIdentityId: 'wxIdentityId' in old ? old.wxIdentityId : null,
+            },
+          });
           await tx.userSession.update({
             where: { id: old.id },
             data: { revokedAt: new Date(), replacedById: v.row.id, revokeReason: 'ROTATED' },

@@ -1,3 +1,4 @@
+import { acquisitionCode } from '../marketing/sources';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -112,10 +113,10 @@ export class Messages {
         row = await tx.product.findFirst({ where: { id, deletedAt: null, status: 'ON_SALE' } });
         break;
       case 'ORDER':
-        row = await tx.order.findFirst({ where: { id, userId } });
+        row = await tx.order.findFirst({ where: { userId, OR: [{ id }, { orderNo: id }] } });
         break;
       case 'REGISTRATION':
-        row = await tx.registration.findFirst({ where: { id, userId } });
+        row = await tx.registration.findFirst({ where: { userId, OR: [{ id }, { no: id }] } });
         break;
     }
     if (!row) throw new BizException('NOT_FOUND');
@@ -148,6 +149,7 @@ export class Messages {
         const relatedId = await this.related(tx, input, user.id);
         const row = await tx.message.create({
           data: {
+            sourceCode: await acquisitionCode(tx, req),
             ...input,
             id: ulid(),
             userId: user.id,

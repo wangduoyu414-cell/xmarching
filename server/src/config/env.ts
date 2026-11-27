@@ -93,6 +93,51 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   }
   env.NODE_ENV ??= 'development';
   validateOAuth(env, errors);
+  env.PAYMENT_MODE ??= env.NODE_ENV === 'test' ? 'MOCK' : 'OFF';
+  if (
+    !['OFF', 'MOCK', 'GATEWAY'].includes(env.PAYMENT_MODE) ||
+    (env.NODE_ENV === 'production' && env.PAYMENT_MODE === 'MOCK')
+  )
+    errors.push('PAYMENT_MODE: invalid mode');
+  env.ALIPAY_ENV ??= 'OFF';
+  if (
+    !['OFF', 'SANDBOX', 'LIVE'].includes(env.ALIPAY_ENV) ||
+    (env.NODE_ENV === 'production' && env.ALIPAY_ENV === 'SANDBOX')
+  )
+    errors.push('ALIPAY_ENV: invalid mode');
+  for (const [key, allowed] of Object.entries({
+    ALIPAY_METHODS: ['PC', 'WAP'],
+    WX_PAY_METHODS: ['NATIVE', 'H5', 'JSAPI'],
+    ALIPAY_BUSINESSES: ['ORDER', 'REGISTRATION'],
+    WX_PAY_BUSINESSES: ['ORDER', 'REGISTRATION'],
+  })) {
+    if (
+      (env[key] || '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .some((v) => !allowed.includes(v))
+    )
+      errors.push(key + ': unsupported option');
+  }
+  if (env.ALIPAY_ENV === 'SANDBOX' && (env.WX_PAY_MCH_ID || env.WX_PAY_METHODS))
+    errors.push('Sandbox Alipay and live WeChat Pay require separate environments');
+  if (
+    env.PAYMENT_MODE === 'MOCK' &&
+    (env.ALIPAY_ENV !== 'OFF' ||
+      env.WX_PAY_MCH_ID ||
+      env.WX_PAY_PRIVATE_KEY ||
+      env.ALIPAY_PRIVATE_KEY)
+  )
+    errors.push('MOCK payments require an isolated environment without gateway credentials');
+  if (env.ALIPAY_ENV === 'SANDBOX' && env.DATABASE_URL) {
+    try {
+      if (!/(?:_sandbox|_test)(?:_[a-z0-9]+)?$/i.test(new URL(env.DATABASE_URL).pathname))
+        errors.push('ALIPAY_ENV: use a dedicated sandbox/test database for simulated receipts');
+    } catch {
+      /* DATABASE_URL is checked above. */
+    }
+  }
   env.PORT ??= '3000';
   env.LOG_LEVEL ??= 'info';
   env.TRUST_PROXY ??= '';
@@ -148,6 +193,17 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       }
     }
   }
+  // Course videos: optional dedicated transcoding template group (for example one that produces
+  // Alibaba Cloud private-encryption HLS) and the matching playback mode.
+  env.VOD_COURSE_ENCRYPTION ??= 'NONE';
+  if (!['NONE', 'ALIYUN_PRIVATE'].includes(env.VOD_COURSE_ENCRYPTION))
+    errors.push('VOD_COURSE_ENCRYPTION: use NONE or ALIYUN_PRIVATE');
+  if (env.VOD_COURSE_ENCRYPTION === 'ALIYUN_PRIVATE' && env.VOD_PROVIDER !== 'ALIYUN')
+    errors.push('VOD_COURSE_ENCRYPTION: ALIYUN_PRIVATE requires VOD_PROVIDER=ALIYUN');
+  if (env.VOD_COURSE_TEMPLATE_GROUP_ID && !/^[a-f0-9]{32}$/i.test(env.VOD_COURSE_TEMPLATE_GROUP_ID))
+    errors.push('VOD_COURSE_TEMPLATE_GROUP_ID: invalid ID');
+  if (env.VOD_COURSE_ENCRYPTION === 'ALIYUN_PRIVATE' && !env.VOD_COURSE_TEMPLATE_GROUP_ID)
+    errors.push('VOD_COURSE_TEMPLATE_GROUP_ID: required for encrypted course videos');
   env.SMS_PROVIDER ??= 'MOCK';
   if (!['MOCK', 'ALIYUN'].includes(env.SMS_PROVIDER))
     errors.push('SMS_PROVIDER: use MOCK or ALIYUN');

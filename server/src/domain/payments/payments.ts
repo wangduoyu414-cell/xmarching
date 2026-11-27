@@ -22,6 +22,11 @@ import { RegistrationTransitions } from '../registrations/transitions';
 import { Registrations } from '../registrations/registrations';
 import { RegistrationQuoteDto } from '../registrations/registration.dto';
 import { Jobs } from '../../jobs/jobs';
+import type { IncomingHttpHeaders } from 'node:http';
+import { RedisStore } from '../../infra/redis';
+import { PaymentChannels } from './channels';
+import type { Checkout, Movement, PaymentGateway } from './gateway-types';
+import { blocksOffline } from './online-boundary';
 import { MockPayments } from './mock-payments';
 import { OnlineRefundDto, PayDto, PaymentCallbackDto } from './payment.dto';
 type Business = Awaited<ReturnType<Payments['lockBusiness']>>;
@@ -36,6 +41,8 @@ export class Payments implements OnApplicationBootstrap {
     private readonly registrations: Registrations,
     private readonly registrationTransitions: RegistrationTransitions,
     private readonly mock: MockPayments,
+    readonly channels: PaymentChannels,
+    private readonly redis: RedisStore,
     private readonly oauth: OAuth,
     private readonly rate: RateLimit,
     private readonly audit: Audit,
@@ -46,7 +53,7 @@ export class Payments implements OnApplicationBootstrap {
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT === 'true') return;
-    await this.jobs.schedule('payments.reconcile', '30 3 * * *');
+    await this.jobs.schedule('payments.reconcile', '15 11 * * *');
     await this.jobs.schedule('payments.expire', 600000);
   }
   async lockBusiness(
@@ -90,7 +97,7 @@ export class Payments implements OnApplicationBootstrap {
     if (!row) throw new BizException('NOT_FOUND');
     return row.id;
   }
-  view(row: Payment) {
+  view(row: Payment, checkout: Checkout | null = null) {
     return {
       id: row.id,
       businessType: row.businessType,
@@ -105,12 +112,40 @@ export class Payments implements OnApplicationBootstrap {
       paidAt: row.paidAt,
       refundAmount: row.refundAmount,
       mockUrl: this.mock.url(row),
+      checkout,
+      channelMode: row.channelMode,
+      transactionId: row.transactionId,
+      exception: row.exception,
     };
   }
   async pay(type: PaymentBusinessType, no: string, input: PayDto, req: HttpRequest) {
-    this.mock.enabled();
-    if (!(await this.settings.get<{ onlinePayment: boolean }>('features')).onlinePayment)
-      throw new BizException('FEATURE_DISABLED');
+    const options = await this.channels.options(type);
+    if (!options.methods.includes(input.method)) throw new BizException('FEATURE_DISABLED');
+    const gateway = options.mode === 'MOCK' ? null : this.channels.forMethod(input.method);
+    const session =
+      gateway && input.method === 'JSAPI'
+        ? await this.db.client.userSession.findFirst({
+            where: { id: req.principal!.sessionId, userId: req.principal!.id, revokedAt: null },
+            select: { wxIdentityId: true },
+          })
+        : null;
+    const openId = session?.wxIdentityId
+      ? (
+          await this.db.client.userIdentity.findFirst({
+            where: {
+              id: session.wxIdentityId,
+              userId: req.principal!.id,
+              provider: 'WECHAT_MP',
+              verifiedAppId: gateway!.merchantKey.split(':')[0],
+            },
+          })
+        )?.openId
+      : undefined;
+    if (gateway && input.method === 'JSAPI' && !openId)
+      throw new BizException('INVALID_STATE_TRANSITION', 422, {
+        reason: 'WECHAT_IDENTITY_REQUIRED',
+      });
+
     await this.rate.check('payment:create:' + req.principal!.id, 30, 60000);
     const id = await this.resolve(type, no, req.principal!.id),
       returnUrl = this.oauth.safeUrl(input.returnUrl).href,
@@ -131,12 +166,32 @@ export class Payments implements OnApplicationBootstrap {
           b.row.paymentDeadlineAt <= new Date()
         )
           throw new BizException('INVALID_STATE_TRANSITION');
+        if (
+          gateway &&
+          (b.amountBase < 1 ||
+            (b.currency !== 'CNY' && input.expectedAmountBase === undefined) ||
+            (input.expectedAmountBase !== undefined && input.expectedAmountBase !== b.amountBase))
+        )
+          throw new BizException('VALIDATION_FAILED', 400, {
+            reason: 'CONFIRM_CNY_AMOUNT',
+            amountBase: b.amountBase,
+          });
         const activeKey = type + ':' + id,
           existing = await tx.payment.findUnique({ where: { activeKey } });
         if (existing && existing.expiresAt > new Date()) {
-          if (existing.method !== input.method) throw new BizException('INVALID_STATE_TRANSITION');
+          if (
+            existing.method !== input.method ||
+            existing.payerIdentityId !== (session?.wxIdentityId ?? null) ||
+            existing.channelMode !== (gateway?.mode ?? 'MOCK') ||
+            existing.merchantKey !== (gateway?.merchantKey ?? null)
+          )
+            throw new BizException('INVALID_STATE_TRANSITION');
           return existing;
         }
+        if (existing && existing.channelMode !== 'MOCK')
+          throw new BizException('INVALID_STATE_TRANSITION', 422, {
+            reason: 'CLOSE_PREVIOUS_PAYMENT',
+          });
         if (existing)
           await tx.payment.update({
             where: { id: existing.id },
@@ -150,9 +205,12 @@ export class Payments implements OnApplicationBootstrap {
             userId: b.row.userId,
             provider,
             method: input.method,
-            amount: b.amount,
+            channelMode: gateway?.mode ?? 'MOCK',
+            merchantKey: gateway?.merchantKey ?? null,
+            payerIdentityId: session?.wxIdentityId ?? null,
+            amount: gateway ? b.amountBase : b.amount,
             amountBase: b.amountBase,
-            currency: b.currency,
+            currency: gateway ? 'CNY' : b.currency,
             status: 'CREATED',
             activeKey,
             returnUrl,
@@ -162,7 +220,31 @@ export class Payments implements OnApplicationBootstrap {
       },
       { isolationLevel: 'ReadCommitted' },
     );
-    return this.view(row);
+    if (!gateway) return this.view(row);
+    const cached = row.checkout as { until: number; action: Checkout; payer?: string } | null;
+    if ((row.payerIdentityId ?? null) !== (session?.wxIdentityId ?? null))
+      throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'CLOSE_PREVIOUS_PAYMENT' });
+    if (cached && cached.until > Date.now()) return this.view(row, cached.action);
+    const operation = await this.lockGateway(row.id, ['CREATED']);
+    try {
+      if (row.expiresAt <= new Date()) throw new BizException('INVALID_STATE_TRANSITION');
+      const action = await gateway.start(row, req.ip || '', openId);
+      const saved = await this.db.client.payment.updateMany({
+        where: { id: row.id, status: 'CREATED' },
+        data: {
+          checkout: {
+            until: Math.min(+row.expiresAt, Date.now() + 240000),
+            action,
+            payer: session?.wxIdentityId ?? null,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+      if (!saved.count)
+        return this.view(await this.db.client.payment.findUniqueOrThrow({ where: { id: row.id } }));
+      return this.view(row, action);
+    } finally {
+      await this.unlockGateway(row.id, operation);
+    }
   }
   async status(type: PaymentBusinessType, no: string, userId?: string, byId = false) {
     const id = await this.resolve(type, no, userId, byId),
@@ -170,7 +252,16 @@ export class Payments implements OnApplicationBootstrap {
         where: { businessType: type, businessId: id },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
-    return row ? this.view(row) : null;
+    if (!row) return null;
+    if (
+      row.channelMode !== 'MOCK' &&
+      ['CREATED', 'REFUNDING'].includes(row.status) &&
+      (await this.redis.client.set('payment:query:' + row.id, '1', 'EX', 4, 'NX'))
+    ) {
+      await this.synchronize(row);
+      return this.view(await this.db.client.payment.findUniqueOrThrow({ where: { id: row.id } }));
+    }
+    return this.view(row);
   }
   private async changed(b: Business) {
     if (b.type === 'ORDER') await this.orders.changed(b.row.id);
@@ -178,8 +269,158 @@ export class Payments implements OnApplicationBootstrap {
   }
   async callback(provider: string, input: PaymentCallbackDto, raw: string, signature: string) {
     this.mock.verifyCallback(input, raw, signature);
+    return this.applyMovement(provider, input, null);
+  }
+  async notifyAli(form: Record<string, string>) {
+    const g = this.channels.ali;
+    if (!g.ready()) throw new BizException('FEATURE_DISABLED');
+    const event = g.notification(form);
+    if (event) await this.applyMovement(g.provider, event, g);
+  }
+  async notifyWx(headers: IncomingHttpHeaders, raw: string) {
+    const g = this.channels.wx;
+    if (!g.ready()) throw new BizException('FEATURE_DISABLED');
+    try {
+      const event = g.notification(headers, raw);
+      if (event) await this.applyMovement(g.provider, event, g);
+    } catch (error) {
+      if (error instanceof BizException) {
+        const d = error.details as
+          { reason?: string; paymentId?: string; requestNo?: string } | undefined;
+        if (
+          d?.paymentId &&
+          d.requestNo &&
+          ['WECHAT_REFUND_ABNORMAL', 'WECHAT_REFUND_CLOSED'].includes(d.reason ?? '')
+        ) {
+          const row = await this.db.client.payment.findUnique({ where: { id: d.paymentId } });
+          if (
+            !row ||
+            row.provider !== g.provider ||
+            row.merchantKey !== g.merchantKey ||
+            row.channelMode !== g.mode
+          )
+            throw new BizException('NOT_FOUND');
+          if (d.requestNo === (row.refundRequestNo ?? row.id))
+            await this.refundProblem(row, d.reason!);
+          return;
+        }
+      }
+      throw error;
+    }
+  }
+  private async synchronize(row: Payment) {
+    const g = this.channels.stored(row);
+    let event: Movement | null;
+    if (row.status === 'REFUNDING') event = await this.refundResult(row, g, false);
+    else event = await g.query(row);
+    if (event) await this.applyMovement(g.provider, event, g);
+    return event;
+  }
+  private async refundResult(row: Payment, g: PaymentGateway, submit: boolean) {
+    if (submit && row.exception?.startsWith('REFUND_')) return null;
+    try {
+      return (await g.queryRefund(row)) ?? (submit ? await g.refund(row) : null);
+    } catch (error) {
+      if (error instanceof BizException) {
+        const reason = (error.details as { reason?: string } | undefined)?.reason;
+        if (reason === 'WECHAT_REFUND_ABNORMAL' || reason === 'WECHAT_REFUND_CLOSED') {
+          await this.refundProblem(row, reason);
+          return null;
+        }
+      }
+      throw error;
+    }
+  }
+  private async refundProblem(row: Payment, reason: string) {
+    const exception =
+      (row.exception === 'LATE_RECEIPT' || row.exception?.startsWith('REFUND_LATE_')
+        ? 'REFUND_LATE_'
+        : 'REFUND_') + reason.replace('WECHAT_REFUND_', '');
+    await this.db.client.payment.updateMany({
+      where: { id: row.id, status: 'REFUNDING', refundRequestNo: row.refundRequestNo },
+      data: { exception },
+    });
+  }
+  async close(type: PaymentBusinessType, no: string, userId: string) {
+    const id = await this.resolve(type, no, userId);
+    const row = await this.db.client.payment.findFirst({
+      where: { businessType: type, businessId: id, status: 'CREATED' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (row) await this.closeAttempt(row);
+    return this.status(type, no, userId);
+  }
+  private async lockGateway(id: string, statuses: ('CREATED' | 'CLOSED')[]) {
+    const key = ulid();
+    const r = await this.db.client.payment.updateMany({
+      where: {
+        id,
+        status: { in: statuses },
+        OR: [{ operationUntil: null }, { operationUntil: { lte: new Date() } }],
+      },
+      data: { operationKey: key, operationUntil: new Date(Date.now() + 45000) },
+    });
+    if (!r.count)
+      throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'PAYMENT_IN_PROGRESS' });
+    return key;
+  }
+  private unlockGateway(id: string, key: string) {
+    return this.db.client.payment.updateMany({
+      where: { id, operationKey: key },
+      data: { operationKey: null, operationUntil: null },
+    });
+  }
+  async refresh(type: PaymentBusinessType, id: string, paymentId: string) {
+    const row = await this.db.client.payment.findFirst({
+      where: { id: paymentId, businessId: id, businessType: type },
+    });
+    if (!row) throw new BizException('NOT_FOUND');
+    if (row.channelMode !== 'MOCK' && ['CREATED', 'REFUNDING', 'CLOSED'].includes(row.status))
+      await this.synchronize(row);
+    return this.view(await this.db.client.payment.findUniqueOrThrow({ where: { id: row.id } }));
+  }
+  async history(type: PaymentBusinessType, id: string) {
+    const rows = await this.db.client.payment.findMany({
+      where: { businessType: type, businessId: id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    return rows.map((r) => ({
+      ...this.view(r),
+      blocksOffline: blocksOffline(r),
+      refundRemark: r.refundRemark,
+      refundRequestNo: r.refundRequestNo,
+      restock: r.restock,
+    }));
+  }
+  private async closeAttempt(row: Payment) {
+    const key = await this.lockGateway(row.id, ['CREATED', 'CLOSED']);
+    try {
+      if (row.channelMode !== 'MOCK') {
+        if (await this.synchronize(row)) return;
+        const confirmed = await this.channels.stored(row).close(row);
+        if (!confirmed && Date.now() < +row.expiresAt + 60000)
+          throw new BizException('INVALID_STATE_TRANSITION', 409, {
+            reason: 'CASHIER_NOT_YET_CLOSED',
+            until: row.expiresAt,
+          });
+      }
+      await this.db.client.payment.updateMany({
+        where: { id: row.id, status: { in: ['CLOSED', 'CREATED'] }, transactionId: null },
+        data: { status: 'CLOSED', gatewayClosedAt: new Date(), activeKey: null },
+      });
+    } finally {
+      await this.unlockGateway(row.id, key);
+    }
+  }
+  private async applyMovement(provider: string, input: Movement, gateway: PaymentGateway | null) {
     const initial = await this.db.client.payment.findUnique({ where: { id: input.paymentId } });
-    if (!initial || initial.provider !== provider) throw new BizException('NOT_FOUND');
+    if (
+      !initial ||
+      initial.provider !== provider ||
+      initial.channelMode !== (gateway?.mode ?? 'MOCK') ||
+      initial.merchantKey !== (gateway?.merchantKey ?? null)
+    )
+      throw new BizException('NOT_FOUND');
     const result = await this.db.client.$transaction(
       async (tx) => {
         const b = await this.lockBusiness(tx, initial.businessType, initial.businessId);
@@ -190,6 +431,18 @@ export class Payments implements OnApplicationBootstrap {
           throw new BizException('VALIDATION_FAILED', 400, [
             { field: 'amount', message: 'Callback amount or currency does not match payment' },
           ]);
+        if (
+          refund &&
+          input.refundRequestNo &&
+          input.refundRequestNo !== (p.refundRequestNo ?? p.id)
+        )
+          throw new BizException('INVALID_STATE_TRANSITION');
+        if (
+          refund &&
+          input.originalTransactionId &&
+          p.transactionId !== input.originalTransactionId
+        )
+          throw new BizException('INVALID_STATE_TRANSITION');
         const previousId = refund ? p.refundTransactionId : p.transactionId;
         if (previousId) {
           if (
@@ -217,58 +470,69 @@ export class Payments implements OnApplicationBootstrap {
         });
         if (duplicate) throw new BizException('INVALID_STATE_TRANSITION');
         const actor = { type: 'SYSTEM' as const, id: null };
+        let exception = p.exception;
+        const paidAt = input.occurredAt ?? new Date();
         if (input.status === 'PAID') {
-          if (
+          const late =
             p.status !== 'CREATED' ||
             b.row.status !== 'AWAITING_PAYMENT' ||
-            p.expiresAt <= new Date() ||
+            p.expiresAt < paidAt ||
             !b.row.paymentDeadlineAt ||
-            b.row.paymentDeadlineAt <= new Date()
-          )
-            throw new BizException('INVALID_STATE_TRANSITION');
-          const payment = {
-            amount: p.amount,
-            currency: p.currency,
-            amountBase: p.amountBase,
-            method: p.provider as RegistrationPaymentMethod,
-            paidAt: new Date().toISOString(),
-            remark: 'MOCK ' + input.transactionId,
-          };
-          if (b.type === 'ORDER')
-            await this.orderTransitions.apply(
-              tx,
-              b.row,
-              { action: 'MARK_PAID', payment },
-              actor,
-              true,
-            );
-          else
-            await this.registrationTransitions.apply(
-              tx,
-              b.row,
-              { action: 'CONFIRM_PAYMENT', payment },
-              actor,
-              true,
-            );
+            b.row.paymentDeadlineAt < paidAt;
+          if (late && !gateway) throw new BizException('INVALID_STATE_TRANSITION');
+          if (late) exception = 'LATE_RECEIPT';
+          else {
+            const payment = {
+              amount: p.amount,
+              currency: p.currency,
+              amountBase: p.amountBase,
+              method: p.provider as RegistrationPaymentMethod,
+              paidAt: paidAt.toISOString(),
+              remark: (gateway?.provider ?? 'MOCK') + ' ' + input.transactionId,
+            };
+            if (b.type === 'ORDER')
+              await this.orderTransitions.apply(
+                tx,
+                b.row,
+                { action: 'MARK_PAID', payment },
+                actor,
+                true,
+              );
+            else
+              await this.registrationTransitions.apply(
+                tx,
+                b.row,
+                { action: 'CONFIRM_PAYMENT', payment },
+                actor,
+                true,
+              );
+          }
         } else if (refund) {
           if (p.status !== 'REFUNDING') throw new BizException('INVALID_STATE_TRANSITION');
-          const value = { amount: p.refundAmount!, remark: p.refundRemark!, restock: p.restock };
-          if (b.type === 'ORDER')
-            await this.orderTransitions.apply(
-              tx,
-              b.row,
-              { action: 'REFUND', refund: value },
-              actor,
-              true,
-            );
-          else
-            await this.registrationTransitions.apply(
-              tx,
-              b.row,
-              { action: 'REFUND', refund: value },
-              actor,
-              true,
-            );
+          if (exception === 'LATE_RECEIPT' || exception?.startsWith('REFUND_LATE_'))
+            exception = 'LATE_RECEIPT_REFUNDED';
+          else {
+            exception = null;
+            const value = { amount: p.refundAmount!, remark: p.refundRemark!, restock: p.restock };
+            if (b.type === 'ORDER')
+              await this.orderTransitions.apply(
+                tx,
+                b.row,
+                { action: 'REFUND', refund: value },
+                actor,
+                true,
+                input.occurredAt,
+              );
+            else
+              await this.registrationTransitions.apply(
+                tx,
+                b.row,
+                { action: 'REFUND', refund: value },
+                actor,
+                true,
+                input.occurredAt,
+              );
+          }
         } else if (p.status !== 'CREATED' && p.status !== 'CLOSED')
           throw new BizException('INVALID_STATE_TRANSITION');
         await tx.payment.update({
@@ -276,22 +540,32 @@ export class Payments implements OnApplicationBootstrap {
           data: {
             status: input.status,
             activeKey: null,
-            callback: JSON.parse(raw) as Prisma.InputJsonValue,
+            exception,
+            checkout: Prisma.DbNull,
+            callback: {
+              status: input.status,
+              amount: input.amount,
+              currency: input.currency,
+              transactionId: input.transactionId,
+            },
             ...(refund
-              ? { refundTransactionId: input.transactionId }
+              ? {
+                  refundTransactionId: input.transactionId,
+                  refundedAt: input.occurredAt ?? new Date(),
+                }
               : { transactionId: input.transactionId }),
-            ...(input.status === 'PAID' ? { paidAt: new Date() } : {}),
+            ...(input.status === 'PAID' ? { paidAt } : {}),
           },
         });
         await this.audit.write(
           {
             adminId: null,
             ip: '',
-            ua: 'MOCK payment callback',
+            ua: (gateway?.provider ?? 'MOCK') + ' payment',
             action: 'payment.' + input.status.toLowerCase(),
             resourceType: 'payments',
             resourceId: p.id,
-            after: input,
+            after: { ...input, occurredAt: input.occurredAt?.toISOString(), exception },
           },
           tx,
         );
@@ -303,21 +577,49 @@ export class Payments implements OnApplicationBootstrap {
     return { ok: true };
   }
   async refund(type: PaymentBusinessType, id: string, input: OnlineRefundDto, actor: AuditActor) {
-    this.mock.enabled();
     const row = await this.db.client.$transaction(
       async (tx) => {
         const b = await this.lockBusiness(tx, type, id),
-          p = await tx.payment.findFirst({
-            where: { businessType: type, businessId: id, status: { in: ['PAID', 'REFUNDING'] } },
-            orderBy: { createdAt: 'desc' },
+          candidates = await tx.payment.findMany({
+            where: {
+              businessType: type,
+              businessId: id,
+              ...(input.paymentId
+                ? { id: input.paymentId }
+                : { status: { in: ['PAID', 'REFUNDING'] } }),
+            },
+            take: 2,
           });
+        if (candidates.length > 1)
+          throw new BizException('INVALID_STATE_TRANSITION', 409, {
+            reason: 'SELECT_PAYMENT_RECEIPT',
+          });
+        const p = candidates[0];
+        if (
+          p?.status === 'REFUNDED' &&
+          p.channelMode !== 'MOCK' &&
+          p.refundAmount === input.amount &&
+          p.refundRemark === input.remark &&
+          p.restock === (input.restock ?? false)
+        )
+          return p;
+        if (p && !['PAID', 'REFUNDING'].includes(p.status))
+          throw new BizException('INVALID_STATE_TRANSITION');
         if (
           !p ||
-          !(type === 'ORDER' ? ['PAID', 'SHIPPED', 'COMPLETED'] : ['CONFIRMED']).includes(
-            b.row.status,
-          )
+          (!p.exception?.includes('LATE') &&
+            !(type === 'ORDER' ? ['PAID', 'SHIPPED', 'COMPLETED'] : ['CONFIRMED']).includes(
+              b.row.status,
+            ))
         )
           throw new BizException('INVALID_STATE_TRANSITION');
+        if (p.channelMode === 'MOCK') this.mock.enabled();
+        else this.channels.stored(p);
+        if (
+          (p.exception === 'LATE_RECEIPT' || p.exception?.startsWith('REFUND_LATE_')) &&
+          (input.amount !== p.amount || input.restock)
+        )
+          throw new BizException('VALIDATION_FAILED');
         if (input.amount > p.amount || (type === 'REGISTRATION' && input.restock))
           throw new BizException('VALIDATION_FAILED');
         if (p.status === 'REFUNDING') {
@@ -327,12 +629,42 @@ export class Payments implements OnApplicationBootstrap {
             p.refundRemark !== input.remark
           )
             throw new BizException('INVALID_STATE_TRANSITION');
+          if (input.retryClosed) {
+            if (
+              !input.paymentId ||
+              input.expectedRefundRequestNo !== (p.refundRequestNo ?? p.id) ||
+              p.provider !== 'WECHAT_PAY' ||
+              !['REFUND_CLOSED', 'REFUND_LATE_CLOSED'].includes(p.exception ?? '')
+            )
+              throw new BizException('INVALID_STATE_TRANSITION');
+            const next = await tx.payment.update({
+              where: { id: p.id },
+              data: {
+                refundRequestNo: ulid(),
+                exception: p.exception === 'REFUND_LATE_CLOSED' ? 'LATE_RECEIPT' : null,
+                retryAfter: null,
+              },
+            });
+            await this.audit.write(
+              {
+                ...actor,
+                action: 'payment.retry_closed_refund',
+                resourceType: 'payments',
+                resourceId: p.id,
+                after: { refundRequestNo: next.refundRequestNo },
+              },
+              tx,
+            );
+            return next;
+          }
           return p;
         }
+        if (input.retryClosed) throw new BizException('INVALID_STATE_TRANSITION');
         const saved = await tx.payment.update({
           where: { id: p.id },
           data: {
             status: 'REFUNDING',
+            refundRequestNo: p.id,
             refundAmount: input.amount,
             refundRemark: input.remark,
             restock: input.restock ?? false,
@@ -352,12 +684,19 @@ export class Payments implements OnApplicationBootstrap {
       },
       { isolationLevel: 'ReadCommitted' },
     );
+    if (row.status === 'REFUNDED') return this.view(row);
+    if (row.channelMode !== 'MOCK') {
+      const g = this.channels.stored(row);
+      const event = await this.refundResult(row, g, true);
+      if (event) await this.applyMovement(g.provider, event, g);
+      return this.view(await this.db.client.payment.findUniqueOrThrow({ where: { id: row.id } }));
+    }
     return this.view(row);
   }
   async complete(id: string, ticket: string, decision: string) {
     const action = this.mock.checkout(id, ticket),
       row = await this.db.client.payment.findUnique({ where: { id } });
-    if (!row) throw new BizException('NOT_FOUND');
+    if (!row || row.channelMode !== 'MOCK') throw new BizException('NOT_FOUND');
     if (
       !['PAID', 'FAILED', 'REFUNDED'].includes(decision) ||
       (action === 'REFUND') !== (decision === 'REFUNDED')
@@ -368,29 +707,69 @@ export class Payments implements OnApplicationBootstrap {
     await this.callback(row.provider, input, raw, this.mock.signature(raw));
     return this.oauth.safeUrl(row.returnUrl).href;
   }
+  private async defer(id: string) {
+    await this.db.client.payment.updateMany({
+      where: { id },
+      data: { retryAfter: new Date(Date.now() + 30 * 60000) },
+    });
+  }
   async expire() {
     const expired = await this.db.client.payment.findMany({
-      where: { status: 'CREATED', expiresAt: { lte: new Date() } },
-      take: 500,
+      where: {
+        AND: [
+          { OR: [{ retryAfter: null }, { retryAfter: { lte: new Date() } }] },
+          {
+            OR: [
+              { status: 'CREATED', expiresAt: { lte: new Date() } },
+              {
+                status: 'CLOSED',
+                channelMode: { not: 'MOCK' },
+                gatewayClosedAt: null,
+                transactionId: null,
+              },
+            ],
+          },
+        ],
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: 100,
     });
-    let count = 0;
-    for (const row of expired)
-      count += await this.db.client.$transaction(
-        async (tx) => {
-          await this.lockBusiness(tx, row.businessType, row.businessId);
-          return (
-            await tx.payment.updateMany({
-              where: { id: row.id, status: 'CREATED', expiresAt: { lte: new Date() } },
-              data: { status: 'CLOSED', activeKey: null },
-            })
-          ).count;
-        },
-        { isolationLevel: 'ReadCommitted' },
-      );
-    return { closed: count };
+    let closed = 0;
+    for (const row of expired) {
+      try {
+        await this.closeAttempt(row);
+        closed++;
+      } catch {
+        await this.defer(row.id);
+        logger.warn({ paymentId: row.id }, 'Provider close pending');
+      }
+    }
+    const refunds = await this.db.client.payment.findMany({
+      where: {
+        channelMode: { not: 'MOCK' },
+        status: 'REFUNDING',
+        AND: [
+          { OR: [{ retryAfter: null }, { retryAfter: { lte: new Date() } }] },
+          { OR: [{ exception: null }, { exception: 'LATE_RECEIPT' }] },
+        ],
+      },
+      take: 100,
+      orderBy: { updatedAt: 'asc' },
+    });
+    for (const row of refunds) {
+      try {
+        const g = this.channels.stored(row);
+        const event = await this.refundResult(row, g, true);
+        if (event) await this.applyMovement(g.provider, event, g);
+        else await this.defer(row.id);
+      } catch {
+        await this.defer(row.id);
+        logger.warn({ paymentId: row.id }, 'Provider refund pending');
+      }
+    }
+    return { closed };
   }
   async reconcile(date = businessDate(new Date(Date.now() - 86400000)), alert = false) {
-    this.mock.enabled();
     if (
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       !Number.isFinite(Date.parse(date)) ||
@@ -400,7 +779,7 @@ export class Payments implements OnApplicationBootstrap {
     const range = businessRange({ from: date, to: date }),
       [payments, ledger] = await Promise.all([
         this.db.client.payment.findMany({
-          where: { OR: [{ createdAt: range }, { updatedAt: range }] },
+          where: { channelMode: 'MOCK', OR: [{ createdAt: range }, { updatedAt: range }] },
         }),
         this.db.client.mockPaymentLedger.findMany({ where: { updatedAt: range } }),
       ]);
@@ -432,6 +811,56 @@ export class Payments implements OnApplicationBootstrap {
         reason = 'STATUS_OR_TRANSACTION_MISMATCH';
       if (reason) differences.push({ paymentId: id, reason });
     }
+    const live = await this.db.client.payment.findMany({
+      where: {
+        channelMode: { not: 'MOCK' },
+        OR: [{ paidAt: range }, { refundedAt: range }, { updatedAt: range }],
+      },
+    });
+    const checked = new Set(ids);
+    for (const g of this.channels.gateways) {
+      const own = live.filter((p) => p.provider === g.provider);
+      if (!g.ready() && !own.length) continue;
+      try {
+        const entries = await g.bill(date);
+        const expected = new Map<string, { amount: number; id: string | null }>();
+        const falls = (d: Date | null) =>
+          !!d && (!range.gte || d >= range.gte) && (!range.lt || d < range.lt);
+        for (const p of own) {
+          checked.add(p.id);
+          if (p.merchantKey !== g.merchantKey || p.channelMode !== g.mode) {
+            differences.push({ paymentId: p.id, reason: 'MERCHANT_MISMATCH' });
+            continue;
+          }
+          if (p.exception && p.exception !== 'LATE_RECEIPT_REFUNDED')
+            differences.push({ paymentId: p.id, reason: p.exception });
+          if (falls(p.paidAt))
+            expected.set(p.id + ':pay', { amount: p.amount, id: p.transactionId });
+          if (falls(p.refundedAt))
+            expected.set(p.id + ':refund', { amount: p.refundAmount!, id: p.refundTransactionId });
+        }
+        for (const e of entries) {
+          checked.add(e.paymentId);
+          const key = e.paymentId + (e.refund ? ':refund' : ':pay'),
+            p = expected.get(key);
+          if (
+            !p ||
+            p.amount !== e.amount ||
+            e.currency !== 'CNY' ||
+            (e.transactionId && p.id !== e.transactionId)
+          )
+            differences.push({
+              paymentId: e.paymentId,
+              reason: p ? 'AMOUNT_OR_TRANSACTION_MISMATCH' : 'MISSING_LOCAL_RECEIPT',
+            });
+          expected.delete(key);
+        }
+        for (const key of expected.keys())
+          differences.push({ paymentId: key.split(':')[0], reason: 'MISSING_PLATFORM_RECEIPT' });
+      } catch {
+        differences.push({ paymentId: g.provider, reason: 'BILL_UNAVAILABLE' });
+      }
+    }
     if (alert && differences.length) {
       logger.error({ date, differences }, 'Payment reconciliation mismatch');
       await this.audit.write({
@@ -443,6 +872,6 @@ export class Payments implements OnApplicationBootstrap {
         after: { date, differences },
       });
     }
-    return { date, checked: ids.length, differences };
+    return { date, checked: checked.size, differences };
   }
 }

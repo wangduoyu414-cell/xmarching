@@ -26,7 +26,9 @@ export type CatalogType =
   | 'PRODUCT_CATEGORY'
   | 'TEAM'
   | 'WORK'
-  | 'VOTE_CAMPAIGN';
+  | 'VOTE_CAMPAIGN'
+  | 'COURSE'
+  | 'LESSON';
 interface Definition {
   fields: readonly string[];
   nullable: readonly string[];
@@ -37,6 +39,30 @@ interface Definition {
   json?: string[];
 }
 const definitions: Record<CatalogType, Definition> = {
+  COURSE: {
+    fields: [
+      'slug',
+      'track',
+      'level',
+      'title',
+      'summary',
+      'description',
+      'coverFileId',
+      'teacherId',
+      'access',
+      'sort',
+    ],
+    nullable: ['summary', 'description', 'coverFileId', 'teacherId'],
+    files: { coverFileId: 'CONTENT_IMAGE' },
+    state: true,
+    sort: ['sort', 'createdAt', 'publishedAt'],
+  },
+  LESSON: {
+    fields: ['courseId', 'title', 'summary', 'freePreview', 'sort'],
+    nullable: ['summary'],
+    files: {},
+    sort: ['sort', 'createdAt'],
+  },
   VOTE_CAMPAIGN: {
     fields: [
       'title',
@@ -157,11 +183,13 @@ const definitions: Record<CatalogType, Definition> = {
       'country',
       'position',
       'positionLabel',
+      'region',
+      'regionCode',
       'bio',
       'enabled',
       'sort',
     ],
-    nullable: ['avatarFileId', 'positionLabel', 'bio'],
+    nullable: ['avatarFileId', 'positionLabel', 'region', 'regionCode', 'bio'],
     files: { avatarFileId: 'CONTENT_IMAGE' },
     sort: ['sort'],
   },
@@ -233,6 +261,10 @@ export type CatalogQuery = CatalogQueryDto & {
   eventId?: string;
   teamId?: string;
   videoStatus?: string;
+  courseId?: string;
+  track?: string;
+  level?: string;
+  teacherId?: string;
 };
 @Injectable()
 export class ContentCatalog {
@@ -290,7 +322,7 @@ export class ContentCatalog {
             ]),
           ),
         );
-    if (type === 'WORK') {
+    if (type === 'WORK' || type === 'LESSON') {
       const video = row.video as Record<string, unknown>;
       result.video = video?.videoId
         ? Object.fromEntries(Object.entries(video).filter(([key]) => key !== 'pendingDeleteIds'))
@@ -314,6 +346,10 @@ export class ContentCatalog {
       'seasonId',
       'eventId',
       'teamId',
+      'courseId',
+      'track',
+      'level',
+      'teacherId',
     ] as const)
       if (q[field] !== undefined) where[field] = q[field];
     if (q.videoStatus) where.video = { path: '$.status', equals: q.videoStatus };
@@ -422,7 +458,10 @@ export class ContentCatalog {
         if (row.id) {
           const items = await tx.voteItem.findMany({ where: { campaignId: String(row.id) } });
           const mismatch = await tx.work.count({
-            where: { id: { in: items.map((item) => item.workId) }, seasonId: { not: season.id } },
+            where: {
+              id: { in: items.flatMap((item) => (item.workId ? [item.workId] : [])) },
+              seasonId: { not: season.id },
+            },
           });
           if (mismatch)
             throw new BizException('VALIDATION_FAILED', 400, [
@@ -430,6 +469,31 @@ export class ContentCatalog {
             ]);
         }
       }
+    }
+    if (type === 'COURSE') {
+      const track = await tx.expertSpecialty.findUnique({ where: { code: String(row.track) } });
+      if (!track?.track)
+        throw new BizException('VALIDATION_FAILED', 400, [
+          { field: 'track', message: 'Choose a discipline marked as a course track' },
+        ]);
+      if (row.teacherId) {
+        const teacher = await tx.expert.findFirst({
+          where: { id: String(row.teacherId), deletedAt: null },
+        });
+        if (!teacher)
+          throw new BizException('VALIDATION_FAILED', 400, [
+            { field: 'teacherId', message: 'Teacher must be an existing Hall of Fame profile' },
+          ]);
+      }
+    }
+    if (type === 'LESSON') {
+      const course = await tx.course.findFirst({
+        where: { id: String(row.courseId), deletedAt: null },
+      });
+      if (!course)
+        throw new BizException('VALIDATION_FAILED', 400, [
+          { field: 'courseId', message: 'Existing course required' },
+        ]);
     }
     if (type === 'WORK') {
       const season = await tx.season.findFirst({
@@ -597,6 +661,7 @@ export class ContentCatalog {
                   createdBy: actor.adminId,
                   ...(def.state ? { status: 'DRAFT' } : {}),
                   ...(type === 'WORK' ? { video: {}, featured: next.featured ?? false } : {}),
+                  ...(type === 'LESSON' ? { video: {} } : {}),
                 },
               });
           await this.audit.write(
@@ -652,20 +717,39 @@ export class ContentCatalog {
           throw new BizException('VALIDATION_FAILED', 400, [
             { field: 'video', message: 'Video must be READY before publishing' },
           ]);
+        if (type === 'COURSE' && action === 'publish') {
+          const ready = await tx.lesson.count({
+            where: {
+              courseId: old.id,
+              deletedAt: null,
+              video: { path: '$.status', equals: 'READY' },
+            },
+          });
+          if (!ready)
+            throw new BizException('VALIDATION_FAILED', 400, [
+              { field: 'lessons', message: 'Add at least one lesson with a ready video' },
+            ]);
+        }
         if (type === 'VOTE_CAMPAIGN' && action === 'publish') {
           if (old.status === 'CANCELLED') throw new BizException('INVALID_STATE_TRANSITION');
           const items = await tx.voteItem.findMany({ where: { campaignId: old.id } });
-          const valid = await tx.work.count({
-            where: {
-              id: { in: items.map((i) => i.workId) },
-              status: 'PUBLISHED',
-              deletedAt: null,
-              publishedAt: { lte: new Date() },
-            },
-          });
+          const workIds = items.flatMap((i) => (i.workId ? [i.workId] : [])),
+            teamIds = items.flatMap((i) => (i.teamId ? [i.teamId] : []));
+          const valid =
+            (await tx.work.count({
+              where: {
+                id: { in: workIds },
+                status: 'PUBLISHED',
+                deletedAt: null,
+                publishedAt: { lte: new Date() },
+              },
+            })) +
+            (await tx.team.count({
+              where: { id: { in: teamIds }, status: 'PUBLISHED', deletedAt: null },
+            }));
           if (!items.length || valid !== items.length)
             throw new BizException('VALIDATION_FAILED', 400, [
-              { field: 'items', message: 'Published works are required' },
+              { field: 'items', message: 'Published works or teams are required' },
             ]);
         }
         if (action === 'publish') {
@@ -683,8 +767,12 @@ export class ContentCatalog {
                 ? { status: 'CANCELLED' }
                 : {
                     status:
-                      action === 'publish' ? 'PUBLISHED' : type === 'WORK' ? 'OFFLINE' : 'DRAFT',
-                    ...(type === 'WORK' && action === 'publish'
+                      action === 'publish'
+                        ? 'PUBLISHED'
+                        : type === 'WORK' || type === 'COURSE'
+                          ? 'OFFLINE'
+                          : 'DRAFT',
+                    ...((type === 'WORK' || type === 'COURSE') && action === 'publish'
                       ? { publishedAt: old.publishedAt ?? new Date() }
                       : {}),
                   };

@@ -18,7 +18,7 @@ import {
   ExpertDetailDto,
   ExpertPublicQueryDto,
   ExpertDistributionDto,
-  SpecialtyItemDto,
+  SpecialtyOptionDto,
   AboutViewDto,
 } from '../../domain/content/catalog-public.dto';
 @ApiTags('About and marketing')
@@ -78,9 +78,9 @@ export class CatalogController {
     return this.cached('/leaders', q, req, ['about'], (lang) => this.catalog.leaders(lang));
   }
   @Get('expert-specialties')
-  @ApiDataResponse(SpecialtyItemDto, { array: true })
+  @ApiDataResponse(SpecialtyOptionDto, { array: true })
   specialties(@Query() q: SiteQuery, @Req() req: HttpRequest) {
-    return this.cached('/expert-specialties', q, req, ['experts'], (lang) =>
+    return this.cached('/expert-specialties', q, req, ['experts', 'courses'], (lang) =>
       this.catalog.specialties(lang),
     );
   }

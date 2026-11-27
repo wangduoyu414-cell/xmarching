@@ -395,6 +395,16 @@ describe('P3 voting campaigns and atomic daily quotas', () => {
         {},
         { startAt: new Date(Date.now() - 10000).toISOString() },
       );
+      const unranked = (await api.get('/api/v1/vote-campaigns/' + c.id).expect(200)).body.data
+        .items;
+      expect(unranked.find((i: { itemId: string }) => i.itemId === item.id)).toMatchObject({
+        voteCount: 0,
+        rank: null,
+      });
+      expect(
+        (await api.get('/api/v1/rankings?type=POPULAR&campaignId=' + c.id).expect(200)).body.data
+          .entries,
+      ).toEqual([]);
       await cast(c.id, item.id, 0).expect(200);
       await cast(c.id, item.id, 1).expect(200);
       const path = '/api/v1/rankings?type=POPULAR&campaignId=' + c.id;

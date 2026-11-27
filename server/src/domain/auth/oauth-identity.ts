@@ -64,9 +64,12 @@ export async function attachOAuth(tx: Prisma.TransactionClient, proof: OAuthProo
   await activeOAuthGrant(tx, proof);
   const owner = await findOAuth(tx, proof);
   if (owner && owner.userId !== userId) throw new BizException('INVALID_STATE_TRANSITION');
-  await tx.userIdentity.upsert({
+  const identity = await tx.userIdentity.upsert({
     where: { provider_openId: { provider: proof.provider, openId: proof.openId } },
-    update: proof.tokenCipher ? { tokenCipher: proof.tokenCipher } : {},
+    update: {
+      ...(proof.tokenCipher ? { tokenCipher: proof.tokenCipher } : {}),
+      verifiedAppId: proof.mode === 'LIVE' ? proof.clientId : null,
+    },
     create: {
       id: ulid(),
       userId,
@@ -75,6 +78,8 @@ export async function attachOAuth(tx: Prisma.TransactionClient, proof: OAuthProo
       unionId: proof.unionId,
       profile: proof.profile,
       tokenCipher: proof.tokenCipher,
+      verifiedAppId: proof.mode === 'LIVE' ? proof.clientId : null,
     },
   });
+  return proof.provider === 'WECHAT_MP' && proof.mode === 'LIVE' ? identity.id : undefined;
 }

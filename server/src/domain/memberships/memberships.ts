@@ -20,7 +20,7 @@ import { Audit, AuditActor } from '../../common/audit';
 import { RateLimit } from '../../common/redis-tools';
 import { pageResult, parseSort } from '../../common/pagination';
 import { businessRange } from '../../common/date-range';
-import { Settings } from '../site/settings';
+import { Settings, businessDate } from '../site/settings';
 import { Consents } from '../auth/consents';
 import { lockAccount } from '../auth/account-state';
 import { Verification } from '../auth/verification';
@@ -106,7 +106,7 @@ export class Memberships implements OnApplicationBootstrap {
       level: { code: level.code, name: resolveText(level.name, lang, locales).value },
       type: row.type,
       role: row.role,
-      realName: row.realName ?? '',
+      realName: row.realName ?? row.organizationName ?? '',
       idType: row.idType,
       idNumberMasked: row.idNumberMasked ?? '',
       phone:
@@ -204,10 +204,13 @@ export class Memberships implements OnApplicationBootstrap {
       key,
       user,
       {
+        link: '/me/membership',
         memberNo: row.memberNo ?? '',
         reason: row.rejectReason ?? row.revokeReason ?? '',
         validTo: row.validTo?.toISOString() ?? '',
-        realName: row.realName ?? '',
+        validityZh: row.validTo ? businessDate(row.validTo) : '长期有效',
+        validityEn: row.validTo ? businessDate(row.validTo) : 'No expiration date',
+        realName: row.realName ?? row.organizationName ?? '',
       },
       tx,
     );
@@ -336,7 +339,14 @@ export class Memberships implements OnApplicationBootstrap {
                 'EMAIL',
                 email,
                 'zh-CN',
-                { realName: row.realName ?? '', membershipId: row.id },
+                {
+                  realName: row.realName ?? row.organizationName ?? '',
+                  membershipId: row.id,
+                  reviewUrl: new URL(
+                    '/members/memberships?id=' + row.id,
+                    this.env.get('ADMIN_ORIGIN'),
+                  ).href,
+                },
                 undefined,
                 undefined,
                 tx,

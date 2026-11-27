@@ -7,6 +7,8 @@ export const MIME_EXT: Record<string, string> = {
   'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
 };
 export function sniffFile(
   data: Buffer,
@@ -43,6 +45,15 @@ export function sniffFile(
     }
   }
   if (mime === 'application/pdf' && data.subarray(0, 5).toString('ascii') === '%PDF-')
+    return { width: null, height: null };
+  // Judge recordings: MP3 (ID3 tag or MPEG frame sync) and M4A (ISO base media "ftyp" box).
+  if (
+    mime === 'audio/mpeg' &&
+    (data.subarray(0, 3).toString('ascii') === 'ID3' ||
+      (data.length > 1 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0))
+  )
+    return { width: null, height: null };
+  if (mime === 'audio/mp4' && data.subarray(4, 8).toString('ascii') === 'ftyp')
     return { width: null, height: null };
   if (
     ['xlsx', 'docx'].includes(MIME_EXT[mime]) &&

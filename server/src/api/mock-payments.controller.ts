@@ -24,7 +24,7 @@ export class MockPaymentsController {
   async page(@Param('id') id: string, @Query('ticket') ticket: string, @Res() res: Response) {
     const action = this.mock.checkout(id, ticket ?? ''),
       row = await this.db.client.payment.findUnique({ where: { id } });
-    if (!row) throw new BizException('NOT_FOUND');
+    if (!row || row.channelMode !== 'MOCK') throw new BizException('NOT_FOUND');
     const currency = await this.db.client.currency.findUniqueOrThrow({
         where: { code: row.currency },
       }),

@@ -1,3 +1,4 @@
+import { acquisitionCode } from '../marketing/sources';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -321,6 +322,7 @@ export class Orders {
         }
         const row = await tx.order.create({
           data: {
+            sourceCode: await acquisitionCode(tx, req),
             id: ulid(),
             orderNo: await nextNumber(tx, 'order', new Date()),
             userId: p.id,

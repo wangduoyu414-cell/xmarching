@@ -98,6 +98,7 @@ export class OrderTransitions implements OnApplicationBootstrap {
     input: OrderTransitionDto,
     actor: OrderActor,
     online = false,
+    refundedAt?: Date,
   ) {
     await requireOffline(tx, 'ORDER', row.id, input, online);
     const allowed = (statuses: string[]) => {
@@ -182,7 +183,7 @@ export class OrderTransitions implements OnApplicationBootstrap {
       }
       case 'REFUND': {
         allowed(['PAID', 'SHIPPED', 'COMPLETED']);
-        const refund = this.payments.refund(input.refund, row),
+        const refund = this.payments.refund(input.refund, row, refundedAt),
           items = await this.lockItems(tx, row.id);
         if (input.refund!.restock)
           await this.inventory(tx, row, items, 'ORDER_REFUND_RESTOCK', actor);

@@ -1,6 +1,6 @@
 # xmarching 后端
 
-P0～P5 后端本地交付。NestJS 12、Prisma 7、MySQL 8、Redis 7、BullMQ 6；TypeScript strict。官网和管理界面由前端实现。功能、使用方式和验证证据见 [全后端交接](../docs/handoff/backend-complete.md)；三方平台与支付按本轮范围提供 MOCK，真实适配和生产上线仍待后续完成。
+P0～P5 后端本地交付。NestJS 12、Prisma 7、MySQL 8、Redis 7、BullMQ 6；TypeScript strict。官网和管理界面由前端实现。功能、使用方式和验证证据见 [全后端交接](../docs/handoff/backend-complete.md)；正式平台联调按商户及应用资料逐项办理。支付宝和微信支付适配见下文，当前默认线下收款。
 
 ## 本地运行
 
@@ -50,6 +50,19 @@ Jest 使用 Node 24 的实验 VM 模块以兼容 NestJS 12 的 ESM 包。`pnpm o
 
 `pnpm db:migrate` 应用已保存的迁移，不能替代实际数据库运行验证。`pnpm db:seed` 创建 14 种语言、13 个币种、249 个 ISO 国家/地区、7 个角色、23 个默认配置和初始管理员，重复执行保留已有编辑值。数据包中的 XK 非 ISO 正式分配项未导入。
 
+## 官网资料版
+
+`SEED_PUBLIC_CONTENT=true` 在独立库中导入素材总库有依据的资料，包括津宝 2026、刘新波、行进艺术培训基地、联盟简介、官方邮箱、企业微信和四个平台的账号名称。导入会保留后续编辑，刷新内容缓存并发起搜索重建。未审核的协议保留为草稿。资料版与 `SEED_DEMO=true` 互斥，检测到已知演示赛事或已发布的占位协议时会拒绝导入。现有订单、报名和测试账号继续留在原开发库。
+
+从仓库根目录运行本地资料版后端，使用独立的数据库、Redis、搜索和对象存储卷。官网 API 在 3010，公开素材在 9010。本地演示后端仍使用 3000。
+
+```sh
+docker compose --env-file server/.env -p xmarching-public-preview \
+  -f deploy/docker-compose.yml -f deploy/docker-compose.public-preview.yml up -d --build
+```
+
+官网资料版使用 `API_ORIGIN=http://127.0.0.1:3010`、`SITE_ORIGIN=http://127.0.0.1:3011`、`SITE_NOINDEX=true` 和 `SITE_DEMO=false`。例如，在 `apps/web` 运行 `pnpm exec next dev --port 3011` 时传入这四个环境变量。独立构建与演示站各用新的输出目录，并为每个 standalone 构建使用新的运行目录。这样渲染缓存也随数据源隔离。完整操作和验收见 [官网完成度走查](../docs/handoff/public-web-completion-audit.md)。
+
 ## 开发演示内容
 
 在项目根目录执行下列命令，将设计稿演示内容导入当前本地开发库：
@@ -61,9 +74,11 @@ docker compose --env-file server/.env -f deploy/docker-compose.yml exec -T \
 
 宿主机可在 `server/` 执行 `NODE_ENV=development SEED_DEMO=true pnpm db:seed`。必须同时显式设置 development/test 和 SEED_DEMO=true，生产环境禁止导入；`.env` 默认保持关闭。重复导入保留后台已编辑的内容、库存、账号状态和当前赛季，不重置演示密码。
 
-包含 2026 已发布/2027 草稿赛季、4 赛事、8 文章、3 基地、8 位领导、9 位专家、6 商品/12 SKU、7 合作方、2 轮播及 3 用户，另有 6 种状态报名、7 种状态订单、3 个虚构队伍、4 个测试视频作品、1 个投票活动和 3 条成绩。历史赛事按真实日期显示已结束，另有首次导入时未来 90 天的 ONLINE 演示赛事。文字、品牌图片与占位联系方式仅供开发，来源和限制见 `prisma/seed/assets/README.md`。
+包含 2026 已发布/2027 草稿赛季、5 赛事、8 文章、3 基地、8 位领导、10 位专家、6 商品/12 SKU、2 轮播及 3 用户，另有 6 种状态报名、7 种状态订单、3 个虚构队伍、4 个测试视频作品、1 个投票活动和 3 条成绩。历史赛事按真实日期显示已结束，另有首次导入时未来 90 天的 ONLINE 演示赛事。文字、品牌图片与占位联系方式仅供开发，来源和限制见 `prisma/seed/assets/README.md`。
 
 演示登录邮箱为 `approved@demo.example.test`、`pending@demo.example.test`、`minor@demo.example.test`，初始密码均为 `DemoPass1234!`；依次为通过审核的会员、待审会员、带监护人信息的 13 岁账号。种子会上传真实图片、失效缓存并异步重建搜索。素材保留公开用途前缀，如开发 `content_image/demo/v1/`、测试 `content_image/demo/test/v1/`，测试清理不会删除开发素材。
+
+开发演示种子保留津宝 2026 的组别、日程、赛场图集，以及刘新波的肖像和中英文简介。资料来自本项目素材库，整理后的内容在 `prisma/seed/jinbao-2026.json`。重建开发库时执行上面的演示导入命令。未经确认的合作方和会员规模不进入初始展示。
 
 ## 搜索与局部验证
 
@@ -91,3 +106,21 @@ P0 的管理员、角色、密码、TOTP 有效状态写入与审计在同一 My
 - [部署维护手册](../deploy/OPERATIONS.md)：生产Compose/Nginx模板、发布与回滚、每日备份、隔离恢复、日志告警、搜索、汇率和加密密钥轮换。
 - `pnpm keys:reencrypt`只读检查密文；显式加`--apply`才用当前活动密钥分批更新。必须先部署包含新旧密钥的配置，不得提前删除旧密钥。
 - 生产模板为`.env.production.example`，不含真实凭据；未完成真实供应商适配前，生产模式会拒绝启动。
+
+## 支付宝和微信支付
+
+未配置商户时使用线下收款。在后台「站点设置 → 功能开关」可以查看渠道、主体和结算币种的待配置状态。生产密钥只由部署端读取，各字段见 [.env.example](.env.example)。应用私钥和平台验签公钥可由密钥管理系统注入 PEM 文本，保留换行或使用字面量 \n。开发和生产分别使用各自的域名、数据库与密钥。
+
+| 渠道 | 商户配置 | 开放条件 |
+|---|---|---|
+| 支付宝 | `ALIPAY_ENV` 选 `SANDBOX` 或 `LIVE`，配置应用 ID、收款方 seller ID、应用 RSA 私钥、支付宝 RSA 公钥。此适配使用普通公钥 RSA2 模式 | `ALIPAY_METHODS` 填已签约的 `PC,WAP` 子集，`ALIPAY_BUSINESSES` 填允许该商户收款的 `ORDER,REGISTRATION` 子集。支付宝沙箱使用独立的 `*_sandbox` 或 `*_test` 数据库 |
+| 微信支付 | 直连商户 API v3 微信支付公钥模式，配置绑定的 AppID、商户号、商户证书序列号、商户私钥、微信支付公钥 ID、公钥和 API v3 密钥 | `WX_PAY_METHODS` 填实际开通的 `NATIVE,H5,JSAPI` 子集，`WX_PAY_BUSINESSES` 按相同业务类型配置。JSAPI 需要同 AppID 的公众号网页授权和已验证登录会话 |
+| 渠道展示 | 两个前缀下的 `PAYEE_NAME`、`SETTLEMENT_CURRENCY` 仅呈现经确认的商户签约信息，空值显示待确认 | 程序使用人民币作为直连商户实收币种，显示页选用的其他币种仍保留原报价。商家结算币种由合同确定 |
+
+允许新付款还需要部署环境选 `PAYMENT_MODE=GATEWAY`、设置公网 HTTPS 的 `APP_BASE_URL`、打开站点 `features.onlinePayment`。商城另须设置 `order.config.mode=ONLINE_PAYMENT`。商户只获准收取其中一类费用时只配置对应业务。证书模式的支付宝、微信服务商/分账模式需要各自的适配与签约。
+
+- 支付宝异步通知使用 `/api/v1/payments/notify/alipay`，微信支付与退款通知使用 `/api/v1/payments/notify/wechat`。回跳只查询状态。收到正确签名后核对应用、商户、商户单号和金额；微信另验证平台公钥 ID、时间戳并解密通知。
+- 订单与报名使用现有支付单号。超时、取消或其他已处理业务收到真实成功回执时，财务在支付流水里查看迟到款并按原流水退款。微信关单或支付宝收银台关闭未获确认时继续保留该笔尝试，直至原支付期限及关闭确认条件满足。
+- 「营收统计 → 支付对账」使用支付宝交易明细或微信 v3 交易账单。每天上海时间 11:15 核对前一日，运营也可手工指定日期。缺少账单或不能识别明细时报告账单不可用；金额或交易号不匹配的流水列入差异。微信退款异常可在商户平台处理后重新查单；网关已确认关闭的退款可在原流水下明确重试。
+- 暂停新收款用站点功能开关或移除相应业务类型。保留原商户凭据以完成在途通知、退款和历史账单核对。模拟支付仅可在隔离的开发或测试环境显式使用 `MOCK`，不能与网关凭据混用。
+- 本机验收使用临时生成的签名密钥、加密通知和隔离数据库，没有连接真实商户或发生资金流动。平台签约、正式域名、微信真机、真实账单及实收退款均须由商户提供资料后验收。[支付宝官方 SDK](https://github.com/alipay/alipay-sdk-nodejs-all) · [微信支付 Native 接入](https://pay.wechatpay.cn/doc/v3/merchant/4012791891) · [微信支付 JSAPI 接入](https://pay.wechatpay.cn/doc/v3/merchant/4012791870) · [微信退款](https://pay.wechatpay.cn/doc/v3/merchant/4013071031)

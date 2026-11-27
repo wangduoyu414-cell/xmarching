@@ -7,6 +7,7 @@ import { HttpRequest } from '../../common/http';
 import { Files } from '../../domain/files/files';
 import {
   AdminUploadDto,
+  AdminFileViewDto,
   FileAltDto,
   FileQueryDto,
   FileUrlDto,
@@ -35,13 +36,13 @@ export class AdminFilesController {
   }
   @RequirePermissions('file:read')
   @Get('files')
-  @ApiDataResponse(FileViewDto, { page: true })
+  @ApiDataResponse(AdminFileViewDto, { page: true })
   list(@Query() q: FileQueryDto) {
     return this.files.list(q);
   }
   @RequirePermissions('file:write')
   @Patch('files/:id')
-  @ApiDataResponse(FileViewDto)
+  @ApiDataResponse(AdminFileViewDto)
   alt(@Param('id') id: string, @Body() input: FileAltDto, @Req() req: HttpRequest) {
     return this.files.alt(req.principal!, id, input.alt, auditActor(req));
   }

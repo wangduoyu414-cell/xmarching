@@ -25,6 +25,7 @@ import { PhoneDto } from '../auth/user.dto';
 import { ContentCountryDto, MoneyDto } from '../content/shared.dto';
 import { CustomerServiceItemDto } from '../content/customer-services.dto';
 import { FileViewDto } from '../files/dto';
+import { ImageDto } from '../auth/user-response.dto';
 import { MemberUserDto, TimelineDto } from '../memberships/dto';
 export const REGISTRATION_STATUSES = [
   'SUBMITTED',
@@ -100,6 +101,42 @@ export class RegistrationInputDto extends RegistrationQuoteInputDto {
   @IsString()
   @MaxLength(500)
   remark?: string;
+  @ApiPropertyOptional({
+    description:
+      '队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页',
+  })
+  @ValidateIf((_o, v) => v !== undefined && v !== null)
+  @IsString()
+  @Length(26, 26)
+  teamPhotoFileId?: string | null;
+  @ApiPropertyOptional({ description: '队伍简介（公开展示，最多 1000 字）' })
+  @ValidateIf((_o, v) => v !== undefined && v !== null)
+  @IsString()
+  @MaxLength(1000)
+  teamIntro?: string | null;
+}
+export const REGISTRATION_DOCUMENT_KINDS = ['CERTIFICATE', 'JUDGE_AUDIO', 'OTHER'] as const;
+export class RegistrationDocumentInputDto {
+  @ApiProperty({
+    enum: REGISTRATION_DOCUMENT_KINDS,
+    description: 'CERTIFICATE 获奖证书；JUDGE_AUDIO 评委录音点评；OTHER 其他赛后资料',
+  })
+  @IsIn(REGISTRATION_DOCUMENT_KINDS)
+  kind!: (typeof REGISTRATION_DOCUMENT_KINDS)[number];
+  @ApiProperty({ description: '以 REGISTRATION_DOCUMENT 用途上传的私有文件' })
+  @IsString()
+  @Length(26, 26)
+  fileId!: string;
+  @ApiProperty() @IsString() @Length(1, 100) title!: string;
+}
+export class RegistrationDocumentViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: REGISTRATION_DOCUMENT_KINDS }) kind!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() mime!: string;
+  @ApiProperty({ type: 'integer' }) size!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 }
 export class RegistrationUpdateDto extends OmitType(RegistrationInputDto, ['eventId'] as const) {}
 export class RegistrationQuoteDto {
@@ -158,6 +195,15 @@ export class RegistrationViewDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) approvedAt!: Date | null;
   @ApiProperty({ type: [TimelineDto] }) timeline!: TimelineDto[];
   @ApiProperty({ type: [CustomerServiceItemDto] }) customerServices!: CustomerServiceItemDto[];
+  @ApiProperty({ type: ImageDto, nullable: true }) teamPhoto!: ImageDto | null;
+  @ApiProperty({ type: String, nullable: true }) teamIntro!: string | null;
+  @ApiProperty({
+    type: [RegistrationDocumentViewDto],
+    description: '赛后由组委会上传的证书、评委录音点评等',
+  })
+  documents!: RegistrationDocumentViewDto[];
+  @ApiProperty({ type: String, nullable: true, description: '审核通过后关联的队伍档案' })
+  teamSlug!: string | null;
 }
 export class AdminRegistrationDto extends RegistrationViewDto {
   @ApiProperty() id!: string;

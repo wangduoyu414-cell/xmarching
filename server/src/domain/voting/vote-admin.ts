@@ -40,22 +40,40 @@ export class VoteAdmin {
             ? await tx.voteItem.findFirst({ where: { id, campaignId: campaign.id } })
             : null;
           if (id && !old) throw new BizException('NOT_FOUND');
-          const work = await tx.work.findFirst({
-            where: { id: input.workId ?? old?.workId, deletedAt: null },
-          });
-          if (!work) throw new BizException('NOT_FOUND');
-          if (campaign.seasonId && work.seasonId !== campaign.seasonId)
+          // A candidate is either a work (a performance video) or a team (popularity of the team itself).
+          const wantsTeam = input.teamId !== undefined || (!input.workId && !!old?.teamId);
+          if (input.workId && input.teamId)
             throw new BizException('VALIDATION_FAILED', 400, [
-              { field: 'workId', message: 'Work must belong to campaign season' },
+              { field: 'teamId', message: 'Choose either a work or a team' },
             ]);
-          if (
-            campaign.status === 'PUBLISHED' &&
-            (work.status !== 'PUBLISHED' || !work.publishedAt || work.publishedAt > new Date())
-          )
-            throw new BizException('INVALID_STATE_TRANSITION');
+          let target: { workId: string | null; teamId: string | null };
+          if (wantsTeam) {
+            const team = await tx.team.findFirst({
+              where: { id: input.teamId ?? old?.teamId ?? '', deletedAt: null },
+            });
+            if (!team) throw new BizException('NOT_FOUND');
+            if (campaign.status === 'PUBLISHED' && team.status !== 'PUBLISHED')
+              throw new BizException('INVALID_STATE_TRANSITION');
+            target = { workId: null, teamId: team.id };
+          } else {
+            const work = await tx.work.findFirst({
+              where: { id: input.workId ?? old?.workId ?? '', deletedAt: null },
+            });
+            if (!work) throw new BizException('NOT_FOUND');
+            if (campaign.seasonId && work.seasonId !== campaign.seasonId)
+              throw new BizException('VALIDATION_FAILED', 400, [
+                { field: 'workId', message: 'Work must belong to campaign season' },
+              ]);
+            if (
+              campaign.status === 'PUBLISHED' &&
+              (work.status !== 'PUBLISHED' || !work.publishedAt || work.publishedAt > new Date())
+            )
+              throw new BizException('INVALID_STATE_TRANSITION');
+            target = { workId: work.id, teamId: null };
+          }
           if (
             old &&
-            old.workId !== work.id &&
+            (old.workId !== target.workId || old.teamId !== target.teamId) &&
             ((campaign.startAt as Date) <= new Date() ||
               (await tx.voteRecord.count({ where: { itemId: old.id } })))
           )
@@ -63,13 +81,13 @@ export class VoteAdmin {
           const row = old
             ? await tx.voteItem.update({
                 where: { id: old.id },
-                data: { workId: work.id, sort: input.sort },
+                data: { ...target, sort: input.sort },
               })
             : await tx.voteItem.create({
                 data: {
                   id: ulid(),
                   campaignId: campaign.id,
-                  workId: work.id,
+                  ...target,
                   sort: input.sort ?? 0,
                 },
               });
@@ -91,7 +109,10 @@ export class VoteAdmin {
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002')
         throw new BizException('VALIDATION_FAILED', 400, [
-          { field: 'workId', message: 'Work already nominated' },
+          {
+            field: input.teamId ? 'teamId' : 'workId',
+            message: 'Candidate already nominated',
+          },
         ]);
       throw error;
     }
@@ -151,12 +172,80 @@ export class VoteAdmin {
     );
     await this.changes.changed('VOTE_CAMPAIGN', campaign);
   }
+  /**
+   * 把本季已确认报名的队伍一次加为候选（队伍人气投票）。只加已发布的队伍档案，已在候选里的不重复加。
+   */
+  async importTeams(campaignId: string, actor: AuditActor) {
+    const result = await this.db.client.$transaction(
+      async (tx) => {
+        const campaign = await this.catalog.row('VOTE_CAMPAIGN', campaignId, tx, true);
+        if (campaign.deletedAt || campaign.status === 'CANCELLED')
+          throw new BizException('INVALID_STATE_TRANSITION');
+        if (!campaign.seasonId)
+          throw new BizException('VALIDATION_FAILED', 400, [
+            { field: 'seasonId', message: 'Set the campaign season before importing teams' },
+          ]);
+        const events = await tx.event.findMany({
+          where: { seasonId: String(campaign.seasonId), deletedAt: null },
+          select: { id: true },
+        });
+        const registrations = await tx.registration.findMany({
+          where: {
+            targetType: 'EVENT',
+            targetId: { in: events.map((e) => e.id) },
+            status: 'CONFIRMED',
+            teamId: { not: null },
+          },
+          select: { teamId: true },
+        });
+        const teamIds = [...new Set(registrations.map((r) => r.teamId!))];
+        const [teams, existing, last] = await Promise.all([
+          tx.team.findMany({ where: { id: { in: teamIds }, deletedAt: null } }),
+          tx.voteItem.findMany({ where: { campaignId: campaign.id, teamId: { in: teamIds } } }),
+          tx.voteItem.aggregate({ where: { campaignId: campaign.id }, _max: { sort: true } }),
+        ]);
+        let sort = last._max.sort ?? 0,
+          created = 0,
+          skipped = 0;
+        for (const team of teams.sort((a, b) => a.sort - b.sort || a.id.localeCompare(b.id))) {
+          if (existing.some((e) => e.teamId === team.id)) continue;
+          if (team.status !== 'PUBLISHED') {
+            skipped++;
+            continue;
+          }
+          await tx.voteItem.create({
+            data: { id: ulid(), campaignId: campaign.id, teamId: team.id, sort: ++sort },
+          });
+          created++;
+        }
+        skipped += teamIds.length - teams.length;
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'vote_item.import_teams',
+            resourceType: 'vote_campaigns',
+            resourceId: campaign.id,
+            after: { created, existing: existing.length, skipped },
+          },
+          tx,
+        );
+        return { campaign, created, existing: existing.length, skipped };
+      },
+      { isolationLevel: 'ReadCommitted', timeout: 30000 },
+    );
+    await this.changes.changed('VOTE_CAMPAIGN', result.campaign);
+    return { created: result.created, existing: result.existing, skipped: result.skipped };
+  }
   async stats(id: string) {
     const rows = await this.items(id),
-      [works, voters] = await Promise.all([
+      [works, teams, voters] = await Promise.all([
         this.db.client.work.findMany({
-          where: { id: { in: rows.map((i) => i.workId) } },
+          where: { id: { in: rows.flatMap((i) => (i.workId ? [i.workId] : [])) } },
           select: { id: true, title: true },
+        }),
+        this.db.client.team.findMany({
+          where: { id: { in: rows.flatMap((i) => (i.teamId ? [i.teamId] : [])) } },
+          select: { id: true, name: true },
         }),
         this.db.client.voteRecord.groupBy({
           by: ['userId'],
@@ -166,7 +255,10 @@ export class VoteAdmin {
     return {
       items: rows.map((i) => ({
         itemId: i.id,
-        workTitle: works.find((w) => w.id === i.workId)?.title ?? {},
+        workTitle: ((i.workId
+          ? works.find((w) => w.id === i.workId)?.title
+          : teams.find((t) => t.id === i.teamId)?.name) ?? {}) as Record<string, string>,
+        targetType: i.teamId ? 'TEAM' : 'WORK',
         voteCount: i.voteCount,
         flaggedCount: i.flaggedCount,
       })),

@@ -8,6 +8,8 @@ import { Settings } from '../../domain/site/settings';
 import { Registrations } from '../../domain/registrations/registrations';
 import { RegistrationQuotes } from '../../domain/registrations/quotes';
 import { RegistrationTransitions } from '../../domain/registrations/transitions';
+import { RegistrationDocuments } from '../../domain/registrations/registration-documents';
+import { FileUrlDto } from '../../domain/files/dto';
 import {
   MyRegistrationQueryDto,
   RegistrationCancelDto,
@@ -26,7 +28,13 @@ export class RegistrationsController {
     private readonly transitions: RegistrationTransitions,
     private readonly settings: Settings,
     private readonly idem: Idempotency,
+    private readonly documents: RegistrationDocuments,
   ) {}
+  @Get('registrations/:no/documents/:id/url')
+  @ApiDataResponse(FileUrlDto)
+  documentUrl(@Param('no') no: string, @Param('id') id: string, @Req() req: HttpRequest) {
+    return this.documents.url(no, id, req.principal!.id);
+  }
   @Post('registrations/quote')
   @HttpCode(200)
   @ApiDataResponse(RegistrationQuoteDto)

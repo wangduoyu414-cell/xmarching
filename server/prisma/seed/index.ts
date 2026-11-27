@@ -1,3 +1,4 @@
+import { seedPublicContent } from './source-content';
 import { demoEnabled, seedDemo } from './demo';
 import { MOCK_RATES } from '../../src/infra/providers';
 import { createRequire } from 'node:module';
@@ -14,7 +15,18 @@ import { seedAccountFoundation } from './account-foundation';
 import { ROLES } from './roles';
 
 export async function seed(db: PrismaClient) {
-  demoEnabled(); // Reject a production demo request before any foundation writes.
+  const demo = demoEnabled(),
+    publicContent = process.env.SEED_PUBLIC_CONTENT === 'true';
+  if (
+    publicContent &&
+    (demo ||
+      (await db.event.findFirst({ where: { slug: 'demo-future-online-demo' } })) ||
+      (await db.pageVersion.findFirst({
+        where: { changeNote: '待法务审核 / Pending legal review' },
+      })))
+  ) {
+    throw new Error('Public content requires a separate database without demonstration fixtures');
+  }
   const username = process.env.ADMIN_BOOTSTRAP_USERNAME,
     password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
   if (
@@ -48,21 +60,24 @@ export async function seed(db: PrismaClient) {
         sort: i,
       },
     });
+  // Shared discipline dictionary: Hall of Fame specialties, and (track = true) the rows of the
+  // online course grid. MARCHING sorts first as the foundation course.
   const specialties = [
-    ['PERCUSSION', '打击乐', 'Percussion'],
-    ['BRASS_WOODWIND', '铜管与木管', 'Brass and woodwind'],
-    ['VISUAL', '视觉', 'Visual'],
-    ['COLOR_GUARD', '旗舞', 'Color guard'],
-    ['DRILL_DESIGN', '队形设计', 'Drill design'],
-    ['MUSIC_ARRANGING', '音乐编配', 'Music arranging'],
-    ['CONDUCTING', '指挥', 'Conducting'],
-    ['JUDGING', '裁判', 'Judging'],
-  ];
-  for (const [sort, [code, zh, en]] of specialties.entries())
+    ['MARCHING', '行进', 'Marching', true],
+    ['PERCUSSION', '打击乐', 'Percussion', true],
+    ['BRASS_WOODWIND', '铜管与木管', 'Brass and woodwind', false],
+    ['VISUAL', '视觉', 'Visual', false],
+    ['COLOR_GUARD', '旗舞', 'Color guard', true],
+    ['DRILL_DESIGN', '行进编导', 'Marching choreography', true],
+    ['MUSIC_ARRANGING', '音乐编配', 'Music arranging', false],
+    ['CONDUCTING', '行进指挥', 'Marching conducting', false],
+    ['JUDGING', '裁判', 'Judging', false],
+  ] as const;
+  for (const [sort, [code, zh, en, track]] of specialties.entries())
     await db.expertSpecialty.upsert({
       where: { code },
       update: {},
-      create: { code, name: { 'zh-CN': zh, en }, enabled: true, sort },
+      create: { code, name: { 'zh-CN': zh, en }, enabled: true, sort: sort - 1, track },
     });
   const currencyRows = [
     ['CNY', '¥', '人民币', 'Chinese Yuan'],
@@ -244,7 +259,7 @@ export async function seed(db: PrismaClient) {
       code: 'REGULAR',
       name: { 'zh-CN': '普通会员', en: 'Standard Member' },
       description: { 'zh-CN': '普通会员', en: 'Standard membership' },
-      registrationDiscountRate: '0.850',
+      registrationDiscountRate: publicContent ? '1.000' : '0.850',
       validityMonths: 12,
       requiresReview: true,
       enabled: true,
@@ -252,7 +267,8 @@ export async function seed(db: PrismaClient) {
       updatedBy: admin.id,
     },
   });
-  await seedDemo(db, admin.id);
+  if (publicContent) await seedPublicContent(db, admin.id);
+  if (demo) await seedDemo(db, admin.id);
 }
 if (require.main === module) {
   const url = process.env.DATABASE_URL;

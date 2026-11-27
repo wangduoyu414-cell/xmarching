@@ -3,7 +3,7 @@ export interface EventTiming {
   startAt: Date;
   endAt: Date;
   timezone: string;
-  registrationMode: 'CONTACT' | 'ONLINE';
+  registrationMode: 'CONTACT' | 'ONLINE' | 'EXTERNAL';
   registrationOpensAt: Date | null;
   registrationClosesAt: Date | null;
   registrationStatusOverride: 'NOT_OPEN' | 'OPEN' | 'CLOSED' | 'FULL' | null;
@@ -72,4 +72,17 @@ export function validateEventTiming(row: EventTiming, publishing = false) {
     invalid('registrationOpensAt', 'Open must be before event end');
   if (publishing && row.registrationMode === 'ONLINE' && !row.registrationOpensAt)
     invalid('registrationOpensAt', 'Online registration needs an opening time');
+  const extra = row as EventTiming & {
+    officialUrl?: string | null;
+    allianceRole?: string;
+    organizer?: unknown;
+  };
+  if (row.registrationMode === 'EXTERNAL' && !extra.officialUrl)
+    invalid('officialUrl', 'External registration needs the official website');
+  if (
+    publishing &&
+    extra.allianceRole === 'LISTED' &&
+    (!extra.organizer || !Object.values(extra.organizer as object).some(Boolean))
+  )
+    invalid('organizer', 'Listed events need the organizer name');
 }

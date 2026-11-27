@@ -47,6 +47,7 @@ export const TRANSLATABLE = {
       'divisions[].name',
       'feeNote',
       'notes',
+      'organizer',
       'seo.title',
       'seo.description',
     ],
@@ -66,7 +67,7 @@ export const TRANSLATABLE = {
   LEADER: {
     model: 'leader',
     table: 'leaders',
-    fields: ['name', 'positionLabel', 'bio'],
+    fields: ['name', 'positionLabel', 'region', 'bio'],
     required: ['name'],
   },
   EXPERT: {
@@ -146,6 +147,14 @@ export const TRANSLATABLE = {
     required: ['title'],
     rich: ['description'],
   },
+  COURSE: {
+    model: 'course',
+    table: 'courses',
+    fields: ['title', 'summary', 'description'],
+    required: ['title'],
+    rich: ['description'],
+  },
+  LESSON: { model: 'lesson', table: 'lessons', fields: ['title', 'summary'], required: ['title'] },
 } as const;
 export type TranslatableType = keyof typeof TRANSLATABLE;
 export interface TranslationDefinition {
@@ -297,13 +306,15 @@ export class TranslationStore {
       TEAM: ['teams', 'team:' + row.slug, 'works', 'rankings', 'events', 'home'],
       WORK: ['works', 'work:' + row.id, 'home', 'teams', 'events', 'votes', 'rankings'],
       VOTE_CAMPAIGN: ['votes', 'home', 'rankings', 'works'],
+      COURSE: ['courses', 'course:' + row.slug, 'experts'],
+      LESSON: ['courses'],
     };
     if (type === 'EVENT' && typeof row.seasonId === 'string') {
       const season = await this.db.client.season.findUnique({ where: { id: row.seasonId } });
       if (season) tags.EVENT.push('season:' + season.year);
     }
     await this.jobs.revalidate(tags[type]);
-    if (type === 'ARTICLE' || type === 'EVENT' || type === 'PRODUCT')
+    if (type === 'ARTICLE' || type === 'EVENT' || type === 'PRODUCT' || type === 'EXPERT')
       await this.jobs.kick('search.sync', { type, id: row.id });
   }
 }

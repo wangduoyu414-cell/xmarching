@@ -13,7 +13,10 @@ export class MockPayments {
     private readonly env: Env,
   ) {}
   enabled() {
-    if (!['development', 'test'].includes(this.env.get('NODE_ENV')))
+    if (
+      this.env.get('PAYMENT_MODE') !== 'MOCK' ||
+      !['development', 'test'].includes(this.env.get('NODE_ENV'))
+    )
       throw new BizException('FEATURE_DISABLED');
   }
   signature(raw: string) {
@@ -36,7 +39,12 @@ export class MockPayments {
       throw new BizException('UNAUTHENTICATED');
   }
   url(row: Payment) {
-    if (!['CREATED', 'REFUNDING'].includes(row.status)) return null;
+    if (
+      this.env.get('PAYMENT_MODE') !== 'MOCK' ||
+      row.channelMode !== 'MOCK' ||
+      !['CREATED', 'REFUNDING'].includes(row.status)
+    )
+      return null;
     const action = row.status === 'REFUNDING' ? 'REFUND' : 'PAY',
       expires = Math.floor(
         Math.min(Date.now() + 600000, action === 'PAY' ? +row.expiresAt : Infinity) / 1000,

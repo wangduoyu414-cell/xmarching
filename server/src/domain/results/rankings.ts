@@ -56,11 +56,24 @@ export class Rankings {
               title: text(campaign.title),
               phase: campaignPhase(campaign),
             },
-            entries: candidates.map((i) => ({
-              rank: i.rank!,
-              work: i.work,
-              voteCount: i.voteCount!,
-            })),
+            entries: candidates
+              .filter((i) => i.rank !== null)
+              .map((i) => ({
+                rank: i.rank!,
+                ...(i.work ? { work: i.work } : {}),
+                ...(i.team
+                  ? {
+                      team: {
+                        id: i.team.id,
+                        slug: i.team.slug,
+                        name: i.team.name,
+                        logo: i.team.logo,
+                        countryCode: i.team.countryCode,
+                      },
+                    }
+                  : {}),
+                voteCount: i.voteCount!,
+              })),
           };
         }
         const season = await this.db.client.season.findFirst({
@@ -80,7 +93,7 @@ export class Rankings {
         };
         if (q.type === 'LIKES') {
           const works = await this.db.client.work.findMany({
-            where: { ...publishedWork(), seasonId: season.id },
+            where: { ...publishedWork(), seasonId: season.id, likeCount: { gt: 0 } },
             orderBy: [{ likeCount: 'desc' }, { publishedAt: 'desc' }, { id: 'asc' }],
             take: 50,
           });

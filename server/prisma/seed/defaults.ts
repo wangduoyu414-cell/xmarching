@@ -42,6 +42,19 @@ for (const k of [
   ];
 for (const k of ['NEW_MEMBERSHIP', 'NEW_REGISTRATION', 'NEW_ORDER', 'NEW_MESSAGE', 'ALERT'])
   channels['ADMIN_' + k] = ['EMAIL'];
+for (const key of [
+  'REGISTRATION_DOCUMENT_READY',
+  'EVENT_REGISTRATION_OPEN',
+  'EVENT_REGISTRATION_CLOSING',
+  'EVENT_UPDATE',
+  'ENROLLMENT_SUBMITTED',
+  'ENROLLMENT_APPROVED',
+  'ENROLLMENT_REJECTED',
+  'ENROLLMENT_CONFIRMED',
+  'ENROLLMENT_CANCELLED',
+])
+  channels[key] = ['EMAIL', 'INBOX'];
+channels.ADMIN_NEW_ENROLLMENT = ['EMAIL'];
 const jpeg = ['image/jpeg', 'image/png', 'image/webp'];
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -55,7 +68,7 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
     logoFileId: null,
     faviconFileId: null,
   },
-  'site.contact': { email: 'info@xmarching.org', phone: '+1 (555) 123-4567', address: text },
+  'site.contact': { email: 'xmarching@126.com', phone: '', address: text },
   'site.social': [],
   'site.icp': {
     icpNumber: '',
@@ -154,6 +167,12 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
       ['QR_CODE', jpeg, 2, 'PUBLIC'],
       ['DOCUMENT', ['application/pdf'], 30, 'PUBLIC'],
       ['RESULT_IMPORT', [xlsx], 5, 'PRIVATE'],
+      [
+        'REGISTRATION_DOCUMENT',
+        ['application/pdf', ...jpeg.slice(0, 2), 'audio/mpeg', 'audio/mp4'],
+        50,
+        'PRIVATE',
+      ],
     ].map(([key, mime, mb, bucket]) => [key, { mime, maxBytes: Number(mb) * 1024 * 1024, bucket }]),
   ),
   'notification.config': { channels, smsLocaleByCallingCode: { '+86': 'zh-CN', '*': 'en' } },

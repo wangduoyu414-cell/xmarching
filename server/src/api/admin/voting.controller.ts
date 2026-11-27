@@ -1,5 +1,10 @@
 import { VoteModeration } from '../../domain/voting/vote-moderation';
-import { VoteModerationDto, VoteFlagDto, VoteAffectedDto } from '../../domain/voting/vote.dto';
+import {
+  VoteModerationDto,
+  VoteFlagDto,
+  VoteAffectedDto,
+  VoteImportTeamsResultDto,
+} from '../../domain/voting/vote.dto';
 import {
   Body,
   Controller,
@@ -112,6 +117,13 @@ export class AdminVotingController {
   @ApiDataResponse(AdminVoteItemDto, { status: 201 })
   createItem(@Param('id') id: string, @Body() input: VoteItemInputDto, @Req() req: HttpRequest) {
     return this.votes.saveItem(id, input, auditActor(req));
+  }
+  @Post(':id/items/import-teams')
+  @HttpCode(200)
+  @RequirePermissions('vote:write')
+  @ApiDataResponse(VoteImportTeamsResultDto)
+  importTeams(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.votes.importTeams(id, auditActor(req));
   }
   @Put(':id/items/sort')
   @HttpCode(204)

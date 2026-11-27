@@ -10,6 +10,9 @@ import { OfflinePayments } from '../payments/offline';
 import { requireOffline, closePendingPayments } from '../payments/online-boundary';
 import { Jobs } from '../../jobs/jobs';
 import { Registrations, RegistrationConfig } from './registrations';
+import { Files } from '../files/files';
+import { TranslationStore } from '../content/translation-store';
+import { ulid } from 'ulid';
 import {
   RegistrationAdminPatchDto,
   RegistrationQuoteDto,
@@ -30,8 +33,77 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     private readonly payments: OfflinePayments,
     private readonly audit: Audit,
     private readonly jobs: Jobs,
+    private readonly files: Files,
+    private readonly changes: TranslationStore,
   ) {
     jobs.register('registration.paymentTimeout', () => this.paymentTimeout());
+  }
+  /**
+   * 审核通过即建立（或补全）队伍档案：队名、国家、城市来自报名表，照片和简介来自领队填写的资料。
+   * 档案直接发布，供本季人气投票、成绩与获奖展示引用；运营之后可在「队伍」里修改。
+   */
+  private async ensureTeam(tx: Prisma.TransactionClient, row: Registration, adminId: string) {
+    const escape = (s: string) =>
+      s.replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+      );
+    const intro = row.teamIntro
+      ? row.teamIntro
+          .split(/\n{2,}/)
+          .map((p) => '<p>' + escape(p).replace(/\n/g, '<br>') + '</p>')
+          .join('')
+      : null;
+    const existing = row.teamId
+      ? await tx.team.findFirst({ where: { id: row.teamId, deletedAt: null } })
+      : null;
+    if (existing) {
+      const patch: Prisma.TeamUpdateInput = {};
+      if (!existing.logoFileId && row.teamPhotoFileId) {
+        const logo = await this.files.adoptPublicImage(tx, row.teamPhotoFileId, adminId);
+        if (logo) patch.logoFileId = logo.id;
+      }
+      if (!existing.intro && intro) {
+        const locale = (await tx.locale.findFirstOrThrow({ where: { isDefault: true } })).code;
+        patch.intro = { [locale]: intro, [row.locale]: intro };
+      }
+      if (Object.keys(patch).length) {
+        const saved = await tx.team.update({
+          where: { id: existing.id },
+          data: { ...patch, version: { increment: 1 }, updatedBy: adminId },
+        });
+        return saved;
+      }
+      return existing;
+    }
+    const locale = (await tx.locale.findFirstOrThrow({ where: { isDefault: true } })).code;
+    const logo = row.teamPhotoFileId
+      ? await this.files.adoptPublicImage(tx, row.teamPhotoFileId, adminId)
+      : null;
+    const text = (value: string) => ({ [locale]: value, [row.locale]: value });
+    let slug =
+      'team-' +
+      row.no
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+    if (await tx.team.findUnique({ where: { slug } })) slug += '-' + ulid().slice(-6).toLowerCase();
+    return tx.team.create({
+      data: {
+        id: ulid(),
+        slug,
+        name: text(row.teamName),
+        logoFileId: logo?.id ?? null,
+        country: row.country,
+        city: text(row.city),
+        type: 'OTHER',
+        intro: intro ? text(intro) : Prisma.DbNull,
+        socials: [],
+        status: 'PUBLISHED',
+        createdBy: adminId,
+        updatedBy: adminId,
+      },
+    });
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT !== 'true')
@@ -54,6 +126,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     input: RegistrationTransitionDto,
     actor: Actor,
     online = false,
+    refundedAt?: Date,
   ) {
     await requireOffline(tx, 'REGISTRATION', row.id, input, online);
     const now = new Date();
@@ -129,7 +202,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
         allowed(['CONFIRMED']);
         data = {
           status: 'REFUNDED',
-          ...this.payments.refund(input.refund, row),
+          ...this.payments.refund(input.refund, row, refundedAt),
           activeKey: null,
           teamActiveKey: null,
         };
@@ -138,6 +211,10 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       }
       default:
         throw new BizException('INVALID_STATE_TRANSITION');
+    }
+    if (input.action === 'APPROVE' && actor.type === 'ADMIN' && actor.id) {
+      const team = await this.ensureTeam(tx, row, actor.id);
+      data = { ...data, teamId: team.id };
     }
     const saved = await tx.registration.update({ where: { id: row.id }, data });
     await this.registrations.log(
@@ -172,9 +249,13 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
   async transition(id: string, input: RegistrationTransitionDto, actor: Actor, lang: string) {
     const saved = await this.db.client.$transaction(
       async (tx) => this.apply(tx, await this.locked(tx, id, actor), input, actor),
-      { isolationLevel: 'ReadCommitted', timeout: 15000 },
+      { isolationLevel: 'ReadCommitted', timeout: 30000 },
     );
     await this.registrations.changed(saved.targetId);
+    if (input.action === 'APPROVE' && saved.teamId) {
+      const team = await this.db.client.team.findUnique({ where: { id: saved.teamId } });
+      if (team) await this.changes.changed('TEAM', team);
+    }
     return this.registrations.view(saved, lang, actor.type === 'ADMIN');
   }
   async cancel(no: string, req: HttpRequest, reason: string | undefined, lang: string) {

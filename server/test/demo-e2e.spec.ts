@@ -4,24 +4,42 @@ import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Providers } from '../src/infra/providers';
-import { Page, Prisma } from '../src/generated/prisma/client';
+import { Page, PageVersion, Prisma } from '../src/generated/prisma/client';
 import { Search } from '../src/domain/search/search';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
 import { seedDemo } from '../prisma/seed/demo';
 import { demoId } from '../prisma/seed/demo-assets';
+import source from '../prisma/seed/jinbao-2026.json';
 describe('Development demo seed', () => {
   let app: INestApplication,
     db: Db,
     api: ReturnType<typeof contractRequest>,
     adminId: string,
-    page: Page;
+    page: Page,
+    versions: PageVersion[];
   const previousFlag = process.env.SEED_DEMO,
     where = { id: { startsWith: '0000000000' } };
+  // These records retain the original public IDs. The rest of the fixture uses the demo prefix.
+  async function clearSourceFixture() {
+    const event = await db.client.event.findFirst({
+      where: { id: source.event.id, coverFileId: demoId('asset:CONTENT_IMAGE:jinbao-cover.jpg') },
+    });
+    if (event)
+      await db.client.$transaction([
+        db.client.eventMedia.deleteMany({ where: { eventId: event.id } }),
+        db.client.eventScheduleItem.deleteMany({ where: { eventId: event.id } }),
+        db.client.event.delete({ where: { id: event.id } }),
+      ]);
+    await db.client.expert.deleteMany({
+      where: { id: source.expert.id, photoFileId: demoId('asset:CONTENT_IMAGE:liu-xinbo.jpg') },
+    });
+  }
   beforeAll(async () => {
     process.env.SEED_DEMO = 'false';
     app = await createApp();
     db = app.get(Db);
+    await clearSourceFixture();
     await app.get(RedisStore).client.flushdb();
     await seed(db.client);
     await app.init();
@@ -32,12 +50,22 @@ describe('Development demo seed', () => {
       })
     ).id;
     page = await db.client.page.findUniqueOrThrow({ where: { key: 'ABOUT_INTRO' } });
+    // This suite exercises the first demo publication, independent of prior runs of the test DB.
+    versions = await db.client.pageVersion.findMany({ where: { pageKey: page.key } });
+    await db.client.$transaction([
+      db.client.pageVersion.deleteMany({ where: { pageKey: page.key } }),
+      db.client.page.update({
+        where: { key: page.key },
+        data: { currentVersion: 0, version: 0, publishedAt: null },
+      }),
+    ]);
     process.env.SEED_DEMO = 'true';
   });
   afterAll(async () => {
     if (previousFlag === undefined) delete process.env.SEED_DEMO;
     else process.env.SEED_DEMO = previousFlag;
     if (db) {
+      await clearSourceFixture();
       await db.client.userSession.deleteMany({ where: { userId: { startsWith: '0000000000' } } });
       // Only deterministic demo IDs in the isolated test database are removed.
       for (const delegate of [
@@ -67,21 +95,31 @@ describe('Development demo seed', () => {
         db.client.membership,
         db.client.consent,
         db.client.user,
-        db.client.pageVersion,
       ])
         await (delegate as { deleteMany: (args: object) => Promise<unknown> }).deleteMany({
           where,
         });
-      if (page)
-        await db.client.page.update({
-          where: { key: page.key },
-          data: {
-            ...page,
-            title: page.title as Prisma.InputJsonValue,
-            content: page.content as Prisma.InputJsonValue,
-            translationMeta: page.translationMeta ?? Prisma.DbNull,
-          },
-        });
+      if (page && versions)
+        await db.client.$transaction([
+          db.client.pageVersion.deleteMany({ where: { pageKey: page.key } }),
+          db.client.pageVersion.createMany({
+            data: versions.map((v) => ({
+              ...v,
+              title: v.title as Prisma.InputJsonValue,
+              content: v.content as Prisma.InputJsonValue,
+              translationMeta: v.translationMeta ?? Prisma.DbNull,
+            })),
+          }),
+          db.client.page.update({
+            where: { key: page.key },
+            data: {
+              ...page,
+              title: page.title as Prisma.InputJsonValue,
+              content: page.content as Prisma.InputJsonValue,
+              translationMeta: page.translationMeta ?? Prisma.DbNull,
+            },
+          }),
+        ]);
       const files = await db.client.file.findMany({ where });
       for (const file of files)
         await app.get(Providers).storage.deleteObject('PUBLIC', file.objectKey);
@@ -100,7 +138,33 @@ describe('Development demo seed', () => {
     expect(await db.client.product.count({ where })).toBe(6);
     expect(await db.client.productCategory.count({ where })).toBe(4);
     expect(await db.client.productSku.count({ where })).toBe(12);
-    expect(await db.client.partner.count({ where })).toBe(7);
+    expect(await db.client.partner.count({ where: { ...where, enabled: true } })).toBe(0);
+    expect(
+      (await api.get('/api/v1/events/jinbao-2026?lang=zh-CN').expect(200)).body.data,
+    ).toMatchObject({ registrationMode: 'CONTACT', memberDiscountRate: null });
+    const sourceEvent = (await api.get('/api/v1/events/jinbao-2026?lang=en').expect(200)).body.data;
+    expect(sourceEvent.scheduleItems).toHaveLength(4);
+    expect(sourceEvent.gallery).toHaveLength(4);
+    expect(sourceEvent.cover.id).toBe(demoId('asset:CONTENT_IMAGE:jinbao-cover.jpg'));
+    await app.get(Search).sync('EXPERT', source.expert.id);
+    const people = (
+      await api
+        .get('/api/v1/search')
+        .query({ q: '刘新波', type: 'EXPERT', lang: 'zh-CN' })
+        .expect(200)
+    ).body.data;
+    expect(people.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: source.expert.id,
+          type: 'EXPERT',
+          title: '刘新波',
+          date: null,
+          summary: source.expert.title['zh-CN'],
+          cover: expect.objectContaining({ id: demoId('asset:CONTENT_IMAGE:liu-xinbo.jpg') }),
+        }),
+      ]),
+    );
     expect(await db.client.user.count({ where })).toBe(3);
     expect(await db.client.order.count({ where })).toBe(7);
     expect(await db.client.registration.count({ where })).toBe(6);
@@ -111,7 +175,11 @@ describe('Development demo seed', () => {
     const home = (await api.get('/api/v1/home?lang=en').expect(200)).body.data;
     expect(home.featuredWorks.length).toBeGreaterThan(0);
     expect(home.currentVote.id).toBe(demoId('vote:favorite-program'));
-    expect(home.topRanking.length).toBeGreaterThan(0);
+    expect(home.topRanking).toEqual([]);
+    const ballot = (await api.get('/api/v1/vote-campaigns/' + home.currentVote.id).expect(200)).body
+      .data;
+    expect(ballot.items).toHaveLength(4);
+    for (const item of ballot.items) expect(item).toMatchObject({ voteCount: 0, rank: null });
     await api.get('/api/v1/teams/demo-team-1?lang=en').expect(200);
     await api.get('/api/v1/works/' + demoId('work:0') + '?lang=en').expect(200);
     await api.get('/api/v1/events/demo-asia-indoor-2026/results?lang=en').expect(200);

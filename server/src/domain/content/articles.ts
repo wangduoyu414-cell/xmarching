@@ -209,6 +209,10 @@ export class Articles implements OnApplicationBootstrap {
                     priceBase: input.activity.priceBase ?? null,
                     priceOverrides: input.activity.priceOverrides ?? null,
                     quota: input.activity.quota ?? null,
+                    registrationMode: input.activity.registrationMode ?? 'CONTACT',
+                    registrationClosesAt: input.activity.registrationClosesAt ?? null,
+                    collectParticipants: input.activity.collectParticipants ?? false,
+                    maxPerEnrollment: input.activity.maxPerEnrollment ?? 10,
                   };
           const after = { title, summary, content, seo, activity },
             meta = manualTranslationMeta(
@@ -407,8 +411,47 @@ export class Articles implements OnApplicationBootstrap {
                 ? null
                 : await this.prices.view(activity.priceBase, activity.priceOverrides),
             quota: activity.quota,
+            ...(await this.enrollmentState(row.id, activity)),
           }
         : null,
+    };
+  }
+  /** Online sign-up state for training and study-tour articles (people-based quota). */
+  async enrollmentState(articleId: string, activity: ActivityInputDto) {
+    const mode = activity.registrationMode ?? 'CONTACT',
+      online = mode === 'ONLINE';
+    const taken =
+      online && activity.quota !== null
+        ? ((
+            await this.db.client.enrollment.aggregate({
+              where: {
+                articleId,
+                status: { in: ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] },
+              },
+              _sum: { participantCount: true },
+            })
+          )._sum.participantCount ?? 0)
+        : 0;
+    const remaining =
+      online && activity.quota !== null ? Math.max(0, activity.quota - taken) : null;
+    const now = Date.now();
+    const closed =
+      (activity.registrationClosesAt && Date.parse(activity.registrationClosesAt) <= now) ||
+      (activity.endAt && Date.parse(activity.endAt) <= now) ||
+      (!activity.endAt && activity.startAt && Date.parse(activity.startAt) <= now);
+    return {
+      registrationMode: mode,
+      registrationClosesAt: activity.registrationClosesAt ?? null,
+      collectParticipants: activity.collectParticipants ?? false,
+      maxPerEnrollment: activity.maxPerEnrollment ?? 10,
+      remainingQuota: remaining,
+      registrationStatus: !online
+        ? 'CONTACT_ONLY'
+        : closed
+          ? 'CLOSED'
+          : remaining === 0
+            ? 'FULL'
+            : 'OPEN',
     };
   }
   async list(q: ArticleQueryDto, lang: string, authenticated = false) {
@@ -419,10 +462,16 @@ export class Articles implements OnApplicationBootstrap {
           ...(q.category ? { code: { in: q.category.split(',') } } : {}),
         },
       });
+      const season = q.season
+        ? await this.db.client.season.findFirst({
+            where: { year: q.season, status: 'PUBLISHED', deletedAt: null },
+          })
+        : null;
       const where: Prisma.ArticleWhereInput = {
         ...visible(),
         categoryCode: { in: categories.map((c) => c.code) },
         ...(q.tag ? { tags: { array_contains: [q.tag] } } : {}),
+        ...(q.season ? { seasonId: season?.id ?? '-' } : {}),
       };
       const [rows, total] = await Promise.all([
         this.db.client.article.findMany({

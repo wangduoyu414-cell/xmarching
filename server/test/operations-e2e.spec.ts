@@ -7,7 +7,7 @@ import { PrismaClient } from '../src/generated/prisma/client';
 import { decrypt, encrypt } from '../src/common/crypto';
 import { reencrypt } from '../scripts/reencrypt';
 
-test('P5-4 rotation preserves the actual membership, TOTP and delivery storage formats in MySQL', async () => {
+test('P5-4 rotation preserves membership, TOTP, delivery and identity ciphertext in MySQL', async () => {
   const env = new Env();
   if (!/^\/xmarching_test(?:_[a-z0-9]+)?$/.test(new URL(env.get('DATABASE_URL')).pathname))
     throw new Error('Dedicated test database required');
@@ -17,9 +17,12 @@ test('P5-4 rotation preserves the actual membership, TOTP and delivery storage f
     memberId = ulid(),
     adminId = ulid(),
     deliveryId = ulid(),
-    source = ['synthetic-id', 'synthetic-totp', 'synthetic-delivery'].map((p) => encrypt(p, env)),
+    identityId = ulid(),
+    source = ['synthetic-id', 'synthetic-totp', 'synthetic-delivery', 'synthetic-token'].map((p) =>
+      encrypt(p, env),
+    ),
     db = createPrisma(env.get('DATABASE_URL'));
-  // Only the three synthetic rows are visible to the rotation scan. All reads/writes use real SQL.
+  // Only the synthetic rows are visible to the rotation scan. All reads/writes use real SQL.
   const scoped = db.$extends({
     query: {
       membership: {
@@ -37,6 +40,12 @@ test('P5-4 rotation preserves the actual membership, TOTP and delivery storage f
       notificationDelivery: {
         async findMany({ args, query }) {
           args.where = { AND: [args.where ?? {}, { id: deliveryId }] };
+          return query(args);
+        },
+      },
+      userIdentity: {
+        async findMany({ args, query }) {
+          args.where = { AND: [args.where ?? {}, { id: identityId }] };
           return query(args);
         },
       },
@@ -88,18 +97,33 @@ test('P5-4 rotation preserves the actual membership, TOTP and delivery storage f
             payloadCipher: source[2],
           },
         });
+        await tx.userIdentity.create({
+          data: {
+            id: identityId,
+            userId: ulid(),
+            provider: 'APPLE',
+            openId: identityId,
+            profile: {},
+            tokenCipher: source[3],
+          },
+        });
         env.values.ID_ENCRYPTION_KEYS = JSON.stringify({
           ...originalKeys,
           [nextVersion]: randomBytes(32).toString('base64'),
         });
         env.values.ID_ENCRYPTION_ACTIVE_KEY = nextVersion;
         const client = tx as unknown as PrismaClient;
-        expect(Object.values(await reencrypt(client, env)).map((s) => s.updated)).toEqual([
-          0, 0, 0,
-        ]);
-        expect(Object.values(await reencrypt(client, env, true)).map((s) => s.updated)).toEqual([
-          1, 1, 1,
-        ]);
+        const summary = (outdated: number, updated: number) => {
+          const stats = { checked: 1, outdated, updated };
+          return {
+            membership: stats,
+            admin: stats,
+            notificationDelivery: stats,
+            userIdentity: stats,
+          };
+        };
+        expect(await reencrypt(client, env)).toEqual(summary(1, 0));
+        expect(await reencrypt(client, env, true)).toEqual(summary(1, 1));
         const member = await tx.membership.findUniqueOrThrow({ where: { id: memberId } });
         const admin = await tx.admin.findUniqueOrThrow({ where: { id: adminId } });
         const delivery = await tx.notificationDelivery.findUniqueOrThrow({
@@ -112,9 +136,9 @@ test('P5-4 rotation preserves the actual membership, TOTP and delivery storage f
         );
         expect(decrypt(admin.totpSecretCipher!, env)).toBe('synthetic-totp');
         expect(decrypt(delivery.payloadCipher!, env)).toBe('synthetic-delivery');
-        expect(Object.values(await reencrypt(client, env, true)).map((s) => s.updated)).toEqual([
-          0, 0, 0,
-        ]);
+        const identity = await tx.userIdentity.findUniqueOrThrow({ where: { id: identityId } });
+        expect(decrypt(identity.tokenCipher!, env)).toBe('synthetic-token');
+        expect(await reencrypt(client, env, true)).toEqual(summary(0, 0));
         throw rollback;
       }),
     ).rejects.toBe(rollback);

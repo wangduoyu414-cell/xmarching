@@ -143,8 +143,14 @@ describe('P2 account addresses and inbox', () => {
   });
   test('A2-17/18 inbox language fallback, unverified contacts, unread and ownership-safe marking', async () => {
     const notifications = app.get(Notifications);
+    const memberNo = 'XM-2026-123456';
+    const validityEn = '2027-11-08';
     for (const user of users)
-      await notifications.user('MEMBERSHIP_APPROVED', user, { link: '/me/membership' });
+      await notifications.user('MEMBERSHIP_APPROVED', user, {
+        link: '/me/membership',
+        memberNo,
+        validityEn,
+      });
     await notifications.user('MEMBERSHIP_SUBMITTED', users[0]);
     expect(
       await db.client.notificationDelivery.count({
@@ -161,7 +167,11 @@ describe('P2 account addresses and inbox', () => {
     expect(list.body.data.total).toBe(2);
     expect(
       list.body.data.items.find((n: { key: string }) => n.key === 'MEMBERSHIP_APPROVED'),
-    ).toMatchObject({ title: template.subject, body: template.body, link: '/me/membership' });
+    ).toMatchObject({
+      title: template.subject,
+      body: `Your member number is ${memberNo}. Validity: ${validityEn}.`,
+      link: '/me/membership',
+    });
     const own = list.body.data.items[0];
     const foreign = await db.client.notification.findFirstOrThrow({
       where: { userId: users[1].id },

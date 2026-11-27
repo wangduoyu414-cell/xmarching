@@ -12,6 +12,7 @@ import { Files } from '../files/files';
 import { RichText } from '../content/rich-text';
 import { Search } from '../search/search';
 import { ExchangeRates } from './fx';
+import { LEGACY_SOCIAL_PLATFORMS } from './social';
 import { lockConfiguration } from './configuration';
 import { SETTING_TYPES, SettingWriteDto, SocialSettingItemDto } from './settings.dto';
 import { DEFAULT_SETTINGS } from '../../../prisma/seed/defaults';
@@ -42,21 +43,29 @@ export class SettingsManagement {
   list() {
     return this.db.client.siteSetting.findMany({ select, orderBy: { key: 'asc' } });
   }
+  private async present<T extends { key: string; value: Prisma.JsonValue }>(row: T) {
+    if (row.key !== 'site.social') return row;
+    return {
+      ...row,
+      imageUrls: await this.files.socialImageUrls(row.value as unknown as SocialSettingItemDto[]),
+    };
+  }
   async detail(key: string) {
     const row = await this.db.client.siteSetting.findUnique({ where: { key }, select });
     if (!row) throw new BizException('NOT_FOUND');
-    return row;
+    return this.present(row);
   }
   async save(key: string, input: SettingWriteDto, actor: AuditActor) {
     if (key !== 'site.social' && !Object.hasOwn(SETTING_TYPES, key))
       throw new BizException('NOT_FOUND');
     if (key === 'site.social') {
-      if (!Array.isArray(input.value) || input.value.length > 12) fail('social');
+      if (!Array.isArray(input.value) || input.value.length > 48) fail('social');
       const seen = new Set<string>();
       for (const [i, item] of (input.value as SocialSettingItemDto[]).entries()) {
         await validateDto(SocialSettingItemDto, item, 'value.' + i);
-        if (seen.has(item.platform)) fail(String(i), 'Duplicate platform');
-        seen.add(item.platform);
+        const id = item.id ?? item.platform;
+        if (seen.has(id)) fail(i + '.id', 'Duplicate account identifier');
+        seen.add(id);
       }
     } else await validateDto(SETTING_TYPES[key as keyof typeof SETTING_TYPES], input.value);
     const saved = await this.db.client.$transaction(
@@ -65,6 +74,24 @@ export class SettingsManagement {
         const old = await tx.siteSetting.findUnique({ where: { key } });
         if (!old) throw new BizException('NOT_FOUND');
         if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
+        if (
+          key === 'site.social' &&
+          input.socialFormat !== 2 &&
+          (old.value as unknown as SocialSettingItemDto[]).some(
+            (s) =>
+              s.placements !== undefined ||
+              !!s.iconFileId ||
+              !!s.label ||
+              (s.id !== undefined && s.id !== s.platform) ||
+              !LEGACY_SOCIAL_PLATFORMS.has(s.platform),
+          )
+        ) {
+          throw new BizException('VERSION_CONFLICT', 409, {
+            version: old.version,
+            reason: 'Reload the current admin to edit social display locations.',
+          });
+        }
+
         const value = structuredClone(input.value) as Record<string, unknown>;
         const locales = await tx.locale.findMany();
         const textFields: Record<string, string[]> = {
@@ -104,11 +131,24 @@ export class SettingsManagement {
             if (value[field] !== null) value[field] = await file(value[field], 'CONTENT_IMAGE');
           }
         if (key === 'site.social')
-          for (const item of value as unknown as SocialSettingItemDto[]) {
-            if (item.url !== undefined) url(item.url, 'url');
-            if (item.qrFileId !== undefined) item.qrFileId = await file(item.qrFileId, 'QR_CODE');
-            if (item.enabled && !item.url && !item.qrFileId)
-              fail('social', 'Enabled social links require a URL or QR image');
+          for (const [i, item] of (value as unknown as SocialSettingItemDto[]).entries()) {
+            item.id ??= item.platform;
+            for (const key of ['label', 'accountName', 'url'] as const) {
+              if (item[key] !== undefined) {
+                const trimmed = item[key]!.trim();
+                if (trimmed) item[key] = trimmed;
+                else delete item[key];
+              }
+            }
+            if (item.url) url(item.url, i + '.url');
+            if (item.qrFileId) item.qrFileId = await file(item.qrFileId, 'QR_CODE');
+            if (item.iconFileId) item.iconFileId = await file(item.iconFileId, 'CONTENT_IMAGE');
+            if (item.enabled && !item.accountName && !item.url && !item.qrFileId)
+              fail(i + '.accountName', 'Enabled profiles require an account name, URL or QR image');
+            if (item.enabled && item.platform === 'CUSTOM' && !item.label)
+              fail(i + '.label', 'Name the custom platform');
+            if (item.enabled && item.placements?.length === 0)
+              fail(i + '.placements', 'Choose at least one display location');
           }
         if (key === 'site.icp') for (const f of ['icpUrl', 'policeUrl']) url(value[f], f);
         if (key === 'auth.policy') {
@@ -229,6 +269,6 @@ export class SettingsManagement {
     ]);
     if (key === 'i18n.config') await this.search.requestRebuild();
     if (key === 'fx.config') await this.fx.reschedule();
-    return saved;
+    return this.present(saved);
   }
 }

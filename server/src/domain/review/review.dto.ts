@@ -1,3 +1,4 @@
+import { RESULT_AWARDS } from '../results/result-awards';
 import { ApiProperty, ApiPropertyOptional, PartialType, OmitType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -194,12 +195,15 @@ export class TeamRefDto {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: ImageDto, nullable: true }) logo!: ImageDto | null;
+  @ApiProperty({ description: '所属国家或地区 ISO 3166-1 代码，用于显示旗帜' })
+  countryCode!: string;
 }
 export class TeamCardDto extends I18nInfoDto {
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: ImageDto, nullable: true }) logo!: ImageDto | null;
+  @ApiProperty() countryCode!: string;
   @ApiProperty({ type: ContentCountryDto }) country!: ContentCountryDto;
   @ApiProperty() city!: string;
   @ApiProperty() type!: string;
@@ -257,6 +261,17 @@ export class TeamResultDto {
   @ApiProperty({ type: String, nullable: true }) division!: string | null;
   @ApiProperty({ type: 'integer' }) place!: number;
   @ApiProperty() totalScore!: number;
+  @ApiProperty({ type: String, nullable: true, enum: [...RESULT_AWARDS, null] }) award!:
+    string | null;
+  @ApiProperty({ description: '奖项名称（已按语言解析）' }) awardLabel!: string;
+}
+export class TeamVoteDto {
+  @ApiProperty() campaignId!: string;
+  @ApiProperty() campaignTitle!: string;
+  @ApiProperty() itemId!: string;
+  @ApiProperty() phase!: string;
+  @ApiProperty({ type: 'integer', nullable: true }) voteCount!: number | null;
+  @ApiProperty({ type: 'integer', nullable: true }) rank!: number | null;
 }
 export class TeamDetailDto extends TeamCardDto {
   @ApiProperty() intro!: string;
@@ -265,6 +280,7 @@ export class TeamDetailDto extends TeamCardDto {
   @ApiProperty({ type: [TeamSocialDto] }) socials!: TeamSocialDto[];
   @ApiProperty({ type: [WorkCardDto] }) works!: WorkCardDto[];
   @ApiProperty({ type: [TeamResultDto] }) results!: TeamResultDto[];
+  @ApiProperty({ type: [TeamVoteDto], description: '队伍参加的人气投票' }) votes!: TeamVoteDto[];
   @ApiProperty({ type: [String] }) availableLocales!: string[];
 }
 export class VideoUploadDto {

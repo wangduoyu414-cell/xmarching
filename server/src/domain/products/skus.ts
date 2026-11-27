@@ -151,8 +151,13 @@ export class ProductSkus {
     );
     await this.changes.changed('PRODUCT', product);
   }
-  async adjust(id: string, input: StockAdjustDto, actor: AuditActor) {
+  async adjust(id: string, input: StockAdjustDto, actor: AuditActor, key?: string) {
     if (!input.remark.trim()) throw new BizException('VALIDATION_FAILED');
+    if (
+      key !== undefined &&
+      !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(key)
+    )
+      throw new BizException('VALIDATION_FAILED');
     const found = await this.db.client.productSku.findUnique({ where: { id } });
     if (!found) throw new BizException('NOT_FOUND');
     const result = await this.db.client.$transaction(
@@ -160,6 +165,16 @@ export class ProductSkus {
         const product = await this.product(tx, found.productId),
           old = await this.sku(tx, product.id, id),
           stock = old.stock + input.delta;
+        if (key) {
+          const previous = await tx.inventoryLog.findFirst({
+            where: { skuId: id, adminId: actor.adminId, adjustmentKey: key },
+          });
+          if (previous) {
+            if (previous.delta !== input.delta || previous.remark !== input.remark)
+              throw new BizException('IDEMPOTENCY_CONFLICT');
+            return { stock: previous.stockAfter, product };
+          }
+        }
         if (stock < 0) throw new BizException('OUT_OF_STOCK');
         if (stock > 2147483647) throw new BizException('VALIDATION_FAILED');
         const row = await tx.productSku.update({
@@ -173,6 +188,7 @@ export class ProductSkus {
             delta: input.delta,
             stockAfter: stock,
             reason: 'ADMIN_ADJUST',
+            adjustmentKey: key,
             adminId: actor.adminId,
             remark: input.remark,
           },
@@ -214,6 +230,7 @@ export class ProductSkus {
     const [rows, total] = await Promise.all([
       this.db.client.inventoryLog.findMany({
         where,
+        omit: { adjustmentKey: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,

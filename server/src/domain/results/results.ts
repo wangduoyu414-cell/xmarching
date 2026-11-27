@@ -8,6 +8,7 @@ import { Providers } from '../../infra/providers';
 import { Prisma, EventResult } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
+import { sha256 } from '../../common/crypto';
 import { validateLText, resolveText } from '../../common/i18n';
 import { flattenErrors } from '../../common/http';
 import { workbook } from '../../common/exports';
@@ -17,7 +18,17 @@ import { Jobs } from '../../jobs/jobs';
 import { PublicReview } from '../review/public-review';
 import { ResultInputDto, ReplaceResultsDto, ResultCaptionInputDto } from './result.dto';
 class ImportRowError extends Error {}
-const COLUMNS = ['divisionCode', 'teamId', 'place', 'totalScore', 'captionsJson'];
+const COLUMNS = [
+  'divisionCode',
+  'teamId',
+  'place',
+  'totalScore',
+  'captionsJson',
+  'award',
+  'awardLabel',
+];
+/** Workbooks made from the earlier five-column template stay importable. */
+const REQUIRED_COLUMNS = 5;
 @Injectable()
 export class Results {
   constructor(
@@ -39,9 +50,12 @@ export class Results {
   }
   async list(id: string) {
     const event = await this.event(id);
+    return this.snapshot(event.id, this.db.client);
+  }
+  private async snapshot(id: string, tx: Prisma.TransactionClient) {
     return (
-      await this.db.client.eventResult.findMany({
-        where: { eventId: event.id },
+      await tx.eventResult.findMany({
+        where: { eventId: id },
         orderBy: [{ divisionCode: 'asc' }, { place: 'asc' }, { sort: 'asc' }, { id: 'asc' }],
       })
     ).map((r) => this.view(r));
@@ -64,10 +78,15 @@ export class Results {
     const locales = await tx.locale.findMany();
     for (const caption of input.captions)
       validateLText(caption.name, locales, true, 'captions.' + caption.code + '.name');
+    if (input.awardLabel) validateLText(input.awardLabel, locales, false, 'awardLabel');
     return {
       ...input,
       divisionCode: division?.code ?? '',
       teamId: team.id,
+      award: input.award ?? null,
+      awardLabel: (input.awardLabel && Object.values(input.awardLabel).some(Boolean)
+        ? input.awardLabel
+        : Prisma.DbNull) as Prisma.InputJsonValue | typeof Prisma.DbNull,
       captions: input.captions as unknown as Prisma.InputJsonValue,
     };
   }
@@ -88,6 +107,11 @@ export class Results {
         const event = await this.event(id, tx, true),
           keys = new Set<string>(),
           items = [];
+        if (
+          input.expectedRevision &&
+          input.expectedRevision !== sha256(JSON.stringify(await this.snapshot(id, tx)))
+        )
+          throw new BizException('VERSION_CONFLICT');
         for (const item of input.items) {
           const normalized = await this.validate(item, event.id, tx),
             key = normalized.divisionCode.toLowerCase() + ':' + normalized.teamId;
@@ -153,13 +177,22 @@ export class Results {
       ]);
     }
     const sheet = book.worksheets[0];
-    if (!sheet || COLUMNS.some((c, i) => sheet.getRow(1).getCell(i + 1).value !== c))
+    const headers = COLUMNS.map((_c, i) => sheet?.getRow(1).getCell(i + 1).value ?? null);
+    if (
+      !sheet ||
+      COLUMNS.slice(0, REQUIRED_COLUMNS).some((c, i) => headers[i] !== c) ||
+      COLUMNS.slice(REQUIRED_COLUMNS).some(
+        (c, i) => ![c, null, ''].includes(headers[i + REQUIRED_COLUMNS] as string),
+      )
+    )
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'fileId', message: 'Use the result import template headers' },
       ]);
     if (sheet.rowCount > 5001) throw new BizException('EXPORT_TOO_LARGE');
     const result = { imported: 0, errors: [] as { row: number; message: string }[] },
-      seen = new Set<string>();
+      seen = new Set<string>(),
+      defaultLocale = (await this.db.client.locale.findFirstOrThrow({ where: { isDefault: true } }))
+        .code;
     for (let n = 2; n <= sheet.rowCount; n++) {
       const row = sheet.getRow(n);
       if (!row.hasValues) continue;
@@ -174,6 +207,16 @@ export class Results {
           totalScore:
             values[3] === null || String(values[3]).trim() === '' ? NaN : Number(values[3]),
           captions: values[4] ? JSON.parse(String(values[4])) : [],
+          award:
+            values[5] === null || String(values[5]).trim() === ''
+              ? null
+              : String(values[5]).trim().toUpperCase(),
+          awardLabel:
+            values[6] === null || String(values[6]).trim() === ''
+              ? null
+              : String(values[6]).trim().startsWith('{')
+                ? JSON.parse(String(values[6]))
+                : { [defaultLocale]: String(values[6]).trim() },
         });
         const errors = validateSync(input, { whitelist: true, forbidNonWhitelisted: true });
         if (errors.length)
@@ -228,7 +271,10 @@ export class Results {
               .join('; '),
           });
         else if (error instanceof SyntaxError)
-          result.errors.push({ row: n, message: 'captionsJson must contain a JSON array' });
+          result.errors.push({
+            row: n,
+            message: 'captionsJson must contain a JSON array; awardLabel JSON must be an object',
+          });
         else if (error instanceof ImportRowError)
           result.errors.push({ row: n, message: error.message.slice(0, 300) });
         else throw error;
@@ -271,6 +317,8 @@ export class Results {
                 locales,
               ),
               totalScore: Number(r.totalScore),
+              award: r.award,
+              awardLabel: resolveText(r.awardLabel, lang, locales).value,
               captions: (r.captions as unknown as ResultCaptionInputDto[]).map((c) => ({
                 code: c.code,
                 name: resolveText(c.name, lang, locales).value,
@@ -298,6 +346,42 @@ export class Results {
         startAt: event.startAt,
       },
       divisions,
+    };
+  }
+  /** 往期回顾与赛后展示：本季每场赛事的获奖队伍（有奖项或前三名）。 */
+  async seasonWinners(year: number, lang: string) {
+    const season = await this.db.client.season.findFirst({
+      where: { year, status: 'PUBLISHED', deletedAt: null },
+    });
+    if (!season) throw new BizException('NOT_FOUND');
+    const events = await this.db.client.event.findMany({
+      where: {
+        seasonId: season.id,
+        deletedAt: null,
+        status: { in: ['PUBLISHED', 'ARCHIVED'] },
+        id: {
+          in: (
+            await this.db.client.eventResult.findMany({
+              where: { published: true },
+              select: { eventId: true },
+              distinct: ['eventId'],
+            })
+          ).map((r) => r.eventId),
+        },
+      },
+      orderBy: [{ startAt: 'desc' }, { id: 'asc' }],
+    });
+    const views = await Promise.all(events.map((e) => this.publicView(e.slug, lang)));
+    return {
+      year: season.year,
+      events: views
+        .map((v) => ({
+          ...v,
+          divisions: v.divisions
+            .map((d) => ({ ...d, entries: d.entries.filter((e) => e.award || e.place <= 3) }))
+            .filter((d) => d.entries.length),
+        }))
+        .filter((v) => v.divisions.length),
     };
   }
 }

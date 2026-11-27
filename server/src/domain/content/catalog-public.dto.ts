@@ -70,11 +70,17 @@ export class LeaderItemDto extends I18nInfoDto {
   @ApiProperty({ type: ContentCountryDto }) country!: ContentCountryDto;
   @ApiProperty() position!: string;
   @ApiProperty() positionLabel!: string;
+  @ApiProperty({ description: '省份或地区，例如“浙江”' }) region!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'ISO 3166-2 地区码，例如 CN-ZJ' })
+  regionCode!: string | null;
   @ApiProperty() bio!: string;
 }
 export class SpecialtyItemDto {
   @ApiProperty() code!: string;
   @ApiProperty() name!: string;
+}
+export class SpecialtyOptionDto extends SpecialtyItemDto {
+  @ApiProperty({ description: '是否为在线学习的课程方向' }) track!: boolean;
 }
 export class ExpertCardDto extends I18nInfoDto {
   @ApiProperty() id!: string;

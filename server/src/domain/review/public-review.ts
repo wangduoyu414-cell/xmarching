@@ -33,9 +33,10 @@ export class PublicReview {
       slug: row.slug,
       name: resolveText(row.name, lang, locales).value,
       logo: await this.presentation.image(row.logoFileId, lang, locales),
+      countryCode: row.country,
     };
   }
-  private async teamCard(row: Team, lang: string, locales: Locale[]) {
+  async teamCard(row: Team, lang: string, locales: Locale[]) {
     const country = await this.db.client.country.findUnique({ where: { code: row.country } });
     return {
       ...(await this.teamRef(row, lang, locales)),
@@ -72,7 +73,7 @@ export class PublicReview {
       where: { deletedAt: null, ...(preview ? { id: key } : { slug: key, status: 'PUBLISHED' }) },
     });
     if (!row) throw new BizException('NOT_FOUND');
-    const [locales, works, results] = await Promise.all([
+    const [locales, works, results, items] = await Promise.all([
       this.db.client.locale.findMany(),
       this.db.client.work.findMany({
         where: { ...publishedWork(), teamId: row.id },
@@ -82,7 +83,32 @@ export class PublicReview {
         where: { teamId: row.id, published: true },
         orderBy: { place: 'asc' },
       }),
+      this.db.client.voteItem.findMany({ where: { teamId: row.id } }),
     ]);
+    const campaigns = await this.db.client.voteCampaign.findMany({
+      where: { id: { in: items.map((i) => i.campaignId) }, status: 'PUBLISHED', deletedAt: null },
+      orderBy: { startAt: 'desc' },
+    });
+    const votes = await Promise.all(
+      campaigns.map(async (c) => {
+        const item = items.find((i) => i.campaignId === c.id)!;
+        const visible = visibleVotes(c);
+        const ahead =
+          visible && item.voteCount > 0
+            ? await this.db.client.voteItem.count({
+                where: { campaignId: c.id, voteCount: { gt: item.voteCount } },
+              })
+            : null;
+        return {
+          campaignId: c.id,
+          campaignTitle: resolveText(c.title, lang, locales).value,
+          itemId: item.id,
+          phase: campaignPhase(c),
+          voteCount: visible ? item.voteCount : null,
+          rank: ahead === null ? null : ahead + 1,
+        };
+      }),
+    );
     const events = await this.db.client.event.findMany({
       where: {
         id: { in: results.map((r) => r.eventId) },
@@ -110,6 +136,8 @@ export class PublicReview {
               : null,
             place: r.place,
             totalScore: Number(r.totalScore),
+            award: r.award,
+            awardLabel: resolveText(r.awardLabel, lang, locales).value,
           },
         ];
       })
@@ -122,6 +150,7 @@ export class PublicReview {
       socials: row.socials,
       works: await Promise.all(works.map((w) => this.workCard(w, lang, locales))),
       results: resultViews,
+      votes,
       availableLocales: availableLocales(row.name),
     };
   }

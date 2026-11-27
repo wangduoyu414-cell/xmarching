@@ -243,6 +243,14 @@ describe('P1 memberships with database, consent and audit boundaries', () => {
     const approved = await review(nextId, { action: 'APPROVE' }).expect(200);
     expect(approved.body.data.memberNo).toMatch(/^XM-\d{4}-\d{6}$/);
     expect(approved.body.data.validTo).toMatch(/T15:59:59.000Z$/);
+    const approvalNotice = await db.client.notification.findFirstOrThrow({
+      where: {
+        userId: ownerId,
+        key: 'MEMBERSHIP_APPROVED',
+        body: { contains: approved.body.data.memberNo },
+      },
+    });
+    expect(approvalNotice.body).toContain(approved.body.data.validTo.slice(0, 10));
     expect(approved.body.data.statusLogs.map((l: { status: string }) => l.status)).toEqual([
       'PENDING',
       'APPROVED',
@@ -449,6 +457,14 @@ describe('P1 memberships with database, consent and audit boundaries', () => {
     const member = await submit({ ...input(), levelCode: body.code }).expect(201);
     expect(member.body.data.status).toBe('APPROVED');
     expect(member.body.data.validTo).toBeNull();
+    const lifetimeNotice = await db.client.notification.findFirstOrThrow({
+      where: {
+        userId: ownerId,
+        key: 'MEMBERSHIP_APPROVED',
+        body: { contains: member.body.data.memberNo },
+      },
+    });
+    expect(lifetimeNotice.body).toMatch(/长期有效|No expiration date/);
     await api
       .delete('/api/admin/v1/membership-levels/' + id)
       .set(back)

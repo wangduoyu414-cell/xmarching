@@ -1,8 +1,15 @@
+import { Editorial } from './domain/marketing/editorial';
+import { Sources } from './domain/marketing/sources';
+import { SourceReports } from './domain/marketing/report';
+import { MarketingAdminController, MarketingPublicController } from './api/marketing.controller';
 import { VoteModeration } from './domain/voting/vote-moderation';
 import { OAuth } from './domain/auth/oauth';
 import { OAuthPlatforms } from './infra/oauth-platforms';
 import { AppleOAuthController } from './api/apple-oauth.controller';
 import { Payments } from './domain/payments/payments';
+import { PaymentChannels } from './domain/payments/channels';
+import { WechatPayGateway } from './domain/payments/wechat-pay';
+import { AlipayGateway } from './domain/payments/alipay';
 import { MockPayments } from './domain/payments/mock-payments';
 import { PaymentsController } from './api/public/payments.controller';
 import { AdminPaymentsController } from './api/admin/payments.controller';
@@ -46,6 +53,7 @@ import { RegistrationsController } from './api/public/registrations.controller';
 import { AdminRegistrationsController } from './api/admin/registrations.controller';
 import { Registrations } from './domain/registrations/registrations';
 import { RegistrationQuotes } from './domain/registrations/quotes';
+import { RegistrationDocuments } from './domain/registrations/registration-documents';
 import { RegistrationTransitions } from './domain/registrations/transitions';
 import { RegistrationReports } from './domain/registrations/reports';
 import { Maintenance } from './jobs/maintenance';
@@ -85,11 +93,21 @@ import {
   AdminSeasonsController,
   AdminEventsController,
   AdminEventChildrenController,
+  AdminSeasonDocumentsController,
 } from './api/admin/events.controller';
 import { EventsController } from './api/public/events.controller';
 import { Seasons } from './domain/events/seasons';
 import { Events } from './domain/events/events';
 import { EventChildren } from './domain/events/event-children';
+import { SeasonDocuments } from './domain/events/season-documents';
+import { EventFollows } from './domain/events/event-follows';
+import { Courses } from './domain/courses/courses';
+import { Enrollments } from './domain/enrollments/enrollments';
+import { EnrollmentsController } from './api/public/enrollments.controller';
+import { AdminEnrollmentsController } from './api/admin/enrollments.controller';
+import { CoursesController } from './api/public/courses.controller';
+import { AdminCoursesController, AdminLessonsController } from './api/admin/courses.controller';
+import { EventFollowsController } from './api/public/event-follows.controller';
 import { PublicEvents } from './domain/events/events-public';
 import {
   AdminBannerController,
@@ -164,6 +182,8 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    MarketingAdminController,
+    MarketingPublicController,
     VoteModerationController,
     AdminResultsController,
     ResultsController,
@@ -196,6 +216,13 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminSeasonsController,
     AdminEventsController,
     AdminEventChildrenController,
+    AdminSeasonDocumentsController,
+    EventFollowsController,
+    CoursesController,
+    EnrollmentsController,
+    AdminEnrollmentsController,
+    AdminCoursesController,
+    AdminLessonsController,
     EventsController,
     AdminBannerController,
     AdminPartnerController,
@@ -242,6 +269,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminNewsletterController,
   ],
   providers: [
+    Editorial,
+    Sources,
+    SourceReports,
     VoteModeration,
     Results,
     Rankings,
@@ -268,6 +298,10 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Seasons,
     Events,
     EventChildren,
+    SeasonDocuments,
+    EventFollows,
+    Courses,
+    Enrollments,
     PublicEvents,
     ContentCatalog,
     PublicCatalog,
@@ -304,6 +338,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     OAuthPlatforms,
     Payments,
     MockPayments,
+    PaymentChannels,
+    WechatPayGateway,
+    AlipayGateway,
     AccountDeletion,
     Files,
     Memberships,
@@ -312,6 +349,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     Registrations,
     RegistrationQuotes,
     RegistrationTransitions,
+    RegistrationDocuments,
     RegistrationReports,
     OfflinePayments,
     Orders,

@@ -11,19 +11,20 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsIn,
   IsDefined,
-  IsInt,
   IsISO8601,
+  IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
   Length,
   Matches,
+  Max,
   MaxLength,
   Min,
-  ValidateNested,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 import { ImageDto } from '../auth/user-response.dto';
@@ -94,6 +95,37 @@ export class ActivityInputDto {
   priceOverrides!: Record<string, number> | null;
   @ApiProperty({ type: 'integer', nullable: true }) @IsOptional() @IsInt() @Min(0) quota!:
     number | null;
+  @ApiPropertyOptional({
+    enum: ['CONTACT', 'ONLINE'],
+    default: 'CONTACT',
+    description: 'CONTACT 只提供咨询方式；ONLINE 开放在线报名（培训、研学）',
+  })
+  @IsOptional()
+  @IsIn(['CONTACT', 'ONLINE'])
+  registrationMode?: 'CONTACT' | 'ONLINE';
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: '报名截止',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  registrationClosesAt?: string | null;
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description: '逐人登记参加者（姓名、出生日期、证件），研学出行时开启',
+  })
+  @IsOptional()
+  @IsBoolean()
+  collectParticipants?: boolean;
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 50, default: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  maxPerEnrollment?: number;
 }
 export class ArticleInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -158,6 +190,16 @@ export class ArticleQueryDto extends PublicContentQueryDto {
     'NEWS' | 'LEARNING';
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) category?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) tag?: string;
+  @ApiPropertyOptional({
+    type: 'integer',
+    description: '只看挂在这个赛季的文章（赛季页的“本届报道”）',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1900)
+  @Max(2200)
+  season?: number;
 }
 export class AdminArticleQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
@@ -228,6 +270,18 @@ export class ActivityViewDto {
   @ApiProperty() location!: string;
   @ApiProperty({ type: PriceViewDto, nullable: true }) price!: PriceViewDto | null;
   @ApiProperty({ type: 'integer', nullable: true }) quota!: number | null;
+  @ApiProperty({ enum: ['CONTACT', 'ONLINE'] }) registrationMode!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  registrationClosesAt!: string | null;
+  @ApiProperty() collectParticipants!: boolean;
+  @ApiProperty({ type: 'integer' }) maxPerEnrollment!: number;
+  @ApiProperty({ type: 'integer', nullable: true, description: '剩余名额（按人计）' })
+  remainingQuota!: number | null;
+  @ApiProperty({
+    enum: ['CONTACT_ONLY', 'OPEN', 'CLOSED', 'FULL'],
+    description: '在线报名状态',
+  })
+  registrationStatus!: string;
 }
 export class ArticleCardDto extends I18nInfoDto {
   @ApiProperty() id!: string;

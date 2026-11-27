@@ -4,7 +4,13 @@ import { ImageDto } from '../auth/user-response.dto';
 import { I18nInfoDto, ContentCountryDto, PriceViewDto, SeoViewDto } from '../content/shared.dto';
 import { CustomerServiceItemDto } from '../content/customer-services.dto';
 import { ArticleCardDto } from '../content/article.dto';
-import { EVENT_PHASES, REGISTRATION_STATES } from './event.dto';
+import {
+  EVENT_ALLIANCE_ROLES,
+  EVENT_DATE_PRECISIONS,
+  EVENT_PHASES,
+  REGISTRATION_MODES,
+  REGISTRATION_STATES,
+} from './event.dto';
 export class EventCardDto extends I18nInfoDto {
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
@@ -18,7 +24,11 @@ export class EventCardDto extends I18nInfoDto {
   @ApiProperty({ type: ContentCountryDto }) country!: ContentCountryDto;
   @ApiProperty() city!: string;
   @ApiProperty({ enum: EVENT_PHASES }) phase!: string;
-  @ApiProperty({ enum: ['CONTACT', 'ONLINE'] }) registrationMode!: string;
+  @ApiProperty({ enum: REGISTRATION_MODES }) registrationMode!: string;
+  @ApiProperty({ enum: EVENT_ALLIANCE_ROLES }) allianceRole!: string;
+  @ApiProperty({ description: '主办方（收录的外部赛事）' }) organizer!: string;
+  @ApiProperty({ type: String, nullable: true }) officialUrl!: string | null;
+  @ApiProperty({ enum: EVENT_DATE_PRECISIONS }) datePrecision!: string;
   @ApiProperty({ enum: REGISTRATION_STATES }) registrationStatus!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   registrationOpensAt!: Date | null;
@@ -44,6 +54,7 @@ export class EventTeamRefDto {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: ImageDto, nullable: true }) logo!: ImageDto | null;
+  @ApiProperty() countryCode!: string;
 }
 export class EventScheduleViewDto {
   @ApiProperty({ type: String, format: 'date-time' }) startAt!: Date;
@@ -93,6 +104,19 @@ export class SeasonQuarterDto {
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 4 }) quarter!: number;
   @ApiProperty({ type: [EventCardDto] }) events!: EventCardDto[];
 }
+export class SeasonDocumentViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() url!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: 'integer' }) size!: number;
+  @ApiProperty() mime!: string;
+}
+export class SeasonLinkDto {
+  @ApiProperty({ type: 'integer' }) year!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty() isCurrent!: boolean;
+}
 export class SeasonViewDto extends I18nInfoDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: 'integer' }) year!: number;
@@ -102,4 +126,10 @@ export class SeasonViewDto extends I18nInfoDto {
   @ApiProperty() scheduleNote!: string;
   @ApiProperty({ type: [SeasonQuarterDto] }) quarters!: SeasonQuarterDto[];
   @ApiProperty({ type: [CustomerServiceItemDto] }) registrationContacts!: CustomerServiceItemDto[];
+  @ApiProperty({ type: [SeasonDocumentViewDto], description: '章程、年度规划等赛季文件' })
+  documents!: SeasonDocumentViewDto[];
+  @ApiProperty({ type: [SeasonLinkDto], description: '全部已发布赛季，最新在前' })
+  seasons!: SeasonLinkDto[];
+  @ApiProperty({ description: '本季还没有确定到日的赛事时为 true（筹备中）' })
+  planning!: boolean;
 }

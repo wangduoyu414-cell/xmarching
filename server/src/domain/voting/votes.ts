@@ -90,29 +90,34 @@ export class Votes {
         where: { campaignId: row.id },
         orderBy: [{ sort: 'asc' }, { id: 'asc' }],
       }),
-      [works, locales] = await Promise.all([
+      ids = (key: 'workId' | 'teamId') => items.flatMap((i) => (i[key] ? [i[key]] : [])),
+      [works, teams, locales] = await Promise.all([
         this.db.client.work.findMany({
-          where: { ...publishedWork(), id: { in: items.map((i) => i.workId) } },
+          where: { ...publishedWork(), id: { in: ids('workId') } },
+        }),
+        this.db.client.team.findMany({
+          where: { id: { in: ids('teamId') }, status: 'PUBLISHED', deletedAt: null },
         }),
         this.db.client.locale.findMany(),
       ]);
     const ordered = items.flatMap((item) => {
-      const work = works.find((w) => w.id === item.workId);
-      return work ? [{ item, work }] : [];
+      const work = item.workId ? works.find((w) => w.id === item.workId) : undefined,
+        team = item.teamId ? teams.find((t) => t.id === item.teamId) : undefined;
+      return work || team ? [{ item, work: work ?? null, team: team ?? null }] : [];
     });
     const visible = visibleVotes(row);
     if (visible)
       ordered.sort(
         (a, b) =>
           b.item.voteCount - a.item.voteCount ||
-          b.work.likeCount - a.work.likeCount ||
+          (b.work?.likeCount ?? 0) - (a.work?.likeCount ?? 0) ||
           a.item.sort - b.item.sort ||
           a.item.id.localeCompare(b.item.id),
       );
     let rank = 0,
       last: number | undefined;
     return Promise.all(
-      ordered.map(async ({ item, work }, i) => {
+      ordered.map(async ({ item, work, team }, i) => {
         if (last !== item.voteCount) {
           rank = i + 1;
           last = item.voteCount;
@@ -120,9 +125,10 @@ export class Votes {
         const currentRank = rank;
         return {
           itemId: item.id,
-          work: await this.review.workCard(work, lang, locales),
+          work: work ? await this.review.workCard(work, lang, locales) : null,
+          team: team ? await this.review.teamCard(team, lang, locales) : null,
           voteCount: visible ? item.voteCount : null,
-          rank: visible ? currentRank : null,
+          rank: visible && item.voteCount > 0 ? currentRank : null,
         };
       }),
     );
@@ -197,8 +203,16 @@ export class Votes {
           throw new BizException('CONTACT_NOT_VERIFIED', 422, { channel: 'SMS' });
         const item = await tx.voteItem.findFirst({ where: { id: input.itemId, campaignId: c.id } });
         if (!item) throw new BizException('NOT_FOUND');
-        await tx.$queryRaw`SELECT id FROM works WHERE id=${item.workId} FOR SHARE`;
-        if (!(await tx.work.findFirst({ where: { id: item.workId, ...publishedWork() } })))
+        if (item.workId) {
+          await tx.$queryRaw`SELECT id FROM works WHERE id=${item.workId} FOR SHARE`;
+          if (!(await tx.work.findFirst({ where: { id: item.workId, ...publishedWork() } })))
+            throw new BizException('NOT_FOUND');
+        } else if (
+          !item.teamId ||
+          !(await tx.team.findFirst({
+            where: { id: item.teamId, status: 'PUBLISHED', deletedAt: null },
+          }))
+        )
           throw new BizException('NOT_FOUND');
         const date = voteDay();
         await tx.$executeRaw`INSERT INTO vote_daily_counters(campaign_id,user_id,vote_date,total,per_item,created_at,updated_at) VALUES(${c.id},${user.id},${date},0,JSON_OBJECT(),NOW(3),NOW(3)) ON DUPLICATE KEY UPDATE total=total`;

@@ -25,6 +25,34 @@ export class PayDto {
   @IsIn(ONLINE_METHODS)
   method!: (typeof ONLINE_METHODS)[number];
   @ApiProperty() @IsString() @Length(1, 1000) returnUrl!: string;
+  @ApiPropertyOptional({ type: 'integer', minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  expectedAmountBase?: number;
+}
+export class PaymentOptionsQuery {
+  @ApiProperty({ enum: ['ORDER', 'REGISTRATION'] }) @IsIn(['ORDER', 'REGISTRATION']) businessType!:
+    'ORDER' | 'REGISTRATION';
+}
+export class PaymentOptionsDto {
+  @ApiProperty({ type: [String] }) methods!: string[];
+  @ApiProperty({ enum: ['OFF', 'MOCK', 'GATEWAY', 'SANDBOX'] }) mode!: string;
+}
+export class CheckoutDto {
+  @ApiProperty({ enum: ['redirect', 'qr', 'jsapi'] }) kind!: string;
+  @ApiPropertyOptional() url?: string;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' } })
+  parameters?: Record<string, string>;
+}
+export class ChannelStatusDto {
+  @ApiProperty({ type: String, nullable: true }) payee!: string | null;
+  @ApiProperty({ type: String, nullable: true }) settlementCurrency!: string | null;
+  @ApiProperty() provider!: string;
+  @ApiProperty() environment!: string;
+  @ApiProperty() configured!: boolean;
+  @ApiProperty({ type: [String] }) methods!: string[];
+  @ApiProperty({ type: [String] }) businesses!: string[];
 }
 export class PaymentViewDto {
   @ApiProperty() id!: string;
@@ -40,8 +68,24 @@ export class PaymentViewDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) paidAt!: Date | null;
   @ApiProperty({ type: Number, nullable: true }) refundAmount!: number | null;
   @ApiProperty({ type: String, nullable: true }) mockUrl!: string | null;
+  @ApiProperty({ type: CheckoutDto, nullable: true }) checkout!: CheckoutDto | null;
+  @ApiProperty() channelMode!: string;
+  @ApiProperty({ type: String, nullable: true }) transactionId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) exception!: string | null;
+}
+export class AdminPaymentRecordDto extends PaymentViewDto {
+  @ApiProperty() blocksOffline!: boolean;
+  @ApiProperty({ type: String, nullable: true }) refundRemark!: string | null;
+  @ApiProperty({ type: String, nullable: true }) refundRequestNo!: string | null;
+  @ApiProperty() restock!: boolean;
 }
 export class OnlineRefundDto {
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) paymentId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() retryClosed?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  expectedRefundRequestNo?: string;
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
   @IsInt()
   @Min(1)

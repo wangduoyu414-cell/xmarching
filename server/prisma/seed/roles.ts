@@ -7,7 +7,7 @@ export const ROLES = [
     code: 'CONTENT_EDITOR',
     name: '内容编辑',
     permissions: grants(
-      ['banner', 'partner', 'article', 'about', 'expert', 'team', 'work', 'file'],
+      ['banner', 'partner', 'article', 'about', 'expert', 'team', 'work', 'course', 'file'],
       [
         'dashboard:view',
         'page:read',

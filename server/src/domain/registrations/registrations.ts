@@ -1,3 +1,4 @@
+import { acquisitionCode } from '../marketing/sources';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -18,6 +19,7 @@ import { CustomerServices } from '../content/customer-services';
 import { TranslationStore } from '../content/translation-store';
 import { EventDivisionDto } from '../events/event.dto';
 import { RegistrationQuotes } from './quotes';
+import { ContentPresentation } from '../content/presentation';
 import {
   RegistrationInputDto,
   RegistrationUpdateDto,
@@ -47,20 +49,34 @@ export class Registrations {
     private readonly cs: CustomerServices,
     private readonly changes: TranslationStore,
     private readonly rate: RateLimit,
+    private readonly presentation: ContentPresentation,
   ) {}
   async view(row: Registration, lang: string, admin = false) {
-    const [event, country, locales, files, logs, config, customerServices] = await Promise.all([
-      this.db.client.event.findUniqueOrThrow({ where: { id: row.targetId } }),
-      this.db.client.country.findUniqueOrThrow({ where: { code: row.country } }),
-      this.db.client.locale.findMany(),
-      this.db.client.file.findMany({ where: { id: { in: row.attachments as string[] } } }),
-      this.db.client.statusLog.findMany({
-        where: { entityType: 'REGISTRATION', entityId: row.id },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
-      this.settings.get<RegistrationConfig>('registration.config'),
-      this.cs.list('EVENT', lang),
-    ]);
+    const [event, country, locales, files, logs, config, customerServices, documents, team] =
+      await Promise.all([
+        this.db.client.event.findUniqueOrThrow({ where: { id: row.targetId } }),
+        this.db.client.country.findUniqueOrThrow({ where: { code: row.country } }),
+        this.db.client.locale.findMany(),
+        this.db.client.file.findMany({ where: { id: { in: row.attachments as string[] } } }),
+        this.db.client.statusLog.findMany({
+          where: { entityType: 'REGISTRATION', entityId: row.id },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        }),
+        this.settings.get<RegistrationConfig>('registration.config'),
+        this.cs.list('EVENT', lang),
+        this.db.client.registrationDocument.findMany({
+          where: { registrationId: row.id },
+          orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
+        }),
+        row.teamId
+          ? this.db.client.team.findFirst({
+              where: { id: row.teamId, status: 'PUBLISHED', deletedAt: null },
+            })
+          : null,
+      ]);
+    const documentFiles = await this.db.client.file.findMany({
+      where: { id: { in: documents.map((d) => d.fileId) }, status: 'READY' },
+    });
     const division = (event.divisions as unknown as EventDivisionDto[]).find(
       (d) => d.code === row.divisionCode,
     );
@@ -137,6 +153,25 @@ export class Registrations {
       approvedAt: row.approvedAt,
       timeline: timeline(true),
       customerServices,
+      teamPhoto: await this.presentation.image(row.teamPhotoFileId, lang, locales),
+      teamIntro: row.teamIntro,
+      documents: documents.flatMap((d) => {
+        const f = documentFiles.find((f) => f.id === d.fileId);
+        return f
+          ? [
+              {
+                id: d.id,
+                kind: d.kind,
+                title: d.title,
+                name: f.originalName,
+                mime: f.mime,
+                size: f.size,
+                createdAt: d.createdAt,
+              },
+            ]
+          : [];
+      }),
+      teamSlug: team?.slug ?? null,
     };
     if (!admin) return value;
     const user = await this.db.client.user.findUniqueOrThrow({
@@ -330,6 +365,14 @@ export class Registrations {
             (input.needInvitationLetter && !event.allowInvitationLetter)
           )
             throw new BizException('VALIDATION_FAILED');
+          let teamPhotoFileId: string | null = null;
+          if (input.teamPhotoFileId) {
+            const photo = await this.files.reference(tx, p, input.teamPhotoFileId, ['AVATAR']);
+            if (photo.bucket !== 'PUBLIC' || !photo.mime.startsWith('image/'))
+              throw new BizException('FILE_NOT_READY');
+            teamPhotoFileId = photo.id;
+          } else if (input.teamPhotoFileId === undefined)
+            teamPhotoFileId = old?.teamPhotoFileId ?? null;
           const attachments: string[] = [];
           for (const id of input.attachments ?? [])
             attachments.push(
@@ -369,6 +412,11 @@ export class Registrations {
             membershipId: quote.membershipId,
             quote: quote.quote as unknown as Prisma.InputJsonValue,
             remark: input.remark ?? null,
+            teamPhotoFileId,
+            teamIntro:
+              input.teamIntro === undefined
+                ? (old?.teamIntro ?? null)
+                : input.teamIntro?.trim() || null,
             status: 'SUBMITTED' as const,
             activeKey,
             teamActiveKey,
@@ -385,6 +433,7 @@ export class Registrations {
               })
             : await tx.registration.create({
                 data: {
+                  sourceCode: await acquisitionCode(tx, req),
                   ...data,
                   id: ulid(),
                   no: await nextNumber(tx, 'registration', new Date()),

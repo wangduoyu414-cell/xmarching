@@ -28,7 +28,7 @@ import {
   PublicContentQueryDto,
 } from '../content/shared.dto';
 import { ImageDto } from '../auth/user-response.dto';
-import { WorkCardDto } from '../review/review.dto';
+import { TeamCardDto, WorkCardDto } from '../review/review.dto';
 export const VOTE_PHASES = ['NOT_STARTED', 'ONGOING', 'ENDED'] as const;
 export class VoteRulesDto {
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 1000 })
@@ -109,7 +109,14 @@ export class AdminVoteQueryDto extends CatalogQueryDto {
   @ApiPropertyOptional() @IsOptional() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) seasonId?: string;
 }
 export class VoteItemInputDto {
-  @ApiProperty() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) workId!: string;
+  @ApiPropertyOptional({ description: '候选作品；与 teamId 二选一' })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  workId?: string;
+  @ApiPropertyOptional({ description: '候选队伍；与 workId 二选一' })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  teamId?: string;
   @ApiPropertyOptional({ type: 'integer' })
   @ValidateIf((_o, v) => v !== undefined)
   @IsInt()
@@ -121,7 +128,8 @@ export class VoteItemPatchDto extends PartialType(VoteItemInputDto, {
 export class AdminVoteItemDto {
   @ApiProperty() id!: string;
   @ApiProperty() campaignId!: string;
-  @ApiProperty() workId!: string;
+  @ApiProperty({ type: String, nullable: true }) workId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) teamId!: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ type: 'integer' }) sort!: number;
@@ -153,7 +161,8 @@ export class MyVotesDto {
 }
 export class VoteCandidateDto {
   @ApiProperty() itemId!: string;
-  @ApiProperty({ type: WorkCardDto }) work!: WorkCardDto;
+  @ApiProperty({ type: WorkCardDto, nullable: true }) work!: WorkCardDto | null;
+  @ApiProperty({ type: TeamCardDto, nullable: true }) team!: TeamCardDto | null;
   @ApiProperty({ type: 'integer', nullable: true }) voteCount!: number | null;
   @ApiProperty({ type: 'integer', nullable: true }) rank!: number | null;
 }
@@ -226,10 +235,13 @@ export class VoteAffectedDto {
 }
 export class VoteStatItemDto {
   @ApiProperty() itemId!: string;
-  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) workTitle!: Record<
-    string,
-    string
-  >;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: '作品标题或队伍名称',
+  })
+  workTitle!: Record<string, string>;
+  @ApiProperty({ enum: ['WORK', 'TEAM'] }) targetType!: string;
   @ApiProperty({ type: 'integer' }) voteCount!: number;
   @ApiProperty({ type: 'integer', description: '当前待复核（FLAGGED）票数' }) flaggedCount!: number;
 }
@@ -239,4 +251,9 @@ export class VoteStatsDto {
   @ApiProperty({ type: 'integer', description: '活动内当前待复核（FLAGGED）票数合计' })
   totalFlagged!: number;
   @ApiProperty({ type: 'integer' }) uniqueVoters!: number;
+}
+export class VoteImportTeamsResultDto {
+  @ApiProperty({ type: 'integer', description: '新增的候选队伍数' }) created!: number;
+  @ApiProperty({ type: 'integer', description: '已是候选、未重复添加的队伍数' }) existing!: number;
+  @ApiProperty({ type: 'integer', description: '队伍档案未发布而跳过的数量' }) skipped!: number;
 }

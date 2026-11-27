@@ -1,10 +1,13 @@
+import { oauthAvailable } from '../../config/oauth';
 import { ApiDataResponse } from '../../common/openapi';
 import { CountryDto, HealthDto, SiteConfigDto } from '../../domain/site/response.dto';
 import { Controller, Get, Injectable, Query, Req, Res } from '@nestjs/common';
-import { ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { Response } from 'express';
 import { Consents, REGISTRATION_CONSENTS } from '../../domain/auth/consents';
+import type { SocialSettingItemDto } from '../../domain/site/settings.dto';
+import { LEGACY_SOCIAL_PLATFORMS, SOCIAL_PLACEMENTS } from '../../domain/site/social';
 import { AuthPolicy } from '../../domain/site/settings';
 import { Db } from '../../infra/prisma';
 import { RedisStore } from '../../infra/redis';
@@ -72,7 +75,12 @@ export class SiteService {
       .sort((a, b) => a.sort - b.sort || collator.compare(a.name, b.name))
       .map(({ sort: _sort, ...c }) => c);
   }
-  async site(query: SiteQuery, accept: string | undefined, authenticated: boolean) {
+  async site(
+    query: SiteQuery,
+    accept: string | undefined,
+    authenticated: boolean,
+    placementAware = false,
+  ) {
     const locales = await this.db.client.locale.findMany({ orderBy: { sort: 'asc' } });
     const lang = requestLocale(locales, query.lang, accept);
     const load = async () => {
@@ -87,24 +95,37 @@ export class SiteService {
         faviconFileId: string | null;
       };
       const contact = entries['site.contact'] as { email: string; phone: string; address: unknown };
-      const socials = entries['site.social'] as {
-        platform: string;
-        url?: string;
-        qrFileId?: string;
-        enabled: boolean;
-      }[];
+      const socials = (entries['site.social'] as unknown as SocialSettingItemDto[]).filter(
+        (s) => s.enabled,
+      );
       const seo = entries['site.seo'] as {
         title: unknown;
         description: unknown;
         keywords: unknown;
       };
       const policy = entries['auth.policy'] as unknown as AuthPolicy;
-      const image = async (id: string | null | undefined) => {
-        const file = id
-          ? await this.db.client.file.findFirst({
-              where: { id, bucket: 'PUBLIC', status: 'READY', mime: { startsWith: 'image/' } },
-            })
-          : null;
+      const ids = [
+        ...new Set(
+          [
+            basic.logoFileId,
+            basic.faviconFileId,
+            ...socials.flatMap((s) => [s.qrFileId, s.iconFileId]),
+          ].filter((id): id is string => !!id),
+        ),
+      ];
+      const assets = ids.length
+        ? await this.db.client.file.findMany({
+            where: {
+              id: { in: ids },
+              bucket: 'PUBLIC',
+              status: 'READY',
+              mime: { startsWith: 'image/' },
+            },
+          })
+        : [];
+      const byId = new Map(assets.map((f) => [f.id, f]));
+      const image = (id: string | null | undefined) => {
+        const file = id ? byId.get(id) : undefined;
         return file
           ? {
               id: file.id,
@@ -119,15 +140,18 @@ export class SiteService {
         await Promise.all([
           image(basic.logoFileId),
           image(basic.faviconFileId),
-          Promise.all(
-            socials
-              .filter((s) => s.enabled)
-              .map(async (s) => ({
-                platform: s.platform,
-                url: s.url ?? null,
-                qr: await image(s.qrFileId),
-              })),
-          ),
+          socials
+            .map((s) => ({
+              id: s.id ?? s.platform,
+              platform: s.platform,
+              label: s.label?.trim() || null,
+              accountName: s.accountName?.trim() || null,
+              url: s.url || null,
+              qr: image(s.qrFileId),
+              icon: image(s.iconFileId),
+              placements: s.placements ?? [...SOCIAL_PLACEMENTS],
+            }))
+            .filter((s) => s.placements.length && (s.accountName || s.url || s.qr)),
           this.db.client.season.findFirst({
             where: { isCurrent: true, status: 'PUBLISHED', deletedAt: null },
           }),
@@ -144,7 +168,21 @@ export class SiteService {
           phone: contact.phone,
           address: resolveText(contact.address, lang, locales).value,
         },
-        social,
+        // Old web clients render every returned account both in About and in the footer.
+        social: placementAware
+          ? social
+          : social.filter(
+              (s, i, arr) =>
+                LEGACY_SOCIAL_PLATFORMS.has(s.platform) &&
+                s.placements.includes('ABOUT') &&
+                s.placements.includes('FOOTER') &&
+                arr.findIndex(
+                  (a) =>
+                    a.platform === s.platform &&
+                    a.placements.includes('ABOUT') &&
+                    a.placements.includes('FOOTER'),
+                ) === i,
+            ),
         icp: entries['site.icp'],
         seo: {
           title: resolveText(seo.title, lang, locales).value,
@@ -168,6 +206,7 @@ export class SiteService {
           passwordMinLength: policy.passwordMinLength,
           allowedSmsCallingCodes: policy.allowedSmsCallingCodes,
         },
+        wechatShare: this.env.get('OAUTH_MODE') === 'LIVE' && oauthAvailable(this.env, 'WECHAT_MP'),
         captcha: {
           provider: this.env.get('CAPTCHA_PROVIDER'),
           siteKey:
@@ -204,7 +243,8 @@ export class SiteService {
           '/api/v1/site',
           {
             ...query,
-            schema: 4,
+            schema: 5,
+            placementAware,
             oauth: oauthFeatures(this.env, {
               googleLogin: true,
               appleLogin: true,
@@ -242,9 +282,24 @@ export class SiteController {
   countries(@Query() query: SiteQuery, @Req() req: HttpRequest) {
     return this.service.countries(query, req.get('accept-language'));
   }
+  @ApiHeader({
+    name: 'X-XMarching-Social-View',
+    required: false,
+    description: 'Use placements to receive all enabled accounts with per-surface visibility.',
+  })
   @ApiDataResponse(SiteConfigDto)
   @Get('site')
-  site(@Query() query: SiteQuery, @Req() req: HttpRequest) {
-    return this.service.site(query, req.get('accept-language'), Boolean(req.principal));
+  site(
+    @Query() query: SiteQuery,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.vary('X-XMarching-Social-View');
+    return this.service.site(
+      query,
+      req.get('accept-language'),
+      Boolean(req.principal),
+      req.get('X-XMarching-Social-View') === 'placements',
+    );
   }
 }

@@ -7,6 +7,8 @@ import { auditActor, TransactionalAudit } from '../../common/audit';
 import { Payments } from '../../domain/payments/payments';
 import {
   OnlineRefundDto,
+  ChannelStatusDto,
+  AdminPaymentRecordDto,
   PaymentViewDto,
   ReconciliationDto,
   ReconcileQueryDto,
@@ -17,6 +19,38 @@ import {
 @Controller('api/admin/v1')
 export class AdminPaymentsController {
   constructor(private readonly payments: Payments) {}
+  @Get('payments/channels')
+  @RequirePermissions('setting:read')
+  @ApiDataResponse(ChannelStatusDto, { array: true })
+  channels() {
+    return this.payments.channels.describe();
+  }
+  @Post('orders/:id/payments/:paymentId/refresh')
+  @HttpCode(200)
+  @RequirePermissions('order:process')
+  @ApiDataResponse(PaymentViewDto)
+  refreshOrder(@Param('id') id: string, @Param('paymentId') paymentId: string) {
+    return this.payments.refresh('ORDER', id, paymentId);
+  }
+  @Post('registrations/:id/payments/:paymentId/refresh')
+  @HttpCode(200)
+  @RequirePermissions('registration:process')
+  @ApiDataResponse(PaymentViewDto)
+  refreshRegistration(@Param('id') id: string, @Param('paymentId') paymentId: string) {
+    return this.payments.refresh('REGISTRATION', id, paymentId);
+  }
+  @Get('orders/:id/payments')
+  @RequirePermissions('order:read')
+  @ApiDataResponse(AdminPaymentRecordDto, { array: true })
+  orderHistory(@Param('id') id: string) {
+    return this.payments.history('ORDER', id);
+  }
+  @Get('registrations/:id/payments')
+  @RequirePermissions('registration:read')
+  @ApiDataResponse(AdminPaymentRecordDto, { array: true })
+  registrationHistory(@Param('id') id: string) {
+    return this.payments.history('REGISTRATION', id);
+  }
   @Get('orders/:id/payment')
   @RequirePermissions('order:read')
   @ApiDataResponse(PaymentViewDto, { nullable: true })

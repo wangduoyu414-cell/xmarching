@@ -92,6 +92,8 @@ export interface VodProvider {
     title: string;
     fileName: string;
     size: number;
+    /** Overrides the default transcoding template group (course videos). */
+    templateGroupId?: string;
   }): Promise<{ videoId: string; uploadAddress: string; uploadAuth: string; expiresAt: Date }>;
   refreshUploadAuth(videoId: string): ReturnType<VodProvider['createUploadAuth']>;
   signSnapshotUrl(url: string, ttlSec: number): string;
@@ -101,6 +103,11 @@ export interface VodProvider {
     snapshotUrl?: string;
   }>;
   signPlayUrl(videoId: string, ttlSec: number): Promise<{ hlsUrl: string; expiresAt: Date }>;
+  /**
+   * Player credential for Alibaba Cloud private encryption: only the Alibaba web player holding this
+   * short-lived credential can fetch the decryption key, so downloaded segments are unusable.
+   */
+  playAuth?(videoId: string, ttlSec: number): Promise<{ playAuth: string; expiresAt: Date }>;
   verifyCallback(headers: Record<string, string>, rawBody: string): boolean;
   deleteVideo(videoId: string): Promise<void>;
 }

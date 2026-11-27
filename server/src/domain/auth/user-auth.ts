@@ -311,8 +311,16 @@ export class UserAuth {
         if (profile.isMinor)
           accepted.push({ key: 'GUARDIAN_NOTICE', version: input.guardian!.consentVersion });
         await this.consents.record(id, accepted, lang, req, tx);
-        if (verified.oauth) await attachOAuth(tx, verified.oauth, id);
-        await this.sessions.issue('user', id, res, req.ip ?? '', req.get('user-agent') ?? '', tx);
+        const wxIdentityId = verified.oauth ? await attachOAuth(tx, verified.oauth, id) : undefined;
+        await this.sessions.issue(
+          'user',
+          id,
+          res,
+          req.ip ?? '',
+          req.get('user-agent') ?? '',
+          tx,
+          wxIdentityId,
+        );
         return cleared;
       },
       { isolationLevel: 'ReadCommitted' },

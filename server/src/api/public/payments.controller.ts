@@ -1,15 +1,56 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { Public, ProviderCallback, RequireConsents } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
+import type { Response } from 'express';
 import { HttpRequest } from '../../common/http';
 import { OkDto } from '../../common/response.dto';
 import { Payments } from '../../domain/payments/payments';
-import { PayDto, PaymentCallbackDto, PaymentViewDto } from '../../domain/payments/payment.dto';
-@ApiTags('Online payments (local MOCK)')
+import {
+  PayDto,
+  PaymentCallbackDto,
+  PaymentViewDto,
+  PaymentOptionsQuery,
+  PaymentOptionsDto,
+} from '../../domain/payments/payment.dto';
+@ApiTags('Online payments')
 @Controller('api/v1')
 export class PaymentsController {
   constructor(private readonly payments: Payments) {}
+  @Public()
+  @Get('payment-options')
+  @ApiDataResponse(PaymentOptionsDto)
+  options(@Query() q: PaymentOptionsQuery) {
+    return this.payments.channels.options(q.businessType);
+  }
+  @Post('orders/:no/payment/close')
+  @HttpCode(200)
+  @ApiDataResponse(PaymentViewDto, { nullable: true })
+  closeOrder(@Param('no') no: string, @Req() req: HttpRequest) {
+    return this.payments.close('ORDER', no, req.principal!.id);
+  }
+  @Post('registrations/:no/payment/close')
+  @HttpCode(200)
+  @ApiDataResponse(PaymentViewDto, { nullable: true })
+  closeRegistration(@Param('no') no: string, @Req() req: HttpRequest) {
+    return this.payments.close('REGISTRATION', no, req.principal!.id);
+  }
+  @Public()
+  @ProviderCallback()
+  @Post('payments/notify/alipay')
+  @HttpCode(200)
+  async alipay(@Body() form: Record<string, string>, @Res() res: Response) {
+    await this.payments.notifyAli(form);
+    res.type('text/plain').status(200).send('success');
+  }
+  @Public()
+  @ProviderCallback()
+  @Post('payments/notify/wechat')
+  @HttpCode(204)
+  async wechat(@Req() req: HttpRequest & { rawBody?: Buffer }, @Res() res: Response) {
+    await this.payments.notifyWx(req.headers, req.rawBody?.toString('utf8') ?? '');
+    res.status(204).end();
+  }
   @Post('orders/:no/pay')
   @HttpCode(200)
   @RequireConsents()

@@ -1,0 +1,231 @@
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { ImageDto } from '../auth/user-response.dto';
+import { CatalogInputDto, CatalogQueryDto } from '../content/catalog.dto';
+import {
+  AdminContentDto,
+  ContentFileRefDto,
+  I18nInfoDto,
+  PublicContentQueryDto,
+} from '../content/shared.dto';
+import { VIDEO_STATES, VideoInfoDto } from '../review/review.dto';
+
+export const COURSE_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
+/** LOGIN 登录即可观看；MEMBER 需要有效的联盟会员 */
+export const COURSE_ACCESS = ['LOGIN', 'MEMBER'] as const;
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+const CODE = /^[A-Z][A-Z0-9_]{0,29}$/;
+
+export class CourseInputDto extends CatalogInputDto {
+  @ApiProperty() @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) @Length(3, 80) slug!: string;
+  @ApiProperty({ description: '课程方向：专业方向字典中标记为课程方向的代码，例如 COLOR_GUARD' })
+  @Matches(CODE)
+  track!: string;
+  @ApiProperty({ enum: COURSE_LEVELS }) @IsIn(COURSE_LEVELS) level!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  title!: Record<string, string>;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  @IsOptional()
+  @IsObject()
+  summary?: Record<string, string> | null;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  @IsOptional()
+  @IsObject()
+  description?: Record<string, string> | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Matches(ULID)
+  coverFileId?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, description: '主讲老师（名人堂人物）' })
+  @IsOptional()
+  @Matches(ULID)
+  teacherId?: string | null;
+  @ApiPropertyOptional({ enum: COURSE_ACCESS, default: 'LOGIN' })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(COURSE_ACCESS)
+  access?: string;
+}
+export class CoursePatchDto extends PartialType(CourseInputDto, { skipNullProperties: false }) {
+  @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
+}
+export class AdminCourseDto extends AdminContentDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty() track!: string;
+  @ApiProperty({ enum: COURSE_LEVELS }) level!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) title!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  summary!: Record<string, string> | null;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  description!: Record<string, string> | null;
+  @ApiProperty({ type: ContentFileRefDto, nullable: true }) coverFileId!: ContentFileRefDto | null;
+  @ApiProperty({ type: String, nullable: true }) teacherId!: string | null;
+  @ApiProperty({ enum: COURSE_ACCESS }) access!: string;
+  @ApiProperty({ enum: ['DRAFT', 'PUBLISHED', 'OFFLINE'] }) status!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
+}
+export class AdminCourseQueryDto extends CatalogQueryDto {
+  @ApiPropertyOptional() @IsOptional() @Matches(CODE) track?: string;
+  @ApiPropertyOptional({ enum: COURSE_LEVELS }) @IsOptional() @IsIn(COURSE_LEVELS) level?: string;
+  @ApiPropertyOptional({ enum: ['DRAFT', 'PUBLISHED', 'OFFLINE'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'PUBLISHED', 'OFFLINE'])
+  status?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(ULID) teacherId?: string;
+}
+export class LessonInputDto extends CatalogInputDto {
+  @ApiProperty() @Matches(ULID) courseId!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  @IsObject()
+  title!: Record<string, string>;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  @IsOptional()
+  @IsObject()
+  summary?: Record<string, string> | null;
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description: '试看：登录用户无需满足课程权限即可观看这一节',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsBoolean()
+  freePreview?: boolean;
+}
+export class LessonPatchDto extends PartialType(LessonInputDto, { skipNullProperties: false }) {
+  @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
+}
+export class AdminLessonDto extends AdminContentDto {
+  @ApiProperty() courseId!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) title!: Record<
+    string,
+    string
+  >;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })
+  summary!: Record<string, string> | null;
+  @ApiProperty({ type: VideoInfoDto, nullable: true }) video!: VideoInfoDto | null;
+  @ApiProperty() freePreview!: boolean;
+}
+export class AdminLessonQueryDto extends CatalogQueryDto {
+  @ApiProperty() @Matches(ULID) courseId!: string;
+  @ApiPropertyOptional({ enum: VIDEO_STATES })
+  @IsOptional()
+  @IsIn(VIDEO_STATES)
+  videoStatus?: string;
+}
+
+/* ---------- public ---------- */
+export class CourseQueryDto extends PublicContentQueryDto {
+  @ApiPropertyOptional() @IsOptional() @Matches(CODE) track?: string;
+  @ApiPropertyOptional({ enum: COURSE_LEVELS }) @IsOptional() @IsIn(COURSE_LEVELS) level?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(ULID) teacherId?: string;
+}
+export class CourseTeacherDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: ImageDto, nullable: true }) photo!: ImageDto | null;
+}
+export class CourseTrackDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+}
+export class CourseCardDto extends I18nInfoDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty({ type: CourseTrackDto }) track!: CourseTrackDto;
+  @ApiProperty({ enum: COURSE_LEVELS }) level!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() summary!: string;
+  @ApiProperty({ type: ImageDto, nullable: true }) cover!: ImageDto | null;
+  @ApiProperty({ type: CourseTeacherDto, nullable: true }) teacher!: CourseTeacherDto | null;
+  @ApiProperty({ enum: COURSE_ACCESS }) access!: string;
+  @ApiProperty({ type: 'integer' }) lessonCount!: number;
+  @ApiProperty({ type: 'integer', description: '已就绪课时的总时长（秒）' }) durationSec!: number;
+}
+export class CourseCatalogDto {
+  @ApiProperty({ type: [CourseTrackDto], description: '课程表的行（课程方向）' })
+  tracks!: CourseTrackDto[];
+  @ApiProperty({ enum: COURSE_LEVELS, isArray: true, description: '课程表的列（级别）' })
+  levels!: string[];
+  @ApiProperty({ type: [CourseCardDto] }) courses!: CourseCardDto[];
+}
+export class LessonItemDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() summary!: string;
+  @ApiProperty({ type: 'integer', nullable: true }) durationSec!: number | null;
+  @ApiProperty() freePreview!: boolean;
+  @ApiProperty({ description: '视频已转码可播放' }) ready!: boolean;
+  @ApiProperty({ type: 'integer', nullable: true, description: '我的观看位置（秒）' })
+  positionSec!: number | null;
+  @ApiProperty() completed!: boolean;
+}
+export class CourseDetailDto extends CourseCardDto {
+  @ApiProperty() description!: string;
+  @ApiProperty({ type: [LessonItemDto] }) lessons!: LessonItemDto[];
+  @ApiProperty({
+    enum: ['OK', 'LOGIN_REQUIRED', 'MEMBERSHIP_REQUIRED'],
+    description: '当前访问者能否观看非试看课时',
+  })
+  accessState!: string;
+  @ApiProperty({ type: [String] }) availableLocales!: string[];
+}
+export class LessonPlayDto {
+  @ApiProperty({
+    enum: ['HLS', 'ALIYUN_PLAYAUTH'],
+    description: 'HLS 直接播放签名地址；ALIYUN_PLAYAUTH 使用阿里云播放器解密私有加密视频',
+  })
+  mode!: string;
+  @ApiProperty({ type: String, nullable: true }) hlsUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true }) videoId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) playAuth!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: Date;
+  @ApiProperty({ description: '本次播放令牌；同一账号在别处开始播放后失效' }) playToken!: string;
+  @ApiProperty({ description: '动态水印文字：昵称与手机号/邮箱的部分字符' }) watermark!: string;
+  @ApiProperty({ type: 'integer' }) resumeAt!: number;
+}
+export class LessonProgressInputDto {
+  @ApiProperty() @IsString() @Length(26, 26) playToken!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @Transform(({ value }) => (typeof value === 'number' ? Math.floor(value) : value))
+  @IsInt()
+  @Min(0)
+  @Max(86400)
+  positionSec!: number;
+  @ApiPropertyOptional({ type: 'integer', minimum: 1 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'number' ? Math.round(value) : value))
+  @IsInt()
+  @Min(1)
+  @Max(86400)
+  durationSec?: number;
+}
+export class LessonProgressDto {
+  @ApiProperty({ type: 'integer' }) positionSec!: number;
+  @ApiProperty() completed!: boolean;
+}
+export class MyCourseDto {
+  @ApiProperty({ type: CourseCardDto }) course!: CourseCardDto;
+  @ApiProperty({ type: 'integer' }) completedLessons!: number;
+  @ApiProperty({ type: String, nullable: true, description: '上次观看的课时' })
+  lastLessonId!: string | null;
+  @ApiProperty() lastLessonTitle!: string;
+  @ApiProperty({ type: 'integer' }) lastPositionSec!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) lastWatchedAt!: Date;
+}

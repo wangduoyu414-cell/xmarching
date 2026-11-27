@@ -21,13 +21,45 @@ export class PublicCatalog {
   }
   private async bannerTarget(row: Banner) {
     if (row.linkType === 'NONE' || !row.linkTarget) return null;
-    if (row.linkType === 'URL' || row.linkType === 'PAGE' || row.linkType === 'WORK')
-      return row.linkTarget;
+    if (row.linkType === 'URL') return row.linkTarget;
+    if (row.linkType === 'PAGE') {
+      const page = await this.db.client.page.findFirst({
+        where: { key: row.linkTarget, currentVersion: { gt: 0 }, publishedAt: { lte: new Date() } },
+        select: { key: true, currentVersion: true },
+      });
+      if (!page) return null;
+      const published = await this.db.client.pageVersion.findFirst({
+        where: {
+          pageKey: page.key,
+          versionNo: page.currentVersion,
+          publishedAt: { lte: new Date() },
+        },
+        select: { id: true },
+      });
+      return published ? page.key : null;
+    }
+    if (row.linkType === 'WORK') {
+      const work = await this.db.client.work.findFirst({
+        where: {
+          id: row.linkTarget,
+          deletedAt: null,
+          status: 'PUBLISHED',
+          publishedAt: { lte: new Date() },
+        },
+        select: { id: true },
+      });
+      return work?.id ?? null;
+    }
     // The three delegates differ only in status for this read; use explicit branches for typed filters.
     const target =
       row.linkType === 'ARTICLE'
         ? await this.db.client.article.findFirst({
-            where: { id: row.linkTarget, deletedAt: null, status: 'PUBLISHED' },
+            where: {
+              id: row.linkTarget,
+              deletedAt: null,
+              status: 'PUBLISHED',
+              publishedAt: { lte: new Date() },
+            },
           })
         : row.linkType === 'EVENT'
           ? await this.db.client.event.findFirst({
@@ -167,6 +199,8 @@ export class PublicCatalog {
         position: r.position,
         positionLabel:
           resolveText(r.positionLabel, lang, locales).value || leaderTitle(r.position, lang),
+        region: resolveText(r.region, lang, locales).value,
+        regionCode: r.regionCode,
         bio: resolveText(r.bio, lang, locales).value,
         ...localizedInfo(r.name, lang, locales),
       })),
@@ -190,7 +224,11 @@ export class PublicCatalog {
       }),
       this.db.client.locale.findMany(),
     ]);
-    return rows.map((r) => ({ code: r.code, name: resolveText(r.name, lang, locales).value }));
+    return rows.map((r) => ({
+      code: r.code,
+      name: resolveText(r.name, lang, locales).value,
+      track: r.track,
+    }));
   }
   private async expertCard(row: Expert, lang: string, locales: Locale[]) {
     const specialties = await this.db.client.expertSpecialty.findMany({

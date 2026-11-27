@@ -261,6 +261,39 @@ export class Files implements OnApplicationBootstrap {
     }
     return this.view(file);
   }
+  /**
+   * Copy a ready public image uploaded by a member into an administrator-owned CMS image, so the
+   * published team profile does not depend on the member's own file (which account deletion removes).
+   */
+  async adoptPublicImage(tx: Prisma.TransactionClient, fileId: string, adminId: string) {
+    const source = await tx.file.findFirst({
+      where: { id: fileId, status: 'READY', bucket: 'PUBLIC', mime: { startsWith: 'image/' } },
+    });
+    if (!source) return null;
+    const head = await this.providers.storage.headObject(source.bucket, source.objectKey);
+    if (!head?.etag) return null;
+    const id = ulid(),
+      day = new Date().toISOString(),
+      objectKey = `content_image/${day.slice(0, 4)}/${day.slice(5, 7)}/${id}.${MIME_EXT[source.mime]}`;
+    await this.providers.storage.copyObject(source.bucket, source.objectKey, objectKey, head.etag);
+    return tx.file.create({
+      data: {
+        id,
+        bucket: 'PUBLIC',
+        objectKey,
+        purpose: 'CONTENT_IMAGE',
+        originalName: source.originalName,
+        mime: source.mime,
+        size: source.size,
+        width: source.width,
+        height: source.height,
+        ownerType: 'ADMIN',
+        ownerId: adminId,
+        status: 'READY',
+        readyAt: new Date(),
+      },
+    });
+  }
   async reference(tx: Prisma.TransactionClient, p: Principal, id: string, purposes: FilePurpose[]) {
     const file = await tx.file.findFirst({
       where: {
@@ -274,6 +307,30 @@ export class Files implements OnApplicationBootstrap {
     if (!file) throw new BizException('FILE_NOT_READY');
     return file;
   }
+  /** Resolve only the public CMS media already referenced by the setting. Never sign private files. */
+  async socialImageUrls(entries: readonly { qrFileId?: string; iconFileId?: string }[]) {
+    const ids = new Map<string, FilePurpose>();
+    for (const e of entries) {
+      if (e.qrFileId) ids.set(e.qrFileId, 'QR_CODE');
+      if (e.iconFileId) ids.set(e.iconFileId, 'CONTENT_IMAGE');
+    }
+    if (!ids.size) return {};
+    const files = await this.db.client.file.findMany({
+      where: {
+        id: { in: [...ids.keys()] },
+        bucket: 'PUBLIC',
+        status: 'READY',
+        ownerType: 'ADMIN',
+        mime: { startsWith: 'image/' },
+      },
+      select: { id: true, objectKey: true, purpose: true },
+    });
+    return Object.fromEntries(
+      files
+        .filter((f) => ids.get(f.id) === f.purpose)
+        .map((f) => [f.id, this.providers.storage.publicUrl(f.objectKey)]),
+    );
+  }
   async url(p: Principal, id: string) {
     const file = await this.db.client.file.findFirst({ where: { id, status: 'READY' } });
     if (!file) throw new BizException('NOT_FOUND');
@@ -281,7 +338,7 @@ export class Files implements OnApplicationBootstrap {
       throw new BizException('NOT_FOUND');
     if (p.typ === 'admin') {
       const permission =
-        file.purpose === 'REGISTRATION_ATTACHMENT'
+        file.purpose === 'REGISTRATION_ATTACHMENT' || file.purpose === 'REGISTRATION_DOCUMENT'
           ? 'registration:read'
           : file.purpose === 'RESULT_IMPORT'
             ? 'result:write'
@@ -312,10 +369,19 @@ export class Files implements OnApplicationBootstrap {
       this.db.client.file.count({ where }),
     ]);
     return pageResult(
-      rows.map((f) => this.view(f)),
+      rows.map((f) => this.adminView(f)),
       total,
       q,
     );
+  }
+  private adminView(file: StoredFile) {
+    return {
+      ...this.view(file),
+      purpose: file.purpose,
+      visibility: file.bucket,
+      status: file.status,
+      alt: file.alt,
+    };
   }
   async alt(p: Principal, id: string, alt: Record<string, string>, actor?: AuditActor) {
     validateLText(alt, await this.db.client.locale.findMany(), false, 'alt');
@@ -343,7 +409,7 @@ export class Files implements OnApplicationBootstrap {
       },
       { isolationLevel: 'ReadCommitted' },
     );
-    return this.view(file);
+    return this.adminView(file);
   }
   async cleanup() {
     const { pendingUploadHours } = await this.settings.get<{ pendingUploadHours: number }>(

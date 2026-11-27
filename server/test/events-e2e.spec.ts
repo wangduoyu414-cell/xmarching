@@ -308,7 +308,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
     const detail = await api.get('/api/v1/events/' + a.slug + '?lang=en').expect(200);
     expect(detail.body.data.price.display.USD).toBe(2800);
     expect(detail.body.data).toMatchObject({
-      memberDiscountRate: 0.85,
+      memberDiscountRate: null,
       works: [],
       quota: null,
       remainingQuota: null,

@@ -1,3 +1,4 @@
+import { SOCIAL_PLATFORMS, SOCIAL_PLACEMENTS, type SocialPlacement } from './social';
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -17,6 +18,7 @@ import {
   Length,
   Max,
   MaxLength,
+  Matches,
   Min,
   ValidateIf,
   ValidateNested,
@@ -41,49 +43,48 @@ export class SiteContactSettingDto {
   address!: Record<string, string>;
 }
 export class SocialSettingItemDto {
-  @ApiProperty({
-    enum: [
-      'WECHAT_OFFICIAL',
-      'WECHAT_CHANNELS',
-      'WEIBO',
-      'DOUYIN',
-      'XIAOHONGSHU',
-      'BILIBILI',
-      'FACEBOOK',
-      'INSTAGRAM',
-      'X',
-      'YOUTUBE',
-      'LINE',
-      'TIKTOK',
-    ],
+  @ApiProperty({ enum: [...SOCIAL_PLATFORMS] })
+  @IsIn(SOCIAL_PLATFORMS)
+  platform!: (typeof SOCIAL_PLATFORMS)[number];
+  @ApiPropertyOptional({
+    description: 'Stable key; existing single-platform records use their platform code.',
   })
-  @IsIn([
-    'WECHAT_OFFICIAL',
-    'WECHAT_CHANNELS',
-    'WEIBO',
-    'DOUYIN',
-    'XIAOHONGSHU',
-    'BILIBILI',
-    'FACEBOOK',
-    'INSTAGRAM',
-    'X',
-    'YOUTUBE',
-    'LINE',
-    'TIKTOK',
-  ])
-  platform!:
-    | 'WECHAT_OFFICIAL'
-    | 'WECHAT_CHANNELS'
-    | 'WEIBO'
-    | 'DOUYIN'
-    | 'XIAOHONGSHU'
-    | 'BILIBILI'
-    | 'FACEBOOK'
-    | 'INSTAGRAM'
-    | 'X'
-    | 'YOUTUBE'
-    | 'LINE'
-    | 'TIKTOK';
+  @ValidateIf((_o, v) => v !== undefined)
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/)
+  id?: string;
+  @ApiPropertyOptional({
+    description: 'Display label override; required for a published custom platform.',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsString()
+  @MaxLength(60)
+  label?: string;
+  @ApiPropertyOptional({
+    description: 'Optional public CONTENT_IMAGE replacing the built-in platform logo.',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsString()
+  @Length(26, 26)
+  iconFileId?: string;
+  @ApiPropertyOptional({
+    enum: [...SOCIAL_PLACEMENTS],
+    isArray: true,
+    description:
+      'Omitted by legacy records: display in all placements. Array order of accounts controls display order.',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(4)
+  @ArrayUnique()
+  @IsIn(SOCIAL_PLACEMENTS, { each: true })
+  placements?: SocialPlacement[];
+  @ApiPropertyOptional({
+    description: 'Published profile name visitors can search for on the platform',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsString()
+  @MaxLength(100)
+  accountName?: string;
   @ApiPropertyOptional()
   @ValidateIf((_o, v) => v !== undefined)
   @IsString()
@@ -453,6 +454,12 @@ export class UploadLimitsSettingDto {
   @ValidateNested()
   @Type(() => UploadLimitSettingDto)
   RESULT_IMPORT!: UploadLimitSettingDto;
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
+  REGISTRATION_DOCUMENT!: UploadLimitSettingDto;
 }
 export class NotificationSettingDto {
   @ApiProperty({
@@ -547,11 +554,28 @@ const valueSchema = {
 };
 @ApiExtraModels(...Object.values(SETTING_TYPES), SocialSettingItemDto)
 export class SettingWriteDto {
+  @ApiPropertyOptional({
+    enum: [2],
+    description:
+      'Explicit support for location-aware social settings, including removing all accounts.',
+  })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn([2])
+  socialFormat?: 2;
+
   @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) version!: number;
   @ApiProperty(valueSchema) @IsDefined() value!: unknown;
 }
 @ApiExtraModels(...Object.values(SETTING_TYPES), SocialSettingItemDto)
 export class AdminSettingDto {
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description:
+      'Public media URLs for the selected social logos and QR codes, including hidden drafts.',
+  })
+  imageUrls?: Record<string, string>;
+
   @ApiProperty() key!: string;
   @ApiProperty(valueSchema) value!: unknown;
   @ApiProperty({ type: 'integer' }) version!: number;

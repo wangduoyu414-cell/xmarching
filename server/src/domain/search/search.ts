@@ -222,6 +222,27 @@ export class Search implements OnApplicationBootstrap {
           isFallback: title.locale !== lang,
         });
       }
+    if (type === 'EXPERT')
+      for (const row of await this.db.client.expert.findMany({
+        where: { ...common, status: 'PUBLISHED' },
+      })) {
+        const name = resolveText(row.name, lang, locales);
+        docs.push({
+          id: type + '_' + row.id,
+          type,
+          entityId: row.id,
+          slug: row.id,
+          category: null,
+          title: name.value,
+          summary: text(row.title),
+          body: plain(text(row.bio)).slice(0, 5000),
+          tags: [],
+          date: Math.floor(row.createdAt.getTime() / 1000),
+          cover: await image(row.photoFileId),
+          coverFileId: row.photoFileId,
+          isFallback: name.locale !== lang,
+        });
+      }
     if (type === 'PRODUCT')
       for (const row of await this.db.client.product.findMany({
         where: { ...common, status: 'ON_SALE' },
@@ -393,7 +414,7 @@ export class Search implements OnApplicationBootstrap {
               name: resolveText(cat.name, lang, locales).value,
             }
           : null,
-        date: new Date(doc.date * 1000).toISOString(),
+        date: doc.type === 'EXPERT' ? null : new Date(doc.date * 1000).toISOString(),
         cover: await this.presentation.image(doc.coverFileId, lang, locales),
         isFallback: doc.isFallback,
       });

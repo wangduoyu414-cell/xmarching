@@ -1,0 +1,294 @@
+import { Injectable } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { Db } from '../../infra/prisma';
+import { Providers } from '../../infra/providers';
+import { RedisStore } from '../../infra/redis';
+import { Env } from '../../config/env';
+import { Course, Lesson, Locale, Prisma } from '../../generated/prisma/client';
+import { BizException } from '../../common/errors/biz.exception';
+import { HttpRequest } from '../../common/http';
+import { resolveText } from '../../common/i18n';
+import { RateLimit } from '../../common/redis-tools';
+import { ContentPresentation, availableLocales, localizedInfo } from '../content/presentation';
+import { StoredVideo } from '../review/review.dto';
+import { COURSE_LEVELS, CourseQueryDto, LessonProgressInputDto } from './course.dto';
+
+/** One live playback per account: a new play credential replaces the previous device's. */
+const PLAY_KEY = (userId: string) => 'course-play:' + userId;
+const PLAY_TTL_SEC = 6 * 3600;
+const COMPLETE_RATIO = 0.9;
+
+const publishedCourse = (): Prisma.CourseWhereInput => ({
+  status: 'PUBLISHED',
+  deletedAt: null,
+  publishedAt: { lte: new Date() },
+});
+
+/**
+ * 在线学习：课程按“方向 × 级别”组织（行进、旗舞、打击乐、编导 × 初/中/高级）。
+ * 观看需要登录，这样水印才能对应到账号；会员课程另需有效会员。
+ * 防下载靠服务端短时签名与（可选）阿里云私有加密，录屏无法在网页上完全阻止，靠可追溯的动态水印威慑。
+ */
+@Injectable()
+export class Courses {
+  constructor(
+    private readonly db: Db,
+    private readonly presentation: ContentPresentation,
+    private readonly providers: Providers,
+    private readonly redis: RedisStore,
+    private readonly rate: RateLimit,
+    private readonly env: Env,
+  ) {}
+  private ready(lesson: Lesson) {
+    const video = lesson.video as unknown as StoredVideo;
+    return (
+      !lesson.deletedAt &&
+      video?.status === 'READY' &&
+      video.provider === this.env.get('VOD_PROVIDER')
+    );
+  }
+  private async tracks(lang: string, locales: Locale[]) {
+    const rows = await this.db.client.expertSpecialty.findMany({
+      where: { enabled: true, track: true },
+      orderBy: [{ sort: 'asc' }, { code: 'asc' }],
+    });
+    return rows.map((r) => ({ code: r.code, name: resolveText(r.name, lang, locales).value }));
+  }
+  private async card(row: Course, lang: string, locales: Locale[]) {
+    const [track, teacher, lessons, cover] = await Promise.all([
+      this.db.client.expertSpecialty.findUnique({ where: { code: row.track } }),
+      row.teacherId
+        ? this.db.client.expert.findFirst({
+            where: { id: row.teacherId, deletedAt: null, status: 'PUBLISHED' },
+          })
+        : null,
+      this.db.client.lesson.findMany({ where: { courseId: row.id, deletedAt: null } }),
+      this.presentation.image(row.coverFileId, lang, locales),
+    ]);
+    const ready = lessons.filter((l) => this.ready(l));
+    return {
+      id: row.id,
+      slug: row.slug,
+      track: { code: row.track, name: resolveText(track?.name, lang, locales).value || row.track },
+      level: row.level,
+      title: resolveText(row.title, lang, locales).value,
+      summary: resolveText(row.summary, lang, locales).value,
+      cover,
+      teacher: teacher
+        ? {
+            id: teacher.id,
+            name: resolveText(teacher.name, lang, locales).value,
+            title: resolveText(teacher.title, lang, locales).value,
+            photo: await this.presentation.image(teacher.photoFileId, lang, locales),
+          }
+        : null,
+      access: row.access,
+      lessonCount: ready.length,
+      durationSec: ready.reduce(
+        (n, l) => n + ((l.video as unknown as StoredVideo).durationSec ?? 0),
+        0,
+      ),
+      ...localizedInfo(row.title, lang, locales),
+    };
+  }
+  async catalog(lang: string) {
+    const locales = await this.db.client.locale.findMany();
+    const [tracks, rows] = await Promise.all([
+      this.tracks(lang, locales),
+      this.db.client.course.findMany({
+        where: publishedCourse(),
+        orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }, { id: 'asc' }],
+      }),
+    ]);
+    return {
+      tracks,
+      levels: [...COURSE_LEVELS],
+      courses: await Promise.all(rows.map((r) => this.card(r, lang, locales))),
+    };
+  }
+  async list(q: CourseQueryDto, lang: string) {
+    const where: Prisma.CourseWhereInput = {
+      ...publishedCourse(),
+      track: q.track,
+      level: q.level as Prisma.CourseWhereInput['level'],
+      teacherId: q.teacherId,
+    };
+    const [rows, total, locales] = await Promise.all([
+      this.db.client.course.findMany({
+        where,
+        orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }, { id: 'asc' }],
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+      }),
+      this.db.client.course.count({ where }),
+      this.db.client.locale.findMany(),
+    ]);
+    return {
+      items: await Promise.all(rows.map((r) => this.card(r, lang, locales))),
+      total,
+      page: q.page,
+      pageSize: q.pageSize,
+    };
+  }
+  /** OK, LOGIN_REQUIRED or MEMBERSHIP_REQUIRED for the course's non-preview lessons. */
+  private async accessState(course: Course, userId?: string) {
+    if (!userId) return 'LOGIN_REQUIRED';
+    if (course.access === 'LOGIN') return 'OK';
+    const now = new Date();
+    const member = await this.db.client.membership.findFirst({
+      where: {
+        userId,
+        status: 'APPROVED',
+        validFrom: { lte: now },
+        OR: [{ validTo: null }, { validTo: { gt: now } }],
+      },
+    });
+    return member ? 'OK' : 'MEMBERSHIP_REQUIRED';
+  }
+  async detail(slug: string, lang: string, userId?: string, preview = false) {
+    const row = await this.db.client.course.findFirst({
+      where: preview ? { id: slug, deletedAt: null } : { slug, ...publishedCourse() },
+    });
+    if (!row) throw new BizException('NOT_FOUND');
+    const [locales, lessons, progress] = await Promise.all([
+      this.db.client.locale.findMany(),
+      this.db.client.lesson.findMany({
+        where: { courseId: row.id, deletedAt: null },
+        orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
+      }),
+      userId ? this.db.client.lessonProgress.findMany({ where: { userId, courseId: row.id } }) : [],
+    ]);
+    return {
+      ...(await this.card(row, lang, locales)),
+      description: resolveText(row.description, lang, locales).value,
+      lessons: lessons.map((l) => {
+        const mine = progress.find((p) => p.lessonId === l.id);
+        return {
+          id: l.id,
+          title: resolveText(l.title, lang, locales).value,
+          summary: resolveText(l.summary, lang, locales).value,
+          durationSec: (l.video as unknown as StoredVideo)?.durationSec ?? null,
+          freePreview: l.freePreview,
+          ready: this.ready(l),
+          positionSec: mine?.positionSec ?? null,
+          completed: mine?.completed ?? false,
+        };
+      }),
+      accessState: await this.accessState(row, userId),
+      availableLocales: availableLocales(row.title),
+    };
+  }
+  private watermark(user: {
+    id: string;
+    nickname: string;
+    phone: string | null;
+    email: string | null;
+  }) {
+    const contact = user.phone
+      ? '*' + user.phone.slice(-4)
+      : user.email
+        ? user.email.replace(/^(.{2}).*(@.*)$/, '$1***$2')
+        : user.id.slice(-6);
+    return `${user.nickname} ${contact}`;
+  }
+  async play(lessonId: string, req: HttpRequest) {
+    const userId = req.principal!.id;
+    await this.rate.check('course-play:' + userId, 30, 60000);
+    const lesson = await this.db.client.lesson.findFirst({
+      where: { id: lessonId, deletedAt: null },
+    });
+    if (!lesson) throw new BizException('NOT_FOUND');
+    const course = await this.db.client.course.findFirst({
+      where: { id: lesson.courseId, ...publishedCourse() },
+    });
+    if (!course || !this.ready(lesson)) throw new BizException('NOT_FOUND');
+    if (!lesson.freePreview) {
+      const state = await this.accessState(course, userId);
+      if (state !== 'OK') throw new BizException('MEMBERSHIP_REQUIRED');
+    }
+    const user = await this.db.client.user.findUniqueOrThrow({ where: { id: userId } });
+    const video = lesson.video as unknown as StoredVideo,
+      ttl = 1800,
+      playToken = ulid();
+    const encrypted =
+      this.env.get('VOD_COURSE_ENCRYPTION') === 'ALIYUN_PRIVATE' && !!this.providers.vod.playAuth;
+    const credential = encrypted
+      ? await this.providers.vod.playAuth!(video.videoId, ttl)
+      : await this.providers.vod.signPlayUrl(video.videoId, ttl);
+    await this.redis.client.set(PLAY_KEY(userId), playToken, 'EX', PLAY_TTL_SEC);
+    const progress = await this.db.client.lessonProgress.findUnique({
+      where: { userId_lessonId: { userId, lessonId: lesson.id } },
+    });
+    return {
+      mode: encrypted ? 'ALIYUN_PLAYAUTH' : 'HLS',
+      hlsUrl: 'hlsUrl' in credential ? credential.hlsUrl : null,
+      videoId: encrypted ? video.videoId : null,
+      playAuth: 'playAuth' in credential ? credential.playAuth : null,
+      expiresAt: credential.expiresAt,
+      playToken,
+      watermark: this.watermark(user),
+      resumeAt: progress && !progress.completed ? progress.positionSec : 0,
+    };
+  }
+  async progress(lessonId: string, input: LessonProgressInputDto, req: HttpRequest) {
+    const userId = req.principal!.id;
+    await this.rate.check('course-progress:' + userId, 120, 60000);
+    const current = await this.redis.client.get(PLAY_KEY(userId));
+    if (current !== input.playToken) throw new BizException('PLAYBACK_TAKEN_OVER');
+    const lesson = await this.db.client.lesson.findFirst({
+      where: { id: lessonId, deletedAt: null },
+    });
+    if (!lesson) throw new BizException('NOT_FOUND');
+    const stored = (lesson.video as unknown as StoredVideo)?.durationSec;
+    const duration = stored ?? input.durationSec ?? null;
+    const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
+    const done = !!duration && position >= duration * COMPLETE_RATIO;
+    const key = { userId_lessonId: { userId, lessonId: lesson.id } };
+    const old = await this.db.client.lessonProgress.findUnique({ where: key });
+    const saved = await this.db.client.lessonProgress.upsert({
+      where: key,
+      create: {
+        userId,
+        lessonId: lesson.id,
+        courseId: lesson.courseId,
+        positionSec: position,
+        durationSec: duration,
+        completed: done,
+      },
+      update: { positionSec: position, durationSec: duration, completed: done || !!old?.completed },
+    });
+    return { positionSec: saved.positionSec, completed: saved.completed };
+  }
+  async mine(userId: string, lang: string) {
+    const rows = await this.db.client.lessonProgress.findMany({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
+    });
+    const courseIds = [...new Set(rows.map((r) => r.courseId))].slice(0, 50);
+    const [courses, lessons, locales] = await Promise.all([
+      this.db.client.course.findMany({ where: { id: { in: courseIds }, ...publishedCourse() } }),
+      this.db.client.lesson.findMany({
+        where: { id: { in: rows.map((r) => r.lessonId) } },
+      }),
+      this.db.client.locale.findMany(),
+    ]);
+    const result = [];
+    for (const id of courseIds) {
+      const course = courses.find((c) => c.id === id);
+      if (!course) continue;
+      const mine = rows.filter((r) => r.courseId === id),
+        last = mine[0],
+        lesson = lessons.find((l) => l.id === last.lessonId);
+      result.push({
+        course: await this.card(course, lang, locales),
+        completedLessons: mine.filter((r) => r.completed).length,
+        lastLessonId: lesson && !lesson.deletedAt ? lesson.id : null,
+        lastLessonTitle: lesson ? resolveText(lesson.title, lang, locales).value : '',
+        lastPositionSec: last.positionSec,
+        lastWatchedAt: last.updatedAt,
+      });
+    }
+    return result;
+  }
+}

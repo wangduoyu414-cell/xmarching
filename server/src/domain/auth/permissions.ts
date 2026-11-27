@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   'team:write',
   'work:read',
   'work:write',
+  'course:read',
+  'course:write',
   'vote:read',
   'vote:write',
   'vote:moderate',

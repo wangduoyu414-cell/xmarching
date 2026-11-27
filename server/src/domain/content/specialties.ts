@@ -67,7 +67,8 @@ export class ExpertSpecialties {
             old &&
             input.code &&
             input.code !== old.code &&
-            (await tx.expert.count({ where: { specialties: { array_contains: [old.code] } } }))
+            ((await tx.expert.count({ where: { specialties: { array_contains: [old.code] } } })) ||
+              (await tx.course.count({ where: { track: old.code, deletedAt: null } })))
           )
             throw new BizException('INVALID_STATE_TRANSITION');
           const name = { ...((old?.name ?? {}) as LText), ...input.name };
@@ -108,7 +109,7 @@ export class ExpertSpecialties {
         ]);
       throw e;
     }
-    await this.jobs.revalidate(['experts', 'home']);
+    await this.jobs.revalidate(['experts', 'home', 'courses']);
     return this.view(row);
   }
   async remove(code: string, actor: AuditActor) {
@@ -117,7 +118,10 @@ export class ExpertSpecialties {
         await tx.$queryRaw`SELECT code FROM expert_specialties WHERE code=${code} FOR UPDATE`;
         const row = await tx.expertSpecialty.findUnique({ where: { code } });
         if (!row) throw new BizException('NOT_FOUND');
-        if (await tx.expert.count({ where: { specialties: { array_contains: [row.code] } } }))
+        if (
+          (await tx.expert.count({ where: { specialties: { array_contains: [row.code] } } })) ||
+          (await tx.course.count({ where: { track: row.code, deletedAt: null } }))
+        )
           throw new BizException('INVALID_STATE_TRANSITION');
         await tx.expertSpecialty.delete({ where: { code } });
         await this.audit.write(

@@ -4,7 +4,7 @@ import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { PublicContentQueryDto } from '../content/shared.dto';
 import { ImageDto } from '../auth/user-response.dto';
 import { CategoryRefDto } from '../content/article.dto';
-export const SEARCH_TYPES = ['ARTICLE', 'EVENT', 'PRODUCT'] as const;
+export const SEARCH_TYPES = ['ARTICLE', 'EVENT', 'PRODUCT', 'EXPERT'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 export class SearchQueryDto extends OmitType(PublicContentQueryDto, ['sort'] as const) {
   @ApiProperty()

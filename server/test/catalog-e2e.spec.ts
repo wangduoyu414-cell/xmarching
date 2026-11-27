@@ -9,6 +9,7 @@ import { FilePurpose } from '../src/generated/prisma/client';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
 describe('P1 marketing, about, experts and customer services', () => {
+  let restoreAbout: (() => Promise<void>) | undefined;
   let app: INestApplication,
     db: Db,
     api: ReturnType<typeof contractRequest>,
@@ -65,6 +66,37 @@ describe('P1 marketing, about, experts and customer services', () => {
       .expect(200);
     admin = login.headers['set-cookie'] as unknown as string[];
     adminId = login.body.data.admin.id;
+    const page = await db.client.page.findUniqueOrThrow({ where: { key: 'ABOUT_INTRO' } });
+    const last = await db.client.pageVersion.aggregate({
+      where: { pageKey: page.key },
+      _max: { versionNo: true },
+    });
+    const versionNo = (last._max.versionNo ?? 0) + 1;
+    const fixture = await db.client.pageVersion.create({
+      data: {
+        id: ulid(),
+        pageKey: page.key,
+        versionNo,
+        title: { en: 'About' },
+        content: { en: 'QA' },
+        publishedBy: adminId,
+        publishedAt: new Date(),
+        requireReconsent: false,
+      },
+    });
+    await db.client.page.update({
+      where: { key: page.key },
+      data: { currentVersion: versionNo, publishedAt: fixture.publishedAt },
+    });
+    restoreAbout = async () => {
+      await db.client.$transaction([
+        db.client.page.update({
+          where: { key: page.key },
+          data: { currentVersion: page.currentVersion, publishedAt: page.publishedAt },
+        }),
+        db.client.pageVersion.delete({ where: { id: fixture.id } }),
+      ]);
+    };
     await api
       .put('/api/admin/v1/auth/password')
       .set(headers)
@@ -96,6 +128,7 @@ describe('P1 marketing, about, experts and customer services', () => {
   });
   afterAll(async () => {
     if (db) {
+      await restoreAbout?.();
       const where = { id: { in: ids } };
       await db.client.banner.deleteMany({ where });
       await db.client.partner.deleteMany({ where });
@@ -383,7 +416,7 @@ describe('P1 marketing, about, experts and customer services', () => {
     await api
       .get('/api/v1/expert-specialties?lang=ja')
       .expect(200)
-      .expect((r) => expect(r.body.data).toContainEqual({ code, name: '専門' }));
+      .expect((r) => expect(r.body.data).toContainEqual({ code, name: '専門', track: false }));
     const row = await expert('有引用', { specialties: [code] });
     await api
       .delete('/api/admin/v1/experts/' + row.id)

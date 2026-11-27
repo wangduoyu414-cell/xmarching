@@ -25,7 +25,13 @@ import {
   SeasonPatchDto,
   SeasonQueryDto,
   AdminSeasonDto,
+  SeasonDocumentInputDto,
+  SeasonDocumentPatchDto,
+  AdminSeasonDocumentDto,
 } from '../../domain/events/season.dto';
+import { SeasonDocuments } from '../../domain/events/season-documents';
+import { EventFollows } from '../../domain/events/event-follows';
+import { EventNotifyInputDto, EventNotifyResultDto } from '../../domain/events/event-follows.dto';
 import {
   EventInputDto,
   EventPatchDto,
@@ -113,7 +119,10 @@ export class AdminSeasonsController {
 @TransactionalAudit()
 @Controller('api/admin/v1/events')
 export class AdminEventsController {
-  constructor(private readonly events: Events) {}
+  constructor(
+    private readonly events: Events,
+    private readonly follows: EventFollows,
+  ) {}
   @Get()
   @RequirePermissions('event:read')
   @ApiDataResponse(AdminEventDto, { page: true })
@@ -172,6 +181,17 @@ export class AdminEventsController {
   @ApiDataResponse(AdminEventDto)
   archive(@Param('id') id: string, @Req() req: HttpRequest) {
     return this.events.action(id, 'archive', req.principal!, auditActor(req));
+  }
+  @Post(':id/notify-followers')
+  @HttpCode(200)
+  @RequirePermissions('event:publish')
+  @ApiDataResponse(EventNotifyResultDto)
+  notifyFollowers(
+    @Param('id') id: string,
+    @Body() input: EventNotifyInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.follows.notify(id, input.message, auditActor(req));
   }
 }
 @ApiTags('Event schedule and media')
@@ -275,5 +295,57 @@ export class AdminEventChildrenController {
     @Req() req: HttpRequest,
   ) {
     return this.children.sort(eventId, input.items, 'media', auditActor(req));
+  }
+}
+@ApiTags('Season administration')
+@AdminAudience()
+@TransactionalAudit()
+@Controller('api/admin/v1/seasons/:seasonId/documents')
+export class AdminSeasonDocumentsController {
+  constructor(private readonly documents: SeasonDocuments) {}
+  @Get()
+  @RequirePermissions('event:read')
+  @ApiDataResponse(AdminSeasonDocumentDto, { array: true })
+  list(@Param('seasonId') seasonId: string) {
+    return this.documents.list(seasonId);
+  }
+  @Post()
+  @RequirePermissions('event:write')
+  @ApiDataResponse(AdminSeasonDocumentDto, { status: 201 })
+  create(
+    @Param('seasonId') seasonId: string,
+    @Body() input: SeasonDocumentInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.documents.save(seasonId, input, req.principal!, auditActor(req));
+  }
+  @Put('sort')
+  @HttpCode(204)
+  @RequirePermissions('event:write')
+  @ApiEmptyResponse()
+  sort(
+    @Param('seasonId') seasonId: string,
+    @Body() input: ContentSortDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.documents.sort(seasonId, input.items, auditActor(req));
+  }
+  @Patch(':id')
+  @RequirePermissions('event:write')
+  @ApiDataResponse(AdminSeasonDocumentDto)
+  update(
+    @Param('seasonId') seasonId: string,
+    @Param('id') id: string,
+    @Body() input: SeasonDocumentPatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.documents.save(seasonId, input, req.principal!, auditActor(req), id);
+  }
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermissions('event:write')
+  @ApiEmptyResponse()
+  remove(@Param('seasonId') seasonId: string, @Param('id') id: string, @Req() req: HttpRequest) {
+    return this.documents.remove(seasonId, id, auditActor(req));
   }
 }

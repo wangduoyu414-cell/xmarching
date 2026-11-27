@@ -46,6 +46,7 @@ export class OfflinePayments {
   refund(
     input: OfflineRefundDto | undefined,
     paid: { paidAmount: number | null; paidCurrency: string | null; paidAmountBase: number | null },
+    refundedAt = new Date(),
   ) {
     if (!input || paid.paidAmount === null || !paid.paidCurrency || paid.paidAmountBase === null)
       throw new BizException('VALIDATION_FAILED');
@@ -69,7 +70,7 @@ export class OfflinePayments {
       refundAmount: input.amount,
       refundAmountBase: base,
       refundRemark: input.remark,
-      refundedAt: new Date(),
+      refundedAt,
     };
   }
 }

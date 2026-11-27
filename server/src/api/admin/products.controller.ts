@@ -11,7 +11,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
@@ -198,11 +198,16 @@ export class AdminProductSkusController {
     return this.skus.remove(productId, id, auditActor(req));
   }
   @Post('product-skus/:id/stock-adjust')
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: 'UUID v4 identifying one stock adjustment',
+  })
   @HttpCode(200)
   @RequirePermissions('inventory:adjust')
   @ApiDataResponse(StockResultDto)
   adjust(@Param('id') id: string, @Body() input: StockAdjustDto, @Req() req: HttpRequest) {
-    return this.skus.adjust(id, input, auditActor(req));
+    return this.skus.adjust(id, input, auditActor(req), req.get('idempotency-key'));
   }
   @Get('inventory-logs')
   @RequirePermissions('product:read')

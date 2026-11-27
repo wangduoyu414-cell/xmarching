@@ -182,7 +182,7 @@ export class OAuth {
         const currentIdentity = await findOAuth(tx, proof);
         if (!currentIdentity || currentIdentity.userId !== identity.userId)
           throw new BizException('LOGIN_FAILED');
-        await attachOAuth(tx, proof, identity.userId);
+        const wxIdentityId = await attachOAuth(tx, proof, identity.userId);
         await tx.user.update({
           where: { id: identity.userId },
           data: { lastLoginAt: new Date(), lastLoginIp: (req.ip ?? '').slice(0, 45) },
@@ -194,6 +194,7 @@ export class OAuth {
           req.ip ?? '',
           req.get('user-agent') ?? '',
           tx,
+          wxIdentityId,
         );
         return identity.userId;
       },
@@ -236,7 +237,7 @@ export class OAuth {
           target.value
         )
           throw new BizException('VERIFY_CODE_INVALID');
-        await attachOAuth(tx, proof, user.id);
+        const wxIdentityId = await attachOAuth(tx, proof, user.id);
         await tx.user.update({
           where: { id: user.id },
           data: { lastLoginAt: new Date(), lastLoginIp: (req.ip ?? '').slice(0, 45) },
@@ -248,6 +249,7 @@ export class OAuth {
           req.ip ?? '',
           req.get('user-agent') ?? '',
           tx,
+          wxIdentityId,
         );
         return user.id;
       },
