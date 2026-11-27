@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./social": "./src/social.ts",
+    "./captcha": "./src/captcha.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",
