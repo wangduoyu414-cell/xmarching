@@ -1,0 +1,219 @@
+.xm-crop {
+  --xc-primary: var(--color-navy, #1f4b6e);
+  --xc-ink: var(--color-ink, #243341);
+  --xc-muted: #566778;
+  --xc-paper: var(--color-paper, #faf8f3);
+  --xc-rule: #d7dee2;
+  --xc-gold: var(--color-brass, #a37a39);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(610px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid var(--xc-rule);
+  border-radius: 8px;
+  color: var(--xc-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 18px 70px #101d3440;
+}
+.xm-crop::backdrop {
+  background: rgb(12 25 42 / 60%);
+}
+.xm-crop__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 22px 14px;
+  background: var(--xc-paper);
+  border-block-start: 3px solid var(--xc-gold);
+  border-block-end: 1px solid var(--xc-rule);
+}
+.xm-crop h2,
+.xm-crop p {
+  margin: 0;
+}
+.xm-crop h2 {
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--xc-primary);
+}
+.xm-crop--web h2 {
+  font-family: var(--font-serif, Georgia, serif);
+}
+.xm-crop__head p {
+  margin-top: 2px;
+  color: var(--xc-muted);
+}
+.xm-crop__body {
+  padding: 16px 22px;
+}
+.xm-crop__preview {
+  isolation: isolate;
+  position: relative;
+  height: clamp(144px, 36dvh, 310px);
+  overflow: hidden;
+  border-radius: 4px;
+  background: #1b2935;
+  color: white;
+  display: grid;
+  place-items: center;
+}
+.xm-crop__preview > span {
+  text-align: center;
+  padding: 1rem;
+}
+.xm-crop .reactEasyCrop_CropArea {
+  border-color: #fff;
+}
+.xm-crop .reactEasyCrop_Container:focus-visible {
+  outline: 3px solid #d8b673;
+  outline-offset: -3px;
+}
+.xm-crop__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  color: var(--xc-muted);
+  font-size: 12px;
+}
+.xm-crop__meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xm-crop output {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.xm-crop__ratios,
+.xm-crop__scale {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.xm-crop__ratios strong,
+.xm-crop__scale label {
+  font-weight: 600;
+}
+.xm-crop__ratios > div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.xm-crop button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 12px;
+  line-height: 1.4;
+  font: inherit;
+  background: #fff;
+  color: var(--xc-ink);
+  border: 1px solid var(--xc-rule);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.xm-crop button:hover:enabled {
+  color: var(--xc-primary);
+  border-color: var(--xc-primary);
+}
+.xm-crop button[aria-pressed='true'] {
+  background: #eaf0f4;
+  border-color: var(--xc-primary);
+  color: var(--xc-primary);
+  font-weight: 600;
+}
+.xm-crop button:focus-visible,
+.xm-crop input:focus-visible {
+  outline: 2px solid var(--xc-primary);
+  outline-offset: 2px;
+}
+.xm-crop button:disabled,
+.xm-crop input:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.xm-crop .xm-crop__close,
+.xm-crop .xm-crop__text {
+  border-color: transparent;
+  background: transparent;
+  color: var(--xc-primary);
+}
+.xm-crop .xm-crop__close {
+  min-width: 34px;
+  padding: 0;
+}
+.xm-crop__scale input {
+  flex: 1;
+  min-width: 50px;
+  width: 100%;
+  height: 28px;
+  accent-color: var(--xc-primary);
+}
+.xm-crop__scale output {
+  min-width: 4ch;
+  text-align: end;
+  font-size: 13px;
+}
+.xm-crop .xm-crop__note,
+.xm-crop .xm-crop__alert {
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--xc-muted);
+}
+.xm-crop .xm-crop__alert {
+  color: #ab2340;
+}
+.xm-crop__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-block-start: 1px solid var(--xc-rule);
+}
+.xm-crop__footer button:first-child {
+  margin-inline-end: auto;
+}
+.xm-crop .xm-crop__apply,
+.xm-crop .xm-crop__apply:hover:enabled {
+  background: var(--xc-primary);
+  border-color: var(--xc-primary);
+  color: white;
+}
+@media (max-width: 560px) {
+  .xm-crop__head,
+  .xm-crop__body,
+  .xm-crop__footer {
+    padding-inline: 14px;
+  }
+  .xm-crop__ratios {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .xm-crop__ratios button {
+    padding-inline: 8px;
+  }
+  .xm-crop__scale {
+    gap: 8px;
+  }
+  .xm-crop__footer {
+    flex-wrap: wrap;
+  }
+  .xm-crop__footer button {
+    min-height: 40px;
+    padding-inline: 9px;
+  }
+}
