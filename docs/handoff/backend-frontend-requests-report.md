@@ -30,7 +30,7 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 证据在 `server/.local/full-plan/`：`test:e2e --runTestsByPath test/ecosystem-graph-e2e.spec.ts test/curriculum-e2e.spec.ts test/disclosures-e2e.spec.ts` 13 通过（frontend-views-e2e.log）；补齐实际视频/成绩/核验及草稿赛季用例后，档案 6 项再次通过（frontend-views-graph-final.log）。契约 6 通过；编译、变更 lint、api-types typecheck、admin build/样式通过（frontend-views-* 日志）。后台实际保存并重新读取简介、完整要领和错误，0 控制台错误；临时账号已删除、开关仍全关（frontend-views-browser.txt、frontend-views-ui-cleanup.log）。独立静态复核指出草稿赛季遗漏，已修正并通过上述回归；不等于发布门禁。
 
-FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-23–25 后续按所属模块处理。
+FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-24 后续接首页配置。
 
 ## FR-13–16
 
@@ -67,3 +67,11 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 教师/后台 POST homework-submissions/{id}/return，body 为 version/reason。仅首次提交可退回；学生在 OPEN 且截止前沿原 submissions 接口重交一次。响应新增 attempt、previousSubmissionId、returnReason；旧文件、评分、点评保留在旧提交 ID 下，按原留存期清理。我的作业指向最新提交；后台提供“退回重交”。迁移 41 保留旧行并添加次数唯一键。产生重交后不能直接回切不识别次数的旧 API。
 
 验证：26 项相关端到端中首轮 25 通过；旧清理断言误含新建未过期文件，修正为指定到期文件并确认其他文件保留后，作业 6 项通过；其余 20 项无需重跑。2 单元、6 契约、类型与后台构建通过；后台实际退回后显示“已退回”且不再提供重复退回/评分，零控制台错误。临时账号和作业已清理。证据：server/.local/full-plan/learning-fixes-{e2e,homework-final,unit,contract,export,types,typecheck,admin-build,lint,ui-cleanup}.log，learning-fixes-browser.txt。
+
+## FR-23、27 社区概览与本机档案（2026-11-28）
+
+代码完成、本地流程完成；北京未更新，视频仅 MOCK，外部平台实测未完成。
+
+- `GET /community/overview?lang=` 返回当前赛季阶段、按赛事当地日期显示的开赛/报名截止、真实计数和年鉴发布状态。活跃乐团复用 north_star_teams 最新快照，附 activeTeamsAsOf；节目只计当前公开乐团下的公开节目，新机构计本季认领通过且当前公开的机构。所属开关关闭或没有指标快照时为 null。answeredQuestions 暂为 null，步骤 7 接真实问答后补齐。
+- FR-21 的显式开发命令现增加 organizations，共七项开关；仅发布未经编辑的初始档案。节目 `/shows/0000000000744C53ADA04A7C82` 含已确认署名、曲目、四秒 MOCK 作品和成绩；成年人物 `/people/demo-graph-arranger`、机构 `/orgs/demo-graph-studio` 均可公开读取。普通 seed 默认值不变，撤回/人工编辑记录不重新发布。
+- 验证：2 项概览 HTTP 端到端、9 项既有种子/契约单元通过；OpenAPI 导出、类型生成/typecheck、ESLint 通过。开发命令重跑记录与版本不变，3 个档案 HTTP 均 200，节目四类关联均非空。证据：`server/.local/full-plan/overview-{e2e,unit-contract,export,types,typecheck,lint}.log`、`graph-preview-verify.log`。

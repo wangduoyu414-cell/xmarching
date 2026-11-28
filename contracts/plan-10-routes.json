@@ -8667,6 +8667,20 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postHomeworkSubmissionsIdReturn"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/community/overview",
+      "response": "CommunityOverviewDto",
+      "body": null,
+      "group": "community",
+      "audience": "public",
+      "shape": null,
+      "query": "CommunityOverviewQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_getOverview"
     }
   ]
 }

@@ -1,3 +1,11 @@
+import { Req, Header } from '@nestjs/common';
+import { HttpRequest } from '../../common/http';
+import { Settings } from '../../domain/site/settings';
+import { CommunityOverview } from '../../domain/ecosystem/community-overview';
+import {
+  CommunityOverviewDto,
+  CommunityOverviewQueryDto,
+} from '../../domain/ecosystem/community-overview.dto';
 import { PlanMutation } from '../../common/plan-mutation';
 import { Controller, Body, Query, Get, Post, Patch, Delete, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
@@ -28,6 +36,23 @@ import { PlanOkDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 @ApiTags('Plan · community · public')
 @Controller('/api/v1')
 export class PlanCommunityPublicController {
+  constructor(
+    private readonly overview: CommunityOverview,
+    private readonly settings: Settings,
+  ) {}
+  @Get('community/overview')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getOverview',
+    summary: '社区赛季时钟与真实概况',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityOverviewDto)
+  async getOverview(@Req() req: HttpRequest, @Query() _query: CommunityOverviewQueryDto) {
+    return this.overview.read(await this.settings.language(req));
+  }
+
   @Get('clinics')
   @ApiOperation({
     operationId: 'PlanCommunityPublicController_getClinics',

@@ -1,3 +1,4 @@
+import { CommunityOverview } from './domain/ecosystem/community-overview';
 import { LearningOrders } from './domain/courses/learning-orders';
 import { LearningCommerce } from './domain/courses/learning-commerce';
 import { Camps } from './domain/courses/camps';
@@ -364,6 +365,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     AdminNewsletterController,
   ],
   providers: [
+    CommunityOverview,
     EcosystemActivity,
     SchoolAccess,
     EcosystemSchools,

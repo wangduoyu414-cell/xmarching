@@ -7708,6 +7708,129 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/community/overview": {
+      "get": {
+        "operationId": "PlanCommunityPublicController_getOverview",
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityOverviewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "",
+        "tags": [
+          "Plan · community · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/clinics": {
       "get": {
         "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
@@ -176664,6 +176787,145 @@
             "items": {
               "$ref": "#/components/schemas/ShareTargetDto"
             }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CommunityPhaseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "WINTER",
+              "SPRING",
+              "SHOW",
+              "REVIEW"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "startsOn",
+          "endsOn"
+        ]
+      },
+      "CommunityKeyDateDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "label": {
+            "type": "string"
+          },
+          "eventSlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "label",
+          "eventSlug"
+        ]
+      },
+      "CommunityCountsDto": {
+        "type": "object",
+        "properties": {
+          "activeTeams": {
+            "type": "integer",
+            "nullable": true,
+            "description": "最近已计算的赛季活跃乐团；无快照或 analytics/graph 关闭为 null"
+          },
+          "shows": {
+            "type": "integer",
+            "nullable": true
+          },
+          "answeredQuestions": {
+            "type": "integer",
+            "nullable": true,
+            "description": "社区问答实现后接入；关闭或未实现为 null"
+          },
+          "newOrgs": {
+            "type": "integer",
+            "nullable": true,
+            "description": "本季认领通过且当前公开的机构数；所属开关关闭为 null"
+          }
+        },
+        "required": [
+          "activeTeams",
+          "shows",
+          "answeredQuestions",
+          "newOrgs"
+        ]
+      },
+      "CommunityOverviewDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "phase": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommunityPhaseDto"
+              }
+            ]
+          },
+          "keyDates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunityKeyDateDto"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CommunityCountsDto"
+          },
+          "activeTeamsAsOf": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "yearbookPublished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "year",
+          "phase",
+          "keyDates",
+          "counts",
+          "activeTeamsAsOf",
+          "yearbookPublished"
+        ]
+      },
+      "CommunityOverviewDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommunityOverviewDto"
+              }
+            ]
           }
         },
         "required": [

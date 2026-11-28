@@ -662,6 +662,22 @@ export interface paths {
         patch: operations["PlanClaimsAdminController_editTeamAnnual"];
         trace?: never;
     };
+    "/api/v1/community/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanCommunityPublicController_getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinics": {
         parameters: {
             query?: never;
@@ -15184,6 +15200,42 @@ export interface components {
         };
         ShareTargetDtoListResponse: {
             data: components["schemas"]["ShareTargetDto"][];
+        };
+        CommunityPhaseDto: {
+            /** @enum {string} */
+            code: "WINTER" | "SPRING" | "SHOW" | "REVIEW";
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+        };
+        CommunityKeyDateDto: {
+            /** Format: date */
+            date: string;
+            label: string;
+            eventSlug: string;
+        };
+        CommunityCountsDto: {
+            /** @description 最近已计算的赛季活跃乐团；无快照或 analytics/graph 关闭为 null */
+            activeTeams: number | null;
+            shows: number | null;
+            /** @description 社区问答实现后接入；关闭或未实现为 null */
+            answeredQuestions: number | null;
+            /** @description 本季认领通过且当前公开的机构数；所属开关关闭为 null */
+            newOrgs: number | null;
+        };
+        CommunityOverviewDto: {
+            year: number;
+            phase: components["schemas"]["CommunityPhaseDto"] | null;
+            keyDates: components["schemas"]["CommunityKeyDateDto"][];
+            counts: components["schemas"]["CommunityCountsDto"];
+            /** Format: date */
+            activeTeamsAsOf: string | null;
+            yearbookPublished: boolean;
+        };
+        CommunityOverviewDtoResponse: {
+            data: components["schemas"]["CommunityOverviewDto"];
         };
         ClinicSessionDto: {
             id: string;
@@ -31476,6 +31528,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnualReviewDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_getOverview: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityOverviewDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
