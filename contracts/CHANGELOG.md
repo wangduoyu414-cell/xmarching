@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.12 运营台、规则与摘要
+
+- 原 9 个运营操作已实现；新增后台 GET `/automation-rules/catalog`、`/ops/assignees`、`/ops/summary`、`/ops/digests`，POST `/ops/tasks`（仅 SYSTEM/MANUAL）、`/ops/tasks/batch`，GET/POST/PATCH 回复模板及 GET/PUT `/ops/digest-preference`。均使用生态运营权限，个人偏好仅限本人，读权限账号可自行退订。
+- 待办响应增加 canProcess、availableActions、overdue、assigneeName；处理命令增加 APPROVE/REJECT/HIDE decision，实际动作由源业务验证。assigneeAdminId 为 null 表示不指派；批量 tasks 显式携带各项版本，任何失败整批回滚。处理原业务还需其权限；SUPER_ADMIN 与既有鉴权使用同一动态权限解析。
+- 自动化目录统一指向策略中心的认领、入团、举报条件；ops.sla 提供按来源的可配置时限，全部规则默认关闭。摘要增加 quietStart/quietEnd，时间固定北京时间、渠道 EMAIL/WECOM 二选一；个人订阅同样支持版本和免打扰。
+- 新增回复模板、个人偏好、每日摘要投递记录迁移；默认适配仅产生 MOCK_ACCEPTED 回执。当前 494 个计划操作：62 implemented、22 existing、410 draft；具体范围和尚待接入的业务见 backend-operations-report.md。
+
 ## 2026-11-28 · WP1.2 分层策略与管理后台
 
 - 公开策略目录、解析、范围读取/保存和后台策略目录、配置、审计共 11 个草案操作已实现。新增后台 GET `/policies/resolve` 与 `/policy-settings/{scopeType}/{scopeId}/{key}`，受 ecosystem_foundation:read 保护。总计 483 个计划操作：42 implemented、22 existing、419 draft。

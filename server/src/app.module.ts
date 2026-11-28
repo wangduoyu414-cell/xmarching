@@ -215,6 +215,9 @@ import { AdminMembershipLevelsController } from './api/admin/membership-levels.c
 import { Memberships } from './domain/memberships/memberships';
 import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
+import { EcosystemOperations } from './domain/ecosystem/operations';
+import { OpsDigests, OpsDigestAdapter } from './domain/ecosystem/ops-digests';
+
 @Module({
   controllers: [
     PlanCourseConfigAdminController,
@@ -336,6 +339,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminNewsletterController,
   ],
   providers: [
+    EcosystemOperations,
+    OpsDigestAdapter,
+    OpsDigests,
     EcosystemFeatures,
     EcosystemIdentity,
     EcosystemPolicies,

@@ -1,0 +1,467 @@
+import { PageContainer } from '@ant-design/pro-components';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Statistic,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import type { components } from '@xmarching/api-types';
+import { call, client } from '../api';
+import { useAuth } from '../auth';
+import { useApiErrorHandler } from '../errors';
+import { formatDateTime } from '../utils';
+import { useRetryKey } from './shared';
+import {
+  AutomationSettings,
+  DigestSettings,
+  ReplyTemplates,
+  OPS_NAMES,
+  OPS_QUERY,
+} from './OperationsSettings';
+
+type Task = components['schemas']['OpsTaskDto'];
+type Command = components['schemas']['OpsTaskActionDto'];
+const actionNames = { ASSIGN: '转交', DONE: '完成处理', DISMISS: '关闭待办', REOPEN: '重新打开' };
+const statusNames = { OPEN: '待处理', DONE: '已完成', DISMISSED: '已关闭' };
+function TaskCommand({ tasks, onClose }: { tasks: Task[]; onClose: () => void }) {
+  const [form] = Form.useForm<Command>(),
+    [busy, setBusy] = useState(false),
+    cache = useQueryClient(),
+    error = useApiErrorHandler(),
+    retry = useRetryKey(),
+    { message } = App.useApp();
+  const assignees = useQuery({
+    queryKey: [...OPS_QUERY, 'assignees'],
+    queryFn: () => call(() => client.GET('/api/admin/v1/ops/assignees')),
+  });
+  const templates = useQuery({
+    queryKey: [...OPS_QUERY, 'templates'],
+    queryFn: () =>
+      call(() =>
+        client.GET('/api/admin/v1/ops/reply-templates', { params: { query: { pageSize: 100 } } }),
+      ),
+  });
+  const available = Object.keys(actionNames).filter((a) =>
+    tasks.every((t) => t.availableActions.includes(a)),
+  );
+  const action = Form.useWatch('action', form);
+  const domain = tasks.some((t) => t.refType !== 'MANUAL' || t.source !== 'SYSTEM');
+  const save = async () => {
+    let v: Command;
+    try {
+      v = await form.validateFields();
+    } catch {
+      return;
+    }
+    const command: Command = {
+      action: v.action,
+      version: tasks[0].version,
+      reason: v.reason.trim(),
+      ...(v.action === 'ASSIGN'
+        ? { assigneeAdminId: v.assigneeAdminId ?? null }
+        : domain && v.decision
+          ? { decision: v.decision }
+          : {}),
+    };
+    const body = { tasks: tasks.map((t) => ({ id: t.id, version: t.version })), command };
+    setBusy(true);
+    try {
+      await call(() =>
+        client.POST('/api/admin/v1/ops/tasks/batch', {
+          body,
+          params: { header: { 'Idempotency-Key': retry(body) } },
+        }),
+      );
+      await cache.invalidateQueries({ queryKey: OPS_QUERY });
+      message.success(`已处理 ${tasks.length} 项待办`);
+      onClose();
+    } catch (e) {
+      error(e, form);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title={`处理 ${tasks.length} 项待办`}
+      onCancel={onClose}
+      onOk={() => void save()}
+      okText="确认处理"
+      cancelText="取消"
+      confirmLoading={busy}
+      okButtonProps={{ disabled: !available.length }}
+    >
+      <Typography.Paragraph type="secondary">
+        任一事项已被其他人修改时，整批都不保存，请刷新后重试。
+      </Typography.Paragraph>
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ action: available[0], assigneeAdminId: null }}
+      >
+        <Form.Item label="操作" name="action" rules={[{ required: true }]}>
+          <Select
+            options={available.map((value) => ({
+              value,
+              label: actionNames[value as keyof typeof actionNames],
+            }))}
+          />
+        </Form.Item>
+        {action === 'ASSIGN' ? (
+          <Form.Item name="assigneeAdminId" label="处理人">
+            <Select
+              allowClear
+              placeholder="取消指派"
+              options={assignees.data?.map((a) => ({ value: a.id, label: a.displayName }))}
+            />
+          </Form.Item>
+        ) : domain && action === 'DONE' ? (
+          <Form.Item name="decision" label="业务处理结果" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { value: 'APPROVE', label: '通过' },
+                { value: 'REJECT', label: '驳回' },
+                { value: 'HIDE', label: '隐藏' },
+              ]}
+            />
+          </Form.Item>
+        ) : null}
+        <Form.Item label="常用回复">
+          <Select
+            allowClear
+            placeholder="选择后仍可修改"
+            options={templates.data?.items
+              .filter(
+                (t) =>
+                  t.enabled && (t.source === 'ALL' || tasks.every((r) => r.source === t.source)),
+              )
+              .map((t) => ({ value: t.id, label: t.name }))}
+            onChange={(id) => {
+              const t = templates.data?.items.find((t) => t.id === id);
+              if (t) form.setFieldValue('reason', t.body);
+            }}
+          />
+        </Form.Item>
+        <Form.Item name="reason" label="处理说明" rules={[{ required: true, whitespace: true }]}>
+          <Input.TextArea rows={4} maxLength={200} showCount />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+function ManualTask({ onClose }: { onClose: () => void }) {
+  const [form] = Form.useForm(),
+    [busy, setBusy] = useState(false),
+    cache = useQueryClient(),
+    error = useApiErrorHandler(),
+    retry = useRetryKey(),
+    { message } = App.useApp();
+  const [refId] = useState(() => crypto.randomUUID());
+  const save = async () => {
+    let v;
+    try {
+      v = await form.validateFields();
+    } catch {
+      return;
+    }
+    const body = {
+      source: 'SYSTEM' as const,
+      refType: 'MANUAL',
+      refId,
+      title: String(v.title).trim(),
+      priority: Number(v.priority),
+      slaDueAt: v.due.toISOString(),
+    };
+    setBusy(true);
+    try {
+      await call(() =>
+        client.POST('/api/admin/v1/ops/tasks', {
+          body,
+          params: { header: { 'Idempotency-Key': retry(body) } },
+        }),
+      );
+      await cache.invalidateQueries({ queryKey: OPS_QUERY });
+      message.success('待办已建立');
+      onClose();
+    } catch (e) {
+      error(e, form);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title="新增运营待办"
+      onCancel={onClose}
+      onOk={() => void save()}
+      confirmLoading={busy}
+      okText="建立待办"
+      cancelText="取消"
+    >
+      <Form form={form} layout="vertical" initialValues={{ priority: 2 }}>
+        <Form.Item name="title" label="事项" rules={[{ required: true, whitespace: true }]}>
+          <Input maxLength={200} />
+        </Form.Item>
+        <Form.Item name="priority" label="优先级（5 为最高）" rules={[{ required: true }]}>
+          <InputNumber min={0} max={5} />
+        </Form.Item>
+        <Form.Item name="due" label="处理时限" rules={[{ required: true }]}>
+          <DatePicker showTime />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+function Inbox() {
+  const { can } = useAuth(),
+    [page, setPage] = useState(1),
+    [source, setSource] = useState<string>(),
+    [status, setStatus] = useState('OPEN'),
+    [q, setQ] = useState(''),
+    [selected, setSelected] = useState<Task[]>([]),
+    [command, setCommand] = useState<Task[] | null>(null),
+    [creating, setCreating] = useState(false);
+  const query = useQuery({
+    queryKey: [...OPS_QUERY, 'tasks', page, source, status, q],
+    queryFn: () =>
+      call(() =>
+        client.GET('/api/admin/v1/ops/tasks', {
+          params: {
+            query: { page, pageSize: 20, status, q, source: source as Task['source'] | undefined },
+          },
+        }),
+      ),
+  });
+  const canWrite = can('ecosystem_operations:write');
+  useEffect(() => {
+    setSelected([]);
+  }, [page, source, status, q, query.data]);
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (
+        (e.target as HTMLElement)?.closest('input,textarea,[contenteditable=true]') ||
+        command ||
+        creating
+      )
+        return;
+      if (e.altKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSelected(query.data?.items ?? []);
+      }
+      if (e.altKey && e.key === 'Enter' && canWrite && selected.length) {
+        e.preventDefault();
+        setCommand(selected);
+      }
+      if (e.key === 'Escape') setSelected([]);
+    };
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [query.data, selected, canWrite, command, creating]);
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Select
+          aria-label="按来源筛选"
+          allowClear
+          placeholder="全部来源"
+          style={{ width: 140 }}
+          value={source}
+          options={Object.entries(OPS_NAMES)
+            .filter(([v]) => v !== 'ALL')
+            .map(([value, label]) => ({ value, label }))}
+          onChange={(v) => {
+            setSource(v);
+            setPage(1);
+          }}
+        />
+        <Select
+          aria-label="按状态筛选"
+          style={{ width: 140 }}
+          value={status}
+          options={Object.entries(statusNames).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+        />
+        <Input.Search
+          aria-label="搜索待办"
+          placeholder="事项或引用编号"
+          allowClear
+          onSearch={(v) => {
+            setQ(v);
+            setPage(1);
+          }}
+        />
+        <Button onClick={() => void query.refetch()}>刷新</Button>
+        {canWrite && (
+          <>
+            <Button disabled={!selected.length} onClick={() => setCommand(selected)}>
+              处理选中项{selected.length ? `（${selected.length}）` : ''}
+            </Button>
+            <Button type="primary" onClick={() => setCreating(true)}>
+              新增待办
+            </Button>
+          </>
+        )}
+      </Space>
+      <Typography.Text type="secondary">
+        按优先级与时限排序。快捷键：Alt+A 选择本页，Alt+Enter 处理选中项，Esc 取消选择。
+      </Typography.Text>
+      {query.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          message="待办读取失败"
+          action={<Button onClick={() => void query.refetch()}>重试</Button>}
+        />
+      ) : (
+        <Table<Task>
+          rowKey="id"
+          loading={query.isLoading}
+          dataSource={query.data?.items}
+          rowSelection={
+            canWrite
+              ? {
+                  selectedRowKeys: selected.map((t) => t.id),
+                  onChange: (_keys, rows) => setSelected(rows),
+                }
+              : undefined
+          }
+          scroll={{ x: 980 }}
+          pagination={{
+            current: page,
+            pageSize: 20,
+            total: query.data?.total,
+            onChange: setPage,
+            showSizeChanger: false,
+          }}
+          columns={[
+            {
+              title: '事项',
+              dataIndex: 'title',
+              width: 300,
+              render: (_, r) => (
+                <Space direction="vertical" size={0}>
+                  <Typography.Text strong>{r.title}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {OPS_NAMES[r.source]} · {r.refType}
+                  </Typography.Text>
+                </Space>
+              ),
+            },
+            {
+              title: '优先级',
+              dataIndex: 'priority',
+              width: 90,
+              render: (v) => <Tag color={v >= 4 ? 'red' : 'default'}>{v}</Tag>,
+            },
+            {
+              title: '时限',
+              dataIndex: 'slaDueAt',
+              width: 180,
+              render: (_, r) => (
+                <Space direction="vertical" size={0}>
+                  {formatDateTime(r.slaDueAt)}
+                  {r.overdue && <Tag color="red">已超时</Tag>}
+                </Space>
+              ),
+            },
+            {
+              title: '处理人',
+              dataIndex: 'assigneeName',
+              width: 130,
+              render: (v) => v ?? '未指派',
+            },
+            {
+              title: '状态',
+              dataIndex: 'status',
+              width: 100,
+              render: (v) => statusNames[v as keyof typeof statusNames],
+            },
+            {
+              title: '操作',
+              width: 180,
+              render: (_, r) => (
+                <Space direction="vertical" size={0}>
+                  {canWrite && (
+                    <Button
+                      type="link"
+                      disabled={!r.availableActions.length}
+                      onClick={() => setCommand([r])}
+                    >
+                      处理
+                    </Button>
+                  )}
+                  {!r.canProcess && (
+                    <Typography.Text type="secondary">待原业务模块接入</Typography.Text>
+                  )}
+                </Space>
+              ),
+            },
+          ]}
+        />
+      )}
+      {command && <TaskCommand tasks={command} onClose={() => setCommand(null)} />}{' '}
+      {creating && <ManualTask onClose={() => setCreating(false)} />}
+    </Space>
+  );
+}
+export function OperationsPage() {
+  const summary = useQuery({
+    queryKey: [...OPS_QUERY, 'summary'],
+    queryFn: () => call(() => client.GET('/api/admin/v1/ops/summary')),
+  });
+  return (
+    <PageContainer title="运营台" subTitle="待办、规则与每日摘要">
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <Row gutter={[16, 16]}>
+          <Col xs={12} md={6}>
+            <Card>
+              <Statistic title="待处理" value={summary.data?.open ?? 0} />
+            </Card>
+          </Col>
+          <Col xs={12} md={6}>
+            <Card>
+              <Statistic title="已超时" value={summary.data?.overdue ?? 0} />
+            </Card>
+          </Col>
+          <Col xs={24} md={12}>
+            <Card>
+              <Typography.Text>
+                处理待办与自动化执行需先在功能入口中开启运营台。配置保存不会自动开启功能。
+              </Typography.Text>
+            </Card>
+          </Col>
+        </Row>
+        <Tabs
+          items={[
+            { key: 'inbox', label: '待办箱', children: <Inbox /> },
+            { key: 'rules', label: '自动化规则', children: <AutomationSettings /> },
+            { key: 'replies', label: '回复模板', children: <ReplyTemplates /> },
+            { key: 'digest', label: '每日摘要', children: <DigestSettings /> },
+          ]}
+        />
+      </Space>
+    </PageContainer>
+  );
+}

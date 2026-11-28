@@ -2170,10 +2170,57 @@ model OpsDigestSetting {
   timezone          String   @default("Asia/Shanghai") @db.VarChar(64)
   channels          Json
   recipientAdminIds Json     @map("recipient_admin_ids")
+  quietStart        String   @default("22:00") @map("quiet_start") @db.VarChar(5)
+  quietEnd          String   @default("08:00") @map("quiet_end") @db.VarChar(5)
   version           Int      @default(1)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("ops_digest_settings")
+}
+
+model OpsReplyTemplate {
+  id        String   @id @db.Char(26)
+  name      String   @db.VarChar(80)
+  source    String   @db.VarChar(30)
+  body      String   @db.VarChar(200)
+  enabled   Boolean  @default(true)
+  version   Int      @default(1)
+  updatedBy String   @map("updated_by") @db.Char(26)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([source, enabled])
+  @@map("ops_reply_templates")
+}
+
+model OpsDigestPreference {
+  adminId    String   @id @map("admin_id") @db.Char(26)
+  subscribed Boolean  @default(true)
+  quietStart String   @default("22:00") @map("quiet_start") @db.VarChar(5)
+  quietEnd   String   @default("08:00") @map("quiet_end") @db.VarChar(5)
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("ops_digest_preferences")
+}
+
+model OpsDigestDelivery {
+  id                String    @id @db.Char(26)
+  day               String    @db.VarChar(10)
+  channel           String    @db.VarChar(10)
+  recipientAdminId  String    @map("recipient_admin_id") @db.Char(26)
+  settingsVersion   Int       @map("settings_version")
+  summary           Json
+  status            String    @default("PENDING") @db.VarChar(20)
+  provider          String    @default("MOCK") @db.VarChar(20)
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(100)
+  error             String?   @db.VarChar(100)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  sentAt            DateTime? @map("sent_at") @db.DateTime(3)
+
+  @@unique([day, recipientAdminId])
+  @@index([status, createdAt])
+  @@map("ops_digest_deliveries")
 }
 
 model ActivityEvent {

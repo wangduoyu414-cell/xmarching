@@ -1,4 +1,4 @@
-import { IsDefined } from 'class-validator';
+import { IsDefined, Matches, ArrayMinSize, MinLength, ValidateIf } from 'class-validator';
 import { CLIENT_ACTIVITY_EVENTS } from './activity.catalog';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsInt,
   Min,
+  Max,
   IsString,
   MaxLength,
   IsDateString,
@@ -15,7 +16,12 @@ import {
   ArrayMaxSize,
   IsOptional,
 } from 'class-validator';
-import { PlanRecordDto, PlanMetricValueDto, PolicyObjectFieldDto } from './shared.dto';
+import {
+  PlanRecordDto,
+  PlanMetricValueDto,
+  PolicyObjectFieldDto,
+  PlanListQueryDto,
+} from './shared.dto';
 
 export class OpsTaskInputDto {
   @ApiProperty({
@@ -64,18 +70,19 @@ export class OpsTaskInputDto {
   @IsString()
   @MaxLength(200)
   title!: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: 5 })
   @IsInt()
   @Min(0)
+  @Max(5)
   priority!: number;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   @IsDateString()
   slaDueAt!: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
-  @IsOptional()
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, nullable: true })
+  @ValidateIf((_o, value) => value !== undefined && value !== null)
   @IsString()
   @MaxLength(64)
-  assigneeAdminId?: string;
+  assigneeAdminId?: string | null;
 }
 
 export class OpsTaskPatchDto extends PartialType(OpsTaskInputDto) {
@@ -120,17 +127,29 @@ export class OpsTaskDto extends PlanRecordDto {
   assigneeAdminId?: string;
   @ApiProperty({ enum: ['OPEN', 'DONE', 'DISMISSED'] })
   status!: 'OPEN' | 'DONE' | 'DISMISSED';
+  @ApiProperty({ type: 'boolean' }) canProcess!: boolean;
+  @ApiProperty({ type: 'string', isArray: true }) availableActions!: string[];
+  @ApiProperty({ type: 'boolean' }) overdue!: boolean;
+  @ApiPropertyOptional({ type: 'string' }) assigneeName?: string;
 }
 
 export class OpsTaskActionDto {
   @ApiProperty({ enum: ['ASSIGN', 'DONE', 'DISMISS', 'REOPEN'] })
   @IsIn(['ASSIGN', 'DONE', 'DISMISS', 'REOPEN'])
   action!: 'ASSIGN' | 'DONE' | 'DISMISS' | 'REOPEN';
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @ApiPropertyOptional({
+    enum: ['APPROVE', 'REJECT', 'HIDE'],
+    description:
+      'Required for domain tasks; validated by the owning domain in the same transaction.',
+  })
   @IsOptional()
+  @IsIn(['APPROVE', 'REJECT', 'HIDE'])
+  decision?: 'APPROVE' | 'REJECT' | 'HIDE';
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, nullable: true })
+  @ValidateIf((_o, value) => value !== undefined && value !== null)
   @IsString()
   @MaxLength(64)
-  assigneeAdminId?: string;
+  assigneeAdminId?: string | null;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -144,7 +163,7 @@ export class OpsTaskActionDto {
 export class AutomationRuleInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(64)
   key!: string;
   @ApiProperty({ type: 'boolean' })
   @IsBoolean()
@@ -174,6 +193,12 @@ export class AutomationRuleDto extends PlanRecordDto {
 }
 
 export class OpsDigestSettingDto {
+  @ApiProperty({ type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', default: '22:00' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  quietStart!: string;
+  @ApiProperty({ type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', default: '08:00' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  quietEnd!: string;
   @ApiProperty({ type: 'boolean' })
   @IsBoolean()
   enabled!: boolean;
@@ -201,6 +226,117 @@ export class OpsDigestSettingDto {
   @IsInt()
   @Min(0)
   version!: number;
+}
+
+export const OPS_SOURCES = [
+  'VERIFICATION',
+  'CLAIM',
+  'SCHOOL',
+  'MODERATION',
+  'ORG',
+  'DEAL',
+  'INQUIRY',
+  'CONTENT',
+  'SYSTEM',
+] as const;
+export class OpsListQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ enum: OPS_SOURCES })
+  @IsOptional()
+  @IsIn(OPS_SOURCES)
+  source?: (typeof OPS_SOURCES)[number];
+  @ApiPropertyOptional({ type: 'string', maxLength: 26 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(26)
+  assigneeAdminId?: string;
+}
+export class OpsTaskVersionDto {
+  @ApiProperty({ type: 'string', maxLength: 26 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(26)
+  id!: string;
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+export class OpsTaskBatchDto {
+  @ApiProperty({ type: () => OpsTaskVersionDto, isArray: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => OpsTaskVersionDto)
+  tasks!: OpsTaskVersionDto[];
+  @ApiProperty({ type: () => OpsTaskActionDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => OpsTaskActionDto)
+  command!: OpsTaskActionDto;
+}
+export class OpsAssigneeDto {
+  @ApiProperty({ type: 'string' }) id!: string;
+  @ApiProperty({ type: 'string' }) displayName!: string;
+}
+export class OpsReplyTemplateInputDto {
+  @ApiProperty({ type: 'string', maxLength: 80 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+  @ApiProperty({ enum: ['ALL', ...OPS_SOURCES] }) @IsIn(['ALL', ...OPS_SOURCES]) source!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  body!: string;
+  @ApiProperty({ type: 'boolean' }) @IsBoolean() enabled!: boolean;
+}
+export class OpsReplyTemplatePatchDto extends PartialType(OpsReplyTemplateInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+export class OpsReplyTemplateDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string' }) name!: string;
+  @ApiProperty({ type: 'string' }) source!: string;
+  @ApiProperty({ type: 'string' }) body!: string;
+  @ApiProperty({ type: 'boolean' }) enabled!: boolean;
+  @ApiProperty({ type: 'string' }) updatedBy!: string;
+}
+export class OpsDigestPreferenceDto {
+  @ApiProperty({ type: 'boolean' }) @IsBoolean() subscribed!: boolean;
+  @ApiProperty({ type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  quietStart!: string;
+  @ApiProperty({ type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  quietEnd!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) version!: number;
+}
+export class OpsDigestCountDto {
+  @ApiProperty({ type: 'string' }) source!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 }) open!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) overdue!: number;
+}
+export class OpsDigestSummaryDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) open!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) overdue!: number;
+  @ApiProperty({ type: () => OpsDigestCountDto, isArray: true }) sources!: OpsDigestCountDto[];
+}
+export class OpsDigestDeliveryDto {
+  @ApiProperty({ type: 'string' }) id!: string;
+  @ApiProperty({ type: 'string', format: 'date' }) day!: string;
+  @ApiProperty({ enum: ['EMAIL', 'WECOM'] }) channel!: 'EMAIL' | 'WECOM';
+  @ApiProperty({ type: 'string' }) recipientAdminId!: string;
+  @ApiProperty({ type: 'string' }) status!: string;
+  @ApiProperty({ type: 'string' }) provider!: string;
+  @ApiProperty({ type: () => OpsDigestSummaryDto }) summary!: OpsDigestSummaryDto;
+  @ApiProperty({ type: 'string', format: 'date-time' }) createdAt!: string;
+  @ApiPropertyOptional({ type: 'string', format: 'date-time' }) sentAt?: string;
+}
+export class OpsRuleDefinitionDto {
+  @ApiProperty({ type: 'string' }) key!: string;
+  @ApiProperty({ type: 'string' }) label!: string;
+  @ApiProperty({ type: 'string' }) feature!: string;
+  @ApiProperty({ type: 'string' }) policyKey!: string;
+  @ApiProperty({ type: () => PolicyObjectFieldDto, isArray: true }) params!: PolicyObjectFieldDto[];
 }
 
 export class ActivityEventInputDto {

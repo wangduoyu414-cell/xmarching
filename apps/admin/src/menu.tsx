@@ -46,6 +46,11 @@ export const MENU: MenuNode[] = [
         permission: 'ecosystem_foundation:read',
       },
       {
+        path: '/ecosystem/operations',
+        name: ['运营台', 'Operations'],
+        permission: 'ecosystem_operations:read',
+      },
+      {
         path: '/ecosystem/policies',
         name: ['策略中心', 'Policy center'],
         permission: 'ecosystem_foundation:read',

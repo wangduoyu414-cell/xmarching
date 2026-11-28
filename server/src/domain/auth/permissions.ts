@@ -96,3 +96,17 @@ export const PERMISSIONS = [
   'admin:manage',
   'audit:read',
 ] as const;
+
+/** Resolve role permissions consistently, including newly added SUPER_ADMIN permissions. */
+export function permissionsForRoles(roles: { code: string; permissions: unknown }[]): string[] {
+  if (roles.some((role) => role.code === 'SUPER_ADMIN')) return [...PERMISSIONS];
+  return [
+    ...new Set(
+      roles.flatMap((role) =>
+        Array.isArray(role.permissions)
+          ? role.permissions.filter((p): p is string => typeof p === 'string')
+          : [],
+      ),
+    ),
+  ].sort();
+}

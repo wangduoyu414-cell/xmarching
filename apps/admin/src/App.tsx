@@ -1,3 +1,4 @@
+import { OperationsPage } from './ecosystem/OperationsPage';
 import { ScopeRolesPage } from './ecosystem/ScopeRolesPage';
 import { FoundationSettingsPage } from './ecosystem/FoundationSettingsPage';
 import { PolicyCenterPage } from './ecosystem/PolicyCenterPage';
@@ -39,6 +40,7 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/ecosystem/identity': () => <ScopeRolesPage />,
   '/ecosystem/settings': () => <FoundationSettingsPage />,
   '/ecosystem/policies': () => <PolicyCenterPage />,
+  '/ecosystem/operations': () => <OperationsPage />,
   '/events/seasons': () => <SeasonsPage />,
   '/events/list': () => <EventsPage />,
   '/events/registrations': () => <RegistrationsPage />,

@@ -2796,10 +2796,10 @@
       "group": "operations",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OpsListQueryDto",
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getOpsTasks"
     },
     {
@@ -2813,7 +2813,7 @@
       "query": null,
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getOpsTasksId"
     },
     {
@@ -2827,7 +2827,7 @@
       "query": null,
       "permission": "ecosystem_operations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_postOpsTasksIdTransition"
     },
     {
@@ -2841,7 +2841,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getAutomationRules"
     },
     {
@@ -2855,7 +2855,7 @@
       "query": null,
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getAutomationRulesId"
     },
     {
@@ -2869,7 +2869,7 @@
       "query": null,
       "permission": "ecosystem_operations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_postAutomationRules"
     },
     {
@@ -2883,7 +2883,7 @@
       "query": null,
       "permission": "ecosystem_operations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_patchAutomationRulesId"
     },
     {
@@ -2897,7 +2897,7 @@
       "query": null,
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getOpsDigestSettings"
     },
     {
@@ -2911,7 +2911,7 @@
       "query": null,
       "permission": "ecosystem_operations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_putOpsDigestSettings"
     },
     {
@@ -6763,6 +6763,160 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getPolicySetting"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/automation-rules/catalog",
+      "response": "OpsRuleDefinitionDto",
+      "body": null,
+      "group": "operations",
+      "audience": "admin",
+      "shape": "array",
+      "query": null,
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_getAutomationCatalog"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/ops/digest-preference",
+      "response": "OpsDigestPreferenceDto",
+      "body": null,
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_getOpsDigestPreference"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/v1/ops/digest-preference",
+      "response": "OpsDigestPreferenceDto",
+      "body": "OpsDigestPreferenceDto",
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_putOpsDigestPreference"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/ops/digests",
+      "response": "OpsDigestDeliveryDto",
+      "body": null,
+      "group": "operations",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_getOpsDigests"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/ops/summary",
+      "response": "OpsDigestSummaryDto",
+      "body": null,
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_getOpsSummary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/ops/assignees",
+      "response": "OpsAssigneeDto",
+      "body": null,
+      "group": "operations",
+      "audience": "admin",
+      "shape": "array",
+      "query": null,
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_getOpsAssignees"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/ops/tasks",
+      "response": "OpsTaskDto",
+      "body": "OpsTaskInputDto",
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_postOpsTasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/ops/tasks/batch",
+      "response": "OpsTaskDto",
+      "body": "OpsTaskBatchDto",
+      "group": "operations",
+      "audience": "admin",
+      "shape": "array",
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_postOpsTasksBatch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/ops/reply-templates",
+      "response": "OpsReplyTemplateDto",
+      "body": null,
+      "group": "operations",
+      "audience": "admin",
+      "shape": "page",
+      "query": "OpsListQueryDto",
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_getOpsReplyTemplates"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/ops/reply-templates",
+      "response": "OpsReplyTemplateDto",
+      "body": "OpsReplyTemplateInputDto",
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_postOpsReplyTemplates"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/ops/reply-templates/{id}",
+      "response": "OpsReplyTemplateDto",
+      "body": "OpsReplyTemplatePatchDto",
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_patchOpsReplyTemplatesId"
     }
   ]
 }

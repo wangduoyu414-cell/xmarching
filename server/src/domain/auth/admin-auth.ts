@@ -8,7 +8,7 @@ import { Env } from '../../config/env';
 import { Providers } from '../../infra/providers';
 import { BizException } from '../../common/errors/biz.exception';
 import { decrypt, encrypt, token, sha256 } from '../../common/crypto';
-import { PERMISSIONS } from './permissions';
+import { permissionsForRoles } from './permissions';
 import { Sessions, Principal } from './sessions';
 import { LoginDto, MfaDto, PasswordDto } from './dto';
 import { Audit, AuditActor } from '../../common/audit';
@@ -35,9 +35,7 @@ export class AdminAuth {
       username: a.username,
       displayName: a.displayName,
       roles: roles.map((r) => ({ code: r.code, name: r.name })),
-      permissions: roles.some((r) => r.code === 'SUPER_ADMIN')
-        ? [...PERMISSIONS]
-        : [...new Set(roles.flatMap((r) => r.permissions as string[]))].sort(),
+      permissions: permissionsForRoles(roles),
       totpEnabled: a.totpEnabled,
       mustChangePassword: a.mustChangePassword,
     };

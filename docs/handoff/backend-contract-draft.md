@@ -1,6 +1,6 @@
 # 10 号计划全量契约交付
 
-本报告记录 `8231fa5` 的首次草案基线；后续实现状态以 build-tracker 和 plan-10-routes 为准。WP1.1、WP1.2 已替换相应 501，详见 backend-identity-report、backend-policy-report。当前共 483 操作：42 implemented、22 existing、419 draft；下文 479/457 是首次发布时的历史基线。
+本报告记录 `8231fa5` 的首次草案基线；后续实现状态以 build-tracker 和 plan-10-routes 为准。WP1.1、WP1.2、WP1.12 核心已替换相应 501，详见 backend-identity-report、backend-policy-report、backend-operations-report。当前共 494 操作：62 implemented、22 existing、410 draft；下文 479/457 是首次发布时的历史基线。
 
 2026-11-28。负责人确认 09 / 10 §1 后，按 next-steps 步骤 1 一次性发布附录 B 的公开和后台接口。
 
