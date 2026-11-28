@@ -4,9 +4,10 @@
 
 ## 当前发布与凭据
 
-- 当前 API 与后台发布为 Git 提交 `4e54561ba73d32a7ec11a128b9a34141e00c19c3`，目录 `/srv/xmarching/releases/4e54561ba73d`。源码清单 SHA-256 为 `fc762923fbfea5aea2e9be363f69edf643d0fd81874da9939f7a7a0967177c79`。官网镜像继续使用 `57c4f1a90873`；三个 Compose 文件共同固定实际组合，`RELEASE.json` 分别记录镜像来源。详见 [地基发布证据](../../docs/handoff/backend-beijing-foundation-2026-11-28.md)。
-- 包含完整草案接口、身份、分层策略、运营台与每日指标核心；这次执行五项增量迁移，累计 23 项。未运行安装 seed；原有 5 篇文章、1 个用户保留，19 个新功能开关全关。官网已部署的日场与 11 月页面保持在已提交版本，未带入 Claude 的工作区改动。
-- 上一版本 `9c308d880f6a` 是历史源码清单标识，不是 Git 提交号。旧目录和镜像保留。新版本可能写入新增枚举值；回切旧 API 前须核对新报名、收藏、文件用途及投票数据的兼容性，否则保留新版 API，回切前端或前滚修复。
+- 当前 API、官网、学堂、后台均为 Git 提交 `54e5ddda26c17ebd2fd3ad9b957df8ea3490f943`，目录 `/srv/xmarching/releases/54e5ddda26c1`。源码清单 SHA-256 为 `1201d55146efcde64c94ad20ae70267a2a372437ee9308d4e4acee1df408c7ca`；四个 Linux amd64 镜像摘要与来源记在该目录 `RELEASE.json`。使用 compose + upgrade 两份配置；不叠加 backend-only。
+- 2026-11-28 联合更新覆盖已提交的官网/学堂及步骤 0–6 后端、后台。累计 43 项迁移，无未完成迁移；未运行 seed，保留原 5 篇文章、1 个用户；19 个新功能开关全关。学堂目前显示课程筹备空状态，不等于所有新业务已开放或前端流程已验收。
+- 更新前备份 `xmarching-20261128T204226Z-2007539.sql.gz` 已通过 SHA/gzip、隔离恢复（98 表、23 项迁移）及升级到 43 项迁移。随后先停旧 API/worker，再迁移业务库。临时库、账号、配置及传输隧道均已清理。证据集中于 `server/.local/full-plan/beijing-54-*` 与 `beijing-joint-backup.log`。
+- 旧源码目录、数据库备份和前端回退镜像保留；无容器使用的旧 API 镜像在核对本地副本的全部层一致后从北京移除。迁移已收窄旧赛事收藏字段，不能直接回切旧 API；优先前滚修复，确需恢复时使用已验证备份、匹配镜像与密钥。
 - `/srv/xmarching/shared/acceptance.env` 和 `access.txt` 仅 root 可读。前者是运行配置，后者只含验收人员需要的入口与账号。验收时已完成管理员首次改密，交接卡中为可登录的当前密码。前台验收账号使用测试邮箱，与注册协议及真实用户资料分开。交接卡只列官网测试账号和后台管理账号。
 - 宿主 Nginx 的专属站点为 `/etc/nginx/sites-available/xmarching-acceptance`，共用片段为 `/etc/nginx/snippets/xmarching-acceptance.conf`。两个域名都关闭 HTTP Basic 验证。曾通过浏览器验证的访客再次打开页面时，响应会清除旧的 `xm_qa` Cookie。上传由应用发放签名，私有文件由对象存储验证访问权限。
 - `init-credentials.py` 仅用于首次创建全套凭据，拒绝覆盖已有配置。`create-member.cjs` 在明确的北京验收环境内创建一个合成访客，只从标准输入读密码。密码卡、数据库导出和密钥保存在受限目录。
@@ -14,42 +15,40 @@
 
 ## 维护操作
 
-官网/学堂联合更新时，使用同一提交构建 frontend.Dockerfile 的 web、learn、admin 三个目标；学堂进程 3081 只映射宿主回环 18314。新网关只将 `/learn` 与 `/learn/` 转给学堂，`/learning` 保留官网。联合更新不叠加 backend-only.override.yml；先确认四个应用健康，再执行 Nginx 配置检查/重载与 current 切换。新配置已入库不代表已在北京生效，实际版本以上方发布记录为准。
+官网/学堂联合更新时，使用同一提交构建 frontend.Dockerfile 的 web、learn、admin 三个目标；学堂进程 3081 只映射宿主回环 18314。新网关只将 `/learn` 与 `/learn/` 转给学堂，`/learning` 保留官网。联合更新不叠加 backend-only.override.yml；先确认四个应用健康，再执行 Nginx 配置检查/重载与 current 切换。当前网关已生效，实际版本以上方发布记录为准。
 
 从 23 项迁移的旧 API 升级时，先完成备份与目标库核验，再停止旧 server（同进程含 worker），执行迁移并立即启动新 API。赛事收藏会搬到 follows 并收窄原字段，旧进程不能在此期间继续写入；迁移后按前滚修复处理，不直接回切旧 API。新增任务调度也不兼容旧 worker。课程 JSON null 由迁移 43 归一为空数组，已有技能数组保留。共享 Nginx 上限 210 MiB 为 200 MiB 作业上传预留 multipart 开销；实际文件用途、大小与私有访问仍由后端限制。
 
 以下命令在北京主机的受限管理会话中运行，按实际发布目录设置版本，不要将读取到的密钥输出到终端日志。
 
 ```sh
-release=4e54561ba73d
-web_release=57c4f1a90873
+release=54e5ddda26c1
 base=/srv/xmarching/releases/$release
 dc() {
-  sudo -n env RELEASE_ID="$release" WEB_RELEASE_ID="$web_release" docker compose \
-    --env-file /srv/xmarching/shared/acceptance.env -f "$base/ops/compose.yml" -f "$base/ops/upgrade.override.yml" \
-    -f "$base/ops/backend-only.override.yml" "$@"
+  sudo -n env RELEASE_ID="$release" docker compose \
+    --env-file /srv/xmarching/shared/acceptance.env -f "$base/ops/compose.yml" -f "$base/ops/upgrade.override.yml" "$@"
 }
 dc ps -a
 sudo -n sh -c 'cd "$1/source" && sha256sum --quiet -c SOURCE.sha256' sh "$base"
 dc logs --tail 40 init
 ```
 
-更新时先生成下一版本的完整源码清单和 Linux amd64 镜像，核对镜像标签、平台与摘要后载入北京。用仓库备份工具另存数据库，自有文件桶和密钥环也要进入受限备份。确认新版本迁移与回切兼容后，使用新的 `release` 与对应 Compose 文件，先 `dc run --rm --no-deps -T init pnpm db:migrate < /dev/null`，本轮只执行 `dc up -d --no-deps --pull never server admin < /dev/null`；只有官网新版本已提交并完成联调时才更换官网镜像。已有验收环境必须叠加 `upgrade.override.yml`，以关闭安装 init 的默认 seed；复用官网时还必须叠加 `backend-only.override.yml` 固定官网镜像。迁移只在备份校验后显式执行。应用健康且公网检查通过后原子切换 `current`。更新后应检查两个页面能匿名打开，未登录访问管理数据和个人中心 API 应返回 401。旧版本的目录和镜像可用于回切，涉及不兼容迁移时应使用已核验的独立恢复数据与对应密钥。
+更新时先生成不可变提交的源码清单和 Linux amd64 镜像，核对标签、平台、摘要和磁盘容量。先用仓库工具备份数据库并验证，自有文件桶和密钥环也进入受限备份；判断迁移是否要求停止旧写入进程。验收环境叠加 `upgrade.override.yml` 禁用默认 seed，显式执行 `dc run --rm --no-deps -T init pnpm db:migrate < /dev/null`，然后 `dc up -d --no-deps --pull never server web learn admin < /dev/null`。应用健康、Nginx 检查和公网验收通过后原子切换 `current`。仅复用旧官网的发布才使用 backend-only，不能用于本次联合版本。
 
 ```sh
 sudo -n env RELEASE_ID="$release" bash "$base/source/deploy/backup-mysql.sh" \
   /srv/xmarching/shared/acceptance.env "$base/ops/compose.yml" /srv/xmarching/backups
 ```
 
-**本轮 API 不支持直接盲回切到 57 版。** 播放凭据的 Redis 格式已变更，旧播放会话需重新播放；新注册的 `ops.dailyDigest`、`analytics.daily` 定时任务，即使功能关闭也可能被旧 worker 取走。优先保留新 API、回切后台或前滚修复；确需回切 API，先核对播放缓存和任务调度兼容，再执行。旧镜像和旧目录保留不等于回切验收通过。
+**本轮 API 只支持前滚修复，不支持盲回切。** 除迁移收窄字段外，新增作业、年度回顾、学堂订单定时任务也不兼容旧 worker；旧镜像保留不等于回切验收通过。
 
-本轮北京根卷只余约 512 MiB；后续发布前重新计算新增镜像层、源码及备份空间，不删除其他项目的文件、镜像或卷。临时镜像 registry 仅通过回环 SSH 通道传输，结束后关闭。
+本轮清理后北京根卷可用约 1.77 GiB。后续发布仍须计算新增镜像层、源码及备份空间；不清理其他项目的文件、镜像或卷。临时 registry 和回环 SSH 通道均已关闭。
 
 邮件验证流转至隔离 Mailpit，管理员可经 SSH 查看验收收件箱；短信测试不向运营商发信。线上支付关闭，后台打开配置页即可核对当前状态。正式放开前的业务、资质与供应商验收见[甲方清单](../../docs/handoff/client-launch-checklist.md)。
 
 ## 当前访问实测
 
-独立公网请求在没有 Cookie 或浏览器凭据时访问官网、首页照片和后台登录页，均返回 HTTP 200。管理员文章列表、后台身份接口与个人中心接口对未登录请求返回应用的 401，响应没有浏览器密码挑战。官网账号和管理账号分别完成登录、读取会话和退出。旧的浏览器 Cookie 会在下次请求时过期；私有对象仍拒绝匿名读取。
+本轮 38 项 HTTPS 检查通过：官网、学堂、后台及其 JS/CSS，健康/公开接口、19 项开关关闭、首页主图默认 null；未登录管理与个人接口返回 401。管理员登录后读取身份、开关、策略、运营台、指标及首页配置并退出成功。浏览器确认 `/learn` 学堂首页和课程空状态、`/learning` 官网介绍页、后台登录表单；控制台无错误。后台首次导航等待超时后已读取到完整表单，未重复提交操作。真实供应商、微信真机及完整前台业务流程仍待对应验收。
 
 ## 首次部署时的验收记录
 

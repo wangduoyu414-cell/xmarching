@@ -30,7 +30,7 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 证据在 `server/.local/full-plan/`：`test:e2e --runTestsByPath test/ecosystem-graph-e2e.spec.ts test/curriculum-e2e.spec.ts test/disclosures-e2e.spec.ts` 13 通过（frontend-views-e2e.log）；补齐实际视频/成绩/核验及草稿赛季用例后，档案 6 项再次通过（frontend-views-graph-final.log）。契约 6 通过；编译、变更 lint、api-types typecheck、admin build/样式通过（frontend-views-* 日志）。后台实际保存并重新读取简介、完整要领和错误，0 控制台错误；临时账号已删除、开关仍全关（frontend-views-browser.txt、frontend-views-ui-cleanup.log）。独立静态复核指出草稿赛季遗漏，已修正并通过上述回归；不等于发布门禁。
 
-FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-24 见下方首页配置。
+FR-19 见上；FR-20 已联合部署，见文末；FR-21 见上。FR-24 见下方首页配置。
 
 ## FR-13–16
 
@@ -83,3 +83,9 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 后台“设置→首页主图”复用现有图片上传与站点设置接口，提供标点、拖动/键盘微调、声部、四镜头中心和准星、实时预览、撤销移除与版本冲突保护。更换图片清空原标点并重置镜头；恢复内置插画须保存。迁移 42 默认 imageFileId=null，不覆盖已有配置。临时演示验收后恢复默认。
 
 验证：settings/aggregates 12 项端到端、7 项单元/契约通过，含私有图片拒绝、越界/尺寸校验、版本冲突和取消配置即时生效。导出、类型生成/typecheck、lint、后台构建/样式检查通过；初次后台构建的 React ref 类型错误已修正，既有 Vite 大包警告保留。浏览器完成新增点、方向键、拖动、放大与保存重读，控制台零错误；临时账号已清理。证据：`server/.local/full-plan/hero-{e2e,unit-contract,export,types,typecheck,lint,admin-build-final,style,ui-cleanup}.log`、`hero-browser.txt`。
+
+## FR-20 北京联合更新（2026-11-28）
+
+代码完成、本地流程完成；北京四应用已部署 `54e5ddd`，覆盖上文已提交后端改动。`/learn` 与 `/learn/` 接学堂，`/learning` 接官网；迁移累计 43 项，上传网关 210 MiB。19 项开关保持关闭、未 seed；本机七项演示开关不影响北京。官网首页主图尚待 Claude 接 hero，新增业务前台逐项联调状态以上文和 tracker 为准。
+
+数据库备份经隔离恢复及升级验证，原数据保留。38 项 HTTPS/登录检查通过，浏览器学堂/课程空状态、官网介绍、后台登录表单通过；临时库、账号和隧道已清理。外部平台实测未完成。发布与恢复限制见 [验收站维护](../../deploy/beijing-acceptance/README.md)，证据 `server/.local/full-plan/beijing-54-{probe-migrate,cutover,http,finalize,cleanup}.log`、`beijing-54-browser.txt`。registry 停止后自动删除，随后显式删除收到“已在删除”；已核对容器消失及端口关闭。
