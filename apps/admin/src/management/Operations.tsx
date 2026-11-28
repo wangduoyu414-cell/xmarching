@@ -314,14 +314,30 @@ export function ResultsDesk() {
     enabled: !!id,
     queryFn: () => request<Row[]>('get', 'events/{id}/results', { keys: { id } }),
   });
-  const cols = ['place', 'award', 'divisionCode', 'teamId', 'totalScore', 'captions', 'published'];
+  const cols = [
+    'place',
+    'award',
+    'divisionCode',
+    'teamId',
+    'showId',
+    'totalScore',
+    'captions',
+    'published',
+  ];
   const resultSchema = fieldsFor('events/{id}/results', 'put');
   const cleanItems = (rows: Row[]) =>
     (rows ?? []).map((r) =>
       Object.fromEntries(
-        ['divisionCode', 'teamId', 'place', 'totalScore', 'award', 'awardLabel', 'captions'].map(
-          (k) => [k, r[k]],
-        ),
+        [
+          'divisionCode',
+          'teamId',
+          'showId',
+          'place',
+          'totalScore',
+          'award',
+          'awardLabel',
+          'captions',
+        ].map((k) => [k, r[k]]),
       ),
     );
   async function importFile(file: File) {

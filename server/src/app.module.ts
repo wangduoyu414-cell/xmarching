@@ -1,3 +1,7 @@
+import { GraphAccess } from './domain/ecosystem/graph-access';
+import { GraphCatalog } from './domain/ecosystem/graph-catalog';
+import { GraphRelations } from './domain/ecosystem/graph-relations';
+import { GraphOrganizations } from './domain/ecosystem/graph-organizations';
 import { SchoolAccess } from './domain/ecosystem/school-access';
 import { EcosystemSchools } from './domain/ecosystem/schools';
 import { TeamInvites } from './domain/ecosystem/team-invites';
@@ -350,6 +354,11 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     SchoolAccess,
     EcosystemSchools,
     TeamInvites,
+    GraphAccess,
+    GraphCatalog,
+    GraphRelations,
+    GraphOrganizations,
+
     Guardians,
     EcosystemMetrics,
     EcosystemOperations,

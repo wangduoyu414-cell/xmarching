@@ -1,0 +1,563 @@
+import 'reflect-metadata';
+import { INestApplication } from '@nestjs/common';
+import { Response } from 'express';
+import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { ulid } from 'ulid';
+import { createApp, document } from '../src/bootstrap';
+import { Db } from '../src/infra/prisma';
+import { Sessions } from '../src/domain/auth/sessions';
+import { FeatureFlag } from '../src/generated/prisma/client';
+import {
+  PersonDto,
+  ShowDto,
+  CreditDto,
+  TeamRosterMemberDto,
+  ResumeItemDto,
+} from '../src/domain/ecosystem/graph.dto';
+import { ResponseContract } from './support/openapi-contract';
+
+describe('archive graph: HTTP, permissions, privacy and registration integration', () => {
+  let app: INestApplication, db: Db, contract: ResponseContract;
+  const ids = Object.fromEntries(
+    ['manager', 'artist', 'minor', 'outsider'].map((k) => [k, ulid()]),
+  );
+  const adminId = ulid(),
+    roleId = ulid(),
+    seasonId = ulid(),
+    teamId = ulid(),
+    eventId = ulid(),
+    registrationId = ulid();
+  const run = ulid(),
+    region = 'G-' + run.slice(-10),
+    cookies: Record<string, string[]> = {};
+  const personIds: string[] = [],
+    showIds: string[] = [],
+    musicIds: string[] = [],
+    orgIds: string[] = [],
+    categoryIds: string[] = [];
+  let flags: FeatureFlag[] = [],
+    artist: PersonDto,
+    minor: PersonDto,
+    show: ShowDto,
+    credit: CreditDto;
+  async function issue(typ: 'user' | 'admin', id: string, key: string) {
+    cookies[key] = [];
+    await app.get(Sessions).issue(
+      typ,
+      id,
+      {
+        cookie(name: string, value: string) {
+          cookies[key].push(name + '=' + value);
+          return this;
+        },
+      } as Response,
+      '127.0.0.1',
+      'graph-e2e',
+    );
+  }
+  function http(
+    method: 'get' | 'post' | 'patch' | 'delete' | 'put',
+    path: string,
+    who = 'admin',
+    body?: object,
+    key = randomUUID(),
+  ) {
+    const admin = who === 'admin';
+    let req = request(app.getHttpServer())
+      [method](path)
+      .set('Cookie', cookies[who] ?? [])
+      .set({
+        Origin: admin ? 'http://localhost:3002' : 'http://localhost:3001',
+        'X-Requested-With': admin ? 'xmarching-admin' : 'xmarching-web',
+        'Idempotency-Key': key,
+        'User-Agent': 'graph-e2e',
+      });
+    if (body !== undefined) req = req.send(body);
+    return req.expect((res) => {
+      if (res.status < 300) contract.assert(method, path, res);
+    });
+  }
+  async function publish(kind: string, row: { id: string; version: number }) {
+    return (
+      await http('post', '/api/admin/v1/' + kind + '/' + row.id + '/publish', 'admin', {
+        version: row.version,
+      }).expect(200)
+    ).body.data;
+  }
+  beforeAll(async () => {
+    app = await createApp();
+    db = app.get(Db);
+    for (const [key, id] of Object.entries(ids))
+      await db.client.user.create({
+        data: {
+          id,
+          nickname: 'Graph ' + key,
+          status: 'ACTIVE',
+          isMinor: key === 'minor',
+          birthDate: new Date(key === 'minor' ? '2013-01-01' : '1990-01-01'),
+          locale: 'zh-CN',
+          registerChannel: 'EMAIL',
+          registeredIp: '127.0.0.1',
+        },
+      });
+    await db.client.admin.create({
+      data: {
+        id: adminId,
+        username: 'graph_' + adminId,
+        displayName: 'Graph test',
+        passwordHash: 'not-a-hash',
+        status: 'ACTIVE',
+        mustChangePassword: false,
+        totpEnabled: false,
+      },
+    });
+    await db.client.role.create({
+      data: {
+        id: roleId,
+        code: 'graph_' + roleId,
+        name: 'Graph test',
+        permissions: [
+          'ecosystem_graph:read',
+          'ecosystem_graph:write',
+          'ecosystem_organizations:read',
+          'ecosystem_organizations:write',
+          'ecosystem_schools:read',
+          'ecosystem_schools:write',
+          'registration:process',
+          'result:write',
+        ],
+        builtIn: false,
+      },
+    });
+    await db.client.adminRole.create({ data: { adminId, roleId } });
+    await db.client.region.create({ data: { code: region, name: 'Graph test' } });
+    const used = (await db.client.season.findMany({ select: { year: true } })).map((s) => s.year);
+    await db.client.season.create({
+      data: {
+        id: seasonId,
+        year: Array.from({ length: 150 }, (_, i) => 2050 + i).find((y) => !used.includes(y))!,
+        name: { 'zh-CN': 'Graph season' },
+        notice: {},
+        scheduleNote: {},
+        isCurrent: false,
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.team.create({
+      data: {
+        id: teamId,
+        slug: 'graph-' + run.toLowerCase(),
+        name: { 'zh-CN': 'Graph team' },
+        country: 'CN',
+        city: {},
+        type: 'OTHER',
+        socials: [],
+        status: 'PUBLISHED',
+        regionCode: region,
+      },
+    });
+    await db.client.scopeRole.create({
+      data: {
+        id: ulid(),
+        userId: ids.manager,
+        role: 'TEAM_ADMIN',
+        scopeType: 'TEAM',
+        scopeId: teamId,
+        status: 'ACTIVE',
+        assignedBy: adminId,
+      },
+    });
+    flags = await db.client.featureFlag.findMany({
+      where: { key: { in: ['graph', 'organizations', 'schools'] } },
+    });
+    await db.client.featureFlag.updateMany({
+      where: { key: { in: ['graph', 'organizations', 'schools'] } },
+      data: { enabled: false },
+    });
+    await issue('admin', adminId, 'admin');
+    for (const [key, id] of Object.entries(ids)) await issue('user', id, key);
+    await app.init();
+    contract = new ResponseContract(document(app));
+  });
+  afterAll(async () => {
+    try {
+      if (!db) return;
+      const userIds = Object.values(ids);
+      await db.client.credit.deleteMany({ where: { showId: { in: showIds } } });
+      await db.client.mentorship.deleteMany({
+        where: {
+          OR: [{ mentorPersonId: { in: personIds } }, { menteePersonId: { in: personIds } }],
+        },
+      });
+      await db.client.showMusic.deleteMany({ where: { showId: { in: showIds } } });
+      await db.client.registration.deleteMany({ where: { id: registrationId } });
+      await db.client.statusLog.deleteMany({ where: { entityId: registrationId } });
+      await db.client.eventResult.deleteMany({ where: { eventId } });
+      await db.client.event.deleteMany({ where: { id: eventId } });
+      await db.client.show.deleteMany({
+        where: { OR: [{ id: { in: showIds } }, { sourceKey: 'registration:' + registrationId }] },
+      });
+      await db.client.teamMember.deleteMany({ where: { teamId } });
+      await db.client.person.deleteMany({
+        where: { OR: [{ id: { in: personIds } }, { userId: { in: userIds } }] },
+      });
+      await db.client.musicPiece.deleteMany({ where: { id: { in: musicIds } } });
+      await db.client.orgMember.deleteMany({ where: { orgId: { in: orgIds } } });
+      await db.client.organization.deleteMany({ where: { id: { in: orgIds } } });
+      await db.client.orgCategory.deleteMany({ where: { id: { in: categoryIds } } });
+      await db.client.scopeRole.deleteMany({ where: { assignedBy: adminId } });
+      await db.client.teamActivityChange.deleteMany({ where: { teamId } });
+      await db.client.activityEvent.deleteMany({
+        where: { OR: [{ teamId }, { userId: { in: userIds } }] },
+      });
+      await db.client.team.deleteMany({ where: { id: teamId } });
+      await db.client.season.deleteMany({ where: { id: seasonId } });
+      await db.client.region.deleteMany({ where: { code: region } });
+      await db.client.notification.deleteMany({ where: { userId: { in: userIds } } });
+      await db.client.userSession.deleteMany({ where: { userId: { in: userIds } } });
+      await db.client.user.deleteMany({ where: { id: { in: userIds } } });
+      await db.client.auditLog.deleteMany({ where: { OR: [{ adminId }, { ua: 'graph-e2e' }] } });
+      await db.client.adminSession.deleteMany({ where: { adminId } });
+      await db.client.adminRole.deleteMany({ where: { roleId } });
+      await db.client.role.deleteMany({ where: { id: roleId } });
+      await db.client.admin.deleteMany({ where: { id: adminId } });
+      for (const flag of flags)
+        await db.client.featureFlag.update({ where: { key: flag.key }, data: flag });
+    } finally {
+      await app?.close();
+    }
+  });
+  test('default-off public gate, private self profile, age enforcement and stale version', async () => {
+    await http('get', '/api/v1/people/' + ulid(), 'outsider').expect(403);
+    await http('get', '/api/admin/v1/people', 'outsider').expect(401);
+    const unknown = (
+      await http('post', '/api/admin/v1/people', 'admin', {
+        slug: 'unknown-' + run.toLowerCase(),
+        displayName: 'Unknown age',
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    personIds.push(unknown.id);
+    await http('post', '/api/admin/v1/people/' + unknown.id + '/publish', 'admin', {
+      version: 1,
+    }).expect(403);
+    await db.client.featureFlag.updateMany({
+      where: { key: { in: ['graph', 'schools', 'organizations'] } },
+      data: { enabled: true },
+    });
+    artist = (
+      await http('patch', '/api/v1/me/person', 'artist', {
+        version: 0,
+        displayName: 'Graph artist',
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    personIds.push(artist.id);
+    minor = (
+      await http('patch', '/api/v1/me/person', 'minor', {
+        version: 0,
+        displayName: 'Private child',
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    personIds.push(minor.id);
+    await http('patch', '/api/v1/me/person', 'artist', { version: 0, displayName: 'stale' }).expect(
+      409,
+    );
+    await http('patch', '/api/v1/me/person', 'minor', {
+      version: minor.version,
+      isMinor: false,
+    }).expect(400);
+    await http('post', '/api/admin/v1/people/' + minor.id + '/publish', 'admin', {
+      version: minor.version,
+    }).expect(403);
+    artist = await publish('people', artist);
+    const view = (await http('get', '/api/v1/people/' + artist.id, 'outsider').expect(200)).body
+      .data;
+    expect(view.userId).toBeUndefined();
+    expect(view.displayName).toBe('Graph artist');
+    await db.client.user.update({ where: { id: ids.artist }, data: { isMinor: true } });
+    await http('get', '/api/v1/people/' + artist.id, 'outsider').expect(404);
+    await db.client.user.update({ where: { id: ids.artist }, data: { isMinor: false } });
+  });
+  test('member invitations need the recipient; applications need a manager; public minors become dots', async () => {
+    const path = '/api/v1/teams/' + teamId + '/members';
+    const member = (
+      await http('post', path, 'manager', {
+        userId: ids.minor,
+        personId: minor.id,
+        role: 'MEMBER',
+        fromYear: 2026,
+      }).expect(200)
+    ).body.data;
+    await http('post', '/api/v1/team-members/' + member.id + '/confirm', 'manager', {
+      reason: 'manager cannot impersonate invitee',
+    }).expect(403);
+    await http('post', '/api/v1/team-members/' + member.id + '/confirm', 'minor', {
+      reason: '接受邀请',
+    }).expect(200);
+    const pending = (
+      await http('post', '/api/v1/teams/' + teamId + '/join-requests', 'artist', {}).expect(200)
+    ).body.data;
+    await http('post', '/api/v1/team-members/' + pending.id + '/confirm', 'artist', {
+      reason: 'self approval',
+    }).expect(403);
+    await http('post', '/api/v1/team-members/' + pending.id + '/confirm', 'manager', {
+      reason: '核对通过',
+    }).expect(200);
+    const roster = (
+      await http('get', '/api/v1/teams/' + teamId + '/roster', 'outsider').expect(200)
+    ).body.data;
+    expect(roster.find((r: TeamRosterMemberDto) => r.id === member.id)).toEqual(
+      expect.objectContaining({ displayMode: 'DOT' }),
+    );
+    expect(JSON.stringify(roster)).not.toContain('Private child');
+    await http('post', '/api/v1/teams/' + teamId + '/members', 'outsider', {
+      userId: ids.manager,
+      role: 'LEADER',
+    }).expect(403);
+  });
+  test('show publication, bilateral credit, disputes and public resume use authoritative visibility', async () => {
+    show = (
+      await http('post', '/api/v1/teams/' + teamId + '/shows', 'manager', {
+        teamId,
+        seasonId,
+        title: { 'zh-CN': 'Graph show' },
+      }).expect(200)
+    ).body.data;
+    showIds.push(show.id);
+    await http('get', '/api/v1/shows/' + show.id, 'outsider').expect(404);
+    show = await publish('shows', show);
+    const creditBody = {
+        showId: show.id,
+        subjectType: 'PERSON',
+        subjectId: artist.id,
+        role: 'ARRANGER',
+      },
+      key = randomUUID();
+    credit = (
+      await http(
+        'post',
+        '/api/v1/shows/' + show.id + '/credits',
+        'manager',
+        creditBody,
+        key,
+      ).expect(200)
+    ).body.data;
+    expect(
+      (
+        await http(
+          'post',
+          '/api/v1/shows/' + show.id + '/credits',
+          'manager',
+          creditBody,
+          key,
+        ).expect(200)
+      ).body.data.id,
+    ).toBe(credit.id);
+    await http('post', '/api/v1/credits/' + credit.id + '/confirm', 'manager', {
+      reason: 'same side',
+    }).expect(403);
+    await http('post', '/api/v1/credits/' + credit.id + '/confirm', 'artist', {
+      reason: '确认合作',
+    }).expect(200);
+    expect(
+      (await http('get', '/api/v1/shows/' + show.id + '/credits', 'outsider').expect(200)).body
+        .data,
+    ).toHaveLength(1);
+    expect(
+      (
+        await http('get', '/api/v1/people/' + artist.id + '/resume', 'outsider').expect(200)
+      ).body.data.items.some((r: ResumeItemDto) => r.kind === 'CREDIT'),
+    ).toBe(true);
+    await http('post', '/api/v1/credits/' + credit.id + '/dispute', 'manager', {
+      reason: '核实署名',
+    }).expect(200);
+    expect(
+      (await http('get', '/api/v1/shows/' + show.id + '/credits', 'outsider').expect(200)).body
+        .data,
+    ).toHaveLength(0);
+  });
+  test('music linkage and mentorship require actual records and counterpart confirmation', async () => {
+    let music = (
+      await http('post', '/api/admin/v1/music', 'admin', {
+        title: 'Demo march',
+        rightsStatus: 'UNKNOWN',
+      }).expect(200)
+    ).body.data;
+    musicIds.push(music.id);
+    music = await publish('music', music);
+    await http('post', '/api/v1/shows/' + show.id + '/music', 'manager', {
+      musicId: music.id,
+      arrangedByPersonId: artist.id,
+      sort: 0,
+    }).expect(200);
+    expect(
+      (await http('get', '/api/v1/shows/' + show.id + '/links', 'outsider').expect(200)).body.data
+        .music[0].music.id,
+    ).toBe(music.id);
+    expect(
+      (await http('get', '/api/admin/v1/shows/' + show.id + '/links').expect(200)).body.data.music,
+    ).toHaveLength(1);
+    await http('post', '/api/admin/v1/shows/' + show.id + '/music/remove', 'admin', {
+      musicId: music.id,
+    }).expect(200);
+    expect(
+      (await http('get', '/api/v1/shows/' + show.id + '/links', 'outsider').expect(200)).body.data
+        .music,
+    ).toHaveLength(0);
+    const link = (
+      await http('post', '/api/v1/mentorships', 'artist', {
+        mentorPersonId: artist.id,
+        menteePersonId: minor.id,
+        sinceYear: 2024,
+      }).expect(200)
+    ).body.data;
+    await http('post', '/api/v1/mentorships/' + link.id + '/confirm', 'artist', {
+      reason: 'same side',
+    }).expect(403);
+    await http('post', '/api/v1/mentorships/' + link.id + '/confirm', 'minor', {
+      reason: '确认',
+    }).expect(200);
+    expect(
+      JSON.stringify(
+        (await http('get', '/api/v1/people/' + artist.id + '/resume', 'outsider').expect(200)).body
+          .data,
+      ),
+    ).not.toContain('Private child');
+  });
+  test('organization category, owner permission and last-owner protection', async () => {
+    const cat = (
+      await http('post', '/api/admin/v1/org-categories', 'admin', {
+        code: 'graph-' + run,
+        name: '编配',
+        defaultLeadDays: 14,
+      }).expect(200)
+    ).body.data;
+    categoryIds.push(cat.id);
+    let org = (
+      await http('post', '/api/admin/v1/orgs', 'admin', {
+        slug: 'graph-org-' + run.toLowerCase(),
+        name: { 'zh-CN': 'Graph studio' },
+        type: 'STUDIO',
+        regionCode: region,
+        categories: [cat.code],
+      }).expect(200)
+    ).body.data;
+    orgIds.push(org.id);
+    const member = (
+      await http('post', '/api/admin/v1/orgs/' + org.id + '/members', 'admin', {
+        userId: ids.artist,
+        role: 'OWNER',
+      }).expect(200)
+    ).body.data;
+    await http(
+      'post',
+      '/api/admin/v1/orgs/' + org.id + '/members/' + member.id + '/revoke',
+      'admin',
+      { version: member.version },
+    ).expect(422);
+    await http('patch', '/api/v1/org-center/' + org.id + '/profile', 'outsider', {
+      version: org.version,
+      city: 'bad',
+    }).expect(403);
+    org = (
+      await http('patch', '/api/v1/org-center/' + org.id + '/profile', 'artist', {
+        version: org.version,
+        city: '北京',
+      }).expect(200)
+    ).body.data;
+    org = await publish('orgs', org);
+    expect(
+      (await http('get', '/api/v1/orgs/' + org.slug, 'outsider').expect(200)).body.data.city,
+    ).toBe('北京');
+  });
+  test('registration approval links one draft show and confirmed member in the same transaction', async () => {
+    await db.client.event.create({
+      data: {
+        id: eventId,
+        slug: 'graph-' + run.toLowerCase(),
+        seasonId,
+        name: { 'zh-CN': 'Graph event' },
+        summary: {},
+        description: {},
+        startAt: new Date(Date.now() + 86400000),
+        endAt: new Date(Date.now() + 172800000),
+        timezone: 'Asia/Shanghai',
+        country: 'CN',
+        city: {},
+        venue: {},
+        divisions: [],
+        priceOverrides: {},
+        notes: {},
+        allowInvitationLetter: false,
+        featured: false,
+        status: 'PUBLISHED',
+        seo: {},
+      },
+    });
+    await db.client.registration.create({
+      data: {
+        id: registrationId,
+        no: 'G' + run.slice(-12),
+        targetType: 'EVENT',
+        targetId: eventId,
+        userId: ids.manager,
+        teamId,
+        teamName: 'Graph team',
+        teamNameKey: 'graph team',
+        country: 'CN',
+        city: '北京',
+        leaderName: '领队',
+        leaderPhoneCountryCode: '+86',
+        leaderPhone: '13800000000',
+        leaderEmail: 'leader@example.test',
+        memberCount: 30,
+        programTitle: 'Graph program',
+        needInvitationLetter: false,
+        attachments: [],
+        quote: {
+          feeUnit: 'PER_TEAM',
+          unitPriceBase: 0,
+          quantity: 1,
+          subtotalBase: 0,
+          discountRate: null,
+          discountSource: 'NONE',
+          finalBase: 0,
+          display: { amount: 0, currency: 'CNY' },
+          rateSnapshotId: ulid(),
+          rateUpdatedAt: new Date().toISOString(),
+        },
+        status: 'SUBMITTED',
+        locale: 'zh-CN',
+        submittedAt: new Date(),
+      },
+    });
+    const approved = (
+      await http('post', '/api/admin/v1/registrations/' + registrationId + '/transition', 'admin', {
+        action: 'APPROVE',
+      }).expect(200)
+    ).body.data;
+    if (approved.showId) showIds.push(approved.showId);
+    expect(approved.status).toBe('CONFIRMED');
+    expect(await db.client.show.findUnique({ where: { id: approved.showId } })).toEqual(
+      expect.objectContaining({ status: 'DRAFT', teamId, seasonId }),
+    );
+    expect(
+      await db.client.teamMember.count({
+        where: { teamId, userId: ids.manager, status: 'CONFIRMED' },
+      }),
+    ).toBe(1);
+    const results = (
+      await http('put', '/api/admin/v1/events/' + eventId + '/results', 'admin', {
+        published: false,
+        items: [{ teamId, place: 1, totalScore: 90, captions: [] }],
+      }).expect(200)
+    ).body.data;
+    expect(results[0].showId).toBe(approved.showId);
+    await http('patch', '/api/admin/v1/registrations/' + registrationId, 'admin', {
+      teamId: null,
+    }).expect(422);
+  });
+});

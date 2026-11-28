@@ -1,0 +1,659 @@
+import { Injectable } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { Credit, Mentorship, Person } from '../../generated/prisma/client';
+import { AuditActor } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
+import { pageResult } from '../../common/pagination';
+import { Principal } from '../auth/sessions';
+import { lockAccount } from '../auth/account-state';
+import { publishedWork } from '../review/public-review';
+import { GraphAccess, GraphTx, graphYear } from './graph-access';
+import { GraphCatalog } from './graph-catalog';
+import { EcosystemPolicies, policyMinor } from './policies';
+import { schoolNotice, schoolRecord } from './school-access';
+import { analyticsEnabled, recordActivity, recordTeamChange } from './activity-facts';
+import {
+  CreditDto,
+  CreditInputDto,
+  MentorshipDto,
+  MentorshipInputDto,
+  ShowMusicInputDto,
+  TeamRosterMemberDto,
+} from './graph.dto';
+import { PlanListQueryDto } from './shared.dto';
+const creditView = (r: Credit): CreditDto => ({
+  ...schoolRecord(r),
+  showId: r.showId,
+  subjectType: r.subjectType as CreditDto['subjectType'],
+  ...(r.subjectId ? { subjectId: r.subjectId } : {}),
+  ...(r.nameText ? { nameText: r.nameText } : {}),
+  role: r.role as CreditDto['role'],
+  ...(r.roleNote ? { roleNote: r.roleNote } : {}),
+  ...(r.sectionCode ? { sectionCode: r.sectionCode } : {}),
+  status: r.status as CreditDto['status'],
+  initiatedBy: r.initiatedBy as CreditDto['initiatedBy'],
+  ...(r.dealId ? { dealId: r.dealId } : {}),
+  ...(r.confirmedAt ? { confirmedAt: r.confirmedAt.toISOString() } : {}),
+});
+const mentorshipView = (r: Mentorship): MentorshipDto => ({
+  ...schoolRecord(r),
+  mentorPersonId: r.mentorPersonId,
+  menteePersonId: r.menteePersonId,
+  ...(r.sinceYear != null ? { sinceYear: r.sinceYear } : {}),
+  ...(r.note ? { note: r.note } : {}),
+  status: r.status as MentorshipDto['status'],
+  initiatedBy: r.initiatedBy,
+});
+@Injectable()
+export class GraphRelations {
+  constructor(
+    private readonly access: GraphAccess,
+    private readonly catalog: GraphCatalog,
+    private readonly policies: EcosystemPolicies,
+  ) {}
+  async roster(teamId: string) {
+    return this.access.db.client.$transaction(async (tx) => {
+      await this.access.feature(tx);
+      const team = await this.access.team(tx, teamId);
+      if (team.status !== 'PUBLISHED') throw new BizException('NOT_FOUND');
+      const members = await tx.teamMember.findMany({
+        where: { teamId, status: 'CONFIRMED', graduatedAt: null },
+        orderBy: { id: 'asc' },
+      });
+      const rows: TeamRosterMemberDto[] = [];
+      for (const member of members) {
+        const person = member.personId
+          ? await tx.person.findUnique({ where: { id: member.personId } })
+          : null;
+        const user = member.userId
+          ? await tx.user.findFirst({ where: { id: member.userId, status: 'ACTIVE' } })
+          : null;
+        if (member.userId && !user) continue;
+        const visible = person && (await this.access.personPublic(tx, person));
+        let nickname: string | undefined;
+        if (
+          user &&
+          !policyMinor(user) &&
+          (
+            await this.policies.forDomain(tx, 'roster.display', user.id, {
+              scopeType: 'TEAM',
+              scopeId: teamId,
+            })
+          ).value.choice === 'NICKNAME'
+        )
+          nickname = user.nickname;
+        if (!user && visible) nickname = person.displayName;
+        rows.push({
+          id: member.id,
+          displayMode: nickname ? 'NICKNAME' : 'DOT',
+          ...(nickname ? { nickname } : {}),
+          ...(member.sectionCode ? { sectionCode: member.sectionCode } : {}),
+          role: member.role,
+          ...(visible ? { personId: person.id } : {}),
+        });
+      }
+      return rows;
+    });
+  }
+  async teamShows(teamId: string, p?: Principal) {
+    const read = async (tx: GraphTx) => {
+      const team = await this.access.team(tx, teamId);
+      if (p) await this.access.manageTeam(tx, p, teamId);
+      else {
+        await this.access.feature(tx);
+        if (team.status !== 'PUBLISHED') throw new BizException('NOT_FOUND');
+      }
+      return (
+        await tx.show.findMany({
+          where: {
+            teamId,
+            deletedAt: null,
+            mergedIntoId: null,
+            ...(!p ? { status: 'PUBLISHED' } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      ).map((r) => this.catalog.view('shows', r, !p));
+    };
+    return p
+      ? this.access.run(p, read, 'ecosystem_graph', false)
+      : this.access.db.client.$transaction(read);
+  }
+  async work(p: Principal, showId: string, workId: string, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      const show = await this.catalog.row(tx, 'shows', showId);
+      await this.access.manageTeam(tx, p, String(show.teamId));
+      await tx.$queryRaw`SELECT id FROM works WHERE id=${workId} FOR UPDATE`;
+      const work = await tx.work.findFirst({
+        where: {
+          id: workId,
+          deletedAt: null,
+          teamId: String(show.teamId),
+          seasonId: String(show.seasonId),
+        },
+      });
+      if (!work || (work.showId && work.showId !== show.id))
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const saved = await tx.work.update({
+        where: { id: workId },
+        data: { showId: show.id, version: { increment: 1 } },
+      });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'show.work_linked',
+        'works',
+        workId,
+        { showId: work.showId },
+        { showId: saved.showId },
+      );
+      return this.catalog.view('shows', show);
+    });
+  }
+  async links(showId: string, p?: Principal) {
+    const read = async (tx: GraphTx) => {
+      const show = p
+        ? await this.catalog.row(tx, 'shows', showId)
+        : await this.catalog.publicRow(tx, 'shows', showId);
+      if (p) await this.access.manageTeam(tx, p, String(show.teamId));
+      const [works, results, links] = await Promise.all([
+        tx.work.findMany({ where: { ...publishedWork(), showId: show.id }, select: { id: true } }),
+        tx.eventResult.findMany({
+          where: { showId: show.id, published: true },
+          select: { id: true, eventId: true },
+        }),
+        tx.showMusic.findMany({
+          where: { showId: show.id },
+          orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+        }),
+      ]);
+      const events = await tx.event.findMany({
+        where: {
+          id: { in: results.map((r) => r.eventId) },
+          deletedAt: null,
+          status: { in: ['PUBLISHED', 'ARCHIVED'] },
+        },
+        select: { id: true },
+      });
+      const music = [];
+      for (const link of links) {
+        const piece = await tx.musicPiece.findFirst({
+          where: {
+            id: link.musicId,
+            deletedAt: null,
+            ...(!p ? { status: 'PUBLISHED' } : {}),
+            mergedIntoId: null,
+          },
+        });
+        if (!piece) continue;
+        const person = link.arrangedByPersonId
+          ? await tx.person.findUnique({ where: { id: link.arrangedByPersonId } })
+          : null;
+        const visible = person && (p || (await this.access.personPublic(tx, person)));
+        music.push({
+          ...schoolRecord(link),
+          showId: link.showId,
+          music: this.catalog.view('music', piece, true),
+          ...(visible
+            ? { arrangedByPersonId: person.id, arrangedByText: person.displayName }
+            : p && link.arrangedByText
+              ? { arrangedByText: link.arrangedByText }
+              : {}),
+          ...(link.licenseNote ? { licenseNote: link.licenseNote } : {}),
+          sort: link.sort,
+        });
+      }
+      return {
+        workIds: works.map((r) => r.id),
+        resultIds: results.filter((r) => events.some((e) => e.id === r.eventId)).map((r) => r.id),
+        music,
+      };
+    };
+    return p
+      ? this.access.run(p, read, 'ecosystem_graph', false)
+      : this.access.db.client.$transaction(read);
+  }
+  async music(p: Principal, showId: string, input: ShowMusicInputDto, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      const show = await this.catalog.row(tx, 'shows', showId);
+      await this.access.manageTeam(tx, p, String(show.teamId));
+      const music = await this.catalog.row(tx, 'music', input.musicId);
+      if (input.arrangedByPersonId) await this.catalog.row(tx, 'people', input.arrangedByPersonId);
+      const old = await tx.showMusic.findUnique({
+        where: { showId_musicId: { showId: show.id, musicId: music.id } },
+      });
+      const row = await tx.showMusic.upsert({
+        where: { showId_musicId: { showId: show.id, musicId: music.id } },
+        create: { id: ulid(), showId: show.id, ...input, musicId: music.id },
+        update: { ...input, musicId: music.id, version: { increment: 1 } },
+      });
+      await this.access.log(tx, p, actor, 'show.music_linked', 'show_music', row.id, old, row);
+      return {
+        ...schoolRecord(row),
+        showId: row.showId,
+        music: this.catalog.view('music', music),
+        ...(row.arrangedByPersonId ? { arrangedByPersonId: row.arrangedByPersonId } : {}),
+        ...(row.arrangedByText ? { arrangedByText: row.arrangedByText } : {}),
+        ...(row.licenseNote ? { licenseNote: row.licenseNote } : {}),
+        sort: row.sort,
+      };
+    });
+  }
+  async removeMusic(p: Principal, showId: string, musicId: string, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      const show = await this.catalog.row(tx, 'shows', showId);
+      await this.access.manageTeam(tx, p, String(show.teamId));
+      const old = await tx.showMusic.findUnique({
+        where: { showId_musicId: { showId: show.id, musicId } },
+      });
+      if (!old) throw new BizException('NOT_FOUND');
+      await tx.showMusic.delete({ where: { id: old.id } });
+      await this.access.log(tx, p, actor, 'show.music_removed', 'show_music', old.id, old, {});
+      return { ok: true };
+    });
+  }
+  async creditList(p: Principal, q: PlanListQueryDto) {
+    return this.access.run(
+      p,
+      async (tx) => {
+        const people =
+          p.typ === 'user'
+            ? await tx.person.findMany({
+                where: { userId: p.id, deletedAt: null },
+                select: { id: true },
+              })
+            : [];
+        const orgs =
+          p.typ === 'user'
+            ? await tx.orgMember.findMany({
+                where: { userId: p.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN'] } },
+                select: { orgId: true },
+              })
+            : [];
+        const where = {
+          ...(q.scopeId ? { showId: q.scopeId } : {}),
+          ...(q.status ? { status: q.status } : {}),
+          ...(p.typ === 'user'
+            ? {
+                OR: [
+                  { initiatorUserId: p.id },
+                  { subjectType: 'PERSON', subjectId: { in: people.map((r) => r.id) } },
+                  { subjectType: 'ORG', subjectId: { in: orgs.map((r) => r.orgId) } },
+                ],
+              }
+            : {}),
+        };
+        return pageResult(
+          (
+            await tx.credit.findMany({
+              where,
+              orderBy: { createdAt: 'desc' },
+              skip: (q.page - 1) * q.pageSize,
+              take: q.pageSize,
+            })
+          ).map(creditView),
+          await tx.credit.count({ where }),
+          q,
+        );
+      },
+      'ecosystem_graph',
+      false,
+    );
+  }
+  async mentorshipList(p: Principal, q: PlanListQueryDto) {
+    return this.access.run(
+      p,
+      async (tx) => {
+        const person =
+          p.typ === 'user' ? await tx.person.findUnique({ where: { userId: p.id } }) : null;
+        const where = {
+          ...(q.status ? { status: q.status } : {}),
+          ...(p.typ === 'user'
+            ? { OR: [{ mentorPersonId: person?.id ?? '' }, { menteePersonId: person?.id ?? '' }] }
+            : {}),
+        };
+        return pageResult(
+          (
+            await tx.mentorship.findMany({
+              where,
+              orderBy: { createdAt: 'desc' },
+              skip: (q.page - 1) * q.pageSize,
+              take: q.pageSize,
+            })
+          ).map(mentorshipView),
+          await tx.mentorship.count({ where }),
+          q,
+        );
+      },
+      'ecosystem_graph',
+      false,
+    );
+  }
+  private async subject(tx: GraphTx, p: Principal, type: string, id: string | null) {
+    if (p.typ === 'admin') return true;
+    if (type === 'PERSON' && id)
+      return !!(await tx.person.findFirst({
+        where: { id, userId: p.id, deletedAt: null, mergedIntoId: null },
+      }));
+    return type === 'ORG' && id ? this.access.orgAllowed(tx, p, id) : false;
+  }
+  private async publicCredit(tx: GraphTx, r: Credit) {
+    if (r.status !== 'CONFIRMED') return null;
+    if (r.subjectType === 'PERSON' && r.subjectId) {
+      const person = await tx.person.findUnique({ where: { id: r.subjectId } });
+      return person && (await this.access.personPublic(tx, person))
+        ? { ...creditView(r), nameText: person.displayName }
+        : null;
+    }
+    if (r.subjectType === 'ORG' && r.subjectId) {
+      const org = await tx.organization.findFirst({
+        where: { id: r.subjectId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
+      });
+      if (org && (await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled)
+        return {
+          ...creditView(r),
+          nameText:
+            (org.name as Record<string, string>)['zh-CN'] ??
+            Object.values(org.name as Record<string, string>)[0],
+        };
+    }
+    // Unclaimed name-only credits have no verified age/visibility; they remain in the managed view.
+    return null;
+  }
+  async credits(showId: string, p?: Principal) {
+    const read = async (tx: GraphTx) => {
+      const show = p
+        ? await this.catalog.row(tx, 'shows', showId)
+        : await this.catalog.publicRow(tx, 'shows', showId);
+      if (p) await this.access.manageTeam(tx, p, String(show.teamId));
+      const rows = await tx.credit.findMany({
+        where: { showId: show.id },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (p) return rows.map(creditView);
+      const visible = await Promise.all(rows.map((r) => this.publicCredit(tx, r)));
+      return visible.filter((r): r is NonNullable<typeof r> => r !== null);
+    };
+    return p
+      ? this.access.run(p, read, 'ecosystem_graph', false)
+      : this.access.db.client.$transaction(read);
+  }
+  async credit(p: Principal, showId: string, input: CreditInputDto, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      const show = await this.catalog.row(tx, 'shows', showId);
+      if (input.showId !== show.id || (input.sectionCode?.length ?? 0) > 64)
+        throw new BizException('VALIDATION_FAILED');
+      if (input.subjectType === 'NAME_ONLY') {
+        if (input.subjectId || !input.nameText?.trim()) throw new BizException('VALIDATION_FAILED');
+      } else {
+        if (!input.subjectId || input.nameText) throw new BizException('VALIDATION_FAILED');
+        await this.catalog.row(
+          tx,
+          input.subjectType === 'PERSON' ? 'people' : 'orgs',
+          input.subjectId,
+        );
+      }
+      const team = await this.access.teamAllowed(tx, p, String(show.teamId)),
+        subject = await this.subject(tx, p, input.subjectType, input.subjectId ?? null);
+      if (!team && !subject) throw new BizException('FORBIDDEN');
+      const old = await tx.credit.findFirst({
+        where: {
+          showId: show.id,
+          subjectType: input.subjectType,
+          subjectId: input.subjectId ?? null,
+          nameText: input.subjectId ? null : input.nameText?.trim(),
+          role: input.role,
+          status: { not: 'REJECTED' },
+        },
+      });
+      if (old) return creditView(old);
+      const row = await tx.credit.create({
+        data: {
+          id: ulid(),
+          ...input,
+          showId: show.id,
+          nameText: input.nameText?.trim(),
+          initiatedBy: p.typ === 'admin' ? 'ADMIN' : team ? 'TEAM' : 'SUBJECT',
+          initiatorUserId: p.id,
+        },
+      });
+      if (input.subjectType === 'PERSON' && input.subjectId) {
+        const person = await tx.person.findUniqueOrThrow({ where: { id: input.subjectId } });
+        if (person.userId)
+          await schoolNotice(
+            tx,
+            person.userId,
+            'credit_invited',
+            '收到节目署名邀请',
+            '核对合作记录后确认或拒绝。',
+            '/learn/me',
+          );
+      }
+      await this.access.log(tx, p, actor, 'credit.invited', 'credits', row.id, null, row);
+      return creditView(row);
+    });
+  }
+  async creditDecision(
+    p: Principal,
+    id: string,
+    action: 'CONFIRM' | 'DISPUTE' | 'REJECT',
+    reason: string,
+    actor: AuditActor,
+  ) {
+    return this.access.run(p, async (tx) => {
+      if (!reason.trim()) throw new BizException('VALIDATION_FAILED');
+      const old = await tx.credit.findUnique({ where: { id } });
+      if (!old) throw new BizException('NOT_FOUND');
+      const show = await this.catalog.row(tx, 'shows', old.showId);
+      const team = await this.access.teamAllowed(tx, p, String(show.teamId)),
+        subject = await this.subject(tx, p, old.subjectType, old.subjectId);
+      if (!team && !subject) throw new BizException('FORBIDDEN');
+      if (action === 'DISPUTE') {
+        if (!['INVITED', 'CONFIRMED'].includes(old.status))
+          throw new BizException('INVALID_STATE_TRANSITION');
+      } else {
+        if (old.status !== 'INVITED' && !(p.typ === 'admin' && old.status === 'DISPUTED'))
+          throw new BizException('INVALID_STATE_TRANSITION');
+        if (
+          p.typ !== 'admin' &&
+          (old.initiatorUserId === p.id || !(old.initiatedBy === 'SUBJECT' ? team : subject))
+        )
+          throw new BizException('FORBIDDEN');
+      }
+      const row = await tx.credit.update({
+        where: { id },
+        data: {
+          status:
+            action === 'CONFIRM' ? 'CONFIRMED' : action === 'DISPUTE' ? 'DISPUTED' : 'REJECTED',
+          confirmedAt: action === 'CONFIRM' ? new Date() : null,
+          version: { increment: 1 },
+        },
+      });
+      if (action === 'CONFIRM') {
+        await recordTeamChange(tx, {
+          teamId: String(show.teamId),
+          kind: 'credit',
+          dedupeKey: row.id + ':' + row.version,
+        });
+        if (await analyticsEnabled(tx))
+          await recordActivity(tx, {
+            type: 'credit_confirmed',
+            userId: p.typ === 'user' ? p.id : undefined,
+            targetType: 'CREDIT',
+            targetId: row.id,
+            teamId: String(show.teamId),
+            dedupeKey: String(row.version),
+          });
+      }
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'credit.' + action.toLowerCase(),
+        'credits',
+        id,
+        old,
+        row,
+        reason,
+      );
+      return creditView(row);
+    });
+  }
+  async mentorship(p: Principal, input: MentorshipInputDto, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      graphYear(input.sinceYear);
+      if (input.mentorPersonId === input.menteePersonId)
+        throw new BizException('VALIDATION_FAILED');
+      const people = await tx.person.findMany({
+        where: {
+          id: { in: [input.mentorPersonId, input.menteePersonId] },
+          deletedAt: null,
+          mergedIntoId: null,
+        },
+      });
+      if (people.length !== 2 || (p.typ !== 'admin' && !people.some((r) => r.userId === p.id)))
+        throw new BizException('FORBIDDEN');
+      for (const person of people)
+        if (person.userId) await lockAccount(tx, person.userId, { active: true });
+      const old = await tx.mentorship.findUnique({
+        where: {
+          mentorPersonId_menteePersonId: {
+            mentorPersonId: input.mentorPersonId,
+            menteePersonId: input.menteePersonId,
+          },
+        },
+      });
+      if (old && old.status !== 'REJECTED') return mentorshipView(old);
+      const row = old
+        ? await tx.mentorship.update({
+            where: { id: old.id },
+            data: { ...input, initiatedBy: p.id, status: 'PENDING', version: { increment: 1 } },
+          })
+        : await tx.mentorship.create({ data: { id: ulid(), ...input, initiatedBy: p.id } });
+      const other = people.find((r) => r.userId !== p.id);
+      if (other?.userId)
+        await schoolNotice(
+          tx,
+          other.userId,
+          'mentorship_requested',
+          '收到师承关系确认',
+          '请核实关系后确认或拒绝。',
+        );
+      await this.access.log(tx, p, actor, 'mentorship.requested', 'mentorships', row.id, old, row);
+      return mentorshipView(row);
+    });
+  }
+  async mentorshipDecision(
+    p: Principal,
+    id: string,
+    approve: boolean,
+    reason: string,
+    actor: AuditActor,
+  ) {
+    return this.access.run(p, async (tx) => {
+      const old = await tx.mentorship.findUnique({ where: { id } });
+      if (!old) throw new BizException('NOT_FOUND');
+      if (old.status !== 'PENDING') throw new BizException('INVALID_STATE_TRANSITION');
+      const people = await tx.person.findMany({
+        where: {
+          id: { in: [old.mentorPersonId, old.menteePersonId] },
+          deletedAt: null,
+          mergedIntoId: null,
+        },
+      });
+      if (
+        people.length !== 2 ||
+        (p.typ !== 'admin' && (old.initiatedBy === p.id || !people.some((r) => r.userId === p.id)))
+      )
+        throw new BizException('FORBIDDEN');
+      for (const person of people)
+        if (person.userId) await lockAccount(tx, person.userId, { active: true });
+      if (!reason.trim()) throw new BizException('VALIDATION_FAILED');
+      const row = await tx.mentorship.update({
+        where: { id },
+        data: { status: approve ? 'CONFIRMED' : 'REJECTED', version: { increment: 1 } },
+      });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'mentorship.decided',
+        'mentorships',
+        id,
+        old,
+        row,
+        reason,
+      );
+      return mentorshipView(row);
+    });
+  }
+  async resume(id: string) {
+    return this.access.db.client.$transaction(async (tx) => {
+      const person = (await this.catalog.publicRow(tx, 'people', id)) as unknown as Person;
+      const credits = await tx.credit.findMany({
+        where: { subjectType: 'PERSON', subjectId: person.id, status: 'CONFIRMED' },
+      });
+      const items = [];
+      const memberships = await tx.teamMember.findMany({
+        where: {
+          status: 'CONFIRMED',
+          OR: [{ personId: person.id }, ...(person.userId ? [{ userId: person.userId }] : [])],
+        },
+      });
+      for (const member of memberships) {
+        const team = await tx.team.findFirst({
+          where: { id: member.teamId, deletedAt: null, status: 'PUBLISHED' },
+        });
+        if (team)
+          items.push({
+            id: member.id,
+            kind: member.graduatedAt ? 'ALUMNI' : 'TEAM_MEMBER',
+            title: Object.values(team.name as Record<string, string>)[0],
+            year: member.fromYear ?? member.createdAt.getUTCFullYear(),
+            subjectId: team.id,
+          });
+      }
+      const mentorships = await tx.mentorship.findMany({
+        where: {
+          status: 'CONFIRMED',
+          OR: [{ mentorPersonId: person.id }, { menteePersonId: person.id }],
+        },
+      });
+      for (const link of mentorships) {
+        const other = await tx.person.findUnique({
+          where: {
+            id: link.mentorPersonId === person.id ? link.menteePersonId : link.mentorPersonId,
+          },
+        });
+        if (other && (await this.access.personPublic(tx, other)))
+          items.push({
+            id: link.id,
+            kind: 'MENTORSHIP',
+            title: other.displayName,
+            year: link.sinceYear ?? link.createdAt.getUTCFullYear(),
+            subjectId: other.id,
+          });
+      }
+      for (const credit of credits) {
+        const show = await tx.show.findFirst({
+          where: { id: credit.showId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
+        });
+        if (!show || (await this.access.team(tx, show.teamId)).status !== 'PUBLISHED') continue;
+        const season = await tx.season.findUnique({ where: { id: show.seasonId } });
+        if (!season || season.deletedAt) continue;
+        items.push({
+          id: credit.id,
+          kind: 'CREDIT',
+          title: Object.values(show.title as Record<string, string>)[0],
+          year: season.year,
+          subjectId: show.id,
+        });
+      }
+      return {
+        person: this.catalog.view('people', person, true),
+        items: items.sort((a, b) => b.year - a.year),
+      };
+    });
+  }
+}

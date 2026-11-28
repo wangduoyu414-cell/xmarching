@@ -75,12 +75,55 @@ export class Results {
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'teamId', message: 'Team not found' },
       ]);
+    const previous =
+      input.showId === undefined
+        ? await tx.eventResult.findUnique({
+            where: {
+              eventId_divisionCode_teamId: {
+                eventId,
+                divisionCode: division?.code ?? '',
+                teamId: team.id,
+              },
+            },
+          })
+        : null;
+    const registration =
+      input.showId === undefined && !previous?.showId
+        ? await tx.registration.findFirst({
+            where: {
+              targetType: 'EVENT',
+              targetId: eventId,
+              teamId: team.id,
+              showId: { not: null },
+              status: { in: ['AWAITING_PAYMENT', 'CONFIRMED'] },
+            },
+            orderBy: { approvedAt: 'desc' },
+          })
+        : null;
+    const showId =
+      input.showId === undefined
+        ? (previous?.showId ?? registration?.showId ?? null)
+        : input.showId;
+    if (
+      showId &&
+      !(await tx.show.findFirst({
+        where: {
+          id: showId,
+          teamId: team.id,
+          seasonId: event.seasonId,
+          deletedAt: null,
+          mergedIntoId: null,
+        },
+      }))
+    )
+      throw new BizException('VALIDATION_FAILED');
     const locales = await tx.locale.findMany();
     for (const caption of input.captions)
       validateLText(caption.name, locales, true, 'captions.' + caption.code + '.name');
     if (input.awardLabel) validateLText(input.awardLabel, locales, false, 'awardLabel');
     return {
       ...input,
+      showId,
       divisionCode: division?.code ?? '',
       teamId: team.id,
       award: input.award ?? null,

@@ -5,6 +5,8 @@ import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { lockAccount } from '../auth/account-state';
+import { lockConfiguration } from '../site/configuration';
+import { registrationGraph } from '../ecosystem/graph-registration';
 import { Settings } from '../site/settings';
 import { OfflinePayments } from '../payments/offline';
 import { requireOffline, closePendingPayments } from '../payments/online-boundary';
@@ -110,6 +112,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       await this.jobs.schedule('registration.paymentTimeout', 600000);
   }
   async locked(tx: Prisma.TransactionClient, id: string, actor: Actor) {
+    await lockConfiguration(tx);
     const found = await tx.registration.findFirst({ where: { id, targetType: 'EVENT' } });
     if (!found || (actor.type === 'USER' && found.userId !== actor.id))
       throw new BizException('NOT_FOUND');
@@ -214,7 +217,11 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     }
     if (input.action === 'APPROVE' && actor.type === 'ADMIN' && actor.id) {
       const team = await this.ensureTeam(tx, row, actor.id);
-      data = { ...data, teamId: team.id };
+      data = {
+        ...data,
+        teamId: team.id,
+        showId: await registrationGraph(tx, row, team.id, actor.id),
+      };
     }
     const saved = await tx.registration.update({ where: { id: row.id }, data });
     await this.registrations.log(
@@ -275,6 +282,8 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       async (tx) => {
         const row = await this.locked(tx, id, { type: 'ADMIN', id: actor.adminId });
         let teamId = input.teamId;
+        if (row.showId && teamId !== undefined && teamId !== row.teamId)
+          throw new BizException('INVALID_STATE_TRANSITION');
         if (teamId) {
           await tx.$queryRaw`SELECT id FROM teams WHERE id=${teamId} FOR UPDATE`;
           const team = await tx.team.findFirst({ where: { id: teamId, deletedAt: null } });

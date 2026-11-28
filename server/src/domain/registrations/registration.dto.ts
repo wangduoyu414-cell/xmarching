@@ -65,6 +65,16 @@ export class RegistrationQuoteInputDto {
   @ApiProperty() @Matches(/^[A-Z]{3}$/) displayCurrency!: string;
 }
 export class RegistrationInputDto extends RegistrationQuoteInputDto {
+  @ApiPropertyOptional({ description: '已认领或有管理权限的乐团；graph 开关开启后可选' })
+  @IsOptional()
+  @IsString()
+  @Length(26, 26)
+  teamId?: string;
+  @ApiPropertyOptional({ description: '所属乐团在本赛事赛季的节目' })
+  @IsOptional()
+  @IsString()
+  @Length(26, 26)
+  showId?: string;
   @ApiProperty() @IsString() @Length(2, 100) teamName!: string;
   @ApiPropertyOptional()
   @ValidateIf((_o, v) => v !== undefined)
@@ -163,6 +173,8 @@ export class RegistrationDivisionDto {
   @ApiProperty() name!: string;
 }
 export class RegistrationViewDto {
+  @ApiPropertyOptional({ type: String, nullable: true }) showId?: string | null;
+  @ApiProperty({ type: String, nullable: true }) teamId!: string | null;
   @ApiProperty() no!: string;
   @ApiProperty({ enum: REGISTRATION_STATUSES }) status!: RegistrationStatus;
   @ApiProperty({ type: RegistrationEventDto }) event!: RegistrationEventDto;
@@ -209,7 +221,6 @@ export class AdminRegistrationDto extends RegistrationViewDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: MemberUserDto }) user!: MemberUserDto;
   @ApiProperty({ type: String, nullable: true }) adminRemark!: string | null;
-  @ApiProperty({ type: String, nullable: true }) teamId!: string | null;
   @ApiProperty({ type: [TimelineDto] }) statusLogs!: TimelineDto[];
 }
 export class MyRegistrationQueryDto extends PaginationDto {

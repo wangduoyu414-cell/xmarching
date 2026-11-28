@@ -94,8 +94,9 @@ export class OrganizationInputDto {
   @IsOptional()
   @IsObject()
   intro?: Record<string, string>;
-  @ApiPropertyOptional({ type: 'string', maxLength: 2048, format: 'uri' })
+  @ApiPropertyOptional({ type: 'string', maxLength: 500, format: 'uri' })
   @IsOptional()
+  @MaxLength(500)
   @IsUrl({ protocols: ['https', 'http'], require_tld: false })
   website?: string;
 }
@@ -105,6 +106,7 @@ export class OrganizationPatchDto extends PartialType(OrganizationInputDto) {
 }
 
 export class OrganizationDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: String }) mergedIntoId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   slug!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })

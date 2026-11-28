@@ -235,6 +235,24 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { status: 'REVOKED', version: { increment: 1 } },
           });
           await tx.teamInviteUse.deleteMany({ where: { userId: user.id } });
+          await tx.person.updateMany({
+            where: { userId: user.id },
+            data: {
+              userId: null,
+              displayName: '已注销用户',
+              names: Prisma.DbNull,
+              bio: Prisma.DbNull,
+              avatarFileId: null,
+              visibility: 'PRIVATE',
+              status: 'HIDDEN',
+              deletedAt: new Date(),
+              version: { increment: 1 },
+            },
+          });
+          await tx.orgMember.updateMany({
+            where: { userId: user.id },
+            data: { status: 'REVOKED', title: null, version: { increment: 1 } },
+          });
           await tx.teamMember.updateMany({
             where: { userId: user.id },
             data: { userId: null, status: 'LEFT', version: { increment: 1 } },

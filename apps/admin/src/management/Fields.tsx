@@ -30,6 +30,13 @@ export const optionSources: Record<string, string> = {
   eventId: 'events',
   teamId: 'teams',
   workId: 'works',
+  showId: 'shows',
+  musicId: 'music',
+  personId: 'people',
+  mentorPersonId: 'people',
+  menteePersonId: 'people',
+  arrangedByPersonId: 'people',
+  userId: 'scope-assignees',
   specialties: 'expert-specialties',
   track: 'expert-specialties',
   teacherId: 'experts',
@@ -143,7 +150,10 @@ export function ReferenceSelect({
           : null) ??
         recordKey(r),
     ),
-    label: display(r.name ?? r.title ?? r.nativeName ?? r.key ?? r.no ?? r.code, locale),
+    label: display(
+      r.displayName ?? r.nickname ?? r.name ?? r.title ?? r.nativeName ?? r.key ?? r.no ?? r.code,
+      locale,
+    ),
   }));
   return (
     <Select
@@ -521,7 +531,31 @@ export function Field({
         onChange={onChange}
       />
     );
-  } else if (optionSources[name])
+  } else if (name === 'subjectId' && ['PERSON', 'ORG'].includes(String(context.subjectType)))
+    control = (
+      <ReferenceSelect
+        resource={context.subjectType === 'PERSON' ? 'people' : 'orgs'}
+        labelText={l}
+        value={value}
+        onChange={onChange}
+      />
+    );
+  else if (name === 'categories' && f.items?.type === 'string')
+    control = (
+      <ReferenceSelect
+        resource="org-categories"
+        labelText={l}
+        value={value}
+        onChange={onChange}
+        multiple
+        code
+      />
+    );
+  else if (name === 'regionCode')
+    control = (
+      <ReferenceSelect resource="regions" labelText={l} value={value} onChange={onChange} code />
+    );
+  else if (optionSources[name])
     control = (
       <ReferenceSelect
         resource={optionSources[name]}

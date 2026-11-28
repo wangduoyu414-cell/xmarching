@@ -1,5 +1,34 @@
+import { ShowLinksDto, ShowMusicRemoveDto } from '../../domain/ecosystem/graph.dto';
+import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
+import { GraphRelations } from '../../domain/ecosystem/graph-relations';
+import { HttpRequest } from '../../common/http';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
+import {
+  CreditInputDto,
+  CreditDto,
+  MentorshipInputDto,
+  MentorshipDto,
+  ShowWorkInputDto,
+  ShowMusicInputDto,
+  ShowMusicDto,
+} from '../../domain/ecosystem/graph.dto';
+import { PlanReasonDto } from '../../domain/ecosystem/shared.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Put, Patch, Delete, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Req,
+  Param,
+  Body,
+  Query,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Delete,
+  HttpCode,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -34,6 +63,11 @@ import { PlanOkDto, PlanVersionDto, PlanListQueryDto } from '../../domain/ecosys
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanGraphAdminController {
+  constructor(
+    private readonly catalog: GraphCatalog,
+    private readonly relations: GraphRelations,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('backfill-batches')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillBatches',
@@ -196,93 +230,63 @@ export class PlanGraphAdminController {
   @Get('music')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getMusic',
-    summary: 'DRAFT · GET /api/admin/v1/music',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/music',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(MusicPieceDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMusic(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getMusic',
-    });
+  getMusic(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.catalog.list('music', query, req.principal!);
   }
 
   @Post('music')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postMusic',
-    summary: 'DRAFT · POST /api/admin/v1/music',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/music',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(MusicPieceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postMusic(@Body() _input: MusicPieceInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postMusic',
-    });
+  @TransactionalAudit()
+  postMusic(@Req() req: HttpRequest, @Body() input: MusicPieceInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('music', req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('people')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getPeople',
-    summary: 'DRAFT · GET /api/admin/v1/people',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/people',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(PersonDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getPeople(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getPeople',
-    });
+  getPeople(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.catalog.list('people', query, req.principal!);
   }
 
   @Post('people')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postPeople',
-    summary: 'DRAFT · POST /api/admin/v1/people',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/people',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(PersonDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postPeople(@Body() _input: PersonInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postPeople',
-    });
+  @TransactionalAudit()
+  postPeople(@Req() req: HttpRequest, @Body() input: PersonInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('people', req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('seed-entries')
@@ -334,47 +338,32 @@ export class PlanGraphAdminController {
   @Get('shows')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getShows',
-    summary: 'DRAFT · GET /api/admin/v1/shows',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/shows',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(ShowDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getShows(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getShows',
-    });
+  getShows(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.catalog.list('shows', query, req.principal!);
   }
 
   @Post('shows')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postShows',
-    summary: 'DRAFT · POST /api/admin/v1/shows',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/shows',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(ShowDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postShows(@Body() _input: ShowInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postShows',
-    });
+  @TransactionalAudit()
+  postShows(@Req() req: HttpRequest, @Body() input: ShowInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('shows', req.principal!, input, auditActor(req)),
+    );
   }
 
   @Post('entities/merge')
@@ -499,142 +488,104 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_deleteMusicId',
-    summary: 'DRAFT · DELETE /api/admin/v1/music/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/music/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteMusicId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_deleteMusicId',
-    });
+  @TransactionalAudit()
+  deleteMusicId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('music', req.principal!, id, 'delete', undefined, auditActor(req)),
+    );
   }
 
   @Get('music/:id')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getMusicId',
-    summary: 'DRAFT · GET /api/admin/v1/music/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/music/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(MusicPieceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMusicId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getMusicId',
-    });
+  getMusicId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.catalog.detail('music', id, req.principal!);
   }
 
   @Patch('music/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_patchMusicId',
-    summary: 'DRAFT · PATCH /api/admin/v1/music/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/music/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(MusicPieceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchMusicId(@Body() _input: MusicPiecePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_patchMusicId',
-    });
+  @TransactionalAudit()
+  patchMusicId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MusicPiecePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('music', req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Delete('people/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_deletePeopleId',
-    summary: 'DRAFT · DELETE /api/admin/v1/people/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/people/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deletePeopleId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_deletePeopleId',
-    });
+  @TransactionalAudit()
+  deletePeopleId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('people', req.principal!, id, 'delete', undefined, auditActor(req)),
+    );
   }
 
   @Get('people/:id')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getPeopleId',
-    summary: 'DRAFT · GET /api/admin/v1/people/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/people/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PersonDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getPeopleId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getPeopleId',
-    });
+  getPeopleId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.catalog.detail('people', id, req.principal!);
   }
 
   @Patch('people/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_patchPeopleId',
-    summary: 'DRAFT · PATCH /api/admin/v1/people/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/people/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PersonDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchPeopleId(@Body() _input: PersonPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_patchPeopleId',
-    });
+  @TransactionalAudit()
+  patchPeopleId(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PersonPatchDto) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('people', req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Delete('seed-entries/:id')
@@ -712,71 +663,50 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_deleteShowsId',
-    summary: 'DRAFT · DELETE /api/admin/v1/shows/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/shows/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteShowsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_deleteShowsId',
-    });
+  @TransactionalAudit()
+  deleteShowsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('shows', req.principal!, id, 'delete', undefined, auditActor(req)),
+    );
   }
 
   @Get('shows/:id')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getShowsId',
-    summary: 'DRAFT · GET /api/admin/v1/shows/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/shows/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ShowDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getShowsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getShowsId',
-    });
+  getShowsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.catalog.detail('shows', id, req.principal!);
   }
 
   @Patch('shows/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_patchShowsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/shows/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/shows/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ShowDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchShowsId(@Body() _input: ShowPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_patchShowsId',
-    });
+  @TransactionalAudit()
+  patchShowsId(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: ShowPatchDto) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('shows', req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Post('backfill-batches/:id/commit')
@@ -833,149 +763,378 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postMusicIdOffline',
-    summary: 'DRAFT · POST /api/admin/v1/music/{id}/offline',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/music/{id}/offline',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(MusicPieceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postMusicIdOffline(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postMusicIdOffline',
-    });
+  @TransactionalAudit()
+  postMusicIdOffline(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('music', req.principal!, id, 'offline', input.version, auditActor(req)),
+    );
   }
 
   @Post('music/:id/publish')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postMusicIdPublish',
-    summary: 'DRAFT · POST /api/admin/v1/music/{id}/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/music/{id}/publish',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(MusicPieceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postMusicIdPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postMusicIdPublish',
-    });
+  @TransactionalAudit()
+  postMusicIdPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('music', req.principal!, id, 'publish', input.version, auditActor(req)),
+    );
   }
 
   @Post('people/:id/offline')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postPeopleIdOffline',
-    summary: 'DRAFT · POST /api/admin/v1/people/{id}/offline',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/people/{id}/offline',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PersonDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postPeopleIdOffline(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postPeopleIdOffline',
-    });
+  @TransactionalAudit()
+  postPeopleIdOffline(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('people', req.principal!, id, 'offline', input.version, auditActor(req)),
+    );
   }
 
   @Post('people/:id/publish')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postPeopleIdPublish',
-    summary: 'DRAFT · POST /api/admin/v1/people/{id}/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/people/{id}/publish',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PersonDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postPeopleIdPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postPeopleIdPublish',
-    });
+  @TransactionalAudit()
+  postPeopleIdPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('people', req.principal!, id, 'publish', input.version, auditActor(req)),
+    );
   }
 
   @Post('shows/:id/offline')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postShowsIdOffline',
-    summary: 'DRAFT · POST /api/admin/v1/shows/{id}/offline',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/shows/{id}/offline',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ShowDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postShowsIdOffline(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postShowsIdOffline',
-    });
+  @TransactionalAudit()
+  postShowsIdOffline(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('shows', req.principal!, id, 'offline', input.version, auditActor(req)),
+    );
   }
 
   @Post('shows/:id/publish')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postShowsIdPublish',
-    summary: 'DRAFT · POST /api/admin/v1/shows/{id}/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/shows/{id}/publish',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ShowDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  @TransactionalAudit()
+  postShowsIdPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('shows', req.principal!, id, 'publish', input.version, auditActor(req)),
+    );
+  }
+
+  @Get('credits')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_getcreditList',
+    summary: 'GET /api/admin/v1/credits',
   })
-  postShowsIdPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postShowsIdPublish',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreditDto, { page: true })
+  getcreditList(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.relations.creditList(req.principal!, query);
+  }
+
+  @Get('mentorships')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_getmentorshipList',
+    summary: 'GET /api/admin/v1/mentorships',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MentorshipDto, { page: true })
+  getmentorshipList(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.relations.mentorshipList(req.principal!, query);
+  }
+
+  @Post('mentorships')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_postMentorship',
+    summary: 'POST /api/admin/v1/mentorships',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MentorshipDto)
+  postMentorship(@Req() req: HttpRequest, @Body() input: MentorshipInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.mentorship(req.principal!, input, auditActor(req)),
+    );
+  }
+
+  @Post('shows/:id/credits')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_postcredit',
+    summary: 'POST /api/admin/v1/shows/{id}/credits',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreditDto)
+  @ApiParam({ name: 'id', type: String })
+  postcredit(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: CreditInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.credit(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('shows/:id/music')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_postmusic',
+    summary: 'POST /api/admin/v1/shows/{id}/music',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ShowMusicDto)
+  @ApiParam({ name: 'id', type: String })
+  postmusic(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: ShowMusicInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.music(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('shows/:id/works')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_postwork',
+    summary: 'POST /api/admin/v1/shows/{id}/works',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ShowDto)
+  @ApiParam({ name: 'id', type: String })
+  postwork(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: ShowWorkInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.work(req.principal!, id, input.workId, auditActor(req)),
+    );
+  }
+
+  @Post('credits/:id/confirm')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_creditconfirm',
+    summary: 'POST /api/admin/v1/credits/{id}/confirm',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreditDto)
+  @ApiParam({ name: 'id', type: String })
+  creditconfirm(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanReasonDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.creditDecision(req.principal!, id, 'CONFIRM', input.reason, auditActor(req)),
+    );
+  }
+
+  @Post('credits/:id/reject')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_creditreject',
+    summary: 'POST /api/admin/v1/credits/{id}/reject',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreditDto)
+  @ApiParam({ name: 'id', type: String })
+  creditreject(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanReasonDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.creditDecision(req.principal!, id, 'REJECT', input.reason, auditActor(req)),
+    );
+  }
+
+  @Post('credits/:id/dispute')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_creditdispute',
+    summary: 'POST /api/admin/v1/credits/{id}/dispute',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreditDto)
+  @ApiParam({ name: 'id', type: String })
+  creditdispute(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanReasonDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.creditDecision(req.principal!, id, 'DISPUTE', input.reason, auditActor(req)),
+    );
+  }
+
+  @Post('mentorships/:id/confirm')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_mentorshipconfirm',
+    summary: 'POST /api/admin/v1/mentorships/{id}/confirm',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MentorshipDto)
+  @ApiParam({ name: 'id', type: String })
+  mentorshipconfirm(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.relations.mentorshipDecision(req.principal!, id, true, input.reason, auditActor(req)),
+    );
+  }
+
+  @Post('mentorships/:id/reject')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_mentorshipreject',
+    summary: 'POST /api/admin/v1/mentorships/{id}/reject',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MentorshipDto)
+  @ApiParam({ name: 'id', type: String })
+  mentorshipreject(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanReasonDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.mentorshipDecision(req.principal!, id, false, input.reason, auditActor(req)),
+    );
+  }
+
+  @Post('credits')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_createCredit',
+    summary: 'POST /api/admin/v1/credits',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreditDto)
+  createCredit(@Req() req: HttpRequest, @Body() input: CreditInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.relations.credit(req.principal!, input.showId, input, auditActor(req)),
+    );
+  }
+
+  @Get('shows/:id/links')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_getShowLinks',
+    summary: 'GET /api/admin/v1/shows/{id}/links',
+  })
+  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ShowLinksDto)
+  getShowLinks(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.relations.links(id, req.principal!);
+  }
+
+  @Post('shows/:id/music/remove')
+  @RequirePermissions('ecosystem_graph:write')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_removeShowMusic',
+    summary: 'POST /api/admin/v1/shows/{id}/music/remove',
+  })
+  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanOkDto)
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  removeShowMusic(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ShowMusicRemoveDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.relations.removeMusic(req.principal!, id, input.musicId, auditActor(req)),
+    );
   }
 }

@@ -304,6 +304,7 @@ export class ContentCatalog {
     };
     // Foundation links are internal until the school's team-management contract
     // exposes them. Keep the existing administration response shape unchanged.
+    if (type === 'WORK') delete result.showId;
     if (type === 'TEAM') {
       delete result.schoolId;
       delete result.regionCode;
@@ -634,6 +635,12 @@ export class ContentCatalog {
                 reason: 'STARTED_CAMPAIGN_RULES_FROZEN',
               });
           }
+          if (
+            type === 'WORK' &&
+            old?.showId &&
+            (next.teamId !== old.teamId || next.seasonId !== old.seasonId)
+          )
+            throw new BizException('INVALID_STATE_TRANSITION');
           await this.references(type, next, p, tx);
           const data = Object.fromEntries(
             def.fields

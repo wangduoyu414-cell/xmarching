@@ -10,6 +10,8 @@ import { resolveText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { HttpRequest } from '../../common/http';
 import { lockAccount } from '../auth/account-state';
+import { lockConfiguration } from '../site/configuration';
+import { registrationSelection } from '../ecosystem/graph-registration';
 import { Verification } from '../auth/verification';
 import { Consents } from '../auth/consents';
 import { Settings } from '../site/settings';
@@ -88,6 +90,8 @@ export class Registrations {
         remark: publicOnly && ['CONFIRM_PAYMENT', 'REFUND'].includes(l.action) ? null : l.remark,
       }));
     const value = {
+      teamId: row.teamId,
+      showId: row.showId,
       no: row.no,
       status: row.status,
       event: {
@@ -345,6 +349,7 @@ export class Registrations {
     try {
       row = await this.db.client.$transaction(
         async (tx) => {
+          await lockConfiguration(tx);
           await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
           if ((await this.consents.pending(p.id, lang, tx)).length)
             throw new BizException('CONSENT_REQUIRED');
@@ -358,6 +363,10 @@ export class Registrations {
           await tx.$queryRaw`SELECT id FROM events WHERE id=${eventId} FOR UPDATE`;
           const event = await tx.event.findUnique({ where: { id: eventId } });
           if (!event) throw new BizException('NOT_FOUND');
+          const selectedTeamId = input.teamId ?? old?.teamId ?? null;
+          const selectedShowId = input.showId ?? old?.showId ?? null;
+          if (input.teamId || input.showId || selectedShowId)
+            await registrationSelection(tx, p.id, event.seasonId, selectedTeamId, selectedShowId);
           if (!old || old.status === 'REJECTED') await this.quotes.requireOpen(event, tx, old?.id);
           const config = await this.settings.get<RegistrationConfig>('registration.config', tx);
           if (
@@ -394,6 +403,8 @@ export class Registrations {
               reason: conflict.activeKey === activeKey ? 'USER' : 'TEAM',
             });
           const data = {
+            teamId: selectedTeamId,
+            showId: selectedShowId,
             teamName: input.teamName.trim(),
             teamNameKey: teamKey,
             organization: input.organization ?? null,

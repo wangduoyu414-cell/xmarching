@@ -1,5 +1,5 @@
 import { IsDefined } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType, OmitType, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -19,6 +19,14 @@ import {
 import { PlanRecordDto, PlanFileDto, PlanTargetDto, PlanMetricValueDto } from './shared.dto';
 
 export class PersonInputDto {
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: true,
+    description: '未关联账号时，未成年或年龄未核实均设为 true。',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isMinor?: boolean;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -50,7 +58,7 @@ export class PersonInputDto {
   @IsString()
   @MaxLength(200)
   city?: string;
-  @ApiProperty({ enum: ['PUBLIC', 'TEAM', 'PRIVATE'] })
+  @ApiProperty({ enum: ['PUBLIC', 'TEAM', 'PRIVATE'], default: 'PRIVATE' })
   @IsIn(['PUBLIC', 'TEAM', 'PRIVATE'])
   visibility!: 'PUBLIC' | 'TEAM' | 'PRIVATE';
 }
@@ -60,6 +68,7 @@ export class PersonPatchDto extends PartialType(PersonInputDto) {
 }
 
 export class PersonDto extends PlanRecordDto {
+  @ApiProperty({ type: Boolean }) isMinor!: boolean;
   @ApiProperty({ type: 'string', maxLength: 200 })
   slug!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -142,8 +151,8 @@ export class TeamMemberDto extends PlanRecordDto {
   teamId!: string;
   @ApiProperty({ enum: ['INVITED', 'PENDING', 'CONFIRMED', 'REJECTED', 'LEFT'] })
   status!: 'INVITED' | 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'LEFT';
-  @ApiProperty({ enum: ['CLAIM', 'INVITE', 'APPLY', 'REGISTRATION', 'IMPORT'] })
-  joinMethod!: 'CLAIM' | 'INVITE' | 'APPLY' | 'REGISTRATION' | 'IMPORT';
+  @ApiProperty({ enum: ['CLAIM', 'INVITE', 'APPLY', 'REGISTRATION', 'IMPORT', 'ADMIN'] })
+  joinMethod!: 'CLAIM' | 'INVITE' | 'APPLY' | 'REGISTRATION' | 'IMPORT' | 'ADMIN';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   confirmedBy?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
@@ -415,6 +424,7 @@ export class MusicPiecePatchDto extends PartialType(MusicPieceInputDto) {
 }
 
 export class MusicPieceDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['DRAFT', 'PUBLISHED', 'HIDDEN', 'MERGED'] }) status!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
@@ -879,3 +889,46 @@ export class AnnualReviewGenerateDto {
   @Min(0)
   year!: number;
 }
+
+export class PersonSelfPatchDto extends OmitType(PartialType(PersonInputDto), [
+  'isMinor',
+] as const) {
+  @ApiProperty({ type: 'integer', minimum: 0, description: '首次创建传 0，更新传当前版本。' })
+  @IsInt()
+  @Min(0)
+  version!: number;
+}
+export class ShowMusicInputDto {
+  @ApiProperty({ type: String }) @IsString() @MaxLength(26) musicId!: string;
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(26)
+  arrangedByPersonId?: string;
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  arrangedByText?: string;
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  licenseNote?: string;
+  @ApiPropertyOptional({ type: Number, default: 0 }) @IsOptional() @IsInt() sort?: number;
+}
+export class ShowMusicDto extends PlanRecordDto {
+  @ApiProperty({ type: String }) showId!: string;
+  @ApiProperty({ type: () => MusicPieceDto }) music!: MusicPieceDto;
+  @ApiPropertyOptional({ type: String }) arrangedByPersonId?: string;
+  @ApiPropertyOptional({ type: String }) arrangedByText?: string;
+  @ApiPropertyOptional({ type: String }) licenseNote?: string;
+  @ApiProperty({ type: Number }) sort!: number;
+}
+export class ShowLinksDto {
+  @ApiProperty({ type: String, isArray: true }) workIds!: string[];
+  @ApiProperty({ type: String, isArray: true }) resultIds!: string[];
+  @ApiProperty({ type: () => ShowMusicDto, isArray: true }) music!: ShowMusicDto[];
+}
+
+export class ShowMusicRemoveDto extends PickType(ShowMusicInputDto, ['musicId'] as const) {}

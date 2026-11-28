@@ -32,7 +32,7 @@ export class IdentityAdministration {
     private readonly audit: Audit,
   ) {}
   async scopeTree(): Promise<ScopeTreeNodeDto[]> {
-    const [regions, schools, teams, roles] = await Promise.all([
+    const [regions, schools, teams, roles, orgs] = await Promise.all([
       this.db.client.region.findMany({ orderBy: { code: 'asc' } }),
       this.db.client.school.findMany({
         where: { mergedIntoId: null, status: { not: 'REJECTED' } },
@@ -46,6 +46,11 @@ export class IdentityAdministration {
       }),
       this.db.client.scopeRole.findMany({
         where: { OR: [activeRoles(), { status: 'PLACEHOLDER' }] },
+      }),
+      this.db.client.organization.findMany({
+        where: { deletedAt: null, mergedIntoId: null },
+        select: { id: true, name: true, regionCode: true },
+        orderBy: { id: 'asc' },
       }),
     ]);
     const users = new Set(
@@ -104,6 +109,18 @@ export class IdentityAdministration {
         scopeType: 'TEAM',
         scopeId: r.id,
         label: labels['zh-CN'] ?? labels.en ?? r.id,
+        assignedCount: 0,
+        placeholderCount: 0,
+      });
+    }
+    for (const org of orgs) {
+      const names = org.name as Record<string, string>;
+      nodes.push({
+        id: 'ORG:' + org.id,
+        parentId: regionParent(org.regionCode),
+        scopeType: 'ORG',
+        scopeId: org.id,
+        label: names['zh-CN'] ?? Object.values(names)[0] ?? org.id,
         assignedCount: 0,
         placeholderCount: 0,
       });

@@ -489,7 +489,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getTeamsIdRoster"
     },
     {
@@ -503,7 +503,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postTeamsIdMembers"
     },
     {
@@ -517,7 +517,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_patchTeamMembersId"
     },
     {
@@ -573,7 +573,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postTeamsIdJoinRequests"
     },
     {
@@ -587,7 +587,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getShowsId"
     },
     {
@@ -601,7 +601,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postTeamsIdShows"
     },
     {
@@ -615,7 +615,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_patchShowsId"
     },
     {
@@ -629,7 +629,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postShowsIdWorks"
     },
     {
@@ -643,7 +643,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getShowsIdCredits"
     },
     {
@@ -657,7 +657,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postShowsIdCredits"
     },
     {
@@ -671,7 +671,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postCreditsIdConfirm"
     },
     {
@@ -685,7 +685,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postCreditsIdDispute"
     },
     {
@@ -699,7 +699,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postCreditsIdReject"
     },
     {
@@ -713,21 +713,21 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getPeopleId"
     },
     {
       "method": "PATCH",
       "path": "/api/v1/me/person",
       "response": "PersonDto",
-      "body": "PersonPatchDto",
+      "body": "PersonSelfPatchDto",
       "group": "graph",
       "audience": "user",
       "shape": null,
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_patchMePerson"
     },
     {
@@ -741,7 +741,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getPeopleIdResume"
     },
     {
@@ -755,7 +755,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postMentorships"
     },
     {
@@ -769,7 +769,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postMentorshipsIdConfirm"
     },
     {
@@ -783,7 +783,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postMentorshipsIdReject"
     },
     {
@@ -797,7 +797,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getMusicId"
     },
     {
@@ -1007,7 +1007,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgs"
     },
     {
@@ -1021,7 +1021,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgsSlug"
     },
     {
@@ -1035,7 +1035,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgCategories"
     },
     {
@@ -1063,7 +1063,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_patchOrgCenterOrgidProfile"
     },
     {
@@ -1105,7 +1105,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidMembers"
     },
     {
@@ -1119,7 +1119,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_postOrgCenterOrgidMembers"
     },
     {
@@ -3583,7 +3583,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_graph:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_getShows"
     },
     {
@@ -3597,7 +3597,7 @@
       "query": null,
       "permission": "ecosystem_graph:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_getShowsId"
     },
     {
@@ -3611,7 +3611,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postShows"
     },
     {
@@ -3625,7 +3625,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_patchShowsId"
     },
     {
@@ -3639,7 +3639,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_deleteShowsId"
     },
     {
@@ -3653,7 +3653,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postShowsIdPublish"
     },
     {
@@ -3667,7 +3667,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postShowsIdOffline"
     },
     {
@@ -3681,7 +3681,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_graph:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_getPeople"
     },
     {
@@ -3695,7 +3695,7 @@
       "query": null,
       "permission": "ecosystem_graph:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_getPeopleId"
     },
     {
@@ -3709,7 +3709,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postPeople"
     },
     {
@@ -3723,7 +3723,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_patchPeopleId"
     },
     {
@@ -3737,7 +3737,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_deletePeopleId"
     },
     {
@@ -3751,7 +3751,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postPeopleIdPublish"
     },
     {
@@ -3765,7 +3765,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postPeopleIdOffline"
     },
     {
@@ -3779,7 +3779,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgs"
     },
     {
@@ -3793,7 +3793,7 @@
       "query": null,
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgsId"
     },
     {
@@ -3807,7 +3807,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgs"
     },
     {
@@ -3821,7 +3821,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_patchOrgsId"
     },
     {
@@ -3835,7 +3835,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_deleteOrgsId"
     },
     {
@@ -3849,7 +3849,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgsIdPublish"
     },
     {
@@ -3863,7 +3863,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgsIdOffline"
     },
     {
@@ -3975,7 +3975,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_graph:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_getMusic"
     },
     {
@@ -3989,7 +3989,7 @@
       "query": null,
       "permission": "ecosystem_graph:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_getMusicId"
     },
     {
@@ -4003,7 +4003,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postMusic"
     },
     {
@@ -4017,7 +4017,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_patchMusicId"
     },
     {
@@ -4031,7 +4031,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_deleteMusicId"
     },
     {
@@ -4045,7 +4045,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postMusicIdPublish"
     },
     {
@@ -4059,7 +4059,7 @@
       "query": null,
       "permission": "ecosystem_graph:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphAdminController_postMusicIdOffline"
     },
     {
@@ -4339,7 +4339,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgCategories"
     },
     {
@@ -4353,7 +4353,7 @@
       "query": null,
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgCategoriesId"
     },
     {
@@ -4367,7 +4367,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgCategories"
     },
     {
@@ -4381,7 +4381,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_patchOrgCategoriesId"
     },
     {
@@ -7239,6 +7239,454 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanSchoolsAdminController_postGuardianBindingsIdRevoke"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/person",
+      "response": "PersonDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getMePerson"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/credits",
+      "response": "CreditDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getcreditList"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/mentorships",
+      "response": "MentorshipDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getmentorshipList"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/team-members",
+      "response": "TeamMemberDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getMeTeamMembers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/{id}/shows",
+      "response": "ShowDto",
+      "body": null,
+      "group": "graph",
+      "audience": "public",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getteamShows"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/shows/{id}/links",
+      "response": "ShowLinksDto",
+      "body": null,
+      "group": "graph",
+      "audience": "public",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getlinks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manage/teams/{id}/shows",
+      "response": "ShowDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getManagedShows"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manage/shows/{id}/credits",
+      "response": "CreditDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_getManagedCredits"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/shows/{id}/music",
+      "response": "ShowMusicDto",
+      "body": "ShowMusicInputDto",
+      "group": "graph",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_postShowMusic"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/shows/{id}/music/{musicId}",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "graph",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphPublicController_deleteShowMusic"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/credits",
+      "response": "CreditDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_getcreditList"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/mentorships",
+      "response": "MentorshipDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_getmentorshipList"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/mentorships",
+      "response": "MentorshipDto",
+      "body": "MentorshipInputDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_postMentorship"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/shows/{id}/credits",
+      "response": "CreditDto",
+      "body": "CreditInputDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_postcredit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/shows/{id}/music",
+      "response": "ShowMusicDto",
+      "body": "ShowMusicInputDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_postmusic"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/shows/{id}/works",
+      "response": "ShowDto",
+      "body": "ShowWorkInputDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_postwork"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/credits/{id}/confirm",
+      "response": "CreditDto",
+      "body": "PlanReasonDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_creditconfirm"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/credits/{id}/reject",
+      "response": "CreditDto",
+      "body": "PlanReasonDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_creditreject"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/credits/{id}/dispute",
+      "response": "CreditDto",
+      "body": "PlanReasonDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_creditdispute"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/mentorships/{id}/confirm",
+      "response": "MentorshipDto",
+      "body": "PlanReasonDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_mentorshipconfirm"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/mentorships/{id}/reject",
+      "response": "MentorshipDto",
+      "body": "PlanReasonDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_mentorshipreject"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/org-center/{orgId}/members/{id}",
+      "response": "OrgMemberDto",
+      "body": "OrgMemberPatchDto",
+      "group": "organizations",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_patchMember"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/org-center/{orgId}/members/{id}/revoke",
+      "response": "OrgMemberDto",
+      "body": "OrgMemberPatchDto",
+      "group": "organizations",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_revokeMember"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/orgs/{orgId}/members",
+      "response": "OrgMemberDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_organizations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_getMembers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/orgs/{orgId}/members",
+      "response": "OrgMemberDto",
+      "body": "OrgMemberInputDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postMember"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/orgs/{orgId}/members/{id}",
+      "response": "OrgMemberDto",
+      "body": "OrgMemberPatchDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_patchMember"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/orgs/{orgId}/members/{id}/revoke",
+      "response": "OrgMemberDto",
+      "body": "OrgMemberPatchDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_revokeMember"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/schools/teams/{id}/members",
+      "response": "TeamMemberDto",
+      "body": "TeamMemberInputDto",
+      "group": "schools",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_schools:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSchoolsAdminController_postTeamMember"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/schools/members/{itemId}",
+      "response": "TeamMemberDto",
+      "body": "TeamMemberPatchDto",
+      "group": "schools",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_schools:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSchoolsAdminController_patchTeamMember"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/credits",
+      "response": "CreditDto",
+      "body": "CreditInputDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_createCredit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/shows/{id}/links",
+      "response": "ShowLinksDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_getShowLinks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/shows/{id}/music/remove",
+      "response": "PlanOkDto",
+      "body": "ShowMusicRemoveDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_removeShowMusic"
     }
   ]
 }

@@ -1016,6 +1016,7 @@ model EventNotice {
 }
 
 model Registration {
+  showId                 String?                    @map("show_id") @db.Char(26)
   sourceCode             String?                    @map("source_code") @db.VarChar(48)
   id                     String                     @id @db.Char(26)
   createdAt              DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
@@ -1655,6 +1656,7 @@ model Team {
 }
 
 model Work {
+  showId          String?    @map("show_id") @db.Char(26)
   id              String     @id @db.Char(26)
   createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
@@ -1780,6 +1782,7 @@ model VoteDailyCounter {
 }
 
 model EventResult {
+  showId       String?  @map("show_id") @db.Char(26)
   id           String   @id @db.Char(26)
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
@@ -2440,4 +2443,185 @@ model GuardianRequest {
   @@index([childUserId, kind, status])
   @@index([bindingId, status])
   @@map("guardian_requests")
+}
+
+// Archive entities are draft-first; public reads enforce visibility and current account state.
+model Person {
+  isMinor      Boolean   @default(true) @map("is_minor")
+  id           String    @id @db.Char(26)
+  slug         String    @unique @db.VarChar(200)
+  displayName  String    @map("display_name") @db.VarChar(200)
+  names        Json?
+  avatarFileId String?   @map("avatar_file_id") @db.Char(26)
+  bio          Json?
+  country      String?   @db.VarChar(200)
+  city         String?   @db.VarChar(200)
+  userId       String?   @unique @map("user_id") @db.Char(26)
+  expertId     String?   @unique @map("expert_id") @db.Char(26)
+  visibility   String    @default("PRIVATE") @db.VarChar(20)
+  status       String    @default("DRAFT") @db.VarChar(20)
+  mergedIntoId String?   @map("merged_into_id") @db.Char(26)
+  deletedAt    DateTime? @map("deleted_at") @db.DateTime(3)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, visibility])
+  @@map("people")
+}
+
+model Show {
+  id           String    @id @db.Char(26)
+  teamId       String    @map("team_id") @db.Char(26)
+  seasonId     String    @map("season_id") @db.Char(26)
+  title        Json
+  theme        Json?
+  description  Json?
+  coverFileId  String?   @map("cover_file_id") @db.Char(26)
+  bpm          Float?
+  countMap     Json?     @map("count_map")
+  status       String    @default("DRAFT") @db.VarChar(20)
+  source       String    @db.VarChar(20)
+  sourceKey    String?   @unique @map("source_key") @db.VarChar(100)
+  mergedIntoId String?   @map("merged_into_id") @db.Char(26)
+  deletedAt    DateTime? @map("deleted_at") @db.DateTime(3)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([teamId, seasonId, status])
+  @@map("shows")
+}
+
+model Credit {
+  id              String    @id @db.Char(26)
+  showId          String    @map("show_id") @db.Char(26)
+  subjectType     String    @map("subject_type") @db.VarChar(20)
+  subjectId       String?   @map("subject_id") @db.Char(26)
+  nameText        String?   @map("name_text") @db.VarChar(200)
+  role            String    @db.VarChar(30)
+  roleNote        String?   @map("role_note") @db.VarChar(200)
+  sectionCode     String?   @map("section_code") @db.VarChar(64)
+  status          String    @default("INVITED") @db.VarChar(20)
+  initiatedBy     String    @map("initiated_by") @db.VarChar(20)
+  initiatorUserId String    @map("initiator_user_id") @db.Char(26)
+  dealId          String?   @map("deal_id") @db.Char(26)
+  confirmedAt     DateTime? @map("confirmed_at") @db.DateTime(3)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([showId, status])
+  @@index([subjectType, subjectId, status])
+  @@map("credits")
+}
+
+model MusicPiece {
+  id           String    @id @db.Char(26)
+  title        String    @db.VarChar(200)
+  composer     String?   @db.VarChar(200)
+  arranger     String?   @db.VarChar(200)
+  publisher    String?   @db.VarChar(200)
+  rightsStatus String    @map("rights_status") @db.VarChar(30)
+  note         String?   @db.Text
+  status       String    @default("DRAFT") @db.VarChar(20)
+  mergedIntoId String?   @map("merged_into_id") @db.Char(26)
+  deletedAt    DateTime? @map("deleted_at") @db.DateTime(3)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, title])
+  @@map("music_pieces")
+}
+
+model ShowMusic {
+  id                 String   @id @db.Char(26)
+  showId             String   @map("show_id") @db.Char(26)
+  musicId            String   @map("music_id") @db.Char(26)
+  arrangedByPersonId String?  @map("arranged_by_person_id") @db.Char(26)
+  arrangedByText     String?  @map("arranged_by_text") @db.VarChar(200)
+  licenseNote        String?  @map("license_note") @db.Text
+  sort               Int      @default(0)
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([showId, musicId])
+  @@map("show_music")
+}
+
+model Mentorship {
+  id             String   @id @db.Char(26)
+  mentorPersonId String   @map("mentor_person_id") @db.Char(26)
+  menteePersonId String   @map("mentee_person_id") @db.Char(26)
+  sinceYear      Int?     @map("since_year")
+  note           String?  @db.Text
+  status         String   @default("PENDING") @db.VarChar(20)
+  initiatedBy    String   @map("initiated_by") @db.Char(26)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([mentorPersonId, menteePersonId])
+  @@map("mentorships")
+}
+
+model Organization {
+  id                   String    @id @db.Char(26)
+  slug                 String    @unique @db.VarChar(200)
+  name                 Json
+  type                 String    @db.VarChar(30)
+  categories           Json
+  regionCode           String    @map("region_code") @db.VarChar(32)
+  city                 String?   @db.VarChar(200)
+  logoFileId           String?   @map("logo_file_id") @db.Char(26)
+  intro                Json?
+  website              String?   @db.VarChar(500)
+  status               String    @default("DRAFT") @db.VarChar(20)
+  claimStatus          String    @default("UNCLAIMED") @map("claim_status") @db.VarChar(20)
+  membershipStatus     String    @default("NONE") @map("membership_status") @db.VarChar(20)
+  foundingPartner      Boolean   @default(false) @map("founding_partner")
+  foundingPartnerUntil DateTime? @map("founding_partner_until") @db.DateTime(3)
+  partnerId            String?   @unique @map("partner_id") @db.Char(26)
+  baseId               String?   @unique @map("base_id") @db.Char(26)
+  payoutStatus         String    @default("UNCONFIGURED") @map("payout_status") @db.VarChar(30)
+  mergedIntoId         String?   @map("merged_into_id") @db.Char(26)
+  deletedAt            DateTime? @map("deleted_at") @db.DateTime(3)
+  version              Int       @default(1)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([regionCode, status])
+  @@map("organizations")
+}
+
+model OrgMember {
+  id        String   @id @db.Char(26)
+  orgId     String   @map("org_id") @db.Char(26)
+  userId    String   @map("user_id") @db.Char(26)
+  role      String   @db.VarChar(20)
+  title     String?  @db.VarChar(200)
+  status    String   @default("ACTIVE") @db.VarChar(20)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([orgId, userId])
+  @@index([userId, status])
+  @@map("org_members")
+}
+
+model OrgCategory {
+  id              String   @id @db.Char(26)
+  code            String   @unique @db.VarChar(64)
+  name            String   @db.VarChar(200)
+  parentCode      String?  @map("parent_code") @db.VarChar(64)
+  rfqTemplateId   String?  @map("rfq_template_id") @db.Char(26)
+  defaultLeadDays Int      @default(14) @map("default_lead_days")
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("org_categories")
 }

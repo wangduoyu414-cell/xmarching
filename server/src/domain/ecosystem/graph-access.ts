@@ -1,0 +1,166 @@
+import { Injectable } from '@nestjs/common';
+import { Db } from '../../infra/prisma';
+import { Prisma, Person } from '../../generated/prisma/client';
+import { Audit, AuditActor } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
+import { lockConfiguration } from '../site/configuration';
+import { lockAccount } from '../auth/account-state';
+import { Principal } from '../auth/sessions';
+import { permissionsForRoles } from '../auth/permissions';
+import { activeRoles } from './identity';
+import { EcosystemPolicies, policyMinor } from './policies';
+export type GraphTx = Prisma.TransactionClient;
+export type GraphKind = 'people' | 'shows' | 'music' | 'orgs';
+export const graphPermission = (kind: GraphKind) =>
+  kind === 'orgs' ? 'ecosystem_organizations' : 'ecosystem_graph';
+export const graphFeature = (kind: GraphKind) => (kind === 'orgs' ? 'organizations' : 'graph');
+export function graphText(input: unknown, required = true): Record<string, string> {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new BizException('VALIDATION_FAILED');
+  const entries = Object.entries(input);
+  if (!entries.length && required) throw new BizException('VALIDATION_FAILED');
+  for (const [key, value] of entries)
+    if (
+      !/^[a-z]{2}(?:-[A-Za-z]{2,4})?$/.test(key) ||
+      typeof value !== 'string' ||
+      value.length > 20000
+    )
+      throw new BizException('VALIDATION_FAILED');
+  const result = Object.fromEntries(entries.map(([key, value]) => [key, (value as string).trim()]));
+  if (required && !Object.values(result).some(Boolean)) throw new BizException('VALIDATION_FAILED');
+  return result;
+}
+export function graphYear(from?: number | null, to?: number | null) {
+  for (const value of [from, to])
+    if (value != null && (!Number.isInteger(value) || value < 1900 || value > 2200))
+      throw new BizException('VALIDATION_FAILED');
+  if (from != null && to != null && to < from) throw new BizException('VALIDATION_FAILED');
+}
+@Injectable()
+export class GraphAccess {
+  constructor(
+    readonly db: Db,
+    private readonly audit: Audit,
+    private readonly policies: EcosystemPolicies,
+  ) {}
+  async feature(tx: GraphTx, key = 'graph') {
+    if (!(await tx.featureFlag.findUnique({ where: { key } }))?.enabled)
+      throw new BizException('FEATURE_DISABLED', 403, { feature: key });
+  }
+  async run<T>(
+    p: Principal,
+    fn: (tx: GraphTx) => Promise<T>,
+    permission = 'ecosystem_graph',
+    write = true,
+    feature = 'graph',
+  ) {
+    return this.db.client.$transaction(
+      async (tx) => {
+        await lockConfiguration(tx);
+        if (p.typ === 'admin') {
+          await tx.$queryRaw`SELECT id FROM admins WHERE id=${p.id} FOR UPDATE`;
+          const a = await tx.admin.findFirst({
+            where: { id: p.id, status: 'ACTIVE', deletedAt: null },
+            include: { roles: { include: { role: true } } },
+          });
+          if (
+            !a ||
+            !permissionsForRoles(a.roles.map((r) => r.role)).includes(
+              permission + ':' + (write ? 'write' : 'read'),
+            )
+          )
+            throw new BizException('FORBIDDEN');
+        } else {
+          await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
+          await this.feature(tx, feature);
+        }
+        return fn(tx);
+      },
+      { isolationLevel: 'ReadCommitted', timeout: 30000 },
+    );
+  }
+  async team(tx: GraphTx, id: string) {
+    const row = await tx.team.findFirst({ where: { id, deletedAt: null } });
+    if (!row) throw new BizException('NOT_FOUND');
+    return row;
+  }
+  async teamAllowed(tx: GraphTx, p: Principal, id: string) {
+    const team = await this.team(tx, id);
+    if (p.typ === 'admin') return true;
+    if (
+      team.schoolId &&
+      !(await tx.school.findFirst({ where: { id: team.schoolId, status: 'ACTIVE' } }))
+    )
+      return false;
+    return !!(await tx.scopeRole.count({
+      where: {
+        ...activeRoles(),
+        userId: p.id,
+        OR: [
+          { scopeType: 'TEAM', scopeId: id, role: { in: ['TEAM_ADMIN', 'TEAM_COACH'] } },
+          ...(team.schoolId
+            ? [{ scopeType: 'SCHOOL', scopeId: team.schoolId, role: 'SCHOOL_ADMIN' }]
+            : []),
+        ],
+      },
+    }));
+  }
+  async manageTeam(tx: GraphTx, p: Principal, id: string) {
+    if (!(await this.teamAllowed(tx, p, id))) throw new BizException('FORBIDDEN');
+    return this.team(tx, id);
+  }
+  async orgAllowed(tx: GraphTx, p: Principal, id: string) {
+    if (!(await tx.organization.findFirst({ where: { id, deletedAt: null, mergedIntoId: null } })))
+      return false;
+    if (p.typ === 'admin') return true;
+    return (
+      !!(await tx.orgMember.count({
+        where: { orgId: id, userId: p.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN'] } },
+      })) ||
+      !!(await tx.scopeRole.count({
+        where: { ...activeRoles(), userId: p.id, scopeType: 'ORG', scopeId: id, role: 'ORG_ADMIN' },
+      }))
+    );
+  }
+  async personPublic(tx: GraphTx, row: Person) {
+    if (
+      row.deletedAt ||
+      row.mergedIntoId ||
+      row.status !== 'PUBLISHED' ||
+      row.visibility !== 'PUBLIC' ||
+      row.isMinor
+    )
+      return false;
+    if (!row.userId) return true;
+    const user = await tx.user.findFirst({ where: { id: row.userId, status: 'ACTIVE' } });
+    if (!user || policyMinor(user)) return false;
+    return (
+      (await this.policies.forDomain(tx, 'resume.visibility', row.userId)).value.choice === 'PUBLIC'
+    );
+  }
+  async log(
+    tx: GraphTx,
+    p: Principal,
+    actor: AuditActor,
+    action: string,
+    resourceType: string,
+    resourceId: string,
+    before: unknown,
+    after: unknown,
+    reason?: string,
+  ) {
+    await this.audit.write(
+      {
+        ...actor,
+        adminId: p.typ === 'admin' ? p.id : null,
+        action,
+        resourceType,
+        resourceId,
+        before,
+        after: { actorUserId: p.typ === 'user' ? p.id : null, ...(after as object) },
+        reason: reason?.slice(0, 200),
+      },
+      tx,
+    );
+  }
+}

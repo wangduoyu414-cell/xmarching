@@ -53,6 +53,7 @@ export interface Action {
   idempotent?: boolean;
 }
 export interface Resource {
+  idempotent?: boolean;
   list: string;
   detail?: string;
   columns: string[];
@@ -423,7 +424,8 @@ export function ResourceTable({
     }
   };
   const write = !!resource.write && can(resource.write);
-  const editOrView = (row: Row, type: 'detail' | 'edit') => setSheet({ type, row });
+  const editOrView = (row: Row, type: 'detail' | 'edit') =>
+    setSheet({ type, row, requestId: crypto.randomUUID() });
   const editing = sheet?.type === 'edit' || sheet?.type === 'create',
     method = sheet?.type === 'create' ? 'post' : 'patch',
     editPath = sheet?.type === 'create' ? list : (detail ?? list);
@@ -485,7 +487,11 @@ export function ResourceTable({
           <Button
             type="primary"
             onClick={() =>
-              setSheet({ type: 'create', row: resource.createPreset?.(filters) ?? {} })
+              setSheet({
+                type: 'create',
+                row: resource.createPreset?.(filters) ?? {},
+                requestId: crypto.randomUUID(),
+              })
             }
           >
             {pick(['新建', 'Create'])}
@@ -593,6 +599,7 @@ export function ResourceTable({
           close={() => setSheet(null)}
           submit={async (v, baseline) => {
             await request(method, editPath, {
+              idempotencyKey: resource.idempotent ? sheet.requestId : undefined,
               keys: keyOf(active),
               body: payload(
                 fieldsFor(editPath, method),
@@ -631,7 +638,8 @@ export function ResourceTable({
                 const result = await request(action.method, action.route, {
                   keys: { ...keyOf(active), ...action.keys?.(active) },
                   body: all.properties ? { ...payload(schema, v), ...preset } : undefined,
-                  idempotencyKey: action.idempotent ? sheet?.requestId : undefined,
+                  idempotencyKey:
+                    action.idempotent || resource.idempotent ? sheet?.requestId : undefined,
                 });
                 await reload();
                 if (isRow(result) && result.affected === 0)

@@ -527,8 +527,8 @@ export class IdentitySnapshotDto {
 export class ScopeTreeNodeDto {
   @ApiProperty() id!: string;
   @ApiPropertyOptional() parentId?: string;
-  @ApiProperty({ enum: ['PLATFORM', 'REGION', 'SCHOOL', 'TEAM'] }) scopeType!:
-    'PLATFORM' | 'REGION' | 'SCHOOL' | 'TEAM';
+  @ApiProperty({ enum: ['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG'] }) scopeType!:
+    'PLATFORM' | 'REGION' | 'SCHOOL' | 'TEAM' | 'ORG';
   @ApiProperty() scopeId!: string;
   @ApiProperty() label!: string;
   @ApiProperty({ type: 'integer', minimum: 0 }) assignedCount!: number;

@@ -1,0 +1,118 @@
+import { PrismaClient } from '../../src/generated/prisma/client';
+import { demoId } from './demo-assets';
+
+/** Explicit local fixtures. Reruns preserve publication, relationships and operator changes. */
+export async function seedGraphDemo(db: PrismaClient, adminId: string, seasonId: string) {
+  if (
+    process.env.SEED_DEMO !== 'true' ||
+    !['development', 'test'].includes(process.env.NODE_ENV ?? '')
+  )
+    return;
+  const userId = demoId('user:approved');
+  const user = await db.user.findFirst({ where: { id: userId, status: 'ACTIVE' } });
+  if (!user) return;
+  const teamId = demoId('graph:team'),
+    showId = demoId('graph:show'),
+    personId = demoId('graph:person'),
+    musicId = demoId('graph:music'),
+    orgId = demoId('graph:org');
+  await db.$transaction(async (tx) => {
+    await tx.team.upsert({
+      where: { id: teamId },
+      update: {},
+      create: {
+        id: teamId,
+        slug: 'demo-graph-team',
+        name: { 'zh-CN': '同拍行进乐团（演示）' },
+        country: 'CN',
+        city: { 'zh-CN': '北京' },
+        type: 'COMMUNITY',
+        socials: [],
+        status: 'PUBLISHED',
+        regionCode: 'CN-BJ',
+        createdBy: adminId,
+        updatedBy: adminId,
+      },
+    });
+    await tx.person.upsert({
+      where: { id: personId },
+      update: {},
+      create: {
+        id: personId,
+        slug: 'demo-graph-arranger',
+        displayName: '编配老师（演示）',
+        isMinor: false,
+        visibility: 'PUBLIC',
+        status: 'DRAFT',
+      },
+    });
+    await tx.show.upsert({
+      where: { id: showId },
+      update: {},
+      create: {
+        id: showId,
+        teamId,
+        seasonId,
+        title: { 'zh-CN': '行进·同拍（演示）' },
+        source: 'ADMIN',
+        sourceKey: 'demo:graph:show',
+        bpm: 120,
+      },
+    });
+    await tx.musicPiece.upsert({
+      where: { id: musicId },
+      update: {},
+      create: {
+        id: musicId,
+        title: '同拍进行曲（演示）',
+        rightsStatus: 'UNKNOWN',
+        note: '虚构演示曲目，未核实授权。',
+      },
+    });
+    await tx.showMusic.upsert({
+      where: { showId_musicId: { showId, musicId } },
+      update: {},
+      create: { id: demoId('graph:show-music'), showId, musicId, arrangedByPersonId: personId },
+    });
+    await tx.credit.upsert({
+      where: { id: demoId('graph:credit') },
+      update: {},
+      create: {
+        id: demoId('graph:credit'),
+        showId,
+        subjectType: 'PERSON',
+        subjectId: personId,
+        role: 'ARRANGER',
+        initiatedBy: 'ADMIN',
+        initiatorUserId: adminId,
+      },
+    });
+    await tx.orgCategory.upsert({
+      where: { code: 'DEMO_ARRANGEMENT' },
+      update: {},
+      create: {
+        id: demoId('graph:category'),
+        code: 'DEMO_ARRANGEMENT',
+        name: '编配服务（演示）',
+        defaultLeadDays: 14,
+      },
+    });
+    await tx.organization.upsert({
+      where: { id: orgId },
+      update: {},
+      create: {
+        id: orgId,
+        slug: 'demo-graph-studio',
+        name: { 'zh-CN': '同拍工作室（演示）' },
+        type: 'STUDIO',
+        regionCode: 'CN-BJ',
+        categories: ['DEMO_ARRANGEMENT'],
+      },
+    });
+    await tx.orgMember.upsert({
+      where: { orgId_userId: { orgId, userId } },
+      update: {},
+      create: { id: demoId('graph:owner'), orgId, userId, role: 'OWNER' },
+    });
+  });
+}

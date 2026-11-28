@@ -259,6 +259,13 @@ export class EcosystemPolicies {
       if (!event || event.deletedAt) throw new BizException('NOT_FOUND');
       return [platform, scope];
     }
+    if (scope.scopeType === 'ORG') {
+      const org = await tx.organization.findFirst({
+        where: { id: scope.scopeId, deletedAt: null, mergedIntoId: null },
+      });
+      if (!org) throw new BizException('NOT_FOUND');
+      return [platform, ...(await this.regionScopes(tx, org.regionCode)), scope];
+    }
     if (scope.scopeType === 'USER' || scope.scopeType === 'PARENT') {
       await this.user(tx, scope.scopeId);
       const chain = await this.personScopes(tx, scope.scopeId);

@@ -1,5 +1,27 @@
+import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
+import { GraphOrganizations } from '../../domain/ecosystem/graph-organizations';
+import { HttpRequest } from '../../common/http';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
+import {
+  OrgMemberDto,
+  OrgMemberInputDto,
+  OrgMemberPatchDto,
+} from '../../domain/ecosystem/organizations.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, Delete, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Req,
+  Param,
+  Body,
+  Query,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  HttpCode,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -33,50 +55,40 @@ import {
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanOrganizationsAdminController {
+  constructor(
+    private readonly catalog: GraphCatalog,
+    private readonly orgs: GraphOrganizations,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('org-categories')
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_getOrgCategories',
-    summary: 'DRAFT · GET /api/admin/v1/org-categories',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/org-categories',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:read')
   @ApiDataResponse(OrgCategoryDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgCategories(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_getOrgCategories',
-    });
+  getOrgCategories(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.orgs.categories(query, req.principal!);
   }
 
   @Post('org-categories')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_postOrgCategories',
-    summary: 'DRAFT · POST /api/admin/v1/org-categories',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/org-categories',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @HttpCode(200)
   @ApiDataResponse(OrgCategoryDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgCategories(@Body() _input: OrgCategoryInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_postOrgCategories',
-    });
+  @TransactionalAudit()
+  postOrgCategories(@Req() req: HttpRequest, @Body() input: OrgCategoryInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.orgs.saveCategory(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('org-invoice-requests')
@@ -218,94 +230,68 @@ export class PlanOrganizationsAdminController {
   @Get('orgs')
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_getOrgs',
-    summary: 'DRAFT · GET /api/admin/v1/orgs',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/orgs',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:read')
   @ApiDataResponse(OrganizationDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgs(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_getOrgs',
-    });
+  getOrgs(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.catalog.list('orgs', query, req.principal!);
   }
 
   @Post('orgs')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_postOrgs',
-    summary: 'DRAFT · POST /api/admin/v1/orgs',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/orgs',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @HttpCode(200)
   @ApiDataResponse(OrganizationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgs(@Body() _input: OrganizationInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_postOrgs',
-    });
+  @TransactionalAudit()
+  postOrgs(@Req() req: HttpRequest, @Body() input: OrganizationInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('orgs', req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('org-categories/:id')
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_getOrgCategoriesId',
-    summary: 'DRAFT · GET /api/admin/v1/org-categories/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/org-categories/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OrgCategoryDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgCategoriesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_getOrgCategoriesId',
-    });
+  getOrgCategoriesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.orgs.categories(new PlanListQueryDto(), req.principal!, id);
   }
 
   @Patch('org-categories/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_patchOrgCategoriesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/org-categories/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/org-categories/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OrgCategoryDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchOrgCategoriesId(@Body() _input: OrgCategoryPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_patchOrgCategoriesId',
-    });
+  @TransactionalAudit()
+  patchOrgCategoriesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: OrgCategoryPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.orgs.saveCategory(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('org-invoice-requests/:id')
@@ -452,71 +438,54 @@ export class PlanOrganizationsAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_deleteOrgsId',
-    summary: 'DRAFT · DELETE /api/admin/v1/orgs/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/orgs/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteOrgsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_deleteOrgsId',
-    });
+  @TransactionalAudit()
+  deleteOrgsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('orgs', req.principal!, id, 'delete', undefined, auditActor(req)),
+    );
   }
 
   @Get('orgs/:id')
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_getOrgsId',
-    summary: 'DRAFT · GET /api/admin/v1/orgs/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/orgs/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OrganizationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_getOrgsId',
-    });
+  getOrgsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.catalog.detail('orgs', id, req.principal!);
   }
 
   @Patch('orgs/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_patchOrgsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/orgs/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/orgs/{id}',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OrganizationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchOrgsId(@Body() _input: OrganizationPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_patchOrgsId',
-    });
+  @TransactionalAudit()
+  patchOrgsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: OrganizationPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.save('orgs', req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Post('org-invoice-requests/:id/issue')
@@ -573,49 +542,132 @@ export class PlanOrganizationsAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_postOrgsIdOffline',
-    summary: 'DRAFT · POST /api/admin/v1/orgs/{id}/offline',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/orgs/{id}/offline',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OrganizationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgsIdOffline(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_postOrgsIdOffline',
-    });
+  @TransactionalAudit()
+  postOrgsIdOffline(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('orgs', req.principal!, id, 'offline', input.version, auditActor(req)),
+    );
   }
 
   @Post('orgs/:id/publish')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsAdminController_postOrgsIdPublish',
-    summary: 'DRAFT · POST /api/admin/v1/orgs/{id}/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/orgs/{id}/publish',
+    description: '范围权限、版本及公开隐私规则由领域服务检查。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_organizations:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OrganizationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  @TransactionalAudit()
+  postOrgsIdPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.catalog.state('orgs', req.principal!, id, 'publish', input.version, auditActor(req)),
+    );
+  }
+
+  @Get('orgs/:orgId/members')
+  @RequirePermissions('ecosystem_organizations:read')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsAdminController_getMembers',
+    summary: 'GET /api/admin/v1/orgs/{orgId}/members',
   })
-  postOrgsIdPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsAdminController_postOrgsIdPublish',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(OrgMemberDto, { page: true })
+  @ApiParam({ name: 'orgId', type: String })
+  getMembers(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Query() query: PlanListQueryDto,
+  ) {
+    return this.orgs.members(req.principal!, orgId, query);
+  }
+
+  @Post('orgs/:orgId/members')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_organizations:write')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsAdminController_postMember',
+    summary: 'POST /api/admin/v1/orgs/{orgId}/members',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(OrgMemberDto)
+  @ApiParam({ name: 'orgId', type: String })
+  postMember(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Body() input: OrgMemberInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.orgs.saveMember(req.principal!, orgId, input, auditActor(req)),
+    );
+  }
+
+  @Patch('orgs/:orgId/members/:id')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_organizations:write')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsAdminController_patchMember',
+    summary: 'PATCH /api/admin/v1/orgs/{orgId}/members/{id}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(OrgMemberDto)
+  @ApiParam({ name: 'orgId', type: String })
+  @ApiParam({ name: 'id', type: String })
+  patchMember(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Body() input: OrgMemberPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.orgs.saveMember(req.principal!, orgId, input, auditActor(req), id),
+    );
+  }
+
+  @Post('orgs/:orgId/members/:id/revoke')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_organizations:write')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsAdminController_revokeMember',
+    summary: 'POST /api/admin/v1/orgs/{orgId}/members/{id}/revoke',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(OrgMemberDto)
+  @ApiParam({ name: 'orgId', type: String })
+  @ApiParam({ name: 'id', type: String })
+  revokeMember(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Body() input: OrgMemberPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.orgs.saveMember(req.principal!, orgId, input, auditActor(req), id, true),
+    );
   }
 }

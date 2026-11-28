@@ -29,6 +29,14 @@ export class ResultCaptionInputDto {
   score!: number;
 }
 export class ResultInputDto {
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '与该队伍、赛事赛季一致的节目档案',
+  })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  showId?: string | null;
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Matches(/^[A-Za-z0-9_-]{0,30}$/)
@@ -82,6 +90,7 @@ export class ReplaceResultsDto {
   @ApiProperty() @IsBoolean() published!: boolean;
 }
 export class AdminResultDto {
+  @ApiProperty({ type: String, nullable: true }) showId!: string | null;
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;

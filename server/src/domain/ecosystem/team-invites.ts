@@ -14,7 +14,8 @@ import { EcosystemFeatures } from './features';
 import { EcosystemOperations } from './operations';
 import { parseInstant, activeRoles } from './identity';
 import { TeamInviteInputDto, TeamInviteDto } from './schools.dto';
-import { TeamJoinInputDto } from './graph.dto';
+import { TeamJoinInputDto, TeamMemberInputDto, TeamMemberPatchDto } from './graph.dto';
+import { graphYear } from './graph-access';
 import { PlanListQueryDto } from './shared.dto';
 import { analyticsEnabled, recordActivity, recordTeamChange } from './activity-facts';
 export const inviteUsable = (
@@ -376,6 +377,27 @@ export class TeamInvites {
       false,
     );
   }
+  async ownMembers(p: Principal, q: PlanListQueryDto) {
+    return this.access.run(
+      p,
+      async (tx) => {
+        const where = { userId: p.id, ...(q.status ? { status: q.status } : {}) };
+        return pageResult(
+          (
+            await tx.teamMember.findMany({
+              where,
+              orderBy: { createdAt: 'desc' },
+              skip: (q.page - 1) * q.pageSize,
+              take: q.pageSize,
+            })
+          ).map(memberView),
+          await tx.teamMember.count({ where }),
+          q,
+        );
+      },
+      false,
+    );
+  }
   async decision(
     p: Principal,
     id: string,
@@ -387,8 +409,17 @@ export class TeamInvites {
       if (!reason.trim()) throw new BizException('VALIDATION_FAILED');
       const old = await tx.teamMember.findUnique({ where: { id } });
       if (!old) throw new BizException('NOT_FOUND');
-      const self = action === 'LEAVE' && old.userId === p.id;
+      const self =
+        p.typ === 'user' && old.userId === p.id && (action === 'LEAVE' || old.status === 'INVITED');
       if (!self) await this.access.teamPermission(tx, p, old.teamId);
+      if (
+        p.typ !== 'admin' &&
+        !self &&
+        old.userId &&
+        old.status === 'INVITED' &&
+        action === 'CONFIRM'
+      )
+        throw new BizException('FORBIDDEN');
       if (
         !['PENDING', 'INVITED', 'CONFIRMED'].includes(old.status) ||
         (action !== 'LEAVE' && old.status === 'CONFIRMED')
@@ -436,6 +467,128 @@ export class TeamInvites {
         row,
         reason,
       );
+      return memberView(row);
+    });
+  }
+
+  async saveMember(
+    p: Principal,
+    teamId: string | undefined,
+    input: TeamMemberInputDto | TeamMemberPatchDto,
+    actor: AuditActor,
+    id?: string,
+  ) {
+    return this.access.run(p, async (tx) => {
+      const old = id ? await tx.teamMember.findUnique({ where: { id } }) : null;
+      if (id && !old) throw new BizException('NOT_FOUND');
+      const target = old?.teamId ?? teamId!;
+      await this.access.teamPermission(tx, p, target);
+      if (old && (!('version' in input) || old.version !== input.version))
+        throw new BizException('VERSION_CONFLICT');
+      if (
+        old &&
+        ((input.personId && input.personId !== old.personId) ||
+          (input.userId && input.userId !== old.userId))
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const personId = input.personId ?? old?.personId;
+      const person = personId
+        ? await tx.person.findFirst({
+            where: { id: personId, deletedAt: null, mergedIntoId: null },
+          })
+        : null;
+      if (personId && !person) throw new BizException('NOT_FOUND');
+      const userId = input.userId ?? old?.userId ?? person?.userId;
+      if ((!personId && !userId) || (person?.userId && userId !== person.userId))
+        throw new BizException('VALIDATION_FAILED');
+      if (userId) await lockAccount(tx, userId, { active: true });
+      graphYear(input.fromYear ?? old?.fromYear, input.toYear ?? old?.toYear);
+      if ((input.sectionCode?.length ?? 0) > 64) throw new BizException('VALIDATION_FAILED');
+      const duplicate = await tx.teamMember.findFirst({
+        where: {
+          teamId: target,
+          id: { not: id ?? '' },
+          OR: [...(userId ? [{ userId }] : []), ...(personId ? [{ personId }] : [])],
+          status: { in: ['PENDING', 'INVITED', 'CONFIRMED'] },
+        },
+      });
+      if (duplicate) throw new BizException('INVALID_STATE_TRANSITION');
+      const { version: _version, ...body } = input as TeamMemberPatchDto;
+      const data = {
+        ...body,
+        personId,
+        userId,
+        ...(input.role === 'ALUMNI' ? { graduatedAt: old?.graduatedAt ?? new Date() } : {}),
+      };
+      const row = old
+        ? await tx.teamMember.update({
+            where: { id },
+            data: { ...data, version: { increment: 1 } },
+          })
+        : await tx.teamMember.create({
+            data: {
+              id: ulid(),
+              teamId: target,
+              role: 'MEMBER',
+              ...data,
+              status: 'INVITED',
+              joinMethod: p.typ === 'admin' ? 'ADMIN' : 'INVITE',
+            },
+          });
+      if (!old && userId)
+        await schoolNotice(
+          tx,
+          userId,
+          'team_notice',
+          '收到入团邀请',
+          '请核实乐团和角色后确认或拒绝。',
+          '/learn/me',
+        );
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'team_member.' + (old ? 'update' : 'invite'),
+        'team_members',
+        row.id,
+        old,
+        row,
+      );
+      return memberView(row);
+    });
+  }
+
+  async apply(p: Principal, teamId: string, input: TeamJoinInputDto, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      const team = await tx.team.findFirst({
+        where: { id: teamId, deletedAt: null, status: 'PUBLISHED' },
+      });
+      if (!team) throw new BizException('NOT_FOUND');
+      if ((input.sectionCode?.length ?? 0) > 64) throw new BizException('VALIDATION_FAILED');
+      const old = await tx.teamMember.findFirst({
+        where: { teamId, userId: p.id },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (old && ['PENDING', 'INVITED', 'CONFIRMED'].includes(old.status) && !old.graduatedAt)
+        return memberView(old);
+      const data = {
+        role: 'MEMBER',
+        status: 'PENDING',
+        joinMethod: 'APPLY',
+        sectionCode: input.sectionCode ?? null,
+        fromYear: new Date(Date.now() + 8 * 3600000).getUTCFullYear(),
+        toYear: null,
+        graduatedAt: null,
+        confirmedBy: null,
+      };
+      const row = old
+        ? await tx.teamMember.update({
+            where: { id: old.id },
+            data: { ...data, version: { increment: 1 } },
+          })
+        : await tx.teamMember.create({ data: { id: ulid(), teamId, userId: p.id, ...data } });
+      await this.notifyManagers(tx, teamId, '收到入团申请', '有一名成员等待入团确认。');
+      await this.access.log(tx, p, actor, 'team_member.apply', 'team_members', row.id, old, row);
       return memberView(row);
     });
   }

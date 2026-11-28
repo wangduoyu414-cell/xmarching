@@ -35,7 +35,11 @@ import {
   TeamInviteCreateDto,
   TeamInviteDto,
 } from '../../domain/ecosystem/schools.dto';
-import { TeamMemberDto } from '../../domain/ecosystem/graph.dto';
+import {
+  TeamMemberInputDto,
+  TeamMemberPatchDto,
+  TeamMemberDto,
+} from '../../domain/ecosystem/graph.dto';
 import {
   PlanListQueryDto,
   PlanReasonDto,
@@ -447,6 +451,49 @@ export class PlanSchoolsAdminController {
   ) {
     return planWrite(this.idem, req, () =>
       this.guardians.revoke(req.principal!, id, input.reason, auditActor(req)),
+    );
+  }
+  @Post('schools/teams/:id/members')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postTeamMember',
+    summary: 'POST /api/admin/v1/schools/teams/{id}/members',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TeamMemberDto)
+  @ApiParam({ name: 'id', type: String })
+  postTeamMember(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: TeamMemberInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.saveMember(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Patch('schools/members/:itemId')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_patchTeamMember',
+    summary: 'PATCH /api/admin/v1/schools/members/{itemId}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TeamMemberDto)
+  @ApiParam({ name: 'itemId', type: String })
+  patchTeamMember(
+    @Req() req: HttpRequest,
+    @Param('itemId') id: string,
+    @Body() input: TeamMemberPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.saveMember(req.principal!, undefined, input, auditActor(req), id),
     );
   }
 }
