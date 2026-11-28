@@ -1,0 +1,5 @@
+# A backend/admin release may reuse the last integrated website image.
+# Always resolve and verify this alongside compose.yml and upgrade.override.yml.
+services:
+  web:
+    image: xmarching-beijing-web:${WEB_RELEASE_ID:?missing frozen website release}
