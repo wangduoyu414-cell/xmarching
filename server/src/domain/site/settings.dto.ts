@@ -417,6 +417,18 @@ export class UploadLimitsSettingDto {
   @IsObject()
   @ValidateNested()
   @Type(() => UploadLimitSettingDto)
+  HOMEWORK_MEDIA!: UploadLimitSettingDto;
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
+  HOMEWORK_FEEDBACK!: UploadLimitSettingDto;
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
   YEARBOOK_COVER!: UploadLimitSettingDto;
   @ApiProperty({ type: UploadLimitSettingDto })
   @IsDefined()

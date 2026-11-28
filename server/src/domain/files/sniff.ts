@@ -9,6 +9,10 @@ export const MIME_EXT: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'audio/webm': 'webm',
+  'audio/wav': 'wav',
 };
 export function sniffFile(
   data: Buffer,
@@ -53,7 +57,19 @@ export function sniffFile(
       (data.length > 1 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0))
   )
     return { width: null, height: null };
-  if (mime === 'audio/mp4' && data.subarray(4, 8).toString('ascii') === 'ftyp')
+  if (['audio/mp4', 'video/mp4'].includes(mime) && data.subarray(4, 8).toString('ascii') === 'ftyp')
+    return { width: null, height: null };
+  if (
+    ['video/webm', 'audio/webm'].includes(mime) &&
+    data.subarray(0, 4).equals(Buffer.from('1a45dfa3', 'hex')) &&
+    data.subarray(0, 4096).includes(Buffer.from('webm'))
+  )
+    return { width: null, height: null };
+  if (
+    mime === 'audio/wav' &&
+    data.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    data.subarray(8, 12).toString('ascii') === 'WAVE'
+  )
     return { width: null, height: null };
   if (
     ['xlsx', 'docx'].includes(MIME_EXT[mime]) &&

@@ -582,7 +582,13 @@ export function ResourceTable({
           open
           onClose={() => setSheet(null)}
           title={display(
-            active.name ?? active.title ?? active.no ?? active.fileName ?? active.key ?? active.id,
+            active.name ??
+              active.title ??
+              active.homeworkTitle ??
+              active.no ??
+              active.fileName ??
+              active.key ??
+              active.id,
             locale,
           )}
         >

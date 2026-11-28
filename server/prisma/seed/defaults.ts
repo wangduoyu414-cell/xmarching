@@ -155,6 +155,13 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   'ranking.config': { officialSortBy: 'LATEST' },
   'upload.limits': Object.fromEntries(
     [
+      [
+        'HOMEWORK_MEDIA',
+        ['video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/wav'],
+        200,
+        'PRIVATE',
+      ],
+      ['HOMEWORK_FEEDBACK', ['audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/wav'], 20, 'PRIVATE'],
       ['AVATAR', jpeg, 5, 'PUBLIC'],
       ['VERIFICATION_EVIDENCE', ['application/pdf', ...jpeg.slice(0, 2)], 10, 'PRIVATE'],
       ['YEARBOOK_COVER', jpeg, 10, 'PUBLIC'],

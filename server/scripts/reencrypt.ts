@@ -95,6 +95,7 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
     ['claim', 'claims', 'evidence_text_cipher'],
     ['verification', 'verifications', 'evidence_text_cipher'],
     ['claimIntent', 'claim_intents', 'contact_phone_cipher'],
+    ['homeworkSubmission', 'homework_submissions', 'vod_source_cipher'],
   ] as const) {
     const stats = { checked: 0, outdated: 0, updated: 0 };
     summary[kind] = stats;

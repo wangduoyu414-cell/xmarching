@@ -12,12 +12,15 @@ import {
 import { FilePurpose } from '../../generated/prisma/client';
 import { PaginationDto } from '../../common/pagination';
 export const USER_PURPOSES = [
+  'HOMEWORK_MEDIA',
+  'HOMEWORK_FEEDBACK',
   'AVATAR',
   'REGISTRATION_ATTACHMENT',
   'VERIFICATION_EVIDENCE',
   'YEARBOOK_COVER',
 ] as const;
 export const ADMIN_PURPOSES = [
+  'HOMEWORK_FEEDBACK',
   'YEARBOOK_COVER',
   'CONTENT_IMAGE',
   'BANNER_IMAGE',

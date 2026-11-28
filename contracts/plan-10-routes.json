@@ -2239,7 +2239,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postHomework"
     },
     {
@@ -2253,7 +2253,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getHomeworkId"
     },
     {
@@ -2267,7 +2267,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postHomeworkIdSubmissions"
     },
     {
@@ -2281,7 +2281,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getHomeworkSubmissionsId"
     },
     {
@@ -6142,10 +6142,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "HomeworkQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getHomework"
     },
     {
@@ -6159,7 +6159,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getHomeworkId"
     },
     {
@@ -6173,7 +6173,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postHomework"
     },
     {
@@ -6187,7 +6187,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchHomeworkId"
     },
     {
@@ -6198,10 +6198,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "HomeworkSubmissionQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getHomeworkSubmissions"
     },
     {
@@ -6215,7 +6215,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getHomeworkSubmissionsId"
     },
     {
@@ -6229,7 +6229,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postHomeworkSubmissionsIdGrade"
     },
     {
@@ -8205,6 +8205,160 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getTeamRankings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/homework",
+      "response": "HomeworkDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "HomeworkQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getMeHomework"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manage/homework",
+      "response": "HomeworkDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "HomeworkQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getManageHomework"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manage/homework-submissions",
+      "response": "HomeworkSubmissionDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "HomeworkSubmissionQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getManageHomeworkSubmissions"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/homework/{id}",
+      "response": "HomeworkDto",
+      "body": "HomeworkPatchDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_patchHomeworkId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/homework-submissions/{id}/grade",
+      "response": "HomeworkSubmissionDto",
+      "body": "HomeworkGradeInputDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_postHomeworkSubmissionsIdGrade"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/homework-submissions/{id}/comments",
+      "response": "HomeworkReviewDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getHomeworkComments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/homework-submissions/{id}/comments",
+      "response": "HomeworkReviewDto",
+      "body": "HomeworkReviewInputDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_postHomeworkComments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/homework-submissions/{id}/media",
+      "response": "HomeworkMediaDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getHomeworkMedia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/homework-submissions/{id}/comments",
+      "response": "HomeworkReviewDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getHomeworkComments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/homework-submissions/{id}/comments",
+      "response": "HomeworkReviewDto",
+      "body": "HomeworkReviewInputDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_postHomeworkComments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/homework-submissions/{id}/media",
+      "response": "HomeworkMediaDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getHomeworkMedia"
     }
   ]
 }

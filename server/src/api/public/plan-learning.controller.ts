@@ -1,3 +1,14 @@
+import { Patch } from '@nestjs/common';
+import { HomeworkPatchDto, HomeworkGradeInputDto } from '../../domain/ecosystem/learning.dto';
+import { HomeworkService } from '../../domain/courses/homework';
+import {
+  HomeworkQueryDto,
+  HomeworkSubmissionQueryDto,
+  HomeworkReviewInputDto,
+  HomeworkReviewDto,
+  HomeworkMediaDto,
+} from '../../domain/courses/homework.dto';
+import { PaginationDto } from '../../common/pagination';
 import { TeamAttendanceRankDto } from '../../domain/courses/checkins.dto';
 import { PlanDecisionDto } from '../../domain/ecosystem/shared.dto';
 import { CheckIns } from '../../domain/courses/checkins';
@@ -58,6 +69,7 @@ import {
 @Controller('/api/v1')
 export class PlanLearningPublicController {
   constructor(
+    private readonly homework: HomeworkService,
     private readonly checkins: CheckIns,
     private readonly curriculum: Curriculum,
     private readonly idem: Idempotency,
@@ -160,26 +172,20 @@ export class PlanLearningPublicController {
   }
 
   @Post('homework')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postHomework',
-    summary: 'DRAFT · POST /api/v1/homework',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/homework',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(HomeworkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postHomework(@Body() _input: HomeworkInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postHomework',
-    });
+  postHomework(@Req() req: HttpRequest, @Body() input: HomeworkInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.homework.create(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Post('learn-orders')
@@ -303,45 +309,27 @@ export class PlanLearningPublicController {
   @Get('homework-submissions/:id')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getHomeworkSubmissionsId',
-    summary: 'DRAFT · GET /api/v1/homework-submissions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/homework-submissions/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(HomeworkSubmissionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getHomeworkSubmissionsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getHomeworkSubmissionsId',
-    });
+  getHomeworkSubmissionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.homework.getSubmission(req.principal!, id);
   }
 
   @Get('homework/:id')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getHomeworkId',
-    summary: 'DRAFT · GET /api/v1/homework/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/homework/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(HomeworkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getHomeworkId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getHomeworkId',
-    });
+  getHomeworkId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.homework.get(req.principal!, id);
   }
 
   @Get('learn-orders/:id')
@@ -411,27 +399,25 @@ export class PlanLearningPublicController {
   }
 
   @Post('homework/:id/submissions')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postHomeworkIdSubmissions',
-    summary: 'DRAFT · POST /api/v1/homework/{id}/submissions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/homework/{id}/submissions',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(HomeworkSubmissionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postHomeworkIdSubmissions(@Body() _input: HomeworkSubmissionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postHomeworkIdSubmissions',
-    });
+  postHomeworkIdSubmissions(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkSubmissionInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.submit(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Post('learn-orders/:id/pay')
@@ -590,5 +576,140 @@ export class PlanLearningPublicController {
   @ApiDataResponse(TeamAttendanceRankDto, { page: true })
   async getTeamRankings(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
     return this.checkins.teamRanking(query, await this.settings.language(req));
+  }
+
+  @Get('me/homework')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getMeHomework',
+    summary: 'GET /api/v1/me/homework',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(HomeworkDto, { page: true })
+  getMeHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
+    return this.homework.list(req.principal!, query);
+  }
+
+  @Get('manage/homework')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getManageHomework',
+    summary: 'GET /api/v1/manage/homework',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(HomeworkDto, { page: true })
+  getManageHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
+    return this.homework.list(req.principal!, query, true);
+  }
+
+  @Get('manage/homework-submissions')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getManageHomeworkSubmissions',
+    summary: 'GET /api/v1/manage/homework-submissions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(HomeworkSubmissionDto, { page: true })
+  getManageHomeworkSubmissions(
+    @Req() req: HttpRequest,
+    @Query() query: HomeworkSubmissionQueryDto,
+  ) {
+    return this.homework.submissions(req.principal!, query);
+  }
+
+  @Patch('homework/:id')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_patchHomeworkId',
+    summary: 'PATCH /api/v1/homework/{id}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkDto)
+  patchHomeworkId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.update(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('homework-submissions/:id/grade')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkSubmissionsIdGrade',
+    summary: 'POST /api/v1/homework-submissions/{id}/grade',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkSubmissionDto)
+  postHomeworkSubmissionsIdGrade(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkGradeInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.grade(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('homework-submissions/:id/comments')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getHomeworkComments',
+    summary: 'GET /api/v1/homework-submissions/{id}/comments',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkReviewDto, { page: true })
+  getHomeworkComments(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: PaginationDto,
+  ) {
+    return this.homework.reviews(req.principal!, id, query);
+  }
+
+  @Post('homework-submissions/:id/comments')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkComments',
+    summary: 'POST /api/v1/homework-submissions/{id}/comments',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkReviewDto)
+  postHomeworkComments(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkReviewInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.review(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('homework-submissions/:id/media')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getHomeworkMedia',
+    summary: 'GET /api/v1/homework-submissions/{id}/media',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkMediaDto)
+  getHomeworkMedia(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.homework.media(req.principal!, id);
   }
 }

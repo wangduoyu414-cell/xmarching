@@ -19,6 +19,8 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  HOMEWORK_MEDIA
+  HOMEWORK_FEEDBACK
   YEARBOOK_COVER
   VERIFICATION_EVIDENCE
   AVATAR
@@ -30,6 +32,79 @@ enum FilePurpose {
   RESULT_IMPORT
   REGISTRATION_DOCUMENT
   SHARE_POSTER
+}
+
+model Homework {
+  id           String    @id @db.Char(26)
+  scopeType    String    @map("scope_type") @db.VarChar(20)
+  scopeId      String    @map("scope_id") @db.Char(26)
+  sectionCode  String?   @map("section_code") @db.VarChar(64)
+  lessonId     String?   @map("lesson_id") @db.Char(26)
+  title        String    @db.VarChar(200)
+  instructions String    @db.Text
+  kind         String    @db.VarChar(20)
+  dueAt        DateTime  @map("due_at") @db.DateTime(3)
+  createdBy    String    @map("created_by") @db.Char(26)
+  creatorType  String    @map("creator_type") @db.VarChar(10)
+  status       String    @default("OPEN") @db.VarChar(20)
+  remindedAt   DateTime? @map("reminded_at") @db.DateTime(3)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([scopeType, scopeId, status, dueAt])
+  @@map("homework")
+}
+
+model HomeworkSubmission {
+  id              String   @id @db.Char(26)
+  homeworkId      String   @map("homework_id") @db.Char(26)
+  userId          String   @map("user_id") @db.Char(26)
+  fileId          String?  @unique @map("file_id") @db.Char(26)
+  checkInId       String?  @map("check_in_id") @db.Char(26)
+  note            String?  @db.Text
+  status          String   @default("SUBMITTED") @db.VarChar(20)
+  grade           Float?
+  feedback        String?  @db.Text
+  gradedBy        String?  @map("graded_by") @db.Char(26)
+  mediaStatus     String   @default("NONE") @map("media_status") @db.VarChar(20)
+  vodProvider     String?  @map("vod_provider") @db.VarChar(20)
+  vodJobId        String?  @map("vod_job_id") @db.VarChar(64)
+  vodSourceCipher String?  @map("vod_source_cipher") @db.Text
+  videoId         String?  @map("video_id") @db.VarChar(64)
+  durationSec     Float?   @map("duration_sec")
+  retainUntil     DateTime @map("retain_until") @db.DateTime(3)
+  submittedAt     DateTime @default(now()) @map("submitted_at") @db.DateTime(3)
+  version         Int      @default(1)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([homeworkId, userId])
+  @@index([userId, submittedAt])
+  @@index([retainUntil])
+  @@map("homework_submissions")
+}
+
+model Comment {
+  id              String   @id @db.Char(26)
+  targetType      String   @map("target_type") @db.VarChar(30)
+  targetId        String   @map("target_id") @db.Char(26)
+  parentId        String?  @map("parent_id") @db.Char(26)
+  authorUserId    String?  @map("author_user_id") @db.Char(26)
+  authorAdminId   String?  @map("author_admin_id") @db.Char(26)
+  personaSnapshot Json     @map("persona_snapshot")
+  body            String   @db.Text
+  anchor          Json?
+  skillTags       Json     @map("skill_tags")
+  audioFileId     String?  @unique @map("audio_file_id") @db.Char(26)
+  visibility      String   @db.VarChar(20)
+  clinicSessionId String?  @map("clinic_session_id") @db.Char(26)
+  status          String   @default("PUBLISHED") @db.VarChar(30)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([targetType, targetId, status, createdAt])
+  @@map("comments")
 }
 
 model AnnualReview {

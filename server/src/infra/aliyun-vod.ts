@@ -1,4 +1,6 @@
 import Client, {
+  UploadMediaByURLRequest,
+  GetURLUploadInfosRequest,
   CreateUploadVideoRequest,
   RefreshUploadVideoRequest,
   GetVideoInfoRequest,
@@ -14,6 +16,50 @@ import type { VodProvider } from './providers';
 import { BizException } from '../common/errors/biz.exception';
 
 export class AliyunVod implements VodProvider {
+  async importMedia(input: { sourceUrl: string; title: string; requestId: string }) {
+    const result = await this.request(() =>
+      this.client.uploadMediaByURLWithOptions(
+        new UploadMediaByURLRequest({
+          uploadURLs: encodeURIComponent(input.sourceUrl),
+          sessionId: input.requestId,
+          templateGroupId: this.env.get('VOD_TRANSCODE_TEMPLATE_GROUP_ID'),
+          uploadMetadatas: JSON.stringify([{ SourceURL: input.sourceUrl, Title: input.title }]),
+        }),
+        this.runtime(),
+      ),
+    );
+    const id = result.body?.uploadJobs?.[0]?.jobId;
+    if (!id) throw this.unavailable();
+    return id;
+  }
+  async importedMedia(
+    ref: Parameters<VodProvider['importedMedia']>[0],
+  ): ReturnType<VodProvider['importedMedia']> {
+    const result = await this.request(() =>
+      this.client.getURLUploadInfosWithOptions(
+        new GetURLUploadInfosRequest(
+          ref.jobId ? { jobIds: ref.jobId } : { uploadURLs: encodeURIComponent(ref.sourceUrl!) },
+        ),
+        this.runtime(),
+      ),
+    );
+    const row = result.body?.URLUploadInfoList?.find((r) =>
+      ref.jobId ? r.jobId === ref.jobId : r.uploadURL === ref.sourceUrl,
+    );
+    if (!row) return { status: 'MISSING' };
+    const videoId = row.mediaId || row.registeredMediaId;
+    if (videoId) this.validId(videoId);
+    return {
+      status:
+        row.status === 'FAIL'
+          ? 'FAILED'
+          : row.status === 'SUCCESS' && videoId
+            ? 'READY'
+            : 'PENDING',
+      videoId,
+      jobId: row.jobId,
+    };
+  }
   private readonly client: Client;
   private readonly playOrigin: string;
   constructor(private readonly env: Env) {

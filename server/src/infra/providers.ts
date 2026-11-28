@@ -90,6 +90,12 @@ export interface TranslateProvider {
   }): Promise<string[]>;
 }
 export interface VodProvider {
+  importMedia(input: { sourceUrl: string; title: string; requestId: string }): Promise<string>;
+  importedMedia(ref: { jobId?: string; sourceUrl?: string }): Promise<{
+    status: 'MISSING' | 'PENDING' | 'READY' | 'FAILED';
+    videoId?: string;
+    jobId?: string;
+  }>;
   createUploadAuth(p: {
     title: string;
     fileName: string;
@@ -237,6 +243,9 @@ export class Providers {
     if (env.get('STORAGE_PROVIDER') === 'OSS') this.storage = new AliyunOss(env);
     // MOCK state lives in works.video; it must survive application restarts.
     this.vod = {
+      importMedia: async (input) => input.requestId,
+      importedMedia: async ({ jobId }) =>
+        jobId ? { status: 'READY', videoId: jobId, jobId } : { status: 'MISSING' },
       createUploadAuth: async () => {
         const videoId = ulid();
         return {

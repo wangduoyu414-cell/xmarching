@@ -286,6 +286,13 @@ export class LeaveRequestDto extends PlanRecordDto {
 }
 
 export class HomeworkInputDto {
+  @ApiPropertyOptional({
+    description: 'SECTION uses the team ID as scopeId and this section code.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  sectionCode?: string;
   @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
   @IsIn(['TEAM', 'SECTION', 'CAMP'])
   scopeType!: 'TEAM' | 'SECTION' | 'CAMP';
@@ -315,10 +322,20 @@ export class HomeworkInputDto {
 }
 
 export class HomeworkPatchDto extends PartialType(HomeworkInputDto) {
+  @ApiPropertyOptional({ enum: ['OPEN', 'CLOSED'] })
+  @IsOptional()
+  @IsIn(['OPEN', 'CLOSED'])
+  status?: 'OPEN' | 'CLOSED';
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
 export class HomeworkDto extends PlanRecordDto {
+  @ApiPropertyOptional() sectionCode?: string;
+  @ApiPropertyOptional() teamId?: string;
+  @ApiPropertyOptional({ type: Object, additionalProperties: { type: 'string' } })
+  teamName?: Record<string, string>;
+  @ApiPropertyOptional() submissionId?: string;
+  @ApiPropertyOptional({ enum: ['SUBMITTED', 'GRADED', 'RETURNED'] }) submissionStatus?: string;
   @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
   scopeType!: 'TEAM' | 'SECTION' | 'CAMP';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -358,6 +375,15 @@ export class HomeworkSubmissionInputDto {
 }
 
 export class HomeworkSubmissionDto {
+  @ApiPropertyOptional() homeworkTitle?: string;
+  @ApiProperty({ type: 'integer', minimum: 1 }) version!: number;
+  @ApiPropertyOptional() userName?: string;
+  @ApiPropertyOptional() checkInId?: string;
+  @ApiPropertyOptional() note?: string;
+  @ApiProperty({
+    enum: ['NONE', 'PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING', 'READY', 'FAILED', 'EXPIRED'],
+  })
+  mediaStatus!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })

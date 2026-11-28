@@ -67,7 +67,10 @@ export class Files implements OnApplicationBootstrap {
     const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
     const limit = await this.limit(purpose);
-    if (purpose === 'VERIFICATION_EVIDENCE' && limit?.bucket !== 'PRIVATE')
+    if (
+      ['VERIFICATION_EVIDENCE', 'HOMEWORK_MEDIA', 'HOMEWORK_FEEDBACK'].includes(purpose) &&
+      limit?.bucket !== 'PRIVATE'
+    )
       throw new BizException('VALIDATION_FAILED', 400, {
         field: 'upload.limits',
         reason: '认证材料必须使用私有存储',
@@ -88,6 +91,12 @@ export class Files implements OnApplicationBootstrap {
     await this.db.client.$transaction(
       async (tx) => {
         await this.writer(tx, p);
+        if (
+          purpose.startsWith('HOMEWORK_') &&
+          p.typ === 'user' &&
+          !(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled
+        )
+          throw new BizException('FEATURE_DISABLED');
         if (
           purpose === 'YEARBOOK_COVER' &&
           p.typ === 'user' &&
@@ -365,6 +374,8 @@ export class Files implements OnApplicationBootstrap {
   async url(p: Principal, id: string) {
     const file = await this.db.client.file.findFirst({ where: { id, status: 'READY' } });
     if (!file) throw new BizException('NOT_FOUND');
+    // Homework URLs are issued only after checking submission scope, policy and retention.
+    if (file.purpose.startsWith('HOMEWORK_')) throw new BizException('NOT_FOUND');
     if (p.typ === 'user' && (file.ownerType !== 'USER' || file.ownerId !== p.id))
       throw new BizException('NOT_FOUND');
     if (p.typ === 'admin') {

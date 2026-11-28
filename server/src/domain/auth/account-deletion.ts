@@ -273,6 +273,15 @@ export class AccountDeletion implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
+          await tx.homeworkSubmission.updateMany({
+            where: { userId: user.id },
+            data: { retainUntil: new Date(), note: null, feedback: null },
+          });
+          await tx.comment.deleteMany({ where: { authorUserId: user.id } });
+          await tx.homework.updateMany({
+            where: { createdBy: user.id, creatorType: 'user' },
+            data: { status: 'CLOSED', version: { increment: 1 } },
+          });
           await tx.checkIn.deleteMany({ where: { userId: user.id } });
           await tx.stampAward.deleteMany({ where: { userId: user.id } });
           const leaves = await tx.leaveRequest.findMany({
@@ -362,7 +371,15 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: {
               ownerType: 'USER',
               ownerId: user.id,
-              purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE', 'YEARBOOK_COVER'] },
+              purpose: {
+                in: [
+                  'AVATAR',
+                  'VERIFICATION_EVIDENCE',
+                  'YEARBOOK_COVER',
+                  'HOMEWORK_MEDIA',
+                  'HOMEWORK_FEEDBACK',
+                ],
+              },
             },
             data: { status: 'DELETED' },
           });
@@ -381,7 +398,15 @@ export class AccountDeletion implements OnApplicationBootstrap {
     // Deleted private files remain discoverable, so storage outages are retried.
     const avatars = await this.db.client.file.findMany({
       where: {
-        purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE', 'YEARBOOK_COVER'] },
+        purpose: {
+          in: [
+            'AVATAR',
+            'VERIFICATION_EVIDENCE',
+            'YEARBOOK_COVER',
+            'HOMEWORK_MEDIA',
+            'HOMEWORK_FEEDBACK',
+          ],
+        },
         ownerType: 'USER',
         status: 'DELETED',
       },

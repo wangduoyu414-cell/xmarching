@@ -1,5 +1,9 @@
 # 前端联调补充
 
+## FR-19 我的作业（2026-11-28）
+
+`GET /me/homework?status=OPEN` 已实现，含截止时间、所属乐团名称和自己的提交状态；教师列表、评分、按拍点评及私有媒体读取同步可用，见 [作业交付](backend-homework-report.md)。乐团/声部代码与本地流程完成；学习营关联随下一模块接通，微信真机未实测。
+
 ## FR-21 本机演示入口（2026-11-28）
 
 代码完成、本机流程完成；外部平台未实测，北京未改。已在本机开发库执行：
@@ -26,7 +30,7 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 证据在 `server/.local/full-plan/`：`test:e2e --runTestsByPath test/ecosystem-graph-e2e.spec.ts test/curriculum-e2e.spec.ts test/disclosures-e2e.spec.ts` 13 通过（frontend-views-e2e.log）；补齐实际视频/成绩/核验及草稿赛季用例后，档案 6 项再次通过（frontend-views-graph-final.log）。契约 6 通过；编译、变更 lint、api-types typecheck、admin build/样式通过（frontend-views-* 日志）。后台实际保存并重新读取简介、完整要领和错误，0 控制台错误；临时账号已删除、开关仍全关（frontend-views-browser.txt、frontend-views-ui-cleanup.log）。独立静态复核指出草稿赛季遗漏，已修正并通过上述回归；不等于发布门禁。
 
-FR-19 随作业模块；FR-20 随官网/学堂联合部署；FR-21 见上。FR-23–25 后续按所属模块处理。
+FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-23–25 后续按所属模块处理。
 
 ## FR-13–16
 

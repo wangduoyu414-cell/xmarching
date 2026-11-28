@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP2.11 作业与按拍点评
+
+- 实现乐团/声部作业、提交、评分、私有媒体与锚点点评，补充 FR-19 我的作业列表；学习营关联随下一模块接通。上传用途新增 HOMEWORK_MEDIA / HOMEWORK_FEEDBACK，保留期默认 180 天，通知新增 homework_feedback。
+- 597 项计划操作（346 实现、22 沿用、229 草案）；OpenAPI 798 路径、1042 操作、1459 schema，类型重新生成。后台、迁移与验证见 [作业交付](../docs/handoff/backend-homework-report.md)。
+
 ## 2026-11-28 · FR-21 本机联调数据
 
 - 增加显式本机演示命令，启用六项联调开关并发布演示课、年鉴；普通 seed 与功能默认值不变，HTTP 契约无变化。接入与验证见 [联调记录](../docs/handoff/backend-frontend-requests-report.md)。

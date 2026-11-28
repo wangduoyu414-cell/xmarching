@@ -43,6 +43,7 @@ export const optionSources: Record<string, string> = {
   teacherId: 'experts',
   courseId: 'courses',
   stageId: 'course-stages',
+  homeworkId: 'homework',
   skillNodeIds: 'skill-nodes',
   sectionCode: 'expert-specialties',
   country: 'countries',

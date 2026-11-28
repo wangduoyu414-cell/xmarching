@@ -1,4 +1,6 @@
 import Client, {
+  UploadMediaByURLResponse,
+  GetURLUploadInfosResponse,
   CreateUploadVideoResponse,
   RefreshUploadVideoResponse,
   GetVideoInfoResponse,
@@ -43,6 +45,43 @@ const upload = () => ({
   }),
 });
 describe('Alibaba VOD adapter', () => {
+  it('imports a private storage URL once and maps the returned job to its media ID', async () => {
+    const importCall = jest
+      .spyOn(Client.prototype, 'uploadMediaByURLWithOptions')
+      .mockResolvedValue(
+        new UploadMediaByURLResponse({ body: { uploadJobs: [{ jobId: 'job-1' }] } }),
+      );
+    const poll = jest.spyOn(Client.prototype, 'getURLUploadInfosWithOptions').mockResolvedValue(
+      new GetURLUploadInfosResponse({
+        body: { URLUploadInfoList: [{ jobId: 'job-1', status: 'SUCCESS', mediaId: id }] },
+      }),
+    );
+    const vod = make(),
+      sourceUrl = 'https://storage.example.test/private.mp4?signature=fixture';
+    expect(await vod.importMedia({ sourceUrl, title: 'Homework', requestId: 'submission-1' })).toBe(
+      'job-1',
+    );
+    expect(importCall).toHaveBeenCalledTimes(1);
+    expect(importCall.mock.calls[0][0]).toMatchObject({
+      uploadURLs: encodeURIComponent(sourceUrl),
+      sessionId: 'submission-1',
+    });
+    expect(await vod.importedMedia({ jobId: 'job-1' })).toEqual({
+      status: 'READY',
+      videoId: id,
+      jobId: 'job-1',
+    });
+    poll.mockResolvedValueOnce(
+      new GetURLUploadInfosResponse({
+        body: { URLUploadInfoList: [{ jobId: 'job-1', status: 'FAIL' }] },
+      }),
+    );
+    expect(await vod.importedMedia({ jobId: 'job-1' })).toEqual({
+      status: 'FAILED',
+      videoId: undefined,
+      jobId: 'job-1',
+    });
+  });
   afterEach(() => {
     jest.restoreAllMocks();
     jest.useRealTimers();

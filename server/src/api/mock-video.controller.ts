@@ -33,7 +33,16 @@ export class MockVideoController {
     const work = await this.db.client.work.findFirst({
       where: { deletedAt: null, video: { path: '$.videoId', equals: id } },
     });
-    if (!work || (work.video as { status: string }).status !== 'READY')
+    const homework = await this.db.client.homeworkSubmission.findFirst({
+      where: {
+        videoId: id,
+        vodProvider: 'MOCK',
+        mediaStatus: 'READY',
+        retainUntil: { gt: new Date() },
+      },
+      select: { id: true },
+    });
+    if ((!work || (work.video as { status: string }).status !== 'READY') && !homework)
       throw new BizException('NOT_FOUND');
     const content = await readFile(join(process.cwd(), 'assets', 'mock-video', asset));
     res.setHeader('Cache-Control', 'private, no-store');

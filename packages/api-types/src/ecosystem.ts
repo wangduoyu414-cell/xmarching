@@ -1610,6 +1610,13 @@ export const ecosystemCatalog = {
       audience: 'USER',
     },
     {
+      key: 'homework_feedback',
+      category: 'LEARNING',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
       key: 'homework_deadline',
       category: 'LEARNING',
       timing: 'IMMEDIATE',
