@@ -165,7 +165,7 @@ function ContinueCard({ item }: { item: MyCourse }) {
   return (
     <section className="mt-5 px-4">
       <Link
-        href={`/lessons/${item.lastLessonId}`}
+        href={`/lessons/${item.lastLessonId}?course=${encodeURIComponent(item.course.slug)}`}
         className="card flex items-center gap-4 px-4 py-4"
       >
         <span className="grid size-12 shrink-0 place-items-center rounded-full bg-navy text-white">

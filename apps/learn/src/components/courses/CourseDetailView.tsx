@@ -138,7 +138,12 @@ export function CourseDetailView({ slug }: { slug: string }) {
             <ol className="card-flat divide-y divide-line">
               {group.lessons.map(({ lesson, n }) => (
                 <li key={lesson.id}>
-                  <LessonRow lesson={lesson} n={n} locked={group.stage?.unlocked === false} />
+                  <LessonRow
+                    lesson={lesson}
+                    n={n}
+                    locked={group.stage?.unlocked === false}
+                    slug={data.slug}
+                  />
                 </li>
               ))}
             </ol>
@@ -162,7 +167,17 @@ function groupLessons(lessons: LessonItem[], stages: CourseStage[]) {
   return groups.filter((group) => group.lessons.length);
 }
 
-function LessonRow({ lesson, n, locked }: { lesson: LessonItem; n: number; locked: boolean }) {
+function LessonRow({
+  lesson,
+  n,
+  locked,
+  slug,
+}: {
+  lesson: LessonItem;
+  n: number;
+  locked: boolean;
+  slug: string;
+}) {
   const kind = LESSON_KIND[lesson.kind ?? 'VIDEO'];
   const open = lesson.ready && !locked && lesson.accessAllowed !== false;
   const inner = (
@@ -199,7 +214,7 @@ function LessonRow({ lesson, n, locked }: { lesson: LessonItem; n: number; locke
   );
   return open ? (
     <Link
-      href={`/lessons/${lesson.id}`}
+      href={`/lessons/${lesson.id}?course=${encodeURIComponent(slug)}`}
       className="flex min-h-14 items-center gap-3 px-3 py-2.5 active:bg-surface"
     >
       {inner}
@@ -219,7 +234,10 @@ function AccessAction({ course }: { course: CourseDetail }) {
   switch (course.accessState) {
     case 'OK':
       return next ? (
-        <Link href={`/lessons/${next.id}`} className="btn btn-flag mt-5">
+        <Link
+          href={`/lessons/${next.id}?course=${encodeURIComponent(course.slug)}`}
+          className="btn btn-flag mt-5"
+        >
           {started ? '继续学习' : '开始学习'}
         </Link>
       ) : null;

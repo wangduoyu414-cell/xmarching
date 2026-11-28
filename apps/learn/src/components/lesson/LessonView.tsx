@@ -7,7 +7,7 @@ import { useCallback, useMemo } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { LESSON_KIND } from '@/components/courses/CourseDetailView';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call, type Lesson, type LessonPlay } from '@/lib/client';
+import { api, call, disabledFeature, type Lesson, type LessonPlay } from '@/lib/client';
 import { minutes } from '@/lib/learn';
 import { useMe } from '@/lib/session';
 import { BeatPlayer } from './BeatPlayer';
@@ -17,21 +17,45 @@ import { VideoPlayer } from './VideoPlayer';
  * 课时页（09 §4.2）：视频课用加密播放凭证和动态水印；示范跟练、队形课按拍点表播放。
  * 3D 示范员接入前，拍点表先用平面的拍点播放器走完整（WP1.9 验收“按拍点表完整播放”）。
  */
-export function LessonView({ id }: { id: string }) {
+export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string }) {
   const { me, loading } = useMe();
   const lesson = useQuery({
     queryKey: ['lesson', id],
     queryFn: () => call(() => api.GET('/api/v1/lessons/{id}', { params: { path: { id } } })),
     enabled: !loading,
   });
+  // 从课程页进来时带着课程标识：返回回到这门课；“学堂课程”开关关着时，新的课时接口被挡，
+  // 就用课程详情里的这一课，照常领播放凭证（原有的播放接口不受开关影响）
+  const course = useQuery({
+    queryKey: ['course', courseSlug],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: courseSlug! } } })),
+    enabled: Boolean(courseSlug),
+  });
+  const item = course.data?.lessons.find((l) => l.id === id);
+  const fallback: Lesson | null =
+    disabledFeature(lesson.error) && course.data && item
+      ? {
+          id,
+          courseId: course.data.id,
+          title: item.title,
+          kind: item.kind ?? 'VIDEO',
+          durationSec: item.durationSec ?? 0,
+          freePreview: item.freePreview,
+          accessAllowed: item.ready && item.accessAllowed !== false,
+          ...(item.timelineId ? { timelineId: item.timelineId } : {}),
+        }
+      : null;
+  const back = courseSlug ? `/courses/${encodeURIComponent(courseSlug)}` : '/courses';
 
   const body = () => {
-    if (lesson.isPending) return <Skeleton rows={3} />;
-    if (lesson.isError) {
+    if (lesson.isPending || (disabledFeature(lesson.error) && course.isPending && courseSlug))
+      return <Skeleton rows={3} />;
+    const data = lesson.data ?? fallback;
+    if (!data) {
       if (!me) return <LoginCard body="这节课需要登录后学习。学堂和官网用同一个账号。" />;
       return <ErrorState error={lesson.error} retry={() => void lesson.refetch()} />;
     }
-    const data = lesson.data;
     if (!data.accessAllowed)
       return (
         <div className="card mx-4 mt-6 px-5 py-6">
@@ -47,18 +71,19 @@ export function LessonView({ id }: { id: string }) {
     return <Playback lesson={data} />;
   };
 
-  const kind = lesson.data ? LESSON_KIND[lesson.data.kind] : null;
+  const shown = lesson.data ?? fallback;
+  const kind = shown ? LESSON_KIND[shown.kind] : null;
   return (
     <main className="min-h-dvh bg-paper">
-      <AppBar title={lesson.data?.title ?? '课时'} back="/courses" />
+      <AppBar title={shown?.title ?? '课时'} back={back} />
       {body()}
-      {lesson.data && kind && (
+      {shown && kind && (
         <section className="px-4 pt-5">
           <p className="text-xs font-semibold text-faint">
             {kind.label}
-            {lesson.data.durationSec ? ` · ${minutes(lesson.data.durationSec)}` : ''}
+            {shown.durationSec ? ` · ${minutes(shown.durationSec)}` : ''}
           </p>
-          <h2 className="title mt-1 text-[1.25rem] leading-snug">{lesson.data.title}</h2>
+          <h2 className="title mt-1 text-[1.25rem] leading-snug">{shown.title}</h2>
         </section>
       )}
     </main>
