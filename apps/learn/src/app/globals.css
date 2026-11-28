@@ -157,6 +157,44 @@
   }
 }
 
+/* 打卡时印章落下（09 §10 动效按 120 BPM：一拍 500ms，落下踩在拍子上），落下那一刻印泥晕开 */
+@keyframes seal-drop {
+  0% {
+    transform: translateY(-40px) scale(1.9) rotate(-14deg);
+    opacity: 0;
+  }
+  55% {
+    transform: translateY(0) scale(0.94) rotate(-4deg);
+    opacity: 1;
+  }
+  75% {
+    transform: scale(1.03) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1) rotate(-4deg);
+    opacity: 1;
+  }
+}
+
+@keyframes ink-ring {
+  from {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.seal-drop {
+  animation: seal-drop 0.5s var(--ease-march) both;
+}
+
+.ink-ring {
+  animation: ink-ring 0.6s 0.28s var(--ease-march) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -1,0 +1,108 @@
+/**
+ * 作业（10 号计划 WP2.11、09 §4.2）：录像或录音，老师按拍点评，和看片会共用同一套点评层。
+ * 一份作业每人交一次；录像私有保存，默认 180 天后删除。
+ */
+import type { ResponseData } from '@xmarching/api-types';
+import { api, call } from './client';
+
+export type Homework = ResponseData<'/api/v1/homework/{id}', 'get'>;
+export type Submission = ResponseData<'/api/v1/homework-submissions/{id}', 'get'>;
+export type Review = ResponseData<
+  '/api/v1/homework-submissions/{id}/comments',
+  'get'
+>['items'][number];
+export type SubmissionMedia = ResponseData<'/api/v1/homework-submissions/{id}/media', 'get'>;
+
+export const HOMEWORK_KIND: Record<Homework['kind'], string> = {
+  VIDEO: '录像',
+  AUDIO: '录音',
+  CHECKIN: '打卡',
+};
+
+export const SUBMISSION_STATUS: Record<Submission['status'], string> = {
+  SUBMITTED: '已交，等老师点评',
+  GRADED: '老师已点评',
+  RETURNED: '老师退回了',
+};
+
+/** 乐团名在部分接口里还是多语言对象（FR-26），先取简体中文 */
+export function localText(value: string | Record<string, string> | null | undefined) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  return value['zh-CN'] ?? Object.values(value)[0] ?? null;
+}
+
+const DUE = new Intl.DateTimeFormat('zh-CN', {
+  month: 'numeric',
+  day: 'numeric',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Shanghai',
+});
+
+export function isPastDue(dueAt: string, now = Date.now()): boolean {
+  return +new Date(dueAt) <= now;
+}
+
+/** 11月30日周日 20:00 截止；过了就写“已截止” */
+export function dueText(dueAt: string, now = Date.now()): string {
+  const due = new Date(dueAt);
+  if (+due <= now) return `已截止（${DUE.format(due)}）`;
+  const hours = (+due - now) / 3_600_000;
+  if (hours < 24) return `还剩 ${Math.max(1, Math.round(hours))} 小时 · ${DUE.format(due)} 截止`;
+  return `${DUE.format(due)} 截止`;
+}
+
+/** mm:ss，点评锚点和录音时长用 */
+export function clock(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** 上传文件的类型：浏览器录的常带编码参数（audio/webm;codecs=opus），后端只认主类型 */
+export function baseType(type: string): string {
+  return type.split(';')[0].trim().toLowerCase();
+}
+
+export class UploadError extends Error {}
+
+/**
+ * 上传作业录像、录音：要签名 → 直传对象存储（带进度）→ 通知后端核验。
+ * 用 XMLHttpRequest 是为了拿到上传进度，录像动辄几十 MB。
+ */
+export async function uploadMedia(
+  file: Blob,
+  fileName: string,
+  onProgress: (ratio: number) => void,
+): Promise<string> {
+  const contentType = baseType(file.type) || 'application/octet-stream';
+  const policy = await call(() =>
+    api.POST('/api/v1/uploads/policy', {
+      body: { fileName, contentType, size: file.size, purpose: 'HOMEWORK_MEDIA' },
+    }),
+  );
+  const form = new FormData();
+  for (const [key, value] of Object.entries(policy.fields)) form.append(key, value);
+  // 对象存储要求文件是表单的最后一项
+  form.append('file', file, fileName);
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(policy.method, policy.uploadUrl);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new UploadError(`upload ${xhr.status}`));
+    xhr.onerror = () => reject(new UploadError('network'));
+    xhr.send(form);
+  });
+  const done = await call(() =>
+    api.POST('/api/v1/uploads/{fileId}/complete', {
+      params: { path: { fileId: policy.fileId } },
+    }),
+  );
+  return done.id;
+}

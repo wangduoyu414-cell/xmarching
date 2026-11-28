@@ -1,14 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Bell, ChevronRight, KeyRound, PlayCircle } from 'lucide-react';
+import { Bell, CalendarCheck, ChevronRight, KeyRound, PlayCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { type CSSProperties, useEffect } from 'react';
 import { Wordmark } from '@/components/AppBar';
+import { Seal } from '@/components/checkin/Seal';
 import { CourseTile } from '@/components/CourseTile';
 import { ErrorState, Section, Skeleton } from '@/components/States';
+import { beijingToday, useDayCheckIns, useMemberships } from '@/lib/checkin';
 import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/client';
+import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import {
   greeting,
   PERSONA_LABEL,
@@ -147,7 +150,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
 
       {latest?.lastLessonId && <ContinueCard item={latest} />}
 
-      {persona === 'STUDENT' && <StudentToday />}
+      {persona === 'STUDENT' && <StudentToday me={me} />}
       {persona === 'PARENT' && <ParentToday />}
       {TEACHING.includes(persona) && <TeacherToday />}
 
@@ -196,22 +199,90 @@ function ContinueCard({ item }: { item: MyCourse }) {
   );
 }
 
-/** 学员：今天的练习（老师布置的、学习营的）。练习和打卡墙随打卡、作业模块接入（WP1.10、2.11）。 */
-function StudentToday() {
-  const teams = useQuery({
-    queryKey: ['my-teams'],
-    queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
+/** 学员：今天的练习（09 §4.1）：今天打没打卡，老师和学习营布置的作业 */
+function StudentToday({ me }: { me: Me }) {
+  const today = beijingToday();
+  const day = useDayCheckIns(me, today);
+  const memberships = useMemberships(me);
+  const homework = useQuery({
+    queryKey: ['my-homework', 'OPEN'],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/me/homework', { params: { query: { status: 'OPEN', pageSize: 10 } } }),
+      ),
   });
-  const joined = teams.data?.items.some((m) => m.status === 'CONFIRMED');
+  const items = (homework.data?.items ?? []).filter((h) => h.submissionStatus !== 'GRADED');
+  const checked = (day.data?.items.length ?? 0) > 0;
   return (
-    <Section title="今天的练习">
-      <div className="card-flat px-4 py-5">
-        <p className="text-[0.9375rem] font-semibold">今天还没有布置练习</p>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          老师布置的练习、学习营的任务会出现在这里。先从下面的课程里挑一节跟着练。
-        </p>
-      </div>
-      {teams.isSuccess && !joined && (
+    <Section
+      title="今天的练习"
+      more={
+        <Link href="/checkin" className="text-sm font-semibold text-navy">
+          打卡与印章
+        </Link>
+      }
+    >
+      <Link href="/checkin" className="card-flat flex items-center gap-3 px-4 py-3">
+        {checked ? (
+          <Seal text="今日打卡" size={40} />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-full shadow-[inset_0_0_0_2px_var(--color-teng)]"
+          >
+            <CalendarCheck className="size-5 text-navy" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9375rem] font-semibold">
+            {day.isPending ? '　' : checked ? '今天已打卡' : '今天还没打卡'}
+          </span>
+          <span className="block text-sm text-muted">
+            {checked ? '看看本团打卡墙和印章册' : '学完一节课会自动打卡'}
+          </span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+      </Link>
+      {homework.isPending ? (
+        <div className="mt-3">
+          <Skeleton rows={1} />
+        </div>
+      ) : items.length ? (
+        <ul className="mt-3 space-y-2">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link
+                href={`/homework/${item.id}`}
+                className="card-flat flex items-center gap-3 px-4 py-3"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-faint">
+                    {HOMEWORK_KIND[item.kind]} ·{' '}
+                    {item.campTitle ?? localText(item.teamName) ?? '作业'}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[0.9375rem] font-semibold">
+                    {item.title}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-muted">{dueText(item.dueAt)}</span>
+                </span>
+                <span
+                  className="tag shrink-0"
+                  style={
+                    {
+                      '--tag': item.submissionStatus ? 'var(--color-lv-deep)' : 'var(--color-navy)',
+                    } as CSSProperties
+                  }
+                >
+                  {item.submissionStatus ? '已交' : '待交'}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted">老师还没布置作业。先从下面的课程里挑一节跟着练。</p>
+      )}
+      {memberships.isSuccess && memberships.data.length === 0 && (
         <Link href="/teams" className="card-flat mt-3 flex items-center gap-3 px-4 py-4">
           <KeyRound aria-hidden="true" className="size-5 shrink-0 text-navy" />
           <span className="min-w-0 flex-1">

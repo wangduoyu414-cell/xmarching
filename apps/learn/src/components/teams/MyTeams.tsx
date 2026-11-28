@@ -93,8 +93,13 @@ export function MyTeams() {
                     key={member.id}
                     className="card-flat flex items-center justify-between gap-3 px-4 py-3"
                   >
-                    <span className="font-semibold">乐团 · {ROLE[member.role] ?? member.role}</span>
-                    <span className="text-sm text-muted">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">
+                        {member.team?.name ?? '乐团已注销'}
+                      </span>
+                      <span className="text-sm text-muted">{ROLE[member.role] ?? member.role}</span>
+                    </span>
+                    <span className="shrink-0 text-sm text-muted">
                       {STATUS[member.status] ?? member.status}
                     </span>
                   </li>

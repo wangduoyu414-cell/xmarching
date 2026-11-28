@@ -2,12 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { expandBeats, TimelineFormatError } from '@xmarching/timeline';
-import { Lock } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Lock, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
+import { StampDrop } from '@/components/checkin/StampDrop';
 import { LESSON_KIND } from '@/components/courses/CourseDetailView';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, disabledFeature, type Lesson, type LessonPlay } from '@/lib/client';
+import { beijingToday, type CheckIn, useDayCheckIns } from '@/lib/checkin';
 import { minutes } from '@/lib/learn';
 import { useMe } from '@/lib/session';
 import { BeatPlayer } from './BeatPlayer';
@@ -38,7 +40,11 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
       ? {
           id,
           courseId: course.data.id,
+          course: { slug: course.data.slug, title: course.data.title },
           title: item.title,
+          summary: item.summary ?? '',
+          tips: [],
+          mistakes: [],
           kind: item.kind ?? 'VIDEO',
           durationSec: item.durationSec ?? 0,
           freePreview: item.freePreview,
@@ -46,7 +52,6 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
           ...(item.timelineId ? { timelineId: item.timelineId } : {}),
         }
       : null;
-  const back = courseSlug ? `/courses/${encodeURIComponent(courseSlug)}` : '/courses';
 
   const body = () => {
     if (lesson.isPending || (disabledFeature(lesson.error) && course.isPending && courseSlug))
@@ -73,26 +78,71 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
 
   const shown = lesson.data ?? fallback;
   const kind = shown ? LESSON_KIND[shown.kind] : null;
+  const slug = courseSlug ?? shown?.course.slug;
+  const back = slug ? `/courses/${encodeURIComponent(slug)}` : '/courses';
   return (
-    <main className="min-h-dvh bg-paper">
+    <main className="min-h-dvh bg-paper pb-10">
       <AppBar title={shown?.title ?? '课时'} back={back} />
       {body()}
       {shown && kind && (
         <section className="px-4 pt-5">
           <p className="text-xs font-semibold text-faint">
-            {kind.label}
+            {shown.course.title} · {kind.label}
             {shown.durationSec ? ` · ${minutes(shown.durationSec)}` : ''}
           </p>
           <h2 className="title mt-1 text-[1.25rem] leading-snug">{shown.title}</h2>
+          {shown.summary && (
+            <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
+          )}
+          <Guidance tips={shown.tips} mistakes={shown.mistakes} />
         </section>
       )}
     </main>
   );
 }
 
+/** 要领卡和常见错误（09 §4.2）：没开通这门课时接口给空数组，这里就不显示 */
+function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
+  if (!tips.length && !mistakes.length) return null;
+  return (
+    <>
+      {tips.length > 0 && (
+        <div className="card mt-5 px-4 py-4">
+          <h3 className="title text-base">要领</h3>
+          <ol className="mt-3 space-y-3">
+            {tips.map((tip, index) => (
+              <li key={index} className="flex gap-3 leading-6">
+                <span className="w-5 shrink-0 font-num text-lg font-semibold text-navy">
+                  {index + 1}
+                </span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {mistakes.length > 0 && (
+        <div className="card-flat mt-3 px-4 py-4">
+          <h3 className="title text-base">常见错误</h3>
+          <ul className="mt-3 space-y-2.5">
+            {mistakes.map((mistake, index) => (
+              <li key={index} className="flex gap-2.5 leading-6">
+                <X aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted" />
+                <span>{mistake}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** 先领播放凭证（同一账号在别处开始播放后失效），再按模式挑播放器 */
 function Playback({ lesson }: { lesson: Lesson }) {
   const queryClient = useQueryClient();
+  const { me } = useMe();
+  const stamped = useStampOnComplete(me, lesson.id);
   const play = useQuery({
     queryKey: ['lesson-play', lesson.id],
     queryFn: () =>
@@ -117,9 +167,10 @@ function Playback({ lesson }: { lesson: Lesson }) {
           body: { playToken: play.data!.playToken, ...body },
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ['my-learning'] });
       void queryClient.invalidateQueries({ queryKey: ['course'] });
+      if (result.completed) stamped.check();
     },
   });
   const report = useCallback(
@@ -160,9 +211,47 @@ function Playback({ lesson }: { lesson: Lesson }) {
           }
         />
       );
-    return <BeatPlayer sheet={sheet} onProgress={report} />;
+    return (
+      <>
+        <BeatPlayer sheet={sheet} onProgress={report} />
+        {stamped.drop}
+      </>
+    );
   }
-  return <VideoStage play={play.data} onProgress={report} />;
+  return (
+    <>
+      <VideoStage play={play.data} onProgress={report} />
+      {stamped.drop}
+    </>
+  );
+}
+
+/**
+ * 学完一节课，后端会自动打卡（WP1.10）。进度接口只回“学完了”，所以学完后再看一眼今天的打卡：
+ * 比打开这节课时多出来，就是这次学完打上的卡，盖章；今天已经因为别的练习打过卡就不再盖。
+ */
+function useStampOnComplete(me: ReturnType<typeof useMe>['me'], lessonId: string) {
+  const today = beijingToday();
+  const day = useDayCheckIns(me, today);
+  const before = useRef<number | null>(null);
+  const [dropped, setDropped] = useState<CheckIn | null>(null);
+  useEffect(() => {
+    if (day.isSuccess && before.current === null) before.current = day.data.items.length;
+  }, [day.isSuccess, day.data]);
+  const refetch = day.refetch;
+  const check = useCallback(() => {
+    if (before.current === null) return;
+    void refetch().then(({ data }) => {
+      const items = data?.items ?? [];
+      if (before.current === null || items.length <= before.current) return;
+      before.current = items.length;
+      setDropped(items.find((c) => c.lessonId === lessonId) ?? items[0] ?? null);
+    });
+  }, [refetch, lessonId]);
+  return {
+    check,
+    drop: dropped && <StampDrop checkIn={dropped} onClose={() => setDropped(null)} />,
+  };
 }
 
 function VideoStage({ play, onProgress }: { play: LessonPlay; onProgress: (sec: number) => void }) {
