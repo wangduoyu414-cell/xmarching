@@ -1,6 +1,8 @@
 import { CommunityOverview } from './domain/ecosystem/community-overview';
 import { LearningOrders } from './domain/courses/learning-orders';
 import { LearningCommerce } from './domain/courses/learning-commerce';
+import { OrgBilling } from './domain/ecosystem/org-billing';
+import { OrgCenter } from './domain/ecosystem/org-center';
 import { Camps } from './domain/courses/camps';
 import { HomeworkService } from './domain/courses/homework';
 import { CheckIns } from './domain/courses/checkins';
@@ -446,6 +448,8 @@ import { CommunityProviders } from './infra/community-providers';
     Camps,
     LearningOrders,
     LearningCommerce,
+    OrgBilling,
+    OrgCenter,
     Enrollments,
     PublicEvents,
     ContentCatalog,

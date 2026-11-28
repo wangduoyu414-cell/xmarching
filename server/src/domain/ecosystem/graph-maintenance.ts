@@ -185,6 +185,51 @@ export class GraphMaintenance {
                 from.payoutStatus !== to.payoutStatus
               )
                 conflict('机构地区、认领、会员或结算状态不同，请先核对');
+              const current = { status: { in: ['PENDING_PAYMENT', 'ACTIVE', 'GRACE'] } };
+              if (
+                (await tx.orgSubscription.count({ where: { orgId: source, ...current } })) &&
+                (await tx.orgSubscription.count({ where: { orgId: target, ...current } }))
+              )
+                conflict('两家机构均有生效或待付款订阅，请先核对');
+              await tx.orgSubscription.updateMany({
+                where: { orgId: source, pendingKey: { not: null } },
+                data: { pendingKey: target },
+              });
+              await tx.orgSubscription.updateMany({
+                where: { orgId: source },
+                data: { orgId: target, version: { increment: 1 } },
+              });
+              await tx.orgProduct.updateMany({
+                where: { orgId: source },
+                data: { orgId: target, version: { increment: 1 } },
+              });
+              for (const metric of await tx.metricSnapshot.findMany({
+                where: {
+                  scope: source,
+                  metric: { in: ['org_profile_views', 'org_product_views'] },
+                },
+              })) {
+                const key = {
+                  metric: metric.metric,
+                  scope: target,
+                  date: metric.date,
+                  seasonYear: metric.seasonYear,
+                };
+                const old = await tx.metricSnapshot.findUnique({
+                  where: { metric_scope_date_seasonYear: key },
+                });
+                if (old) {
+                  await tx.metricSnapshot.update({
+                    where: { id: old.id },
+                    data: { value: { increment: metric.value } },
+                  });
+                  await tx.metricSnapshot.delete({ where: { id: metric.id } });
+                } else
+                  await tx.metricSnapshot.update({
+                    where: { id: metric.id },
+                    data: { scope: target },
+                  });
+              }
               await tx.gearModel.updateMany({
                 where: { brandOrgId: source },
                 data: { brandOrgId: target, version: { increment: 1 } },

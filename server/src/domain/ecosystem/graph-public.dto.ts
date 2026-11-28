@@ -18,6 +18,7 @@ export class MyTeamMemberDto extends TeamMemberDto {
   @ApiProperty({ type: MemberTeamDto, nullable: true }) team!: MemberTeamDto | null;
 }
 export class OrganizationPublicDto extends I18nInfoDto {
+  @ApiProperty({ enum: ['NONE', 'ACTIVE', 'GRACE', 'EXPIRED'] }) membershipStatus!: string;
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;

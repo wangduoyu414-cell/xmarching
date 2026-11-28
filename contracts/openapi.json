@@ -96485,9 +96485,166 @@
     },
     "/api/v1/org-plans": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_getOrgPlans",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -96579,16 +96736,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -96601,11 +96748,11 @@
           }
         },
         "security": [],
-        "summary": "DRAFT · GET /api/v1/org-plans",
+        "summary": "GET /org-plans",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/orgs": {
@@ -96873,7 +97020,6 @@
     },
     "/api/v1/org-center/{orgId}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgid",
         "parameters": [
           {
@@ -96976,16 +97122,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -96997,11 +97133,11 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/org-center/{orgId}",
+        "summary": "GET /org-center/:orgId",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/orgs/{slug}": {
@@ -97564,9 +97700,16 @@
     },
     "/api/v1/org-center/{orgId}/products": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidProducts",
         "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -97708,9 +97851,19 @@
           },
           {
             "name": "orgId",
-            "required": true,
-            "in": "path",
+            "required": false,
+            "in": "query",
             "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
               "type": "string"
             }
           }
@@ -97806,16 +97959,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -97827,14 +97970,13 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/org-center/{orgId}/products",
+        "summary": "GET /org-center/:orgId/products",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_postOrgCenterOrgidProducts",
         "parameters": [
           {
@@ -97977,16 +98119,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -97998,11 +98130,11 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/org-center/{orgId}/products",
+        "summary": "POST /org-center/:orgId/products",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/org-center/{orgId}/profile": {
@@ -98170,7 +98302,6 @@
     },
     "/api/v1/org-center/{orgId}/stats": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidStats",
         "parameters": [
           {
@@ -98273,16 +98404,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -98294,18 +98415,25 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/org-center/{orgId}/stats",
+        "summary": "GET /org-center/:orgId/stats",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/org-center/{orgId}/subscriptions": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidSubscriptions",
         "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -98447,9 +98575,19 @@
           },
           {
             "name": "orgId",
-            "required": true,
-            "in": "path",
+            "required": false,
+            "in": "query",
             "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
               "type": "string"
             }
           }
@@ -98545,16 +98683,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -98566,14 +98694,13 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/org-center/{orgId}/subscriptions",
+        "summary": "GET /org-center/:orgId/subscriptions",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_postOrgCenterOrgidSubscriptions",
         "parameters": [
           {
@@ -98716,16 +98843,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -98737,16 +98854,15 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/org-center/{orgId}/subscriptions",
+        "summary": "POST /org-center/:orgId/subscriptions",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/org-subscriptions/{id}/invoice-requests": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdInvoiceRequests",
         "parameters": [
           {
@@ -98889,16 +99005,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -98910,16 +99016,15 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/org-subscriptions/{id}/invoice-requests",
+        "summary": "POST /org-subscriptions/:id/invoice-requests",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/org-subscriptions/{id}/pay": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdPay",
         "parameters": [
           {
@@ -98966,7 +99071,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlanPayInputDto"
+                "$ref": "#/components/schemas/PayDto"
               }
             }
           }
@@ -98977,7 +99082,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PlanPaymentDtoResponse"
+                  "$ref": "#/components/schemas/PaymentViewDtoResponse"
                 }
               }
             }
@@ -99062,16 +99167,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -99083,20 +99178,19 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/org-subscriptions/{id}/pay",
+        "summary": "POST /org-subscriptions/:id/pay",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/org-center/{orgId}/products/{id}": {
       "delete": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_deleteOrgCenterOrgidProductsId",
         "parameters": [
           {
-            "name": "id",
+            "name": "orgId",
             "required": true,
             "in": "path",
             "schema": {
@@ -99104,7 +99198,7 @@
             }
           },
           {
-            "name": "orgId",
+            "name": "id",
             "required": true,
             "in": "path",
             "schema": {
@@ -99233,16 +99327,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -99254,18 +99338,17 @@
             }
           }
         },
-        "summary": "DRAFT · DELETE /api/v1/org-center/{orgId}/products/{id}",
+        "summary": "DELETE /org-center/:orgId/products/:id",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsPublicController_patchOrgCenterOrgidProductsId",
         "parameters": [
           {
-            "name": "id",
+            "name": "orgId",
             "required": true,
             "in": "path",
             "schema": {
@@ -99273,7 +99356,7 @@
             }
           },
           {
-            "name": "orgId",
+            "name": "id",
             "required": true,
             "in": "path",
             "schema": {
@@ -99412,16 +99495,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -99433,11 +99506,11 @@
             }
           }
         },
-        "summary": "DRAFT · PATCH /api/v1/org-center/{orgId}/products/{id}",
+        "summary": "PATCH /org-center/:orgId/products/:id",
         "tags": [
           "Plan · organizations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/org-center/{orgId}/members/{id}": {
@@ -99774,6 +99847,1411 @@
           }
         },
         "summary": "POST /api/v1/org-center/{orgId}/members/{id}/revoke",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/orgs/{orgId}/products": {
+      "get": {
+        "operationId": "PlanOrganizationsPublicController_getOrgsOrgidProducts",
+        "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgProductDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "GET /orgs/:orgId/products",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/orgs/{orgId}/products/{id}": {
+      "get": {
+        "operationId": "PlanOrganizationsPublicController_getOrgsOrgidProductsId",
+        "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgProductDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "GET /orgs/:orgId/products/:id",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/org-center/{orgId}/invoice-requests": {
+      "get": {
+        "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidInvoiceRequests",
+        "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgInvoiceRequestDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /org-center/:orgId/invoice-requests",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/org-subscriptions/{id}": {
+      "get": {
+        "operationId": "PlanOrganizationsPublicController_getOrgSubscriptionsId",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSubscriptionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /org-subscriptions/:id",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/org-subscriptions/{id}/payment": {
+      "get": {
+        "operationId": "PlanOrganizationsPublicController_getOrgSubscriptionsIdPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentViewDtoNullableResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /org-subscriptions/:id/payment",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/org-subscriptions/{id}/cancel": {
+      "post": {
+        "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /org-subscriptions/:id/cancel",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/org-subscriptions/{id}/payment/close": {
+      "post": {
+        "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdPaymentClose",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /org-subscriptions/:id/payment/close",
         "tags": [
           "Plan · organizations · public"
         ],
@@ -100205,7 +101683,6 @@
     },
     "/api/admin/v1/org-invoice-requests": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgInvoiceRequests",
         "parameters": [
           {
@@ -100346,6 +101823,24 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -100439,16 +101934,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -100468,16 +101953,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-invoice-requests",
+        "summary": "GET /org-invoice-requests",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-plans": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgPlans",
         "parameters": [
           {
@@ -100618,6 +102102,24 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -100711,16 +102213,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -100740,14 +102232,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-plans",
+        "summary": "GET /org-plans",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_postOrgPlans",
         "parameters": [
           {
@@ -100882,16 +102373,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -100911,16 +102392,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/org-plans",
+        "summary": "POST /org-plans",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-promotions": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgPromotions",
         "parameters": [
           {
@@ -101061,6 +102541,24 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -101154,16 +102652,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -101183,14 +102671,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-promotions",
+        "summary": "GET /org-promotions",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_postOrgPromotions",
         "parameters": [
           {
@@ -101325,16 +102812,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -101354,16 +102831,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/org-promotions",
+        "summary": "POST /org-promotions",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-subscriptions": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgSubscriptions",
         "parameters": [
           {
@@ -101504,6 +102980,24 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -101597,16 +103091,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -101626,11 +103110,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-subscriptions",
+        "summary": "GET /org-subscriptions",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/orgs": {
@@ -102358,7 +103842,6 @@
     },
     "/api/admin/v1/org-invoice-requests/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgInvoiceRequestsId",
         "parameters": [
           {
@@ -102461,16 +103944,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -102490,16 +103963,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-invoice-requests/{id}",
+        "summary": "GET /org-invoice-requests/:id",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-plans/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgPlansId",
         "parameters": [
           {
@@ -102602,16 +104074,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -102631,14 +104093,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-plans/{id}",
+        "summary": "GET /org-plans/:id",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_patchOrgPlansId",
         "parameters": [
           {
@@ -102781,16 +104242,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -102810,16 +104261,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/org-plans/{id}",
+        "summary": "PATCH /org-plans/:id",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-promotions/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgPromotionsId",
         "parameters": [
           {
@@ -102922,16 +104372,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -102951,14 +104391,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-promotions/{id}",
+        "summary": "GET /org-promotions/:id",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_patchOrgPromotionsId",
         "parameters": [
           {
@@ -103101,16 +104540,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -103130,16 +104559,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/org-promotions/{id}",
+        "summary": "PATCH /org-promotions/:id",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-subscriptions/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_getOrgSubscriptionsId",
         "parameters": [
           {
@@ -103242,16 +104670,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -103271,11 +104689,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/org-subscriptions/{id}",
+        "summary": "GET /org-subscriptions/:id",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/orgs/{id}": {
@@ -103739,7 +105157,6 @@
     },
     "/api/admin/v1/org-invoice-requests/{id}/issue": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_postOrgInvoiceRequestsIdIssue",
         "parameters": [
           {
@@ -103882,16 +105299,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -103911,16 +105318,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/org-invoice-requests/{id}/issue",
+        "summary": "POST /org-invoice-requests/:id/issue",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/org-subscriptions/{id}/confirm-offline": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdConfirmOffline",
         "parameters": [
           {
@@ -104063,16 +105469,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -104092,11 +105488,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/org-subscriptions/{id}/confirm-offline",
+        "summary": "POST /org-subscriptions/:id/confirm-offline",
         "tags": [
           "Plan · organizations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/orgs/{id}/offline": {
@@ -105228,6 +106624,2009 @@
           }
         ],
         "summary": "POST /api/admin/v1/orgs/{orgId}/members/{id}/revoke",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-products": {
+      "get": {
+        "operationId": "PlanOrganizationsAdminController_getOrgProducts",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orgId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgProductDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GET /org-products",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      },
+      "post": {
+        "operationId": "PlanOrganizationsAdminController_postOrgProducts",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOrgProductInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgProductDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /org-products",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-products/{id}": {
+      "get": {
+        "operationId": "PlanOrganizationsAdminController_getOrgProductsId",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgProductDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GET /org-products/:id",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      },
+      "patch": {
+        "operationId": "PlanOrganizationsAdminController_patchOrgProductsId",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgProductPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgProductDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "PATCH /org-products/:id",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      },
+      "delete": {
+        "operationId": "PlanOrganizationsAdminController_deleteOrgProductsId",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DELETE /org-products/:id",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/orgs/{orgId}/center": {
+      "get": {
+        "operationId": "PlanOrganizationsAdminController_getOrgsOrgidCenter",
+        "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgCenterDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GET /orgs/:orgId/center",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-subscriptions/{id}/payments": {
+      "get": {
+        "operationId": "PlanOrganizationsAdminController_getOrgSubscriptionsIdPayments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentRecordDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GET /org-subscriptions/:id/payments",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-invoice-requests/{id}/reject": {
+      "post": {
+        "operationId": "PlanOrganizationsAdminController_postOrgInvoiceRequestsIdReject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgInvoiceRejectDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgInvoiceRequestDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /org-invoice-requests/:id/reject",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-subscriptions/{id}/cancel": {
+      "post": {
+        "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /org-subscriptions/:id/cancel",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-subscriptions/{id}/payment/refund": {
+      "post": {
+        "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdPaymentRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentViewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /org-subscriptions/:id/payment/refund",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-subscriptions/{id}/refund-offline": {
+      "post": {
+        "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdRefundOffline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgOfflineRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSubscriptionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /org-subscriptions/:id/refund-offline",
+        "tags": [
+          "Plan · organizations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/org-subscriptions/{id}/payments/{paymentId}/refresh": {
+      "post": {
+        "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdPaymentsPaymentidRefresh",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentViewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /org-subscriptions/:id/payments/:paymentId/refresh",
         "tags": [
           "Plan · organizations · admin"
         ],
@@ -170300,7 +173699,8 @@
               "enum": [
                 "ORDER",
                 "REGISTRATION",
-                "LEARN_ORDER"
+                "LEARN_ORDER",
+                "ORG_SUBSCRIPTION"
               ]
             }
           }
@@ -177939,6 +181339,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "ORG_PRODUCT_IMAGE",
                 "COMMUNITY_IMAGE",
                 "HOMEWORK_MEDIA",
                 "HOMEWORK_FEEDBACK",
@@ -177946,6 +181347,8 @@
                 "REGISTRATION_ATTACHMENT",
                 "VERIFICATION_EVIDENCE",
                 "YEARBOOK_COVER",
+                "ORG_PRODUCT_IMAGE",
+                "ORG_INVOICE",
                 "GEAR_MODEL_3D",
                 "HOMEWORK_FEEDBACK",
                 "YEARBOOK_COVER",
@@ -202887,7 +206290,8 @@
             "enum": [
               "ORDER",
               "REGISTRATION",
-              "LEARN_ORDER"
+              "LEARN_ORDER",
+              "ORG_SUBSCRIPTION"
             ]
           },
           "businessId": {
@@ -203034,7 +206438,8 @@
             "enum": [
               "ORDER",
               "REGISTRATION",
-              "LEARN_ORDER"
+              "LEARN_ORDER",
+              "ORG_SUBSCRIPTION"
             ]
           },
           "businessId": {
@@ -209420,6 +212825,13 @@
       "OrgPlanOfferDto": {
         "type": "object",
         "properties": {
+          "durationMonths": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "appliedPromotionId": {
+            "type": "string"
+          },
           "plan": {
             "$ref": "#/components/schemas/OrgPlanDto"
           },
@@ -209435,6 +212847,7 @@
           }
         },
         "required": [
+          "durationMonths",
           "plan",
           "promotions",
           "payableAmount"
@@ -209464,6 +212877,15 @@
           },
           "isFallback": {
             "type": "boolean"
+          },
+          "membershipStatus": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ACTIVE",
+              "GRACE",
+              "EXPIRED"
+            ]
           },
           "id": {
             "type": "string"
@@ -209518,6 +212940,7 @@
         "required": [
           "locale",
           "isFallback",
+          "membershipStatus",
           "id",
           "slug",
           "name",
@@ -209729,6 +213152,10 @@
       "OrgStatsDto": {
         "type": "object",
         "properties": {
+          "teamsUsing": {
+            "type": "integer",
+            "minimum": 0
+          },
           "profileViews": {
             "type": "integer",
             "minimum": 0
@@ -209739,15 +213166,18 @@
           },
           "matchedRequests": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "nullable": true
           },
           "quotes": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "nullable": true
           },
           "completedDeals": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "nullable": true
           },
           "periodFrom": {
             "type": "string",
@@ -209761,6 +213191,7 @@
           }
         },
         "required": [
+          "teamsUsing",
           "profileViews",
           "productViews",
           "matchedRequests",
@@ -209776,6 +213207,35 @@
           "id": {
             "type": "string",
             "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "amountBase": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paymentDeadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "benefits": {
+            "$ref": "#/components/schemas/OrgBenefitsDto"
           },
           "orgId": {
             "type": "string",
@@ -209832,14 +213292,16 @@
           },
           "paidOffline": {
             "type": "boolean"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 0
           }
         },
         "required": [
           "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "amountBase",
+          "paymentDeadlineAt",
+          "benefits",
           "orgId",
           "planId",
           "status",
@@ -209848,8 +213310,7 @@
           "listPrice",
           "payAmount",
           "currency",
-          "paidOffline",
-          "version"
+          "paidOffline"
         ]
       },
       "OrgCenterDto": {
@@ -210095,6 +213556,16 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageDto"
+            }
+          },
+          "teamCount": {
+            "type": "integer",
+            "minimum": 0
+          },
           "name": {
             "type": "object",
             "additionalProperties": {
@@ -210134,6 +213605,8 @@
           "version",
           "createdAt",
           "updatedAt",
+          "images",
+          "teamCount",
           "name",
           "imageFileIds",
           "enabled",
@@ -210209,10 +213682,17 @@
           },
           "gearModelId": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 64,
+            "nullable": true
           },
           "price": {
-            "$ref": "#/components/schemas/PlanMoneyDto"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanMoneyDto"
+              }
+            ]
           },
           "enabled": {
             "type": "boolean"
@@ -210444,6 +213924,14 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "fileUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "当前机构管理者或后台可读，签名有效期 300 秒"
+          },
+          "reason": {
+            "type": "string"
+          },
           "title": {
             "type": "string",
             "maxLength": 200
@@ -210539,6 +214027,33 @@
           "data"
         ]
       },
+      "PayDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "JSAPI",
+              "H5",
+              "NATIVE",
+              "PC",
+              "WAP",
+              "PAYPAL"
+            ]
+          },
+          "returnUrl": {
+            "type": "string"
+          },
+          "expectedAmountBase": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "method",
+          "returnUrl"
+        ]
+      },
       "OrgProductPatchDto": {
         "type": "object",
         "properties": {
@@ -210563,10 +214078,17 @@
           },
           "gearModelId": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 64,
+            "nullable": true
           },
           "price": {
-            "$ref": "#/components/schemas/PlanMoneyDto"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanMoneyDto"
+              }
+            ]
           },
           "enabled": {
             "type": "boolean"
@@ -210606,6 +214128,68 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "OrgInvoiceRequestDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgInvoiceRequestDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "OrgInvoiceRequestDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrgInvoiceRequestDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PaymentViewDtoNullableResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "OrgCategoryDtoPageDto": {
@@ -210691,51 +214275,6 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrgCategoryDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "OrgInvoiceRequestDtoPageDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrgInvoiceRequestDto"
-            }
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "pageSize",
-          "items"
-        ]
-      },
-      "OrgInvoiceRequestDtoPageResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OrgInvoiceRequestDtoPageDto"
               }
             ]
           }
@@ -211325,7 +214864,8 @@
         "properties": {
           "fileId": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 64,
+            "format": "org-invoice"
           },
           "reason": {
             "type": "string",
@@ -211339,6 +214879,108 @@
         "required": [
           "fileId",
           "version"
+        ]
+      },
+      "AdminOrgProductInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "imageFileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "gearModelId": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true
+          },
+          "price": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanMoneyDto"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "orgId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "name",
+          "imageFileIds",
+          "enabled",
+          "orgId"
+        ]
+      },
+      "OrgInvoiceRejectDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ]
+      },
+      "OrgOfflineRefundDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string"
+          },
+          "refundedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "amount",
+          "currency",
+          "refundedAt",
+          "reference",
+          "reason"
         ]
       },
       "SchoolDto": {
@@ -220487,6 +224129,12 @@
       "UploadLimitsSettingDto": {
         "type": "object",
         "properties": {
+          "ORG_PRODUCT_IMAGE": {
+            "$ref": "#/components/schemas/UploadLimitSettingDto"
+          },
+          "ORG_INVOICE": {
+            "$ref": "#/components/schemas/UploadLimitSettingDto"
+          },
           "GEAR_MODEL_3D": {
             "$ref": "#/components/schemas/UploadLimitSettingDto"
           },
@@ -220531,6 +224179,8 @@
           }
         },
         "required": [
+          "ORG_PRODUCT_IMAGE",
+          "ORG_INVOICE",
           "GEAR_MODEL_3D",
           "COMMUNITY_IMAGE",
           "HOMEWORK_MEDIA",
@@ -234254,50 +237904,6 @@
           "data"
         ]
       },
-      "PaymentViewDtoNullableResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentViewDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "PayDto": {
-        "type": "object",
-        "properties": {
-          "method": {
-            "type": "string",
-            "enum": [
-              "JSAPI",
-              "H5",
-              "NATIVE",
-              "PC",
-              "WAP",
-              "PAYPAL"
-            ]
-          },
-          "returnUrl": {
-            "type": "string"
-          },
-          "expectedAmountBase": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "method",
-          "returnUrl"
-        ]
-      },
       "PaymentCallbackDto": {
         "type": "object",
         "properties": {
@@ -235508,6 +239114,7 @@
           "purpose": {
             "type": "string",
             "enum": [
+              "ORG_PRODUCT_IMAGE",
               "COMMUNITY_IMAGE",
               "HOMEWORK_MEDIA",
               "HOMEWORK_FEEDBACK",
@@ -235643,6 +239250,8 @@
           "purpose": {
             "type": "string",
             "enum": [
+              "ORG_PRODUCT_IMAGE",
+              "ORG_INVOICE",
               "GEAR_MODEL_3D",
               "HOMEWORK_FEEDBACK",
               "YEARBOOK_COVER",
@@ -235692,6 +239301,8 @@
           "purpose": {
             "type": "string",
             "enum": [
+              "ORG_PRODUCT_IMAGE",
+              "ORG_INVOICE",
               "GEAR_MODEL_3D",
               "HOMEWORK_FEEDBACK",
               "YEARBOOK_COVER",

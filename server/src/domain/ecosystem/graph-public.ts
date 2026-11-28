@@ -7,6 +7,7 @@ import { PublicReview } from '../review/public-review';
 import { GraphCatalog } from './graph-catalog';
 import { GraphRelations } from './graph-relations';
 import { PlanListQueryDto } from './shared.dto';
+import { orgMembershipStatus, recordOrgView } from './org-billing';
 type Row = Record<string, unknown> & { id: string };
 
 /** Explicit public views; administrative fields never enter these payloads. */
@@ -39,6 +40,7 @@ export class GraphPublic {
       ...(r.website ? { website: String(r.website) } : {}),
       claimStatus: r.claimStatus === 'CLAIMED' ? 'CLAIMED' : 'UNCLAIMED',
       foundingPartner: r.foundingPartner === true,
+      membershipStatus: await orgMembershipStatus(this.db, r.id),
       ...localizedInfo(r.name, lang, locales),
     };
   }
@@ -57,6 +59,7 @@ export class GraphPublic {
       this.catalog.detail('orgs', id),
       this.db.locale.findMany(),
     ]);
+    await recordOrgView(this.db, (row as Row).id, 'org_profile_views');
     return this.orgView(row as Row, lang, locales);
   }
   async person(id: string, lang: string) {

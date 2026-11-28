@@ -16,6 +16,8 @@ import { Principal } from '../auth/sessions';
 import { Settings, businessDate } from '../site/settings';
 import { ADMIN_PURPOSES, FileQueryDto, USER_PURPOSES, UploadInputDto } from './dto';
 import { MIME_EXT, sniffFile } from './sniff';
+import { policyMinor } from '../ecosystem/policies';
+import { activeRoles } from '../ecosystem/identity';
 interface Limit {
   mime: string[];
   maxBytes: number;
@@ -68,9 +70,13 @@ export class Files implements OnApplicationBootstrap {
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
     const limit = await this.limit(purpose);
     if (
-      ['COMMUNITY_IMAGE', 'VERIFICATION_EVIDENCE', 'HOMEWORK_MEDIA', 'HOMEWORK_FEEDBACK'].includes(
-        purpose,
-      ) &&
+      [
+        'ORG_INVOICE',
+        'COMMUNITY_IMAGE',
+        'VERIFICATION_EVIDENCE',
+        'HOMEWORK_MEDIA',
+        'HOMEWORK_FEEDBACK',
+      ].includes(purpose) &&
       limit?.bucket !== 'PRIVATE'
     )
       throw new BizException('VALIDATION_FAILED', 400, {
@@ -93,6 +99,23 @@ export class Files implements OnApplicationBootstrap {
     await this.db.client.$transaction(
       async (tx) => {
         await this.writer(tx, p);
+        if (purpose === 'ORG_PRODUCT_IMAGE' && p.typ === 'user') {
+          const user = await tx.user.findUniqueOrThrow({ where: { id: p.id } });
+          if (
+            policyMinor(user) ||
+            !(await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled
+          )
+            throw new BizException('FORBIDDEN');
+          if (
+            !(await tx.orgMember.count({
+              where: { userId: p.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN'] } },
+            })) &&
+            !(await tx.scopeRole.count({
+              where: { ...activeRoles(), userId: p.id, scopeType: 'ORG', role: 'ORG_ADMIN' },
+            }))
+          )
+            throw new BizException('FORBIDDEN');
+        }
         if (
           purpose === 'COMMUNITY_IMAGE' &&
           !(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled
@@ -393,13 +416,15 @@ export class Files implements OnApplicationBootstrap {
       throw new BizException('NOT_FOUND');
     if (p.typ === 'admin') {
       const permission =
-        file.purpose === 'VERIFICATION_EVIDENCE'
-          ? 'ecosystem_claims:read'
-          : file.purpose === 'REGISTRATION_ATTACHMENT' || file.purpose === 'REGISTRATION_DOCUMENT'
-            ? 'registration:read'
-            : file.purpose === 'RESULT_IMPORT'
-              ? 'result:write'
-              : 'file:read';
+        file.purpose === 'ORG_INVOICE'
+          ? 'ecosystem_organizations:read'
+          : file.purpose === 'VERIFICATION_EVIDENCE'
+            ? 'ecosystem_claims:read'
+            : file.purpose === 'REGISTRATION_ATTACHMENT' || file.purpose === 'REGISTRATION_DOCUMENT'
+              ? 'registration:read'
+              : file.purpose === 'RESULT_IMPORT'
+                ? 'result:write'
+                : 'file:read';
       if (!(await this.admins.me(p.id)).permissions.includes(permission))
         throw new BizException('FORBIDDEN');
     }

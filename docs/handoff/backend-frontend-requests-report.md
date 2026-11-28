@@ -119,3 +119,15 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 乐团管理员使用 `POST /teams/{id}/gear` 与 `PATCH/DELETE /team-gear/{id}`；机构 OWNER/ADMIN 可管理自身 SELLER/REPAIRER 关联。当前权限每次复核；公开墙省略 dealId。后台“装备库与装备墙”维护型号、分类、关联与墙记录；合并只收真实 ID，同类同品牌，保留目标资料并原子迁移关联。model3d 返回 id/url；文件先走管理员上传 GEAR_MODEL_3D（20 MiB、自包含 GLB 2），imageFileIds 走 CONTENT_IMAGE。迁移 46 已应用 DEV/TEST，演示草稿重跑不覆盖人工记录/开关。gear、community 均保持关，DEV 七项原联调开关保留。
 
 验证：装备 2 项端到端通过（含真实本机 MinIO 上传、版本冲突、私有成交号、分类隐藏和别名自合并拒绝）；既有图谱补录/分享/披露 3 套共 10 项通过；装备单元与契约 8 项通过；后端类型/ESLint、后台构建、api-types 检查通过（原 Vite 大包警告保留）。浏览器编辑分类成功且持久化，console errors=[]，临时账号/数据已清理。定向独立静态复核修正自合并风险，最终范围内无确定阻断；不代表部署验收。日志为 `server/.local/full-plan/gear-{e2e-accepted,unit-contract,lint-final,typecheck-final,admin-build-final,types-check,seed-ui,ui-cleanup}.log` 和 gear-browser.txt。首轮 12 项端到端中 11 通过、1 因测试误读数组响应失败；后续 GLB 样本及返回字段断言修正后，两项装备测试完整通过，原失败日志保留，未改变生产行为迎合断言。
+
+## WP2.7 会员与 WP2.8 机构中心接口（2026-11-28）
+
+**代码完成、本地流程完成；外部平台实测未完成，北京未更新。** DEV/TEST 迁移累计 47 项，套餐、优惠、订阅、发票、产品五表；后台“机构会员与产品”可配置、确认线下到账/退款、核对在线付款和处理发票。演示套餐与优惠均禁用，重跑稳定且不改开关。19 项新增操作、25 项草案转实现，计划操作共 685（555 实现、22 沿用、108 草案），OpenAPI/api-types 已同步。
+
+前端用 `GET /org-plans?orgId=` 获取当前机构报价，`POST /org-center/{orgId}/subscriptions` 带 expectedAmount；免费立即开通，付费保存价格/权益快照。`/org-subscriptions/{id}/pay` 改用共用 PayDto（method、returnUrl）和 PaymentViewDto；支付开关与当前管理资格均检查。另有订阅详情、payment、payment/close、cancel。发票申请沿用原路径，机构发票列表在 `/org-center/{orgId}/invoice-requests`，fileUrl 为 5 分钟私密签名。公开 orgs 增 membershipStatus，不含金额或套餐档次。
+
+机构中心、产品/成员/统计接口已实现。用户产品图片用途 ORG_PRODUCT_IMAGE，后台 CONTENT_IMAGE 或 ORG_PRODUCT_IMAGE；发票仅管理员 ORG_INVOICE 私密 PDF。公开产品在 `/orgs/{orgId}/products` 及 `/{id}`，可关联装备型号。套餐约束产品、成员与品牌帖；到期保留已有公开内容。WP2.8 的报价沟通与需求统计仍随 WP2.6 接入，前台归 Claude。
+
+验证：机构 2 项端到端、学习付费 7 项回归、价格/月末与契约 8 项通过；品牌额度接入后定向开通/额度/到期用例通过。浏览器套餐编辑持久化、console errors=[]；本机 MinIO 私密 PDF 上传/下载通过。后端类型/ESLint、后台构建/类型、api-types 检查通过（既有 Vite 大包提示保留）。定向独立静态复核发现免费累积年限，已修正且回归覆盖。证据在 `server/.local/full-plan/org-*`：e2e-regression、brand-expiry、unit-contract、admin-build、types-check、seed-ui、ui-cleanup；图谱旧隐私断言随新增公开状态更新后单项复测，见 graph-targeted-final。
+
+保留的失败记录：初次测试编译暴露继承 DTO 重复字段，已删除重复声明；跨北京时间日期统计漏计已修复；首次组合命令误写图谱文件名导致该套未运行，另外两套 9 项通过；图谱原套 5 通过、1 旧字段断言失败，单项执行又暴露依赖前序开关设置，已使该用例自行准备机构开关。真实支付商户、对象存储和服务号待账号；站内提醒及 MOCK 付款不能视为外部验收。

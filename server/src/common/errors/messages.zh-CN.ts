@@ -14,7 +14,7 @@ export default {
   ACCOUNT_DELETION_PENDING: '账号处于注销冷静期',
   CONSENT_REQUIRED: '需要先同意最新版本的协议',
   FEATURE_DISABLED: '功能未开启',
-  MEMBERSHIP_REQUIRED: '需要有效的联盟会员',
+  MEMBERSHIP_REQUIRED: '需要有效的会员资格',
   NOT_FOUND: '资源不存在',
   PHONE_TAKEN: '手机号已被其他账号验证使用',
   EMAIL_TAKEN: '邮箱已被其他账号验证使用',

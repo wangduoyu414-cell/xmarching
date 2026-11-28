@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/org-membership',
+        name: ['机构会员与产品', 'Organization membership and products'],
+        permission: 'ecosystem_organizations:read',
+      },
+      {
         path: '/ecosystem/gear',
         name: ['装备库与装备墙', 'Equipment library and team gear'],
         permission: 'ecosystem_gear:read',

@@ -1027,12 +1027,12 @@
     {
       "method": "GET",
       "path": "/api/v1/org-categories",
-      "response": "OrgCategoryDto",
+      "response": "OrgCategoryDtoList",
       "body": null,
       "group": "organizations",
       "audience": "public",
-      "shape": "array",
-      "query": null,
+      "shape": null,
+      "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
       "implementation": "implemented",
@@ -1049,7 +1049,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgid"
     },
     {
@@ -1074,10 +1074,10 @@
       "group": "organizations",
       "audience": "user",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OrgQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidProducts"
     },
     {
@@ -1091,7 +1091,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_postOrgCenterOrgidProducts"
     },
     {
@@ -1130,10 +1130,10 @@
       "group": "organizations",
       "audience": "user",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OrgQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidSubscriptions"
     },
     {
@@ -1147,7 +1147,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_postOrgCenterOrgidSubscriptions"
     },
     {
@@ -1161,7 +1161,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_patchOrgCenterOrgidProductsId"
     },
     {
@@ -1175,7 +1175,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_deleteOrgCenterOrgidProductsId"
     },
     {
@@ -1189,35 +1189,35 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidStats"
     },
     {
       "method": "GET",
       "path": "/api/v1/org-plans",
-      "response": "OrgPlanOfferDto",
+      "response": "OrgPlanOfferDtoList",
       "body": null,
       "group": "organizations",
       "audience": "public",
-      "shape": "array",
-      "query": null,
+      "shape": null,
+      "query": "OrgQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getOrgPlans"
     },
     {
       "method": "POST",
       "path": "/api/v1/org-subscriptions/{id}/pay",
-      "response": "PlanPaymentDto",
-      "body": "PlanPayInputDto",
+      "response": "PaymentViewDto",
+      "body": "PayDto",
       "group": "organizations",
       "audience": "user",
       "shape": null,
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdPay"
     },
     {
@@ -1231,7 +1231,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdInvoiceRequests"
     },
     {
@@ -4392,10 +4392,10 @@
       "group": "organizations",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OrgQueryDto",
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgPlans"
     },
     {
@@ -4409,7 +4409,7 @@
       "query": null,
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgPlansId"
     },
     {
@@ -4423,7 +4423,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgPlans"
     },
     {
@@ -4437,7 +4437,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_patchOrgPlansId"
     },
     {
@@ -4448,10 +4448,10 @@
       "group": "organizations",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OrgQueryDto",
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgPromotions"
     },
     {
@@ -4465,7 +4465,7 @@
       "query": null,
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgPromotionsId"
     },
     {
@@ -4479,7 +4479,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgPromotions"
     },
     {
@@ -4493,7 +4493,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_patchOrgPromotionsId"
     },
     {
@@ -4504,10 +4504,10 @@
       "group": "organizations",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OrgQueryDto",
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgSubscriptions"
     },
     {
@@ -4521,7 +4521,7 @@
       "query": null,
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgSubscriptionsId"
     },
     {
@@ -4535,7 +4535,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdConfirmOffline"
     },
     {
@@ -4546,10 +4546,10 @@
       "group": "organizations",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OrgQueryDto",
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgInvoiceRequests"
     },
     {
@@ -4563,7 +4563,7 @@
       "query": null,
       "permission": "ecosystem_organizations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_getOrgInvoiceRequestsId"
     },
     {
@@ -4577,7 +4577,7 @@
       "query": null,
       "permission": "ecosystem_organizations:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOrganizationsAdminController_postOrgInvoiceRequestsIdIssue"
     },
     {
@@ -9325,6 +9325,272 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanGearAdminController_deleteTeamGearId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/orgs/{orgId}/products",
+      "response": "OrgProductDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "public",
+      "shape": "page",
+      "query": "OrgQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_getOrgsOrgidProducts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/orgs/{orgId}/products/{id}",
+      "response": "OrgProductDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "public",
+      "shape": null,
+      "query": "OrgQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_getOrgsOrgidProductsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/org-center/{orgId}/invoice-requests",
+      "response": "OrgInvoiceRequestDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "user",
+      "shape": "page",
+      "query": "OrgQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_getOrgCenterOrgidInvoiceRequests"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/org-subscriptions/{id}",
+      "response": "OrgSubscriptionDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_getOrgSubscriptionsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/org-subscriptions/{id}/payment",
+      "response": "PaymentViewDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_getOrgSubscriptionsIdPayment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/org-subscriptions/{id}/cancel",
+      "response": "PlanOkDto",
+      "body": "PlanVersionDto",
+      "group": "organizations",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdCancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/org-subscriptions/{id}/payment/close",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_postOrgSubscriptionsIdPaymentClose"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/org-products",
+      "response": "OrgProductDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": "page",
+      "query": "OrgQueryDto",
+      "permission": "ecosystem_organizations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_getOrgProducts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/org-products",
+      "response": "OrgProductDto",
+      "body": "AdminOrgProductInputDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postOrgProducts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/org-products/{id}",
+      "response": "OrgProductDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_getOrgProductsId"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/org-products/{id}",
+      "response": "OrgProductDto",
+      "body": "OrgProductPatchDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_patchOrgProductsId"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/v1/org-products/{id}",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_deleteOrgProductsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/orgs/{orgId}/center",
+      "response": "OrgCenterDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_getOrgsOrgidCenter"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/org-subscriptions/{id}/payments",
+      "response": "AdminPaymentRecordDtoList",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_getOrgSubscriptionsIdPayments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/org-invoice-requests/{id}/reject",
+      "response": "OrgInvoiceRequestDto",
+      "body": "OrgInvoiceRejectDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postOrgInvoiceRequestsIdReject"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/org-subscriptions/{id}/cancel",
+      "response": "PlanOkDto",
+      "body": "PlanVersionDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdCancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/org-subscriptions/{id}/payment/refund",
+      "response": "PaymentViewDto",
+      "body": "OnlineRefundDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdPaymentRefund"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/org-subscriptions/{id}/refund-offline",
+      "response": "OrgSubscriptionDto",
+      "body": "OrgOfflineRefundDto",
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdRefundOffline"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/org-subscriptions/{id}/payments/{paymentId}/refresh",
+      "response": "PaymentViewDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_organizations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsAdminController_postOrgSubscriptionsIdPaymentsPaymentidRefresh"
     }
   ]
 }

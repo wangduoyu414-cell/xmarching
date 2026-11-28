@@ -31,6 +31,7 @@ export const optionSources: Record<string, string> = {
   eventId: 'events',
   teamId: 'teams',
   orgId: 'orgs',
+  planId: 'org-plans',
   brandOrgId: 'orgs',
   gearModelId: 'gear-models',
   workId: 'works',
@@ -227,9 +228,11 @@ export function ReferenceSelect({
 function ModelFileInput({
   value,
   onChange,
+  invoice = false,
 }: {
   value: unknown;
   onChange: (value: unknown) => void;
+  invoice?: boolean;
 }) {
   const { can } = useAuth(),
     { pick } = useI18n(),
@@ -238,9 +241,9 @@ function ModelFileInput({
     onBusy = useContext(UploadActivity);
   return (
     <Space direction="vertical">
-      {value ? <span>{pick(['已选择模型', 'Model selected'])}</span> : null}
+      {value ? <span>{pick(['已选择文件', 'File selected'])}</span> : null}
       <Upload
-        accept=".glb,model/gltf-binary"
+        accept={invoice ? '.pdf,application/pdf' : '.glb,model/gltf-binary'}
         showUploadList={false}
         disabled={!can('file:write') || busy}
         beforeUpload={async (file) => {
@@ -248,8 +251,10 @@ function ModelFileInput({
           onBusy?.(true);
           try {
             const ready = await uploadFile(
-              new File([file], file.name, { type: 'model/gltf-binary' }),
-              'GEAR_MODEL_3D',
+              new File([file], file.name, {
+                type: invoice ? 'application/pdf' : 'model/gltf-binary',
+              }),
+              invoice ? 'ORG_INVOICE' : 'GEAR_MODEL_3D',
             );
             onChange(ready.id);
           } catch (error) {
@@ -262,7 +267,9 @@ function ModelFileInput({
         }}
       >
         <Button loading={busy} disabled={!can('file:write')}>
-          {pick(['上传 GLB 模型', 'Upload GLB model'])}
+          {invoice
+            ? pick(['上传私密 PDF 发票', 'Upload private PDF invoice'])
+            : pick(['上传 GLB 模型', 'Upload GLB model'])}
         </Button>
       </Upload>
       {value ? (
@@ -750,8 +757,9 @@ export function Field({
         onChange={(v) => onChange({ ...map, [language]: v })}
       />
     );
-  } else if (name === 'model3dFileId')
-    control = <ModelFileInput value={value} onChange={onChange} />;
+  } else if (f.format === 'org-invoice')
+    control = <ModelFileInput value={value} onChange={onChange} invoice />;
+  else if (name === 'model3dFileId') control = <ModelFileInput value={value} onChange={onChange} />;
   else if (name.endsWith('FileId'))
     control = <FileInput name={name} value={value} onChange={onChange} />;
   else if (f.type === 'boolean')

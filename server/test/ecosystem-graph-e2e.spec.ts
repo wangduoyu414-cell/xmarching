@@ -207,6 +207,7 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       });
       await db.client.musicPiece.deleteMany({ where: { id: { in: musicIds } } });
       await db.client.orgMember.deleteMany({ where: { orgId: { in: orgIds } } });
+      await db.client.metricSnapshot.deleteMany({ where: { scope: { in: orgIds } } });
       await db.client.organization.deleteMany({ where: { id: { in: orgIds } } });
       await db.client.orgCategory.deleteMany({ where: { id: { in: categoryIds } } });
       await db.client.scopeRole.deleteMany({ where: { assignedBy: adminId } });
@@ -468,6 +469,10 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
     ).not.toContain('Private child');
   });
   test('organization category, owner permission and last-owner protection', async () => {
+    await db.client.featureFlag.update({
+      where: { key: 'organizations' },
+      data: { enabled: true },
+    });
     const cat = (
       await http('post', '/api/admin/v1/org-categories', 'admin', {
         code: 'graph-' + run,
@@ -517,10 +522,10 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       locale: 'zh-CN',
       isFallback: true,
       logo: null,
+      membershipStatus: 'NONE',
     });
     for (const key of [
       'payoutStatus',
-      'membershipStatus',
       'foundingBenefits',
       'foundingObligations',
       'foundingPartnerUntil',

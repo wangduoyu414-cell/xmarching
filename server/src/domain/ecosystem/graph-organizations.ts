@@ -14,10 +14,14 @@ import {
 } from './organizations.dto';
 import { PlanListQueryDto } from './shared.dto';
 import { schoolRecord } from './school-access';
+import { OrgBilling } from './org-billing';
 
 @Injectable()
 export class GraphOrganizations {
-  constructor(private readonly access: GraphAccess) {}
+  constructor(
+    private readonly access: GraphAccess,
+    private readonly billing: OrgBilling,
+  ) {}
   private run<T>(p: Principal, fn: (tx: GraphTx) => Promise<T>, write = true) {
     return this.access.run(p, fn, 'ecosystem_organizations', write, 'organizations');
   }
@@ -173,6 +177,13 @@ export class GraphOrganizations {
         title: input.title,
         status: revoke ? 'REVOKED' : 'ACTIVE',
       };
+      if (p.typ !== 'admin' && !revoke && (!old || old.status !== 'ACTIVE')) {
+        const benefits = await this.billing.entitlement(tx, orgId);
+        if (
+          (await tx.orgMember.count({ where: { orgId, status: 'ACTIVE' } })) >= benefits.memberSeats
+        )
+          throw new BizException('MEMBERSHIP_REQUIRED', 403, { reason: 'MEMBER_SEAT_QUOTA' });
+      }
       const row = old
         ? await tx.orgMember.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
         : await tx.orgMember.create({

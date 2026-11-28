@@ -19,6 +19,8 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  ORG_PRODUCT_IMAGE
+  ORG_INVOICE
   GEAR_MODEL_3D
   COMMUNITY_IMAGE
   HOMEWORK_MEDIA
@@ -2294,6 +2296,7 @@ enum PaymentBusinessType {
   ORDER
   REGISTRATION
   LEARN_ORDER
+  ORG_SUBSCRIPTION
 }
 
 enum PaymentStatus {
@@ -3071,6 +3074,8 @@ model Mentorship {
 }
 
 model Organization {
+  subscriptions        OrgSubscription[]
+  products             OrgProduct[]
   gear                 GearOrganization[]
   id                   String    @id @db.Char(26)
   slug                 String    @unique @db.VarChar(200)
@@ -3177,6 +3182,117 @@ model GearOrganization {
   @@unique([gearModelId, orgId, role])
   @@index([orgId])
   @@map("gear_organizations")
+}
+
+model OrgPlan {
+  id          String @id @db.Char(26)
+  code        String @unique @db.VarChar(64)
+  name        String @db.VarChar(200)
+  annualPrice Int @map("annual_price")
+  currency    String @db.VarChar(3)
+  benefits    Json
+  enabled     Boolean @default(false)
+  sort        Int @default(0)
+  version     Int @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  subscriptions OrgSubscription[]
+  @@map("org_plans")
+}
+
+model OrgPromotion {
+  id                 String @id @db.Char(26)
+  name               String @db.VarChar(200)
+  kind               String @db.VarChar(20)
+  value              Decimal @db.Decimal(16,4)
+  durationMonths     Int @map("duration_months")
+  joinFrom           DateTime @map("join_from") @db.DateTime(3)
+  joinTo             DateTime @map("join_to") @db.DateTime(3)
+  orgTypes           Json @map("org_types")
+  regionCodes        Json @map("region_codes")
+  foundingPartnerOnly Boolean @map("founding_partner_only")
+  autoApply          Boolean @map("auto_apply")
+  priority           Int @default(0)
+  enabled            Boolean @default(false)
+  version            Int @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  subscriptions      OrgSubscription[]
+  @@map("org_promotions")
+}
+
+model OrgSubscription {
+  id                String @id @db.Char(26)
+  orgId             String @map("org_id") @db.Char(26)
+  planId            String @map("plan_id") @db.Char(26)
+  promotionId       String? @map("promotion_id") @db.Char(26)
+  userId            String @map("user_id") @db.Char(26)
+  status            String @default("PENDING_PAYMENT") @db.VarChar(20)
+  pendingKey        String? @unique @map("pending_key") @db.Char(26)
+  startAt           DateTime @map("start_at") @db.DateTime(3)
+  endAt             DateTime @map("end_at") @db.DateTime(3)
+  graceUntil        DateTime @map("grace_until") @db.DateTime(3)
+  months            Int
+  graceDays         Int @map("grace_days")
+  listPrice         Int @map("list_price")
+  payAmount         Int @map("pay_amount")
+  amountBase        Int @map("amount_base")
+  currency          String @db.VarChar(3)
+  snapshot          Json
+  paymentDeadlineAt DateTime @map("payment_deadline_at") @db.DateTime(3)
+  paymentId         String? @map("payment_id") @db.Char(26)
+  paidOffline       Boolean @default(false) @map("paid_offline")
+  confirmedBy       String? @map("confirmed_by") @db.Char(26)
+  paidAt            DateTime? @map("paid_at") @db.DateTime(3)
+  refundedAt        DateTime? @map("refunded_at") @db.DateTime(3)
+  receipt           Json?
+  remindedAt        Json @map("reminded_at")
+  version           Int @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  org               Organization @relation(fields:[orgId],references:[id],onDelete:Restrict)
+  plan              OrgPlan @relation(fields:[planId],references:[id],onDelete:Restrict)
+  promotion         OrgPromotion? @relation(fields:[promotionId],references:[id],onDelete:Restrict)
+  invoices          OrgInvoiceRequest[]
+  @@index([orgId,status,endAt])
+  @@index([status,paymentDeadlineAt])
+  @@map("org_subscriptions")
+}
+
+model OrgInvoiceRequest {
+  id             String @id @db.Char(26)
+  subscriptionId String @unique @map("subscription_id") @db.Char(26)
+  title          String @db.VarChar(200)
+  taxNo          String @map("tax_no") @db.VarChar(200)
+  type           String @db.VarChar(20)
+  email          String @db.VarChar(200)
+  status         String @default("PENDING") @db.VarChar(20)
+  fileId         String? @map("file_id") @db.Char(26)
+  reason         String? @db.VarChar(2000)
+  version        Int @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  subscription   OrgSubscription @relation(fields:[subscriptionId],references:[id],onDelete:Restrict)
+  @@index([status,createdAt])
+  @@map("org_invoice_requests")
+}
+
+model OrgProduct {
+  id           String @id @db.Char(26)
+  orgId        String @map("org_id") @db.Char(26)
+  name         Json
+  description  Json?
+  imageFileIds Json @map("image_file_ids")
+  gearModelId  String? @map("gear_model_id") @db.Char(26)
+  price        Json?
+  enabled      Boolean @default(false)
+  deletedAt    DateTime? @map("deleted_at") @db.DateTime(3)
+  version      Int @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  org          Organization @relation(fields:[orgId],references:[id],onDelete:Restrict)
+  @@index([orgId,enabled])
+  @@map("org_products")
 }
 
 model OrgMember {

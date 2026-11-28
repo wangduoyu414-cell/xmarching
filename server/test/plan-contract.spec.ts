@@ -86,6 +86,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'learning.attendance',
       'learning.commerce',
       'community.contributions',
+      'org.subscription',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);

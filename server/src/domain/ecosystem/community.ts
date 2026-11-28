@@ -28,6 +28,7 @@ import { CommunityModeration, postSubject } from './moderation';
 import { policyMinor } from './policies';
 import { schoolNotice, schoolRecord } from './school-access';
 import { PlanListQueryDto } from './shared.dto';
+import { OrgBilling } from './org-billing';
 
 @Injectable()
 export class Community {
@@ -36,6 +37,7 @@ export class Community {
     private readonly moderation: CommunityModeration,
     private readonly files: Files,
     private readonly providers: Providers,
+    private readonly orgBilling: OrgBilling,
   ) {}
   private async spaceView(tx: GraphTx, p: Principal | undefined, s: Space) {
     let canWrite = false;
@@ -526,6 +528,9 @@ export class Community {
         throw new BizException('FORBIDDEN');
       if (!(await this.access.policies.forDomain(tx, 'community.sponsorship', p.id)).value.boolean)
         throw new BizException('POLICY_DENIED');
+      await this.orgBilling.access.feature(tx, 'organizations');
+      await this.orgBilling.authorize(tx, p, input.sponsorOrgId);
+      await this.orgBilling.entitlement(tx, input.sponsorOrgId);
     }
   }
   save(
@@ -576,7 +581,10 @@ export class Community {
       }
       if (!id && !parentId && merged.type === 'ANSWER') throw new BizException('VALIDATION_FAILED');
       await this.validatePost(tx, p, space, merged);
-      if (merged.isBrandContent && !old) {
+      if (
+        merged.isBrandContent &&
+        (!old?.isBrandContent || old.sponsorOrgId !== merged.sponsorOrgId)
+      ) {
         const day = new Date(Date.now() + 8 * 3600000),
           monday = new Date(
             Date.UTC(
@@ -586,12 +594,18 @@ export class Community {
             ) -
               8 * 3600000,
           );
-        const limit = (
-          await this.access.policies.forDomain(tx, 'community.orgWeeklyPostLimit', p.id)
-        ).value.number!;
+        const limit = Math.min(
+          (await this.access.policies.forDomain(tx, 'community.orgWeeklyPostLimit', p.id)).value
+            .number!,
+          (await this.orgBilling.entitlement(tx, merged.sponsorOrgId!)).weeklyBrandPosts,
+        );
         if (
           (await tx.communityPost.count({
-            where: { sponsorOrgId: merged.sponsorOrgId, createdAt: { gte: monday } },
+            where: {
+              sponsorOrgId: merged.sponsorOrgId,
+              createdAt: { gte: monday },
+              ...(id ? { id: { not: id } } : {}),
+            },
           })) >= limit
         )
           throw new BizException('POLICY_DENIED');

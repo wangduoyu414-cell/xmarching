@@ -1,4 +1,5 @@
 import { LearningOrders } from '../courses/learning-orders';
+import { OrgBilling } from '../ecosystem/org-billing';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -39,6 +40,7 @@ export class Payments implements OnApplicationBootstrap {
     private readonly consents: Consents,
     private readonly orders: Orders,
     private readonly learning: LearningOrders,
+    private readonly orgBilling: OrgBilling,
     private readonly orderTransitions: OrderTransitions,
     private readonly registrations: Registrations,
     private readonly registrationTransitions: RegistrationTransitions,
@@ -67,6 +69,16 @@ export class Payments implements OnApplicationBootstrap {
     const actor = req
       ? { type: 'USER' as const, id: req.principal!.id, sessionId: req.principal!.sessionId }
       : { type: 'SYSTEM' as const, id: null };
+    if (type === 'ORG_SUBSCRIPTION') {
+      const row = await this.orgBilling.locked(tx, id, actor);
+      return {
+        type,
+        row,
+        amount: row.payAmount,
+        currency: row.currency,
+        amountBase: row.amountBase,
+      } as const;
+    }
     if (type === 'LEARN_ORDER') {
       const row = await this.learning.locked(
         tx,
@@ -104,15 +116,17 @@ export class Payments implements OnApplicationBootstrap {
   }
   private async resolve(type: PaymentBusinessType, no: string, userId?: string, byId = false) {
     const row =
-      type === 'LEARN_ORDER'
-        ? await this.db.client.learnOrder.findFirst({ where: { id: no, userId } })
-        : type === 'ORDER'
-          ? await this.db.client.order.findFirst({
-              where: { ...(byId ? { id: no } : { orderNo: no }), userId },
-            })
-          : await this.db.client.registration.findFirst({
-              where: { ...(byId ? { id: no } : { no }), userId, targetType: 'EVENT' },
-            });
+      type === 'ORG_SUBSCRIPTION'
+        ? await this.db.client.orgSubscription.findFirst({ where: { id: no, userId } })
+        : type === 'LEARN_ORDER'
+          ? await this.db.client.learnOrder.findFirst({ where: { id: no, userId } })
+          : type === 'ORDER'
+            ? await this.db.client.order.findFirst({
+                where: { ...(byId ? { id: no } : { orderNo: no }), userId },
+              })
+            : await this.db.client.registration.findFirst({
+                where: { ...(byId ? { id: no } : { no }), userId, targetType: 'EVENT' },
+              });
     if (!row) throw new BizException('NOT_FOUND');
     return row.id;
   }
@@ -283,6 +297,7 @@ export class Payments implements OnApplicationBootstrap {
     return this.view(row);
   }
   private async changed(b: Business) {
+    if (b.type === 'ORG_SUBSCRIPTION') await this.jobs.revalidate(['orgs', 'org:' + b.row.orgId]);
     if (b.type === 'ORDER') await this.orders.changed(b.row.id);
     else if (b.type === 'REGISTRATION') await this.registrations.changed(b.row.targetId);
   }
@@ -493,9 +508,12 @@ export class Payments implements OnApplicationBootstrap {
         const paidAt = input.occurredAt ?? new Date();
         if (input.status === 'PAID') {
           const authorized =
-            b.type !== 'LEARN_ORDER' ||
             b.row.status !== 'AWAITING_PAYMENT' ||
-            (await this.learning.authorizeReceipt(tx, b.row));
+            (b.type === 'ORG_SUBSCRIPTION'
+              ? await this.orgBilling.authorizeReceipt(tx, b.row)
+              : b.type === 'LEARN_ORDER'
+                ? await this.learning.authorizeReceipt(tx, b.row)
+                : true);
           const late =
             !authorized ||
             p.status !== 'CREATED' ||
@@ -514,7 +532,20 @@ export class Payments implements OnApplicationBootstrap {
               paidAt: paidAt.toISOString(),
               remark: (gateway?.provider ?? 'MOCK') + ' ' + input.transactionId,
             };
-            if (b.type === 'LEARN_ORDER') {
+            if (b.type === 'ORG_SUBSCRIPTION') {
+              if (
+                p.amount !== (gateway ? b.row.amountBase : b.row.payAmount) ||
+                p.currency !== (gateway ? 'CNY' : b.row.currency)
+              )
+                throw new BizException('VALIDATION_FAILED');
+              await this.orgBilling.paid(tx, b.row.id, p.id, {
+                ...payment,
+                amount: b.row.payAmount,
+                currency: b.row.currency,
+                reference: payment.remark,
+                settlement: { amount: p.amount, currency: p.currency },
+              });
+            } else if (b.type === 'LEARN_ORDER') {
               // Gateways settle in CNY; preserve both the purchase quote and verified receipt.
               if (
                 p.amount !== (gateway ? b.row.amountBase : b.row.amount) ||
@@ -557,7 +588,10 @@ export class Payments implements OnApplicationBootstrap {
           else {
             exception = null;
             const value = { amount: p.refundAmount!, remark: p.refundRemark!, restock: p.restock };
-            if (b.type === 'LEARN_ORDER') {
+            if (b.type === 'ORG_SUBSCRIPTION') {
+              if (p.refundAmount !== p.amount) throw new BizException('VALIDATION_FAILED');
+              await this.orgBilling.refunded(tx, b.row.id, b.row.payAmount, input.occurredAt);
+            } else if (b.type === 'LEARN_ORDER') {
               if (p.refundAmount !== p.amount) throw new BizException('VALIDATION_FAILED');
               await this.learning.refunded(
                 tx,
@@ -660,11 +694,13 @@ export class Payments implements OnApplicationBootstrap {
           !p ||
           (!p.exception?.includes('LATE') &&
             !(
-              type === 'ORDER'
-                ? ['PAID', 'SHIPPED', 'COMPLETED']
-                : type === 'LEARN_ORDER'
-                  ? ['PAID']
-                  : ['CONFIRMED']
+              type === 'ORG_SUBSCRIPTION'
+                ? ['ACTIVE', 'GRACE', 'EXPIRED']
+                : type === 'ORDER'
+                  ? ['PAID', 'SHIPPED', 'COMPLETED']
+                  : type === 'LEARN_ORDER'
+                    ? ['PAID']
+                    : ['CONFIRMED']
             ).includes(b.row.status))
         )
           throw new BizException('INVALID_STATE_TRANSITION');
@@ -676,7 +712,8 @@ export class Payments implements OnApplicationBootstrap {
         )
           throw new BizException('VALIDATION_FAILED');
         if (
-          (type === 'LEARN_ORDER' && (input.amount !== p.amount || input.restock)) ||
+          (['LEARN_ORDER', 'ORG_SUBSCRIPTION'].includes(type) &&
+            (input.amount !== p.amount || input.restock)) ||
           input.amount > p.amount ||
           (type === 'REGISTRATION' && input.restock)
         )

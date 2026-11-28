@@ -1,3 +1,8 @@
+import { OrgBilling } from '../../domain/ecosystem/org-billing';
+import { OrgCenter } from '../../domain/ecosystem/org-center';
+import { Payments } from '../../domain/payments/payments';
+import { PayDto, PaymentViewDto } from '../../domain/payments/payment.dto';
+import { OrgQueryDto } from '../../domain/ecosystem/organizations.dto';
 import { Settings } from '../../domain/site/settings';
 import { GraphPublic } from '../../domain/ecosystem/graph-public';
 import { GraphReadQueryDto, OrganizationPublicDto } from '../../domain/ecosystem/graph-public.dto';
@@ -6,7 +11,7 @@ import { OrgMemberPatchDto } from '../../domain/ecosystem/organizations.dto';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
 import { GraphOrganizations } from '../../domain/ecosystem/graph-organizations';
 import { HttpRequest } from '../../common/http';
-import { auditActor } from '../../common/audit';
+import { auditActor, TransactionalAudit } from '../../common/audit';
 import { Idempotency } from '../../common/redis-tools';
 import { planWrite } from '../../common/plan-mutation';
 import { PlanMutation } from '../../common/plan-mutation';
@@ -34,8 +39,6 @@ import {
 } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   OrganizationPatchDto,
   OrganizationDto,
@@ -53,12 +56,7 @@ import {
   OrgStatsDto,
   OrgCenterDto,
 } from '../../domain/ecosystem/organizations.dto';
-import {
-  PlanOkDto,
-  PlanListQueryDto,
-  PlanPayInputDto,
-  PlanPaymentDto,
-} from '../../domain/ecosystem/shared.dto';
+import { PlanOkDto, PlanVersionDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 
 @ApiTags('Plan · organizations · public')
 @Controller('/api/v1')
@@ -69,6 +67,9 @@ export class PlanOrganizationsPublicController {
     private readonly settings: Settings,
     private readonly orgs: GraphOrganizations,
     private readonly idem: Idempotency,
+    private readonly billing: OrgBilling,
+    private readonly center: OrgCenter,
+    private readonly payments: Payments,
   ) {}
   @Get('org-categories')
   @ApiOperation({
@@ -86,23 +87,15 @@ export class PlanOrganizationsPublicController {
   @Get('org-plans')
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_getOrgPlans',
-    summary: 'DRAFT · GET /api/v1/org-plans',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /org-plans',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @Public()
   @ApiDataResponse(OrgPlanOfferDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgPlans() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_getOrgPlans',
-    });
+  async getOrgPlans(@Req() req: HttpRequest, @Query() query: OrgQueryDto) {
+    const result = await this.billing.plans(req.principal, query);
+    return 'items' in result ? result.items : [];
   }
 
   @Get('orgs')
@@ -122,23 +115,14 @@ export class PlanOrganizationsPublicController {
   @Get('org-center/:orgId')
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgid',
-    summary: 'DRAFT · GET /api/v1/org-center/{orgId}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /org-center/:orgId',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
   @ApiDataResponse(OrgCenterDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgCenterOrgid() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgid',
-    });
+  async getOrgCenterOrgid(@Req() req: HttpRequest, @Param('orgId') orgId: string) {
+    return this.center.center(req.principal!, orgId);
   }
 
   @Get('orgs/:slug')
@@ -207,47 +191,40 @@ export class PlanOrganizationsPublicController {
   @Get('org-center/:orgId/products')
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidProducts',
-    summary: 'DRAFT · GET /api/v1/org-center/{orgId}/products',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /org-center/:orgId/products',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
   @ApiDataResponse(OrgProductDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgCenterOrgidProducts(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidProducts',
-    });
+  async getOrgCenterOrgidProducts(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Query() query: OrgQueryDto,
+  ) {
+    return this.center.products(req.principal!, { ...query, orgId });
   }
 
   @Post('org-center/:orgId/products')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_postOrgCenterOrgidProducts',
-    summary: 'DRAFT · POST /api/v1/org-center/{orgId}/products',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /org-center/:orgId/products',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(OrgProductDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgCenterOrgidProducts(@Body() _input: OrgProductInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_postOrgCenterOrgidProducts',
-    });
+  async postOrgCenterOrgidProducts(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Body() input: OrgProductInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.center.saveProduct(req.principal!, orgId, input, auditActor(req)),
+    );
   }
 
   @Patch('org-center/:orgId/profile')
@@ -273,166 +250,145 @@ export class PlanOrganizationsPublicController {
   @Get('org-center/:orgId/stats')
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidStats',
-    summary: 'DRAFT · GET /api/v1/org-center/{orgId}/stats',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /org-center/:orgId/stats',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
   @ApiDataResponse(OrgStatsDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgCenterOrgidStats() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidStats',
-    });
+  async getOrgCenterOrgidStats(@Req() req: HttpRequest, @Param('orgId') orgId: string) {
+    return this.center.stats(req.principal!, orgId);
   }
 
   @Get('org-center/:orgId/subscriptions')
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidSubscriptions',
-    summary: 'DRAFT · GET /api/v1/org-center/{orgId}/subscriptions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /org-center/:orgId/subscriptions',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
   @ApiDataResponse(OrgSubscriptionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOrgCenterOrgidSubscriptions(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidSubscriptions',
-    });
+  async getOrgCenterOrgidSubscriptions(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Query() query: OrgQueryDto,
+  ) {
+    return this.billing.subscriptions(req.principal!, { ...query, orgId });
   }
 
   @Post('org-center/:orgId/subscriptions')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_postOrgCenterOrgidSubscriptions',
-    summary: 'DRAFT · POST /api/v1/org-center/{orgId}/subscriptions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /org-center/:orgId/subscriptions',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(OrgSubscriptionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgCenterOrgidSubscriptions(@Body() _input: OrgSubscriptionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_postOrgCenterOrgidSubscriptions',
-    });
+  async postOrgCenterOrgidSubscriptions(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Body() input: OrgSubscriptionInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.billing.subscribe(req.principal!, orgId, input, auditActor(req)),
+    );
   }
 
   @Post('org-subscriptions/:id/invoice-requests')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_postOrgSubscriptionsIdInvoiceRequests',
-    summary: 'DRAFT · POST /api/v1/org-subscriptions/{id}/invoice-requests',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /org-subscriptions/:id/invoice-requests',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(OrgInvoiceRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgSubscriptionsIdInvoiceRequests(@Body() _input: OrgInvoiceRequestInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_postOrgSubscriptionsIdInvoiceRequests',
-    });
+  async postOrgSubscriptionsIdInvoiceRequests(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: OrgInvoiceRequestInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.billing.invoiceRequest(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Post('org-subscriptions/:id/pay')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_postOrgSubscriptionsIdPay',
-    summary: 'DRAFT · POST /api/v1/org-subscriptions/{id}/pay',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /org-subscriptions/:id/pay',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(PlanPaymentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOrgSubscriptionsIdPay(@Body() _input: PlanPayInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_postOrgSubscriptionsIdPay',
-    });
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(PaymentViewDto)
+  async postOrgSubscriptionsIdPay(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PayDto,
+  ) {
+    await this.billing.subscriptions(req.principal!, { page: 1, pageSize: 1 }, id);
+    return planWrite(this.idem, req, () => this.payments.pay('ORG_SUBSCRIPTION', id, input, req));
   }
 
   @Delete('org-center/:orgId/products/:id')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_deleteOrgCenterOrgidProductsId',
-    summary: 'DRAFT · DELETE /api/v1/org-center/{orgId}/products/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /org-center/:orgId/products/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteOrgCenterOrgidProductsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_deleteOrgCenterOrgidProductsId',
-    });
+  async deleteOrgCenterOrgidProductsId(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.center.removeProduct(req.principal!, id, auditActor(req), orgId),
+    );
   }
 
   @Patch('org-center/:orgId/products/:id')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_patchOrgCenterOrgidProductsId',
-    summary: 'DRAFT · PATCH /api/v1/org-center/{orgId}/products/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /org-center/:orgId/products/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'orgId', type: String })
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(OrgProductDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchOrgCenterOrgidProductsId(@Body() _input: OrgProductPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'organizations',
-      operationId: 'PlanOrganizationsPublicController_patchOrgCenterOrgidProductsId',
-    });
+  async patchOrgCenterOrgidProductsId(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Body() input: OrgProductPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.center.saveProduct(req.principal!, orgId, input, auditActor(req), id),
+    );
   }
+
   @Patch('org-center/:orgId/members/:id')
   @PlanMutation()
   @HttpCode(200)
@@ -474,6 +430,122 @@ export class PlanOrganizationsPublicController {
   ) {
     return planWrite(this.idem, req, () =>
       this.orgs.saveMember(req.principal!, orgId, input, auditActor(req), id, true),
+    );
+  }
+  @Get('orgs/:orgId/products')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_getOrgsOrgidProducts',
+    summary: 'GET /orgs/:orgId/products',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @Public()
+  @ApiParam({ name: 'orgId', type: String })
+  @ApiDataResponse(OrgProductDto, { page: true })
+  async getOrgsOrgidProducts(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Query() query: OrgQueryDto,
+  ) {
+    return this.center.products(undefined, { ...query, orgId });
+  }
+  @Get('orgs/:orgId/products/:id')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_getOrgsOrgidProductsId',
+    summary: 'GET /orgs/:orgId/products/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @Public()
+  @ApiParam({ name: 'orgId', type: String })
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(OrgProductDto)
+  async getOrgsOrgidProductsId(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Query() query: OrgQueryDto,
+  ) {
+    return this.center.products(undefined, { ...query, orgId }, id);
+  }
+  @Get('org-center/:orgId/invoice-requests')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_getOrgCenterOrgidInvoiceRequests',
+    summary: 'GET /org-center/:orgId/invoice-requests',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'orgId', type: String })
+  @ApiDataResponse(OrgInvoiceRequestDto, { page: true })
+  async getOrgCenterOrgidInvoiceRequests(
+    @Req() req: HttpRequest,
+    @Param('orgId') orgId: string,
+    @Query() query: OrgQueryDto,
+  ) {
+    return this.billing.invoices(req.principal!, { ...query, orgId });
+  }
+  @Get('org-subscriptions/:id')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_getOrgSubscriptionsId',
+    summary: 'GET /org-subscriptions/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(OrgSubscriptionDto)
+  async getOrgSubscriptionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.billing.subscriptions(req.principal!, { page: 1, pageSize: 1 }, id);
+  }
+  @Get('org-subscriptions/:id/payment')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_getOrgSubscriptionsIdPayment',
+    summary: 'GET /org-subscriptions/:id/payment',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PaymentViewDto, { nullable: true })
+  async getOrgSubscriptionsIdPayment(@Req() req: HttpRequest, @Param('id') id: string) {
+    await this.billing.subscriptions(req.principal!, { page: 1, pageSize: 1 }, id);
+    return this.payments.status('ORG_SUBSCRIPTION', id, req.principal!.id);
+  }
+  @Post('org-subscriptions/:id/cancel')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_postOrgSubscriptionsIdCancel',
+    summary: 'POST /org-subscriptions/:id/cancel',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(PlanOkDto)
+  async postOrgSubscriptionsIdCancel(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.billing.cancel(req.principal!, id, input.version, auditActor(req)),
+    );
+  }
+  @Post('org-subscriptions/:id/payment/close')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_postOrgSubscriptionsIdPaymentClose',
+    summary: 'POST /org-subscriptions/:id/payment/close',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(PlanOkDto)
+  async postOrgSubscriptionsIdPaymentClose(@Req() req: HttpRequest, @Param('id') id: string) {
+    await this.billing.subscriptions(req.principal!, { page: 1, pageSize: 1 }, id);
+    return planWrite(this.idem, req, () =>
+      this.payments.close('ORG_SUBSCRIPTION', id, req.principal!.id),
     );
   }
 }

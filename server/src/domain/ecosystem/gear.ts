@@ -671,6 +671,10 @@ export class Gear {
         )
           throw new BizException('INVALID_STATE_TRANSITION');
         if (!target.brandOrgId && source.brandOrgId) target.brandOrgId = source.brandOrgId;
+        await tx.orgProduct.updateMany({
+          where: { gearModelId: source.id },
+          data: { gearModelId: target.id, version: { increment: 1 } },
+        });
         for (const row of await tx.teamGear.findMany({ where: { gearModelId: source.id } })) {
           const old = await tx.teamGear.findUnique({
             where: {

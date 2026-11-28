@@ -16,8 +16,23 @@ import {
   IsArray,
   ArrayMaxSize,
   IsOptional,
+  IsEmail,
 } from 'class-validator';
-import { PlanRecordDto, PlanMoneyDto } from './shared.dto';
+import { PlanRecordDto, PlanMoneyDto, PlanListQueryDto } from './shared.dto';
+import { ImageDto } from '../auth/user-response.dto';
+
+export class OrgQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  orgId?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 35 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  lang?: string;
+}
 
 export class OrganizationInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -422,6 +437,8 @@ export class OrgPromotionDto extends PlanRecordDto {
 }
 
 export class OrgPlanOfferDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) durationMonths!: number;
+  @ApiPropertyOptional({ type: String }) appliedPromotionId?: string;
   @ApiProperty({ type: () => OrgPlanDto })
   plan!: OrgPlanDto;
   @ApiProperty({ type: () => OrgPromotionDto, isArray: true })
@@ -446,9 +463,11 @@ export class OrgSubscriptionInputDto {
   expectedAmount!: number;
 }
 
-export class OrgSubscriptionDto {
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  id!: string;
+export class OrgSubscriptionDto extends PlanRecordDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) amountBase!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) paymentDeadlineAt!: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) paidAt?: string;
+  @ApiProperty({ type: OrgBenefitsDto }) benefits!: OrgBenefitsDto;
   @ApiProperty({ type: 'string', maxLength: 64 })
   orgId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -473,8 +492,6 @@ export class OrgSubscriptionDto {
   paymentId?: string;
   @ApiProperty({ type: 'boolean' })
   paidOffline!: boolean;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  version!: number;
 }
 
 export class OrgInvoiceRequestInputDto {
@@ -492,6 +509,7 @@ export class OrgInvoiceRequestInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
+  @IsEmail()
   email!: string;
 }
 
@@ -500,6 +518,13 @@ export class OrgInvoiceRequestPatchDto extends PartialType(OrgInvoiceRequestInpu
 }
 
 export class OrgInvoiceRequestDto extends PlanRecordDto {
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uri',
+    description: '当前机构管理者或后台可读，签名有效期 300 秒',
+  })
+  fileUrl?: string;
+  @ApiPropertyOptional({ type: String }) reason?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -530,16 +555,16 @@ export class OrgProductInputDto {
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   imageFileIds!: string[];
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(64)
-  gearModelId?: string;
-  @ApiPropertyOptional({ type: () => PlanMoneyDto })
+  gearModelId?: string | null;
+  @ApiPropertyOptional({ type: () => PlanMoneyDto, nullable: true })
   @IsOptional()
   @ValidateNested()
   @Type(() => PlanMoneyDto)
-  price?: PlanMoneyDto;
+  price?: PlanMoneyDto | null;
   @ApiProperty({ type: 'boolean' })
   @IsBoolean()
   enabled!: boolean;
@@ -548,8 +573,25 @@ export class OrgProductInputDto {
 export class OrgProductPatchDto extends PartialType(OrgProductInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
+export class AdminOrgProductInputDto extends OrgProductInputDto {
+  @ApiProperty({ type: String, maxLength: 64 }) @IsString() @MaxLength(64) orgId!: string;
+}
+export class OrgInvoiceRejectDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ type: String, maxLength: 2000 }) @IsString() @MaxLength(2000) reason!: string;
+}
+export class OrgOfflineRefundDto {
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) amount!: number;
+  @ApiProperty() @IsString() @MaxLength(3) currency!: string;
+  @ApiProperty({ format: 'date-time' }) @IsDateString() refundedAt!: string;
+  @ApiProperty() @IsString() @MaxLength(200) reference!: string;
+  @ApiProperty() @IsString() @MaxLength(200) reason!: string;
+}
 
 export class OrgProductDto extends PlanRecordDto {
+  @ApiProperty({ type: ImageDto, isArray: true }) images!: ImageDto[];
+  @ApiProperty({ type: 'integer', minimum: 0 }) teamCount!: number;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   name!: Record<string, string>;
   @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' } })
@@ -567,16 +609,17 @@ export class OrgProductDto extends PlanRecordDto {
 }
 
 export class OrgStatsDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) teamsUsing!: number;
   @ApiProperty({ type: 'integer', minimum: 0 })
   profileViews!: number;
   @ApiProperty({ type: 'integer', minimum: 0 })
   productViews!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  matchedRequests!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  quotes!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  completedDeals!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, nullable: true })
+  matchedRequests!: number | null;
+  @ApiProperty({ type: 'integer', minimum: 0, nullable: true })
+  quotes!: number | null;
+  @ApiProperty({ type: 'integer', minimum: 0, nullable: true })
+  completedDeals!: number | null;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   periodFrom!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
@@ -595,7 +638,7 @@ export class OrgCenterDto {
 }
 
 export class InvoiceIssueInputDto {
-  @ApiProperty({ type: 'string', maxLength: 64 })
+  @ApiProperty({ type: 'string', maxLength: 64, format: 'org-invoice' })
   @IsString()
   @MaxLength(64)
   fileId!: string;

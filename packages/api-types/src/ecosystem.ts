@@ -1179,6 +1179,65 @@ export const ecosystemCatalog = {
       description: '机构入驻收费',
     },
     {
+      key: 'org.subscription',
+      label: '机构订阅期限与提醒',
+      feature: 'organizations',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'graceDays',
+            value: '30',
+          },
+          {
+            key: 'paymentHours',
+            value: '168',
+          },
+          {
+            key: 'firstReminderDays',
+            value: '30',
+          },
+          {
+            key: 'secondReminderDays',
+            value: '7',
+          },
+          {
+            key: 'lastReminderDays',
+            value: '1',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'graceDays',
+            value: '30',
+          },
+          {
+            key: 'paymentHours',
+            value: '168',
+          },
+          {
+            key: 'firstReminderDays',
+            value: '30',
+          },
+          {
+            key: 'secondReminderDays',
+            value: '7',
+          },
+          {
+            key: 'lastReminderDays',
+            value: '1',
+          },
+        ],
+      },
+      options: [],
+      description: '机构订阅期限与提醒',
+    },
+    {
       key: 'matching.individualProviderFee',
       label: '个人服务者回应收费',
       feature: 'matching',

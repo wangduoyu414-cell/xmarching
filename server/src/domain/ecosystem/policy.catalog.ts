@@ -431,6 +431,20 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     },
   ),
   policy('org.membershipCharging', '机构入驻收费', 'organizations', P, 'AND', bool(true)),
+  policy(
+    'org.subscription',
+    '机构订阅期限与提醒',
+    'organizations',
+    P,
+    'OBJECT_STRICT',
+    object({
+      graceDays: 30,
+      paymentHours: 168,
+      firstReminderDays: 30,
+      secondReminderDays: 7,
+      lastReminderDays: 1,
+    }),
+  ),
   policy('matching.individualProviderFee', '个人服务者回应收费', 'matching', P, 'AND', bool(false)),
   policy(
     'matching.dealMode',

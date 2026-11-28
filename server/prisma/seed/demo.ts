@@ -12,6 +12,7 @@ import { seedCheckInsDemo } from './demo-checkins';
 import { seedClaimsDemo } from './demo-claims';
 import { seedCommunityDemo } from './demo-community';
 import { seedGearDemo } from './demo-gear';
+import { seedOrgBillingDemo } from './demo-org-billing';
 import { seedCurriculumDemo } from './demo-curriculum';
 import { upgradeDemoArtwork } from './demo-daytime';
 import { seedGraphDemo } from './demo-graph';
@@ -641,6 +642,7 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
     await seedLearningCommerceDemo(db);
     await seedCommunityDemo(db);
     await seedGearDemo(db);
+    await seedOrgBillingDemo(db);
     await seedAnalyticsDemo(db, adminId);
     await seedDemoTransactions(db, now);
     await seedDemoReview(db, adminId, season.id, stage, now);
