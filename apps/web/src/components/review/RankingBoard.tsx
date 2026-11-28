@@ -13,7 +13,7 @@ function RankPlate({ rank }: { rank: number }) {
     <span
       className={clsx(
         'grid h-9 w-8 shrink-0 place-items-center font-num text-lg',
-        rank <= 3 ? 'bg-brass-plate text-navy-deep' : 'bg-white/10 text-white/80',
+        rank <= 3 ? 'bg-teng text-navy' : 'bg-surface text-muted',
       )}
     >
       {rank}
@@ -49,28 +49,28 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
               {work ? (
                 <Link
                   href={`/works/${work.id}`}
-                  className="block truncate font-medium text-white hover:underline"
+                  className="block truncate font-medium text-navy hover:underline"
                 >
                   {work.title}
                 </Link>
               ) : entry.team ? (
                 <Link
                   href={`/teams/${entry.team.slug}`}
-                  className="flex items-center gap-2 truncate font-medium text-white hover:underline"
+                  className="flex items-center gap-2 truncate font-medium text-navy hover:underline"
                 >
                   <CountryFlag code={entry.team.countryCode} />
                   <span className="truncate">{entry.team.name}</span>
                 </Link>
               ) : null}
               {work?.team && (
-                <span className="flex items-center gap-1.5 truncate text-xs text-white/55">
+                <span className="flex items-center gap-1.5 truncate text-xs text-muted">
                   <CountryFlag code={work.team.countryCode} />
                   {work.team.name}
                 </span>
               )}
             </span>
             {count === undefined ? (
-              <span className="inline-flex items-center gap-1.5 bg-white/10 px-2 py-1 text-xs text-white/70">
+              <span className="inline-flex items-center gap-1.5 rounded-btn bg-surface px-2 py-1 text-xs text-muted">
                 <Lock className="size-3.5" aria-hidden="true" />
                 {t('hidden')}
               </span>
@@ -85,7 +85,7 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
                         key={index}
                         className={clsx(
                           'size-2 rounded-full',
-                          index < dots ? 'bg-flag-yellow' : 'bg-white/10',
+                          index < dots ? 'bg-teng' : 'bg-line',
                         )}
                       />
                     ))}
@@ -93,7 +93,7 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
                 )}
                 <span
                   key={count}
-                  className="score-reveal w-16 shrink-0 text-right font-num text-lg text-brass-light"
+                  className="score-reveal w-16 shrink-0 text-right font-num text-lg text-navy"
                 >
                   {format.number(count)}
                 </span>
@@ -132,13 +132,13 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
                   {entry.team && (
                     <Link
                       href={`/teams/${entry.team.slug}`}
-                      className="mb-2 block text-sm font-medium text-white hover:underline"
+                      className="mb-2 block text-sm font-medium text-navy hover:underline"
                     >
                       <CountryFlag code={entry.team.countryCode} className="mr-1.5" />
                       {entry.team.name}
                     </Link>
                   )}
-                  <p className="score-reveal mb-2 font-num text-xl text-brass-light">
+                  <p className="score-reveal mb-2 font-num text-xl text-navy">
                     {score(entry.latestScore)}
                   </p>
                 </div>
@@ -159,7 +159,7 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
       {remaining.length > 0 && (
         <table className="mt-8 w-full text-sm">
           <thead>
-            <tr className="border-b border-white/15 text-left text-xs text-white/55">
+            <tr className="border-b border-line text-left text-xs text-muted">
               <th className="py-2 font-normal">{t('rank')}</th>
               <th className="py-2 font-normal">{t('team')}</th>
               <th className="py-2 text-right font-normal">{t('latestScore')}</th>
@@ -171,23 +171,21 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
           </thead>
           <tbody>
             {remaining.map((entry) => (
-              <tr key={`${entry.rank}-${entry.team?.id}`} className="border-b border-white/10">
-                <td className="py-2.5 font-num text-white/80">{entry.rank}</td>
+              <tr key={`${entry.rank}-${entry.team?.id}`} className="border-b border-line">
+                <td className="py-2.5 font-num text-muted">{entry.rank}</td>
                 <td className="py-2.5">
                   {entry.team && (
-                    <Link href={`/teams/${entry.team.slug}`} className="text-white hover:underline">
+                    <Link href={`/teams/${entry.team.slug}`} className="text-navy hover:underline">
                       <CountryFlag code={entry.team.countryCode} className="mr-1.5" />
                       {entry.team.name}
                     </Link>
                   )}
                 </td>
-                <td className="py-2.5 text-right font-num text-brass-light">
-                  {score(entry.latestScore)}
-                </td>
-                <td className="hidden py-2.5 text-right font-num text-white/80 sm:table-cell">
+                <td className="py-2.5 text-right font-num text-navy">{score(entry.latestScore)}</td>
+                <td className="hidden py-2.5 text-right font-num text-muted sm:table-cell">
                   {score(entry.avgLast3)}
                 </td>
-                <td className="hidden py-2.5 text-right font-num text-white/80 sm:table-cell">
+                <td className="hidden py-2.5 text-right font-num text-muted sm:table-cell">
                   {entry.eventsCount ?? '—'}
                 </td>
               </tr>
@@ -203,8 +201,7 @@ function OfficialBoard({ entries }: { entries: Entry[] }) {
 export function RankingBoard({ view, limit }: { view: RankingView; limit?: number }) {
   const t = useTranslations('review');
   const entries = limit ? view.entries.slice(0, limit) : view.entries;
-  if (entries.length === 0)
-    return <p className="py-6 text-sm text-white/60">{t('rankingEmpty')}</p>;
+  if (entries.length === 0) return <p className="py-6 text-sm text-muted">{t('rankingEmpty')}</p>;
   return view.type === 'OFFICIAL' ? (
     <OfficialBoard entries={entries} />
   ) : (

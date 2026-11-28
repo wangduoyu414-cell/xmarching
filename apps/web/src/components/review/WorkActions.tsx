@@ -39,7 +39,7 @@ function WorkVoteButton({
       type="button"
       disabled={pending || !!label || (signedIn && !data?.my)}
       onClick={cast}
-      className="btn btn-flag btn-flag-light disabled:cursor-not-allowed disabled:bg-white/15"
+      className="btn btn-flag disabled:cursor-not-allowed disabled:bg-surface disabled:text-faint"
     >
       <Vote className="size-4" aria-hidden="true" />
       {label ?? t('voteForThis')}
@@ -140,7 +140,7 @@ export function WorkActions({
   };
 
   const chip =
-    'relative inline-flex items-center gap-2 border border-white/25 px-4 py-2 text-sm text-white transition-colors hover:border-white disabled:opacity-60';
+    'relative inline-flex min-h-11 items-center gap-2 rounded-btn bg-card px-4 text-sm text-navy ring-1 ring-line transition-colors hover:ring-navy disabled:opacity-60';
 
   return (
     <div>
@@ -151,7 +151,7 @@ export function WorkActions({
             aria-pressed={liked}
             disabled={busy === 'like'}
             onClick={toggleLike}
-            className={clsx(chip, liked && 'border-accent bg-accent/20')}
+            className={clsx(chip, liked && 'bg-zhu-soft ring-zhu')}
           >
             <Heart
               className={clsx('size-4', liked && 'fill-flag-red text-flag-red')}
@@ -173,15 +173,15 @@ export function WorkActions({
             aria-pressed={favorited}
             disabled={busy === 'favorite'}
             onClick={toggleFavorite}
-            className={clsx(chip, favorited && 'border-brass-light bg-brass/20')}
+            className={clsx(chip, favorited && 'bg-teng-soft ring-teng')}
           >
             <span className="relative">
               <Bookmark
-                className={clsx('size-4', favorited && 'fill-brass-light text-brass-light')}
+                className={clsx('size-4', favorited && 'fill-teng text-teng-deep')}
                 aria-hidden="true"
               />
               {favorited && (
-                <span data-in="" className="absolute -inset-2.5 text-brass-light">
+                <span data-in="" className="absolute -inset-2.5 text-teng-deep">
                   <Enso className="size-full" />
                 </span>
               )}
@@ -206,7 +206,7 @@ export function WorkActions({
           <Link
             key={`campaign-${entry.campaignId}`}
             href={`/review/vote/${entry.campaignId}`}
-            className="text-sm text-brass-light underline-offset-4 hover:underline"
+            className="link-yard"
           >
             {t('viewCampaign')}
           </Link>
@@ -215,10 +215,7 @@ export function WorkActions({
       {message && (
         <p
           role="status"
-          className={clsx(
-            'mt-3 text-sm',
-            message.tone === 'ok' ? 'text-brass-light' : 'text-flag-yellow',
-          )}
+          className={clsx('mt-3 text-sm', message.tone === 'ok' ? 'text-lv-deep' : 'text-accent')}
         >
           {message.text}
           {message.favorites && (

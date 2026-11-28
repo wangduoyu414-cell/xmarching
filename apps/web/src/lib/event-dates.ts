@@ -101,6 +101,64 @@ export function ticketDate(
   return { range, year: start.year };
 }
 
+/** 赛事日期精度（后台录入）：DAY 定到日；MONTH 只定到月；TBD 日期待定 */
+export type DatePrecision = 'DAY' | 'MONTH' | 'TBD';
+
+/**
+ * 按日期精度写赛事时间，都按赛事所在时区：DAY 同 longDateRange；MONTH 只写年月，
+ * 中文、日文跨月写成 2027年7月—8月；TBD 返回 null，由页面写“日期待定”。
+ */
+export function eventWhen(
+  startAt: string,
+  endAt: string,
+  timeZone: string,
+  locale: string,
+  precision: DatePrecision,
+): string | null {
+  if (precision === 'TBD') return null;
+  if (precision === 'DAY') return longDateRange(startAt, endAt, timeZone, locale);
+  const start = dateParts(startAt, timeZone);
+  const end = dateParts(endAt, timeZone);
+  const sameMonth = start.year === end.year && start.month === end.month;
+  if (locale.startsWith('zh') || locale === 'ja') {
+    const n = (value: string) => String(Number(value));
+    const head = `${start.year}年${n(start.month)}月`;
+    if (sameMonth) return head;
+    const dash = locale === 'ja' ? '～' : '—';
+    return start.year === end.year
+      ? `${head}${dash}${n(end.month)}月`
+      : `${head}${dash}${end.year}年${n(end.month)}月`;
+  }
+  const format = new Intl.DateTimeFormat(locale, { timeZone, year: 'numeric', month: 'long' });
+  return sameMonth
+    ? format.format(new Date(startAt))
+    : format.formatRange(new Date(startAt), new Date(endAt));
+}
+
+/**
+ * 票根上的日期按精度写：DAY 同 ticketDate；MONTH 写月份简称（7月、Jul，跨月 7月—8月）；
+ * TBD 的 range 为 null，由票根写“待定”。年份取开始那天。
+ */
+export function ticketWhen(
+  startAt: string,
+  endAt: string,
+  timeZone: string,
+  locale: string,
+  precision: DatePrecision,
+): { range: string | null; year: string } {
+  if (precision === 'DAY') return ticketDate(startAt, endAt, timeZone);
+  const start = dateParts(startAt, timeZone);
+  if (precision === 'TBD') return { range: null, year: start.year };
+  const end = dateParts(endAt, timeZone);
+  const month = new Intl.DateTimeFormat(locale, { timeZone, month: 'short' });
+  const head = month.format(new Date(startAt));
+  const range =
+    start.year === end.year && start.month === end.month
+      ? head
+      : `${head}—${month.format(new Date(endAt))}`;
+  return { range, year: start.year };
+}
+
 /** A season can extend into the following calendar year. Keep its local quarters chronological. */
 export function calendarQuarters<T extends { startAt: string; timezone: string; quarter: number }>(
   events: T[],

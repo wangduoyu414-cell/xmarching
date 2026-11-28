@@ -51,11 +51,11 @@ export default async function WorkPage({ params }: Props) {
     : [];
 
   return (
-    <div className="bg-navy-deep bg-yard text-white">
+    <div>
       <div className="container-content py-8 md:py-12">
         <Link
           href="/review"
-          className="inline-flex items-center gap-1.5 text-sm text-brass-light hover:text-white"
+          className="inline-flex items-center gap-1.5 text-sm text-navy underline-offset-4 hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('back')}
@@ -63,24 +63,21 @@ export default async function WorkPage({ params }: Props) {
         <div className="mt-5">
           <WorkPlayer id={work.id} cover={work.cover} title={work.title} />
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/15 bg-gradient-to-r from-accent/25 to-transparent px-4 py-4">
-          <div className="min-w-0 border-l-4 border-accent pl-3">
-            <h1 className="font-serif text-2xl font-bold leading-tight md:text-3xl">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line bg-card px-4 py-4">
+          <div className="min-w-0 border-l-4 border-navy pl-3">
+            <h1 className="font-serif text-2xl font-bold leading-tight text-navy md:text-3xl">
               {work.title}
             </h1>
-            <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-white/75">
+            <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted">
               {work.team && (
-                <Link
-                  href={`/teams/${work.team.slug}`}
-                  className="hover:text-white hover:underline"
-                >
+                <Link href={`/teams/${work.team.slug}`} className="hover:text-navy hover:underline">
                   {work.team.name}
                 </Link>
               )}
               {work.event && (
                 <Link
                   href={`/events/${work.event.slug}`}
-                  className="hover:text-white hover:underline"
+                  className="hover:text-navy hover:underline"
                 >
                   {work.event.name}
                 </Link>
@@ -88,7 +85,7 @@ export default async function WorkPage({ params }: Props) {
               <span>{work.season.name}</span>
             </p>
           </div>
-          <p className="font-num text-sm text-white/60">
+          <p className="font-num text-sm text-muted">
             {t('plays', { count: format.number(work.viewCount) })}
           </p>
         </div>
@@ -103,13 +100,13 @@ export default async function WorkPage({ params }: Props) {
           />
         </div>
         {work.description && (
-          <p className="mt-8 max-w-3xl whitespace-pre-line leading-relaxed text-white/80">
+          <p className="mt-8 max-w-3xl whitespace-pre-line leading-relaxed text-ink">
             {work.description}
           </p>
         )}
         {related.length > 0 && (
           <section className="mt-14">
-            <SectionTitle title={t('moreFromEvent')} en="More shows" tone="light" />
+            <SectionTitle title={t('moreFromEvent')} en="More shows" />
             <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((item) => (
                 <li key={item.id}>

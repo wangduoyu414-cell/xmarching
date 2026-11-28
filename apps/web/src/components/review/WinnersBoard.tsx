@@ -22,10 +22,7 @@ export function WinnersBoard({
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       {winners.events.map((view) => (
-        <article
-          key={view.event.id}
-          className={dark ? 'border border-white/15 p-5' : 'border border-line bg-card p-5'}
-        >
+        <article key={view.event.id} className={dark ? 'border border-white/15 p-5' : 'card p-5'}>
           <p
             className={
               dark ? 'text-xs tracking-widest text-white/60' : 'text-xs tracking-widest text-muted'
@@ -49,7 +46,7 @@ export function WinnersBoard({
               {view.divisions.length > 1 && (
                 <h4
                   className={
-                    dark ? 'mb-2 text-sm text-brass-light' : 'mb-2 text-sm text-brass-dark'
+                    dark ? 'mb-2 text-sm text-brass-light' : 'mb-2 text-sm font-semibold text-muted'
                   }
                 >
                   {division.name}

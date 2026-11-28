@@ -39,10 +39,7 @@ export default async function ExpertPage({ params }: Props) {
   return (
     <div className="bg-drill-paper">
       <div className="container-content py-10 md:py-14">
-        <Link
-          href="/experts"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
-        >
+        <Link href="/experts" className="link-yard">
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('back')}
         </Link>

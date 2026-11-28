@@ -31,11 +31,11 @@ export default async function VotePage({ params }: Props) {
   if (!campaign) notFound();
 
   return (
-    <div className="bg-navy-deep bg-yard text-white">
+    <div className="bg-card">
       <div className="container-content py-8 md:py-12">
         <Link
           href="/review"
-          className="inline-flex items-center gap-1.5 text-sm text-brass-light hover:text-white"
+          className="inline-flex items-center gap-1.5 text-sm text-navy underline-offset-4 hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('back')}
@@ -44,16 +44,16 @@ export default async function VotePage({ params }: Props) {
           <div>
             <p className="flex flex-wrap items-center gap-3">
               <FlagTag tone={PHASE_TONE[campaign.phase]}>{t(`phase.${campaign.phase}`)}</FlagTag>
-              <span className="font-num text-sm tracking-wider text-brass-light">
+              <span className="font-num text-sm tracking-wider text-faint">
                 {zonedTime(campaign.startAt, locale)} – {zonedTime(campaign.endAt, locale)}
               </span>
             </p>
-            <h1 className="mt-4 font-serif text-3xl font-bold leading-tight md:text-4xl">
+            <h1 className="mt-4 font-serif text-3xl font-bold leading-tight text-navy md:text-4xl">
               {campaign.title}
             </h1>
           </div>
           {campaign.description && (
-            <div className="card p-5 text-ink">
+            <div className="card bg-surface p-5 text-ink">
               <RichContent html={campaign.description} className="text-sm" />
             </div>
           )}

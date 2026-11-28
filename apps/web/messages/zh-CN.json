@@ -433,7 +433,8 @@
     "avatarChange": "更换头像",
     "avatarRemove": "移除头像",
     "addresses": "收货地址",
-    "notifications": "站内通知"
+    "notifications": "站内通知",
+    "following": "关注的赛事"
   },
   "legal": {
     "USER_AGREEMENT": "用户协议",
@@ -595,7 +596,43 @@
     "perTeamFee": "每队",
     "perTeamEntry": "每队每项",
     "perPersonEntry": "每人每项",
-    "compareCurrency": "人民币收费的参考换算"
+    "compareCurrency": "人民币收费的参考换算",
+    "role": {
+      "HOST": "联盟主办",
+      "ORGANIZER": "联盟承办",
+      "CO_ORGANIZER": "联盟协办",
+      "PARTICIPANT": "联盟参与",
+      "LISTED": "全球赛事"
+    },
+    "organizer": "主办方",
+    "organizerLine": "主办：{organizer}",
+    "modeExternal": "赛事官网报名",
+    "registerExternal": "前往赛事官网报名",
+    "registerExternalShort": "官网报名",
+    "officialSite": "赛事官网",
+    "dateTbd": "日期待定",
+    "dateTbdNote": "日期待定，以组委会通知为准",
+    "monthOnly": "具体日期待组委会公布",
+    "follow": "关注赛事",
+    "following": "已关注",
+    "followHint": "关注后，开放报名和报名截止前会提醒你。",
+    "followedEmpty": "还没有关注的赛事。在赛事页点“关注赛事”，开放报名和截止前会提醒你。",
+    "seasonLink": "查看赛季赛事",
+    "addToCalendar": "加入日历",
+    "calendarIcs": "下载日历文件（.ics）",
+    "calendarGoogle": "添加到 Google 日历",
+    "seasonSwitch": "选择赛季",
+    "currentSeason": "本季",
+    "planningTitle": "{year} 赛季筹备中",
+    "planningNote": "章程和规划先行发布，赛事日期和报名安排以组委会正式通知为准。",
+    "planningEmpty": "赛事日期确定后会在这里公布。",
+    "filterLabel": "赛事范围",
+    "filterAll": "全部",
+    "filterAlliance": "联盟赛事",
+    "filterGlobal": "全球赛事",
+    "filterEmpty": "这一类暂时没有赛事。",
+    "seasonNews": "本届报道",
+    "seasonDocuments": "章程与规划"
   },
   "experts": {
     "specialties": "专长",
@@ -637,7 +674,14 @@
     "joinCta": "登记入会",
     "back": "返回关于我们",
     "gallery": "基地照片",
-    "address": "地址"
+    "address": "地址",
+    "hallTitle": "名人堂",
+    "hallMore": "查看名人堂",
+    "regionalTitle": "Xmarching 中国区优秀行进人",
+    "regionalMap": "按省份查看优秀行进人",
+    "regionalTile": "{name}：{count} 位",
+    "regionalLegend": "有优秀行进人的省份，点一下只看这个省份",
+    "regionalAll": "显示全部地区"
   },
   "education": {
     "baseTitle": "实训基地",

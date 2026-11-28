@@ -1,8 +1,9 @@
 import { useLocale } from 'next-intl';
+import type { ReactNode } from 'react';
 import { DrillX } from '../brand/DrillX';
 
 /**
- * 二级页面页头（日场）：米白底，黑体特粗题名 + Barlow 西文小标题，右侧是点阵站成的 X，
+ * 二级页面页头（日场）：白底，黑体粗体题名 + 灰色西文小标题，右侧是点阵站成的 X，
  * 下沿是码线刻度。
  */
 export function PageHeader({
@@ -14,8 +15,8 @@ export function PageHeader({
   title: string;
   en: string;
   subtitle?: string;
-  /** 题名上方的小字，如赛季年份 */
-  kicker?: string;
+  /** 题名上方的小字，如赛季年份；队伍页在这里放国旗和地区 */
+  kicker?: ReactNode;
 }) {
   // 英文页面、或标题本身就是英文（内容回落到英文）时不再重复英文小标题
   const showEnglish = useLocale() !== 'en' && !!en && en !== title;

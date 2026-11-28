@@ -249,6 +249,7 @@
   .flag-tag {
     display: inline-flex;
     align-items: center;
+    gap: 0.375rem;
     height: 1.625rem;
     padding: 0 1rem 0 0.625rem;
     font-size: 0.78rem;
@@ -262,7 +263,8 @@
   }
   .flag-tag:hover,
   a:hover .flag-tag {
-    animation: pennant-wave 0.9s ease-in-out infinite;
+    /* 移入只挥一下，不一直动（收严肃） */
+    animation: pennant-wave 0.9s ease-in-out 1;
   }
 
   /* 码线：深色区块的纵向码线底纹、浅色区块的图谱纸方格 */

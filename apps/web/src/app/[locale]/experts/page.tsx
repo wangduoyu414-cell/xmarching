@@ -70,10 +70,7 @@ async function PageContent({ params, searchParams }: Props) {
           <ExpertProfile
             expert={lead}
             action={
-              <Link
-                href={`/experts/${lead.id}`}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
-              >
+              <Link href={`/experts/${lead.id}`} className="link-yard">
                 {t('viewProfile')}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>

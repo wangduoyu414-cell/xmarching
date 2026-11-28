@@ -1,7 +1,7 @@
-import { CalendarDays, Download, ExternalLink, MapPin, Play } from 'lucide-react';
+import { CalendarDays, Download, ExternalLink, Landmark, MapPin, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { longDateRange, scheduleWhen } from '@/lib/event-dates';
+import { eventWhen, scheduleWhen } from '@/lib/event-dates';
 import { zonedTime } from '@/lib/format';
 import { fileSize } from '@/lib/file-size';
 import type { EventDetail } from '@/lib/types';
@@ -15,7 +15,8 @@ import { ServiceContact } from '../ServiceContact';
 import { SectionTitle } from '../ui/SectionTitle';
 import { JINBAO_2026_ID } from '@/lib/jinbao';
 import { JinbaoRules, JinbaoFees } from './JinbaoRules';
-import { eventStatus } from './EventTicket';
+import { AddToCalendar, FollowEventButton } from './EventActions';
+import { eventStatus, isAllianceEvent, modeKey } from './EventTicket';
 
 /** 右栏报名卡：像一张票，费用和项目之间有撕口（docs/04 §5.3“费用与办理”） */
 function EntryCard({
@@ -28,12 +29,14 @@ function EntryCard({
   hasResults: boolean;
 }) {
   const t = useTranslations('event');
+  const tAll = useTranslations();
   const th = useTranslations('home');
   const locale = useLocale();
   const charterFees = event.id === JINBAO_2026_ID && event.registrationMode === 'CONTACT';
   const ended = event.phase === 'ENDED';
   const canRegister =
     online && !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
+  const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
   const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
@@ -97,9 +100,7 @@ function EntryCard({
       <dl className="space-y-2 p-5 text-sm">
         <div className="flex justify-between gap-3">
           <dt className="text-muted">{t('mode')}</dt>
-          <dd className="text-right">
-            {event.registrationMode === 'ONLINE' ? t('modeOnline') : t('modeContact')}
-          </dd>
+          <dd className="text-right">{tAll(modeKey(event.registrationMode))}</dd>
         </div>
         {(event.registrationOpensAt || event.registrationClosesAt) && (
           <div className="flex justify-between gap-3">
@@ -133,6 +134,16 @@ function EntryCard({
           <Link href={`/events/${event.slug}/register`} className="btn btn-flag w-full">
             {t('registerOnline')}
           </Link>
+        ) : external ? (
+          <a
+            href={event.officialUrl!}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-flag w-full"
+          >
+            {t('registerExternal')}
+            <ExternalLink className="size-4" aria-hidden="true" />
+          </a>
         ) : ended ? (
           <>
             <p className="text-sm text-muted">{t('endedNote')}</p>
@@ -147,7 +158,7 @@ function EntryCard({
             {t('contactCta')}
           </a>
         ) : null}
-        {!ended && (
+        {!ended && event.datePrecision === 'DAY' && (
           <p className="mt-3 text-center text-sm">
             <Countdown target={event.startAt} />
           </p>
@@ -178,64 +189,124 @@ export function EventView({
     year: 'numeric',
     timeZone: event.timezone,
   }).format(new Date(event.startAt));
-  const when = longDateRange(event.startAt, event.endAt, event.timezone, locale);
+  const when =
+    eventWhen(event.startAt, event.endAt, event.timezone, locale, event.datePrecision) ??
+    t('dateTbd');
   const place = [event.venue.name, event.city, event.country.name].filter(Boolean).join(' · ');
+  const calendar = event.datePrecision === 'DAY' && event.phase !== 'ENDED';
 
   return (
     <>
-      <section className="relative overflow-hidden bg-navy-deep text-white">
-        {event.cover && (
-          // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
-          <img
-            src={event.cover.url}
-            alt={event.cover.alt}
-            className="absolute inset-0 size-full object-cover opacity-55"
-            fetchPriority="high"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-navy-deep via-navy-deep/75 to-navy-deep/25" />
-        <div className="container-content relative pb-10 pt-24 md:pb-14 md:pt-36">
-          <p className="flex flex-wrap items-center gap-3">
-            <FlagTag tone={status.tone}>{tAll(status.key)}</FlagTag>
-            <Link
-              href="/season"
-              className="font-num text-sm tracking-[0.3em] text-brass-light hover:text-white"
-            >
-              SEASON {event.season.year} ·{' '}
-              {calendarYear !== String(event.season.year) && calendarYear + ' '}Q{event.quarter}
-            </Link>
-          </p>
-          <h1 className="mt-4 max-w-4xl font-serif text-3xl font-bold leading-tight md:text-[2.6rem]">
-            {event.name}
-          </h1>
-          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm text-white/85 md:text-base">
-            <div className="flex items-center gap-2">
-              <dt className="sr-only">{t('when')}</dt>
-              <CalendarDays className="size-4 shrink-0 text-brass-light" aria-hidden="true" />
-              <dd>{when}</dd>
-            </div>
-            <div className="flex items-center gap-2">
-              <dt className="sr-only">{t('where')}</dt>
-              <MapPin className="size-4 shrink-0 text-brass-light" aria-hidden="true" />
-              <dd>{place}</dd>
-            </div>
-            {event.mapUrl && (
-              <a
-                href={event.mapUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-brass-light hover:text-white"
+      <section className="bg-card text-navy">
+        <div
+          className={
+            event.cover
+              ? 'container-content grid items-center gap-8 py-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-10 md:py-12'
+              : 'container-content py-8 md:py-12'
+          }
+        >
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-3">
+              <FlagTag tone={status.tone}>{tAll(status.key)}</FlagTag>
+              <span
+                className={
+                  isAllianceEvent(event)
+                    ? 'rounded-btn px-1.5 py-0.5 text-xs font-semibold text-navy ring-1 ring-navy/40'
+                    : 'rounded-btn px-1.5 py-0.5 text-xs font-semibold text-muted ring-1 ring-line'
+                }
               >
-                {t('map')}
-                <ExternalLink className="size-3.5" aria-hidden="true" />
-              </a>
+                {tAll(`event.role.${event.allianceRole}`)}
+              </span>
+              <Link
+                href={{ pathname: '/season', query: { year: event.season.year } }}
+                className="font-num text-sm tracking-[0.3em] text-faint hover:text-navy"
+              >
+                SEASON {event.season.year} ·{' '}
+                {calendarYear !== String(event.season.year) && calendarYear + ' '}Q{event.quarter}
+              </Link>
+            </p>
+            <h1 className="mt-4 max-w-4xl font-serif text-3xl font-bold leading-tight md:text-[2.4rem]">
+              {event.name}
+            </h1>
+            <dl className="mt-5 grid gap-2 text-sm text-muted md:text-base">
+              <div className="flex items-center gap-2">
+                <dt className="sr-only">{t('when')}</dt>
+                <CalendarDays className="size-4 shrink-0 text-navy" aria-hidden="true" />
+                <dd>{when}</dd>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <dt className="sr-only">{t('where')}</dt>
+                <MapPin className="size-4 shrink-0 text-navy" aria-hidden="true" />
+                <dd>{place}</dd>
+                {event.mapUrl && (
+                  <dd>
+                    <a
+                      href={event.mapUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-navy underline-offset-4 hover:underline"
+                    >
+                      {t('map')}
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  </dd>
+                )}
+              </div>
+              {event.organizer && (
+                <div className="flex items-center gap-2">
+                  <dt className="sr-only">{t('organizer')}</dt>
+                  <Landmark className="size-4 shrink-0 text-navy" aria-hidden="true" />
+                  <dd>{t('organizerLine', { organizer: event.organizer })}</dd>
+                </div>
+              )}
+            </dl>
+            {event.venue.address && (
+              <p className="mt-1.5 pl-6 text-xs text-faint md:text-sm">{event.venue.address}</p>
             )}
-          </dl>
-          {event.venue.address && (
-            <p className="mt-2 text-xs text-white/60 md:text-sm">{event.venue.address}</p>
+            <div className="mt-6 flex flex-wrap items-start gap-3">
+              <FollowEventButton eventId={event.id} />
+              {calendar && (
+                <AddToCalendar
+                  fileName={event.slug}
+                  entry={{
+                    uid: `${event.id}@xmarching`,
+                    title: event.name,
+                    startAt: event.startAt,
+                    endAt: event.endAt,
+                    timeZone: event.timezone,
+                    location: [event.venue.name, event.venue.address, event.city]
+                      .filter(Boolean)
+                      .join(', '),
+                    description: event.summary || undefined,
+                  }}
+                />
+              )}
+              {event.officialUrl && (
+                <a
+                  href={event.officialUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm btn-ghost"
+                >
+                  {t('officialSite')}
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+          {event.cover && (
+            <figure className="overflow-hidden rounded-card ring-1 ring-line">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
+              <img
+                src={event.cover.url}
+                alt={event.cover.alt}
+                className="aspect-[4/3] w-full object-cover"
+                fetchPriority="high"
+              />
+            </figure>
           )}
         </div>
-        <div aria-hidden="true" className="yard-ruler-light relative h-2.5" />
+        <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>
 
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
@@ -254,11 +325,11 @@ export function EventView({
                   <li key={`${item.startAt}-${index}`} className="relative pb-7 last:pb-0">
                     <span
                       aria-hidden="true"
-                      className="absolute -left-[38px] top-0.5 size-5 rounded-full border-2 border-accent bg-paper"
+                      className="absolute -left-[38px] top-0.5 size-5 rounded-full border-2 border-navy bg-paper"
                     />
-                    <p className="font-num text-xs tracking-[0.2em] text-accent">SET {index + 1}</p>
+                    <p className="font-num text-xs tracking-[0.2em] text-faint">SET {index + 1}</p>
                     <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="font-num text-lg text-brass-dark">
+                      <span className="font-num text-lg text-navy">
                         {scheduleWhen(item.startAt, item.endAt, event.timezone, locale)}
                       </span>
                       <span className="font-serif text-lg font-bold text-navy">{item.title}</span>
@@ -282,7 +353,7 @@ export function EventView({
           )}
 
           {event.notes && (
-            <section className="border-l-4 border-brass bg-card p-5">
+            <section className="border-l-4 border-navy bg-surface p-5">
               <h2 className="font-serif text-lg font-bold text-navy">{t('notes')}</h2>
               <RichContent html={event.notes} className="mt-2 whitespace-pre-line text-sm" />
             </section>
@@ -310,7 +381,7 @@ export function EventView({
                       </span>
                       {photo.caption && (
                         <span className="mt-1.5 flex items-center gap-2 text-xs text-muted">
-                          <span aria-hidden="true" className="h-px w-3 bg-brass" />
+                          <span aria-hidden="true" className="h-px w-3 bg-navy/40" />
                           {photo.caption}
                         </span>
                       )}
@@ -333,7 +404,7 @@ export function EventView({
                       rel="noreferrer"
                       className="flex items-center gap-4 py-3 hover:text-navy"
                     >
-                      <Download className="size-5 shrink-0 text-brass" aria-hidden="true" />
+                      <Download className="size-5 shrink-0 text-navy" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">
                           {doc.caption || doc.name}

@@ -78,16 +78,16 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <section className="relative overflow-hidden bg-navy-deep bg-yard text-white">
-        <DrillX className="pointer-events-none absolute -right-6 top-1/2 hidden h-[120%] -translate-y-1/2 text-brass/25 md:block" />
+      <section className="relative overflow-hidden bg-card text-navy">
+        <DrillX className="pointer-events-none absolute -right-6 top-1/2 hidden h-[120%] -translate-y-1/2 text-navy/10 md:block" />
         <div className="container-content relative py-14 md:py-20">
           <h1 className="font-serif text-3xl font-bold md:text-[2.75rem]">{tp('search')}</h1>
           <Form
             action={getPathname({ href: '/search', locale })}
             role="search"
-            className="mt-8 flex max-w-3xl items-center gap-3 border-b-2 border-brass-light/50 transition-colors focus-within:border-brass-light"
+            className="mt-8 flex max-w-3xl items-center gap-3 border-b-2 border-line-strong transition-colors focus-within:border-navy"
           >
-            <SearchIcon className="size-6 shrink-0 text-brass-light" aria-hidden="true" />
+            <SearchIcon className="size-6 shrink-0 text-navy" aria-hidden="true" />
             <input
               type="search"
               name="q"
@@ -96,14 +96,15 @@ export default async function SearchPage({ params, searchParams }: Props) {
               required
               placeholder={t('placeholder')}
               aria-label={t('placeholder')}
-              className="min-w-0 flex-1 bg-transparent py-3 font-serif text-xl text-white outline-none placeholder:text-white/40 md:text-3xl"
+              className="min-w-0 flex-1 bg-transparent py-3 font-serif text-xl text-navy outline-none placeholder:text-faint md:text-3xl"
             />
-            <button type="submit" className="btn btn-flag btn-flag-light mb-1 shrink-0">
+            <button type="submit" className="btn btn-flag mb-1 shrink-0">
               {t('submit')}
             </button>
           </Form>
-          <p className="mt-4 text-sm text-white/60">{tp('searchSub')}</p>
+          <p className="mt-4 text-sm text-muted">{tp('searchSub')}</p>
         </div>
+        <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>
 
       <div className="container-content py-10 md:py-14">

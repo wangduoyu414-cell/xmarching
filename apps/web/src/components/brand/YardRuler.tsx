@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from 'react';
 
-/** 页头下沿的码线刻度尺：红线随滚动前进，显示读到了哪里 */
+/**
+ * 页头下沿的码线刻度尺：红线随滚动前进，显示读到了哪里。
+ * 线头的圆点在读到底时会伸出右边 4px，横向裁掉，免得整页出现横向滚动。
+ */
 export function YardRuler() {
   const bar = useRef<HTMLDivElement>(null);
 
@@ -28,7 +31,10 @@ export function YardRuler() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="yard-ruler relative h-2.5 border-b border-line">
+    <div
+      aria-hidden="true"
+      className="yard-ruler relative h-2.5 overflow-x-clip border-b border-line"
+    >
       <div
         ref={bar}
         className="absolute -bottom-px left-0 h-[3px] w-0 bg-accent after:absolute after:-right-1 after:-top-[3px] after:size-2.5 after:rounded-full after:bg-accent"

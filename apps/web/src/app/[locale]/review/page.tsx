@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { ArrowRight, CalendarClock } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -5,6 +6,7 @@ import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/serve
 import { EmptyState } from '@/components/brand/EmptyState';
 import { Reveal } from '@/components/brand/Reveal';
 import { RankingBoard } from '@/components/review/RankingBoard';
+import { WinnersBoard } from '@/components/review/WinnersBoard';
 import { WorkTile } from '@/components/review/WorkTile';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
@@ -14,6 +16,7 @@ import {
   getCurrentVote,
   getRankings,
   getSeason,
+  getSeasonWinners,
   getSitemapEntries,
   getSite,
   getWorks,
@@ -39,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * 赛季回顾（思维导图 #25–#26）：夜场——当前投票、本赛季节目墙、人气榜前五（docs/04 §5.4）。
+ * 赛季回顾（思维导图 #25–#26，docs/04 §5.4）：往届海报切换赛季；本季获奖（队名前是国旗，11 月调整）；
+ * 当前投票；本赛季节目墙；人气榜前五。日场浅色。
  */
 export default async function ReviewPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -56,19 +60,21 @@ export default async function ReviewPage({ params, searchParams }: Props) {
   if (query.year && !years.includes(year)) notFound();
   const season = year ? await getSeason(locale, year) : null;
   if (query.year && !season) notFound();
-  const [t, format, vote, works, popular] = await Promise.all([
+  const current = year === site.currentSeason?.year;
+  const [t, format, vote, works, popular, winners] = await Promise.all([
     getTranslations('review'),
     getFormatter(),
-    year === site.currentSeason?.year ? getCurrentVote(locale) : null,
+    current ? getCurrentVote(locale) : null,
     getWorks(locale, { seasonId: season?.id, page, pageSize: PAGE_SIZE }),
-    year === site.currentSeason?.year
-      ? getRankings(locale, { type: 'POPULAR', pageSize: 5 })
-      : null,
+    current ? getRankings(locale, { type: 'POPULAR', pageSize: 5 }) : null,
+    year ? getSeasonWinners(locale, year) : null,
   ]);
   const pages = Math.max(1, Math.ceil(works.total / PAGE_SIZE));
+  const pager =
+    'inline-flex items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy';
 
   return (
-    <div className="bg-navy-deep bg-yard text-white">
+    <>
       <PageHeader
         kicker={year ? `SEASON ${year}` : undefined}
         title={t('title')}
@@ -78,37 +84,46 @@ export default async function ReviewPage({ params, searchParams }: Props) {
 
       {years.length > 0 && (
         <nav aria-label={t('seasons')} className="container-content py-8">
-          <h2 className="mb-4 font-serif text-xl font-bold">{t('seasons')}</h2>
+          <h2 className="mb-4 font-serif text-xl font-bold text-navy">{t('seasons')}</h2>
           <ul className="flex flex-wrap gap-3">
             {years.map((y) => (
               <li key={y}>
                 <Link
                   href={{ pathname: '/review', query: { year: y } }}
                   aria-current={year === y ? 'page' : undefined}
-                  className="archive-poster relative flex min-h-28 w-44 flex-col justify-end overflow-hidden border border-white/25 p-3 text-white hover:border-brass-light aria-[current=page]:border-brass-light"
-                >
-                  {y === 2026 && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-[linear-gradient(0deg,#0e1e33,transparent),url('/brand/season-wide.webp')] bg-cover bg-center"
-                    />
+                  className={clsx(
+                    'block w-44 overflow-hidden rounded-card bg-card transition-shadow',
+                    year === y ? 'ring-2 ring-navy' : 'ring-1 ring-line hover:ring-navy',
                   )}
-                  <span className="relative font-num text-sm tracking-widest">SEASON</span>
-                  <span className="relative font-num text-3xl">{y}</span>
+                >
+                  {y === 2026 ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- 赛季插画
+                    <img
+                      src="/brand/season-wide.webp"
+                      alt=""
+                      className="h-20 w-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span aria-hidden="true" className="block h-20 bg-surface bg-yard" />
+                  )}
+                  <span className="block px-3 py-2">
+                    <span className="block font-num text-xs tracking-widest text-faint">
+                      SEASON
+                    </span>
+                    <span className="block font-num text-2xl leading-tight text-navy">{y}</span>
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
           {season && (
-            <ul className="mt-5 space-y-2">
+            <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
               {season.quarters
                 .flatMap((q) => q.events)
                 .map((e) => (
                   <li key={e.id}>
-                    <Link
-                      className="underline decoration-brass underline-offset-4"
-                      href={`/events/${e.slug}`}
-                    >
+                    <Link className="link-yard" href={`/events/${e.slug}`}>
                       {e.name}
                     </Link>
                   </li>
@@ -117,9 +132,17 @@ export default async function ReviewPage({ params, searchParams }: Props) {
           )}
         </nav>
       )}
+
+      {winners && winners.events.length > 0 && (
+        <section className="container-content pb-4 pt-6">
+          <SectionTitle title={t('winnersTitle')} en="Winners" />
+          <WinnersBoard winners={winners} />
+        </section>
+      )}
+
       {vote && (
-        <section className="container-content pt-12">
-          <div className="relative grid overflow-hidden bg-accent md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="container-content pt-10">
+          <div className="card grid overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             {vote.cover && (
               // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
               <img
@@ -129,24 +152,22 @@ export default async function ReviewPage({ params, searchParams }: Props) {
                 loading="lazy"
               />
             )}
-            <div className="relative p-6 md:p-8">
-              <span
-                aria-hidden="true"
-                className="absolute -right-3 top-0 h-full w-16 bg-white/10 [clip-path:polygon(0_0,100%_0,60%_50%,100%_100%,0_100%)]"
-              />
-              <p className="text-sm text-white/80">{t('voteNow')}</p>
-              <h2 className="mt-1 font-serif text-2xl font-bold md:text-3xl">{vote.title}</h2>
-              <p className="mt-3 flex items-center gap-2 text-sm text-white/85">
+            <div className="p-6 md:p-8">
+              <p className="flex items-center gap-2 text-sm font-semibold text-accent">
+                <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
+                {t('voteNow')}
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-bold text-navy md:text-3xl">
+                {vote.title}
+              </h2>
+              <p className="mt-3 flex items-center gap-2 text-sm text-muted">
                 <CalendarClock className="size-4" aria-hidden="true" />
                 {format.dateTimeRange(new Date(vote.startAt), new Date(vote.endAt), {
                   month: 'long',
                   day: 'numeric',
                 })}
               </p>
-              <Link
-                href={`/review/vote/${vote.id}`}
-                className="btn mt-6 bg-white text-accent hover:bg-white/90"
-              >
+              <Link href={`/review/vote/${vote.id}`} className="btn btn-flag mt-6">
                 {t('goVote')}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
@@ -156,11 +177,9 @@ export default async function ReviewPage({ params, searchParams }: Props) {
       )}
 
       <section className="container-content py-12 md:py-16">
-        <SectionTitle title={t('worksTitle')} en="Shows" tone="light" />
+        <SectionTitle title={t('worksTitle')} en="Shows" />
         {works.items.length === 0 ? (
-          <div className="text-ink">
-            <EmptyState text={t('worksEmpty')} />
-          </div>
+          <EmptyState text={t('worksEmpty')} />
         ) : (
           <Reveal as="ul" className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {works.items.map((work) => (
@@ -178,18 +197,18 @@ export default async function ReviewPage({ params, searchParams }: Props) {
             {page > 1 && (
               <Link
                 href={{ pathname: '/review', query: { year, page: page - 1 } }}
-                className="border border-white/25 px-3 py-2 hover:border-white"
+                className={pager}
               >
                 {t('prev')}
               </Link>
             )}
-            <span className="font-num text-base text-brass-light">
+            <span className="font-num text-base text-navy">
               {page} / {pages}
             </span>
             {page < pages && (
               <Link
                 href={{ pathname: '/review', query: { year, page: page + 1 } }}
-                className="border border-white/25 px-3 py-2 hover:border-white"
+                className={pager}
               >
                 {t('next')}
               </Link>
@@ -203,22 +222,18 @@ export default async function ReviewPage({ params, searchParams }: Props) {
           <SectionTitle
             title={t('rankingsTitle')}
             en="Rankings"
-            tone="light"
             action={
-              <Link
-                href="/review/rankings"
-                className="inline-flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white"
-              >
+              <Link href="/review/rankings" className="link-yard">
                 {t('allRankings')}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             }
           />
-          <div className="border border-white/15 p-5 md:p-6">
-            <p className="mb-4 font-serif font-bold">
+          <div className="card p-5 md:p-6">
+            <p className="mb-4 font-serif font-bold text-navy">
               {t('type.POPULAR')}
               {popular.campaign && (
-                <span className="ml-2 text-sm font-normal text-white/60">
+                <span className="ml-2 text-sm font-normal text-muted">
                   {popular.campaign.title}
                 </span>
               )}
@@ -227,6 +242,6 @@ export default async function ReviewPage({ params, searchParams }: Props) {
           </div>
         </section>
       )}
-    </div>
+    </>
   );
 }

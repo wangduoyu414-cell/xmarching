@@ -4,11 +4,12 @@ import { clsx } from 'clsx';
 import {
   BadgeCheck,
   Bell,
-  MapPin,
+  BellRing,
   ClipboardList,
   Heart,
   LayoutDashboard,
   LoaderCircle,
+  MapPin,
   MessageSquare,
   Package,
   ShieldCheck,
@@ -41,6 +42,7 @@ export const ME_SECTIONS = [
   { href: '/me/addresses', key: 'addresses', icon: MapPin },
   { href: '/me/orders', key: 'orders', icon: Package },
   { href: '/me/favorites', key: 'favorites', icon: Heart },
+  { href: '/me/following', key: 'following', icon: BellRing },
   { href: '/me/messages', key: 'messages', icon: MessageSquare },
 ] as const;
 

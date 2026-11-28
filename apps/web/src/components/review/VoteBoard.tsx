@@ -70,9 +70,9 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-white/15 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-4">
         <div>
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-muted">
             {me ? t('remainingToday', { count: remaining }) : t('loginToVote')}
           </p>
           <p aria-hidden="true" className="mt-2 flex flex-wrap gap-1.5">
@@ -81,15 +81,13 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
                 key={index}
                 className={clsx(
                   'size-3 rounded-full border transition-colors duration-300',
-                  index < remaining
-                    ? 'border-flag-yellow bg-flag-yellow'
-                    : 'border-white/30 bg-transparent',
+                  index < remaining ? 'border-teng bg-teng' : 'border-line-strong bg-transparent',
                 )}
               />
             ))}
           </p>
         </div>
-        <ul className="space-y-1 text-xs text-white/60">
+        <ul className="space-y-1 text-xs text-muted">
           <li>{t('ruleDaily', { count: rules.votesPerUserPerDay })}</li>
           <li>{t('rulePerItem', { count: rules.maxVotesPerItemPerUserPerDay })}</li>
           {rules.requirePhoneVerified && <li>{t('rulePhone')}</li>}
@@ -98,10 +96,7 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
       {message && (
         <p
           role="status"
-          className={clsx(
-            'mt-4 text-sm',
-            message.tone === 'ok' ? 'text-brass-light' : 'text-flag-yellow',
-          )}
+          className={clsx('mt-4 text-sm', message.tone === 'ok' ? 'text-lv-deep' : 'text-accent')}
         >
           {message.text}
           {message.tone === 'error' && !me && (
@@ -133,17 +128,17 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
                 {item.voteCount !== null ? (
                   <span className="flex items-baseline gap-2">
                     {item.rank !== null && item.voteCount > 0 && (
-                      <span className="bg-brass-plate px-1.5 font-num text-sm text-navy-deep">
+                      <span className="rounded-btn bg-teng px-1.5 font-num text-sm text-navy">
                         {item.rank}
                       </span>
                     )}
-                    <span className="font-num text-2xl text-brass-light">
+                    <span className="font-num text-2xl text-navy">
                       {format.number(item.voteCount)}
                     </span>
-                    <span className="text-xs text-white/60">{t('votesUnit')}</span>
+                    <span className="text-xs text-muted">{t('votesUnit')}</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 bg-white/10 px-2 py-1 text-xs text-white/70">
+                  <span className="inline-flex items-center gap-1.5 rounded-btn bg-surface px-2 py-1 text-xs text-muted">
                     <Lock className="size-3.5" aria-hidden="true" />
                     {t('hidden')}
                   </span>
@@ -152,7 +147,7 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
                   type="button"
                   disabled={blocked}
                   onClick={() => cast(item.itemId)}
-                  className="btn btn-sm btn-flag btn-flag-light disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50 disabled:hover:translate-y-0"
+                  className="btn btn-sm btn-flag disabled:cursor-not-allowed disabled:bg-surface disabled:text-faint disabled:hover:translate-x-0"
                 >
                   {disabledLabel ?? t('voteForThis')}
                 </button>

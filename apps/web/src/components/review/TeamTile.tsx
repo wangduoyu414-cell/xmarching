@@ -7,7 +7,7 @@ import { CountryFlag } from '../brand/CountryFlag';
 type Team = NonNullable<VoteCandidate['team']>;
 
 /** 投票候选队伍：队伍照片在上，国旗紧挨队名，下面是来自哪里（人气投票是给“队伍”投票）。 */
-export function TeamTile({ team, tone = 'dark' }: { team: Team; tone?: 'dark' | 'light' }) {
+export function TeamTile({ team, tone = 'light' }: { team: Team; tone?: 'dark' | 'light' }) {
   return (
     <Link href={`/teams/${team.slug}`} className="group block" id={`team-${team.slug}`}>
       <div
@@ -38,7 +38,7 @@ export function TeamTile({ team, tone = 'dark' }: { team: Team; tone?: 'dark' | 
           'mt-3 flex items-center gap-2 font-serif text-lg font-bold leading-snug',
           tone === 'dark'
             ? 'text-white group-hover:text-brass-light'
-            : 'text-navy group-hover:text-accent',
+            : 'text-navy underline-offset-4 group-hover:underline',
         )}
       >
         <CountryFlag code={team.countryCode} title={team.country.name} />

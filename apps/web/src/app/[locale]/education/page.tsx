@@ -102,12 +102,12 @@ export default async function EducationPage({ params }: Props) {
 
       <EnsembleGuide />
 
-      <section className="bg-navy-deep bg-yard py-12 text-white md:py-16">
+      <section className="border-y border-line bg-card py-12 md:py-16">
         <Reveal className="container-content">
-          <SectionTitle title={t('teacherTitle')} en="Teacher training" tone="light" />
+          <SectionTitle title={t('teacherTitle')} en="Teacher training" />
           <div className="grid gap-8 md:grid-cols-2">
-            <p className="leading-relaxed text-white/85">{t('teacherText1')}</p>
-            <p className="leading-relaxed text-white/85">{t('teacherText2')}</p>
+            <p className="leading-relaxed text-ink">{t('teacherText1')}</p>
+            <p className="leading-relaxed text-ink">{t('teacherText2')}</p>
           </div>
         </Reveal>
       </section>
@@ -120,7 +120,7 @@ export default async function EducationPage({ params }: Props) {
             action={
               <Link
                 href={{ pathname: '/learning', query: { category: 'TRAINING' } }}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
+                className="link-yard"
               >
                 {t('trainingMore')}
                 <ArrowRight className="size-4" aria-hidden="true" />

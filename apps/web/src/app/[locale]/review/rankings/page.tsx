@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { flagTone } from '@/components/brand/FlagTag';
 import { RankingBoard } from '@/components/review/RankingBoard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
@@ -43,12 +44,12 @@ export default async function RankingsPage({ params, searchParams }: Props) {
   const scope = view.campaign?.title ?? view.season?.name ?? null;
 
   return (
-    <div className="bg-navy-deep bg-yard text-white">
+    <>
       <PageHeader title={t('rankingsTitle')} en="Rankings" subtitle={t('rankingsSub')} />
       <div className="container-content py-10 md:py-14">
         <Link
           href="/review"
-          className="inline-flex items-center gap-1.5 text-sm text-brass-light hover:text-white"
+          className="inline-flex items-center gap-1.5 text-sm text-navy underline-offset-4 hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('back')}
@@ -59,24 +60,19 @@ export default async function RankingsPage({ params, searchParams }: Props) {
               key={item}
               href={{ pathname: '/review/rankings', query: { type: item } }}
               aria-current={item === type ? 'page' : undefined}
-              className={clsx(
-                'flag-tag',
-                item === type
-                  ? '[--flag-bg:var(--color-accent)]'
-                  : '[--flag-bg:rgb(255_255_255/8%)] [--flag-pole:rgb(255_255_255/25%)] hover:[--flag-pole:var(--color-brass-light)]',
-              )}
+              className={clsx('flag-tag', flagTone(item === type))}
             >
               {t(`type.${item}`)}
             </Link>
           ))}
         </nav>
-        <div className="mt-8 border border-white/15 p-5 md:p-8">
+        <div className="card mt-8 p-5 md:p-8">
           <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-serif text-xl font-bold">
+            <h2 className="font-serif text-xl font-bold text-navy">
               {t(`type.${type}`)}
-              {scope && <span className="ml-3 text-sm font-normal text-white/60">{scope}</span>}
+              {scope && <span className="ml-3 text-sm font-normal text-muted">{scope}</span>}
             </h2>
-            <p className="text-xs text-white/50">
+            <p className="text-xs text-muted">
               {t('updatedAt', {
                 time: zonedTime(view.updatedAt, locale),
               })}
@@ -85,6 +81,6 @@ export default async function RankingsPage({ params, searchParams }: Props) {
           <RankingBoard view={view} />
         </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,41 +1,65 @@
 import { PageSkeleton } from '@/components/brand/PageSkeleton';
+import { clsx } from 'clsx';
+import { Download } from 'lucide-react';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { flagTone } from '@/components/brand/FlagTag';
 import { Reveal } from '@/components/brand/Reveal';
 import { ComingSoon } from '@/components/ComingSoon';
+import { ArticleTile } from '@/components/learning/ArticleTile';
 import { RichContent } from '@/components/RichContent';
-import { EventTicket } from '@/components/season/EventTicket';
+import { EventTicket, isAllianceEvent } from '@/components/season/EventTicket';
 import { ServiceContact } from '@/components/ServiceContact';
 import { SeasonPoster } from '@/components/season/SeasonPoster';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { calendarQuarters } from '@/lib/event-dates';
+import { fileSize } from '@/lib/file-size';
 import type { AppLocale } from '@/i18n/routing';
-import { getCurrentSeason, getSite } from '@/lib/api';
+import { getArticles, getCurrentSeason, getSeason, getSite } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
-type Props = { params: Promise<{ locale: AppLocale }> };
+type Scope = 'all' | 'alliance' | 'global';
+type Query = { year?: string; scope?: string };
+type Props = { params: Promise<{ locale: AppLocale }>; searchParams: Promise<Query> };
 
-async function seasonYear(locale: AppLocale) {
-  return (await getSite(locale)).currentSeason?.year ?? 2026;
+/** 地址里的年份：四位数才算，否则看当前赛季 */
+function requestedYear(query: Query): number | undefined {
+  const year = Number(query.year);
+  return Number.isInteger(year) && year >= 1900 && year <= 2999 ? year : undefined;
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+function scopeOf(query: Query): Scope {
+  return query.scope === 'alliance' || query.scope === 'global' ? query.scope : 'all';
+}
+
+function seasonHref(year: number | undefined, scope: Scope) {
+  const query: Record<string, string> = {};
+  if (year) query.year = String(year);
+  if (scope !== 'all') query.scope = scope;
+  return { pathname: '/season' as const, query };
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'pages' });
+  const year =
+    requestedYear(await searchParams) ?? (await getSite(locale)).currentSeason?.year ?? 2026;
   return {
-    title: t('season', { year: await seasonYear(locale) }),
-    ...shareCard(t('season', { year: await seasonYear(locale) }), t('seasonSub')),
+    title: t('season', { year }),
+    ...shareCard(t('season', { year }), t('seasonSub')),
     description: t('seasonSub'),
     alternates: { languages: alternateLanguages('/season') },
   };
 }
 
 /**
- * 赛季页：全年赛事按季度排成票根，季度之间是码线（Q1–Q4 对应 10–40 码）；
- * 右侧是赛季须知和报名咨询；金额按所选币种显示参考价（思维导图 #3–#5，docs/04 §5.2）。
+ * 赛季页：全年赛事按季度排成票根，可以只看联盟参与的赛事或全球收录的赛事，也可以切到往届；
+ * 筹备中的赛季先发章程和规划；右侧是章程文件、赛季须知和报名咨询；最后是本届报道
+ * （思维导图 #3–#5，docs/04 §5.2，11 月调整“比赛”）。
  */
 export default function SeasonPage(props: Props) {
   return (
@@ -45,21 +69,43 @@ export default function SeasonPage(props: Props) {
   );
 }
 
-async function PageContent({ params }: Props) {
+async function PageContent({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, tp, season, home, site] = await Promise.all([
+  const query = await searchParams;
+  const year = requestedYear(query);
+  const scope = scopeOf(query);
+  const [t, tp, home, site, season] = await Promise.all([
     getTranslations('event'),
     getTranslations('pages'),
-    getCurrentSeason(locale),
     getTranslations('home'),
     getSite(locale),
+    year ? getSeason(locale, year) : getCurrentSeason(locale),
   ]);
   if (!season) {
-    const year = await seasonYear(locale);
-    return <ComingSoon title={tp('season', { year })} en={`Season ${year}`} />;
+    if (year) notFound();
+    const current = site.currentSeason?.year ?? 2026;
+    return <ComingSoon title={tp('season', { year: current })} en={`Season ${current}`} />;
   }
-  const quarters = calendarQuarters(season.quarters.flatMap((quarter) => quarter.events));
+  // 往届切换时保留年份；当前赛季不带年份，地址和导航一致
+  const linkYear = season.isCurrent ? undefined : season.year;
+  const events = season.quarters.flatMap((quarter) => quarter.events);
+  const alliance = events.filter(isAllianceEvent);
+  const global = events.filter((event) => !isAllianceEvent(event));
+  const shown = scope === 'alliance' ? alliance : scope === 'global' ? global : events;
+  const quarters = calendarQuarters(shown);
+  const news = await getArticles(locale, {
+    season: season.year,
+    channel: 'NEWS',
+    page: 1,
+    pageSize: 3,
+  }).catch(() => null);
+  const seasons = [...season.seasons].sort((a, b) => b.year - a.year);
+  const filters: { scope: Scope; label: string; count: number }[] = [
+    { scope: 'all', label: t('filterAll'), count: events.length },
+    { scope: 'alliance', label: t('filterAlliance'), count: alliance.length },
+    { scope: 'global', label: t('filterGlobal'), count: global.length },
+  ];
 
   return (
     <>
@@ -85,15 +131,87 @@ async function PageContent({ params }: Props) {
           subtitle={tp('seasonSub')}
         />
       )}
-      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
-        <div>
-          <Link
-            href={{ pathname: '/review', query: { year: season.year } }}
-            className="btn btn-ghost mb-8"
+      {seasons.length > 1 && (
+        <div className="border-b border-line bg-card">
+          <nav
+            aria-label={t('seasonSwitch')}
+            className="container-content flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
           >
-            {home('reviewTitle')} →
-          </Link>
-          {quarters.length === 0 && <p className="py-10 text-muted">{t('empty')}</p>}
+            <span className="text-sm text-faint">{t('seasonSwitch')}</span>
+            <ul className="flex flex-wrap gap-1.5">
+              {seasons.map((item) => {
+                const active = item.year === season.year;
+                return (
+                  <li key={item.year}>
+                    <Link
+                      href={seasonHref(item.isCurrent ? undefined : item.year, 'all')}
+                      aria-current={active ? 'page' : undefined}
+                      className={clsx(
+                        'inline-flex min-h-9 items-center gap-1.5 rounded-btn px-3 text-sm',
+                        active
+                          ? 'bg-navy font-semibold text-white'
+                          : 'text-navy ring-1 ring-line hover:ring-navy',
+                      )}
+                    >
+                      <span className="font-num">{item.year}</span>
+                      {item.isCurrent && (
+                        <span className={active ? 'text-white/75' : 'text-faint'}>
+                          {t('currentSeason')}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
+      )}
+      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+        <div className="min-w-0">
+          {season.planning && (
+            <section className="card mb-8 p-5">
+              <p className="flex items-center gap-2 font-semibold text-navy">
+                <span aria-hidden="true" className="size-2 rounded-full bg-teng" />
+                {t('planningTitle', { year: season.year })}
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted">{t('planningNote')}</p>
+            </section>
+          )}
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            {alliance.length > 0 && global.length > 0 ? (
+              <nav aria-label={t('filterLabel')} className="flex flex-wrap gap-2">
+                {filters.map((item) => (
+                  <Link
+                    key={item.scope}
+                    href={seasonHref(linkYear, item.scope)}
+                    aria-current={item.scope === scope ? 'page' : undefined}
+                    className={clsx('flag-tag', flagTone(item.scope === scope))}
+                  >
+                    {item.label}
+                    <span className="font-num opacity-70">{item.count}</span>
+                  </Link>
+                ))}
+              </nav>
+            ) : (
+              <span />
+            )}
+            <Link
+              href={{ pathname: '/review', query: { year: season.year } }}
+              className="link-yard"
+            >
+              {home('reviewTitle')} →
+            </Link>
+          </div>
+          {quarters.length === 0 && (
+            <p className="py-10 text-muted">
+              {events.length > 0
+                ? t('filterEmpty')
+                : season.planning
+                  ? t('planningEmpty')
+                  : t('empty')}
+            </p>
+          )}
           {quarters.map((quarter) => (
             <Reveal key={quarter.year + quarter.quarter} as="section" className="mb-12 last:mb-0">
               <SectionTitle
@@ -113,13 +231,54 @@ async function PageContent({ params }: Props) {
             </Reveal>
           ))}
           {season.scheduleNote && (
-            <p className="mt-8 border-l-2 border-brass pl-4 text-lg font-semibold text-brass-dark">
+            <p className="mt-8 border-l-2 border-navy pl-4 text-lg font-semibold text-navy">
               {season.scheduleNote}
             </p>
           )}
           <p className="mt-6 text-xs text-muted">{t('fxNote')}</p>
+          {news && news.items.length > 0 && (
+            <section className="mt-14">
+              <SectionTitle title={t('seasonNews')} en="Season news" />
+              <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {news.items.map((article) => (
+                  <li key={article.id}>
+                    <ArticleTile article={article} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          {season.documents.length > 0 && (
+            <section className="card p-5">
+              <h2 className="mb-3 font-serif text-lg font-bold text-navy">
+                {t('seasonDocuments')}
+              </h2>
+              <ul className="divide-y divide-line">
+                {season.documents.map((doc) => (
+                  <li key={doc.id}>
+                    <a
+                      href={doc.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-start gap-3 py-2.5 text-sm hover:text-navy"
+                    >
+                      <Download className="mt-0.5 size-4 shrink-0 text-navy" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-navy">
+                          {doc.title || doc.name}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {doc.name} · {fileSize(doc.size)}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {season.notice && (
             <section className="card p-5">
               <h2 className="mb-3 font-serif text-lg font-bold text-navy">{t('noticeTitle')}</h2>

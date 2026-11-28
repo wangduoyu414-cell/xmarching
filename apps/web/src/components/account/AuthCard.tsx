@@ -21,7 +21,7 @@ export function AuthCard({
     <section className="bg-surface px-4 py-10 md:py-16">
       <div
         className={clsx(
-          'mx-auto overflow-hidden rounded-lg bg-card shadow-card',
+          'mx-auto overflow-hidden rounded-card bg-card shadow-card',
           formation
             ? 'grid max-w-4xl lg:grid-cols-[minmax(13rem,2fr)_minmax(0,3fr)]'
             : wide
@@ -32,7 +32,7 @@ export function AuthCard({
         {formation && (
           <div
             aria-hidden="true"
-            className="hidden flex-col justify-between bg-navy-deep bg-yard p-8 text-brass-light lg:flex"
+            className="hidden flex-col justify-between bg-navy p-8 text-teng lg:flex"
           >
             <Logo tone="light" className="h-9 self-start" />
             <DrillX animated className="my-auto aspect-square w-full max-w-64 self-center" />
@@ -43,7 +43,7 @@ export function AuthCard({
             <div
               className={clsx('flex items-center justify-center gap-3', formation && 'lg:hidden')}
             >
-              {formation && <DrillX animated className="size-10 text-brass-dark" />}
+              {formation && <DrillX animated className="size-10 text-navy" />}
               <Logo />
             </div>
             <h1 className="mt-4 text-2xl font-bold text-navy">{title}</h1>

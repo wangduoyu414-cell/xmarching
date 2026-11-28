@@ -2,13 +2,10 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { ExpertDetail } from '@/lib/types';
 import { ExpertPortrait } from './ExpertPortrait';
-import { FlagTag } from '../brand/FlagTag';
 import { RichContent } from '../RichContent';
 
-const TONES = ['red', 'blue', 'green', 'yellow'] as const;
-
 /**
- * 名人大版面：大幅肖像在一笔圆里，宋体大字姓名压在黄铜铭牌上，地区、专长、头衔和简介依次排开。
+ * 名人大版面（日场）：大幅圆形肖像带金线，姓名、地区、头衔、专长和简介依次排开。
  * 名人堂首席和人物详情页共用（docs/04 §5.5）。
  */
 export function ExpertProfile({
@@ -26,21 +23,24 @@ export function ExpertProfile({
     <div className="grid items-center gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
       <ExpertPortrait src={expert.photo.url} alt={expert.photo.alt || expert.name} featured />
       <div>
-        <p className="text-sm tracking-[0.2em] text-brass-dark">
+        <p className="text-sm tracking-[0.2em] text-faint">
           {expert.country.name}
           {expert.city ? ` · ${expert.city}` : ''}
         </p>
-        <Heading className="relative mt-3 inline-block overflow-hidden bg-brass-plate px-5 py-1.5 font-serif text-3xl font-bold tracking-[0.15em] text-navy-deep md:text-4xl">
+        <Heading className="mt-3 font-serif text-3xl font-bold tracking-[0.12em] text-navy md:text-4xl">
           {expert.name}
         </Heading>
         <p className="mt-4 font-serif text-lg font-bold text-navy">{expert.title}</p>
         {expert.specialties.length > 0 && (
           <p className="mt-4 flex flex-wrap items-center gap-2">
             <span className="sr-only">{t('specialties')}</span>
-            {expert.specialties.map((specialty, index) => (
-              <FlagTag key={specialty.code} tone={TONES[index % TONES.length]}>
+            {expert.specialties.map((specialty) => (
+              <span
+                key={specialty.code}
+                className="rounded-btn px-2 py-0.5 text-xs font-semibold text-navy ring-1 ring-navy/40"
+              >
                 {specialty.name}
-              </FlagTag>
+              </span>
             ))}
           </p>
         )}

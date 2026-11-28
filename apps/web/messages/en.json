@@ -433,7 +433,8 @@
     "avatarChange": "Change photo",
     "avatarRemove": "Remove photo",
     "addresses": "Shipping addresses",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "following": "Followed events"
   },
   "legal": {
     "USER_AGREEMENT": "User Agreement",
@@ -595,7 +596,43 @@
     "perTeamFee": "per team",
     "perTeamEntry": "per team per event entry",
     "perPersonEntry": "per person per event entry",
-    "compareCurrency": "Indicative conversion of CNY fees"
+    "compareCurrency": "Indicative conversion of CNY fees",
+    "role": {
+      "HOST": "Alliance host",
+      "ORGANIZER": "Alliance organizer",
+      "CO_ORGANIZER": "Alliance co-organizer",
+      "PARTICIPANT": "Alliance participant",
+      "LISTED": "Global event"
+    },
+    "organizer": "Organizer",
+    "organizerLine": "Organizer: {organizer}",
+    "modeExternal": "On the official event website",
+    "registerExternal": "Register on the official website",
+    "registerExternalShort": "Official site",
+    "officialSite": "Event website",
+    "dateTbd": "TBD",
+    "dateTbdNote": "Date to be announced by the organizer",
+    "monthOnly": "Exact dates to be announced by the organizer",
+    "follow": "Follow",
+    "following": "Following",
+    "followHint": "We'll remind you before registration opens and before it closes.",
+    "followedEmpty": "You aren't following any events yet. Tap Follow on an event page and we'll remind you before registration opens and closes.",
+    "seasonLink": "Browse the season",
+    "addToCalendar": "Add to calendar",
+    "calendarIcs": "Download calendar file (.ics)",
+    "calendarGoogle": "Add to Google Calendar",
+    "seasonSwitch": "Season",
+    "currentSeason": "current",
+    "planningTitle": "Season {year} in preparation",
+    "planningNote": "Rules and plans come first. Dates and registration follow the organizer's official notices.",
+    "planningEmpty": "Events will be listed here once the dates are confirmed.",
+    "filterLabel": "Event scope",
+    "filterAll": "All",
+    "filterAlliance": "Alliance events",
+    "filterGlobal": "Global events",
+    "filterEmpty": "No events in this category yet.",
+    "seasonNews": "Season coverage",
+    "seasonDocuments": "Rules and plans"
   },
   "experts": {
     "specialties": "Specialties",
@@ -637,7 +674,14 @@
     "joinCta": "Apply to join",
     "back": "Back to About Us",
     "gallery": "Photos",
-    "address": "Address"
+    "address": "Address",
+    "hallTitle": "Hall of Fame",
+    "hallMore": "View the Hall of Fame",
+    "regionalTitle": "XMarching outstanding marchers in China",
+    "regionalMap": "Outstanding marchers by province",
+    "regionalTile": "{name}: {count}",
+    "regionalLegend": "Provinces with outstanding marchers. Tap one to filter.",
+    "regionalAll": "Show all regions"
   },
   "education": {
     "baseTitle": "Training base",

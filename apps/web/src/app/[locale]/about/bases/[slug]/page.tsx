@@ -39,30 +39,33 @@ export default async function BasePage({ params }: Props) {
   if (!base) notFound();
   return (
     <>
-      <section className="relative overflow-hidden bg-navy-deep text-white">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
-        <img
-          src={base.cover.url}
-          alt={base.cover.alt}
-          className="absolute inset-0 size-full object-cover opacity-45"
-          fetchPriority="high"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-navy-deep via-navy-deep/70 to-navy-deep/20" />
-        <div className="container-content relative pb-10 pt-20 md:pb-14 md:pt-32">
-          <Link
-            href="/about"
-            className="inline-flex items-center gap-1.5 text-sm text-brass-light hover:text-white"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t('back')}
-          </Link>
-          <p className="mt-6 font-num text-sm tracking-[0.3em] text-brass-light">{base.region}</p>
-          <h1 className="mt-2 max-w-3xl font-serif text-3xl font-bold leading-tight md:text-[2.6rem]">
-            {base.name}
-          </h1>
-          {base.summary && <p className="mt-4 max-w-2xl text-white/80">{base.summary}</p>}
+      <section className="bg-card text-navy">
+        <div className="container-content grid items-center gap-8 py-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-10 md:py-12">
+          <div className="min-w-0">
+            <Link
+              href="/about"
+              className="inline-flex items-center gap-1.5 text-sm text-navy underline-offset-4 hover:underline"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t('back')}
+            </Link>
+            <p className="mt-6 font-num text-sm tracking-[0.3em] text-faint">{base.region}</p>
+            <h1 className="mt-2 max-w-3xl font-serif text-3xl font-bold leading-tight md:text-[2.6rem]">
+              {base.name}
+            </h1>
+            {base.summary && <p className="mt-4 max-w-2xl text-muted">{base.summary}</p>}
+          </div>
+          <figure className="overflow-hidden rounded-card ring-1 ring-line">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
+            <img
+              src={base.cover.url}
+              alt={base.cover.alt}
+              className="aspect-[4/3] w-full object-cover"
+              fetchPriority="high"
+            />
+          </figure>
         </div>
-        <div aria-hidden="true" className="yard-ruler-light relative h-2.5" />
+        <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-12">

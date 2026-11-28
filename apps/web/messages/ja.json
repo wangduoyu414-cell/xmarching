@@ -433,7 +433,8 @@
     "avatarChange": "画像を変更",
     "avatarRemove": "画像を削除",
     "addresses": "配送先住所",
-    "notifications": "お知らせ"
+    "notifications": "お知らせ",
+    "following": "フォロー中の大会"
   },
   "legal": {
     "USER_AGREEMENT": "利用規約",
@@ -595,7 +596,43 @@
     "perTeamFee": "1 チームあたり",
     "perTeamEntry": "1 チーム・1 種目あたり",
     "perPersonEntry": "1 人・1 種目あたり",
-    "compareCurrency": "人民元建ての料金の参考換算"
+    "compareCurrency": "人民元建ての料金の参考換算",
+    "role": {
+      "HOST": "連盟主催",
+      "ORGANIZER": "連盟運営",
+      "CO_ORGANIZER": "連盟協力",
+      "PARTICIPANT": "連盟参加",
+      "LISTED": "世界の大会"
+    },
+    "organizer": "主催者",
+    "organizerLine": "主催：{organizer}",
+    "modeExternal": "大会公式サイトで申込",
+    "registerExternal": "公式サイトで申し込む",
+    "registerExternalShort": "公式サイト",
+    "officialSite": "大会公式サイト",
+    "dateTbd": "日程未定",
+    "dateTbdNote": "日程は主催者の発表をお待ちください",
+    "monthOnly": "詳しい日程は主催者が発表します",
+    "follow": "大会をフォロー",
+    "following": "フォロー中",
+    "followHint": "フォローすると、申込開始と締切の前にお知らせします。",
+    "followedEmpty": "フォロー中の大会はまだありません。大会ページで「大会をフォロー」を押すと、申込開始と締切の前にお知らせします。",
+    "seasonLink": "シーズンの大会を見る",
+    "addToCalendar": "カレンダーに追加",
+    "calendarIcs": "カレンダーファイル（.ics）をダウンロード",
+    "calendarGoogle": "Google カレンダーに追加",
+    "seasonSwitch": "シーズン",
+    "currentSeason": "今季",
+    "planningTitle": "{year} シーズン準備中",
+    "planningNote": "規約と計画を先に公開します。日程と申込は主催者の正式なお知らせに従います。",
+    "planningEmpty": "日程が決まり次第、ここに掲載します。",
+    "filterLabel": "大会の範囲",
+    "filterAll": "すべて",
+    "filterAlliance": "連盟の大会",
+    "filterGlobal": "世界の大会",
+    "filterEmpty": "この区分の大会はまだありません。",
+    "seasonNews": "今季の報道",
+    "seasonDocuments": "規約と計画"
   },
   "experts": {
     "specialties": "専門分野",
@@ -637,7 +674,14 @@
     "joinCta": "入会登録",
     "back": "連盟についてに戻る",
     "gallery": "写真",
-    "address": "住所"
+    "address": "住所",
+    "hallTitle": "殿堂",
+    "hallMore": "殿堂を見る",
+    "regionalTitle": "Xmarching 中国地区の優秀マーチャー",
+    "regionalMap": "省ごとの優秀マーチャー",
+    "regionalTile": "{name}：{count} 名",
+    "regionalLegend": "優秀マーチャーがいる省。押すとその省だけを表示します",
+    "regionalAll": "すべての地域を表示"
   },
   "education": {
     "baseTitle": "実習拠点",

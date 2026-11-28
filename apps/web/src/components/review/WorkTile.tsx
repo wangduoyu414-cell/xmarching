@@ -11,9 +11,9 @@ export function duration(seconds: number | null): string | null {
 
 /**
  * 节目卡：移入时聚光灯扫过封面；节目名、队伍像转播字幕条压在画面下沿（docs/04 §5.4）。
- * 夜场区块用 dark，浅色页面用 light。
+ * 页面默认是浅色（日场）；放在深色区块里时用 dark。
  */
-export function WorkTile({ work, tone = 'dark' }: { work: WorkCard; tone?: 'dark' | 'light' }) {
+export function WorkTile({ work, tone = 'light' }: { work: WorkCard; tone?: 'dark' | 'light' }) {
   const t = useTranslations('home');
   const format = useFormatter();
   const length = duration(work.durationSec);
@@ -40,7 +40,7 @@ export function WorkTile({ work, tone = 'dark' }: { work: WorkCard; tone?: 'dark
         </span>
         <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-navy-deep/90 to-transparent px-3 pb-2 pt-8">
           <span className="min-w-0">
-            <span className="block truncate border-l-2 border-accent pl-2 text-sm font-semibold text-white">
+            <span className="block truncate border-l-2 border-teng pl-2 text-sm font-semibold text-white">
               {work.title}
             </span>
             {work.team && (

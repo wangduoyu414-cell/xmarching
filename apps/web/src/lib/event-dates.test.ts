@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   calendarQuarters,
+  eventWhen,
   isMidnight,
   longDateRange,
   scheduleWhen,
   ticketDate,
+  ticketWhen,
 } from './event-dates';
 
 describe('longDateRange', () => {
@@ -80,4 +82,38 @@ it('跨年赛事按举办地日历先后排列，同一季度的次年赛事单�
     ['2026', 4, prior],
     ['2027', 1, next],
   ]);
+});
+
+describe('eventWhen / ticketWhen', () => {
+  const july = '2027-06-30T16:00:00Z';
+  const august = '2027-08-10T15:59:00Z';
+  it('只定到月的赛事只写年月，跨月写成区间', () => {
+    expect(eventWhen(july, july, 'Asia/Shanghai', 'zh-CN', 'MONTH')).toBe('2027年7月');
+    expect(eventWhen(july, august, 'Asia/Shanghai', 'zh-CN', 'MONTH')).toBe('2027年7月—8月');
+    expect(eventWhen(july, august, 'Asia/Shanghai', 'ja', 'MONTH')).toBe('2027年7月～8月');
+    expect(eventWhen(july, july, 'Asia/Shanghai', 'en', 'MONTH')).toBe('July 2027');
+  });
+  it('日期待定返回 null，定到日的同 longDateRange', () => {
+    expect(eventWhen(july, august, 'Asia/Shanghai', 'zh-CN', 'TBD')).toBeNull();
+    expect(
+      eventWhen('2026-07-18T16:00:00Z', '2026-07-21T15:59:00Z', 'Asia/Shanghai', 'zh-CN', 'DAY'),
+    ).toBe('2026年7月19日—21日');
+  });
+  it('票根：月份写简称，待定时 range 为 null，年份取开始那天', () => {
+    expect(ticketWhen(july, august, 'Asia/Shanghai', 'zh-CN', 'MONTH')).toEqual({
+      range: '7月—8月',
+      year: '2027',
+    });
+    expect(ticketWhen(july, july, 'Asia/Shanghai', 'en', 'MONTH').range).toBe('Jul');
+    expect(ticketWhen(july, august, 'Asia/Shanghai', 'zh-CN', 'TBD')).toEqual({
+      range: null,
+      year: '2027',
+    });
+    expect(
+      ticketWhen('2026-07-18T16:00:00Z', '2026-07-21T15:59:00Z', 'Asia/Shanghai', 'en', 'DAY'),
+    ).toEqual({
+      range: '07.19—21',
+      year: '2026',
+    });
+  });
 });

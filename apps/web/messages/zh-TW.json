@@ -433,7 +433,8 @@
     "avatarChange": "更換頭像",
     "avatarRemove": "移除頭像",
     "addresses": "收件地址",
-    "notifications": "站內通知"
+    "notifications": "站內通知",
+    "following": "關注的賽事"
   },
   "legal": {
     "USER_AGREEMENT": "使用者協議",
@@ -595,7 +596,43 @@
     "perTeamFee": "每隊",
     "perTeamEntry": "每隊每項",
     "perPersonEntry": "每人每項",
-    "compareCurrency": "人民幣收費的參考換算"
+    "compareCurrency": "人民幣收費的參考換算",
+    "role": {
+      "HOST": "聯盟主辦",
+      "ORGANIZER": "聯盟承辦",
+      "CO_ORGANIZER": "聯盟協辦",
+      "PARTICIPANT": "聯盟參與",
+      "LISTED": "全球賽事"
+    },
+    "organizer": "主辦方",
+    "organizerLine": "主辦：{organizer}",
+    "modeExternal": "賽事官網報名",
+    "registerExternal": "前往賽事官網報名",
+    "registerExternalShort": "官網報名",
+    "officialSite": "賽事官網",
+    "dateTbd": "日期待定",
+    "dateTbdNote": "日期待定，以組委會通知為準",
+    "monthOnly": "具體日期待組委會公布",
+    "follow": "關注賽事",
+    "following": "已關注",
+    "followHint": "關注後，開放報名和報名截止前會提醒你。",
+    "followedEmpty": "還沒有關注的賽事。在賽事頁點「關注賽事」，開放報名和截止前會提醒你。",
+    "seasonLink": "查看賽季賽事",
+    "addToCalendar": "加入行事曆",
+    "calendarIcs": "下載行事曆檔案（.ics）",
+    "calendarGoogle": "加入 Google 日曆",
+    "seasonSwitch": "選擇賽季",
+    "currentSeason": "本季",
+    "planningTitle": "{year} 賽季籌備中",
+    "planningNote": "章程和規劃先行發布，賽事日期和報名安排以組委會正式通知為準。",
+    "planningEmpty": "賽事日期確定後會在這裡公布。",
+    "filterLabel": "賽事範圍",
+    "filterAll": "全部",
+    "filterAlliance": "聯盟賽事",
+    "filterGlobal": "全球賽事",
+    "filterEmpty": "這一類暫時沒有賽事。",
+    "seasonNews": "本屆報導",
+    "seasonDocuments": "章程與規劃"
   },
   "experts": {
     "specialties": "專長",
@@ -637,7 +674,14 @@
     "joinCta": "登記入會",
     "back": "返回關於我們",
     "gallery": "基地照片",
-    "address": "地址"
+    "address": "地址",
+    "hallTitle": "名人堂",
+    "hallMore": "查看名人堂",
+    "regionalTitle": "Xmarching 中國區優秀行進人",
+    "regionalMap": "按省份查看優秀行進人",
+    "regionalTile": "{name}：{count} 位",
+    "regionalLegend": "有優秀行進人的省份，點一下只看這個省份",
+    "regionalAll": "顯示全部地區"
   },
   "education": {
     "baseTitle": "實訓基地",

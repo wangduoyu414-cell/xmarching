@@ -1,10 +1,12 @@
 import { ArrowRight, BookOpenCheck, Globe2, Megaphone, Music } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import type { AboutView, BaseCard, LeaderItem } from '@/lib/types';
+import type { AboutView, BaseCard, ExpertCard, LeaderItem } from '@/lib/types';
 import { Reveal } from '../brand/Reveal';
 import { RichContent } from '../RichContent';
+import { ExpertTile } from '../experts/ExpertTile';
 import { SectionTitle } from '../ui/SectionTitle';
+import { RegionalMembers } from './RegionalMembers';
 
 /**
  * 品牌介绍：杂志式长文——左侧赛场照片，右侧后台“关于我们”单页正文，首段首字下沉，
@@ -28,10 +30,10 @@ export function AboutIntro({ intro }: { intro: AboutView['intro'] }) {
             className="w-full [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]"
           />
           <figcaption className="mt-2 flex items-center gap-2 text-xs text-muted">
-            <span aria-hidden="true" className="h-px w-4 bg-brass" />
+            <span aria-hidden="true" className="h-px w-4 bg-navy/40" />
             {t('photoAlt')}
           </figcaption>
-          <blockquote className="mt-8 border-l-4 border-accent pl-5 font-serif text-xl font-bold leading-relaxed text-navy md:text-2xl">
+          <blockquote className="mt-8 border-l-4 border-navy pl-5 font-serif text-xl font-bold leading-relaxed text-navy md:text-2xl">
             {t('quote')}
           </blockquote>
         </figure>
@@ -63,11 +65,11 @@ export function Businesses() {
             <li key={key} className="relative card p-6">
               <span
                 aria-hidden="true"
-                className="absolute right-4 top-3 font-num text-3xl text-brass/40"
+                className="absolute right-4 top-3 font-num text-3xl text-navy/15"
               >
                 0{index + 1}
               </span>
-              <Icon className="size-7 text-accent" aria-hidden="true" />
+              <Icon className="size-7 text-navy" aria-hidden="true" />
               <h3 className="mt-4 font-serif text-xl font-bold text-navy">
                 {t(`business.${key}.title`)}
               </h3>
@@ -80,18 +82,16 @@ export function Businesses() {
   );
 }
 
-/** 统计数字：后台维护，像计分牌一样用黄铜大字；没有就不显示 */
+/** 统计数字：后台维护，像计分牌一样用 Barlow 大字；没有就不显示 */
 export function AboutStats({ stats }: { stats: AboutView['stats'] }) {
   if (stats.length === 0) return null;
   return (
-    <section className="bg-navy-deep bg-yard py-12 text-white">
+    <section className="border-y border-line bg-card py-12">
       <dl className="container-content grid grid-cols-2 gap-6 md:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="flex flex-col border-l-2 border-brass pl-4">
-            <dt className="text-sm text-white/70">{stat.label}</dt>
-            <dd className="order-first font-num text-4xl text-brass-light md:text-5xl">
-              {stat.value}
-            </dd>
+          <div key={stat.label} className="flex flex-col border-l-2 border-navy pl-4">
+            <dt className="text-sm text-muted">{stat.label}</dt>
+            <dd className="order-first font-num text-4xl text-navy md:text-5xl">{stat.value}</dd>
           </div>
         ))}
       </dl>
@@ -99,37 +99,43 @@ export function AboutStats({ stats }: { stats: AboutView['stats'] }) {
   );
 }
 
-/** 领导层：头像（没有时用姓名首字）、职务、国家；按后台排序 */
+/** 名人堂（11 月调整：关于我们里的“联盟领导”改为名人堂）：前四位名人，链接到名人堂 */
+export function HallOfFame({ experts }: { experts: ExpertCard[] }) {
+  const t = useTranslations('about');
+  if (experts.length === 0) return null;
+  return (
+    <section className="container-content py-12 md:py-16">
+      <SectionTitle
+        title={t('hallTitle')}
+        en="Hall of Fame"
+        action={
+          <Link href="/experts" className="link-yard">
+            {t('hallMore')}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        }
+      />
+      <Reveal as="ul" className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-4">
+        {experts.slice(0, 4).map((expert) => (
+          <li key={expert.id}>
+            <ExpertTile expert={expert} />
+          </li>
+        ))}
+      </Reveal>
+    </section>
+  );
+}
+
+/** Xmarching 中国区优秀行进人（11 月调整新增板块）：省份方块地图 + 名单，后台“中国区优秀行进人”维护 */
 export function Leaders({ leaders }: { leaders: LeaderItem[] }) {
   const t = useTranslations('about');
   if (leaders.length === 0) return null;
   return (
-    <section className="container-content py-12 md:py-16">
-      <SectionTitle title={t('leadersTitle')} en="Leadership" />
-      <Reveal as="ul" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-        {leaders.map((leader) => (
-          <li key={leader.id} className="text-center">
-            <span className="mx-auto grid size-28 place-items-center overflow-hidden rounded-full bg-navy text-3xl font-bold text-white ring-4 ring-brass/40 ring-offset-4 ring-offset-paper">
-              {leader.avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
-                <img
-                  src={leader.avatar.url}
-                  alt=""
-                  loading="lazy"
-                  className="size-full object-cover"
-                />
-              ) : (
-                <span aria-hidden="true" className="font-serif">
-                  {[...leader.name][0]}
-                </span>
-              )}
-            </span>
-            <p className="mt-4 font-serif text-lg font-bold text-navy">{leader.name}</p>
-            <p className="mt-1 text-sm text-accent">{leader.positionLabel}</p>
-            <p className="mt-0.5 text-sm text-muted">{leader.country.name}</p>
-          </li>
-        ))}
-      </Reveal>
+    <section className="bg-surface py-12 md:py-16">
+      <div className="container-content">
+        <SectionTitle title={t('regionalTitle')} en="Outstanding marchers in China" />
+        <RegionalMembers members={leaders} />
+      </div>
     </section>
   );
 }
@@ -166,7 +172,7 @@ export function BaseCards({ bases }: { bases: BaseCard[] }) {
                   <span className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">
                     {base.summary}
                   </span>
-                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-accent">
+                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-navy">
                     {t('viewBase')}
                     <ArrowRight
                       className="size-4 transition-transform group-hover:translate-x-1"
@@ -189,24 +195,17 @@ export function JoinCallout() {
   const showEnglish = useLocale() !== 'en';
   return (
     <section className="container-content py-12 md:py-16">
-      <div className="relative overflow-hidden bg-navy-deep bg-yard px-6 py-10 text-white md:px-12">
-        <span
-          aria-hidden="true"
-          className="absolute -right-6 -top-6 size-40 rounded-full border-[10px] border-accent/60 [clip-path:polygon(0_0,100%_0,100%_70%,40%_100%,0_100%)]"
-        />
-        <h2 className="font-serif text-2xl font-bold md:text-3xl">
+      <div className="card relative overflow-hidden px-6 py-10 md:px-12">
+        <h2 className="font-serif text-2xl font-bold text-navy md:text-3xl">
           {t('joinTitle')}
           {showEnglish && (
-            <span
-              lang="en"
-              className="ml-3 font-num font-semibold uppercase tracking-[0.18em] text-sm text-brass-light"
-            >
+            <span lang="en" className="ml-3 text-sm font-medium text-faint">
               Join us
             </span>
           )}
         </h2>
-        <p className="mt-3 max-w-2xl text-white/80">{t('joinText')}</p>
-        <Link href="/about/join" className="btn btn-flag btn-flag-light mt-6">
+        <p className="mt-3 max-w-2xl text-muted">{t('joinText')}</p>
+        <Link href="/about/join" className="btn btn-flag mt-6">
           {t('joinCta')}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>

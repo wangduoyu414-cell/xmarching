@@ -6,6 +6,7 @@ import {
   AboutStats,
   BaseCards,
   Businesses,
+  HallOfFame,
   JoinCallout,
   Leaders,
 } from '@/components/about/AboutSections';
@@ -14,7 +15,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { StoryTimeline } from '@/components/home/StoryTimeline';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { AppLocale } from '@/i18n/routing';
-import { getAbout, getSite } from '@/lib/api';
+import { getAbout, getExperts, getSite } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -31,17 +32,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * 关于我们（思维导图 #12–#14）：品牌介绍（后台单页）→ 四项业务 → 联盟故事 → 统计 → 领导层 →
- * 行进艺术基地 → 加入我们（docs/04 §5.8）。联盟成员文案为空，暂不显示。
+ * 关于我们（思维导图 #12–#14，docs/04 §5.8）：品牌介绍（后台单页）→ 四项业务 → 联盟故事 → 统计 →
+ * 名人堂（原“联盟领导”）→ 中国区优秀行进人（省份地图）→ 行进艺术基地 → 加入我们（11 月调整）。
  */
 export default async function AboutPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, about, site, footer] = await Promise.all([
+  const [t, about, site, footer, experts] = await Promise.all([
     getTranslations('pages'),
     getAbout(locale),
     getSite(locale),
     getTranslations('footer'),
+    getExperts(locale, { pageSize: 4 }).catch(() => null),
   ]);
   return (
     <>
@@ -50,6 +52,7 @@ export default async function AboutPage({ params }: Props) {
       <Businesses />
       <StoryTimeline more={false} />
       <AboutStats stats={about.stats} />
+      <HallOfFame experts={experts?.items ?? []} />
       <Leaders leaders={about.leaders} />
       <BaseCards bases={about.bases} />
       {accountsAt(site.social, 'ABOUT').length > 0 && (

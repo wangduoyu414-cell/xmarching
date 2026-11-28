@@ -3,7 +3,10 @@ import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Reveal } from '@/components/brand/Reveal';
+import { CountryFlag } from '@/components/brand/CountryFlag';
 import { RichContent } from '@/components/RichContent';
+import { AwardBadge } from '@/components/review/AwardBadge';
+import { TeamVotes } from '@/components/review/TeamVotes';
 import { WorkTile } from '@/components/review/WorkTile';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
@@ -32,7 +35,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const TYPES = ['SCHOOL', 'COMMUNITY', 'PROFESSIONAL', 'OTHER'] as const;
 
-/** 队伍档案：队徽、地区、类型、简介、历届节目和成绩（docs/04 §5.4） */
+/**
+ * 队伍档案（docs/04 §5.4）：队徽、地区、类型、简介；当前赛季的人气投票可以直接投（11 月调整）；
+ * 成绩带奖项；历届节目。
+ */
 export default async function TeamPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
@@ -49,7 +55,12 @@ export default async function TeamPage({ params }: Props) {
       <PageHeader
         title={team.name}
         en=""
-        kicker={[team.country.name, team.city].filter(Boolean).join(' · ')}
+        kicker={
+          <span className="inline-flex items-center gap-2">
+            <CountryFlag code={team.countryCode} title={team.country.name} />
+            {[team.country.name, team.city].filter(Boolean).join(' · ')}
+          </span>
+        }
       />
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -79,7 +90,7 @@ export default async function TeamPage({ params }: Props) {
             <div className="flex justify-between gap-3">
               <dt className="text-muted">{t('region')}</dt>
               <dd className="flex items-center gap-1">
-                <MapPin className="size-3.5 text-brass" aria-hidden="true" />
+                <MapPin className="size-3.5 text-faint" aria-hidden="true" />
                 {[team.country.name, team.city].filter(Boolean).join(' · ')}
               </dd>
             </div>
@@ -92,7 +103,7 @@ export default async function TeamPage({ params }: Props) {
                     href={team.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-navy hover:text-accent"
+                    className="inline-flex items-center gap-1 text-navy underline-offset-4 hover:underline"
                   >
                     {t('website')}
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -105,7 +116,7 @@ export default async function TeamPage({ params }: Props) {
                     href={social.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-navy hover:text-accent"
+                    className="inline-flex items-center gap-1 text-navy underline-offset-4 hover:underline"
                   >
                     {social.platform}
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -117,6 +128,12 @@ export default async function TeamPage({ params }: Props) {
         </aside>
         <div className="min-w-0 space-y-14">
           {team.intro && <RichContent html={team.intro} />}
+          {team.votes.length > 0 && (
+            <section>
+              <SectionTitle title={t('teamVoteTitle')} en="Popular vote" />
+              <TeamVotes votes={team.votes} teamName={team.name} />
+            </section>
+          )}
           {team.results.length > 0 && (
             <Reveal as="section">
               <SectionTitle title={t('resultsTitle')} en="Results" />
@@ -126,7 +143,7 @@ export default async function TeamPage({ params }: Props) {
                     key={`${result.event.id}-${result.division}`}
                     className="flex items-center gap-4 py-3"
                   >
-                    <span className="grid h-10 w-9 shrink-0 place-items-center bg-brass-plate font-num text-lg text-navy-deep">
+                    <span className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-surface font-num text-lg text-navy">
                       {result.place}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -141,7 +158,8 @@ export default async function TeamPage({ params }: Props) {
                         {result.division ? ` · ${result.division}` : ''}
                       </span>
                     </span>
-                    <span className="font-num text-xl text-brass-dark">
+                    <AwardBadge award={result.award} label={result.awardLabel} />
+                    <span className="font-num text-xl text-navy">
                       {format.number(result.totalScore, { maximumFractionDigits: 2 })}
                     </span>
                   </li>
@@ -155,7 +173,7 @@ export default async function TeamPage({ params }: Props) {
               <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
                 {team.works.map((work) => (
                   <li key={work.id}>
-                    <WorkTile work={work} tone="light" />
+                    <WorkTile work={work} />
                   </li>
                 ))}
               </ul>

@@ -433,7 +433,8 @@
     "avatarChange": "Cambiar foto",
     "avatarRemove": "Quitar foto",
     "addresses": "Direcciones de entrega",
-    "notifications": "Notificaciones"
+    "notifications": "Notificaciones",
+    "following": "Eventos seguidos"
   },
   "legal": {
     "USER_AGREEMENT": "Acuerdo de usuario",
@@ -595,7 +596,43 @@
     "perTeamFee": "por equipo",
     "perTeamEntry": "por equipo y modalidad",
     "perPersonEntry": "por persona y modalidad",
-    "compareCurrency": "Conversión orientativa de los importes en CNY"
+    "compareCurrency": "Conversión orientativa de los importes en CNY",
+    "role": {
+      "HOST": "Alianza anfitriona",
+      "ORGANIZER": "Alianza organizadora",
+      "CO_ORGANIZER": "Alianza coorganizadora",
+      "PARTICIPANT": "Alianza participante",
+      "LISTED": "Evento mundial"
+    },
+    "organizer": "Organizador",
+    "organizerLine": "Organiza: {organizer}",
+    "modeExternal": "En el sitio oficial del evento",
+    "registerExternal": "Inscribirse en el sitio oficial",
+    "registerExternalShort": "Sitio oficial",
+    "officialSite": "Sitio del evento",
+    "dateTbd": "Fecha por definir",
+    "dateTbdNote": "La fecha la anunciará el organizador",
+    "monthOnly": "Las fechas exactas las anunciará el organizador",
+    "follow": "Seguir",
+    "following": "Siguiendo",
+    "followHint": "Te avisaremos antes de que se abran y se cierren las inscripciones.",
+    "followedEmpty": "Todavía no sigues ningún evento. Pulsa Seguir en la página de un evento y te avisaremos antes de que se abran y se cierren las inscripciones.",
+    "seasonLink": "Ver la temporada",
+    "addToCalendar": "Añadir al calendario",
+    "calendarIcs": "Descargar archivo de calendario (.ics)",
+    "calendarGoogle": "Añadir a Google Calendar",
+    "seasonSwitch": "Temporada",
+    "currentSeason": "actual",
+    "planningTitle": "Temporada {year} en preparación",
+    "planningNote": "Primero se publican el reglamento y el plan. Las fechas y las inscripciones siguen los avisos oficiales del organizador.",
+    "planningEmpty": "Los eventos aparecerán aquí cuando se confirmen las fechas.",
+    "filterLabel": "Alcance de los eventos",
+    "filterAll": "Todos",
+    "filterAlliance": "Eventos de la Alianza",
+    "filterGlobal": "Eventos mundiales",
+    "filterEmpty": "Todavía no hay eventos en esta categoría.",
+    "seasonNews": "Crónica de la temporada",
+    "seasonDocuments": "Reglamento y planes"
   },
   "experts": {
     "specialties": "Especialidades",
@@ -637,7 +674,14 @@
     "joinCta": "Solicitar adhesión",
     "back": "Volver a Sobre nosotros",
     "gallery": "Fotos",
-    "address": "Dirección"
+    "address": "Dirección",
+    "hallTitle": "Salón de la Fama",
+    "hallMore": "Ver el Salón de la Fama",
+    "regionalTitle": "Miembros destacados de XMarching en China",
+    "regionalMap": "Miembros destacados por provincia",
+    "regionalTile": "{name}: {count}",
+    "regionalLegend": "Provincias con miembros destacados. Pulsa una para filtrar.",
+    "regionalAll": "Mostrar todas las regiones"
   },
   "education": {
     "baseTitle": "Centro de formación",
