@@ -12,13 +12,13 @@
 | 线 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|
 | A. 11 月调整 | 代码完成，已提交（`28eb50d`）；待部署 | 进行中：国旗、队伍卡、获奖榜、支付与社媒展示、账号页已做（`5c121b1`），其余见 [revamp-2026-11-progress](revamp-2026-11-progress.md) | — |
-| B. 日场改版 | 演示配图已换（FR-12） | 进行中：外框完成，未提交，见 [rizhang-migration-progress](rizhang-migration-progress.md) | — |
+| B. 日场改版 | 代码、本地流程完成：`3275c86`，见 backend-phase0-report；待部署 | 进行中：外框完成，未提交，见 [rizhang-migration-progress](rizhang-migration-progress.md) | — |
 
 ## 10 号计划
 
 | 工作包 | 优先级 | 顺序 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|---|---|
-| WP0.1 约定与契约 | P0 | 0–1 | 未开始 | 未开始（核对契约字段） | — |
+| WP0.1 约定与契约 | P0 | 0–1 | 进行中：约定已更新；全量契约展开中 | 未开始（核对契约字段） | — |
 | WP0.2 技术实测 | P0 | 13 | 海报渲染、`/learn` 共用登录：本机通过（[backend-phase0-report](backend-phase0-report.md)） | 微信内姿态帧率、iOS 录像录音：未开始 | 内容安全、TRTC、服务号：待账号 |
 | WP0.3 数据盘点与实体草稿 | P0 | 4 | 只读盘点完成（同上）；草稿未开始 | — | — |
 | WP0.4 设计稿 | P0 | 6 | — | 改为直接做真页面；学堂首页和课程页先给你看 | — |
