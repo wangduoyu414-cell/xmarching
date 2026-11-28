@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Post, Query, Req } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public, AdminAudience, RequirePermissions } from '../common/security';
 import { ApiDataResponse } from '../common/openapi';
@@ -15,6 +15,7 @@ export class SearchController {
     private readonly settings: Settings,
   ) {}
   @Get()
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(SearchResultDto)
   async query(@Query() q: SearchQueryDto, @Req() req: HttpRequest) {
     return this.search.query(q, await this.settings.language(req));

@@ -1,3 +1,4 @@
+import { Jobs } from '../../jobs/jobs';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -139,6 +140,7 @@ export class EcosystemPolicies {
     private readonly features: EcosystemFeatures,
     private readonly cache: TaggedCache,
     private readonly audit: Audit,
+    private readonly jobs: Jobs,
   ) {}
 
   keys() {
@@ -646,6 +648,7 @@ export class EcosystemPolicies {
       return result;
     });
     await this.cache.invalidate([`policy:${scopeType}:${scopeId}`]);
+    if (key === 'resume.visibility') await this.jobs.kick('search.rebuild');
     return settingView(row);
   }
   saveAdmin(principal: Principal, input: PolicySettingAdminInputDto, actor: AuditActor) {

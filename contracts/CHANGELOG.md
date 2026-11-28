@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.15 档案搜索与词表
+
+- 搜索 type 增加 TEAM/SHOW/PERSON/ORG，实时过滤可见对象及计数，响应 no-store；实现 5 项词表后台操作。557 操作现为 246 实现、22 沿用、289 草案。
+- 新增 CommunityTerm 迁移、同义词/翻译词条关联与后台维护；档案、策略和开关变更接入既有索引任务。OpenAPI 与 api-types 已同步；部署后需重建索引。见 [搜索交付](../docs/handoff/backend-search-report.md)。
+
 ## 2026-11-28 · WP1.14 利益关系与种子名单
 
 - 实现 11 项草案操作；公开说明按目标可见性与有效期过滤，种子记录只在后台管理。新增 DisclosureTargetDto 限定对象类型，SeedEntryInputDto 增加可选 status。

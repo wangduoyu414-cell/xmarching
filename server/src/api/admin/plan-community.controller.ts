@@ -1,5 +1,21 @@
+import { HttpRequest } from '../../common/http';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
+import { CommunityTerms } from '../../domain/ecosystem/community-terms';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, Delete, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  HttpCode,
+  Req,
+  Param,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -22,6 +38,10 @@ import { PlanOkDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanCommunityAdminController {
+  constructor(
+    private readonly terms: CommunityTerms,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('clinic-sessions')
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_getClinicSessions',
@@ -71,47 +91,30 @@ export class PlanCommunityAdminController {
   @Get('community-terms')
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_getCommunityTerms',
-    summary: 'DRAFT · GET /api/admin/v1/community-terms',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/community-terms',
+    description: '术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_community:read')
   @ApiDataResponse(CommunityTermDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCommunityTerms(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_getCommunityTerms',
-    });
+  getCommunityTerms(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.terms.list(req.principal!, query);
   }
 
   @Post('community-terms')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_postCommunityTerms',
-    summary: 'DRAFT · POST /api/admin/v1/community-terms',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/community-terms',
+    description: '术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_community:write')
   @HttpCode(200)
   @ApiDataResponse(CommunityTermDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCommunityTerms(@Body() _input: CommunityTermInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_postCommunityTerms',
-    });
+  @TransactionalAudit()
+  postCommunityTerms(@Req() req: HttpRequest, @Body() input: CommunityTermInputDto) {
+    return planWrite(this.idem, req, () => this.terms.save(req.principal!, input, auditActor(req)));
   }
 
   @Get('spaces')
@@ -235,71 +238,52 @@ export class PlanCommunityAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_deleteCommunityTermsId',
-    summary: 'DRAFT · DELETE /api/admin/v1/community-terms/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/community-terms/{id}',
+    description: '术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_community:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteCommunityTermsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_deleteCommunityTermsId',
-    });
+  @TransactionalAudit()
+  deleteCommunityTermsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () => this.terms.remove(req.principal!, id, auditActor(req)));
   }
 
   @Get('community-terms/:id')
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_getCommunityTermsId',
-    summary: 'DRAFT · GET /api/admin/v1/community-terms/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/community-terms/{id}',
+    description: '术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_community:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(CommunityTermDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCommunityTermsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_getCommunityTermsId',
-    });
+  getCommunityTermsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.terms.detail(req.principal!, id);
   }
 
   @Patch('community-terms/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_patchCommunityTermsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/community-terms/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/community-terms/{id}',
+    description: '术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_community:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(CommunityTermDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchCommunityTermsId(@Body() _input: CommunityTermPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_patchCommunityTermsId',
-    });
+  @TransactionalAudit()
+  patchCommunityTermsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CommunityTermPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.terms.save(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('spaces/:id')

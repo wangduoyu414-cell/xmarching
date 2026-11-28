@@ -155,7 +155,15 @@ export function ReferenceSelect({
         recordKey(r),
     ),
     label: display(
-      r.displayName ?? r.nickname ?? r.name ?? r.title ?? r.nativeName ?? r.key ?? r.no ?? r.code,
+      r.displayName ??
+        r.nickname ??
+        r.name ??
+        r.title ??
+        r.term ??
+        r.nativeName ??
+        r.key ??
+        r.no ??
+        r.code,
       locale,
     ),
   }));
@@ -465,6 +473,7 @@ export function Field({
     (name === 'email' && context.channel === 'SMS')
   )
     return null;
+  if (name === 'glossaryTermId' && !can('setting:read')) return null;
   if (f.enum)
     control = (
       <Select
@@ -478,6 +487,15 @@ export function Field({
             : f.enum,
         )}
         onChange={(v) => onChange(v ?? null)}
+      />
+    );
+  else if (name === 'glossaryTermId')
+    control = (
+      <ReferenceSelect
+        resource="glossary-terms"
+        labelText={l}
+        value={value}
+        onChange={(v) => onChange(v ?? '')}
       />
     );
   else if ((name === 'sourceIds' || name === 'targetId') && context.entityType) {

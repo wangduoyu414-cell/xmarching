@@ -12,7 +12,9 @@ import { resolveText } from '../../common/i18n';
 import { TaggedCache } from '../../common/redis-tools';
 import { BizException } from '../../common/errors/biz.exception';
 import { logger } from '../../common/logging';
-import { SearchQueryDto, SearchType, SEARCH_TYPES } from './search.dto';
+import { SearchQueryDto, SearchType, SEARCH_TYPES, GRAPH_SEARCH_TYPES } from './search.dto';
+import { GraphAccess } from '../ecosystem/graph-access';
+import { searchSynonyms } from '../ecosystem/community-terms';
 export const escapeSearchHtml = (s: string) =>
   s
     .replaceAll('&', '&amp;')
@@ -56,6 +58,7 @@ export class Search implements OnApplicationBootstrap {
     private readonly redis: RedisStore,
     private readonly cache: TaggedCache,
     private readonly notifications: Notifications,
+    private readonly graph: GraphAccess,
   ) {
     this.client = new Meilisearch({
       host: env.get('MEILI_HOST'),
@@ -115,7 +118,7 @@ export class Search implements OnApplicationBootstrap {
       ),
     );
   }
-  private settings(lang: string): MeiliSettings {
+  private async settings(lang: string): Promise<MeiliSettings> {
     const languages: Record<string, string> = {
       'zh-CN': 'cmn',
       'zh-TW': 'cmn',
@@ -134,9 +137,28 @@ export class Search implements OnApplicationBootstrap {
       it: 'ita',
       nl: 'nld',
     };
+    const terms = await this.db.client.communityTerm.findMany({ orderBy: { id: 'asc' } });
+    const glossary = await this.db.client.glossaryTerm.findMany({
+      where: {
+        enabled: true,
+        id: { in: terms.flatMap((t) => (t.glossaryTermId ? [t.glossaryTermId] : [])) },
+      },
+    });
     return {
+      synonyms: searchSynonyms(
+        terms.map((t) => {
+          const linked = glossary.find((g) => g.id === t.glossaryTermId);
+          return [
+            t.term,
+            ...(t.synonyms as string[]),
+            ...(linked
+              ? [linked.term, ...Object.values(linked.translations as Record<string, string>)]
+              : []),
+          ];
+        }),
+      ),
       searchableAttributes: ['title', 'summary', 'tags', 'body'],
-      filterableAttributes: ['type', 'category', 'categoryId', 'inStock'],
+      filterableAttributes: ['id', 'type', 'category', 'categoryId', 'inStock'],
       sortableAttributes: ['date'],
       pagination: { maxTotalHits: 50000 },
       localizedAttributes: languages[lang]
@@ -154,7 +176,7 @@ export class Search implements OnApplicationBootstrap {
     };
   }
   private async ensure(uid: string, lang: string) {
-    const expected = this.settings(lang);
+    const expected = await this.settings(lang);
     let actual: MeiliSettings | null = null;
     try {
       actual = await this.client.index(uid).getSettings();
@@ -173,7 +195,46 @@ export class Search implements OnApplicationBootstrap {
     )
       await this.completed(this.client.index(uid).updateSettings(expected));
   }
+  private async graphVisibleIds(type: SearchType, ids?: string[]): Promise<string[]> {
+    if (ids?.length === 0) return [];
+    const db = this.db.client;
+    if (!(await db.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled) return [];
+    const where = {
+      deletedAt: null,
+      mergedIntoId: null,
+      status: 'PUBLISHED',
+      ...(ids ? { id: { in: ids } } : {}),
+    };
+    if (type === 'TEAM')
+      return (
+        await db.team.findMany({ where: { ...where, status: 'PUBLISHED' }, select: { id: true } })
+      ).map((r) => r.id);
+    if (type === 'SHOW') {
+      const teams = await db.team.findMany({
+        where: { deletedAt: null, mergedIntoId: null, status: 'PUBLISHED' },
+        select: { id: true },
+      });
+      return (
+        await db.show.findMany({
+          where: { ...where, teamId: { in: teams.map((t) => t.id) } },
+          select: { id: true },
+        })
+      ).map((r) => r.id);
+    }
+    if (type === 'ORG') {
+      if (!(await db.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled)
+        return [];
+      return (await db.organization.findMany({ where, select: { id: true } })).map((r) => r.id);
+    }
+    const rows = await db.person.findMany({
+      where: { ...where, visibility: 'PUBLIC', isMinor: false },
+    });
+    const visible: string[] = [];
+    for (const row of rows) if (await this.graph.personPublic(db, row)) visible.push(row.id);
+    return visible;
+  }
   async documents(type: SearchType, lang: string, ids?: string[]) {
+    if (ids?.length === 0) return [];
     const common = { deletedAt: null, ...(ids ? { id: { in: ids } } : {}) },
       locales = await this.db.client.locale.findMany(),
       docs: SearchDocument[] = [];
@@ -269,6 +330,56 @@ export class Search implements OnApplicationBootstrap {
           })),
         });
       }
+    if ((GRAPH_SEARCH_TYPES as readonly string[]).includes(type)) {
+      const where = { id: { in: await this.graphVisibleIds(type, ids) } };
+      const rows =
+        type === 'TEAM'
+          ? (await this.db.client.team.findMany({ where })).map((r) => ({
+              ...r,
+              title: r.name,
+              summary: r.intro,
+              fileId: r.logoFileId,
+            }))
+          : type === 'SHOW'
+            ? (await this.db.client.show.findMany({ where })).map((r) => ({
+                ...r,
+                slug: r.id,
+                summary: r.description,
+                fileId: r.coverFileId,
+              }))
+            : type === 'ORG'
+              ? (await this.db.client.organization.findMany({ where })).map((r) => ({
+                  ...r,
+                  title: r.name,
+                  summary: r.intro,
+                  fileId: r.logoFileId,
+                }))
+              : (await this.db.client.person.findMany({ where })).map((r) => ({
+                  ...r,
+                  title: { 'zh-CN': r.displayName, ...((r.names as object) ?? {}) },
+                  summary: r.bio,
+                  fileId: r.avatarFileId,
+                }));
+      for (const row of rows) {
+        const title = resolveText(row.title, lang, locales),
+          summary = plain(text(row.summary));
+        docs.push({
+          id: type + '_' + row.id,
+          type,
+          entityId: row.id,
+          slug: row.slug,
+          category: null,
+          title: title.value,
+          summary: summary.slice(0, 300),
+          body: summary.slice(0, 5000),
+          tags: [],
+          date: Math.floor(row.createdAt.getTime() / 1000),
+          cover: await image(row.fileId),
+          coverFileId: row.fileId,
+          isFallback: title.locale !== lang,
+        });
+      }
+    }
     return docs;
   }
   async sync(type: SearchType, id: string) {
@@ -341,6 +452,22 @@ export class Search implements OnApplicationBootstrap {
       open = marker + 'a',
       close = marker + 'b';
     try {
+      // Filter current visibility in the engine as well, so totals/facets cannot reveal
+      // private archives while a queued index removal is still pending.
+      if (!q.type || (GRAPH_SEARCH_TYPES as readonly string[]).includes(q.type)) {
+        const allowed: string[] = [];
+        for (const type of GRAPH_SEARCH_TYPES)
+          if (!q.type || q.type === type)
+            allowed.push(...(await this.graphVisibleIds(type)).map((id) => type + '_' + id));
+        const archives = allowed.length
+          ? 'id IN [' + allowed.map((id) => JSON.stringify(id)).join(',') + ']'
+          : 'id = "__no_public_archive__"';
+        filter.push(
+          q.type
+            ? archives
+            : '(type IN ["ARTICLE","EVENT","PRODUCT","EXPERT"] OR ' + archives + ')',
+        );
+      }
       const result = await this.client.index<SearchDocument>(this.prefix + lang).search(q.q, {
         page: q.page,
         hitsPerPage: q.pageSize,

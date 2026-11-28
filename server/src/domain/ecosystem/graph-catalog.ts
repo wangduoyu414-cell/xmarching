@@ -1,3 +1,4 @@
+import { Jobs } from '../../jobs/jobs';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Person, Prisma } from '../../generated/prisma/client';
@@ -94,7 +95,12 @@ export class GraphCatalog {
     readonly access: GraphAccess,
     private readonly files: Files,
     private readonly rich: RichText,
+    private readonly jobs: Jobs,
   ) {}
+  async searchChanged(kind: GraphKind, id: string) {
+    const type = { people: 'PERSON', shows: 'SHOW', orgs: 'ORG', music: null }[kind];
+    if (type) await this.jobs.kick('search.sync', { type, id });
+  }
   store(tx: GraphTx, kind: GraphKind) {
     return (tx as unknown as Record<string, Delegate>)[model[kind]];
   }
@@ -348,7 +354,7 @@ export class GraphCatalog {
     id?: string,
     teamId?: string,
   ) {
-    return this.access.run(
+    const result = await this.access.run(
       p,
       async (tx) => {
         const old = id ? await this.row(tx, kind, id, false) : undefined;
@@ -395,6 +401,8 @@ export class GraphCatalog {
       true,
       graphFeature(kind),
     );
+    await this.searchChanged(kind, String(result.id));
+    return result;
   }
   async self(p: Principal) {
     return this.access.run(
@@ -409,7 +417,7 @@ export class GraphCatalog {
     );
   }
   async saveSelf(p: Principal, input: PersonSelfPatchDto, actor: AuditActor) {
-    return this.access.run(p, async (tx) => {
+    const result = await this.access.run(p, async (tx) => {
       const user = await lockAccount(tx, p.id, { active: true }),
         old = await tx.person.findUnique({ where: { userId: p.id } });
       if (old?.deletedAt || old?.mergedIntoId || input.version !== (old?.version ?? 0))
@@ -439,6 +447,8 @@ export class GraphCatalog {
       await this.access.log(tx, p, actor, 'person.self_update', 'people', row.id, old, row);
       return this.view('people', row as Row);
     });
+    await this.searchChanged('people', String(result.id));
+    return result;
   }
   async state(
     kind: GraphKind,
@@ -448,7 +458,7 @@ export class GraphCatalog {
     version: number | undefined,
     actor: AuditActor,
   ) {
-    return this.access.run(
+    const result = await this.access.run(
       p,
       async (tx) => {
         if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
@@ -487,5 +497,7 @@ export class GraphCatalog {
       },
       graphPermission(kind),
     );
+    await this.searchChanged(kind, id);
+    return result;
   }
 }

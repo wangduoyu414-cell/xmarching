@@ -8978,7 +8978,7 @@
     },
     "/api/admin/v1/community-terms": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。",
         "operationId": "PlanCommunityAdminController_getCommunityTerms",
         "parameters": [
           {
@@ -9212,16 +9212,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -9241,14 +9231,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/community-terms",
+        "summary": "GET /api/admin/v1/community-terms",
         "tags": [
           "Plan · community · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。",
         "operationId": "PlanCommunityAdminController_postCommunityTerms",
         "parameters": [
           {
@@ -9383,16 +9373,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -9412,11 +9392,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/community-terms",
+        "summary": "POST /api/admin/v1/community-terms",
         "tags": [
           "Plan · community · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/spaces": {
@@ -10353,7 +10333,7 @@
     },
     "/api/admin/v1/community-terms/{id}": {
       "delete": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。",
         "operationId": "PlanCommunityAdminController_deleteCommunityTermsId",
         "parameters": [
           {
@@ -10486,16 +10466,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -10515,14 +10485,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · DELETE /api/admin/v1/community-terms/{id}",
+        "summary": "DELETE /api/admin/v1/community-terms/{id}",
         "tags": [
           "Plan · community · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。",
         "operationId": "PlanCommunityAdminController_getCommunityTermsId",
         "parameters": [
           {
@@ -10625,16 +10595,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -10654,14 +10614,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/community-terms/{id}",
+        "summary": "GET /api/admin/v1/community-terms/{id}",
         "tags": [
           "Plan · community · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。",
         "operationId": "PlanCommunityAdminController_patchCommunityTermsId",
         "parameters": [
           {
@@ -10804,16 +10764,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -10833,11 +10783,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/community-terms/{id}",
+        "summary": "PATCH /api/admin/v1/community-terms/{id}",
         "tags": [
           "Plan · community · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/spaces/{id}": {
@@ -114985,7 +114935,11 @@
                 "ARTICLE",
                 "EVENT",
                 "PRODUCT",
-                "EXPERT"
+                "EXPERT",
+                "TEAM",
+                "SHOW",
+                "PERSON",
+                "ORG"
               ]
             }
           },
@@ -196253,7 +196207,11 @@
               "ARTICLE",
               "EVENT",
               "PRODUCT",
-              "EXPERT"
+              "EXPERT",
+              "TEAM",
+              "SHOW",
+              "PERSON",
+              "ORG"
             ]
           },
           "id": {

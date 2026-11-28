@@ -4801,7 +4801,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_community:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_getCommunityTerms"
     },
     {
@@ -4815,7 +4815,7 @@
       "query": null,
       "permission": "ecosystem_community:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_getCommunityTermsId"
     },
     {
@@ -4829,7 +4829,7 @@
       "query": null,
       "permission": "ecosystem_community:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_postCommunityTerms"
     },
     {
@@ -4843,7 +4843,7 @@
       "query": null,
       "permission": "ecosystem_community:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_patchCommunityTermsId"
     },
     {
@@ -4857,7 +4857,7 @@
       "query": null,
       "permission": "ecosystem_community:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_deleteCommunityTermsId"
     },
     {

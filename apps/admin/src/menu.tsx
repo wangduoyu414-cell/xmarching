@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/terms',
+        name: ['术语与搜索', 'Terms and search'],
+        permission: 'ecosystem_community:read',
+      },
+      {
         path: '/ecosystem/graph',
         name: ['人物与节目档案', 'People and shows'],
         permission: 'ecosystem_graph:read',

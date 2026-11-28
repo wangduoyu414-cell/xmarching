@@ -1,3 +1,4 @@
+import { Jobs } from '../../jobs/jobs';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Audit, AuditActor } from '../../common/audit';
@@ -32,6 +33,7 @@ export class EcosystemFeatures {
   constructor(
     private readonly db: Db,
     private readonly audit: Audit,
+    private readonly jobs: Jobs,
   ) {}
   async enabled(key: FeatureKey) {
     return (await this.db.client.featureFlag.findUnique({ where: { key } }))?.enabled ?? false;
@@ -55,7 +57,7 @@ export class EcosystemFeatures {
   async save(key: string, input: FeatureFlagInputDto, actor: AuditActor) {
     if (!Object.hasOwn(FEATURE_DEFAULTS, key)) throw new BizException('NOT_FOUND');
     if (!input.reason.trim()) throw new BizException('VALIDATION_FAILED');
-    return this.db.client.$transaction(async (tx) => {
+    const result = await this.db.client.$transaction(async (tx) => {
       await lockConfiguration(tx);
       const old = await tx.featureFlag.findUnique({ where: { key } });
       if ((old?.version ?? 0) !== input.version) throw new BizException('VERSION_CONFLICT');
@@ -83,5 +85,7 @@ export class EcosystemFeatures {
         version: row.version,
       };
     });
+    if (key === 'graph' || key === 'organizations') await this.jobs.kick('search.rebuild');
+    return result;
   }
 }

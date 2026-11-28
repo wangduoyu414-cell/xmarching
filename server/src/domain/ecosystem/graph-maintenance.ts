@@ -267,6 +267,9 @@ export class GraphMaintenance {
         where: { id: { in: [...sources, target] } },
       }))
         await this.changes.changed('TEAM', row);
+    if (kind !== 'TEAM')
+      for (const id of [...sources, target])
+        await this.catalog.searchChanged(kinds[kind as keyof typeof kinds], id);
     return { ok: true };
   }
 

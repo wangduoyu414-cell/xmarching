@@ -810,14 +810,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/community-terms
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/community-terms
+         * @description 术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。
          */
         get: operations["PlanCommunityAdminController_getCommunityTerms"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/community-terms
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/community-terms
+         * @description 术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。
          */
         post: operations["PlanCommunityAdminController_postCommunityTerms"];
         delete?: never;
@@ -886,22 +886,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/community-terms/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/community-terms/{id}
+         * @description 术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。
          */
         get: operations["PlanCommunityAdminController_getCommunityTermsId"];
         put?: never;
         post?: never;
         /**
-         * DRAFT · DELETE /api/admin/v1/community-terms/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * DELETE /api/admin/v1/community-terms/{id}
+         * @description 术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。
          */
         delete: operations["PlanCommunityAdminController_deleteCommunityTermsId"];
         options?: never;
         head?: never;
         /**
-         * DRAFT · PATCH /api/admin/v1/community-terms/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PATCH /api/admin/v1/community-terms/{id}
+         * @description 术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。
          */
         patch: operations["PlanCommunityAdminController_patchCommunityTermsId"];
         trace?: never;
@@ -21119,7 +21119,7 @@ export interface components {
         };
         SearchItemDto: {
             /** @enum {string} */
-            type: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT";
+            type: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT" | "TEAM" | "SHOW" | "PERSON" | "ORG";
             id: string;
             slug: string;
             title: string;
@@ -31180,15 +31180,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -31289,15 +31280,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31991,15 +31973,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -32098,15 +32071,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32216,15 +32180,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98919,7 +98874,7 @@ export interface operations {
                 pageSize?: number;
                 lang?: string;
                 q: string;
-                type?: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT";
+                type?: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT" | "TEAM" | "SHOW" | "PERSON" | "ORG";
                 category?: string;
             };
             header?: never;

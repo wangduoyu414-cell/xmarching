@@ -17,6 +17,22 @@ export async function seedGraphDemo(db: PrismaClient, adminId: string, seasonId:
     musicId = demoId('graph:music'),
     orgId = demoId('graph:org');
   await db.$transaction(async (tx) => {
+    for (const [term, synonyms] of [
+      ['多音鼓', ['Tenor', 'Quads']],
+      ['旗队', ['Color Guard']],
+    ] as const)
+      await tx.communityTerm.upsert({
+        where: { term },
+        update: {},
+        create: {
+          id: demoId('term:' + term),
+          term,
+          synonyms: [...synonyms],
+          broader: [],
+          narrower: [],
+          domain: 'SECTION',
+        },
+      });
     await tx.team.upsert({
       where: { id: teamId },
       update: {},

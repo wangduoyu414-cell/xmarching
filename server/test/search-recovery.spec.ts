@@ -57,7 +57,9 @@ describe('Search initialization and safe highlighting', () => {
       notifications: { value: { adminAlert: alert } },
       prefix: { value: 'test_content_' },
     });
-    await expect(service.query({ q: '鼓', page: 1, pageSize: 20 }, 'zh-CN')).rejects.toMatchObject({
+    await expect(
+      service.query({ q: '鼓', page: 1, pageSize: 20, type: 'ARTICLE' }, 'zh-CN'),
+    ).rejects.toMatchObject({
       code: 'UPSTREAM_UNAVAILABLE',
       status: 503,
     });

@@ -314,7 +314,13 @@ export class TranslationStore {
       if (season) tags.EVENT.push('season:' + season.year);
     }
     await this.jobs.revalidate(tags[type]);
-    if (type === 'ARTICLE' || type === 'EVENT' || type === 'PRODUCT' || type === 'EXPERT')
+    if (
+      type === 'ARTICLE' ||
+      type === 'EVENT' ||
+      type === 'PRODUCT' ||
+      type === 'EXPERT' ||
+      type === 'TEAM'
+    )
       await this.jobs.kick('search.sync', { type, id: row.id });
   }
 }
