@@ -1,0 +1,497 @@
+import { INestApplication } from '@nestjs/common';
+import { Response } from 'express';
+import { randomUUID } from 'node:crypto';
+import 'reflect-metadata';
+import request from 'supertest';
+import { ulid } from 'ulid';
+import { createApp, document } from '../src/bootstrap';
+import { Sessions } from '../src/domain/auth/sessions';
+import { deleteCommunityAccount } from '../src/domain/ecosystem/community-deletion';
+import { CommunityProgress } from '../src/domain/ecosystem/community-progress';
+import { CommunityModeration } from '../src/domain/ecosystem/moderation';
+import { FeatureFlag } from '../src/generated/prisma/client';
+import { Db } from '../src/infra/prisma';
+import { ResponseContract } from './support/openapi-contract';
+
+describe('asynchronous clinic', () => {
+  let app: INestApplication, db: Db, contract: ResponseContract, flags: FeatureFlag[];
+  let session: string, submission: string, season: string;
+  const run = ulid(),
+    admin = ulid(),
+    role = ulid(),
+    team = ulid(),
+    show = ulid(),
+    work = ulid(),
+    person = ulid();
+  const [teacher, expert, member, stranger] = Array.from({ length: 4 }, () => ulid());
+  const users = [teacher, expert, member, stranger],
+    cookies: Record<string, string[]> = {};
+  const skill = 'clinic-' + run,
+    draftKey = randomUUID(),
+    keys = ['community', 'graph', 'identity'];
+  function http(
+    who: string | null,
+    method: 'get' | 'post' | 'patch',
+    path: string,
+    body?: object,
+    key = randomUUID(),
+  ) {
+    const back = who === admin,
+      url = (back ? '/api/admin/v1/' : '/api/v1/') + path;
+    const req = request(app.getHttpServer())
+      [method](url)
+      .set('Cookie', who ? cookies[who] : [])
+      .set({
+        Origin: back ? 'http://localhost:3002' : 'http://localhost:3001',
+        'X-Requested-With': back ? 'xmarching-admin' : 'xmarching-web',
+        'Idempotency-Key': key,
+        'User-Agent': 'clinics-e2e',
+      });
+    if (body) req.send(body);
+    return req.expect((r) => {
+      if (r.status < 300) contract.assert(method, url.split('?')[0], r);
+    });
+  }
+  async function approve(caseId: string) {
+    const c = (await http(admin, 'get', 'moderation/cases/' + caseId).expect(200)).body.data;
+    await http(admin, 'post', 'moderation/cases/' + caseId + '/decide', {
+      version: c.version,
+      decision: 'APPROVE',
+      reason: '核对点评内容',
+    }).expect(200);
+  }
+  const commentsPath = () => `comments?targetType=WORK&targetId=${work}&clinicSessionId=${session}`;
+  beforeAll(async () => {
+    app = await createApp();
+    db = app.get(Db);
+    flags = await db.client.featureFlag.findMany({ where: { key: { in: keys } } });
+    for (const key of keys)
+      await db.client.featureFlag.upsert({
+        where: { key },
+        create: { key, enabled: true },
+        update: { enabled: true },
+      });
+    await db.client.admin.create({
+      data: {
+        id: admin,
+        username: 'clinic_' + run,
+        displayName: 'Clinic test',
+        passwordHash: 'unused',
+        status: 'ACTIVE',
+        mustChangePassword: false,
+        totpEnabled: false,
+      },
+    });
+    await db.client.role.create({
+      data: {
+        id: role,
+        code: 'clinic_' + run,
+        name: 'Clinic test',
+        builtIn: false,
+        permissions: [
+          'ecosystem_community:read',
+          'ecosystem_community:write',
+          'ecosystem_moderation:read',
+          'ecosystem_moderation:write',
+        ],
+      },
+    });
+    await db.client.adminRole.create({ data: { adminId: admin, roleId: role } });
+    for (const id of users) {
+      await db.client.user.create({
+        data: {
+          id,
+          nickname: '看片会测试',
+          realName: '测试用户',
+          locale: 'zh-CN',
+          status: 'ACTIVE',
+          birthDate: new Date('1990-01-01'),
+          isMinor: false,
+          registerChannel: 'EMAIL',
+          registeredIp: '127.0.0.1',
+        },
+      });
+      const persona = id === teacher ? 'TEACHER' : id === expert ? 'EXPERT' : 'ENTHUSIAST',
+        proof = ulid();
+      const verified = id === teacher || id === expert;
+      if (verified)
+        await db.client.verification.create({
+          data: {
+            id: proof,
+            subjectType: 'USER',
+            subjectId: id,
+            type: persona,
+            applicantId: id,
+            evidenceFileIds: [],
+            status: 'APPROVED',
+            validTo: new Date(Date.now() + 86400000),
+          },
+        });
+      await db.client.userPersona.create({
+        data: {
+          id: ulid(),
+          userId: id,
+          persona,
+          primary: true,
+          status: verified ? 'VERIFIED' : 'SELF_DECLARED',
+          verificationId: verified ? proof : null,
+        },
+      });
+    }
+    await db.client.person.create({
+      data: {
+        id: person,
+        slug: 'clinic-' + run.toLowerCase(),
+        displayName: '看片会专家',
+        userId: expert,
+        isMinor: false,
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+    });
+    await db.client.team.create({
+      data: {
+        id: team,
+        slug: 'clinic-' + run.toLowerCase(),
+        name: { 'zh-CN': '看片会测试团' },
+        country: 'CN',
+        city: { 'zh-CN': '北京' },
+        type: 'SCHOOL',
+        socials: [],
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.scopeRole.create({
+      data: {
+        id: ulid(),
+        userId: teacher,
+        role: 'TEAM_COACH',
+        scopeType: 'TEAM',
+        scopeId: team,
+        status: 'ACTIVE',
+        assignedBy: admin,
+      },
+    });
+    await db.client.teamMember.create({
+      data: {
+        id: ulid(),
+        userId: member,
+        teamId: team,
+        role: 'MEMBER',
+        status: 'CONFIRMED',
+        joinMethod: 'ADMIN',
+        fromYear: new Date().getFullYear(),
+      },
+    });
+    season = ulid();
+    await db.client.season.create({
+      data: {
+        id: season,
+        year: 2196,
+        name: { 'zh-CN': '看片会测试赛季' },
+        isCurrent: false,
+        notice: {},
+        scheduleNote: {},
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.show.create({
+      data: {
+        id: show,
+        teamId: team,
+        seasonId: season,
+        title: { 'zh-CN': '测试节目' },
+        source: 'ADMIN',
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.work.create({
+      data: {
+        id: work,
+        showId: show,
+        teamId: team,
+        seasonId: season,
+        title: { 'zh-CN': '测试录像' },
+        video: {
+          provider: 'MOCK',
+          videoId: ulid(),
+          status: 'READY',
+          durationSec: 120,
+          uploadStartedAt: new Date().toISOString(),
+        },
+        status: 'DRAFT',
+        featured: false,
+      },
+    });
+    await db.client.skillNode.create({
+      data: {
+        id: ulid(),
+        code: skill,
+        name: '节拍测试',
+        level: 'L1',
+        sectionCode: 'brass',
+        prerequisites: [],
+      },
+    });
+    jest.spyOn(app.get(CommunityModeration), 'scanPending').mockResolvedValue();
+    jest.spyOn(app.get(CommunityProgress), 'computeAll').mockResolvedValue();
+    jest.spyOn(app.get(CommunityProgress), 'digestTick').mockResolvedValue();
+    await app.init();
+    contract = new ResponseContract(document(app));
+    for (const id of [admin, ...users]) {
+      cookies[id] = [];
+      await app.get(Sessions).issue(
+        id === admin ? 'admin' : 'user',
+        id,
+        {
+          cookie(n: string, v: string) {
+            cookies[id].push(n + '=' + v);
+            return this;
+          },
+        } as Response,
+        '127.0.0.1',
+        'clinics-e2e',
+      );
+    }
+  });
+  afterAll(async () => {
+    try {
+      const comments = await db.client.comment.findMany({
+        where: { targetId: work },
+        select: { id: true },
+      });
+      const cases = await db.client.moderationCase.findMany({
+        where: {
+          OR: [
+            { authorUserId: { in: users } },
+            { targetType: 'COMMENT', targetId: { in: comments.map((c) => c.id) } },
+          ],
+        },
+        select: { id: true },
+      });
+      await db.client.opsTask.deleteMany({
+        where: { refType: 'MODERATION_CASE', refId: { in: cases.map((c) => c.id) } },
+      });
+      await db.client.moderationCase.deleteMany({ where: { id: { in: cases.map((c) => c.id) } } });
+      await db.client.comment.deleteMany({ where: { targetId: work } });
+      await db.client.clinicSubmission.deleteMany({ where: { workId: work } });
+      await db.client.clinicSession.deleteMany({ where: { id: session ?? 'unused' } });
+      await db.client.work.deleteMany({ where: { id: work } });
+      await db.client.show.deleteMany({ where: { id: show } });
+      if (season) await db.client.season.deleteMany({ where: { id: season } });
+      await db.client.skillNode.deleteMany({ where: { code: skill } });
+      await db.client.teamMember.deleteMany({ where: { teamId: team } });
+      await db.client.scopeRole.deleteMany({ where: { userId: { in: users } } });
+      await db.client.team.deleteMany({ where: { id: team } });
+      await db.client.person.deleteMany({ where: { id: person } });
+      await db.client.notification.deleteMany({ where: { userId: { in: users } } });
+      await db.client.activityEvent.deleteMany({ where: { userId: { in: users } } });
+      await db.client.userPersona.deleteMany({ where: { userId: { in: users } } });
+      await db.client.verification.deleteMany({ where: { applicantId: { in: users } } });
+      await db.client.userSession.deleteMany({ where: { userId: { in: users } } });
+      await db.client.user.deleteMany({ where: { id: { in: users } } });
+      await db.client.auditLog.deleteMany({
+        where: { OR: [{ ua: 'clinics-e2e' }, { adminId: admin }] },
+      });
+      await db.client.adminSession.deleteMany({ where: { adminId: admin } });
+      await db.client.adminRole.deleteMany({ where: { roleId: role } });
+      await db.client.role.deleteMany({ where: { id: role } });
+      await db.client.admin.deleteMany({ where: { id: admin } });
+      for (const key of keys) {
+        const old = flags.find((f) => f.key === key);
+        if (old)
+          await db.client.featureFlag.update({ where: { key }, data: { enabled: old.enabled } });
+        else await db.client.featureFlag.deleteMany({ where: { key } });
+      }
+    } finally {
+      jest.restoreAllMocks();
+      await app?.close();
+    }
+  });
+  test('teacher submits, expert reviews five anchors, teacher follows up and explicitly publishes', async () => {
+    await db.client.featureFlag.update({ where: { key: 'community' }, data: { enabled: false } });
+    await http(null, 'get', 'clinics').expect(403);
+    await db.client.featureFlag.update({ where: { key: 'community' }, data: { enabled: true } });
+    let s = (
+      await http(admin, 'post', 'clinic-sessions', {
+        title: '测试看片会',
+        date: new Date().toISOString(),
+        mode: 'ASYNC',
+        audience: 'PUBLIC',
+        expertPersonIds: [person],
+      }).expect(200)
+    ).body.data;
+    session = s.id;
+    await http(null, 'get', 'clinics/' + session).expect(404);
+    s = (
+      await http(admin, 'patch', 'clinic-sessions/' + session, {
+        version: s.version,
+        status: 'OPEN',
+      }).expect(200)
+    ).body.data;
+    const input = {
+      showId: show,
+      workId: work,
+      questions: '第一个预备拍怎样更稳？',
+      anchors: [{ startMs: 1000, endMs: 4000, count: 8 }],
+      visibility: 'TEAM',
+    };
+    await http(stranger, 'post', `clinics/${session}/submissions`, input).expect(403);
+    const key = randomUUID();
+    let r = (await http(teacher, 'post', `clinics/${session}/submissions`, input, key).expect(200))
+      .body.data;
+    submission = r.id;
+    expect(
+      (await http(teacher, 'post', `clinics/${session}/submissions`, input, key).expect(200)).body
+        .data.id,
+    ).toBe(submission);
+    await http(stranger, 'get', 'clinic-submissions/' + submission).expect(404);
+    await http(null, 'get', 'clinic-submissions/' + submission + '/play').expect(404);
+    await http(member, 'get', 'clinic-submissions/' + submission + '/play').expect(200);
+    r = (
+      await http(admin, 'post', `clinic-submissions/${submission}/review`, {
+        version: r.version,
+        status: 'ACCEPTED',
+      }).expect(200)
+    ).body.data;
+    await http(teacher, 'get', `clinic-submissions/${submission}/ai-draft`).expect(403);
+    const draft = (
+      await http(
+        expert,
+        'post',
+        `clinic-submissions/${submission}/ai-draft`,
+        undefined,
+        draftKey,
+      ).expect(200)
+    ).body.data;
+    expect(draft.provider).toBe('MOCK');
+    expect(draft.points[0].anchor.startMs).toBe(1000);
+    expect(
+      (await http(expert, 'get', `clinic-submissions/${submission}/ai-draft`).expect(200)).body
+        .data,
+    ).toEqual(draft);
+    expect(
+      (await http(admin, 'get', 'clinic-submissions/' + submission).expect(200)).body.data.aiDraft,
+    ).toBeUndefined();
+    const comment = {
+      targetType: 'WORK',
+      targetId: work,
+      clinicSessionId: session,
+      visibility: 'TEAM',
+      skillTags: [skill],
+    };
+    await http(expert, 'post', 'comments', {
+      ...comment,
+      body: '越界时间',
+      anchor: { startMs: 121000 },
+    }).expect(422);
+    let first = '';
+    for (let i = 0; i < 5; i++) {
+      const c = (
+        await http(expert, 'post', 'comments', {
+          ...comment,
+          body: `预备拍点评 ${i + 1}`,
+          anchor: { startMs: (i + 1) * 1000, count: i + 1, shapes: ['circle:10,10,20'] },
+        }).expect(200)
+      ).body.data;
+      first ||= c.id;
+      await approve(c.moderationCaseId);
+    }
+    const followup = (
+      await http(teacher, 'post', 'comments', {
+        ...comment,
+        parentId: first,
+        body: '这样调整后的呼吸顺序对吗？',
+      }).expect(200)
+    ).body.data;
+    await approve(followup.moderationCaseId);
+    expect((await http(member, 'get', commentsPath()).expect(200)).body.data.total).toBe(6);
+    await http(stranger, 'get', commentsPath()).expect(404);
+    r = (
+      await http(expert, 'post', `clinic-submissions/${submission}/complete`, {
+        version: r.version,
+      }).expect(200)
+    ).body.data;
+    expect(r.reviewCount).toBe(5);
+    expect(r.skillSummary).toEqual([{ code: skill, count: 6 }]);
+    await http(teacher, 'post', `clinic-submissions/${submission}/publish`, {
+      version: r.version,
+      visibility: 'PUBLIC',
+    }).expect(422);
+    await db.client.work.update({
+      where: { id: work },
+      data: { status: 'PUBLISHED', publishedAt: new Date() },
+    });
+    await http(admin, 'patch', 'clinic-sessions/' + session, {
+      version: s.version,
+      status: 'PUBLISHED',
+    }).expect(200);
+    r = (
+      await http(teacher, 'post', `clinic-submissions/${submission}/publish`, {
+        version: r.version,
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    expect(
+      (await http(null, 'get', 'clinic-submissions?showId=' + show).expect(200)).body.data.items[0]
+        .id,
+    ).toBe(submission);
+    const publicComments = (
+      await http(null, 'get', commentsPath() + '&skillTag=' + skill).expect(200)
+    ).body.data;
+    expect(publicComments.total).toBe(6);
+    expect(publicComments.items[0].personaSnapshot.persona).toBe('EXPERT');
+    expect(JSON.stringify(publicComments)).not.toContain('模拟初评');
+    await http(null, 'get', `clinic-submissions/${submission}/play`).expect(200);
+    await db.client.work.update({
+      where: { id: work },
+      data: { publishedAt: new Date(Date.now() + 86400000) },
+    });
+    await http(null, 'get', `clinic-submissions/${submission}/play`).expect(404);
+    await db.client.work.update({ where: { id: work }, data: { publishedAt: new Date() } });
+    await db.client.season.update({ where: { id: season }, data: { status: 'DRAFT' } });
+    await http(null, 'get', commentsPath()).expect(404);
+    expect(
+      (await http(null, 'get', 'clinic-submissions?showId=' + show).expect(200)).body.data.total,
+    ).toBe(0);
+    await db.client.season.update({ where: { id: season }, data: { status: 'PUBLISHED' } });
+    await http(stranger, 'get', `clinic-submissions/${submission}/ai-draft`).expect(403);
+    r = (
+      await http(teacher, 'post', `clinic-submissions/${submission}/publish`, {
+        version: r.version,
+        visibility: 'TEAM',
+      }).expect(200)
+    ).body.data;
+    await http(null, 'get', commentsPath()).expect(404);
+    await http(null, 'get', `clinic-submissions/${submission}/play`).expect(404);
+    expect(r.status).toBe('REVIEWED');
+  }, 30000);
+  test('revoked experts and former members lose private access; deleting the submitter removes private content', async () => {
+    await db.client.verification.updateMany({
+      where: { applicantId: expert },
+      data: { validTo: new Date(0) },
+    });
+    await http(expert, 'get', `clinic-submissions/${submission}/ai-draft`).expect(404);
+    await http(
+      expert,
+      'post',
+      `clinic-submissions/${submission}/ai-draft`,
+      undefined,
+      draftKey,
+    ).expect(404);
+    await db.client.teamMember.updateMany({
+      where: { userId: member, teamId: team },
+      data: { status: 'REMOVED' },
+    });
+    await http(member, 'get', commentsPath()).expect(404);
+    await db.client.$transaction((tx) => deleteCommunityAccount(tx, teacher));
+    const row = await db.client.clinicSubmission.findUniqueOrThrow({ where: { id: submission } });
+    expect(row.questions).toBe('已注销用户');
+    expect(row.aiDraft).toBeNull();
+    expect(row.anchors).toEqual([]);
+    expect(row.status).toBe('DECLINED');
+    expect(
+      (await http(null, 'get', 'clinic-submissions?showId=' + show).expect(200)).body.data.total,
+    ).toBe(0);
+  });
+});

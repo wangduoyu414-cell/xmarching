@@ -1811,6 +1811,13 @@ export const ecosystemCatalog = {
       audience: 'USER',
     },
     {
+      key: 'clinic_update',
+      category: 'LEARNING',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
       key: 'request_quoted',
       category: 'QUOTES',
       timing: 'IMMEDIATE',

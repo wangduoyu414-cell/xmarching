@@ -1,5 +1,14 @@
 # 前端联调补充
 
+## WP2.4 异步看片会（2026-11-28）
+
+**代码完成、本地流程完成；外部平台实测未完成。** DEV/TEST 45 项迁移，后台“社区与问答”含场次与投稿页；演示场次保留草稿，community 开关仍关，北京未更新，待 Claude 页面联通。
+
+- 老师 `POST clinics/{id}/submissions` 传本团 workId、可选 showId、问题和 anchors；后台接收后，专家 `POST comments` 传 `targetType=WORK`、作品 ID、clinicSessionId、`visibility=TEAM`、anchor/skillTags；教师追问带 parentId。点评复用审核队列，专家 `POST clinic-submissions/{id}/complete` 完成，老师 `POST .../publish` 显式公开或收回。
+- 节目页取 `GET clinic-submissions?showId=`，再以 `GET comments?targetType=WORK&targetId=&clinicSessionId=&skillTag=` 分页读取点评层；投稿详情有 reviewCount、skillSummary、canReview/canPublish。`GET .../{id}/play` 返回五分钟 url/expiresAt，按当前范围签发。作品未来发布、赛季撤下、撤销公开、成员移除均会收回对应读取入口。
+- AI 初评只走 `GET/POST .../{id}/ai-draft`，当前受邀且认证有效专家可读；MOCK 明示未分析真实视频，需专家另写并提交点评。通用详情和评论不含 AI 草稿，重试也重验专家资格；注销清理问题、锚点和初评。
+- 验证：2 项端到端覆盖完整 5 点点评/追问/公开与撤回、当前权限/发布时间/赛季/注销；7 单元与契约检查、服务端类型/lint、后台构建及类型检查通过。浏览器实际编辑并保存场次、投稿列表正常，临时账号已清理；开发热重启期间的 502 在服务恢复后消失。独立定向复核发现并修正公开发布时间与赛季边界，复核后无剩余高置信阻断。证据：`server/.local/full-plan/clinic-{e2e-reviewed,unit-contract-final,typecheck-final,lint-final,admin-build,admin-types-final,seed-ui,ui-cleanup}.log`。
+
 ## WP2.1–2.3 社区与治理（2026-11-28）
 
 **代码完成、本地流程完成；外部平台实测未完成。** 后台已有“社区与问答”“审核与治理”。DEV/TEST 迁移累计 44 项，community 开关保持关闭；北京仍为 `54e5ddd`，待 Claude 社区页面接通后备份并更新。

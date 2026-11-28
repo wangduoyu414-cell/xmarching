@@ -8,18 +8,19 @@ import { Principal } from '../auth/sessions';
 import { HomeworkService } from '../courses/homework';
 import { recordActivity } from './activity-facts';
 import { Community } from './community';
+import { Clinics } from './clinics';
 import { communityAnchor, communityText } from './community-rules';
 import { certifiedCommunityUser, spaceMembership } from './community-scope';
 import {
   CommunityCommentInputDto,
   CommunityCommentPatchDto,
+  CommunityCommentQueryDto,
   ReactionInputDto,
 } from './community.dto';
 import { GraphTx } from './graph-access';
 import { CommunityModeration, commentSubject } from './moderation';
 import { CommunityReportInputDto } from './moderation.dto';
 import { schoolRecord } from './school-access';
-import { PlanListQueryDto } from './shared.dto';
 
 type Target = {
   authorUserId: string | null;
@@ -35,6 +36,7 @@ export class CommunityInteractions {
     private readonly community: Community,
     private readonly moderation: CommunityModeration,
     private readonly homework: HomeworkService,
+    private readonly clinics: Clinics,
   ) {}
   private get access() {
     return this.community.access;
@@ -62,8 +64,13 @@ export class CommunityInteractions {
       const c = await tx.comment.findUnique({ where: { id } });
       if (!c || !(await this.commentAllowed(tx, p, c))) throw new BizException('NOT_FOUND');
       if (write && c.status !== 'PUBLISHED') throw new BizException('INVALID_STATE_TRANSITION');
+      const target = c.clinicSessionId
+        ? await this.clinics.context(tx, p, c.clinicSessionId, c.targetId)
+        : await this.target(tx, p, c.targetType, c.targetId);
       return {
-        ...(await this.target(tx, p, c.targetType, c.targetId)),
+        teamId: target.teamId,
+        visibility: target.visibility,
+        ...('space' in target ? { space: target.space } : {}),
         authorUserId: c.authorUserId,
         status: c.status,
         version: c.version,
@@ -123,15 +130,22 @@ export class CommunityInteractions {
     return spaceMembership(tx, s, p.id);
   }
   private async commentAllowed(tx: GraphTx, p: Principal | undefined, c: Comment) {
-    if (c.clinicSessionId) return false; // Clinic access is attached by the clinic module.
     if (c.status !== 'PUBLISHED' && p?.typ !== 'admin' && c.authorUserId !== p?.id) return false;
     if (c.status === 'REMOVED') return p?.typ === 'admin';
-    const target = await this.target(tx, p, c.targetType, c.targetId);
     if (
       c.authorUserId &&
       !(await tx.user.count({ where: { id: c.authorUserId, status: 'ACTIVE' } }))
     )
       return false;
+    if (c.clinicSessionId) {
+      if (c.targetType !== 'WORK') return false;
+      const submission = await tx.clinicSubmission.findUnique({
+        where: { sessionId_workId: { sessionId: c.clinicSessionId, workId: c.targetId } },
+        include: { session: true },
+      });
+      return !!submission && (await this.clinics.allowed(tx, p, submission));
+    }
+    const target = await this.target(tx, p, c.targetType, c.targetId);
     if (c.targetType === 'HOMEWORK_SUBMISSION') return !!p;
     if (p?.typ === 'admin' || c.authorUserId === p?.id) return true;
     if (c.visibility === 'PUBLIC') return target.visibility === 'PUBLIC';
@@ -159,6 +173,7 @@ export class CommunityInteractions {
       ...(c.anchor ? { anchor: c.anchor } : {}),
       skillTags: c.skillTags,
       visibility: c.visibility,
+      ...(c.clinicSessionId ? { clinicSessionId: c.clinicSessionId } : {}),
       authorUserId: c.authorUserId,
       personaSnapshot: raw.userId
         ? raw
@@ -174,9 +189,33 @@ export class CommunityInteractions {
       ...(mc ? { moderationCaseId: mc.id } : {}),
     };
   }
-  comments(p: Principal | undefined, q: PlanListQueryDto) {
+  comments(p: Principal | undefined, q: CommunityCommentQueryDto) {
     return this.access.run(p, false, async (tx) => {
       if (!q.targetType || !q.targetId) throw new BizException('VALIDATION_FAILED');
+      if (q.clinicSessionId) {
+        if (q.targetType !== 'WORK') throw new BizException('VALIDATION_FAILED');
+        await this.clinics.context(tx, p, q.clinicSessionId, q.targetId);
+        const rows = await tx.comment.findMany({
+          where: {
+            targetType: 'WORK',
+            targetId: q.targetId,
+            clinicSessionId: q.clinicSessionId,
+            ...(q.skillTag ? { skillTags: { array_contains: [q.skillTag] } } : {}),
+          },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        });
+        const visible: Comment[] = [];
+        for (const row of rows) if (await this.commentAllowed(tx, p, row)) visible.push(row);
+        return pageResult(
+          await Promise.all(
+            visible
+              .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
+              .map((row) => this.view(tx, p, row)),
+          ),
+          visible.length,
+          q,
+        );
+      }
       const target = await this.target(tx, p, q.targetType, q.targetId);
       const canTeam =
         q.targetType === 'HOMEWORK_SUBMISSION' ||
@@ -258,14 +297,19 @@ export class CommunityInteractions {
       )
         throw new BizException('VALIDATION_FAILED');
       const merged = { ...old, ...input } as CommunityCommentInputDto;
-      if (merged.clinicSessionId) throw new BizException('NOT_IMPLEMENTED', 501);
-      const target = await this.target(tx, p, merged.targetType, merged.targetId, true);
+      const target: Target = merged.clinicSessionId
+        ? await this.clinics.commentTarget(tx, p, merged)
+        : await this.target(tx, p, merged.targetType, merged.targetId, true);
       if (target.space) await this.access.writeSpace(tx, p, target.space);
       else {
         await this.access.unsanctioned(tx, p.id);
         const choice = (await this.access.policies.forDomain(tx, 'community.publicPost', p.id))
           .value.choice;
-        if (choice !== 'ON' && merged.targetType !== 'HOMEWORK_SUBMISSION')
+        if (
+          choice !== 'ON' &&
+          merged.targetType !== 'HOMEWORK_SUBMISSION' &&
+          !merged.clinicSessionId
+        )
           throw new BizException('POLICY_DENIED');
       }
       if (target.authorUserId) await this.access.replyTo(tx, p, target.authorUserId, target.space);
@@ -275,6 +319,7 @@ export class CommunityInteractions {
           !parent ||
           parent.targetType !== merged.targetType ||
           parent.targetId !== merged.targetId ||
+          (parent.clinicSessionId ?? null) !== (merged.clinicSessionId ?? null) ||
           parent.status !== 'PUBLISHED' ||
           !(await this.commentAllowed(tx, p, parent)) ||
           parent.visibility !== merged.visibility
@@ -283,7 +328,10 @@ export class CommunityInteractions {
         if (parent.authorUserId)
           await this.access.replyTo(tx, p, parent.authorUserId, target.space);
       }
-      if (merged.visibility === 'PARTIES' && merged.targetType === 'HOMEWORK_SUBMISSION') {
+      if (
+        merged.clinicSessionId ||
+        (merged.visibility === 'PARTIES' && merged.targetType === 'HOMEWORK_SUBMISSION')
+      ) {
         /* Same parties as the original homework review. */
       } else if (
         merged.visibility === 'PUBLIC'
@@ -310,6 +358,7 @@ export class CommunityInteractions {
           : Prisma.DbNull,
         skillTags: tags,
         visibility: merged.visibility,
+        clinicSessionId: merged.clinicSessionId ?? null,
         personaSnapshot: (await this.access.snapshot(tx, p)) as unknown as Prisma.InputJsonObject,
         status: 'PENDING_REVIEW',
       };

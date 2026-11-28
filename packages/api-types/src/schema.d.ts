@@ -923,10 +923,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/v1/clinics
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
         get: operations["PlanCommunityPublicController_getClinics"];
         put?: never;
         post?: never;
@@ -943,10 +939,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/v1/clinics/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
         get: operations["PlanCommunityPublicController_getClinicsId"];
         put?: never;
         post?: never;
@@ -965,11 +957,108 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * DRAFT · POST /api/v1/clinics/{id}/submissions
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** POST /clinics/:id/submissions */
         post: operations["PlanCommunityPublicController_postClinicsIdSubmissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanCommunityPublicController_getClinicSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic-submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanCommunityPublicController_getClinicSubmissionsId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic-submissions/{id}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanCommunityPublicController_playClinicSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic-submissions/{id}/ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /clinic-submissions/:id/ai-draft */
+        get: operations["PlanCommunityPublicController_getClinicDraft"];
+        put?: never;
+        /** POST /clinic-submissions/:id/ai-draft */
+        post: operations["PlanCommunityPublicController_createClinicDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic-submissions/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /clinic-submissions/:id/complete */
+        post: operations["PlanCommunityPublicController_completeClinicSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic-submissions/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /clinic-submissions/:id/publish */
+        post: operations["PlanCommunityPublicController_publishClinicSubmission"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1174,16 +1263,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/admin/v1/clinic-sessions
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** GET /clinic-sessions */
         get: operations["PlanCommunityAdminController_getClinicSessions"];
         put?: never;
-        /**
-         * DRAFT · POST /api/admin/v1/clinic-sessions
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** POST /clinic-sessions */
         post: operations["PlanCommunityAdminController_postClinicSessions"];
         delete?: never;
         options?: never;
@@ -1222,24 +1305,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/admin/v1/clinic-sessions/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** GET /clinic-sessions/:id */
         get: operations["PlanCommunityAdminController_getClinicSessionsId"];
         put?: never;
         post?: never;
-        /**
-         * DRAFT · DELETE /api/admin/v1/clinic-sessions/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** DELETE /clinic-sessions/:id */
         delete: operations["PlanCommunityAdminController_deleteClinicSessionsId"];
         options?: never;
         head?: never;
-        /**
-         * DRAFT · PATCH /api/admin/v1/clinic-sessions/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** PATCH /clinic-sessions/:id */
         patch: operations["PlanCommunityAdminController_patchClinicSessionsId"];
         trace?: never;
     };
@@ -1269,6 +1343,57 @@ export interface paths {
          * @description 术语修改后排队刷新搜索；版本、权限与审计沿用统一规则。
          */
         patch: operations["PlanCommunityAdminController_patchCommunityTermsId"];
+        trace?: never;
+    };
+    "/api/admin/v1/clinic-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /clinic-submissions */
+        get: operations["PlanCommunityAdminController_getClinicSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/clinic-submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /clinic-submissions/:id */
+        get: operations["PlanCommunityAdminController_getClinicSubmissionsId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/clinic-submissions/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /clinic-submissions/:id/review */
+        post: operations["PlanCommunityAdminController_reviewClinicSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/features": {
@@ -15733,26 +15858,20 @@ export interface components {
         ClinicSessionDtoPageResponse: {
             data: components["schemas"]["ClinicSessionDtoPageDto"];
         };
-        ErrorDetailDto: {
-            /** @enum {string} */
-            code: "VALIDATION_FAILED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "VERIFY_CODE_INVALID" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "LOCALE_NOT_SUPPORTED" | "CURRENCY_NOT_SUPPORTED" | "UNAUTHENTICATED" | "LOGIN_FAILED" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "ACCOUNT_DELETION_PENDING" | "CONSENT_REQUIRED" | "FEATURE_DISABLED" | "POLICY_DENIED" | "MINOR_RESTRICTED" | "SCHOOL_UNAVAILABLE" | "SCHOOL_EXISTS" | "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW" | "SCHOOL_MERGE_CONFLICT" | "SCHOOL_MERGE_REVIEW_REQUIRED" | "INVITE_UNAVAILABLE" | "INVITE_ALREADY_USED" | "GUARDIAN_AGE_INVALID" | "GUARDIAN_INVITATION_INVALID" | "GUARDIAN_LIMIT_REACHED" | "GUARDIAN_REQUEST_EXPIRED" | "GUARDIAN_CONSENT_REQUIRED" | "PENDING_REVIEW" | "MEMBERSHIP_REQUIRED" | "NOT_FOUND" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "SLUG_TAKEN" | "ALREADY_REGISTERED" | "ALREADY_VOTED" | "MEMBERSHIP_EXISTS" | "ID_NUMBER_IN_USE" | "VERSION_CONFLICT" | "PRICE_CHANGED" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "PLAYBACK_TAKEN_OVER" | "CONSENT_OUTDATED" | "MINOR_CONSENT_REQUIRED" | "MINOR_NOT_ALLOWED" | "CONTACT_NOT_VERIFIED" | "REGISTRATION_CLOSED" | "REGISTRATION_FULL" | "MEMBER_NO_INVALID" | "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE" | "INVALID_STATE_TRANSITION" | "VOTE_NOT_ACTIVE" | "VOTE_LIMIT_REACHED" | "FILE_NOT_READY" | "ACCOUNT_DELETION_BLOCKED" | "EXPORT_TOO_LARGE" | "CODE_SEND_TOO_FREQUENT" | "TOO_MANY_LOGIN_ATTEMPTS" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE";
-            message: string;
-            /** @description Error-specific object or validation field list */
-            details?: {
-                [key: string]: unknown;
-            } | {
-                [key: string]: unknown;
-            }[];
-        };
-        ErrorResponseDto: {
-            error: components["schemas"]["ErrorDetailDto"];
-            requestId: string;
-        };
         ClinicSessionDtoResponse: {
             data: components["schemas"]["ClinicSessionDto"];
         };
+        ClinicSkillSummaryDto: {
+            code: string;
+            count: number;
+        };
         ClinicSubmissionDto: {
             id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
             sessionId: string;
             workId: string;
             showId?: string;
@@ -15761,8 +15880,17 @@ export interface components {
             /** @enum {string} */
             status: "SUBMITTED" | "ACCEPTED" | "REVIEWED" | "PUBLISHED" | "DECLINED";
             visibility: string;
+            teamId: string;
+            anchors: components["schemas"]["PlanAnchorDto"][];
+            reviewCount: number;
+            skillSummary: components["schemas"]["ClinicSkillSummaryDto"][];
+            canReview: boolean;
+            canPublish: boolean;
+            /** Format: date-time */
+            publishedAt?: string;
         };
         ClinicSubmissionInputDto: {
+            anchors?: components["schemas"]["PlanAnchorDto"][];
             showId?: string;
             workId: string;
             questions: string;
@@ -15771,6 +15899,42 @@ export interface components {
         };
         ClinicSubmissionDtoResponse: {
             data: components["schemas"]["ClinicSubmissionDto"];
+        };
+        ClinicSubmissionDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["ClinicSubmissionDto"][];
+        };
+        ClinicSubmissionDtoPageResponse: {
+            data: components["schemas"]["ClinicSubmissionDtoPageDto"];
+        };
+        ClinicPlaybackDto: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ClinicPlaybackDtoResponse: {
+            data: components["schemas"]["ClinicPlaybackDto"];
+        };
+        ClinicDraftPointDto: {
+            anchor: components["schemas"]["PlanAnchorDto"];
+            body: string;
+        };
+        ClinicDraftDto: {
+            provider: string;
+            /** Format: date-time */
+            generatedAt: string;
+            points: components["schemas"]["ClinicDraftPointDto"][];
+        };
+        ClinicDraftDtoResponse: {
+            data: components["schemas"]["ClinicDraftDto"];
+        };
+        ClinicPublishDto: {
+            version: number;
+            /** @enum {string} */
+            visibility: "EXPERTS" | "TEAM" | "PUBLIC";
         };
         SpaceMemberDto: {
             id: string;
@@ -15946,6 +16110,8 @@ export interface components {
             /** @enum {string} */
             audience?: "EXPERTS_TEACHERS" | "PUBLIC";
             version: number;
+            /** @enum {string} */
+            status?: "DRAFT" | "OPEN" | "CLOSED" | "PUBLISHED";
         };
         CommunityTermPatchDto: {
             term?: string;
@@ -15956,6 +16122,11 @@ export interface components {
             domain?: "SECTION" | "GEAR" | "TECHNIQUE" | "OTHER";
             glossaryTermId?: string;
             version: number;
+        };
+        ClinicSubmissionDecisionDto: {
+            version: number;
+            /** @enum {string} */
+            status: "ACCEPTED" | "DECLINED";
         };
         FeatureFlagDto: {
             key: string;
@@ -16392,6 +16563,21 @@ export interface components {
         };
         GearModelDtoPageResponse: {
             data: components["schemas"]["GearModelDtoPageDto"];
+        };
+        ErrorDetailDto: {
+            /** @enum {string} */
+            code: "VALIDATION_FAILED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "VERIFY_CODE_INVALID" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "LOCALE_NOT_SUPPORTED" | "CURRENCY_NOT_SUPPORTED" | "UNAUTHENTICATED" | "LOGIN_FAILED" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "ACCOUNT_DELETION_PENDING" | "CONSENT_REQUIRED" | "FEATURE_DISABLED" | "POLICY_DENIED" | "MINOR_RESTRICTED" | "SCHOOL_UNAVAILABLE" | "SCHOOL_EXISTS" | "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW" | "SCHOOL_MERGE_CONFLICT" | "SCHOOL_MERGE_REVIEW_REQUIRED" | "INVITE_UNAVAILABLE" | "INVITE_ALREADY_USED" | "GUARDIAN_AGE_INVALID" | "GUARDIAN_INVITATION_INVALID" | "GUARDIAN_LIMIT_REACHED" | "GUARDIAN_REQUEST_EXPIRED" | "GUARDIAN_CONSENT_REQUIRED" | "PENDING_REVIEW" | "MEMBERSHIP_REQUIRED" | "NOT_FOUND" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "SLUG_TAKEN" | "ALREADY_REGISTERED" | "ALREADY_VOTED" | "MEMBERSHIP_EXISTS" | "ID_NUMBER_IN_USE" | "VERSION_CONFLICT" | "PRICE_CHANGED" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "PLAYBACK_TAKEN_OVER" | "CONSENT_OUTDATED" | "MINOR_CONSENT_REQUIRED" | "MINOR_NOT_ALLOWED" | "CONTACT_NOT_VERIFIED" | "REGISTRATION_CLOSED" | "REGISTRATION_FULL" | "MEMBER_NO_INVALID" | "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE" | "INVALID_STATE_TRANSITION" | "VOTE_NOT_ACTIVE" | "VOTE_LIMIT_REACHED" | "FILE_NOT_READY" | "ACCOUNT_DELETION_BLOCKED" | "EXPORT_TOO_LARGE" | "CODE_SEND_TOO_FREQUENT" | "TOO_MANY_LOGIN_ATTEMPTS" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE";
+            message: string;
+            /** @description Error-specific object or validation field list */
+            details?: {
+                [key: string]: unknown;
+            } | {
+                [key: string]: unknown;
+            }[];
+        };
+        ErrorResponseDto: {
+            error: components["schemas"]["ErrorDetailDto"];
+            requestId: string;
         };
         GearRankingDto: {
             gear: components["schemas"]["GearModelDto"];
@@ -32425,6 +32611,8 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                clinicSessionId?: string;
+                skillTag?: string;
             };
             header?: never;
             path?: never;
@@ -34369,15 +34557,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -34473,15 +34652,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34598,8 +34768,746 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_getClinicSubmissions: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
+                sessionId?: string;
+                showId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoPageResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_getClinicSubmissionsId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_playClinicSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicPlaybackDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_getClinicDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicDraftDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_createClinicDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicDraftDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_completeClinicSubmission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanVersionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_publishClinicSubmission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicPublishDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36368,15 +37276,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -36477,15 +37376,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36818,15 +37708,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -36925,15 +37806,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37043,15 +37915,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37301,6 +38164,335 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunityTermDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityAdminController_getClinicSubmissions: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
+                sessionId?: string;
+                showId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoPageResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityAdminController_getClinicSubmissionsId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityAdminController_reviewClinicSubmission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicSubmissionDecisionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicSubmissionDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

@@ -1368,7 +1368,7 @@
       "group": "community",
       "audience": "public",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "CommunityCommentQueryDto",
       "permission": null,
       "description": null,
       "implementation": "implemented",
@@ -1525,7 +1525,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityPublicController_getClinics"
     },
     {
@@ -1539,7 +1539,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityPublicController_getClinicsId"
     },
     {
@@ -1553,7 +1553,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityPublicController_postClinicsIdSubmissions"
     },
     {
@@ -4871,7 +4871,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_community:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_getClinicSessions"
     },
     {
@@ -4885,7 +4885,7 @@
       "query": null,
       "permission": "ecosystem_community:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_getClinicSessionsId"
     },
     {
@@ -4899,7 +4899,7 @@
       "query": null,
       "permission": "ecosystem_community:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_postClinicSessions"
     },
     {
@@ -4913,7 +4913,7 @@
       "query": null,
       "permission": "ecosystem_community:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_patchClinicSessionsId"
     },
     {
@@ -4927,7 +4927,7 @@
       "query": null,
       "permission": "ecosystem_community:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_deleteClinicSessionsId"
     },
     {
@@ -8919,6 +8919,146 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanModerationPublicController_decideSpaceModerationCase"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clinic-submissions",
+      "response": "ClinicSubmissionDto",
+      "body": null,
+      "group": "community",
+      "audience": "public",
+      "shape": "page",
+      "query": "ClinicQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_getClinicSubmissions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clinic-submissions/{id}",
+      "response": "ClinicSubmissionDto",
+      "body": null,
+      "group": "community",
+      "audience": "public",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_getClinicSubmissionsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clinic-submissions/{id}/play",
+      "response": "ClinicPlaybackDto",
+      "body": null,
+      "group": "community",
+      "audience": "public",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_playClinicSubmission"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clinic-submissions/{id}/ai-draft",
+      "response": "ClinicDraftDto",
+      "body": null,
+      "group": "community",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_getClinicDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clinic-submissions/{id}/ai-draft",
+      "response": "ClinicDraftDto",
+      "body": null,
+      "group": "community",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_createClinicDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clinic-submissions/{id}/complete",
+      "response": "ClinicSubmissionDto",
+      "body": "PlanVersionDto",
+      "group": "community",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_completeClinicSubmission"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clinic-submissions/{id}/publish",
+      "response": "ClinicSubmissionDto",
+      "body": "ClinicPublishDto",
+      "group": "community",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_publishClinicSubmission"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/clinic-submissions",
+      "response": "ClinicSubmissionDto",
+      "body": null,
+      "group": "community",
+      "audience": "admin",
+      "shape": "page",
+      "query": "ClinicQueryDto",
+      "permission": "ecosystem_community:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityAdminController_getClinicSubmissions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/clinic-submissions/{id}",
+      "response": "ClinicSubmissionDto",
+      "body": null,
+      "group": "community",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_community:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityAdminController_getClinicSubmissionsId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/clinic-submissions/{id}/review",
+      "response": "ClinicSubmissionDto",
+      "body": "ClinicSubmissionDecisionDto",
+      "group": "community",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_community:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityAdminController_reviewClinicSubmission"
     }
   ]
 }

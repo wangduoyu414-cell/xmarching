@@ -343,6 +343,19 @@ export class CommunityCommentPatchDto extends PartialType(CommunityCommentInputD
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
+export class CommunityCommentQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  clinicSessionId?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  skillTag?: string;
+}
+
 export class CommunityCommentDto extends PlanRecordDto {
   @ApiPropertyOptional({ type: String }) moderationCaseId?: string;
   @ApiProperty({
@@ -483,6 +496,10 @@ export class ClinicSessionInputDto {
 
 export class ClinicSessionPatchDto extends PartialType(ClinicSessionInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiPropertyOptional({ enum: ['DRAFT', 'OPEN', 'CLOSED', 'PUBLISHED'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'OPEN', 'CLOSED', 'PUBLISHED'])
+  status?: 'DRAFT' | 'OPEN' | 'CLOSED' | 'PUBLISHED';
 }
 
 export class ClinicSessionDto extends PlanRecordDto {
@@ -501,6 +518,13 @@ export class ClinicSessionDto extends PlanRecordDto {
 }
 
 export class ClinicSubmissionInputDto {
+  @ApiPropertyOptional({ type: () => PlanAnchorDto, isArray: true, maxItems: 20 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PlanAnchorDto)
+  anchors?: PlanAnchorDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   @IsOptional()
   @IsString()
@@ -519,9 +543,12 @@ export class ClinicSubmissionInputDto {
   visibility!: 'EXPERTS' | 'PUBLIC' | 'TEAM';
 }
 
-export class ClinicSubmissionDto {
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  id!: string;
+export class ClinicSkillSummaryDto {
+  @ApiProperty({ type: String }) code!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 }) count!: number;
+}
+
+export class ClinicSubmissionDto extends PlanRecordDto {
   @ApiProperty({ type: 'string', maxLength: 64 })
   sessionId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -536,6 +563,57 @@ export class ClinicSubmissionDto {
   status!: 'SUBMITTED' | 'ACCEPTED' | 'REVIEWED' | 'PUBLISHED' | 'DECLINED';
   @ApiProperty({ type: 'string', maxLength: 200 })
   visibility!: string;
+  @ApiProperty({ type: String }) teamId!: string;
+  @ApiProperty({ type: () => PlanAnchorDto, isArray: true }) anchors!: PlanAnchorDto[];
+  @ApiProperty({ type: 'integer', minimum: 0 }) reviewCount!: number;
+  @ApiProperty({ type: () => ClinicSkillSummaryDto, isArray: true })
+  skillSummary!: ClinicSkillSummaryDto[];
+  @ApiProperty({ type: Boolean }) canReview!: boolean;
+  @ApiProperty({ type: Boolean }) canPublish!: boolean;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) publishedAt?: string;
+}
+
+export class ClinicQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  sessionId?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  showId?: string;
+}
+
+export class ClinicSubmissionDecisionDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ enum: ['ACCEPTED', 'DECLINED'] })
+  @IsIn(['ACCEPTED', 'DECLINED'])
+  status!: 'ACCEPTED' | 'DECLINED';
+}
+
+export class ClinicPublishDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ enum: ['EXPERTS', 'TEAM', 'PUBLIC'] })
+  @IsIn(['EXPERTS', 'TEAM', 'PUBLIC'])
+  visibility!: 'EXPERTS' | 'TEAM' | 'PUBLIC';
+}
+
+export class ClinicDraftPointDto {
+  @ApiProperty({ type: () => PlanAnchorDto }) anchor!: PlanAnchorDto;
+  @ApiProperty({ type: String }) body!: string;
+}
+
+export class ClinicDraftDto {
+  @ApiProperty({ type: String }) provider!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) generatedAt!: string;
+  @ApiProperty({ type: () => ClinicDraftPointDto, isArray: true }) points!: ClinicDraftPointDto[];
+}
+
+export class ClinicPlaybackDto {
+  @ApiProperty({ type: String, format: 'uri' }) url!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
 }
 
 export class ContributionDto {

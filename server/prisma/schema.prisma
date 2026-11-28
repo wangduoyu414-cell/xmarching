@@ -357,7 +357,50 @@ model Comment {
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@index([targetType, targetId, status, createdAt])
+  @@index([clinicSessionId, targetId, status])
   @@map("comments")
+}
+
+model ClinicSession {
+  id              String             @id @db.Char(26)
+  title           String             @db.VarChar(200)
+  date            DateTime           @db.DateTime(3)
+  mode            String             @default("ASYNC") @db.VarChar(10)
+  expertPersonIds Json               @map("expert_person_ids")
+  audience        String             @db.VarChar(30)
+  status          String             @default("DRAFT") @db.VarChar(20)
+  version         Int                @default(1)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  submissions     ClinicSubmission[]
+
+  @@index([status, date])
+  @@map("clinic_sessions")
+}
+
+model ClinicSubmission {
+  id          String        @id @db.Char(26)
+  sessionId   String        @map("session_id") @db.Char(26)
+  workId      String        @map("work_id") @db.Char(26)
+  showId      String?       @map("show_id") @db.Char(26)
+  teamId      String        @map("team_id") @db.Char(26)
+  submittedBy String        @map("submitted_by") @db.Char(26)
+  questions   String        @db.Text
+  anchors     Json
+  aiDraft     Json?         @map("ai_draft")
+  status      String        @default("SUBMITTED") @db.VarChar(20)
+  visibility  String        @default("TEAM") @db.VarChar(20)
+  publishedAt DateTime?     @map("published_at") @db.DateTime(3)
+  version     Int           @default(1)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  session     ClinicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, workId])
+  @@index([showId, status, visibility])
+  @@index([teamId, status])
+  @@index([submittedBy])
+  @@map("clinic_submissions")
 }
 
 model AnnualReview {

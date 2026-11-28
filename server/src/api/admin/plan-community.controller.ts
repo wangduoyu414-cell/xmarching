@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -10,20 +11,22 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiExtension, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiExtension, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { auditActor, TransactionalAudit } from '../../common/audit';
-import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { ApiDataResponse } from '../../common/openapi';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { Idempotency } from '../../common/redis-tools';
-import { ErrorResponseDto } from '../../common/response.dto';
 import { AdminAudience, RequirePermissions } from '../../common/security';
+import { Clinics } from '../../domain/ecosystem/clinics';
 import { Community } from '../../domain/ecosystem/community';
 import { CommunityProgress } from '../../domain/ecosystem/community-progress';
 import { CommunityTerms } from '../../domain/ecosystem/community-terms';
 import {
   ClinicSessionDto,
+  ClinicQueryDto,
+  ClinicSubmissionDecisionDto,
+  ClinicSubmissionDto,
   ClinicSessionInputDto,
   ClinicSessionPatchDto,
   CommunityDigestDto,
@@ -49,6 +52,7 @@ import { PlanDecisionDto, PlanListQueryDto, PlanOkDto } from '../../domain/ecosy
 export class PlanCommunityAdminController {
   constructor(
     private readonly community: Community,
+    private readonly clinics: Clinics,
     private readonly progress: CommunityProgress,
     private readonly terms: CommunityTerms,
     private readonly idem: Idempotency,
@@ -275,49 +279,34 @@ export class PlanCommunityAdminController {
     );
   }
   @Get('clinic-sessions')
+  @RequirePermissions('ecosystem_community:read')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_getClinicSessions',
-    summary: 'DRAFT · GET /api/admin/v1/clinic-sessions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /clinic-sessions',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:read')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSessionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClinicSessions(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_getClinicSessions',
-    });
+  getClinicSessions(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.clinics.sessions(req.principal!, query);
   }
 
   @Post('clinic-sessions')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_postClinicSessions',
-    summary: 'DRAFT · POST /api/admin/v1/clinic-sessions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /clinic-sessions',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:write')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSessionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postClinicSessions(@Body() _input: ClinicSessionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_postClinicSessions',
-    });
+  postClinicSessions(@Req() req: HttpRequest, @Body() input: ClinicSessionInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.saveSession(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('community-terms')
@@ -351,73 +340,58 @@ export class PlanCommunityAdminController {
 
   @Delete('clinic-sessions/:id')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_deleteClinicSessionsId',
-    summary: 'DRAFT · DELETE /api/admin/v1/clinic-sessions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /clinic-sessions/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:write')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteClinicSessionsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_deleteClinicSessionsId',
-    });
+  deleteClinicSessionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.removeSession(req.principal!, id, auditActor(req)),
+    );
   }
 
   @Get('clinic-sessions/:id')
+  @RequirePermissions('ecosystem_community:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_getClinicSessionsId',
-    summary: 'DRAFT · GET /api/admin/v1/clinic-sessions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /clinic-sessions/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:read')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSessionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClinicSessionsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_getClinicSessionsId',
-    });
+  getClinicSessionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.clinics.session(req.principal!, id);
   }
 
   @Patch('clinic-sessions/:id')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_patchClinicSessionsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/clinic-sessions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /clinic-sessions/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:write')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSessionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchClinicSessionsId(@Body() _input: ClinicSessionPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_patchClinicSessionsId',
-    });
+  patchClinicSessionsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ClinicSessionPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.saveSession(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Delete('community-terms/:id')
@@ -469,6 +443,55 @@ export class PlanCommunityAdminController {
   ) {
     return planWrite(this.idem, req, () =>
       this.terms.save(req.principal!, input, auditActor(req), id),
+    );
+  }
+  @Get('clinic-submissions')
+  @RequirePermissions('ecosystem_community:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getClinicSubmissions',
+    summary: 'GET /clinic-submissions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto, { page: true })
+  getClinicSubmissions(@Req() req: HttpRequest, @Query() query: ClinicQueryDto) {
+    return this.clinics.submissions(req.principal, query);
+  }
+
+  @Get('clinic-submissions/:id')
+  @RequirePermissions('ecosystem_community:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getClinicSubmissionsId',
+    summary: 'GET /clinic-submissions/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto)
+  getClinicSubmissionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.clinics.submission(req.principal, id);
+  }
+
+  @Post('clinic-submissions/:id/review')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_reviewClinicSubmission',
+    summary: 'POST /clinic-submissions/:id/review',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto)
+  reviewClinicSubmission(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ClinicSubmissionDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.decide(req.principal!, id, input, auditActor(req)),
     );
   }
 }

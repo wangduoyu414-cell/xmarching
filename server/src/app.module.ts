@@ -244,6 +244,7 @@ import { OpsDigests, OpsDigestAdapter } from './domain/ecosystem/ops-digests';
 import { EcosystemActivity } from './domain/ecosystem/activity';
 import { EcosystemMetrics } from './domain/ecosystem/metrics';
 import { Community } from './domain/ecosystem/community';
+import { Clinics } from './domain/ecosystem/clinics';
 import { CommunityAccess } from './domain/ecosystem/community-access';
 import { CommunityInteractions } from './domain/ecosystem/community-interactions';
 import { CommunityProgress } from './domain/ecosystem/community-progress';
@@ -373,6 +374,7 @@ import { CommunityProviders } from './infra/community-providers';
   providers: [
     CommunityProviders,
     Community,
+    Clinics,
     CommunityAccess,
     CommunityInteractions,
     CommunityModeration,

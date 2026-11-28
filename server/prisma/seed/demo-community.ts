@@ -9,6 +9,18 @@ export async function seedCommunityDemo(db: PrismaClient) {
   const userId = demoId('user:approved'),
     space = await db.space.findUnique({ where: { code: 'general' } });
   if (!space || !(await db.user.count({ where: { id: userId } }))) return;
+  await db.clinicSession.upsert({
+    where: { id: demoId('clinic:async') },
+    update: {},
+    create: {
+      id: demoId('clinic:async'),
+      title: '预备拍与队形转换（异步看片会演示草稿）',
+      date: new Date('2026-12-01T11:00:00Z'),
+      mode: 'ASYNC',
+      expertPersonIds: [],
+      audience: 'EXPERTS_TEACHERS',
+    },
+  });
   await db.communityPost.upsert({
     where: { id: demoId('community:question') },
     update: {},

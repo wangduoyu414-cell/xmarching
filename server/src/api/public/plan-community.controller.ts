@@ -11,15 +11,14 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiExtension, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiExtension, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { auditActor, TransactionalAudit } from '../../common/audit';
-import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { ApiDataResponse } from '../../common/openapi';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { Idempotency } from '../../common/redis-tools';
-import { ErrorResponseDto } from '../../common/response.dto';
 import { Public } from '../../common/security';
+import { Clinics } from '../../domain/ecosystem/clinics';
 import { Community } from '../../domain/ecosystem/community';
 import { CommunityInteractions } from '../../domain/ecosystem/community-interactions';
 import { CommunityOverview } from '../../domain/ecosystem/community-overview';
@@ -30,6 +29,11 @@ import {
 import { CommunityProgress } from '../../domain/ecosystem/community-progress';
 import {
   ClinicSessionDto,
+  ClinicQueryDto,
+  ClinicDraftDto,
+  ClinicPublishDto,
+  ClinicPlaybackDto,
+  CommunityCommentQueryDto,
   ClinicSubmissionDto,
   ClinicSubmissionInputDto,
   CommunityAnswerInputDto,
@@ -49,13 +53,14 @@ import {
   SpaceDto,
   TrustLevelDto,
 } from '../../domain/ecosystem/community.dto';
-import { PlanListQueryDto, PlanOkDto } from '../../domain/ecosystem/shared.dto';
+import { PlanListQueryDto, PlanOkDto, PlanVersionDto } from '../../domain/ecosystem/shared.dto';
 import { Settings } from '../../domain/site/settings';
 @ApiTags('Plan · community · public')
 @Controller('/api/v1')
 export class PlanCommunityPublicController {
   constructor(
     private readonly community: Community,
+    private readonly clinics: Clinics,
     private readonly interactions: CommunityInteractions,
     private readonly progress: CommunityProgress,
     private readonly idem: Idempotency,
@@ -121,7 +126,7 @@ export class PlanCommunityPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(CommunityCommentDto, { page: true })
-  getComments(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+  getComments(@Req() req: HttpRequest, @Query() query: CommunityCommentQueryDto) {
     return this.interactions.comments(req.principal, query);
   }
   @Get('posts/:id/answers')
@@ -362,71 +367,170 @@ export class PlanCommunityPublicController {
     );
   }
   @Get('clinics')
+  @Public()
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanCommunityPublicController_getClinics',
-    summary: 'DRAFT · GET /api/v1/clinics',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /clinics',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSessionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClinics(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getClinics',
-    });
+  getClinics(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.clinics.sessions(req.principal, query);
   }
 
   @Get('clinics/:id')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanCommunityPublicController_getClinicsId',
-    summary: 'DRAFT · GET /api/v1/clinics/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /clinics/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSessionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClinicsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getClinicsId',
-    });
+  getClinicsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.clinics.session(req.principal, id);
   }
 
   @Post('clinics/:id/submissions')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanCommunityPublicController_postClinicsIdSubmissions',
-    summary: 'DRAFT · POST /api/v1/clinics/{id}/submissions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /clinics/:id/submissions',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClinicSubmissionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  postClinicsIdSubmissions(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ClinicSubmissionInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.submit(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('clinic-submissions')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getClinicSubmissions',
+    summary: 'GET /clinic-submissions',
   })
-  postClinicsIdSubmissions(@Body() _input: ClinicSubmissionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_postClinicsIdSubmissions',
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto, { page: true })
+  getClinicSubmissions(@Req() req: HttpRequest, @Query() query: ClinicQueryDto) {
+    return this.clinics.submissions(req.principal, query);
+  }
+
+  @Get('clinic-submissions/:id')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getClinicSubmissionsId',
+    summary: 'GET /clinic-submissions/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto)
+  getClinicSubmissionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.clinics.submission(req.principal, id);
+  }
+
+  @Get('clinic-submissions/:id/play')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_playClinicSubmission',
+    summary: 'GET /clinic-submissions/:id/play',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicPlaybackDto)
+  playClinicSubmission(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.clinics.playback(req.principal, id);
+  }
+
+  @Get('clinic-submissions/:id/ai-draft')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getClinicDraft',
+    summary: 'GET /clinic-submissions/:id/ai-draft',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicDraftDto)
+  getClinicDraft(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.clinics.draft(req.principal!, id);
+  }
+
+  @Post('clinic-submissions/:id/ai-draft')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_createClinicDraft',
+    summary: 'POST /clinic-submissions/:id/ai-draft',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicDraftDto)
+  async createClinicDraft(@Req() req: HttpRequest, @Param('id') id: string) {
+    await planWrite(this.idem, req, async () => {
+      await this.clinics.draft(req.principal!, id, auditActor(req));
+      return { ok: true };
     });
+    // Never cache private AI output; recheck current expert authority even on a retry.
+    return this.clinics.draft(req.principal!, id);
+  }
+
+  @Post('clinic-submissions/:id/complete')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_completeClinicSubmission',
+    summary: 'POST /clinic-submissions/:id/complete',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto)
+  completeClinicSubmission(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.complete(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('clinic-submissions/:id/publish')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_publishClinicSubmission',
+    summary: 'POST /clinic-submissions/:id/publish',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClinicSubmissionDto)
+  publishClinicSubmission(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ClinicPublishDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.clinics.publish(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

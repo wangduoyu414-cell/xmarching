@@ -26,7 +26,75 @@ export function CommunityPage() {
         </Link>
       </Typography.Paragraph>
       <Tabs
+        defaultActiveKey="spaces"
         items={[
+          {
+            key: 'clinics',
+            label: pick(['看片会', 'Video clinics']),
+            children: (
+              <ResourceTable
+                resource={{
+                  list: 'clinic-sessions',
+                  detail: 'clinic-sessions/{id}',
+                  write: permission,
+                  idempotent: true,
+                  columns: ['title', 'date', 'mode', 'audience', 'status'],
+                  filters: ['q', 'status'],
+                  createPreset: () => ({
+                    mode: 'ASYNC',
+                    audience: 'EXPERTS_TEACHERS',
+                    expertPersonIds: [],
+                  }),
+                  labels: {
+                    date: ['点评日期', 'Review date'],
+                    mode: ['点评形式', 'Review mode'],
+                    expertPersonIds: ['受邀专家档案 ID', 'Invited expert profile IDs'],
+                    audience: ['活动可见范围', 'Session audience'],
+                  },
+                }}
+              />
+            ),
+          },
+          {
+            key: 'clinic-submissions',
+            label: pick(['看片会投稿', 'Clinic submissions']),
+            children: (
+              <ResourceTable
+                resource={{
+                  list: 'clinic-submissions',
+                  detail: 'clinic-submissions/{id}',
+                  columns: [
+                    'sessionId',
+                    'workId',
+                    'questions',
+                    'status',
+                    'visibility',
+                    'reviewCount',
+                  ],
+                  filters: ['sessionId', 'showId', 'status'],
+                  labels: {
+                    sessionId: ['看片会 ID', 'Clinic session ID'],
+                    reviewCount: ['已通过的专家点评', 'Approved expert reviews'],
+                    skillSummary: ['技能点评汇总', 'Reviews by skill'],
+                    anchors: ['投稿时间点', 'Submitted time points'],
+                    questions: ['投稿问题', 'Questions'],
+                  },
+                  actions: [
+                    {
+                      title: ['接收或拒绝投稿', 'Accept or decline'],
+                      route: 'clinic-submissions/{id}/review',
+                      method: 'post',
+                      permission,
+                      idempotent: true,
+                      allowed: (r) => r.status === 'SUBMITTED',
+                      prepare: (r) => ({ version: r.version }),
+                      fields: ['status'],
+                    },
+                  ],
+                }}
+              />
+            ),
+          },
           {
             key: 'spaces',
             label: pick(['分区与成员', 'Spaces and members']),

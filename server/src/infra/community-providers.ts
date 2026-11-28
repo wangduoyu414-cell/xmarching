@@ -13,8 +13,30 @@ export interface DigestDeliveryProvider {
     delivered: boolean;
   }>;
 }
+export interface ClinicDraftProvider {
+  draft(input: {
+    requestId: string;
+    workId: string;
+    questions: string;
+    anchors: { startMs: number; endMs?: number }[];
+  }): Promise<{
+    provider: string;
+    generatedAt: string;
+    points: { anchor: { startMs: number; endMs?: number }; body: string }[];
+  }>;
+}
 @Injectable()
 export class CommunityProviders {
+  readonly clinic: ClinicDraftProvider = {
+    draft: async ({ anchors }) => ({
+      provider: 'MOCK',
+      generatedAt: new Date().toISOString(),
+      points: (anchors.length ? anchors : [{ startMs: 0 }]).map((anchor) => ({
+        anchor,
+        body: '模拟初评：请专家核对该时段的节拍、队形与动作；此草稿未分析真实视频。',
+      })),
+    }),
+  };
   // These mocks exercise the workflow only; neither safety approval nor WeChat delivery is real.
   readonly safety: ContentSafetyProvider = {
     inspect: async ({ text }) => ({
