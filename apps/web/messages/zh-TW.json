@@ -178,6 +178,9 @@
     "seasonSub": "全年賽事報名及時間詳情",
     "experts": "名人堂",
     "expertsSub": "行進藝術名家與他們的足跡",
+    "teams": "樂團名錄",
+    "teamsSub": "參加過聯盟賽事、或在社群建立檔案的樂團。尚未認領的樂團由賽事和成績自動產生。",
+    "teamsEmpty": "還沒有樂團檔案",
     "learning": "學習交流",
     "learningSub": "培訓資訊、研學活動與產業資訊",
     "shop": "文創",
@@ -1214,5 +1217,35 @@
     "people": "{count} 人",
     "cancel": "取消報名",
     "cancelConfirm": "確定取消這次報名嗎？取消後名額會釋出。"
+  },
+  "verify": {
+    "title": "紀錄核驗",
+    "checking": "正在核驗…",
+    "ACTIVE": "已核驗",
+    "REVOKED": "已撤銷",
+    "UNAVAILABLE": "暫時無法核驗",
+    "notFound": "找不到這筆紀錄",
+    "notFoundBody": "QR 碼可能已失效，或連結不完整。",
+    "unavailableBody": "這筆紀錄目前不公開，或核驗服務暫未開放。",
+    "revokedBody": "這筆紀錄已撤銷，不再作為有效憑證。",
+    "issued": "簽發於 {date}",
+    "checked": "核驗於 {date}",
+    "revokedAt": "撤銷於 {date}",
+    "source": "來源",
+    "viewRecord": "查看檔案",
+    "failed": "核驗沒有完成，請稍後再掃一次。",
+    "types": {
+      "TEAM": "樂團檔案",
+      "SHOW": "節目檔案",
+      "PERSON": "人物檔案",
+      "ORG": "機構檔案",
+      "EVENT": "賽事檔案",
+      "GEAR": "裝備",
+      "POST": "貼文",
+      "ANNUAL_REVIEW": "年度回顧",
+      "CERTIFICATE": "證書",
+      "CREDIT": "署名",
+      "PARTICIPATION_CARD": "參演卡"
+    }
   }
 }

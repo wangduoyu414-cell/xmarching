@@ -178,6 +178,9 @@
     "seasonSub": "Event registration and schedules for the whole year",
     "experts": "Hall of Fame",
     "expertsSub": "Masters of the marching arts and where they are",
+    "teams": "Bands",
+    "teamsSub": "Bands that have performed at alliance events or keep a profile in the community. Unclaimed profiles are built from event records and results.",
+    "teamsEmpty": "No band profiles yet",
     "learning": "Learning",
     "learningSub": "Training, study tours and industry news",
     "shop": "Store",
@@ -1214,5 +1217,35 @@
     "people": "{count, plural, one {# person} other {# people}}",
     "cancel": "Cancel registration",
     "cancelConfirm": "Cancel this registration? Your places will be released."
+  },
+  "verify": {
+    "title": "Record verification",
+    "checking": "Verifying…",
+    "ACTIVE": "Verified",
+    "REVOKED": "Revoked",
+    "UNAVAILABLE": "Cannot verify right now",
+    "notFound": "Record not found",
+    "notFoundBody": "The QR code may have expired, or the link is incomplete.",
+    "unavailableBody": "This record is not public right now, or verification is not available yet.",
+    "revokedBody": "This record has been revoked and is no longer valid.",
+    "issued": "Issued {date}",
+    "checked": "Checked {date}",
+    "revokedAt": "Revoked {date}",
+    "source": "Source",
+    "viewRecord": "View profile",
+    "failed": "Verification did not finish. Please scan again later.",
+    "types": {
+      "TEAM": "Band profile",
+      "SHOW": "Show profile",
+      "PERSON": "Person profile",
+      "ORG": "Organization profile",
+      "EVENT": "Event profile",
+      "GEAR": "Gear",
+      "POST": "Post",
+      "ANNUAL_REVIEW": "Annual review",
+      "CERTIFICATE": "Certificate",
+      "CREDIT": "Credit",
+      "PARTICIPATION_CARD": "Performer card"
+    }
   }
 }

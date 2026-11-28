@@ -178,6 +178,9 @@
     "seasonSub": "Anmeldung und Termine aller Wettbewerbe des Jahres",
     "experts": "Ruhmeshalle",
     "expertsSub": "Meister der Marching Arts und ihre Wirkungsorte",
+    "teams": "Ensembles",
+    "teamsSub": "Ensembles, die bei Veranstaltungen der Allianz aufgetreten sind oder ein Profil in der Community haben. Nicht beanspruchte Profile entstehen aus Veranstaltungen und Ergebnissen.",
+    "teamsEmpty": "Noch keine Ensembleprofile",
     "learning": "Weiterbildung",
     "learningSub": "Schulungen, Studienreisen und Branchennews",
     "shop": "Shop",
@@ -1214,5 +1217,35 @@
     "people": "{count, plural, one {# Person} other {# Personen}}",
     "cancel": "Anmeldung stornieren",
     "cancelConfirm": "Diese Anmeldung stornieren? Die Plätze werden wieder frei."
+  },
+  "verify": {
+    "title": "Nachweis prüfen",
+    "checking": "Wird geprüft…",
+    "ACTIVE": "Bestätigt",
+    "REVOKED": "Widerrufen",
+    "UNAVAILABLE": "Derzeit nicht prüfbar",
+    "notFound": "Eintrag nicht gefunden",
+    "notFoundBody": "Der QR-Code ist möglicherweise abgelaufen oder der Link unvollständig.",
+    "unavailableBody": "Dieser Eintrag ist derzeit nicht öffentlich oder die Prüfung ist noch nicht verfügbar.",
+    "revokedBody": "Dieser Eintrag wurde widerrufen und ist nicht mehr gültig.",
+    "issued": "Ausgestellt am {date}",
+    "checked": "Geprüft am {date}",
+    "revokedAt": "Widerrufen am {date}",
+    "source": "Quelle",
+    "viewRecord": "Profil ansehen",
+    "failed": "Die Prüfung wurde nicht abgeschlossen. Bitte später erneut scannen.",
+    "types": {
+      "TEAM": "Ensembleprofil",
+      "SHOW": "Showprofil",
+      "PERSON": "Personenprofil",
+      "ORG": "Organisationsprofil",
+      "EVENT": "Veranstaltungsprofil",
+      "GEAR": "Ausrüstung",
+      "POST": "Beitrag",
+      "ANNUAL_REVIEW": "Jahresrückblick",
+      "CERTIFICATE": "Zertifikat",
+      "CREDIT": "Mitwirkung",
+      "PARTICIPATION_CARD": "Teilnehmerkarte"
+    }
   }
 }

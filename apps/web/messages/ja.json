@@ -178,6 +178,9 @@
     "seasonSub": "年間の大会申込とスケジュール",
     "experts": "殿堂",
     "expertsSub": "マーチング芸術の名匠たちとその足跡",
+    "teams": "楽団一覧",
+    "teamsSub": "連盟の大会に出場した楽団、コミュニティにプロフィールを持つ楽団です。未登録の楽団は大会記録と成績から自動で作られます。",
+    "teamsEmpty": "楽団のプロフィールはまだありません",
     "learning": "学習・交流",
     "learningSub": "研修情報、スタディツアー、業界ニュース",
     "shop": "ストア",
@@ -1214,5 +1217,35 @@
     "people": "{count} 名",
     "cancel": "申込を取り消す",
     "cancelConfirm": "この申込を取り消しますか？取り消すと枠が空きます。"
+  },
+  "verify": {
+    "title": "記録の確認",
+    "checking": "確認しています…",
+    "ACTIVE": "確認済み",
+    "REVOKED": "取り消し済み",
+    "UNAVAILABLE": "現在確認できません",
+    "notFound": "記録が見つかりません",
+    "notFoundBody": "QR コードの有効期限が切れたか、リンクが不完全な可能性があります。",
+    "unavailableBody": "この記録は現在非公開か、確認サービスがまだ利用できません。",
+    "revokedBody": "この記録は取り消され、有効な証明ではありません。",
+    "issued": "{date} 発行",
+    "checked": "{date} 確認",
+    "revokedAt": "{date} 取り消し",
+    "source": "出典",
+    "viewRecord": "プロフィールを見る",
+    "failed": "確認が完了しませんでした。しばらくしてからもう一度読み取ってください。",
+    "types": {
+      "TEAM": "楽団プロフィール",
+      "SHOW": "ショープロフィール",
+      "PERSON": "人物プロフィール",
+      "ORG": "団体プロフィール",
+      "EVENT": "大会プロフィール",
+      "GEAR": "機材",
+      "POST": "投稿",
+      "ANNUAL_REVIEW": "年間レビュー",
+      "CERTIFICATE": "証明書",
+      "CREDIT": "クレジット",
+      "PARTICIPATION_CARD": "出演カード"
+    }
   }
 }

@@ -178,6 +178,9 @@
     "seasonSub": "Inscripción y calendario de competiciones del año",
     "experts": "Salón de la Fama",
     "expertsSub": "Grandes maestros de las artes de marcha y su presencia en el mundo",
+    "teams": "Bandas",
+    "teamsSub": "Bandas que han actuado en eventos de la alianza o tienen perfil en la comunidad. Los perfiles no reclamados se generan a partir de registros y resultados.",
+    "teamsEmpty": "Aún no hay perfiles de bandas",
     "learning": "Formación",
     "learningSub": "Cursos, viajes de estudio y novedades del sector",
     "shop": "Tienda",
@@ -1214,5 +1217,35 @@
     "people": "{count, plural, one {# persona} other {# personas}}",
     "cancel": "Cancelar inscripción",
     "cancelConfirm": "¿Cancelar esta inscripción? Las plazas quedarán libres."
+  },
+  "verify": {
+    "title": "Verificación de registro",
+    "checking": "Verificando…",
+    "ACTIVE": "Verificado",
+    "REVOKED": "Revocado",
+    "UNAVAILABLE": "No se puede verificar ahora",
+    "notFound": "Registro no encontrado",
+    "notFoundBody": "Es posible que el código QR haya caducado o que el enlace esté incompleto.",
+    "unavailableBody": "Este registro no es público ahora o la verificación aún no está disponible.",
+    "revokedBody": "Este registro fue revocado y ya no es válido.",
+    "issued": "Emitido el {date}",
+    "checked": "Verificado el {date}",
+    "revokedAt": "Revocado el {date}",
+    "source": "Fuente",
+    "viewRecord": "Ver perfil",
+    "failed": "La verificación no terminó. Vuelve a escanear más tarde.",
+    "types": {
+      "TEAM": "Perfil de banda",
+      "SHOW": "Perfil de espectáculo",
+      "PERSON": "Perfil de persona",
+      "ORG": "Perfil de organización",
+      "EVENT": "Perfil de evento",
+      "GEAR": "Equipo",
+      "POST": "Publicación",
+      "ANNUAL_REVIEW": "Resumen anual",
+      "CERTIFICATE": "Certificado",
+      "CREDIT": "Crédito",
+      "PARTICIPATION_CARD": "Tarjeta de participante"
+    }
   }
 }

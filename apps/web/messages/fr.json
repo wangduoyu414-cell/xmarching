@@ -178,6 +178,9 @@
     "seasonSub": "Inscriptions et calendrier des compétitions de l’année",
     "experts": "Panthéon",
     "expertsSub": "Les grands noms des arts de la marche et leur présence dans le monde",
+    "teams": "Ensembles",
+    "teamsSub": "Ensembles ayant participé aux événements de l'alliance ou possédant un profil dans la communauté. Les profils non revendiqués sont créés à partir des événements et résultats.",
+    "teamsEmpty": "Aucun profil d'ensemble pour l'instant",
     "learning": "Formation",
     "learningSub": "Formations, voyages d’études et actualités du secteur",
     "shop": "Boutique",
@@ -1214,5 +1217,35 @@
     "people": "{count, plural, one {# personne} other {# personnes}}",
     "cancel": "Annuler l’inscription",
     "cancelConfirm": "Annuler cette inscription ? Les places seront libérées."
+  },
+  "verify": {
+    "title": "Vérification d'un enregistrement",
+    "checking": "Vérification…",
+    "ACTIVE": "Vérifié",
+    "REVOKED": "Révoqué",
+    "UNAVAILABLE": "Vérification impossible pour le moment",
+    "notFound": "Enregistrement introuvable",
+    "notFoundBody": "Le QR code a peut-être expiré ou le lien est incomplet.",
+    "unavailableBody": "Cet enregistrement n'est pas public pour le moment, ou la vérification n'est pas encore disponible.",
+    "revokedBody": "Cet enregistrement a été révoqué et n'est plus valide.",
+    "issued": "Émis le {date}",
+    "checked": "Vérifié le {date}",
+    "revokedAt": "Révoqué le {date}",
+    "source": "Source",
+    "viewRecord": "Voir le profil",
+    "failed": "La vérification n'a pas abouti. Réessayez plus tard.",
+    "types": {
+      "TEAM": "Profil d'ensemble",
+      "SHOW": "Profil de spectacle",
+      "PERSON": "Profil de personne",
+      "ORG": "Profil d'organisation",
+      "EVENT": "Profil d'événement",
+      "GEAR": "Équipement",
+      "POST": "Publication",
+      "ANNUAL_REVIEW": "Bilan annuel",
+      "CERTIFICATE": "Certificat",
+      "CREDIT": "Crédit",
+      "PARTICIPATION_CARD": "Carte de participant"
+    }
   }
 }

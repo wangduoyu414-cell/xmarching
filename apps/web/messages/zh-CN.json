@@ -178,6 +178,9 @@
     "seasonSub": "全年赛事报名及时间详情",
     "experts": "名人堂",
     "expertsSub": "行进艺术名家与他们的足迹",
+    "teams": "乐团名录",
+    "teamsSub": "参加过联盟赛事、或在社区建了档案的乐团。没认领的乐团由赛事和成绩自动生成。",
+    "teamsEmpty": "还没有乐团档案",
     "learning": "学习交流",
     "learningSub": "培训信息、研学活动与行业资讯",
     "shop": "文创",
@@ -1214,5 +1217,35 @@
     "people": "{count} 人",
     "cancel": "取消报名",
     "cancelConfirm": "确定取消这次报名吗？取消后名额会释放。"
+  },
+  "verify": {
+    "title": "记录核验",
+    "checking": "正在核验…",
+    "ACTIVE": "已核验",
+    "REVOKED": "已撤销",
+    "UNAVAILABLE": "暂时无法核验",
+    "notFound": "没有找到这条记录",
+    "notFoundBody": "二维码可能已失效，或者链接不完整。",
+    "unavailableBody": "这条记录现在不公开，或者核验服务暂时没有开放。",
+    "revokedBody": "这条记录已经撤销，不再作为有效凭证。",
+    "issued": "签发于 {date}",
+    "checked": "核验于 {date}",
+    "revokedAt": "撤销于 {date}",
+    "source": "来源",
+    "viewRecord": "查看档案",
+    "failed": "核验没有完成，请稍后再扫一次。",
+    "types": {
+      "TEAM": "乐团档案",
+      "SHOW": "节目档案",
+      "PERSON": "人物档案",
+      "ORG": "机构档案",
+      "EVENT": "赛事档案",
+      "GEAR": "装备",
+      "POST": "帖子",
+      "ANNUAL_REVIEW": "年度回顾",
+      "CERTIFICATE": "证书",
+      "CREDIT": "署名",
+      "PARTICIPATION_CARD": "参演卡"
+    }
   }
 }

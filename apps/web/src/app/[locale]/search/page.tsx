@@ -25,7 +25,7 @@ const GROUP_SIZE = 5;
 /** 没有搜索词时，按类型直接去对应栏目 */
 const BROWSE: Partial<Record<SearchType, string>> = {
   EVENT: '/season',
-  TEAM: '/review',
+  TEAM: '/teams',
   ARTICLE: '/learning',
   PRODUCT: '/shop',
   EXPERT: '/experts',

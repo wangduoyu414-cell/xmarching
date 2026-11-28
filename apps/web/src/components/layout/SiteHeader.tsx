@@ -50,6 +50,7 @@ export function SiteHeader({ site }: { site: SiteView }) {
             <CurrencyMenu />
           </div>
           {/* 学堂是同一域名下的另一个应用（/learn），不加语言前缀，用普通链接整页进入 */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用（多区部署）要整页跳转 */}
           <a href="/learn" className="btn btn-navy btn-sm mx-1 shrink-0 whitespace-nowrap">
             {t('enterAcademy')}
           </a>

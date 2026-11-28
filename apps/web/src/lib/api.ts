@@ -2,9 +2,12 @@ import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
   ArticleDetail,
-  BaseDetail,
   ArticleList,
+  BaseDetail,
   CategoryRef,
+  CourseCatalog,
+  CourseDetail,
+  CourseList,
   CSItem,
   EventDetail,
   ExpertDetail,
@@ -23,16 +26,14 @@ import type {
   SearchResult,
   SearchType,
   SeasonView,
-  SiteView,
+  SeasonWinners,
   SitemapEntry,
+  SiteView,
   TeamDetail,
+  TeamList,
   VoteCampaign,
   WorkDetail,
   WorkList,
-  CourseCatalog,
-  CourseDetail,
-  CourseList,
-  SeasonWinners,
 } from './types';
 
 /** 服务端渲染时直接请求后端 */
@@ -240,6 +241,19 @@ export function getRankings(
     tags: ['rankings'],
     revalidate: 60,
   });
+}
+
+/** 乐团名录（10 号计划 WP1.7）：按国家筛，分页 */
+export function getTeams(
+  locale: string,
+  query: { page?: number; pageSize?: number; country?: string } = {},
+): Promise<TeamList> {
+  const search = new URLSearchParams({
+    page: String(query.page ?? 1),
+    pageSize: String(query.pageSize ?? 24),
+  });
+  if (query.country) search.set('country', query.country);
+  return apiGet<TeamList>(`/teams?${search}`, locale, { tags: ['teams'], revalidate: 300 });
 }
 
 export function getTeam(locale: string, slug: string): Promise<TeamDetail | null> {

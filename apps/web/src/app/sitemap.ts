@@ -19,6 +19,7 @@ const SECTIONS = [
   '/education',
   '/review',
   '/review/rankings',
+  '/teams',
 ];
 
 /** 内容详情的地址。还没有页面的类型先不列，对应页面上线时补上 */
