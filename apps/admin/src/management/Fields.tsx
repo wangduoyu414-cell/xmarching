@@ -11,7 +11,7 @@ export const UploadActivity = createContext<((busy: boolean) => void) | undefine
 import { uploadFile, useContentLocales } from '../content/content';
 import { existingSource, ImageUpload, type ImageValue } from '../content/ImageUpload';
 import { RichTextEditor } from '../content/RichTextEditor';
-import { useI18n } from '../i18n';
+import { useI18n, type Bilingual } from '../i18n';
 import {
   display,
   fieldSpec,
@@ -44,6 +44,8 @@ export const optionSources: Record<string, string> = {
   courseId: 'courses',
   stageId: 'course-stages',
   homeworkId: 'homework',
+  campId: 'camps',
+  headTeacherId: 'camp-heads',
   skillNodeIds: 'skill-nodes',
   sectionCode: 'expert-specialties',
   country: 'countries',
@@ -415,12 +417,14 @@ export function RecordFields({
   onChange,
   language,
   omit = [],
+  labels,
 }: {
   schema: FieldSchema;
   value: Row;
   onChange: (v: Row) => void;
   language: string;
   omit?: string[];
+  labels?: Record<string, Bilingual>;
 }) {
   const s = fieldSpec(schema);
   return (
@@ -431,6 +435,7 @@ export function RecordFields({
           <Field
             key={k}
             name={k}
+            labelText={labels?.[k]}
             schema={f}
             value={value[k]}
             language={language}
@@ -450,6 +455,7 @@ export function Field({
   language,
   required,
   context = {},
+  labelText,
 }: {
   name: string;
   schema: FieldSchema;
@@ -458,11 +464,13 @@ export function Field({
   language: string;
   required?: boolean;
   context?: Row;
+  labelText?: Bilingual;
 }) {
   const { locale, pick } = useI18n(),
     f = fieldSpec(schema),
-    l =
-      name === 'targetId' && context.entityType
+    l = labelText
+      ? pick(labelText)
+      : name === 'targetId' && context.entityType
         ? pick(['保留的主档案', 'Canonical record to keep'])
         : name === 'access' && f.enum?.includes('PAID')
           ? pick(['开通方式', 'Access type'])

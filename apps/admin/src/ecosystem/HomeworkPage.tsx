@@ -354,7 +354,8 @@ function ReviewPanel({ row }: { row: Row }) {
 export function HomeworkPage() {
   const { pick, locale } = useI18n(),
     { can } = useAuth();
-  const [teamId, setTeamId] = useState<string>(),
+  const [campId, setCampId] = useState<string>(),
+    [teamId, setTeamId] = useState<string>(),
     [homeworkId, setHomeworkId] = useState<string>();
   return (
     <PageContainer title={pick(['作业与点评', 'Homework and reviews'])}>
@@ -365,17 +366,32 @@ export function HomeworkPage() {
             label: pick(['布置作业', 'Assignments']),
             children: (
               <ResourceTable
-                key={teamId ?? 'all-teams'}
-                initialFilters={{ teamId }}
+                key={campId ?? teamId ?? 'all-teams'}
+                initialFilters={{ teamId, campId }}
                 resource={{
                   list: 'homework',
                   detail: 'homework/{id}',
                   write: permission,
                   idempotent: true,
                   filters: ['status'],
-                  labels: { kind: ['作业类型', 'Homework type'], scopeId: ['乐团编号', 'Team ID'] },
-                  columns: ['title', 'teamName', 'sectionCode', 'kind', 'dueAt', 'status'],
-                  createPreset: (q) => ({ scopeType: 'TEAM', scopeId: q.teamId, kind: 'VIDEO' }),
+                  labels: {
+                    kind: ['作业类型', 'Homework type'],
+                    scopeId: ['乐团或学习营编号', 'Team or camp ID'],
+                  },
+                  columns: [
+                    'title',
+                    'teamName',
+                    'campTitle',
+                    'sectionCode',
+                    'kind',
+                    'dueAt',
+                    'status',
+                  ],
+                  createPreset: (q) => ({
+                    scopeType: q.campId ? 'CAMP' : 'TEAM',
+                    scopeId: q.campId ?? q.teamId,
+                    kind: 'VIDEO',
+                  }),
                 }}
                 extra={
                   <Space wrap>
@@ -385,15 +401,29 @@ export function HomeworkPage() {
                           resource="teams"
                           labelText={pick(['选择乐团', 'Choose a team'])}
                           value={teamId}
-                          onChange={(v) => setTeamId(v ? String(v) : undefined)}
+                          onChange={(v) => {
+                            setCampId(undefined);
+                            setTeamId(v ? String(v) : undefined);
+                          }}
                         />
                       </div>
                     )}
+                    <div style={{ width: 280 }}>
+                      <ReferenceSelect
+                        resource="camps"
+                        labelText={pick(['选择学习营', 'Choose a camp'])}
+                        value={campId}
+                        onChange={(v) => {
+                          setTeamId(undefined);
+                          setCampId(v ? String(v) : undefined);
+                        }}
+                      />
+                    </div>
                     <Alert
                       type="info"
                       message={pick([
-                        '先筛选乐团，新建时会填入该乐团。声部作业使用同一乐团并指定声部。',
-                        'Choose a team first to prefill new assignments. Section homework uses the same team and a section.',
+                        '先选择乐团或学习营，新建作业自动填入范围。声部作业另选声部。',
+                        'Select a team or camp to prefill the assignment scope. Section homework also requires a section.',
                       ])}
                     />
                   </Space>

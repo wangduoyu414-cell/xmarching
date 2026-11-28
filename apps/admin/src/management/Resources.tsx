@@ -146,6 +146,7 @@ export function FormSheet({
   submit,
   close,
   omit,
+  labels,
   children,
   keepResult = false,
   latest,
@@ -156,6 +157,7 @@ export function FormSheet({
   submit: (v: Row, baseline: Row) => Promise<unknown>;
   close: () => void;
   omit?: string[];
+  labels?: Record<string, Bilingual>;
   children?: ReactNode;
   keepResult?: boolean;
   latest?: () => Promise<Row>;
@@ -265,6 +267,7 @@ export function FormSheet({
                 <LanguageSelect value={language} onChange={setLanguage} />
                 <RecordFields
                   schema={schema}
+                  labels={labels}
                   value={draft}
                   onChange={setDraft}
                   language={language}
@@ -606,6 +609,7 @@ export function ResourceTable({
           title={pick(
             sheet.type === 'create' ? ['新建记录', 'Create record'] : ['编辑记录', 'Edit record'],
           )}
+          labels={resource.labels}
           schema={fieldsFor(editPath, method)}
           initial={{ ...initialData(fieldsFor(editPath, method), active), version: active.version }}
           latest={

@@ -1,3 +1,4 @@
+import { Camps } from './camps';
 import type { Lesson } from '../../generated/prisma/client';
 import type { StoredVideo } from '../review/review.dto';
 import { resolveText } from '../../common/i18n';
@@ -73,6 +74,7 @@ const stampView = (r: StampDef) => ({
 export class CheckIns implements OnModuleInit {
   constructor(
     private readonly access: GraphAccess,
+    private readonly camps: Camps,
     private readonly policies: EcosystemPolicies,
     private readonly ops: EcosystemOperations,
     private readonly env: Env,
@@ -145,13 +147,15 @@ export class CheckIns implements OnModuleInit {
     trustedLesson = false,
   ) {
     if (input.teamId && input.campId) throw new BizException('VALIDATION_FAILED');
-    // The self-study area is private; real camps/challenges are connected by the camp module.
-    if (input.challengeId || (input.campId && input.campId !== 'SELF_STUDY'))
-      throw new BizException('NOT_FOUND');
+    input = await this.camps.checkInScope(tx, userId, input);
     const rules = await this.rules(tx, input.teamId),
       date = checkInDate(input.date ?? beijingDay(), rules.makeupDays);
     const member = input.teamId ? await this.member(tx, userId, input.teamId, date) : null;
-    if (input.sectionCode && input.sectionCode !== member?.sectionCode)
+    if (
+      input.sectionCode &&
+      (!input.campId || input.campId === 'SELF_STUDY') &&
+      input.sectionCode !== member?.sectionCode
+    )
       throw new BizException('FORBIDDEN');
     let completion = input.completion,
       proof = 'SELF_REPORTED';
@@ -197,7 +201,13 @@ export class CheckIns implements OnModuleInit {
         reason: 'CHECKIN_THRESHOLD_NOT_MET',
         required: rules.completionPercent,
       });
-    const scopeKey = input.teamId ? 'TEAM:' + input.teamId : 'SELF:' + userId;
+    const scopeKey = input.challengeId
+      ? 'CHALLENGE:' + input.challengeId
+      : input.teamId
+        ? 'TEAM:' + input.teamId
+        : input.campId && input.campId !== 'SELF_STUDY'
+          ? 'CAMP:' + input.campId
+          : 'SELF:' + userId;
     const existing = await tx.checkIn.findUnique({
       where: { userId_date_scopeKey: { userId, date, scopeKey } },
     });
@@ -209,8 +219,9 @@ export class CheckIns implements OnModuleInit {
         date,
         scopeKey,
         teamId: input.teamId,
-        sectionCode: member?.sectionCode,
-        campId: input.teamId ? null : 'SELF_STUDY',
+        sectionCode: member?.sectionCode ?? input.sectionCode,
+        campId: input.teamId ? null : (input.campId ?? 'SELF_STUDY'),
+        challengeId: input.challengeId,
         lessonId: input.lessonId,
         method: input.method,
         completion,
@@ -346,24 +357,53 @@ export class CheckIns implements OnModuleInit {
         teamId = q.scopeType === 'TEAM' ? q.scopeId : undefined;
       if (q.scopeType && !['TEAM', 'SELF', 'CAMP'].includes(q.scopeType))
         throw new BizException('VALIDATION_FAILED');
-      if (
-        (q.scopeType === 'TEAM' && !teamId) ||
-        (q.scopeType === 'CAMP' && q.scopeId !== 'SELF_STUDY')
-      )
+      if ((q.scopeType === 'TEAM' && !teamId) || (q.scopeType === 'CAMP' && !q.scopeId))
         throw new BizException('NOT_FOUND');
+      if (q.scopeType === 'CAMP' && q.scopeId !== 'SELF_STUDY') {
+        const campId = q.scopeId!;
+        const teacher = await this.access.campAllowed(tx, p, campId);
+        if (!teacher && !(await this.access.campMember(tx, p.id, campId)))
+          throw new BizException('FORBIDDEN');
+        const enrollments = await tx.campEnrollment.findMany({
+          where: {
+            campId,
+            status: { in: ['ENROLLED', 'COMPLETED'] },
+            joinedAt: { lte: new Date(date + 'T23:59:59.999+08:00') },
+          },
+        });
+        const users = await tx.user.findMany({
+          where: { id: { in: enrollments.map((e) => e.userId) }, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        const rows = await tx.checkIn.findMany({
+          where: { campId, date, userId: { in: users.map((u) => u.id) } },
+          orderBy: { createdAt: 'asc' },
+        });
+        const daily = [...new Map(rows.map((r) => [r.userId, r])).values()];
+        return {
+          date,
+          scopeType: 'CAMP',
+          scopeId: campId,
+          expected: users.length,
+          checkedIn: daily.length,
+          leaveCount: 0,
+          entries: rows.filter((r) => teacher || r.userId === p.id).map(checkView),
+          points: daily.map((r) => ({ id: r.id })),
+        };
+      }
       if (!teamId) {
         const rows = await tx.checkIn.findMany({
-          where: { userId: p.id, date, scopeKey: 'SELF:' + p.id },
+          where: { userId: p.id, date, campId: 'SELF_STUDY' },
         });
         return {
           date,
           scopeType: 'CAMP',
           scopeId: 'SELF_STUDY',
           expected: 1,
-          checkedIn: rows.length,
+          checkedIn: rows.length ? 1 : 0,
           leaveCount: 0,
           entries: rows.map(checkView),
-          points: rows.map((r) => ({ id: r.id })),
+          points: rows.slice(0, 1).map((r) => ({ id: r.id })),
         };
       }
       const teacher = await this.access.teamAllowed(tx, p, teamId);
@@ -385,8 +425,9 @@ export class CheckIns implements OnModuleInit {
           },
         }),
       ]);
+      const daily = [...new Map(rows.map((r) => [r.userId, r])).values()];
       const points = await Promise.all(
-        rows.map(async (r) => {
+        daily.map(async (r) => {
           const display = await this.policies.forDomain(tx, 'roster.display', r.userId, {
             scopeType: 'TEAM',
             scopeId: teamId,
@@ -404,7 +445,7 @@ export class CheckIns implements OnModuleInit {
         scopeType: 'TEAM',
         scopeId: teamId,
         expected: ids.length,
-        checkedIn: rows.length,
+        checkedIn: daily.length,
         leaveCount: new Set(
           leaves.filter((l) => !rows.some((r) => r.userId === l.userId)).map((l) => l.userId),
         ).size,

@@ -352,6 +352,8 @@ export class EcosystemIdentity {
         !(await tx.team.findFirst({ where: { id: scopeId, deletedAt: null } }))
       )
         throw new BizException('NOT_FOUND');
+      if (scopeType === 'CAMP' && !(await tx.camp.count({ where: { id: scopeId } })))
+        throw new BizException('NOT_FOUND');
       if (userId) {
         const user = await tx.user.findFirst({ where: { id: userId, status: 'ACTIVE' } });
         if (!user) throw new BizException('NOT_FOUND');
@@ -362,7 +364,7 @@ export class EcosystemIdentity {
           }))
         )
           throw new BizException('NOT_FOUND');
-        if (!['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG'].includes(scopeType))
+        if (!['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP'].includes(scopeType))
           throw new BizException('INVALID_STATE_TRANSITION', 422, {
             reason: 'Create the target scope before assigning its user',
           });

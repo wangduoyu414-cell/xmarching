@@ -330,6 +330,8 @@ export class HomeworkPatchDto extends PartialType(HomeworkInputDto) {
 }
 
 export class HomeworkDto extends PlanRecordDto {
+  @ApiPropertyOptional() campId?: string;
+  @ApiPropertyOptional() campTitle?: string;
   @ApiPropertyOptional() sectionCode?: string;
   @ApiPropertyOptional() teamId?: string;
   @ApiPropertyOptional({ type: Object, additionalProperties: { type: 'string' } })
@@ -458,10 +460,18 @@ export class CampInputDto {
 }
 
 export class CampPatchDto extends PartialType(CampInputDto) {
+  @ApiPropertyOptional({ enum: ['DRAFT', 'OPEN', 'FULL', 'CLOSED'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'OPEN', 'FULL', 'CLOSED'])
+  status?: 'DRAFT' | 'OPEN' | 'FULL' | 'CLOSED';
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
 export class CampDto extends PlanRecordDto {
+  @ApiProperty() headTeacherName!: string;
+  @ApiProperty({ minimum: 0 }) enrolledCount!: number;
+  @ApiProperty({ minimum: 0 }) remaining!: number;
+  @ApiPropertyOptional({ enum: ['ENROLLED', 'CANCELLED', 'COMPLETED'] }) enrollmentStatus?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -484,9 +494,10 @@ export class CampDto extends PlanRecordDto {
   status!: 'DRAFT' | 'OPEN' | 'FULL' | 'CLOSED';
 }
 
-export class CampEnrollmentDto {
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  id!: string;
+export class CampEnrollmentDto extends PlanRecordDto {
+  @ApiProperty() campTitle!: string;
+  @ApiProperty() userName!: string;
+  @ApiProperty({ format: 'date-time' }) joinedAt!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   campId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -513,10 +524,10 @@ export class ChallengeInputDto {
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   @IsDateString()
   endAt!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  @IsString()
-  @MaxLength(200)
-  scopeType!: string;
+  @ApiProperty({ enum: ['PLATFORM', 'TEAM', 'SECTION', 'CAMP'] })
+  @IsIn(['PLATFORM', 'TEAM', 'SECTION', 'CAMP'])
+  scopeType!: 'PLATFORM' | 'TEAM' | 'SECTION' | 'CAMP';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -524,10 +535,15 @@ export class ChallengeInputDto {
 }
 
 export class ChallengePatchDto extends PartialType(ChallengeInputDto) {
+  @ApiPropertyOptional({ enum: ['DRAFT', 'OPEN', 'CLOSED'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'OPEN', 'CLOSED'])
+  status?: 'DRAFT' | 'OPEN' | 'CLOSED';
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
 export class ChallengeDto extends PlanRecordDto {
+  @ApiPropertyOptional() sectionCode?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiProperty({ enum: ['SECTION', 'FESTIVAL', 'CLOUD_BAND'] })

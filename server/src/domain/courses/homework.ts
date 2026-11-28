@@ -83,7 +83,7 @@ export class HomeworkService implements OnApplicationBootstrap {
     };
   }
   private async managed(tx: GraphTx, p: Principal, h: Pick<Homework, 'scopeType' | 'scopeId'>) {
-    if (h.scopeType === 'CAMP') throw new BizException('NOT_FOUND');
+    if (h.scopeType === 'CAMP') return this.access.campAllowed(tx, p, h.scopeId);
     return this.access.teamAllowed(tx, p, h.scopeId);
   }
   private async requireTeacher(
@@ -94,7 +94,7 @@ export class HomeworkService implements OnApplicationBootstrap {
     if (!(await this.managed(tx, p, h))) throw new BizException('FORBIDDEN');
   }
   private async member(tx: GraphTx, userId: string, h: Homework) {
-    if (h.scopeType === 'CAMP') return false;
+    if (h.scopeType === 'CAMP') return this.access.campMember(tx, userId, h.scopeId);
     const team = await this.access.team(tx, h.scopeId);
     if (
       team.schoolId &&
@@ -117,6 +117,7 @@ export class HomeworkService implements OnApplicationBootstrap {
   private async view(tx: GraphTx, h: Homework, userId?: string) {
     const team =
       h.scopeType === 'CAMP' ? null : await tx.team.findUnique({ where: { id: h.scopeId } });
+    const camp = h.scopeType === 'CAMP' ? await this.access.camp(tx, h.scopeId) : null;
     const s = userId
       ? await tx.homeworkSubmission.findUnique({
           where: { homeworkId_userId: { homeworkId: h.id, userId } },
@@ -135,6 +136,7 @@ export class HomeworkService implements OnApplicationBootstrap {
       createdBy: h.createdBy,
       status: h.status,
       ...(team ? { teamId: team.id, teamName: team.name } : {}),
+      ...(camp ? { campId: camp.id, campTitle: camp.title } : {}),
       ...(s && s.retainUntil > new Date()
         ? { submissionId: s.id, submissionStatus: s.status }
         : {}),
@@ -151,7 +153,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         where: {
           userId: p.id,
           ...activeRoles(),
-          role: { in: ['TEAM_ADMIN', 'TEAM_COACH', 'SCHOOL_ADMIN'] },
+          role: { in: ['TEAM_ADMIN', 'TEAM_COACH', 'SCHOOL_ADMIN', 'CAMP_HEAD'] },
         },
       });
       const teams = await tx.team.findMany({
@@ -167,7 +169,15 @@ export class HomeworkService implements OnApplicationBootstrap {
       });
       const ids: string[] = [];
       for (const t of teams) if (await this.access.teamAllowed(tx, p, t.id)) ids.push(t.id);
-      return { scopeType: { in: ['TEAM', 'SECTION'] }, scopeId: { in: ids } };
+      const camps: string[] = [];
+      for (const r of roles.filter((r) => r.scopeType === 'CAMP'))
+        if (await this.access.campAllowed(tx, p, r.scopeId)) camps.push(r.scopeId);
+      return {
+        OR: [
+          { scopeType: { in: ['TEAM', 'SECTION'] }, scopeId: { in: ids } },
+          { scopeType: 'CAMP', scopeId: { in: camps } },
+        ],
+      };
     }
     const members = await tx.teamMember.findMany({ where: currentMemberWhere(p.id) });
     const scopes: Prisma.HomeworkWhereInput[] = [];
@@ -183,14 +193,22 @@ export class HomeworkService implements OnApplicationBootstrap {
       if (m.sectionCode)
         scopes.push({ scopeType: 'SECTION', scopeId: m.teamId, sectionCode: m.sectionCode });
     }
+    const enrollments = await tx.campEnrollment.findMany({
+      where: { userId: p.id, status: { in: ['ENROLLED', 'COMPLETED'] } },
+    });
+    for (const e of enrollments)
+      if (await this.access.campMember(tx, p.id, e.campId))
+        scopes.push({ scopeType: 'CAMP', scopeId: e.campId });
     return { OR: scopes };
   }
   async list(p: Principal, q: HomeworkQueryDto, managed = false) {
     return this.run(p, false, async (tx) => {
+      if (q.teamId && q.campId) throw new BizException('VALIDATION_FAILED');
       const where: Prisma.HomeworkWhereInput = {
         AND: [await this.where(tx, p, managed)],
         status: q.status,
         ...(q.teamId ? { scopeType: { in: ['TEAM', 'SECTION'] }, scopeId: q.teamId } : {}),
+        ...(q.campId ? { scopeType: 'CAMP', scopeId: q.campId } : {}),
       };
       const [rows, total] = await Promise.all([
         tx.homework.findMany({
@@ -226,6 +244,11 @@ export class HomeworkService implements OnApplicationBootstrap {
       !input.title.trim() ||
       !input.instructions.trim() ||
       (requireFuture && new Date(input.dueAt) <= new Date())
+    )
+      throw new BizException('VALIDATION_FAILED');
+    if (
+      input.scopeType === 'CAMP' &&
+      new Date(input.dueAt) > (await this.access.camp(tx, input.scopeId)).endAt
     )
       throw new BizException('VALIDATION_FAILED');
     if (input.scopeType === 'SECTION') {
@@ -320,6 +343,8 @@ export class HomeworkService implements OnApplicationBootstrap {
       const h = await this.row(tx, id);
       if (p.typ !== 'user' || !(await this.member(tx, p.id, h)))
         throw new BizException('FORBIDDEN');
+      if (h.scopeType === 'CAMP' && !(await this.access.campMember(tx, p.id, h.scopeId, true)))
+        throw new BizException('FORBIDDEN');
       if (h.status !== 'OPEN' || h.dueAt <= new Date())
         throw new BizException('INVALID_STATE_TRANSITION');
       const rules = await this.rules(tx, h);
@@ -342,7 +367,7 @@ export class HomeworkService implements OnApplicationBootstrap {
           where: {
             id: input.checkInId,
             userId: p.id,
-            teamId: h.scopeId,
+            ...(h.scopeType === 'CAMP' ? { campId: h.scopeId } : { teamId: h.scopeId }),
             ...(h.sectionCode ? { sectionCode: h.sectionCode } : {}),
             ...(h.lessonId ? { lessonId: h.lessonId } : {}),
             date: { gte: beijingDay(h.createdAt), lte: beijingDay() },
@@ -823,15 +848,21 @@ export class HomeworkService implements OnApplicationBootstrap {
             +current.dueAt > Date.now() + 86400000
           )
             return;
-          const members = await tx.teamMember.findMany({
-            where: {
-              teamId: current.scopeId,
-              status: 'CONFIRMED',
-              graduatedAt: null,
-              ...(current.sectionCode ? { sectionCode: current.sectionCode } : {}),
-            },
-            select: { userId: true },
-          });
+          const members =
+            current.scopeType === 'CAMP'
+              ? await tx.campEnrollment.findMany({
+                  where: { campId: current.scopeId, status: 'ENROLLED' },
+                  select: { userId: true },
+                })
+              : await tx.teamMember.findMany({
+                  where: {
+                    teamId: current.scopeId,
+                    status: 'CONFIRMED',
+                    graduatedAt: null,
+                    ...(current.sectionCode ? { sectionCode: current.sectionCode } : {}),
+                  },
+                  select: { userId: true },
+                });
           for (const userId of [
             ...new Set(members.map((r) => r.userId).filter((id): id is string => !!id)),
           ]) {

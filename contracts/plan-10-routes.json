@@ -2292,10 +2292,10 @@
       "group": "learning",
       "audience": "public",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "CampQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getCamps"
     },
     {
@@ -2309,7 +2309,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postCampsIdEnroll"
     },
     {
@@ -2323,7 +2323,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getChallengesId"
     },
     {
@@ -5624,10 +5624,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "CampQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getCamps"
     },
     {
@@ -5641,7 +5641,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getCampsId"
     },
     {
@@ -5655,7 +5655,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postCamps"
     },
     {
@@ -5669,7 +5669,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchCampsId"
     },
     {
@@ -6016,10 +6016,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "ChallengeQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getChallenges"
     },
     {
@@ -6033,7 +6033,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getChallengesId"
     },
     {
@@ -6047,7 +6047,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postChallenges"
     },
     {
@@ -6061,7 +6061,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchChallengesId"
     },
     {
@@ -8359,6 +8359,118 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getHomeworkMedia"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/camps/{id}",
+      "response": "CampDto",
+      "body": null,
+      "group": "learning",
+      "audience": "public",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getCampsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/camps",
+      "response": "CampEnrollmentDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getMeCamps"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/challenges",
+      "response": "ChallengeDto",
+      "body": null,
+      "group": "learning",
+      "audience": "public",
+      "shape": "page",
+      "query": "ChallengeQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getChallenges"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/camps/{id}/enrollments",
+      "response": "CampEnrollmentDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getCampsIdEnrollments"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/camp-enrollments/{id}",
+      "response": "CampEnrollmentDto",
+      "body": "CampEnrollmentPatchDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_patchCampEnrollmentsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/camps/{id}/enrollments",
+      "response": "CampEnrollmentDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getCampsIdEnrollments"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/camp-enrollments/{id}",
+      "response": "CampEnrollmentDto",
+      "body": "CampEnrollmentPatchDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_patchCampEnrollmentsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/camp-heads",
+      "response": "ScopeAssigneeDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "page",
+      "query": "CampHeadQueryDto",
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getCampHeads"
     }
   ]
 }

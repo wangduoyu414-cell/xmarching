@@ -1,3 +1,12 @@
+import { ScopeAssigneeDto } from '../../domain/ecosystem/identity.dto';
+import { CampEnrollmentDto } from '../../domain/ecosystem/learning.dto';
+import { Camps } from '../../domain/courses/camps';
+import {
+  CampQueryDto,
+  ChallengeQueryDto,
+  CampEnrollmentPatchDto,
+  CampHeadQueryDto,
+} from '../../domain/courses/camps.dto';
 import { HomeworkService } from '../../domain/courses/homework';
 import {
   HomeworkQueryDto,
@@ -86,6 +95,7 @@ import {
 @Controller('/api/admin/v1')
 export class PlanLearningAdminController {
   constructor(
+    private readonly camps: Camps,
     private readonly homework: HomeworkService,
     private readonly checkins: CheckIns,
     private readonly curriculum: Curriculum,
@@ -94,93 +104,61 @@ export class PlanLearningAdminController {
   @Get('camps')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getCamps',
-    summary: 'DRAFT · GET /api/admin/v1/camps',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/camps',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:read')
   @ApiDataResponse(CampDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCamps(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getCamps',
-    });
+  getCamps(@Req() req: HttpRequest, @Query() query: CampQueryDto) {
+    return this.camps.list(req.principal, query);
   }
 
   @Post('camps')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postCamps',
-    summary: 'DRAFT · POST /api/admin/v1/camps',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/camps',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:write')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(CampDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCamps(@Body() _input: CampInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postCamps',
-    });
+  postCamps(@Req() req: HttpRequest, @Body() input: CampInputDto) {
+    return planWrite(this.idem, req, () => this.camps.save(req.principal!, input, auditActor(req)));
   }
 
   @Get('challenges')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getChallenges',
-    summary: 'DRAFT · GET /api/admin/v1/challenges',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/challenges',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:read')
   @ApiDataResponse(ChallengeDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getChallenges(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getChallenges',
-    });
+  getChallenges(@Req() req: HttpRequest, @Query() query: ChallengeQueryDto) {
+    return this.camps.challenges(req.principal, query);
   }
 
   @Post('challenges')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postChallenges',
-    summary: 'DRAFT · POST /api/admin/v1/challenges',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/challenges',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:write')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(ChallengeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postChallenges(@Body() _input: ChallengeInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postChallenges',
-    });
+  postChallenges(@Req() req: HttpRequest, @Body() input: ChallengeInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.camps.saveChallenge(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('course-stages')
@@ -526,95 +504,71 @@ export class PlanLearningAdminController {
   @Get('camps/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getCampsId',
-    summary: 'DRAFT · GET /api/admin/v1/camps/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/camps/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(CampDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCampsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getCampsId',
-    });
+  getCampsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.camps.get(req.principal!, id);
   }
 
   @Patch('camps/:id')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_patchCampsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/camps/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/camps/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:write')
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(CampDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchCampsId(@Body() _input: CampPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_patchCampsId',
-    });
+  patchCampsId(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: CampPatchDto) {
+    return planWrite(this.idem, req, () =>
+      this.camps.save(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('challenges/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getChallengesId',
-    summary: 'DRAFT · GET /api/admin/v1/challenges/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/challenges/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ChallengeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getChallengesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getChallengesId',
-    });
+  getChallengesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.camps.challenge(req.principal, id);
   }
 
   @Patch('challenges/:id')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_patchChallengesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/challenges/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/challenges/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_learning:write')
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(ChallengeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchChallengesId(@Body() _input: ChallengePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_patchChallengesId',
-    });
+  patchChallengesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ChallengePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.camps.saveChallenge(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('course-stages/:id')
@@ -1235,5 +1189,57 @@ export class PlanLearningAdminController {
   @ApiDataResponse(HomeworkMediaDto)
   getHomeworkMedia(@Req() req: HttpRequest, @Param('id') id: string) {
     return this.homework.media(req.principal!, id);
+  }
+  @Get('camps/:id/enrollments')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_getCampsIdEnrollments',
+    summary: 'GET /api/admin/v1/camps/{id}/enrollments',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_learning:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(CampEnrollmentDto, { page: true })
+  getCampsIdEnrollments(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: PaginationDto,
+  ) {
+    return this.camps.enrollments(req.principal!, query, id);
+  }
+  @Patch('camp-enrollments/:id')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_patchCampEnrollmentsId',
+    summary: 'PATCH /api/admin/v1/camp-enrollments/{id}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_learning:write')
+  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(CampEnrollmentDto)
+  patchCampEnrollmentsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CampEnrollmentPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.camps.changeEnrollment(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('camp-heads')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_getCampHeads',
+    summary: '营负责人候选（成年有效用户，仅昵称与 ID）',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_learning:read')
+  @ApiDataResponse(ScopeAssigneeDto, { page: true })
+  getCampHeads(@Req() req: HttpRequest, @Query() query: CampHeadQueryDto) {
+    return this.camps.heads(req.principal!, query);
   }
 }

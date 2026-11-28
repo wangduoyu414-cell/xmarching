@@ -109,6 +109,38 @@ export class GraphAccess {
     if (!(await this.teamAllowed(tx, p, id))) throw new BizException('FORBIDDEN');
     return this.team(tx, id);
   }
+  async camp(tx: GraphTx, id: string) {
+    const row = await tx.camp.findUnique({ where: { id } });
+    if (!row) throw new BizException('NOT_FOUND');
+    return row;
+  }
+  async campAllowed(tx: GraphTx, p: Principal, id: string) {
+    await this.camp(tx, id);
+    if (p.typ === 'admin') return true;
+    const user = await tx.user.findUnique({ where: { id: p.id } });
+    if (!user || user.status !== 'ACTIVE' || policyMinor(user)) return false;
+    return !!(await tx.scopeRole.count({
+      where: {
+        ...activeRoles(),
+        userId: p.id,
+        scopeType: 'CAMP',
+        scopeId: id,
+        role: 'CAMP_HEAD',
+      },
+    }));
+  }
+  async campMember(tx: GraphTx, userId: string, id: string, write = false) {
+    const camp = await this.camp(tx, id);
+    if (camp.status === 'DRAFT' || (write && (camp.status !== 'OPEN' || camp.endAt <= new Date())))
+      return false;
+    return !!(await tx.campEnrollment.count({
+      where: {
+        campId: id,
+        userId,
+        status: { in: write ? ['ENROLLED'] : ['ENROLLED', 'COMPLETED'] },
+      },
+    }));
+  }
   async orgAllowed(tx: GraphTx, p: Principal, id: string) {
     if (!(await tx.organization.findFirst({ where: { id, deletedAt: null, mergedIntoId: null } })))
       return false;

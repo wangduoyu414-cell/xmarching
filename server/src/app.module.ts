@@ -1,3 +1,4 @@
+import { Camps } from './domain/courses/camps';
 import { HomeworkService } from './domain/courses/homework';
 import { CheckIns } from './domain/courses/checkins';
 import { Curriculum } from './domain/courses/curriculum';
@@ -422,6 +423,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     Curriculum,
     CheckIns,
     HomeworkService,
+    Camps,
     Enrollments,
     PublicEvents,
     ContentCatalog,

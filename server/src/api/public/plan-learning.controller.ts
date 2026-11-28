@@ -1,3 +1,9 @@
+import { Camps } from '../../domain/courses/camps';
+import {
+  CampQueryDto,
+  ChallengeQueryDto,
+  CampEnrollmentPatchDto,
+} from '../../domain/courses/camps.dto';
 import { Patch } from '@nestjs/common';
 import { HomeworkPatchDto, HomeworkGradeInputDto } from '../../domain/ecosystem/learning.dto';
 import { HomeworkService } from '../../domain/courses/homework';
@@ -69,6 +75,7 @@ import {
 @Controller('/api/v1')
 export class PlanLearningPublicController {
   constructor(
+    private readonly camps: Camps,
     private readonly homework: HomeworkService,
     private readonly checkins: CheckIns,
     private readonly curriculum: Curriculum,
@@ -101,23 +108,14 @@ export class PlanLearningPublicController {
   @Get('camps')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getCamps',
-    summary: 'DRAFT · GET /api/v1/camps',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/camps',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @Public()
   @ApiDataResponse(CampDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCamps(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getCamps',
-    });
+  getCamps(@Req() req: HttpRequest, @Query() query: CampQueryDto) {
+    return this.camps.list(req.principal, query);
   }
 
   @Get('check-in-walls')
@@ -286,24 +284,15 @@ export class PlanLearningPublicController {
   @Get('challenges/:id')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getChallengesId',
-    summary: 'DRAFT · GET /api/v1/challenges/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/challenges/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @Public()
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ChallengeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getChallengesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getChallengesId',
-    });
+  getChallengesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.camps.challenge(req.principal, id);
   }
 
   @Get('homework-submissions/:id')
@@ -375,27 +364,19 @@ export class PlanLearningPublicController {
   }
 
   @Post('camps/:id/enroll')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postCampsIdEnroll',
-    summary: 'DRAFT · POST /api/v1/camps/{id}/enroll',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/camps/{id}/enroll',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(CampEnrollmentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCampsIdEnroll() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postCampsIdEnroll',
-    });
+  postCampsIdEnroll(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () => this.camps.enroll(req.principal!, id, auditActor(req)));
   }
 
   @Post('homework/:id/submissions')
@@ -711,5 +692,78 @@ export class PlanLearningPublicController {
   @ApiDataResponse(HomeworkMediaDto)
   getHomeworkMedia(@Req() req: HttpRequest, @Param('id') id: string) {
     return this.homework.media(req.principal!, id);
+  }
+  @Get('camps/:id')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getCampsId',
+    summary: 'GET /api/v1/camps/{id}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @Public()
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(CampDto)
+  getCampsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.camps.get(req.principal, id);
+  }
+  @Get('me/camps')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getMeCamps',
+    summary: 'GET /api/v1/me/camps',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(CampEnrollmentDto, { page: true })
+  getMeCamps(@Req() req: HttpRequest, @Query() query: PaginationDto) {
+    return this.camps.enrollments(req.principal!, query);
+  }
+  @Get('challenges')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getChallenges',
+    summary: 'GET /api/v1/challenges',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @Public()
+  @ApiDataResponse(ChallengeDto, { page: true })
+  getChallenges(@Req() req: HttpRequest, @Query() query: ChallengeQueryDto) {
+    return this.camps.challenges(req.principal, query);
+  }
+  @Get('camps/:id/enrollments')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getCampsIdEnrollments',
+    summary: 'GET /api/v1/camps/{id}/enrollments',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(CampEnrollmentDto, { page: true })
+  getCampsIdEnrollments(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: PaginationDto,
+  ) {
+    return this.camps.enrollments(req.principal!, query, id);
+  }
+  @Patch('camp-enrollments/:id')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_patchCampEnrollmentsId',
+    summary: 'PATCH /api/v1/camp-enrollments/{id}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(CampEnrollmentDto)
+  patchCampEnrollmentsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CampEnrollmentPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.camps.changeEnrollment(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

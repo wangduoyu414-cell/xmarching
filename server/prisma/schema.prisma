@@ -3077,3 +3077,57 @@ model LeaveRequest {
   @@index([userId, createdAt])
   @@map("leave_requests")
 }
+
+model Camp {
+  id            String   @id @db.Char(26)
+  title         String   @db.VarChar(200)
+  sectionCode   String   @map("section_code") @db.VarChar(64)
+  level         String   @db.VarChar(2)
+  term          String   @db.VarChar(200)
+  headTeacherId String   @map("head_teacher_id") @db.Char(26)
+  capacity      Int
+  spaceId       String?  @map("space_id") @db.Char(26)
+  startAt       DateTime @map("start_at") @db.DateTime(3)
+  endAt         DateTime @map("end_at") @db.DateTime(3)
+  status        String   @default("DRAFT") @db.VarChar(16)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, sectionCode, level, startAt])
+  @@map("camps")
+}
+
+model CampEnrollment {
+  id        String   @id @db.Char(26)
+  campId    String   @map("camp_id") @db.Char(26)
+  userId    String   @map("user_id") @db.Char(26)
+  status    String   @default("ENROLLED") @db.VarChar(16)
+  version   Int      @default(1)
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([campId, userId])
+  @@index([userId, status])
+  @@map("camp_enrollments")
+}
+
+model Challenge {
+  id          String   @id @db.Char(26)
+  title       String   @db.VarChar(200)
+  kind        String   @db.VarChar(16)
+  rules       String   @db.Text
+  scopeType   String   @map("scope_type") @db.VarChar(16)
+  scopeId     String   @map("scope_id") @db.VarChar(26)
+  sectionCode String?  @map("section_code") @db.VarChar(64)
+  startAt     DateTime @map("start_at") @db.DateTime(3)
+  endAt       DateTime @map("end_at") @db.DateTime(3)
+  status      String   @default("DRAFT") @db.VarChar(16)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([scopeType, scopeId, status, startAt])
+  @@map("challenges")
+}

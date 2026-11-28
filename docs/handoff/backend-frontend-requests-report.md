@@ -44,3 +44,7 @@ FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-23–25 �
 证据在 `server/.local/full-plan/`：`pnpm --dir server test --runTestsByPath test/plan-contract.spec.ts` 6 通过（frontend-requests-contract-final.log）；demo 边界 2 通过；`pnpm --dir server test:e2e --runTestsByPath test/demo-e2e.spec.ts -t 'seeds source-based'` 1 通过、2 个无关用例排除（frontend-requests-demo-e2e-final.log），含公开接口、种子重跑和人工省份保留。构建/导出、ESLint/Prettier、api-types 生成/typecheck 通过；开发库 seed 已执行（frontend-requests-dev-seed.log）。
 
 第一次端到端遇到旧测试将所有演示用户总数固定为 3；改为核对该用例的 3 个明确账号及 3 个队伍，保留原断言目标并兼容新增模块演示。既有前端重验证任务在测试环境失败，未计为页面联调。
+
+## 学习营接续（2026-11-28）
+
+FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用原教师作业/点评接口；报名、营名单、挑战接口与 DTO 见 [学习营交付](backend-camps-report.md)。本机已 seed 学习营、挑战、营内作业，保留六项联调开关；未动官网/学堂代码。

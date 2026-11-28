@@ -273,6 +273,14 @@ export class AccountDeletion implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
+          await tx.campEnrollment.updateMany({
+            where: { userId: user.id, status: 'ENROLLED' },
+            data: { status: 'CANCELLED', version: { increment: 1 } },
+          });
+          await tx.camp.updateMany({
+            where: { headTeacherId: user.id, status: 'OPEN' },
+            data: { status: 'CLOSED', version: { increment: 1 } },
+          });
           await tx.homeworkSubmission.updateMany({
             where: { userId: user.id },
             data: { retainUntil: new Date(), note: null, feedback: null },

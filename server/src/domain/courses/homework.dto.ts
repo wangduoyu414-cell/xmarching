@@ -13,6 +13,7 @@ import { PaginationDto } from '../../common/pagination';
 import { PlanAnchorDto, PlanRecordDto } from '../ecosystem/shared.dto';
 
 export class HomeworkQueryDto extends PaginationDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) campId?: string;
   @ApiPropertyOptional({ enum: ['OPEN', 'CLOSED'] })
   @IsOptional()
   @IsIn(['OPEN', 'CLOSED'])
