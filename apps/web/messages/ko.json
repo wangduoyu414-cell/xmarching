@@ -1247,5 +1247,18 @@
       "CREDIT": "크레딧",
       "PARTICIPATION_CARD": "출연 카드"
     }
+  },
+  "yearbook": {
+    "title": "{year} 연감",
+    "sub": "한 해의 대회, 공연, 수상, 새 악단. 모든 숫자는 실제 집계입니다.",
+    "events": "대회",
+    "shows": "공연",
+    "teams": "악단",
+    "results": "수상",
+    "pdf": "PDF 다운로드",
+    "published": "{date} 발행",
+    "place": "{place}위",
+    "score": "{score}점",
+    "more": "이전 연감은 정리 중입니다"
   }
 }

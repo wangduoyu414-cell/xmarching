@@ -1247,5 +1247,18 @@
       "CREDIT": "Crédito",
       "PARTICIPATION_CARD": "Tarjeta de participante"
     }
+  },
+  "yearbook": {
+    "title": "Anuario {year}",
+    "sub": "Eventos, espectáculos, premios y nuevas bandas del año. Todas las cifras son reales.",
+    "events": "Eventos",
+    "shows": "Espectáculos",
+    "teams": "Bandas",
+    "results": "Premios",
+    "pdf": "Descargar PDF",
+    "published": "Publicado el {date}",
+    "place": "Puesto {place}",
+    "score": "{score} pts",
+    "more": "Los anuarios anteriores se están completando"
   }
 }

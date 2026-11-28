@@ -1247,5 +1247,18 @@
       "CREDIT": "Mitwirkung",
       "PARTICIPATION_CARD": "Teilnehmerkarte"
     }
+  },
+  "yearbook": {
+    "title": "Jahrbuch {year}",
+    "sub": "Veranstaltungen, Shows, Auszeichnungen und neue Ensembles des Jahres. Alle Zahlen sind echte Zählungen.",
+    "events": "Veranstaltungen",
+    "shows": "Shows",
+    "teams": "Ensembles",
+    "results": "Auszeichnungen",
+    "pdf": "PDF herunterladen",
+    "published": "Veröffentlicht am {date}",
+    "place": "Platz {place}",
+    "score": "{score} Pkt.",
+    "more": "Frühere Jahrbücher werden ergänzt"
   }
 }

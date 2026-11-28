@@ -1247,5 +1247,18 @@
       "CREDIT": "Crédit",
       "PARTICIPATION_CARD": "Carte de participant"
     }
+  },
+  "yearbook": {
+    "title": "Annuaire {year}",
+    "sub": "Événements, spectacles, prix et nouveaux ensembles de l'année. Tous les chiffres sont réels.",
+    "events": "Événements",
+    "shows": "Spectacles",
+    "teams": "Ensembles",
+    "results": "Prix",
+    "pdf": "Télécharger le PDF",
+    "published": "Publié le {date}",
+    "place": "{place}e place",
+    "score": "{score} pts",
+    "more": "Les annuaires précédents sont en cours de compilation"
   }
 }

@@ -34,6 +34,7 @@ import type {
   VoteCampaign,
   WorkDetail,
   WorkList,
+  Yearbook,
 } from './types';
 
 /** 服务端渲染时直接请求后端 */
@@ -254,6 +255,18 @@ export function getTeams(
   });
   if (query.country) search.set('country', query.country);
   return apiGet<TeamList>(`/teams?${search}`, locale, { tags: ['teams'], revalidate: 300 });
+}
+
+/** 公开年鉴（09 §3.14）：没发布、开关关着或不存在时为 null */
+export async function getYearbook(locale: string, year: number): Promise<Yearbook | null> {
+  try {
+    return await apiGet<Yearbook>(`/yearbook/${year}`, locale, {
+      tags: ['yearbook', `yearbook:${year}`],
+      revalidate: 600,
+    });
+  } catch {
+    return null;
+  }
 }
 
 export function getTeam(locale: string, slug: string): Promise<TeamDetail | null> {

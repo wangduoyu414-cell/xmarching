@@ -1247,5 +1247,18 @@
       "CREDIT": "Credit",
       "PARTICIPATION_CARD": "Performer card"
     }
+  },
+  "yearbook": {
+    "title": "{year} Yearbook",
+    "sub": "Events, shows, awards and new bands of the year. Every number is a real count.",
+    "events": "Events",
+    "shows": "Shows",
+    "teams": "Bands",
+    "results": "Awards",
+    "pdf": "Download PDF",
+    "published": "Published {date}",
+    "place": "Place {place}",
+    "score": "{score} pts",
+    "more": "Earlier yearbooks are being compiled"
   }
 }

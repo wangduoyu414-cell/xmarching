@@ -1247,5 +1247,18 @@
       "CREDIT": "署名",
       "PARTICIPATION_CARD": "参演卡"
     }
+  },
+  "yearbook": {
+    "title": "{year} 年鉴",
+    "sub": "这一年的赛事、节目、获奖和新乐团，数字都是真实计数。",
+    "events": "赛事",
+    "shows": "节目",
+    "teams": "乐团",
+    "results": "获奖",
+    "pdf": "下载 PDF",
+    "published": "发布于 {date}",
+    "place": "第 {place} 名",
+    "score": "{score} 分",
+    "more": "更早的年鉴在补录中"
   }
 }

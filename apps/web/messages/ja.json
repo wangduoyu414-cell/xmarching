@@ -1247,5 +1247,18 @@
       "CREDIT": "クレジット",
       "PARTICIPATION_CARD": "出演カード"
     }
+  },
+  "yearbook": {
+    "title": "{year} 年鑑",
+    "sub": "この一年の大会、ショー、受賞、新しい楽団。数字はすべて実数です。",
+    "events": "大会",
+    "shows": "ショー",
+    "teams": "楽団",
+    "results": "受賞",
+    "pdf": "PDF をダウンロード",
+    "published": "{date} 公開",
+    "place": "{place} 位",
+    "score": "{score} 点",
+    "more": "それ以前の年鑑は整理中です"
   }
 }

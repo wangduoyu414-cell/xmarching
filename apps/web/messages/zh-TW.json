@@ -1247,5 +1247,18 @@
       "CREDIT": "署名",
       "PARTICIPATION_CARD": "參演卡"
     }
+  },
+  "yearbook": {
+    "title": "{year} 年鑑",
+    "sub": "這一年的賽事、節目、獲獎和新樂團，數字都是真實計數。",
+    "events": "賽事",
+    "shows": "節目",
+    "teams": "樂團",
+    "results": "獲獎",
+    "pdf": "下載 PDF",
+    "published": "發布於 {date}",
+    "place": "第 {place} 名",
+    "score": "{score} 分",
+    "more": "更早的年鑑正在補錄"
   }
 }

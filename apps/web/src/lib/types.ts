@@ -36,6 +36,7 @@ export type RankingView = ResponseData<'/api/v1/rankings', 'get'>;
 export type RankingType = RankingView['type'];
 export type TeamDetail = ResponseData<'/api/v1/teams/{slug}', 'get'>;
 export type TeamList = ResponseData<'/api/v1/teams', 'get'>;
+export type Yearbook = ResponseData<'/api/v1/yearbook/{year}', 'get'>;
 export type ResultsView = ResponseData<'/api/v1/events/{slug}/results', 'get'>;
 
 export type ProductCategory = ResponseData<'/api/v1/product-categories', 'get'>[number];
