@@ -39,6 +39,8 @@ export async function seedSourceContent(
           coverFileId,
           feeUnit: 'PER_TEAM',
           registrationMode: 'CONTACT',
+          allianceRole: 'CO_ORGANIZER',
+          organizer: ltext('津宝音乐嘉年华组委会', 'Jinbao Music Carnival Organizing Committee'),
           status: 'PUBLISHED',
           publishedAt: new Date(),
           ...by,

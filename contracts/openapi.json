@@ -171150,12 +171150,12 @@
             "minimum": 1
           },
           "caption": {
-            "type": "object",
+            "type": "string",
             "maxLength": 240,
             "nullable": true
           },
           "coverFileId": {
-            "type": "object",
+            "type": "string",
             "maxLength": 26,
             "nullable": true
           }
@@ -206230,7 +206230,8 @@
             "type": "string"
           },
           "birthDate": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "format": "date",
             "description": "YYYY-MM-DD"
           },
@@ -206252,7 +206253,8 @@
             ]
           },
           "idNumber": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "证件号，加密保存，界面只显示部分字符"
           }
         },
@@ -206274,10 +206276,12 @@
             "$ref": "#/components/schemas/PhoneDto"
           },
           "contactEmail": {
-            "type": "object"
+            "type": "string",
+            "nullable": true
           },
           "organization": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "学校、乐团或单位"
           },
           "participantCount": {
@@ -206293,7 +206297,8 @@
             }
           },
           "remark": {
-            "type": "object"
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -217517,11 +217522,13 @@
             "type": "string"
           },
           "teamPhotoFileId": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页"
           },
           "teamIntro": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "队伍简介（公开展示，最多 1000 字）"
           }
         },
@@ -217616,11 +217623,13 @@
             "type": "string"
           },
           "teamPhotoFileId": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页"
           },
           "teamIntro": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "队伍简介（公开展示，最多 1000 字）"
           }
         },

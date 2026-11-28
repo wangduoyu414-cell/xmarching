@@ -712,12 +712,12 @@ export class YearbookDto {
 
 export class YearbookTeamPatchDto {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
-  @ApiPropertyOptional({ maxLength: 240, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 240, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(240)
   caption?: string | null;
-  @ApiPropertyOptional({ maxLength: 26, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 26, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(26)

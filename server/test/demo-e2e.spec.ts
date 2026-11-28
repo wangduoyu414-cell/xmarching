@@ -146,9 +146,34 @@ describe('Development demo seed', () => {
     expect(response.headers.get('content-type')).toBe('image/webp');
     expect((await response.arrayBuffer()).byteLength).toBe(daytimeImage.size);
     expect(await db.client.event.count({ where })).toBe(4);
-    expect(await db.client.article.count({ where })).toBe(8);
+    expect(await db.client.article.count({ where })).toBe(9);
     expect(await db.client.base.count({ where })).toBe(3);
     expect(await db.client.leader.count({ where })).toBe(8);
+    const leaders = await db.client.leader.findMany({ where });
+    expect(new Set(leaders.map((row) => row.regionCode)).size).toBe(5);
+    expect(
+      leaders.every((row) => row.country === 'CN' && JSON.stringify(row.name).includes('演示')),
+    ).toBe(true);
+    const online = (await api.get('/api/v1/articles/demo-online-training?lang=zh-CN').expect(200))
+      .body.data;
+    expect(online.activity).toMatchObject({
+      registrationMode: 'ONLINE',
+      registrationStatus: 'OPEN',
+      collectParticipants: true,
+      maxPerEnrollment: 5,
+      quota: 50,
+    });
+
+    const editedId = demoId('leader:Zhang Wei');
+    await db.client.leader.update({
+      where: { id: editedId },
+      data: { regionCode: 'CN-BJ', version: { increment: 1 } },
+    });
+    await seedDemo(db.client, adminId);
+    expect((await db.client.leader.findUniqueOrThrow({ where: { id: editedId } })).regionCode).toBe(
+      'CN-BJ',
+    );
+    expect(await db.client.article.count({ where: { slug: 'demo-online-training' } })).toBe(1);
     expect(await db.client.expert.count({ where })).toBe(9);
     expect(await db.client.product.count({ where })).toBe(6);
     expect(await db.client.productCategory.count({ where })).toBe(4);
@@ -156,7 +181,11 @@ describe('Development demo seed', () => {
     expect(await db.client.partner.count({ where: { ...where, enabled: true } })).toBe(0);
     expect(
       (await api.get('/api/v1/events/jinbao-2026?lang=zh-CN').expect(200)).body.data,
-    ).toMatchObject({ registrationMode: 'CONTACT', memberDiscountRate: null });
+    ).toMatchObject({
+      registrationMode: 'CONTACT',
+      memberDiscountRate: null,
+      allianceRole: 'CO_ORGANIZER',
+    });
     const sourceEvent = (await api.get('/api/v1/events/jinbao-2026?lang=en').expect(200)).body.data;
     expect(sourceEvent.scheduleItems).toHaveLength(4);
     expect(sourceEvent.gallery).toHaveLength(4);
@@ -180,10 +209,20 @@ describe('Development demo seed', () => {
         }),
       ]),
     );
-    expect(await db.client.user.count({ where })).toBe(3);
+    expect(
+      await db.client.user.count({
+        where: {
+          id: { in: ['approved', 'pending', 'minor'].map((kind) => demoId('user:' + kind)) },
+        },
+      }),
+    ).toBe(3);
     expect(await db.client.order.count({ where })).toBe(7);
     expect(await db.client.registration.count({ where })).toBe(6);
-    expect(await db.client.team.count({ where })).toBe(3);
+    expect(
+      await db.client.team.count({
+        where: { id: { in: [0, 1, 2].map((i) => demoId('team:' + i)) } },
+      }),
+    ).toBe(3);
     expect(await db.client.work.count({ where })).toBe(4);
     expect(await db.client.voteCampaign.count({ where })).toBe(1);
     expect(await db.client.eventResult.count({ where })).toBe(3);

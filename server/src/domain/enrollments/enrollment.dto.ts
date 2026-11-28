@@ -33,7 +33,7 @@ export const PARTICIPANT_ID_TYPES = [
 ] as const;
 export class EnrollmentParticipantInputDto {
   @ApiProperty() @IsString() @Length(1, 50) name!: string;
-  @ApiPropertyOptional({ format: 'date', description: 'YYYY-MM-DD' })
+  @ApiPropertyOptional({ type: String, nullable: true, format: 'date', description: 'YYYY-MM-DD' })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   birthDate?: string | null;
@@ -45,7 +45,11 @@ export class EnrollmentParticipantInputDto {
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsIn(PARTICIPANT_ID_TYPES)
   idType?: (typeof PARTICIPANT_ID_TYPES)[number] | null;
-  @ApiPropertyOptional({ description: '证件号，加密保存，界面只显示部分字符' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '证件号，加密保存，界面只显示部分字符',
+  })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()
   @Matches(/^[A-Za-z0-9()（）-]{4,40}$/)
@@ -62,12 +66,12 @@ export class EnrollmentInputDto {
   @ValidateNested()
   @Type(() => PhoneDto)
   contactPhone!: PhoneDto;
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @ValidateIf((_o, v) => v !== undefined && v !== null && v !== '')
   @IsEmail()
   @MaxLength(254)
   contactEmail?: string | null;
-  @ApiPropertyOptional({ description: '学校、乐团或单位' })
+  @ApiPropertyOptional({ type: String, nullable: true, description: '学校、乐团或单位' })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()
   @MaxLength(100)
@@ -87,7 +91,7 @@ export class EnrollmentInputDto {
   @ValidateNested({ each: true })
   @Type(() => EnrollmentParticipantInputDto)
   participants?: EnrollmentParticipantInputDto[];
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()
   @MaxLength(500)

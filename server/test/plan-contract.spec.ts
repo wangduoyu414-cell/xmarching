@@ -1,4 +1,9 @@
 import 'reflect-metadata';
+import type {
+  SchemaObject,
+  ReferenceObject,
+  OperationObject,
+} from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { validate } from 'class-validator';
@@ -157,4 +162,38 @@ test('article activity configuration remains distinct from client analytics even
     'digest_opened',
     'notification_clicked',
   ]);
+});
+
+test('request schemas never describe typed fields as bare objects', () => {
+  const visited = new Set<string>(),
+    invalid: string[] = [];
+  const walk = (schema: SchemaObject | ReferenceObject | undefined, path: string) => {
+    if (!schema) return;
+    if ('$ref' in schema) {
+      const name = schema.$ref.split('/').pop()!;
+      if (!visited.has(name)) {
+        visited.add(name);
+        walk(openapi.components.schemas[name], name);
+      }
+      return;
+    }
+    if (
+      schema.type === 'object' &&
+      !['properties', 'additionalProperties', '$ref', 'allOf', 'oneOf', 'anyOf'].some(
+        (key) => key in schema,
+      )
+    )
+      invalid.push(path);
+    for (const [key, child] of Object.entries(schema.properties ?? {}))
+      walk(child, path + '.' + key);
+    if (schema.items) walk(schema.items, path + '[]');
+    for (const key of ['allOf', 'oneOf', 'anyOf'] as const)
+      for (const child of schema[key] ?? []) walk(child, path);
+  };
+  for (const path of Object.values(openapi.paths) as Record<string, OperationObject>[])
+    for (const operation of Object.values(path))
+      if (operation.requestBody && !('$ref' in operation.requestBody))
+        for (const content of Object.values(operation.requestBody.content))
+          walk(content.schema, operation.operationId ?? 'request');
+  expect(invalid).toEqual([]);
 });

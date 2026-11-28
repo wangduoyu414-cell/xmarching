@@ -112,6 +112,8 @@ export class RegistrationInputDto extends RegistrationQuoteInputDto {
   @MaxLength(500)
   remark?: string;
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
     description:
       '队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页',
   })
@@ -119,7 +121,11 @@ export class RegistrationInputDto extends RegistrationQuoteInputDto {
   @IsString()
   @Length(26, 26)
   teamPhotoFileId?: string | null;
-  @ApiPropertyOptional({ description: '队伍简介（公开展示，最多 1000 字）' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '队伍简介（公开展示，最多 1000 字）',
+  })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()
   @MaxLength(1000)

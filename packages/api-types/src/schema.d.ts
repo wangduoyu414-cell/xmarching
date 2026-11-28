@@ -14665,8 +14665,8 @@ export interface components {
         };
         YearbookTeamPatchDto: {
             version: number;
-            caption?: Record<string, never> | null;
-            coverFileId?: Record<string, never> | null;
+            caption?: string | null;
+            coverFileId?: string | null;
         };
         AnnualReviewDtoPageDto: {
             total: number;
@@ -22919,26 +22919,26 @@ export interface components {
              * Format: date
              * @description YYYY-MM-DD
              */
-            birthDate?: Record<string, never>;
+            birthDate?: string | null;
             /** @enum {string} */
             gender?: "MALE" | "FEMALE";
             /** @enum {string} */
             idType?: "ID_CARD" | "PASSPORT" | "HK_MACAO_PERMIT" | "TAIWAN_PERMIT" | "OTHER";
             /** @description 证件号，加密保存，界面只显示部分字符 */
-            idNumber?: Record<string, never>;
+            idNumber?: string | null;
         };
         EnrollmentInputDto: {
             /** @description 培训或研学文章 ID（文章需开启在线报名） */
             articleId: string;
             contactName: string;
             contactPhone: components["schemas"]["PhoneDto"];
-            contactEmail?: Record<string, never>;
+            contactEmail?: string | null;
             /** @description 学校、乐团或单位 */
-            organization?: Record<string, never>;
+            organization?: string | null;
             participantCount: number;
             /** @description 活动要求逐人登记时，按人数填写 */
             participants?: components["schemas"]["EnrollmentParticipantInputDto"][];
-            remark?: Record<string, never>;
+            remark?: string | null;
         };
         EnrollmentViewDtoResponse: {
             data: components["schemas"]["EnrollmentViewDto"];
@@ -25771,9 +25771,9 @@ export interface components {
             attachments?: string[];
             remark?: string;
             /** @description 队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页 */
-            teamPhotoFileId?: Record<string, never>;
+            teamPhotoFileId?: string | null;
             /** @description 队伍简介（公开展示，最多 1000 字） */
-            teamIntro?: Record<string, never>;
+            teamIntro?: string | null;
         };
         RegistrationViewDtoResponse: {
             data: components["schemas"]["RegistrationViewDto"];
@@ -25800,9 +25800,9 @@ export interface components {
             attachments?: string[];
             remark?: string;
             /** @description 队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页 */
-            teamPhotoFileId?: Record<string, never>;
+            teamPhotoFileId?: string | null;
             /** @description 队伍简介（公开展示，最多 1000 字） */
-            teamIntro?: Record<string, never>;
+            teamIntro?: string | null;
         };
         RegistrationCancelDto: {
             reason?: string;

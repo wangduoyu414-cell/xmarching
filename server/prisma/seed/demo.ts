@@ -12,7 +12,7 @@ import { seedDemoTransactions } from './demo-transactions';
 import { seedDemoReview } from './demo-review';
 import { refreshSeedContent } from './refresh-content';
 import argon2 from 'argon2';
-import { PrismaClient, LeaderPosition } from '../../src/generated/prisma/client';
+import { PrismaClient, LeaderPosition, Prisma } from '../../src/generated/prisma/client';
 import { Env } from '../../src/config/env';
 import { encrypt } from '../../src/common/crypto';
 import { nextNumber } from '../../src/common/concurrency';
@@ -228,6 +228,14 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
         'news-3.jpg',
       ],
       [
+        'online-training',
+        'TRAINING',
+        '在线报名训练营（演示）',
+        'Online registration training camp (demo)',
+        '2026-11-28',
+        'news-3.jpg',
+      ],
+      [
         'advanced-workshop',
         'TRAINING',
         '评审与编排进阶工作坊',
@@ -275,7 +283,16 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
                   location: ltext('演示地点', 'Demo location'),
                   priceBase: null,
                   priceOverrides: {},
-                  quota: null,
+                  quota: slug === 'online-training' ? 50 : null,
+                  ...(slug === 'online-training'
+                    ? {
+                        registrationMode: 'ONLINE',
+                        registrationClosesAt: new Date(+now + 14 * 86400000).toISOString(),
+                        collectParticipants: true,
+                        maxPerEnrollment: 5,
+                        priceBase: 0,
+                      }
+                    : {}),
                 },
               }
             : {}),
@@ -334,30 +351,49 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
           ...by,
         },
       });
-    const leaders: [string, string, string, LeaderPosition][] = [
-      ['张伟', 'Zhang Wei', 'CN', 'PRESIDENT'],
-      ['Sarah Johnson', 'Sarah Johnson', 'US', 'VICE_PRESIDENT'],
-      ['李明', 'Li Ming', 'CN', 'SECRETARY_GENERAL'],
-      ['Michael Brown', 'Michael Brown', 'GB', 'DEPUTY_SECRETARY_GENERAL'],
-      ['王芳', 'Wang Fang', 'CN', 'COUNCIL'],
-      ['David Garcia', 'David Garcia', 'ES', 'COUNCIL'],
-      ['田中一郎', 'Ichiro Tanaka', 'JP', 'COUNCIL'],
-      ['Elena Petrova', 'Elena Petrova', 'RU', 'COUNCIL'],
+    const leaders: [string, string, string, LeaderPosition, string, string, string][] = [
+      ['张伟', 'Zhang Wei', 'CN', 'PRESIDENT', '林杭', '浙江', 'CN-ZJ'],
+      ['Sarah Johnson', 'Sarah Johnson', 'US', 'VICE_PRESIDENT', '陈甬', '浙江', 'CN-ZJ'],
+      ['李明', 'Li Ming', 'CN', 'SECRETARY_GENERAL', '周苏', '江苏', 'CN-JS'],
+      ['Michael Brown', 'Michael Brown', 'GB', 'DEPUTY_SECRETARY_GENERAL', '王宁', '江苏', 'CN-JS'],
+      ['王芳', 'Wang Fang', 'CN', 'COUNCIL', '李粤', '广东', 'CN-GD'],
+      ['David Garcia', 'David Garcia', 'ES', 'COUNCIL', '赵蜀', '四川', 'CN-SC'],
+      ['田中一郎', 'Ichiro Tanaka', 'JP', 'COUNCIL', '吴鲁', '山东', 'CN-SD'],
+      ['Elena Petrova', 'Elena Petrova', 'RU', 'COUNCIL', '郑齐', '山东', 'CN-SD'],
     ];
-    for (const [sort, [zh, en, country, position]] of leaders.entries())
+    for (const [
+      sort,
+      [oldZh, key, oldCountry, oldPosition, name, region, regionCode],
+    ] of leaders.entries()) {
+      const id = demoId('leader:' + key),
+        data = {
+          name: ltext(name + '（演示）', 'Demo representative ' + (sort + 1)),
+          country: 'CN',
+          position: 'COUNCIL' as const,
+          positionLabel: ltext('区域理事', 'Regional council member'),
+          region: ltext(region, regionCode),
+          regionCode,
+          bio: ltext('虚构演示人物，仅用于页面验收。', 'Fictional demo person for page testing.'),
+        };
       await db.leader.upsert({
-        where: { id: demoId('leader:' + en) },
+        where: { id },
         update: {},
-        create: {
-          id: demoId('leader:' + en),
-          name: ltext(zh, en),
-          country,
-          position,
-          enabled: true,
-          sort,
-          ...by,
-        },
+        create: { id, ...data, enabled: true, sort, ...by },
       });
+      // Only replace untouched legacy fixtures; retain all editorial changes on reruns.
+      await db.leader.updateMany({
+        where: {
+          id,
+          version: 0,
+          name: { equals: ltext(oldZh, key) },
+          country: oldCountry,
+          position: oldPosition,
+          regionCode: null,
+          deletedAt: null,
+        },
+        data: { ...data, version: { increment: 1 } },
+      });
+    }
     const experts = [
       [
         'Michael Johnson',
@@ -473,6 +509,23 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
         },
       });
     await seedSourceContent(db, assets, season.id, adminId);
+    await db.event.updateMany({
+      where: {
+        slug: 'jinbao-2026',
+        coverFileId: demoId('asset:CONTENT_IMAGE:jinbao-cover.jpg'),
+        allianceRole: 'HOST',
+        OR: [
+          { organizer: { equals: Prisma.DbNull } },
+          { organizer: { equals: Prisma.JsonNull } },
+          { organizer: { equals: {} } },
+        ],
+      },
+      data: {
+        allianceRole: 'CO_ORGANIZER',
+        organizer: ltext('津宝音乐嘉年华组委会', 'Jinbao Music Carnival Organizing Committee'),
+        version: { increment: 1 },
+      },
+    });
     // Retire only untouched records generated by the older development fixture.
     await db.aboutStat.updateMany({
       where: {
