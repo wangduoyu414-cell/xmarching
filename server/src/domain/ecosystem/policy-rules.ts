@@ -1,7 +1,7 @@
 import { BizException } from '../../common/errors/biz.exception';
+import { validPolicyValue } from './policy-value';
 import { PolicyDefinition } from './policy.catalog';
 import { PolicySourceDto, PolicyValueDto } from './shared.dto';
-import { validPolicyValue } from './policy-value';
 
 export interface PolicyFieldRule {
   key: string;
@@ -31,6 +31,23 @@ const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
   max,
 });
 export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'community.contributions': [
+    ...['level1', 'level2', 'level3', 'level4'].map((k) => numeric(k, 1, 100000)),
+    ...[
+      'postPoints',
+      'answerPoints',
+      'usefulPoints',
+      'expertPoints',
+      'creditPoints',
+      'reportPoints',
+      'violationPoints',
+    ].map((k) => numeric(k, 0, 1000)),
+    numeric('answerMinutes', 0, 60),
+    numeric('muteHours', 1, 8760),
+    ...['expertWeight', 'teacherWeight', 'memberWeight', 'acceptedWeight', 'endorseWeight'].map(
+      (k) => numeric(k, 1, 1000),
+    ),
+  ],
   'learning.commerce': [
     numeric('maxMonths', 1, 3),
     numeric('redeemMonths', 1, 3),
@@ -121,6 +138,10 @@ export function validatePolicy(def: PolicyDefinition, value: PolicyValueDto): vo
   if (value.kind !== 'OBJECT') return;
   const rules = POLICY_FIELDS[def.key];
   if (!rules || value.fields!.length !== rules.length) invalid(def.key);
+  if (def.key === 'community.contributions') {
+    const n = Object.fromEntries(value.fields!.map((f) => [f.key, Number(f.value)]));
+    if (!(n.level1 < n.level2 && n.level2 < n.level3 && n.level3 < n.level4)) invalid(def.key);
+  }
   for (const rule of rules) {
     const v = value.fields!.find((f) => f.key === rule.key)?.value;
     if (v === undefined || (rule.fixed !== undefined && v !== rule.fixed)) invalid(def.key);

@@ -39,9 +39,9 @@
 | WP1.13 历史补录与实体合并 | P1 | 4 | 代码完成、本地流程完成：五类补录、查重/提交、实体合并/308、完整度及后台；3 端到端、2 单元、5 契约通过。见 [证据](backend-backfill-report.md) 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | — | — |
 | WP1.14 利益关系说明与种子名单 | P1 | 4 | 代码完成、本地流程完成：公开说明、私有种子跟进、合作标识到期与后台；3 端到端/2 单元/5 契约通过，待前端。见 [证据](backend-disclosures-report.md) 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP1.15 行为事件、指标与搜索扩展 | P0 | 2、4 | 事件/日指标本批代码完成、本地流程完成（8 项模块端到端、29 项回归、后台实测）；核心已随 `4e54561` 部署（[发布证据](backend-beijing-foundation-2026-11-28.md)），外部点播仅 MOCK。搜索扩展/词表代码与本地流程完成（2 端到端、9 单元/契约及后台检查），待官网；后续领域发事件随所属模块接入。见 [搜索交付](backend-search-report.md)、[指标证据](backend-analytics-report.md) 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | 未开始 | — |
-| WP2.1 社区内容核心 | P0 | 7 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
-| WP2.2 审核与治理 | P0 | 7 | 词表后台提前随搜索完成，见 [搜索交付](backend-search-report.md)；审核治理仍为草案 501 | 未开始 | 内容安全：待账号 |
-| WP2.3 广场与问答 | P0 | 7 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
+| WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区/成员、内容/问答/锚点评论、反应/标签、关注流/相似问题、后台与演示齐备；迁移 44，6 端到端与 10 单元/契约通过。外部平台实测未完成；待前端联合部署，见 [联调证据](backend-frontend-requests-report.md)。 | 未开始 | — |
+| WP2.2 审核与治理 | P0 | 7 | 代码完成、本地流程完成：审核/举报/处罚/申诉、版主/信任/贡献/学时、关键词/运营待办；后台浏览器审核保存通过，独立权限复核无阻断。外部平台实测未完成，内容安全仅 MOCK；见 [联调证据](backend-frontend-requests-report.md)。 | 未开始 | 内容安全：待账号 |
+| WP2.3 广场与问答 | P0 | 7 | 代码完成、本地流程完成：身份加权排序、采纳/立即站内通知、未成年人分区限制、每周摘要审核与站内发送；问答计数接社区概览。外部平台实测未完成，服务号仅 MOCK；见 [联调证据](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP2.4 看片会 v1：异步 | P1 | 7 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
 | WP2.5 装备库与装备墙 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
 | WP2.6 需求单 v1：仅撮合 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |

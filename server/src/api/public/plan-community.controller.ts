@@ -1,42 +1,64 @@
-import { Req, Header } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { ApiExtension, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
-import { Settings } from '../../domain/site/settings';
+import { ApiDataResponse } from '../../common/openapi';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { Idempotency } from '../../common/redis-tools';
+import { ErrorResponseDto } from '../../common/response.dto';
+import { Public } from '../../common/security';
+import { Community } from '../../domain/ecosystem/community';
+import { CommunityInteractions } from '../../domain/ecosystem/community-interactions';
 import { CommunityOverview } from '../../domain/ecosystem/community-overview';
 import {
   CommunityOverviewDto,
   CommunityOverviewQueryDto,
 } from '../../domain/ecosystem/community-overview.dto';
-import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, Delete, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { Public } from '../../common/security';
-import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
+import { CommunityProgress } from '../../domain/ecosystem/community-progress';
 import {
-  SpaceDto,
-  CommunityPostInputDto,
-  CommunityPostPatchDto,
-  CommunityPostDto,
+  ClinicSessionDto,
+  ClinicSubmissionDto,
+  ClinicSubmissionInputDto,
   CommunityAnswerInputDto,
+  CommunityCommentDto,
   CommunityCommentInputDto,
   CommunityCommentPatchDto,
-  CommunityCommentDto,
-  ReactionInputDto,
-  ReactionDto,
   CommunityFeedDto,
-  ClinicSessionDto,
-  ClinicSubmissionInputDto,
-  ClinicSubmissionDto,
+  CommunityPostDetailDto,
+  CommunityPostDto,
+  CommunityPostInputDto,
+  CommunityPostPatchDto,
+  CommunityQueryDto,
   ContributionDto,
   LearningCreditDto,
+  ReactionDto,
+  ReactionInputDto,
+  SpaceDto,
+  TrustLevelDto,
 } from '../../domain/ecosystem/community.dto';
-import { PlanOkDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
-
+import { PlanListQueryDto, PlanOkDto } from '../../domain/ecosystem/shared.dto';
+import { Settings } from '../../domain/site/settings';
 @ApiTags('Plan · community · public')
 @Controller('/api/v1')
 export class PlanCommunityPublicController {
   constructor(
+    private readonly community: Community,
+    private readonly interactions: CommunityInteractions,
+    private readonly progress: CommunityProgress,
+    private readonly idem: Idempotency,
     private readonly overview: CommunityOverview,
     private readonly settings: Settings,
   ) {}
@@ -45,14 +67,300 @@ export class PlanCommunityPublicController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanCommunityPublicController_getOverview',
-    summary: '社区赛季时钟与真实概况',
+    summary: 'GET /community/overview',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(CommunityOverviewDto)
-  async getOverview(@Req() req: HttpRequest, @Query() _query: CommunityOverviewQueryDto) {
-    return this.overview.read(await this.settings.language(req));
+  getOverview(@Req() req: HttpRequest, @Query() _query: CommunityOverviewQueryDto) {
+    return this.settings.language(req).then((lang) => this.overview.read(lang));
   }
-
+  @Get('spaces')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanCommunityPublicController_getSpaces', summary: 'GET /spaces' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceDto, { page: true })
+  getSpaces(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.community.spaces(req.principal, query);
+  }
+  @Get('spaces/:code/posts')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'code', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getSpacesCodePosts',
+    summary: 'GET /spaces/:code/posts',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto, { page: true })
+  getSpacesCodePosts(
+    @Req() req: HttpRequest,
+    @Param('code') code: string,
+    @Query() query: CommunityQueryDto,
+  ) {
+    return this.community.list(req.principal, query, code);
+  }
+  @Get('questions/similar')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getQuestionsSimilar',
+    summary: 'GET /questions/similar',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto, { page: true })
+  getQuestionsSimilar(@Req() req: HttpRequest, @Query() query: CommunityQueryDto) {
+    return this.community.list(req.principal, { ...query, type: 'QUESTION' });
+  }
+  @Get('comments')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getComments',
+    summary: 'GET /comments',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityCommentDto, { page: true })
+  getComments(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.interactions.comments(req.principal, query);
+  }
+  @Get('posts/:id/answers')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getPostsIdAnswers',
+    summary: 'GET /posts/:id/answers',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto, { page: true })
+  getPostsIdAnswers(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: CommunityQueryDto,
+  ) {
+    return this.community.answers(req.principal, id, query);
+  }
+  @Get('posts/:id')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getPostsId',
+    summary: 'GET /posts/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDetailDto)
+  getPostsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.community.detail(req.principal, id);
+  }
+  @Get('feed')
+  @ApiOperation({ operationId: 'PlanCommunityPublicController_getFeed', summary: 'GET /feed' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityFeedDto)
+  getFeed(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.community.feed(req.principal!, query);
+  }
+  @Get('me/contributions')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getMeContributions',
+    summary: 'GET /me/contributions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ContributionDto, { page: true })
+  getMeContributions(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.progress.contributions(req.principal!, query);
+  }
+  @Get('me/learning-credits')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getMeLearningCredits',
+    summary: 'GET /me/learning-credits',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(LearningCreditDto, { page: true })
+  getMeLearningCredits(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.progress.contributions(req.principal!, query, true);
+  }
+  @Get('me/trust-level')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getMeTrustLevel',
+    summary: 'GET /me/trust-level',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TrustLevelDto)
+  getMeTrustLevel(@Req() req: HttpRequest) {
+    return this.progress.getTrust(req.principal!);
+  }
+  @Post('posts')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'PlanCommunityPublicController_postPosts', summary: 'POST /posts' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto)
+  postPosts(@Req() req: HttpRequest, @Body() input: CommunityPostInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.community.save(req.principal!, input, auditActor(req)),
+    );
+  }
+  @Patch('posts/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_patchPostsId',
+    summary: 'PATCH /posts/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto)
+  patchPostsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CommunityPostPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.community.save(req.principal!, input, auditActor(req), id),
+    );
+  }
+  @Delete('posts/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_deletePostsId',
+    summary: 'DELETE /posts/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanOkDto)
+  deletePostsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.community.remove(req.principal!, id, auditActor(req)),
+    );
+  }
+  @Post('posts/:id/answers')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_postPostsIdAnswers',
+    summary: 'POST /posts/:id/answers',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto)
+  postPostsIdAnswers(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CommunityAnswerInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.community.answer(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('posts/:id/accept/:answerId')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'answerId', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_postPostsIdAcceptAnswerid',
+    summary: 'POST /posts/:id/accept/:answerId',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto)
+  postPostsIdAcceptAnswerid(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('answerId') answerId: string,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.community.accept(req.principal!, id, answerId, auditActor(req)),
+    );
+  }
+  @Post('comments')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_postComments',
+    summary: 'POST /comments',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityCommentDto)
+  postComments(@Req() req: HttpRequest, @Body() input: CommunityCommentInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.interactions.comment(req.principal!, input, auditActor(req)),
+    );
+  }
+  @Patch('comments/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_patchCommentsId',
+    summary: 'PATCH /comments/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityCommentDto)
+  patchCommentsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CommunityCommentPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.interactions.comment(req.principal!, input, auditActor(req), id),
+    );
+  }
+  @Delete('comments/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_deleteCommentsId',
+    summary: 'DELETE /comments/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanOkDto)
+  deleteCommentsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.interactions.removeComment(req.principal!, id, auditActor(req)),
+    );
+  }
+  @Post('reactions')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_postReactions',
+    summary: 'POST /reactions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ReactionDto)
+  postReactions(@Req() req: HttpRequest, @Body() input: ReactionInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.interactions.react(req.principal!, input, false, auditActor(req)),
+    );
+  }
+  @Delete('reactions')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_deleteReactions',
+    summary: 'DELETE /reactions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ReactionDto)
+  deleteReactions(@Req() req: HttpRequest, @Body() input: ReactionInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.interactions.react(req.principal!, input, true, auditActor(req)),
+    );
+  }
   @Get('clinics')
   @ApiOperation({
     operationId: 'PlanCommunityPublicController_getClinics',
@@ -72,226 +380,6 @@ export class PlanCommunityPublicController {
     throw new BizException('NOT_IMPLEMENTED', 501, {
       module: 'community',
       operationId: 'PlanCommunityPublicController_getClinics',
-    });
-  }
-
-  @Get('comments')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getComments',
-    summary: 'DRAFT · GET /api/v1/comments',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
-  @ApiDataResponse(CommunityCommentDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getComments(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getComments',
-    });
-  }
-
-  @Post('comments')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_postComments',
-    summary: 'DRAFT · POST /api/v1/comments',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
-  @ApiDataResponse(CommunityCommentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postComments(@Body() _input: CommunityCommentInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_postComments',
-    });
-  }
-
-  @Get('feed')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getFeed',
-    summary: 'DRAFT · GET /api/v1/feed',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiDataResponse(CommunityFeedDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getFeed(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getFeed',
-    });
-  }
-
-  @Post('posts')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_postPosts',
-    summary: 'DRAFT · POST /api/v1/posts',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
-  @ApiDataResponse(CommunityPostDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postPosts(@Body() _input: CommunityPostInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_postPosts',
-    });
-  }
-
-  @Delete('reactions')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_deleteReactions',
-    summary: 'DRAFT · DELETE /api/v1/reactions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiDataResponse(ReactionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteReactions(@Body() _input: ReactionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_deleteReactions',
-    });
-  }
-
-  @Post('reactions')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_postReactions',
-    summary: 'DRAFT · POST /api/v1/reactions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
-  @ApiDataResponse(ReactionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postReactions(@Body() _input: ReactionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_postReactions',
-    });
-  }
-
-  @Get('spaces')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getSpaces',
-    summary: 'DRAFT · GET /api/v1/spaces',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
-  @ApiDataResponse(SpaceDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSpaces(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getSpaces',
-    });
-  }
-
-  @Get('me/contributions')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getMeContributions',
-    summary: 'DRAFT · GET /api/v1/me/contributions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiDataResponse(ContributionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeContributions(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getMeContributions',
-    });
-  }
-
-  @Get('me/learning-credits')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getMeLearningCredits',
-    summary: 'DRAFT · GET /api/v1/me/learning-credits',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiDataResponse(LearningCreditDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeLearningCredits(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getMeLearningCredits',
-    });
-  }
-
-  @Get('questions/similar')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getQuestionsSimilar',
-    summary: 'DRAFT · GET /api/v1/questions/similar',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
-  @ApiDataResponse(CommunityPostDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getQuestionsSimilar(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getQuestionsSimilar',
     });
   }
 
@@ -318,121 +406,6 @@ export class PlanCommunityPublicController {
     });
   }
 
-  @Delete('comments/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_deleteCommentsId',
-    summary: 'DRAFT · DELETE /api/v1/comments/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteCommentsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_deleteCommentsId',
-    });
-  }
-
-  @Patch('comments/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_patchCommentsId',
-    summary: 'DRAFT · PATCH /api/v1/comments/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CommunityCommentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchCommentsId(@Body() _input: CommunityCommentPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_patchCommentsId',
-    });
-  }
-
-  @Delete('posts/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_deletePostsId',
-    summary: 'DRAFT · DELETE /api/v1/posts/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deletePostsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_deletePostsId',
-    });
-  }
-
-  @Get('posts/:id')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getPostsId',
-    summary: 'DRAFT · GET /api/v1/posts/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CommunityPostDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getPostsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getPostsId',
-    });
-  }
-
-  @Patch('posts/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_patchPostsId',
-    summary: 'DRAFT · PATCH /api/v1/posts/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CommunityPostDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchPostsId(@Body() _input: CommunityPostPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_patchPostsId',
-    });
-  }
-
   @Post('clinics/:id/submissions')
   @PlanMutation()
   @ApiOperation({
@@ -454,78 +427,6 @@ export class PlanCommunityPublicController {
     throw new BizException('NOT_IMPLEMENTED', 501, {
       module: 'community',
       operationId: 'PlanCommunityPublicController_postClinicsIdSubmissions',
-    });
-  }
-
-  @Post('posts/:id/answers')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_postPostsIdAnswers',
-    summary: 'DRAFT · POST /api/v1/posts/{id}/answers',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CommunityPostDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postPostsIdAnswers(@Body() _input: CommunityAnswerInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_postPostsIdAnswers',
-    });
-  }
-
-  @Get('spaces/:code/posts')
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_getSpacesCodePosts',
-    summary: 'DRAFT · GET /api/v1/spaces/{code}/posts',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
-  @ApiParam({ name: 'code', type: String })
-  @ApiDataResponse(CommunityPostDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSpacesCodePosts(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_getSpacesCodePosts',
-    });
-  }
-
-  @Post('posts/:id/accept/:answerId')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityPublicController_postPostsIdAcceptAnswerid',
-    summary: 'DRAFT · POST /api/v1/posts/{id}/accept/{answerId}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
-  @ApiParam({ name: 'answerId', type: String })
-  @ApiDataResponse(CommunityPostDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postPostsIdAcceptAnswerid() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityPublicController_postPostsIdAcceptAnswerid',
     });
   }
 }

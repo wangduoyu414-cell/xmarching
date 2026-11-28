@@ -1,3 +1,5 @@
+import { CommunityPage } from './ecosystem/CommunityPage';
+import { ModerationPage } from './ecosystem/ModerationPage';
 import { LearningCommercePage } from './ecosystem/LearningCommercePage';
 import { HomeHeroPage } from './pages/HomeHeroPage';
 import { CampsPage } from './ecosystem/CampsPage';
@@ -48,6 +50,8 @@ import { MarketingDesk } from './management/Marketing';
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+  '/ecosystem/community': () => <CommunityPage />,
+  '/ecosystem/moderation': () => <ModerationPage />,
   '/settings/home-hero': () => <HomeHeroPage />,
   '/': () => <DashboardPage />,
   '/ecosystem/identity': () => <ScopeRolesPage />,

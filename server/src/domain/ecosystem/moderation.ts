@@ -1,0 +1,1049 @@
+import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { AuditActor } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
+import { pageResult } from '../../common/pagination';
+import { Comment, CommunityPost, ModerationCase, Prisma } from '../../generated/prisma/client';
+import { CommunityProviders } from '../../infra/community-providers';
+import { Providers } from '../../infra/providers';
+import { Jobs } from '../../jobs/jobs';
+import { Principal } from '../auth/sessions';
+import { lockConfiguration } from '../site/configuration';
+import { CommunityAccess } from './community-access';
+import { communityText, cooldownReview } from './community-rules';
+import { certifiedCommunityUser, spaceMembership } from './community-scope';
+import { GraphTx } from './graph-access';
+import { activeRoles } from './identity';
+import {
+  AppealInputDto,
+  ModerationDecisionInputDto,
+  ModerationKeywordInputDto,
+  ModerationKeywordPatchDto,
+} from './moderation.dto';
+import { EcosystemOperations } from './operations';
+import { policyMinor } from './policies';
+import { schoolNotice, schoolRecord } from './school-access';
+import { PlanDecisionDto, PlanListQueryDto } from './shared.dto';
+
+export type ModerationSubject = {
+  type: string;
+  id: string;
+  version: number;
+  body: string;
+  status: string;
+  authorUserId: string | null;
+  spaceId?: string;
+  fileIds?: string[];
+};
+export const postSubject = (p: CommunityPost): ModerationSubject => ({
+  type: 'POST',
+  id: p.id,
+  version: p.version,
+  body: [p.title, p.body].filter(Boolean).join('\n'),
+  status: p.status,
+  authorUserId: p.authorUserId,
+  spaceId: p.spaceId,
+  fileIds: p.fileIds as string[],
+});
+export const commentSubject = (c: Comment, spaceId?: string): ModerationSubject => ({
+  type: 'COMMENT',
+  id: c.id,
+  version: c.version,
+  body: c.body,
+  status: c.status,
+  authorUserId: c.authorUserId,
+  spaceId,
+});
+const systemActor: AuditActor = { adminId: '', ip: 'system', ua: 'community.safety' };
+
+@Injectable()
+export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap {
+  constructor(
+    private readonly access: CommunityAccess,
+    private readonly ops: EcosystemOperations,
+    private readonly jobs: Jobs,
+    private readonly providers: CommunityProviders,
+    private readonly files: Providers,
+  ) {}
+  onModuleInit() {
+    this.jobs.register('community.safety', () => this.scanPending());
+    this.ops.register('MODERATION', 'MODERATION_CASE', {
+      permission: 'ecosystem_moderation:write',
+      actions: ['DONE'],
+      apply: async (tx, task, input, actor) => {
+        if (!input.decision) throw new BizException('VALIDATION_FAILED');
+        const c = await tx.moderationCase.findUniqueOrThrow({ where: { id: task.refId } });
+        await this.decideTx(
+          tx,
+          c.id,
+          {
+            version: c.version,
+            decision: input.decision === 'APPROVE' ? 'APPROVE' : 'HIDE',
+            reason: input.reason ?? '运营审核',
+          },
+          actor,
+          false,
+        );
+      },
+    });
+    this.ops.register('MODERATION', 'COMMUNITY_APPEAL', {
+      permission: 'ecosystem_moderation:write',
+      actions: ['DONE'],
+      apply: async (tx, task, input, actor) => {
+        if (!input.decision || input.decision === 'HIDE')
+          throw new BizException('VALIDATION_FAILED');
+        const a = await tx.communityAppeal.findUniqueOrThrow({ where: { id: task.refId } });
+        await this.reviewAppealTx(
+          tx,
+          a.id,
+          { version: a.version, decision: input.decision, reason: input.reason },
+          actor,
+          false,
+        );
+      },
+    });
+  }
+  async onApplicationBootstrap() {
+    if (process.env.OPENAPI_EXPORT !== 'true') await this.jobs.schedule('community.safety', 60000);
+  }
+  async contribution(
+    tx: GraphTx,
+    userId: string,
+    kind: string,
+    points: number,
+    refType: string,
+    refId: string,
+  ) {
+    await tx.contributionLedger.upsert({
+      where: { userId_kind_refType_refId: { userId, kind, refType, refId } },
+      create: { id: ulid(), userId, kind, points, refType, refId },
+      update: { points },
+    });
+  }
+  async subject(tx: GraphTx, type: string, id: string): Promise<ModerationSubject> {
+    if (type === 'POST') {
+      const row = await tx.communityPost.findUnique({ where: { id } });
+      if (row) return postSubject(row);
+    } else if (type === 'COMMENT') {
+      const row = await tx.comment.findUnique({ where: { id } });
+      if (row)
+        return commentSubject(
+          row,
+          row.targetType === 'POST'
+            ? (await tx.communityPost.findUnique({ where: { id: row.targetId } }))?.spaceId
+            : undefined,
+        );
+    } else if (type === 'SHOW' || type === 'WORK' || type === 'ORG') {
+      const row =
+        type === 'SHOW'
+          ? await tx.show.findUnique({ where: { id } })
+          : type === 'WORK'
+            ? await tx.work.findUnique({ where: { id } })
+            : await tx.organization.findUnique({ where: { id } });
+      if (row && !row.deletedAt)
+        return {
+          type,
+          id,
+          version: row.version,
+          body: JSON.stringify('title' in row ? row.title : row.name),
+          status: row.status,
+          authorUserId: null,
+        };
+    } else if (type === 'USER') {
+      const row = await tx.user.findUnique({ where: { id } });
+      if (row?.status === 'ACTIVE')
+        return { type, id, version: 0, body: row.nickname, status: 'PUBLISHED', authorUserId: id };
+    }
+    throw new BizException('NOT_FOUND');
+  }
+  async setStatus(tx: GraphTx, target: ModerationSubject, status: string) {
+    if (target.type === 'USER') return target.version;
+    const data = { status, version: { increment: 1 } };
+    let version: number;
+    if (target.type === 'POST') {
+      const p = await tx.communityPost.update({ where: { id: target.id }, data });
+      version = p.version;
+      if (status !== 'PUBLISHED') {
+        await tx.communityPost.updateMany({
+          where: { acceptedAnswerId: p.id },
+          data: { acceptedAnswerId: null, version: { increment: 1 } },
+        });
+        await tx.contributionLedger.deleteMany({
+          where: {
+            refType: 'POST',
+            refId: p.id,
+            kind: { in: ['POST_PUBLISHED', 'ANSWER_ACCEPTED'] },
+          },
+        });
+        await tx.learningCredit.deleteMany({ where: { source: 'ANSWER', refId: p.id } });
+        if (p.acceptedAnswerId) {
+          await tx.contributionLedger.deleteMany({
+            where: { kind: 'ANSWER_ACCEPTED', refType: 'POST', refId: p.acceptedAnswerId },
+          });
+          await tx.learningCredit.deleteMany({
+            where: { source: 'ANSWER', refId: p.acceptedAnswerId },
+          });
+          await tx.communityPost.update({ where: { id: p.id }, data: { acceptedAnswerId: null } });
+        }
+      } else {
+        const config = await this.access.config(tx);
+        await this.contribution(
+          tx,
+          p.authorUserId,
+          'POST_PUBLISHED',
+          config.postPoints,
+          'POST',
+          p.id,
+        );
+      }
+    } else if (target.type === 'COMMENT')
+      version = (await tx.comment.update({ where: { id: target.id }, data })).version;
+    else if (target.type === 'SHOW')
+      version = (await tx.show.update({ where: { id: target.id }, data })).version;
+    else if (target.type === 'ORG')
+      version = (await tx.organization.update({ where: { id: target.id }, data })).version;
+    else
+      version = (
+        await tx.work.update({
+          where: { id: target.id },
+          data: { ...data, status: status === 'PUBLISHED' ? 'PUBLISHED' : 'OFFLINE' },
+        })
+      ).version;
+    return version;
+  }
+  async discardPending(tx: GraphTx, target: ModerationSubject, actor: AuditActor) {
+    const old = await tx.moderationCase.findMany({
+      where: { targetType: target.type, targetId: target.id, status: 'OPEN' },
+    });
+    for (const c of old) {
+      await tx.moderationCase.update({
+        where: { id: c.id },
+        data: { status: 'SUPERSEDED', version: { increment: 1 } },
+      });
+      await this.ops.completeFromDomain(
+        tx,
+        'MODERATION',
+        'MODERATION_CASE',
+        c.id,
+        { ...actor, adminId: actor.adminId === target.authorUserId ? null : actor.adminId || null },
+        '内容已更新',
+      );
+    }
+  }
+  async open(
+    tx: GraphTx,
+    target: ModerationSubject,
+    trigger: string,
+    requiresHuman: boolean,
+    actor: AuditActor,
+  ) {
+    await this.discardPending(tx, target, actor);
+    const row = await tx.moderationCase.create({
+      data: {
+        id: ulid(),
+        targetType: target.type,
+        targetId: target.id,
+        targetVersion: target.version,
+        authorUserId: target.authorUserId,
+        scopeId: target.spaceId,
+        original: target.body,
+        trigger,
+        requiresHuman,
+        slaDueAt: new Date(Date.now() + 24 * 3600000),
+      },
+    });
+    const task = await this.ops.enqueue(tx, {
+      source: 'MODERATION',
+      refType: 'MODERATION_CASE',
+      refId: row.id,
+      title: '社区内容审核',
+      priority: requiresHuman ? 2 : 1,
+      ownerScopeType: target.spaceId ? 'SPACE' : 'PLATFORM',
+      ownerScopeId: target.spaceId ?? 'PLATFORM',
+    });
+    return tx.moderationCase.update({ where: { id: row.id }, data: { slaDueAt: task.slaDueAt } });
+  }
+  async prepare(
+    tx: GraphTx,
+    target: ModerationSubject,
+    actor: AuditActor,
+    brand = false,
+    eventId?: string,
+  ) {
+    const user = await tx.user.findUniqueOrThrow({ where: { id: target.authorUserId! } });
+    const space = target.spaceId
+      ? await tx.space.findUniqueOrThrow({ where: { id: target.spaceId } })
+      : null;
+    const trust = (await tx.trustLevel.findUnique({ where: { userId: user.id } }))?.level ?? 0;
+    const threshold = (
+      await this.access.policies.forDomain(
+        tx,
+        'moderation.preReviewBelowTrust',
+        user.id,
+        space ? { scopeType: 'SPACE', scopeId: space.id } : undefined,
+      )
+    ).value.number!;
+    const keywords = await tx.moderationKeyword.findMany({ where: { enabled: true } });
+    const keyword = keywords
+      .filter((k) => target.body.toLowerCase().includes(k.term.toLowerCase()))
+      .sort((a) => (a.action === 'HIDE' ? -1 : 1))[0];
+    let trigger = keyword
+      ? 'KEYWORD'
+      : brand
+        ? 'RULE'
+        : policyMinor(user) || (space && ['SCHOOL', 'TEAM', 'SECTION', 'CAMP'].includes(space.kind))
+          ? 'MINOR_AUDIENCE'
+          : trust < threshold || (space && space.tier !== 'PUBLIC' && trust < 2)
+            ? 'NEW_USER'
+            : 'MACHINE';
+    if (eventId) {
+      const result = await tx.eventResult.findFirst({
+        where: { eventId, published: true },
+        orderBy: { updatedAt: 'desc' },
+      });
+      const hours = (
+        await this.access.policies.forScope(tx, 'results.cooldownHours', {
+          scopeType: 'EVENT',
+          scopeId: eventId,
+        })
+      ).value.number!;
+      if (cooldownReview(target.body, result?.updatedAt ?? null, hours)) {
+        if (policyMinor(user) || trust < 1 || !user.realName)
+          throw new BizException('POLICY_DENIED');
+        trigger = 'RESULTS_COOLDOWN';
+      }
+    }
+    const immediate = trigger === 'MACHINE' && !!space && space.tier !== 'PUBLIC' && trust >= 2;
+    const status =
+      keyword?.action === 'HIDE' ? 'HIDDEN' : immediate ? 'PUBLISHED' : 'PENDING_REVIEW';
+    const version = await this.setStatus(tx, target, status);
+    return this.open(tx, { ...target, version, status }, trigger, trigger !== 'MACHINE', actor);
+  }
+  async scanPending() {
+    const db = this.access.access.db.client;
+    if (!(await db.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return;
+    const rows = await db.moderationCase.findMany({
+      where: { status: 'OPEN', machineVerdict: null },
+      orderBy: { createdAt: 'asc' },
+      take: 30,
+    });
+    for (const row of rows) {
+      const target = await this.subject(db, row.targetType, row.targetId);
+      const result = await this.providers.safety.inspect({
+        requestId: row.id,
+        text: row.original,
+        imageIds: target.fileIds ?? [],
+      });
+      await db.$transaction(async (tx) => {
+        await lockConfiguration(tx);
+        if (!(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return;
+        const current = await tx.moderationCase.findUniqueOrThrow({ where: { id: row.id } });
+        const subject = await this.subject(tx, row.targetType, row.targetId);
+        if (
+          current.status !== 'OPEN' ||
+          current.version !== row.version ||
+          subject.version !== current.targetVersion
+        )
+          return;
+        const c = await tx.moderationCase.update({
+          where: { id: row.id },
+          data: {
+            machineVerdict: result.provider + ':' + result.verdict,
+            version: { increment: 1 },
+            ...(result.verdict !== 'PASS' ? { requiresHuman: true } : {}),
+          },
+        });
+        if (result.verdict === 'BLOCK' && subject.status !== 'HIDDEN') {
+          const v = await this.setStatus(tx, subject, 'HIDDEN');
+          await tx.moderationCase.update({ where: { id: c.id }, data: { targetVersion: v } });
+        } else if (result.verdict === 'PASS' && !c.requiresHuman) {
+          await this.decideTx(
+            tx,
+            c.id,
+            { decision: 'APPROVE', reason: '模拟内容安全检测通过', version: c.version },
+            systemActor,
+          );
+        }
+      });
+    }
+  }
+  async decideTx(
+    tx: GraphTx,
+    id: string,
+    input: ModerationDecisionInputDto,
+    actor: AuditActor,
+    complete = true,
+    principal?: Principal,
+  ) {
+    const c = await tx.moderationCase.findUnique({ where: { id } });
+    if (!c) throw new BizException('NOT_FOUND');
+    if (c.version !== input.version) throw new BizException('VERSION_CONFLICT');
+    if (c.status !== 'OPEN') throw new BizException('INVALID_STATE_TRANSITION');
+    const target = await this.subject(tx, c.targetType, c.targetId);
+    if (target.version !== c.targetVersion || target.status === 'REMOVED')
+      throw new BizException('VERSION_CONFLICT');
+    const reason = communityText(input.reason);
+    if (input.decision === 'ESCALATE') {
+      return tx.moderationCase.update({
+        where: { id },
+        data: { requiresHuman: true, reason, version: { increment: 1 } },
+      });
+    }
+    if (
+      input.decision === 'APPROVE' &&
+      c.authorUserId &&
+      !(await tx.user.count({ where: { id: c.authorUserId, status: 'ACTIVE' } }))
+    )
+      throw new BizException('INVALID_STATE_TRANSITION');
+    const version = await this.setStatus(
+      tx,
+      target,
+      input.decision === 'APPROVE'
+        ? 'PUBLISHED'
+        : input.decision === 'REMOVE'
+          ? 'REMOVED'
+          : 'HIDDEN',
+    );
+    const row = await tx.moderationCase.update({
+      where: { id },
+      data: {
+        status: 'DECIDED',
+        decision: input.decision,
+        reason,
+        decidedBy: actor.adminId || null,
+        decidedAt: new Date(),
+        targetVersion: version,
+        version: { increment: 1 },
+      },
+    });
+    if (c.authorUserId && ['WARN', 'MUTE', 'BAN'].includes(input.decision)) {
+      const config = await this.access.config(tx);
+      const until = input.until
+        ? new Date(input.until)
+        : input.decision === 'MUTE'
+          ? new Date(Date.now() + config.muteHours * 3600000)
+          : null;
+      if (until && until <= new Date()) throw new BizException('VALIDATION_FAILED');
+      await tx.sanction.create({
+        data: {
+          id: ulid(),
+          userId: c.authorUserId,
+          level: input.decision,
+          scopeType: c.scopeId && input.decision !== 'BAN' ? 'SPACE' : 'PLATFORM',
+          scopeId: c.scopeId && input.decision !== 'BAN' ? c.scopeId : 'PLATFORM',
+          until,
+          reason,
+          caseId: id,
+        },
+      });
+    }
+    const reports = await tx.communityReport.findMany({ where: { caseId: id } });
+    await tx.communityReport.updateMany({
+      where: { caseId: id },
+      data: { valid: input.decision !== 'APPROVE', version: { increment: 1 } },
+    });
+    const config = await this.access.config(tx);
+    if (input.decision !== 'APPROVE') {
+      if (c.authorUserId)
+        await this.contribution(
+          tx,
+          c.authorUserId,
+          'VIOLATION',
+          -config.violationPoints,
+          'CASE',
+          id,
+        );
+      for (const report of reports)
+        await this.contribution(
+          tx,
+          report.reporterUserId,
+          'VALID_REPORT',
+          config.reportPoints,
+          'CASE',
+          id,
+        );
+    }
+    if (c.authorUserId)
+      await schoolNotice(
+        tx,
+        c.authorUserId,
+        'moderation_result',
+        '社区内容审核结果',
+        '你的内容已完成审核，可查看结果或提交申诉。',
+        '/learn/community/moderation/' + id,
+      );
+    await this.access.access.log(
+      tx,
+      principal ??
+        ({
+          typ: actor.adminId ? 'admin' : 'user',
+          id: actor.adminId || c.authorUserId || 'SYSTEM',
+        } as Principal),
+      actor,
+      'moderation.decide',
+      'moderation_cases',
+      id,
+      { version: c.version },
+      { version: row.version, decision: row.decision },
+      reason,
+    );
+    if (complete)
+      await this.ops.completeFromDomain(
+        tx,
+        'MODERATION',
+        'MODERATION_CASE',
+        id,
+        { ...actor, adminId: principal?.typ === 'user' ? null : actor.adminId || null },
+        reason,
+      );
+    return row;
+  }
+  decide(p: Principal, id: string, input: ModerationDecisionInputDto, actor: AuditActor) {
+    return this.access.run(
+      p,
+      true,
+      async (tx) => this.caseView(tx, await this.decideTx(tx, id, input, actor)),
+      true,
+    );
+  }
+  private async moderator(tx: GraphTx, p: Principal, spaceId: string) {
+    if (p.typ !== 'user' || !(await certifiedCommunityUser(tx, p.id)))
+      throw new BizException('FORBIDDEN');
+    const space = await this.access.space(tx, p, spaceId);
+    if (
+      !(await spaceMembership(tx, space, p.id)) ||
+      !(await tx.scopeRole.count({
+        where: {
+          userId: p.id,
+          role: 'MODERATOR',
+          scopeType: 'SPACE',
+          scopeId: space.id,
+          ...activeRoles(),
+        },
+      }))
+    )
+      throw new BizException('FORBIDDEN');
+    await this.access.unsanctioned(tx, p.id, space.id);
+  }
+  moderatorCases(p: Principal, spaceId: string, q: PlanListQueryDto) {
+    return this.access.run(p, false, async (tx) => {
+      await this.moderator(tx, p, spaceId);
+      const where = { scopeId: spaceId, authorUserId: { not: p.id }, status: q.status ?? 'OPEN' };
+      const rows = await tx.moderationCase.findMany({
+        where,
+        take: q.pageSize,
+        skip: (q.page - 1) * q.pageSize,
+        orderBy: { createdAt: 'asc' },
+      });
+      return pageResult(
+        await Promise.all(rows.map((c) => this.caseView(tx, c, true))),
+        await tx.moderationCase.count({ where }),
+        q,
+      );
+    });
+  }
+  moderatorDecide(
+    p: Principal,
+    spaceId: string,
+    id: string,
+    input: ModerationDecisionInputDto,
+    actor: AuditActor,
+  ) {
+    return this.access.run(p, true, async (tx) => {
+      await this.moderator(tx, p, spaceId);
+      const c = await tx.moderationCase.findFirst({
+        where: { id, scopeId: spaceId, authorUserId: { not: p.id } },
+      });
+      if (!c) throw new BizException('NOT_FOUND');
+      if (!['APPROVE', 'HIDE', 'ESCALATE'].includes(input.decision))
+        throw new BizException('FORBIDDEN');
+      return this.caseView(tx, await this.decideTx(tx, id, input, actor, true, p), true);
+    });
+  }
+  async caseView(tx: GraphTx, c: ModerationCase, scopeOnly = false) {
+    const post =
+      c.targetType === 'POST'
+        ? await tx.communityPost.findUnique({ where: { id: c.targetId } })
+        : null;
+    const rows =
+      post && post.version === c.targetVersion
+        ? await tx.file.findMany({
+            where: {
+              id: { in: post.fileIds as string[] },
+              ownerType: 'USER',
+              ownerId: post.authorUserId,
+              status: 'READY',
+              bucket: 'PRIVATE',
+              purpose: 'COMMUNITY_IMAGE',
+            },
+          })
+        : [];
+    const images = await Promise.all(
+      rows.map(async (f) => ({
+        id: f.id,
+        url: await this.files.storage.signGetUrl('PRIVATE', f.objectKey, 60),
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+      })),
+    );
+    const appeal = await tx.communityAppeal.findUnique({ where: { caseId: c.id } });
+    const sanctions = c.authorUserId
+      ? await tx.sanction.findMany({
+          where: {
+            userId: c.authorUserId,
+            ...(scopeOnly ? { scopeType: 'SPACE', scopeId: c.scopeId ?? '' } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+        })
+      : [];
+    return {
+      id: c.id,
+      targetType: c.targetType,
+      targetId: c.targetId,
+      targetVersion: c.targetVersion,
+      original: c.original,
+      images,
+      status: c.status,
+      trigger: c.trigger,
+      requiresHuman: c.requiresHuman,
+      ...(c.authorUserId ? { authorUserId: c.authorUserId } : {}),
+      ...(c.reason ? { reason: c.reason } : {}),
+      ...(c.machineVerdict ? { machineVerdict: c.machineVerdict } : {}),
+      ...(c.decision ? { decision: c.decision } : {}),
+      ...(c.decidedBy ? { decidedBy: c.decidedBy } : {}),
+      ...(c.decidedAt ? { decidedAt: c.decidedAt.toISOString() } : {}),
+      slaDueAt: c.slaDueAt.toISOString(),
+      version: c.version,
+      ...(appeal ? { appealStatus: appeal.status } : {}),
+      authorSanctions: sanctions.map((s) => this.sanctionView(s)),
+    };
+  }
+  sanctionView(s: Prisma.SanctionGetPayload<object>) {
+    return {
+      id: s.id,
+      userId: s.userId,
+      level: s.level,
+      scopeType: s.scopeType,
+      scopeId: s.scopeId,
+      ...(s.until ? { until: s.until.toISOString() } : {}),
+      ...(s.revokedAt ? { revokedAt: s.revokedAt.toISOString() } : {}),
+      version: s.version,
+      active: !s.revokedAt && (!s.until || s.until > new Date()),
+      reason: s.reason,
+      caseId: s.caseId,
+    };
+  }
+  async appealView(tx: GraphTx, a: Prisma.CommunityAppealGetPayload<object>) {
+    const rows = await tx.file.findMany({
+      where: {
+        id: { in: a.evidenceFileIds as string[] },
+        ownerType: 'USER',
+        ownerId: a.userId,
+        bucket: 'PRIVATE',
+        status: 'READY',
+        purpose: 'COMMUNITY_IMAGE',
+      },
+    });
+    const evidence = await Promise.all(
+      rows.map(async (f) => ({
+        id: f.id,
+        url: await this.files.storage.signGetUrl('PRIVATE', f.objectKey, 60),
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+      })),
+    );
+    return {
+      id: a.id,
+      caseId: a.caseId,
+      userId: a.userId,
+      text: a.text,
+      status: a.status,
+      version: a.version,
+      evidence,
+      ...(a.decisionReason ? { decisionReason: a.decisionReason } : {}),
+      createdAt: a.createdAt.toISOString(),
+    };
+  }
+  appeal(p: Principal, id: string, input: AppealInputDto, actor: AuditActor) {
+    return this.access.run(p, true, async (tx) => {
+      const c = await tx.moderationCase.findUnique({ where: { id } });
+      if (!c || c.authorUserId !== p.id || p.typ !== 'user') throw new BizException('NOT_FOUND');
+      if (c.status === 'SUPERSEDED' || c.decision === 'APPROVE')
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const target = await this.subject(tx, c.targetType, c.targetId);
+      if (!['HIDDEN', 'REMOVED'].includes(target.status) && !c.decision)
+        throw new BizException('INVALID_STATE_TRANSITION');
+      for (const fileId of input.evidenceFileIds ?? []) {
+        if (
+          !(await tx.file.count({
+            where: {
+              id: fileId,
+              ownerType: 'USER',
+              ownerId: p.id,
+              bucket: 'PRIVATE',
+              status: 'READY',
+              purpose: 'COMMUNITY_IMAGE',
+            },
+          }))
+        )
+          throw new BizException('FORBIDDEN');
+      }
+      if (await tx.communityAppeal.count({ where: { caseId: id } }))
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const row = await tx.communityAppeal.create({
+        data: {
+          id: ulid(),
+          caseId: id,
+          userId: p.id,
+          text: communityText(input.text),
+          evidenceFileIds: input.evidenceFileIds ?? [],
+        },
+      });
+      await this.ops.enqueue(tx, {
+        source: 'MODERATION',
+        refType: 'COMMUNITY_APPEAL',
+        refId: row.id,
+        title: '社区申诉',
+        priority: 3,
+      });
+      await this.access.access.log(
+        tx,
+        p,
+        actor,
+        'moderation.appeal',
+        'community_appeals',
+        row.id,
+        null,
+        { caseId: id },
+      );
+      return this.appealView(tx, row);
+    });
+  }
+  async reviewAppealTx(
+    tx: GraphTx,
+    id: string,
+    input: PlanDecisionDto,
+    actor: AuditActor,
+    complete = true,
+  ) {
+    const a = await tx.communityAppeal.findUnique({ where: { id } });
+    if (!a) throw new BizException('NOT_FOUND');
+    if (a.version !== input.version) throw new BizException('VERSION_CONFLICT');
+    if (a.status !== 'PENDING') throw new BizException('INVALID_STATE_TRANSITION');
+    const reason = communityText(input.reason ?? '');
+    const c = await tx.moderationCase.findUniqueOrThrow({ where: { id: a.caseId } });
+    if (input.decision === 'APPROVE') {
+      const target = await this.subject(tx, c.targetType, c.targetId);
+      if (target.version !== c.targetVersion || c.status === 'SUPERSEDED')
+        throw new BizException('VERSION_CONFLICT');
+      if (!(await tx.user.count({ where: { id: a.userId, status: 'ACTIVE' } })))
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const v = await this.setStatus(tx, target, 'PUBLISHED');
+      await tx.moderationCase.update({
+        where: { id: c.id },
+        data: {
+          status: 'DECIDED',
+          decision: 'APPROVE',
+          reason,
+          decidedBy: actor.adminId || null,
+          decidedAt: new Date(),
+          targetVersion: v,
+          version: { increment: 1 },
+        },
+      });
+      await tx.sanction.updateMany({
+        where: { caseId: c.id, revokedAt: null },
+        data: { revokedAt: new Date(), version: { increment: 1 } },
+      });
+      await tx.communityReport.updateMany({
+        where: { caseId: c.id },
+        data: { valid: false, version: { increment: 1 } },
+      });
+      await tx.contributionLedger.deleteMany({ where: { refType: 'CASE', refId: c.id } });
+      await this.ops.completeFromDomain(tx, 'MODERATION', 'MODERATION_CASE', c.id, actor, reason);
+    }
+    const row = await tx.communityAppeal.update({
+      where: { id },
+      data: {
+        status: input.decision === 'APPROVE' ? 'OVERTURNED' : 'UPHELD',
+        decisionReason: reason,
+        decidedBy: actor.adminId || null,
+        version: { increment: 1 },
+      },
+    });
+    await schoolNotice(
+      tx,
+      a.userId,
+      'moderation_result',
+      '社区申诉结果',
+      '你的申诉已有处理结果。',
+      '/learn/community/moderation/' + c.id,
+    );
+    if (complete)
+      await this.ops.completeFromDomain(tx, 'MODERATION', 'COMMUNITY_APPEAL', id, actor, reason);
+    await this.access.access.log(
+      tx,
+      { typ: 'admin', id: actor.adminId! } as Principal,
+      actor,
+      'moderation.appeal_review',
+      'community_appeals',
+      id,
+      { status: a.status },
+      { status: row.status },
+      reason,
+    );
+    return row;
+  }
+  reviewAppeal(p: Principal, id: string, input: PlanDecisionDto, actor: AuditActor) {
+    return this.access.run(
+      p,
+      true,
+      async (tx) => this.appealView(tx, await this.reviewAppealTx(tx, id, input, actor)),
+      true,
+    );
+  }
+  list(
+    p: Principal,
+    kind: 'cases' | 'reports' | 'sanctions' | 'appeals' | 'keywords',
+    q: PlanListQueryDto,
+  ) {
+    return this.access.run(
+      p,
+      false,
+      async (tx) => {
+        const paging = {
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+          orderBy: { createdAt: 'desc' as const },
+        };
+        if (kind === 'cases') {
+          const where = {
+            status: q.status,
+            targetType: q.targetType,
+            targetId: q.targetId,
+            ...(p.typ === 'user' ? { authorUserId: p.id } : {}),
+          };
+          const rows = await tx.moderationCase.findMany({ where, ...paging });
+          return pageResult(
+            await Promise.all(rows.map((r) => this.caseView(tx, r))),
+            await tx.moderationCase.count({ where }),
+            q,
+          );
+        }
+        if (kind === 'sanctions') {
+          const where = {
+            ...(p.typ === 'user' ? { userId: p.id } : {}),
+            ...(q.status === 'ACTIVE'
+              ? { revokedAt: null, OR: [{ until: null }, { until: { gt: new Date() } }] }
+              : {}),
+          };
+          return pageResult(
+            (await tx.sanction.findMany({ where, ...paging })).map((r) => this.sanctionView(r)),
+            await tx.sanction.count({ where }),
+            q,
+          );
+        }
+        if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
+        if (kind === 'appeals') {
+          const where = { status: q.status };
+          return pageResult(
+            await Promise.all(
+              (await tx.communityAppeal.findMany({ where, ...paging })).map((r) =>
+                this.appealView(tx, r),
+              ),
+            ),
+            await tx.communityAppeal.count({ where }),
+            q,
+          );
+        }
+        if (kind === 'keywords') {
+          const where = { ...(q.q ? { term: { contains: q.q } } : {}) };
+          return pageResult(
+            (await tx.moderationKeyword.findMany({ where, ...paging })).map((r) => ({
+              ...schoolRecord(r),
+              term: r.term,
+              action: r.action,
+              enabled: r.enabled,
+            })),
+            await tx.moderationKeyword.count({ where }),
+            q,
+          );
+        }
+        const where = { targetType: q.targetType, targetId: q.targetId };
+        return pageResult(
+          (await tx.communityReport.findMany({ where, ...paging })).map((r) => this.reportView(r)),
+          await tx.communityReport.count({ where }),
+          q,
+        );
+      },
+      true,
+    );
+  }
+  reportView(r: Prisma.CommunityReportGetPayload<object>) {
+    return {
+      ...schoolRecord(r),
+      targetType: r.targetType,
+      targetId: r.targetId,
+      reason: r.reason,
+      ...(r.detail ? { detail: r.detail } : {}),
+      caseId: r.caseId,
+      ...(r.valid === null ? {} : { valid: r.valid }),
+    };
+  }
+  detail(
+    p: Principal,
+    kind: 'cases' | 'reports' | 'sanctions' | 'appeals' | 'keywords',
+    id: string,
+  ) {
+    return this.access.run(
+      p,
+      false,
+      async (tx) => {
+        if (kind === 'cases') {
+          const row = await tx.moderationCase.findUnique({ where: { id } });
+          if (!row || (p.typ === 'user' && row.authorUserId !== p.id))
+            throw new BizException('NOT_FOUND');
+          return this.caseView(tx, row);
+        }
+        if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
+        if (kind === 'sanctions')
+          return this.sanctionView(await tx.sanction.findUniqueOrThrow({ where: { id } }));
+        if (kind === 'appeals')
+          return this.appealView(tx, await tx.communityAppeal.findUniqueOrThrow({ where: { id } }));
+        if (kind === 'reports')
+          return this.reportView(await tx.communityReport.findUniqueOrThrow({ where: { id } }));
+        const r = await tx.moderationKeyword.findUniqueOrThrow({ where: { id } });
+        return { ...schoolRecord(r), term: r.term, action: r.action, enabled: r.enabled };
+      },
+      true,
+    );
+  }
+  keyword(
+    p: Principal,
+    input: ModerationKeywordInputDto | ModerationKeywordPatchDto,
+    actor: AuditActor,
+    id?: string,
+  ) {
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        const old = id ? await tx.moderationKeyword.findUnique({ where: { id } }) : null;
+        if (id && !old) throw new BizException('NOT_FOUND');
+        if (old && old.version !== (input as ModerationKeywordPatchDto).version)
+          throw new BizException('VERSION_CONFLICT');
+        const data = {
+          term: communityText(input.term ?? old!.term, 200),
+          action: input.action ?? old!.action,
+          enabled: input.enabled ?? old!.enabled,
+        };
+        if (
+          await tx.moderationKeyword.count({
+            where: { term: data.term, ...(id ? { id: { not: id } } : {}) },
+          })
+        )
+          throw new BizException('VALIDATION_FAILED');
+        const row = old
+          ? await tx.moderationKeyword.update({
+              where: { id },
+              data: { ...data, version: { increment: 1 } },
+            })
+          : await tx.moderationKeyword.create({ data: { ...data, id: ulid() } });
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'moderation.keyword_save',
+          'moderation_keywords',
+          row.id,
+          old,
+          row,
+        );
+        return { ...schoolRecord(row), ...data };
+      },
+      true,
+    );
+  }
+  removeKeyword(p: Principal, id: string, actor: AuditActor) {
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        const old = await tx.moderationKeyword.findUnique({ where: { id } });
+        if (!old) throw new BizException('NOT_FOUND');
+        await tx.moderationKeyword.delete({ where: { id } });
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'moderation.keyword_delete',
+          'moderation_keywords',
+          id,
+          old,
+          null,
+        );
+        return { ok: true };
+      },
+      true,
+    );
+  }
+  revoke(p: Principal, id: string, reason: string, actor: AuditActor) {
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        const old = await tx.sanction.findUnique({ where: { id } });
+        if (!old) throw new BizException('NOT_FOUND');
+        if (old.revokedAt) throw new BizException('INVALID_STATE_TRANSITION');
+        await tx.sanction.update({
+          where: { id },
+          data: { revokedAt: new Date(), version: { increment: 1 } },
+        });
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'moderation.sanction_revoke',
+          'community_sanctions',
+          id,
+          old,
+          { revoked: true },
+          communityText(reason),
+        );
+        return this.sanctionView(await tx.sanction.findUniqueOrThrow({ where: { id } }));
+      },
+      true,
+    );
+  }
+  stats(p: Principal, q: PlanListQueryDto) {
+    return this.access.run(
+      p,
+      false,
+      async (tx) => {
+        const year = q.year ?? new Date(Date.now() + 8 * 3600000).getUTCFullYear();
+        const quarter = q.category
+          ? Number(q.category)
+          : Math.floor(new Date(Date.now() + 8 * 3600000).getUTCMonth() / 3) + 1;
+        if (year < 2000 || year > 2200 || ![1, 2, 3, 4].includes(quarter))
+          throw new BizException('VALIDATION_FAILED');
+        const createdAt = {
+          gte: new Date(Date.UTC(year, (quarter - 1) * 3, 1) - 8 * 3600000),
+          lt: new Date(Date.UTC(year, quarter * 3, 1) - 8 * 3600000),
+        };
+        const [openCases, overdueCases, reports, upheldAppeals, activeSanctions] =
+          await Promise.all([
+            tx.moderationCase.count({ where: { status: 'OPEN', createdAt } }),
+            tx.moderationCase.count({
+              where: { status: 'OPEN', slaDueAt: { lt: new Date() }, createdAt },
+            }),
+            tx.communityReport.count({ where: { createdAt } }),
+            tx.communityAppeal.count({ where: { status: 'UPHELD', createdAt } }),
+            tx.sanction.count({
+              where: { revokedAt: null, OR: [{ until: null }, { until: { gt: new Date() } }] },
+            }),
+          ]);
+        return { openCases, overdueCases, reports, upheldAppeals, activeSanctions };
+      },
+      true,
+    );
+  }
+}

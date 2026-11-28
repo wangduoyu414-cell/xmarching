@@ -1,0 +1,54 @@
+import {
+  answerScore,
+  communityAnchor,
+  communityText,
+  computedTrust,
+  cooldownReview,
+} from '../src/domain/ecosystem/community-rules';
+const config = {
+  level1: 5,
+  level2: 20,
+  level3: 100,
+  level4: 500,
+  expertWeight: 300,
+  teacherWeight: 200,
+  memberWeight: 100,
+  acceptedWeight: 200,
+  endorseWeight: 150,
+};
+describe('community rules', () => {
+  test('restricted markup and time intervals reject unsafe or invalid values', () => {
+    expect(communityText('  **练习**  ')).toBe('**练习**');
+    for (const s of ['<script>alert(1)</script>', '[link](javascript:alert(1))', ' '])
+      expect(() => communityText(s)).toThrow();
+    expect(() => communityAnchor({ startMs: 30, endMs: 20 })).toThrow();
+    expect(() => communityAnchor({ startMs: 30, endMs: 50 }, 40)).toThrow();
+    expect(() => communityAnchor({ startMs: 30, endMs: 50 }, 50)).not.toThrow();
+  });
+  test('verified identities, usefulness and endorsements influence answer order', () => {
+    const score = (
+      persona: string,
+      verificationStatus: string,
+      votes = 0,
+      accepted = false,
+      endorsed = false,
+    ) => answerScore(votes, { persona, verificationStatus }, accepted, endorsed, config);
+    expect(score('EXPERT', 'VERIFIED')).toBeGreaterThan(score('TEACHER', 'VERIFIED'));
+    expect(score('TEACHER', 'VERIFIED')).toBeGreaterThan(score('EXPERT', 'SELF_DECLARED'));
+    expect(score('STUDENT', 'SELF_DECLARED', 1, true, true)).toBeGreaterThan(
+      score('EXPERT', 'VERIFIED'),
+    );
+  });
+  test('trust thresholds and overrides have exact boundaries', () => {
+    expect([-1, 4, 5, 19, 20, 100, 500].map((p) => computedTrust(p, config, null))).toEqual([
+      0, 0, 1, 1, 2, 3, 4,
+    ]);
+    expect(computedTrust(500, config, 0)).toBe(0);
+  });
+  test('result cooling applies only to judging discussion within the configured interval', () => {
+    const start = new Date('2026-11-01T00:00:00Z');
+    expect(cooldownReview('评委打分', start, 72, new Date(+start + 71 * 3600000))).toBe(true);
+    expect(cooldownReview('评委打分', start, 72, new Date(+start + 72 * 3600000))).toBe(false);
+    expect(cooldownReview('合奏练习', start, 72, start)).toBe(false);
+  });
+});

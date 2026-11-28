@@ -1,18 +1,19 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
-import { Db } from '../../infra/prisma';
-import { Prisma } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
-import { Jobs } from '../../jobs/jobs';
-import { Providers } from '../../infra/providers';
+import { Prisma } from '../../generated/prisma/client';
 import { OAuthPlatforms } from '../../infra/oauth-platforms';
-import { Settings, AuthPolicy } from '../site/settings';
-import { Notifications } from '../notifications/notifications';
+import { Db } from '../../infra/prisma';
+import { Providers } from '../../infra/providers';
+import { Jobs } from '../../jobs/jobs';
+import { deleteCommunityAccount } from '../ecosystem/community-deletion';
 import { pendingObjectKey } from '../files/files';
-import { UserAuth } from './user-auth';
-import { Verification } from './verification';
-import { DeleteAccountDto } from './user.dto';
+import { Notifications } from '../notifications/notifications';
+import { AuthPolicy, Settings } from '../site/settings';
 import { revokeAppleGrant } from './oauth-identity';
+import { UserAuth } from './user-auth';
+import { DeleteAccountDto } from './user.dto';
+import { Verification } from './verification';
 @Injectable()
 export class AccountDeletion implements OnApplicationBootstrap {
   constructor(
@@ -305,6 +306,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { userId: user.id },
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
+          await deleteCommunityAccount(tx, user.id);
           await tx.comment.deleteMany({ where: { authorUserId: user.id } });
           await tx.homework.updateMany({
             where: { createdBy: user.id, creatorType: 'user' },

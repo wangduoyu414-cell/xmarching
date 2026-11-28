@@ -1,22 +1,29 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsIn,
-  IsBoolean,
-  IsInt,
-  Min,
-  IsString,
-  MaxLength,
-  IsDateString,
-  ValidateNested,
-  IsArray,
   ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
   IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 import { IdentitySnapshotDto } from './identity.dto';
-import { PlanRecordDto, PlanAnchorDto } from './shared.dto';
+import { PlanAnchorDto, PlanFileDto, PlanListQueryDto, PlanRecordDto } from './shared.dto';
 
 export class SpaceInputDto {
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  sectionCode?: string;
+
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -74,10 +81,17 @@ export class SpaceInputDto {
 }
 
 export class SpacePatchDto extends PartialType(SpaceInputDto) {
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'ARCHIVED'] })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'ARCHIVED'])
+  status?: 'ACTIVE' | 'ARCHIVED';
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
 export class SpaceDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: String }) sectionCode?: string;
+  @ApiProperty({ type: Boolean }) canWrite!: boolean;
+  @ApiProperty({ type: 'integer', minimum: 0 }) moderatorCount!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
   code!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -118,6 +132,16 @@ export class SpaceDto extends PlanRecordDto {
 }
 
 export class PostStructureDto {
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  workId?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  eventId?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   @IsOptional()
   @IsString()
@@ -147,7 +171,32 @@ export class PostStructureDto {
   skillTags?: string[];
 }
 
+export class EntityTagInputDto {
+  @ApiProperty({ enum: ['TEAM', 'SHOW', 'PERSON', 'ORG', 'EVENT', 'MUSIC'] })
+  @IsIn(['TEAM', 'SHOW', 'PERSON', 'ORG', 'EVENT', 'MUSIC'])
+  entityType!: string;
+  @ApiProperty({ type: String, maxLength: 64 }) @IsString() @MaxLength(64) entityId!: string;
+}
+export class EntityTagDto extends EntityTagInputDto {
+  @ApiProperty({ enum: ['AUTHOR', 'SYSTEM', 'EDITOR'] }) source!: string;
+  @ApiProperty({ type: Boolean }) confirmed!: boolean;
+}
 export class CommunityPostInputDto {
+  @ApiPropertyOptional({ type: Boolean }) @IsOptional() @IsBoolean() draft?: boolean;
+  @ApiPropertyOptional({ type: String, isArray: true, maxItems: 9 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(9)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  fileIds?: string[];
+  @ApiPropertyOptional({ type: () => EntityTagInputDto, isArray: true, maxItems: 20 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => EntityTagInputDto)
+  entityTags?: EntityTagInputDto[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -193,6 +242,12 @@ export class CommunityPostPatchDto extends PartialType(CommunityPostInputDto) {
 }
 
 export class CommunityPostDto extends PlanRecordDto {
+  @ApiProperty({ type: () => EntityTagDto, isArray: true }) entityTags!: EntityTagDto[];
+  @ApiProperty({ type: () => PlanFileDto, isArray: true }) images!: PlanFileDto[];
+  @ApiPropertyOptional({ type: String }) moderationCaseId?: string;
+  @ApiProperty({ type: Boolean }) canEdit!: boolean;
+  @ApiProperty({ type: Boolean }) canReply!: boolean;
+  @ApiProperty({ type: Boolean }) canAccept!: boolean;
   @ApiProperty({ type: 'string', maxLength: 64 })
   spaceId!: string;
   @ApiProperty({ enum: ['QUESTION', 'ANSWER', 'ARTICLE', 'UPDATE', 'NOTICE', 'CLINIC'] })
@@ -289,6 +344,7 @@ export class CommunityCommentPatchDto extends PartialType(CommunityCommentInputD
 }
 
 export class CommunityCommentDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: String }) moderationCaseId?: string;
   @ApiProperty({
     enum: ['POST', 'SHOW', 'WORK', 'HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION', 'CARD'],
   })
@@ -307,8 +363,8 @@ export class CommunityCommentDto extends PlanRecordDto {
   visibility!: 'PUBLIC' | 'TEAM' | 'PARTIES' | 'EXPERTS';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   clinicSessionId?: string;
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  authorUserId!: string;
+  @ApiProperty({ type: String, nullable: true })
+  authorUserId!: string | null;
   @ApiProperty({ type: () => IdentitySnapshotDto })
   personaSnapshot!: IdentitySnapshotDto;
   @ApiProperty({ enum: ['PENDING_REVIEW', 'PUBLISHED', 'HIDDEN', 'REMOVED'] })
@@ -342,6 +398,7 @@ export class ReactionDto {
 }
 
 export class CommunityFeedDto {
+  @ApiProperty({ type: Boolean }) end!: boolean;
   @ApiProperty({ type: () => CommunityPostDto, isArray: true })
   items!: CommunityPostDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
@@ -486,7 +543,7 @@ export class ContributionDto {
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   kind!: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer' })
   points!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
   refType!: string;
@@ -509,4 +566,72 @@ export class LearningCreditDto {
   year!: number;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   approvedBy?: string;
+}
+
+export class CommunityQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  spaceId?: string;
+  @ApiPropertyOptional({ enum: ['QUESTION', 'ANSWER', 'ARTICLE', 'UPDATE', 'NOTICE', 'CLINIC'] })
+  @IsOptional()
+  @IsIn(['QUESTION', 'ANSWER', 'ARTICLE', 'UPDATE', 'NOTICE', 'CLINIC'])
+  type?: string;
+}
+export class CommunityPostDetailDto extends CommunityPostDto {
+  @ApiProperty({ type: () => CommunityPostDto, isArray: true }) answers!: CommunityPostDto[];
+}
+export class SpaceMemberInputDto {
+  @ApiProperty({ type: String, maxLength: 64 }) @IsString() @MaxLength(64) userId!: string;
+  @ApiProperty({ enum: ['OWNER', 'ADMIN', 'MEMBER', 'READONLY'] })
+  @IsIn(['OWNER', 'ADMIN', 'MEMBER', 'READONLY'])
+  role!: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional()
+  @IsDateString()
+  mutedUntil?: string | null;
+}
+export class SpaceMemberPatchDto extends PartialType(SpaceMemberInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'REMOVED'] })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'REMOVED'])
+  status?: string;
+}
+export class SpaceMemberDto extends PlanRecordDto {
+  @ApiProperty({ type: String }) spaceId!: string;
+  @ApiProperty({ type: String }) userId!: string;
+  @ApiProperty({ type: String }) displayName!: string;
+  @ApiProperty({ enum: ['OWNER', 'ADMIN', 'MEMBER', 'READONLY'] }) role!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'REMOVED'] }) status!: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) mutedUntil?: string;
+}
+export class TrustLevelDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) userId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: 4 }) level!: number;
+  @ApiProperty({ type: 'integer' }) points!: number;
+  @ApiProperty({ type: 'integer', nullable: true }) overrideLevel!: number | null;
+  @ApiProperty({ type: String, isArray: true }) reasons!: string[];
+  @ApiProperty({ type: String, format: 'date-time' }) computedAt!: string;
+  @ApiProperty({ type: 'integer' }) version!: number;
+}
+export class TrustOverrideDto {
+  @ApiProperty({ type: 'integer', nullable: true, minimum: 0, maximum: 4 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(4)
+  overrideLevel!: number | null;
+  @ApiProperty({ type: String, maxLength: 200 }) @IsString() @MaxLength(200) reason!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) version!: number;
+}
+export class CommunityDigestDto extends PlanRecordDto {
+  @ApiProperty({ type: String }) userId!: string;
+  @ApiProperty({ type: String }) week!: string;
+  @ApiProperty({ enum: ['DRAFT', 'APPROVED', 'SENT', 'CANCELLED'] }) status!: string;
+  @ApiProperty({ type: () => CommunityPostDto, isArray: true }) posts!: CommunityPostDto[];
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) sentAt?: string;
+  @ApiPropertyOptional({ type: String }) provider?: string;
 }

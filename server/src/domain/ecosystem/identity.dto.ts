@@ -1,20 +1,20 @@
-import { IsDefined } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsIn,
-  IsBoolean,
-  IsInt,
-  Min,
-  IsString,
-  MaxLength,
-  MinLength,
-  IsDateString,
-  ValidateNested,
-  IsArray,
   ArrayMaxSize,
   ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsDefined,
+  IsIn,
+  IsInt,
   IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { PlanRecordDto, PolicyValueDto, ResolvedPolicyDto } from './shared.dto';
 
@@ -528,8 +528,8 @@ export class IdentitySnapshotDto {
 export class ScopeTreeNodeDto {
   @ApiProperty() id!: string;
   @ApiPropertyOptional() parentId?: string;
-  @ApiProperty({ enum: ['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP'] }) scopeType!:
-    'PLATFORM' | 'REGION' | 'SCHOOL' | 'TEAM' | 'ORG' | 'CAMP';
+  @ApiProperty({ enum: ['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP', 'SPACE'] })
+  scopeType!: 'PLATFORM' | 'REGION' | 'SCHOOL' | 'TEAM' | 'ORG' | 'CAMP' | 'SPACE';
   @ApiProperty() scopeId!: string;
   @ApiProperty() label!: string;
   @ApiProperty({ type: 'integer', minimum: 0 }) assignedCount!: number;

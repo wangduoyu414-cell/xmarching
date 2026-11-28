@@ -1,29 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulid';
-import { GraphAccess, GraphTx } from './graph-access';
-import { Principal } from '../auth/sessions';
 import { AuditActor } from '../../common/audit';
-import { BizException } from '../../common/errors/biz.exception';
-import { Providers } from '../../infra/providers';
-import { Env } from '../../config/env';
-import { RateLimit } from '../../common/redis-tools';
 import { sha256 } from '../../common/crypto';
+import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
+import { RateLimit } from '../../common/redis-tools';
+import { Env } from '../../config/env';
 import { Follow, ShareCard } from '../../generated/prisma/client';
-import { EcosystemPolicies } from './policies';
+import { Providers } from '../../infra/providers';
+import { Principal } from '../auth/sessions';
 import { analyticsEnabled, recordActivity } from './activity-facts';
+import { CommunityAccess } from './community-access';
+import { GraphAccess, GraphTx } from './graph-access';
+import {
+  FollowDeleteInputDto,
+  FollowDto,
+  FollowInputDto,
+  ShareCardDto,
+  ShareCardInputDto,
+  VerifyResultDto,
+} from './graph.dto';
+import { EcosystemPolicies } from './policies';
 import { schoolRecord } from './school-access';
 import { renderSharePoster } from './share-poster';
 import { PlanListQueryDto } from './shared.dto';
-import {
-  FollowInputDto,
-  FollowDeleteInputDto,
-  FollowDto,
-  ShareCardInputDto,
-  ShareCardDto,
-  VerifyResultDto,
-} from './graph.dto';
 
 const label = (value: unknown): string => {
   if (typeof value === 'string') return value;
@@ -42,6 +43,7 @@ type PublicRecord = { title: string; path: string; source: string };
 export class GraphSharing {
   constructor(
     private readonly access: GraphAccess,
+    private readonly community: CommunityAccess,
     private readonly providers: Providers,
     private readonly env: Env,
     private readonly policies: EcosystemPolicies,
@@ -122,29 +124,38 @@ export class GraphSharing {
     }
   }
   async follow(p: Principal, input: FollowInputDto | FollowDeleteInputDto, remove = false) {
-    return this.access.run(p, async (tx) => {
-      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
-      const key = { userId: p.id, targetType: input.targetType, targetId: input.targetId };
-      if (remove) {
-        await tx.follow.deleteMany({ where: key });
-        return { ok: true };
-      }
-      if (['GEAR', 'SPACE', 'POST'].includes(input.targetType))
-        throw new BizException('NOT_IMPLEMENTED', 501);
-      if (!(await this.target(tx, input.targetType, input.targetId)))
-        throw new BizException('NOT_FOUND');
-      const level = (input as FollowInputDto).level;
-      const old = await tx.follow.findUnique({ where: { userId_targetType_targetId: key } });
-      const row =
-        old?.level === level
-          ? old
-          : await tx.follow.upsert({
-              where: { userId_targetType_targetId: key },
-              create: { ...key, id: ulid(), level },
-              update: { level, version: { increment: 1 } },
-            });
-      return followView(row);
-    });
+    return this.access.run(
+      p,
+      async (tx) => {
+        if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+        const key = { userId: p.id, targetType: input.targetType, targetId: input.targetId };
+        if (remove) {
+          await tx.follow.deleteMany({ where: key });
+          return { ok: true };
+        }
+        if (input.targetType === 'GEAR') throw new BizException('NOT_IMPLEMENTED', 501);
+        if (['SPACE', 'POST'].includes(input.targetType)) {
+          await this.access.feature(tx, 'community');
+          if (input.targetType === 'SPACE') await this.community.space(tx, p, input.targetId);
+          else await this.community.post(tx, p, input.targetId);
+        } else if (!(await this.target(tx, input.targetType, input.targetId)))
+          throw new BizException('NOT_FOUND');
+        const level = (input as FollowInputDto).level;
+        const old = await tx.follow.findUnique({ where: { userId_targetType_targetId: key } });
+        const row =
+          old?.level === level
+            ? old
+            : await tx.follow.upsert({
+                where: { userId_targetType_targetId: key },
+                create: { ...key, id: ulid(), level },
+                update: { level, version: { increment: 1 } },
+              });
+        return followView(row);
+      },
+      'ecosystem_graph',
+      true,
+      ['SPACE', 'POST'].includes(input.targetType) ? 'community' : 'graph',
+    );
   }
   async follows(p: Principal, q: PlanListQueryDto) {
     return this.access.run(
@@ -168,6 +179,7 @@ export class GraphSharing {
       },
       'ecosystem_graph',
       false,
+      ['SPACE', 'POST'].includes(q.targetType ?? '') ? 'community' : 'graph',
     );
   }
   shareUrl(code: string) {

@@ -1,24 +1,27 @@
-import 'reflect-metadata';
 import type {
-  SchemaObject,
-  ReferenceObject,
   OperationObject,
+  ReferenceObject,
+  SchemaObject,
 } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { validate } from 'class-validator';
-import { plainToInstance } from 'class-transformer';
-import { FEATURE_DEFAULTS, POLICY_CATALOG } from '../src/domain/ecosystem/policy.catalog';
+import 'reflect-metadata';
 import {
   ACTIVITY_EVENTS,
   NOTIFICATION_CATALOG,
   NOTIFICATION_RULES,
 } from '../src/domain/ecosystem/activity.catalog';
-import { PersonaInputDto, PersonaPatchDto } from '../src/domain/ecosystem/identity.dto';
-import { PolicySettingInputDto } from '../src/domain/ecosystem/identity.dto';
-import { PolicyValueDto } from '../src/domain/ecosystem/shared.dto';
+import {
+  PersonaInputDto,
+  PersonaPatchDto,
+  PolicySettingInputDto,
+} from '../src/domain/ecosystem/identity.dto';
 import { DealReviewInputDto } from '../src/domain/ecosystem/matching.dto';
 import { ActivityEventInputDto } from '../src/domain/ecosystem/operations.dto';
+import { FEATURE_DEFAULTS, POLICY_CATALOG } from '../src/domain/ecosystem/policy.catalog';
+import { PolicyValueDto } from '../src/domain/ecosystem/shared.dto';
 
 const read = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf8');
 const plan = read('docs/10-开发总计划-v1.md');
@@ -82,6 +85,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'guardian.requests',
       'learning.attendance',
       'learning.commerce',
+      'community.contributions',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);
@@ -93,9 +97,14 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([a-z_]+)`/g),
   ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
-  expect(NOTIFICATION_CATALOG).toHaveLength(20);
+  expect(NOTIFICATION_CATALOG).toHaveLength(21);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(
-    expect.arrayContaining(['claim_result', 'verification_result', 'learning_entitlement']),
+    expect.arrayContaining([
+      'claim_result',
+      'verification_result',
+      'learning_entitlement',
+      'moderation_result',
+    ]),
   );
   expect(NOTIFICATION_RULES.honorQuietHours).toBe(true);
   expect(NOTIFICATION_RULES.honorCategoryUnsubscribe).toBe(true);

@@ -9,9 +9,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { FilePurpose } from '../../generated/prisma/client';
 import { PaginationDto } from '../../common/pagination';
+import { FilePurpose } from '../../generated/prisma/client';
 export const USER_PURPOSES = [
+  'COMMUNITY_IMAGE',
   'HOMEWORK_MEDIA',
   'HOMEWORK_FEEDBACK',
   'AVATAR',

@@ -1,5 +1,3 @@
-import { SOCIAL_PLATFORMS, SOCIAL_PLACEMENTS, type SocialPlacement } from './social';
-import { HomeHeroSettingDto } from './home-hero.dto';
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -17,13 +15,15 @@ import {
   IsObject,
   IsString,
   Length,
+  Matches,
   Max,
   MaxLength,
-  Matches,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { HomeHeroSettingDto } from './home-hero.dto';
+import { SOCIAL_PLACEMENTS, SOCIAL_PLATFORMS, type SocialPlacement } from './social';
 export class AppBasicSettingDto {
   @ApiProperty({ enum: ['Asia/Shanghai'] })
   @IsIn(['Asia/Shanghai'])
@@ -413,6 +413,12 @@ export class UploadLimitSettingDto {
     'PUBLIC' | 'PRIVATE';
 }
 export class UploadLimitsSettingDto {
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
+  COMMUNITY_IMAGE!: UploadLimitSettingDto;
   @ApiProperty({ type: UploadLimitSettingDto })
   @IsDefined()
   @IsObject()

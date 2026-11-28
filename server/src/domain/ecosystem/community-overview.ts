@@ -1,18 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { Db } from '../../infra/prisma';
 import { resolveText } from '../../common/i18n';
 import { Prisma } from '../../generated/prisma/client';
+import { Db } from '../../infra/prisma';
+import { CommunityAccess } from './community-access';
 import { beijingDay, dayStart, fallbackSeasonYear } from './metrics';
 
 @Injectable()
 export class CommunityOverview {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly community: CommunityAccess,
+  ) {}
   async read(lang: string) {
     return this.db.client.$transaction(async (tx) => {
       const now = new Date();
       const [flags, season, locales] = await Promise.all([
         tx.featureFlag.findMany({
-          where: { key: { in: ['graph', 'organizations', 'claims', 'analytics', 'yearbook'] } },
+          where: {
+            key: { in: ['graph', 'organizations', 'claims', 'analytics', 'yearbook', 'community'] },
+          },
         }),
         tx.season.findFirst({ where: { isCurrent: true, status: 'PUBLISHED', deletedAt: null } }),
         tx.locale.findMany(),
@@ -99,6 +105,39 @@ export class CommunityOverview {
           ];
         })
         .sort((a, b) => a.date.localeCompare(b.date) || a.eventSlug.localeCompare(b.eventSlug));
+      let answeredQuestions: number | null = null;
+      if (enabled('community')) {
+        const questions = await tx.communityPost.findMany({
+          where: {
+            AND: [
+              await this.community.postWhere(tx),
+              {
+                type: 'QUESTION',
+                status: 'PUBLISHED',
+                createdAt: { gte: start, lt: end },
+                acceptedAnswerId: { not: null },
+              },
+            ],
+          },
+          select: { id: true, acceptedAnswerId: true },
+        });
+        const answers = await tx.communityPost.findMany({
+          where: {
+            AND: [
+              await this.community.postWhere(tx),
+              {
+                id: { in: questions.map((q) => q.acceptedAnswerId!) },
+                type: 'ANSWER',
+                status: 'PUBLISHED',
+              },
+            ],
+          },
+          select: { id: true, parentId: true },
+        });
+        answeredQuestions = questions.filter((q) =>
+          answers.some((a) => a.id === q.acceptedAnswerId && a.parentId === q.id),
+        ).length;
+      }
       return {
         year,
         phase: phase
@@ -113,7 +152,7 @@ export class CommunityOverview {
         counts: {
           activeTeams: snapshot ? Number(snapshot.value) : null,
           shows: shows ? Number(shows[0]?.value ?? 0n) : null,
-          answeredQuestions: null,
+          answeredQuestions,
           newOrgs: newOrgs ? Number(newOrgs[0]?.value ?? 0n) : null,
         },
         activeTeamsAsOf: snapshot?.date.toISOString().slice(0, 10) ?? null,

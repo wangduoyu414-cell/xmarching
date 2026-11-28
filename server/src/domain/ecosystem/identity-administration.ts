@@ -1,22 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
-import { Db } from '../../infra/prisma';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
-import { Region, Prisma } from '../../generated/prisma/client';
+import { Prisma, Region } from '../../generated/prisma/client';
+import { Db } from '../../infra/prisma';
 import { lockConfiguration } from '../site/configuration';
+import { activeRoles, assertTabs, parseInstant, PERSONAS } from './identity';
 import {
   RegionInputDto,
   RegionPatchDto,
-  TabConfigInputDto,
-  TabConfigPatchDto,
+  ScopeTreeNodeDto,
   SeasonPhaseInputDto,
   SeasonPhasePatchDto,
-  ScopeTreeNodeDto,
+  TabConfigInputDto,
+  TabConfigPatchDto,
 } from './identity.dto';
 import { PlanListQueryDto } from './shared.dto';
-import { assertTabs, PERSONAS, parseInstant, activeRoles } from './identity';
 
 const regionView = (r: Region) => ({
   code: r.code,
@@ -32,7 +32,7 @@ export class IdentityAdministration {
     private readonly audit: Audit,
   ) {}
   async scopeTree(): Promise<ScopeTreeNodeDto[]> {
-    const [regions, schools, teams, roles, orgs, camps] = await Promise.all([
+    const [regions, schools, teams, roles, orgs, camps, spaces] = await Promise.all([
       this.db.client.region.findMany({ orderBy: { code: 'asc' } }),
       this.db.client.school.findMany({
         where: { mergedIntoId: null, status: { not: 'REJECTED' } },
@@ -56,6 +56,7 @@ export class IdentityAdministration {
         select: { id: true, title: true },
         orderBy: { startAt: 'desc' },
       }),
+      this.db.client.space.findMany({ where: { status: 'ACTIVE' }, orderBy: { sort: 'asc' } }),
     ]);
     const users = new Set(
       (
@@ -139,6 +140,19 @@ export class IdentityAdministration {
         placeholderCount: 0,
       });
     }
+    for (const space of spaces)
+      nodes.push({
+        id: 'SPACE:' + space.id,
+        parentId:
+          space.scopeType === 'PLATFORM'
+            ? 'PLATFORM:PLATFORM'
+            : space.scopeType + ':' + space.scopeId,
+        scopeType: 'SPACE',
+        scopeId: space.id,
+        label: space.name,
+        assignedCount: 0,
+        placeholderCount: 0,
+      });
     const indexed = new Map(nodes.map((r) => [r.id, r]));
     for (const role of roles) {
       const node = indexed.get(role.scopeType + ':' + role.scopeId);

@@ -1,5 +1,18 @@
 # 前端联调补充
 
+## WP2.1–2.3 社区与治理（2026-11-28）
+
+**代码完成、本地流程完成；外部平台实测未完成。** 后台已有“社区与问答”“审核与治理”。DEV/TEST 迁移累计 44 项，community 开关保持关闭；北京仍为 `54e5ddd`，待 Claude 社区页面接通后备份并更新。
+
+- 分区/帖子/回答/采纳/评论/反应、相似问题、关注流已实现；详情含 `images`、`entityTags`、`moderationCaseId`、`canEdit/canReply/canAccept`，问题详情默认前 20 个回答，完整列表走 `GET posts/{id}/answers`。关注流最后一页 `end=true`。只开社区时，关注列表须带 `targetType=SPACE` 或 `POST`。
+- 作者通过 `me/moderation-cases` 与详情查看审核及提交申诉；版主通过 `spaces/{spaceId}/moderation-cases` 查看本区队列并通过/隐藏/上报。版主默认空缺，须在范围角色后台任命当前有效认证的成年教师/专家，不能审核本人内容或全站封禁。
+- 审核图片、申诉材料返回 60 秒私有签名地址；客户端不应缓存。问答数已接社区概览，只计当前赛季公开且采纳仍有效的问题。发布会保存身份快照；未成年人昵称遮蔽，私有范围角色不外泄。
+- 信任等级、贡献及学时已接；周报审核后写站内通知。内容安全和服务号适配默认 MOCK，不能据此声称平台实测通过。默认数值及成绩时间假设见 backend-questions。
+
+验证：`pnpm --dir server test:e2e --runTestsByPath test/community-e2e.spec.ts test/community-overview-e2e.spec.ts` **6/6 通过**；社区单元与计划契约 **10/10 通过**；OpenAPI 导出、类型生成、ESLint、后台构建通过。浏览器完成原文/机器结论查看、审核通过、列表变为已处理且操作消失，零控制台错误；数据库复核已保存，临时账号与内容已清理。演示重复执行不改已有记录及开关。独立只读权限复核未发现阻断，仅覆盖社区访问/治理/注销，不代表外部平台验收。
+
+证据集中于 `server/.local/full-plan/community-{e2e-final,governance-final,unit-contract,openapi-final,types,lint-final,admin-build,ui-cleanup,seed-final}.log`。最后补齐注销后的后台身份占位与摘要取消关注过滤，社区 4 项再次通过，概览 2 项证据仍有效。早期编译及测试夹具/请求与契约问题已修正；未绕过测试或修改生产规则迎合测试。原 Vite 大包警告保留。
+
 ## FR-19 我的作业（2026-11-28）
 
 `GET /me/homework?status=OPEN` 已实现，含截止时间、所属乐团名称和自己的提交状态；教师列表、评分、按拍点评及私有媒体读取同步可用，见 [作业交付](backend-homework-report.md)。乐团/声部代码与本地流程完成；学习营关联随下一模块接通，微信真机未实测。

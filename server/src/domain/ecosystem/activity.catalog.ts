@@ -56,6 +56,13 @@ export const NORTH_STAR_DEFINITION = {
 
 export const NOTIFICATION_CATALOG = [
   {
+    key: 'moderation_result',
+    category: 'APPLICATIONS',
+    timing: 'IMMEDIATE',
+    channels: ['INBOX'],
+    audience: 'USER',
+  },
+  {
     key: 'learning_entitlement',
     category: 'APPLICATIONS',
     timing: 'IMMEDIATE',

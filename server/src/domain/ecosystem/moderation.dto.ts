@@ -1,17 +1,17 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
-  IsIn,
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
+  IsDateString,
+  IsIn,
   IsInt,
-  Min,
+  IsOptional,
   IsString,
   MaxLength,
-  IsDateString,
-  IsArray,
-  ArrayMaxSize,
-  IsOptional,
+  Min,
 } from 'class-validator';
-import { PlanRecordDto } from './shared.dto';
+import { PlanFileDto, PlanRecordDto } from './shared.dto';
 
 export class CommunityReportInputDto {
   @ApiProperty({ enum: ['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'] })
@@ -52,6 +52,9 @@ export class CommunityReportDto extends PlanRecordDto {
 }
 
 export class SanctionDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) version!: number;
+  @ApiProperty({ type: Boolean }) active!: boolean;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) revokedAt?: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -85,6 +88,8 @@ export class AppealInputDto {
 }
 
 export class AppealDto {
+  @ApiProperty({ type: () => PlanFileDto, isArray: true }) evidence!: PlanFileDto[];
+  @ApiProperty({ type: 'integer', minimum: 1 }) version!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -93,8 +98,8 @@ export class AppealDto {
   userId!: string;
   @ApiProperty({ type: 'string', maxLength: 20000 })
   text!: string;
-  @ApiProperty({ enum: ['PENDING', 'UPHELD', 'OVERTURNED'] })
-  status!: 'PENDING' | 'UPHELD' | 'OVERTURNED';
+  @ApiProperty({ enum: ['PENDING', 'UPHELD', 'OVERTURNED', 'CANCELLED'] })
+  status!: 'PENDING' | 'UPHELD' | 'OVERTURNED' | 'CANCELLED';
   @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
   decisionReason?: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
@@ -102,6 +107,14 @@ export class AppealDto {
 }
 
 export class ModerationCaseDto {
+  @ApiProperty({ type: () => PlanFileDto, isArray: true }) images!: PlanFileDto[];
+  @ApiProperty({ enum: ['OPEN', 'DECIDED', 'SUPERSEDED'] }) status!: string;
+  @ApiProperty({ type: String }) original!: string;
+  @ApiPropertyOptional({ type: String }) authorUserId?: string;
+  @ApiPropertyOptional({ type: String }) reason?: string;
+  @ApiProperty({ type: Boolean }) requiresHuman!: boolean;
+  @ApiProperty({ type: 'integer' }) targetVersion!: number;
+  @ApiProperty({ type: () => SanctionDto, isArray: true }) authorSanctions!: SanctionDto[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })

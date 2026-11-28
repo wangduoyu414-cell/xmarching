@@ -984,6 +984,171 @@
       "description": "家长可见范围"
     },
     {
+      "key": "community.contributions",
+      "label": "社区贡献、信任与排序",
+      "feature": "community",
+      "scopes": [
+        "PLATFORM"
+      ],
+      "merge": "OBJECT_STRICT",
+      "minor": {
+        "kind": "OBJECT",
+        "fields": [
+          {
+            "key": "level1",
+            "value": "5"
+          },
+          {
+            "key": "level2",
+            "value": "20"
+          },
+          {
+            "key": "level3",
+            "value": "100"
+          },
+          {
+            "key": "level4",
+            "value": "500"
+          },
+          {
+            "key": "postPoints",
+            "value": "1"
+          },
+          {
+            "key": "answerPoints",
+            "value": "10"
+          },
+          {
+            "key": "usefulPoints",
+            "value": "1"
+          },
+          {
+            "key": "expertPoints",
+            "value": "5"
+          },
+          {
+            "key": "creditPoints",
+            "value": "5"
+          },
+          {
+            "key": "reportPoints",
+            "value": "1"
+          },
+          {
+            "key": "violationPoints",
+            "value": "10"
+          },
+          {
+            "key": "muteHours",
+            "value": "168"
+          },
+          {
+            "key": "answerMinutes",
+            "value": "15"
+          },
+          {
+            "key": "expertWeight",
+            "value": "300"
+          },
+          {
+            "key": "teacherWeight",
+            "value": "200"
+          },
+          {
+            "key": "memberWeight",
+            "value": "100"
+          },
+          {
+            "key": "acceptedWeight",
+            "value": "200"
+          },
+          {
+            "key": "endorseWeight",
+            "value": "150"
+          }
+        ]
+      },
+      "adult": {
+        "kind": "OBJECT",
+        "fields": [
+          {
+            "key": "level1",
+            "value": "5"
+          },
+          {
+            "key": "level2",
+            "value": "20"
+          },
+          {
+            "key": "level3",
+            "value": "100"
+          },
+          {
+            "key": "level4",
+            "value": "500"
+          },
+          {
+            "key": "postPoints",
+            "value": "1"
+          },
+          {
+            "key": "answerPoints",
+            "value": "10"
+          },
+          {
+            "key": "usefulPoints",
+            "value": "1"
+          },
+          {
+            "key": "expertPoints",
+            "value": "5"
+          },
+          {
+            "key": "creditPoints",
+            "value": "5"
+          },
+          {
+            "key": "reportPoints",
+            "value": "1"
+          },
+          {
+            "key": "violationPoints",
+            "value": "10"
+          },
+          {
+            "key": "muteHours",
+            "value": "168"
+          },
+          {
+            "key": "answerMinutes",
+            "value": "15"
+          },
+          {
+            "key": "expertWeight",
+            "value": "300"
+          },
+          {
+            "key": "teacherWeight",
+            "value": "200"
+          },
+          {
+            "key": "memberWeight",
+            "value": "100"
+          },
+          {
+            "key": "acceptedWeight",
+            "value": "200"
+          },
+          {
+            "key": "endorseWeight",
+            "value": "150"
+          }
+        ]
+      },
+      "options": [],
+      "description": "社区贡献、信任与排序"
+    },
+    {
       "key": "community.publicPost",
       "label": "公开发帖与回答",
       "feature": "community",
@@ -1881,6 +2046,15 @@
     "requireBoth": true
   },
   "notifications": [
+    {
+      "key": "moderation_result",
+      "category": "APPLICATIONS",
+      "timing": "IMMEDIATE",
+      "channels": [
+        "INBOX"
+      ],
+      "audience": "USER"
+    },
     {
       "key": "learning_entitlement",
       "category": "APPLICATIONS",

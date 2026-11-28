@@ -1,20 +1,20 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
+import { Audit, AuditActor } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
+import { validateLText } from '../../common/i18n';
+import { logger } from '../../common/logging';
+import { pageResult, parseSort } from '../../common/pagination';
+import { FilePurpose, Prisma, File as StoredFile } from '../../generated/prisma/client';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
-import { File as StoredFile, FilePurpose, Prisma } from '../../generated/prisma/client';
-import { Settings, businessDate } from '../site/settings';
 import { Jobs } from '../../jobs/jobs';
-import { Principal } from '../auth/sessions';
-import { AdminAuth } from '../auth/admin-auth';
 import { lockAccount } from '../auth/account-state';
-import { BizException } from '../../common/errors/biz.exception';
-import { Audit, AuditActor } from '../../common/audit';
-import { logger } from '../../common/logging';
-import { parseSort, pageResult } from '../../common/pagination';
-import { validateLText } from '../../common/i18n';
-import { ADMIN_PURPOSES, USER_PURPOSES, UploadInputDto, FileQueryDto } from './dto';
+import { AdminAuth } from '../auth/admin-auth';
+import { Principal } from '../auth/sessions';
+import { Settings, businessDate } from '../site/settings';
+import { ADMIN_PURPOSES, FileQueryDto, USER_PURPOSES, UploadInputDto } from './dto';
 import { MIME_EXT, sniffFile } from './sniff';
 interface Limit {
   mime: string[];
@@ -68,7 +68,9 @@ export class Files implements OnApplicationBootstrap {
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
     const limit = await this.limit(purpose);
     if (
-      ['VERIFICATION_EVIDENCE', 'HOMEWORK_MEDIA', 'HOMEWORK_FEEDBACK'].includes(purpose) &&
+      ['COMMUNITY_IMAGE', 'VERIFICATION_EVIDENCE', 'HOMEWORK_MEDIA', 'HOMEWORK_FEEDBACK'].includes(
+        purpose,
+      ) &&
       limit?.bucket !== 'PRIVATE'
     )
       throw new BizException('VALIDATION_FAILED', 400, {
@@ -91,6 +93,11 @@ export class Files implements OnApplicationBootstrap {
     await this.db.client.$transaction(
       async (tx) => {
         await this.writer(tx, p);
+        if (
+          purpose === 'COMMUNITY_IMAGE' &&
+          !(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled
+        )
+          throw new BizException('FEATURE_DISABLED');
         if (
           purpose.startsWith('HOMEWORK_') &&
           p.typ === 'user' &&

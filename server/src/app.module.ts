@@ -243,6 +243,12 @@ import { OpsDigests, OpsDigestAdapter } from './domain/ecosystem/ops-digests';
 
 import { EcosystemActivity } from './domain/ecosystem/activity';
 import { EcosystemMetrics } from './domain/ecosystem/metrics';
+import { Community } from './domain/ecosystem/community';
+import { CommunityAccess } from './domain/ecosystem/community-access';
+import { CommunityInteractions } from './domain/ecosystem/community-interactions';
+import { CommunityProgress } from './domain/ecosystem/community-progress';
+import { CommunityModeration } from './domain/ecosystem/moderation';
+import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
@@ -365,6 +371,12 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     AdminNewsletterController,
   ],
   providers: [
+    CommunityProviders,
+    Community,
+    CommunityAccess,
+    CommunityInteractions,
+    CommunityModeration,
+    CommunityProgress,
     CommunityOverview,
     EcosystemActivity,
     SchoolAccess,

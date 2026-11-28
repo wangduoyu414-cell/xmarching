@@ -1,14 +1,15 @@
-import { resolveText } from '../../common/i18n';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
-import { Db } from '../../infra/prisma';
-import { Prisma, ScopeRole, UserPersona } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
+import { resolveText } from '../../common/i18n';
 import { pageResult } from '../../common/pagination';
-import { Principal } from '../auth/sessions';
+import { Prisma, ScopeRole, UserPersona } from '../../generated/prisma/client';
+import { Db } from '../../infra/prisma';
 import { lockAccount } from '../auth/account-state';
+import { Principal } from '../auth/sessions';
 import { lockConfiguration } from '../site/configuration';
+import { certifiedCommunityUser } from './community-scope';
 import { EcosystemFeatures } from './features';
 import {
   PersonaDto,
@@ -390,6 +391,11 @@ export class EcosystemIdentity {
         !(await tx.team.findFirst({ where: { id: scopeId, deletedAt: null } }))
       )
         throw new BizException('NOT_FOUND');
+      if (
+        scopeType === 'SPACE' &&
+        !(await tx.space.count({ where: { id: scopeId, status: 'ACTIVE' } }))
+      )
+        throw new BizException('NOT_FOUND');
       if (scopeType === 'CAMP' && !(await tx.camp.count({ where: { id: scopeId } })))
         throw new BizException('NOT_FOUND');
       if (userId) {
@@ -402,7 +408,12 @@ export class EcosystemIdentity {
           }))
         )
           throw new BizException('NOT_FOUND');
-        if (!['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP'].includes(scopeType))
+        if (
+          scopeType === 'SPACE' &&
+          (role !== 'MODERATOR' || !(await certifiedCommunityUser(tx, userId)))
+        )
+          throw new BizException('FORBIDDEN');
+        if (!['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP', 'SPACE'].includes(scopeType))
           throw new BizException('INVALID_STATE_TRANSITION', 422, {
             reason: 'Create the target scope before assigning its user',
           });

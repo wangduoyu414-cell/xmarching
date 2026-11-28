@@ -1,9 +1,9 @@
-import { resolveText } from '../../common/i18n';
-import { encrypt, decrypt } from '../../common/crypto';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
+import { decrypt, encrypt } from '../../common/crypto';
 import { BizException } from '../../common/errors/biz.exception';
+import { resolveText } from '../../common/i18n';
 import { pageResult, PaginationDto } from '../../common/pagination';
 import { Env } from '../../config/env';
 import { Homework, HomeworkSubmission, Prisma } from '../../generated/prisma/client';
@@ -22,14 +22,14 @@ import {
 import { EcosystemPolicies } from '../ecosystem/policies';
 import { schoolNotice, schoolRecord } from '../ecosystem/school-access';
 import { Files } from '../files/files';
+import { beijingDay } from './checkin-rules';
+import { homeworkAnchor, homeworkExpiry } from './homework-rules';
 import {
   HomeworkQueryDto,
   HomeworkReturnInputDto,
   HomeworkReviewInputDto,
   HomeworkSubmissionQueryDto,
 } from './homework.dto';
-import { beijingDay } from './checkin-rules';
-import { homeworkAnchor, homeworkExpiry } from './homework-rules';
 
 const submissionView = (s: HomeworkSubmission, userName?: string, homeworkTitle?: string) => ({
   id: s.id,
@@ -449,7 +449,7 @@ export class HomeworkService implements OnApplicationBootstrap {
       return submissionView(s, undefined, h.title);
     });
   }
-  private async submission(tx: GraphTx, p: Principal, id: string, teacher = false) {
+  async submission(tx: GraphTx, p: Principal, id: string, teacher = false) {
     await tx.$queryRaw`SELECT id FROM homework_submissions WHERE id=${id} FOR UPDATE`;
     const s = await tx.homeworkSubmission.findUnique({ where: { id } });
     if (!s || s.retainUntil <= new Date()) throw new BizException('NOT_FOUND');

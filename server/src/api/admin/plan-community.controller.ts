@@ -1,47 +1,279 @@
-import { HttpRequest } from '../../common/http';
-import { auditActor, TransactionalAudit } from '../../common/audit';
-import { Idempotency } from '../../common/redis-tools';
-import { planWrite } from '../../common/plan-mutation';
-import { CommunityTerms } from '../../domain/ecosystem/community-terms';
-import { PlanMutation } from '../../common/plan-mutation';
 import {
-  Controller,
   Body,
-  Query,
-  Get,
-  Post,
-  Patch,
+  Controller,
   Delete,
+  Get,
   HttpCode,
-  Req,
   Param,
+  Patch,
+  Post,
+  Query,
+  Req,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
-import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
+import { ApiExtension, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { auditActor, TransactionalAudit } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
+import { HttpRequest } from '../../common/http';
+import { ApiDataResponse } from '../../common/openapi';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { Idempotency } from '../../common/redis-tools';
+import { ErrorResponseDto } from '../../common/response.dto';
+import { AdminAudience, RequirePermissions } from '../../common/security';
+import { Community } from '../../domain/ecosystem/community';
+import { CommunityProgress } from '../../domain/ecosystem/community-progress';
+import { CommunityTerms } from '../../domain/ecosystem/community-terms';
 import {
-  SpaceInputDto,
-  SpacePatchDto,
-  SpaceDto,
-  CommunityTermInputDto,
-  CommunityTermPatchDto,
-  CommunityTermDto,
+  ClinicSessionDto,
   ClinicSessionInputDto,
   ClinicSessionPatchDto,
-  ClinicSessionDto,
+  CommunityDigestDto,
+  CommunityPostDetailDto,
+  CommunityPostDto,
+  CommunityQueryDto,
+  CommunityTermDto,
+  CommunityTermInputDto,
+  CommunityTermPatchDto,
+  SpaceDto,
+  SpaceInputDto,
+  SpaceMemberDto,
+  SpaceMemberInputDto,
+  SpaceMemberPatchDto,
+  SpacePatchDto,
+  TrustLevelDto,
+  TrustOverrideDto,
 } from '../../domain/ecosystem/community.dto';
-import { PlanOkDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
-
+import { PlanDecisionDto, PlanListQueryDto, PlanOkDto } from '../../domain/ecosystem/shared.dto';
 @ApiTags('Plan · community · admin')
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanCommunityAdminController {
   constructor(
+    private readonly community: Community,
+    private readonly progress: CommunityProgress,
     private readonly terms: CommunityTerms,
     private readonly idem: Idempotency,
   ) {}
+  @Get('spaces')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiOperation({ operationId: 'PlanCommunityAdminController_getSpaces', summary: 'GET /spaces' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceDto, { page: true })
+  getSpaces(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.community.spaces(req.principal!, query);
+  }
+  @Get('community-posts')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getCommunityPosts',
+    summary: 'GET /community-posts',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto, { page: true })
+  getCommunityPosts(@Req() req: HttpRequest, @Query() query: CommunityQueryDto) {
+    return this.community.list(req.principal!, query);
+  }
+  @Get('spaces/:id/members')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getSpacesIdMembers',
+    summary: 'GET /spaces/:id/members',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceMemberDto, { page: true })
+  getSpacesIdMembers(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: PlanListQueryDto,
+  ) {
+    return this.community.members(req.principal!, id, query);
+  }
+  @Get('trust-levels')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getTrustLevels',
+    summary: 'GET /trust-levels',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TrustLevelDto, { page: true })
+  getTrustLevels(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.progress.trusts(req.principal!, query);
+  }
+  @Get('community-digests')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getCommunityDigests',
+    summary: 'GET /community-digests',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityDigestDto, { page: true })
+  getCommunityDigests(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.progress.digests(req.principal!, query);
+  }
+  @Get('spaces/:id')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getSpacesId',
+    summary: 'GET /spaces/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceDto)
+  getSpacesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.community.space(req.principal!, id);
+  }
+  @Get('community-posts/:id')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getCommunityPostsId',
+    summary: 'GET /community-posts/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDetailDto)
+  getCommunityPostsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.community.detail(req.principal!, id);
+  }
+  @Get('trust-levels/:id')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getTrustLevelsId',
+    summary: 'GET /trust-levels/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TrustLevelDto)
+  getTrustLevelsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.progress.getTrust(req.principal!, id);
+  }
+  @Get('community-digests/:id')
+  @RequirePermissions('ecosystem_community:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_getCommunityDigestsId',
+    summary: 'GET /community-digests/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityDigestDto)
+  getCommunityDigestsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.progress.digests(req.principal!, { page: 1, pageSize: 20 }, id);
+  }
+  @Post('spaces')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @ApiOperation({ operationId: 'PlanCommunityAdminController_postSpaces', summary: 'POST /spaces' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceDto)
+  postSpaces(@Req() req: HttpRequest, @Body() input: SpaceInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.community.saveSpace(req.principal!, input, auditActor(req)),
+    );
+  }
+  @Patch('spaces/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_patchSpacesId',
+    summary: 'PATCH /spaces/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceDto)
+  patchSpacesId(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: SpacePatchDto) {
+    return planWrite(this.idem, req, () =>
+      this.community.saveSpace(req.principal!, input, auditActor(req), id),
+    );
+  }
+  @Post('spaces/:id/members')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_postSpacesIdMembers',
+    summary: 'POST /spaces/:id/members',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceMemberDto)
+  postSpacesIdMembers(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: SpaceMemberInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.community.member(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Patch('spaces/:id/members/:memberId')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'memberId', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_patchSpacesIdMembers',
+    summary: 'PATCH /spaces/:id/members/:memberId',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SpaceMemberDto)
+  patchSpacesIdMembers(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('memberId') memberId: string,
+    @Body() input: SpaceMemberPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.community.member(req.principal!, id, input, auditActor(req), memberId),
+    );
+  }
+  @Patch('trust-levels/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_patchTrustLevelsId',
+    summary: 'PATCH /trust-levels/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TrustLevelDto)
+  patchTrustLevelsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: TrustOverrideDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.progress.override(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('community-digests/:id/review')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_community:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanCommunityAdminController_postCommunityDigestsIdReview',
+    summary: 'POST /community-digests/:id/review',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityDigestDto)
+  postCommunityDigestsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.progress.approveDigest(req.principal!, id, input, auditActor(req)),
+    );
+  }
   @Get('clinic-sessions')
   @ApiOperation({
     operationId: 'PlanCommunityAdminController_getClinicSessions',
@@ -115,52 +347,6 @@ export class PlanCommunityAdminController {
   @TransactionalAudit()
   postCommunityTerms(@Req() req: HttpRequest, @Body() input: CommunityTermInputDto) {
     return planWrite(this.idem, req, () => this.terms.save(req.principal!, input, auditActor(req)));
-  }
-
-  @Get('spaces')
-  @ApiOperation({
-    operationId: 'PlanCommunityAdminController_getSpaces',
-    summary: 'DRAFT · GET /api/admin/v1/spaces',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:read')
-  @ApiDataResponse(SpaceDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSpaces(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_getSpaces',
-    });
-  }
-
-  @Post('spaces')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityAdminController_postSpaces',
-    summary: 'DRAFT · POST /api/admin/v1/spaces',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:write')
-  @HttpCode(200)
-  @ApiDataResponse(SpaceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSpaces(@Body() _input: SpaceInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_postSpaces',
-    });
   }
 
   @Delete('clinic-sessions/:id')
@@ -284,52 +470,5 @@ export class PlanCommunityAdminController {
     return planWrite(this.idem, req, () =>
       this.terms.save(req.principal!, input, auditActor(req), id),
     );
-  }
-
-  @Get('spaces/:id')
-  @ApiOperation({
-    operationId: 'PlanCommunityAdminController_getSpacesId',
-    summary: 'DRAFT · GET /api/admin/v1/spaces/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(SpaceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSpacesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_getSpacesId',
-    });
-  }
-
-  @Patch('spaces/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanCommunityAdminController_patchSpacesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/spaces/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_community:write')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(SpaceDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchSpacesId(@Body() _input: SpacePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'community',
-      operationId: 'PlanCommunityAdminController_patchSpacesId',
-    });
   }
 }

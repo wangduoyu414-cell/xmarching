@@ -1,423 +1,289 @@
-import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, Delete, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
-import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
-  CommunityReportDto,
-  SanctionDto,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { ApiExtension, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { HttpRequest } from '../../common/http';
+import { ApiDataResponse } from '../../common/openapi';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { Idempotency } from '../../common/redis-tools';
+import { AdminAudience, RequirePermissions } from '../../common/security';
+import { CommunityModeration } from '../../domain/ecosystem/moderation';
+import {
   AppealDto,
+  CommunityReportDto,
+  GovernanceStatsDto,
   ModerationCaseDto,
   ModerationDecisionInputDto,
+  ModerationKeywordDto,
   ModerationKeywordInputDto,
   ModerationKeywordPatchDto,
-  ModerationKeywordDto,
-  GovernanceStatsDto,
+  SanctionDto,
 } from '../../domain/ecosystem/moderation.dto';
 import {
-  PlanOkDto,
-  PlanReasonDto,
   PlanDecisionDto,
   PlanListQueryDto,
+  PlanOkDto,
+  PlanReasonDto,
 } from '../../domain/ecosystem/shared.dto';
-
 @ApiTags('Plan · moderation · admin')
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanModerationAdminController {
+  constructor(
+    private readonly moderation: CommunityModeration,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('appeals')
+  @RequirePermissions('ecosystem_moderation:read')
   @ApiOperation({
     operationId: 'PlanModerationAdminController_getAppeals',
-    summary: 'DRAFT · GET /api/admin/v1/appeals',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /appeals',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(AppealDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getAppeals(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getAppeals',
-    });
+  getAppeals(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.moderation.list(req.principal!, 'appeals', query);
   }
-
-  @Get('governance-stats')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getGovernanceStats',
-    summary: 'DRAFT · GET /api/admin/v1/governance-stats',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiDataResponse(GovernanceStatsDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getGovernanceStats(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getGovernanceStats',
-    });
-  }
-
-  @Get('reports')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getReports',
-    summary: 'DRAFT · GET /api/admin/v1/reports',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiDataResponse(CommunityReportDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getReports(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getReports',
-    });
-  }
-
-  @Get('sanctions')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getSanctions',
-    summary: 'DRAFT · GET /api/admin/v1/sanctions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiDataResponse(SanctionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSanctions(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getSanctions',
-    });
-  }
-
-  @Get('moderation/cases')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getModerationCases',
-    summary: 'DRAFT · GET /api/admin/v1/moderation/cases',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiDataResponse(ModerationCaseDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getModerationCases(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getModerationCases',
-    });
-  }
-
-  @Get('moderation/keywords')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getModerationKeywords',
-    summary: 'DRAFT · GET /api/admin/v1/moderation/keywords',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiDataResponse(ModerationKeywordDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getModerationKeywords(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getModerationKeywords',
-    });
-  }
-
-  @Post('moderation/keywords')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_postModerationKeywords',
-    summary: 'DRAFT · POST /api/admin/v1/moderation/keywords',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:write')
-  @HttpCode(200)
-  @ApiDataResponse(ModerationKeywordDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postModerationKeywords(@Body() _input: ModerationKeywordInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_postModerationKeywords',
-    });
-  }
-
-  @Get('moderation/cases/:id')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getModerationCasesId',
-    summary: 'DRAFT · GET /api/admin/v1/moderation/cases/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(ModerationCaseDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getModerationCasesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getModerationCasesId',
-    });
-  }
-
-  @Delete('moderation/keywords/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_deleteModerationKeywordsId',
-    summary: 'DRAFT · DELETE /api/admin/v1/moderation/keywords/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:write')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteModerationKeywordsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_deleteModerationKeywordsId',
-    });
-  }
-
-  @Get('moderation/keywords/:id')
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_getModerationKeywordsId',
-    summary: 'DRAFT · GET /api/admin/v1/moderation/keywords/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(ModerationKeywordDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getModerationKeywordsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getModerationKeywordsId',
-    });
-  }
-
-  @Patch('moderation/keywords/:id')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_patchModerationKeywordsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/moderation/keywords/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:write')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(ModerationKeywordDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchModerationKeywordsId(@Body() _input: ModerationKeywordPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_patchModerationKeywordsId',
-    });
-  }
-
-  @Post('moderation/cases/:id/decide')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanModerationAdminController_postModerationCasesIdDecide',
-    summary: 'DRAFT · POST /api/admin/v1/moderation/cases/{id}/decide',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:write')
-  @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(ModerationCaseDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postModerationCasesIdDecide(@Body() _input: ModerationDecisionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_postModerationCasesIdDecide',
-    });
-  }
-
   @Get('appeals/:id')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanModerationAdminController_getAppealsId',
-    summary: 'DRAFT · GET /api/admin/v1/appeals/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /appeals/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(AppealDto)
+  getAppealsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.moderation.detail(req.principal!, 'appeals', id);
+  }
+  @Get('reports')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getReports',
+    summary: 'GET /reports',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityReportDto, { page: true })
+  getReports(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.moderation.list(req.principal!, 'reports', query);
+  }
+  @Get('reports/:id')
   @RequirePermissions('ecosystem_moderation:read')
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(AppealDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getAppealsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getAppealsId',
-    });
-  }
-
-  @Get('reports/:id')
   @ApiOperation({
     operationId: 'PlanModerationAdminController_getReportsId',
-    summary: 'DRAFT · GET /api/admin/v1/reports/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /reports/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityReportDto)
+  getReportsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.moderation.detail(req.principal!, 'reports', id);
+  }
+  @Get('sanctions')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getSanctions',
+    summary: 'GET /sanctions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SanctionDto, { page: true })
+  getSanctions(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.moderation.list(req.principal!, 'sanctions', query);
+  }
+  @Get('sanctions/:id')
   @RequirePermissions('ecosystem_moderation:read')
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CommunityReportDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getReportsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getReportsId',
-    });
-  }
-
-  @Get('sanctions/:id')
   @ApiOperation({
     operationId: 'PlanModerationAdminController_getSanctionsId',
-    summary: 'DRAFT · GET /api/admin/v1/sanctions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /sanctions/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SanctionDto)
+  getSanctionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.moderation.detail(req.principal!, 'sanctions', id);
+  }
+  @Get('moderation/cases')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getModerationCases',
+    summary: 'GET /moderation/cases',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationCaseDto, { page: true })
+  getModerationCases(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.moderation.list(req.principal!, 'cases', query);
+  }
+  @Get('moderation/cases/:id')
   @RequirePermissions('ecosystem_moderation:read')
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(SanctionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getModerationCasesId',
+    summary: 'GET /moderation/cases/:id',
   })
-  getSanctionsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_getSanctionsId',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationCaseDto)
+  getModerationCasesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.moderation.detail(req.principal!, 'cases', id);
   }
-
+  @Get('moderation/keywords')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getModerationKeywords',
+    summary: 'GET /moderation/keywords',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationKeywordDto, { page: true })
+  getModerationKeywords(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.moderation.list(req.principal!, 'keywords', query);
+  }
+  @Get('moderation/keywords/:id')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getModerationKeywordsId',
+    summary: 'GET /moderation/keywords/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationKeywordDto)
+  getModerationKeywordsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.moderation.detail(req.principal!, 'keywords', id);
+  }
+  @Get('governance-stats')
+  @RequirePermissions('ecosystem_moderation:read')
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_getGovernanceStats',
+    summary: 'GET /governance-stats',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(GovernanceStatsDto)
+  getGovernanceStats(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.moderation.stats(req.principal!, query);
+  }
+  @Post('moderation/keywords')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_moderation:write')
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_postModerationKeywords',
+    summary: 'POST /moderation/keywords',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationKeywordDto)
+  postModerationKeywords(@Req() req: HttpRequest, @Body() input: ModerationKeywordInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.moderation.keyword(req.principal!, input, auditActor(req)),
+    );
+  }
+  @Patch('moderation/keywords/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_moderation:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_patchModerationKeywordsId',
+    summary: 'PATCH /moderation/keywords/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationKeywordDto)
+  patchModerationKeywordsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ModerationKeywordPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.moderation.keyword(req.principal!, input, auditActor(req), id),
+    );
+  }
+  @Delete('moderation/keywords/:id')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_moderation:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_deleteModerationKeywordsId',
+    summary: 'DELETE /moderation/keywords/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanOkDto)
+  deleteModerationKeywordsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.moderation.removeKeyword(req.principal!, id, auditActor(req)),
+    );
+  }
+  @Post('moderation/cases/:id/decide')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_moderation:write')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanModerationAdminController_postModerationCasesIdDecide',
+    summary: 'POST /moderation/cases/:id/decide',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ModerationCaseDto)
+  postModerationCasesIdDecide(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ModerationDecisionInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.moderation.decide(req.principal!, id, input, auditActor(req)),
+    );
+  }
   @Post('appeals/:id/review')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_moderation:write')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanModerationAdminController_postAppealsIdReview',
-    summary: 'DRAFT · POST /api/admin/v1/appeals/{id}/review',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /appeals/:id/review',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:write')
-  @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(AppealDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postAppealsIdReview(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_postAppealsIdReview',
-    });
+  postAppealsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.moderation.reviewAppeal(req.principal!, id, input, auditActor(req)),
+    );
   }
-
   @Post('sanctions/:id/revoke')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_moderation:write')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanModerationAdminController_postSanctionsIdRevoke',
-    summary: 'DRAFT · POST /api/admin/v1/sanctions/{id}/revoke',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /sanctions/:id/revoke',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_moderation:write')
-  @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(SanctionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSanctionsIdRevoke(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'moderation',
-      operationId: 'PlanModerationAdminController_postSanctionsIdRevoke',
-    });
+  postSanctionsIdRevoke(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.moderation.revoke(req.principal!, id, input.reason, auditActor(req)),
+    );
   }
 }

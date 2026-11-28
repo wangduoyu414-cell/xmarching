@@ -1,19 +1,25 @@
-import { Jobs } from '../../jobs/jobs';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
-import { Db } from '../../infra/prisma';
-import { Prisma, PolicySetting, User, Region } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
-import { TaggedCache } from '../../common/redis-tools';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
-import { Principal } from '../auth/sessions';
+import { TaggedCache } from '../../common/redis-tools';
+import { PolicySetting, Prisma, Region, User } from '../../generated/prisma/client';
+import { Db } from '../../infra/prisma';
+import { Jobs } from '../../jobs/jobs';
 import { lockAccount } from '../auth/account-state';
+import { Principal } from '../auth/sessions';
 import { lockConfiguration } from '../site/configuration';
-import { activeRoles } from './identity';
+import { spaceMembership } from './community-scope';
 import { EcosystemFeatures } from './features';
-import { POLICY_CATALOG, PolicyDefinition, PolicyScope } from './policy.catalog';
+import { activeRoles } from './identity';
+import {
+  PolicySettingAdminInputDto,
+  PolicySettingDto,
+  PolicySettingInputDto,
+} from './identity.dto';
 import { POLICY_FIELDS, resolvePolicySources, validatePolicy } from './policy-rules';
+import { POLICY_CATALOG, PolicyDefinition, PolicyScope } from './policy.catalog';
 import {
   PlanListQueryDto,
   PolicyContextDto,
@@ -22,11 +28,6 @@ import {
   PolicyValueDto,
   ResolvedPolicyDto,
 } from './shared.dto';
-import {
-  PolicySettingInputDto,
-  PolicySettingAdminInputDto,
-  PolicySettingDto,
-} from './identity.dto';
 
 type Client = Prisma.TransactionClient;
 export interface PolicyScopeRef {
@@ -53,7 +54,6 @@ const deferredContexts = [
   'sectionId',
   'projectId',
   'channelId',
-  'spaceId',
   'orgId',
   'campId',
   'categoryId',
@@ -256,6 +256,17 @@ export class EcosystemPolicies {
           : [platform];
       return [...parents, scope];
     }
+    if (scope.scopeType === 'SPACE') {
+      const space = await tx.space.findUnique({ where: { id: scope.scopeId } });
+      if (!space || space.status !== 'ACTIVE') throw new BizException('NOT_FOUND');
+      const parent = ['TEAM', 'SCHOOL', 'ORG'].includes(space.scopeType)
+        ? await this.scopeChain(tx, {
+            scopeType: space.scopeType as PolicyScope,
+            scopeId: space.scopeId,
+          })
+        : [platform];
+      return [...parent, scope];
+    }
     if (scope.scopeType === 'EVENT') {
       const event = await tx.event.findUnique({ where: { id: scope.scopeId } });
       if (!event || event.deletedAt) throw new BizException('NOT_FOUND');
@@ -333,6 +344,14 @@ export class EcosystemPolicies {
       await this.guardian(tx, principal.id, scope.scopeId);
       return;
     }
+    if (scope.scopeType === 'SPACE') {
+      const space = await tx.space.findUnique({ where: { id: scope.scopeId } });
+      if (!space || space.status !== 'ACTIVE') throw new BizException('NOT_FOUND');
+      if (!write && (space.tier === 'PUBLIC' || (await spaceMembership(tx, space, principal.id))))
+        return;
+      // Policy administration stays with platform administrators; moderators cannot relax safety.
+      throw new BizException('FORBIDDEN');
+    }
     const roles = await tx.scopeRole.findMany({
       where: {
         ...activeRoles(),
@@ -384,6 +403,21 @@ export class EcosystemPolicies {
         });
       // Personal settings consider all confirmed affiliations, even if the caller omits one.
       scopes = uniqueScopes([...chain, ...scopes]);
+    }
+    if (input.spaceId) {
+      await this.scopePermission(
+        tx,
+        principal,
+        { scopeType: 'SPACE', scopeId: input.spaceId },
+        false,
+      );
+      const chain = await this.scopeChain(tx, { scopeType: 'SPACE', scopeId: input.spaceId });
+      if (
+        selected &&
+        !chain.some((s) => s.scopeType === selected.scopeType && s.scopeId === selected.scopeId)
+      )
+        throw new BizException('VALIDATION_FAILED');
+      scopes = uniqueScopes([...scopes, ...chain]);
     }
     if (input.eventId)
       scopes = uniqueScopes([

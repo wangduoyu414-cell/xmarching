@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  COMMUNITY_IMAGE
   HOMEWORK_MEDIA
   HOMEWORK_FEEDBACK
   YEARBOOK_COVER
@@ -32,6 +33,255 @@ enum FilePurpose {
   RESULT_IMPORT
   REGISTRATION_DOCUMENT
   SHARE_POSTER
+}
+
+model Space {
+  id          String   @id @db.Char(26)
+  code        String   @unique @db.VarChar(80)
+  name        String   @db.VarChar(200)
+  kind        String   @db.VarChar(30)
+  scopeType   String   @map("scope_type") @db.VarChar(20)
+  scopeId     String   @map("scope_id") @db.VarChar(64)
+  sectionCode String?  @map("section_code") @db.VarChar(64)
+  tier        String   @db.VarChar(20)
+  imGroupId   String?  @map("im_group_id") @db.VarChar(64)
+  status      String   @default("ACTIVE") @db.VarChar(20)
+  sort        Int      @default(0)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  posts       CommunityPost[]
+
+  @@index([scopeType, scopeId, status])
+  @@map("community_spaces")
+}
+
+model SpaceMember {
+  id         String    @id @db.Char(26)
+  spaceId    String    @map("space_id") @db.Char(26)
+  userId     String    @map("user_id") @db.Char(26)
+  role       String    @db.VarChar(20)
+  status     String    @default("ACTIVE") @db.VarChar(20)
+  mutedUntil DateTime? @map("muted_until") @db.DateTime(3)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([spaceId, userId])
+  @@index([userId, status])
+  @@map("space_members")
+}
+
+model CommunityPost {
+  id               String    @id @db.Char(26)
+  spaceId          String    @map("space_id") @db.Char(26)
+  space            Space     @relation(fields: [spaceId], references: [id])
+  type             String    @db.VarChar(20)
+  parentId         String?   @map("parent_id") @db.Char(26)
+  authorUserId     String    @map("author_user_id") @db.Char(26)
+  author           User      @relation(fields: [authorUserId], references: [id])
+  personaSnapshot  Json      @map("persona_snapshot")
+  title            String?   @db.VarChar(200)
+  body             String    @db.Text
+  structured       Json
+  fileIds          Json      @map("file_ids")
+  visibility       String    @db.VarChar(20)
+  status           String    @default("DRAFT") @db.VarChar(30)
+  acceptedAnswerId String?   @map("accepted_answer_id") @db.Char(26)
+  expertCheckedBy  String?   @map("expert_checked_by") @db.Char(26)
+  expertCheckedAt  DateTime? @map("expert_checked_at") @db.DateTime(3)
+  isBrandContent   Boolean   @default(false) @map("is_brand_content")
+  sponsorOrgId     String?   @map("sponsor_org_id") @db.Char(26)
+  locale           String    @default("zh-CN") @db.VarChar(10)
+  usefulCount      Int       @default(0) @map("useful_count")
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([spaceId, status, createdAt])
+  @@index([parentId, status])
+  @@index([authorUserId, status])
+  @@index([sponsorOrgId, createdAt])
+  @@map("community_posts")
+}
+
+model Reaction {
+  id         String   @id @db.Char(26)
+  targetType String   @map("target_type") @db.VarChar(30)
+  targetId   String   @map("target_id") @db.Char(26)
+  userId     String   @map("user_id") @db.Char(26)
+  kind       String   @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([targetType, targetId, userId, kind])
+  @@map("community_reactions")
+}
+
+model EntityTag {
+  id          String   @id @db.Char(26)
+  contentType String   @map("content_type") @db.VarChar(30)
+  contentId   String   @map("content_id") @db.Char(26)
+  entityType  String   @map("entity_type") @db.VarChar(20)
+  entityId    String   @map("entity_id") @db.Char(26)
+  source      String   @db.VarChar(20)
+  confirmed   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([contentType, contentId, entityType, entityId])
+  @@index([entityType, entityId, confirmed])
+  @@map("entity_tags")
+}
+
+model TrustLevel {
+  userId        String   @id @map("user_id") @db.Char(26)
+  level         Int      @default(0)
+  points        Int      @default(0)
+  overrideLevel Int?     @map("override_level")
+  reasons       Json
+  computedAt    DateTime @map("computed_at") @db.DateTime(3)
+  version       Int      @default(1)
+
+  @@map("trust_levels")
+}
+
+model ContributionLedger {
+  id         String   @id @db.Char(26)
+  userId     String   @map("user_id") @db.Char(26)
+  kind       String   @db.VarChar(40)
+  points     Int
+  refType    String   @map("ref_type") @db.VarChar(30)
+  refId      String   @map("ref_id") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([userId, kind, refType, refId])
+  @@index([userId, createdAt])
+  @@map("contribution_ledger")
+}
+
+model LearningCredit {
+  id         String   @id @db.Char(26)
+  userId     String   @map("user_id") @db.Char(26)
+  hours      Float
+  source     String   @db.VarChar(30)
+  refId      String   @map("ref_id") @db.Char(26)
+  year       Int
+  approvedBy String?  @map("approved_by") @db.Char(26)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([userId, source, refId])
+  @@index([userId, year])
+  @@map("learning_credits")
+}
+
+model ModerationCase {
+  id             String    @id @db.Char(26)
+  targetType     String    @map("target_type") @db.VarChar(30)
+  targetId       String    @map("target_id") @db.Char(26)
+  targetVersion  Int       @map("target_version")
+  authorUserId   String?   @map("author_user_id") @db.Char(26)
+  scopeId        String?   @map("scope_id") @db.Char(26)
+  trigger        String    @db.VarChar(30)
+  original       String    @db.Text
+  status         String    @default("OPEN") @db.VarChar(20)
+  requiresHuman  Boolean   @default(true) @map("requires_human")
+  machineVerdict String?   @map("machine_verdict") @db.VarChar(200)
+  decision       String?   @db.VarChar(20)
+  reason         String?   @db.Text
+  decidedBy      String?   @map("decided_by") @db.Char(26)
+  decidedAt      DateTime? @map("decided_at") @db.DateTime(3)
+  slaDueAt       DateTime  @map("sla_due_at") @db.DateTime(3)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([targetType, targetId, status])
+  @@index([status, slaDueAt])
+  @@index([authorUserId, createdAt])
+  @@map("moderation_cases")
+}
+
+model CommunityReport {
+  id             String   @id @db.Char(26)
+  targetType     String   @map("target_type") @db.VarChar(30)
+  targetId       String   @map("target_id") @db.Char(26)
+  reporterUserId String   @map("reporter_user_id") @db.Char(26)
+  reason         String   @db.VarChar(200)
+  detail         String?  @db.Text
+  caseId         String   @map("case_id") @db.Char(26)
+  qualified      Boolean  @default(false)
+  valid          Boolean?
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([targetType, targetId, reporterUserId])
+  @@index([caseId, qualified, valid])
+  @@map("community_reports")
+}
+
+model Sanction {
+  id          String    @id @db.Char(26)
+  userId      String    @map("user_id") @db.Char(26)
+  level       String    @db.VarChar(20)
+  scopeType   String    @map("scope_type") @db.VarChar(20)
+  scopeId     String    @map("scope_id") @db.VarChar(64)
+  until       DateTime? @db.DateTime(3)
+  reason      String    @db.Text
+  caseId      String    @map("case_id") @db.Char(26)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([userId, revokedAt, until])
+  @@map("community_sanctions")
+}
+
+model CommunityAppeal {
+  id              String   @id @db.Char(26)
+  caseId          String   @unique @map("case_id") @db.Char(26)
+  userId          String   @map("user_id") @db.Char(26)
+  text            String   @db.Text
+  evidenceFileIds Json     @map("evidence_file_ids")
+  status          String   @default("PENDING") @db.VarChar(20)
+  decisionReason  String?  @map("decision_reason") @db.Text
+  decidedBy       String?  @map("decided_by") @db.Char(26)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([userId, status])
+  @@map("community_appeals")
+}
+
+model ModerationKeyword {
+  id        String   @id @db.Char(26)
+  term      String   @unique @db.VarChar(200)
+  action    String   @db.VarChar(20)
+  enabled   Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("moderation_keywords")
+}
+
+model CommunityDigest {
+  id         String    @id @db.Char(26)
+  userId     String    @map("user_id") @db.Char(26)
+  week       String    @db.Char(10)
+  postIds    Json      @map("post_ids")
+  status     String    @default("DRAFT") @db.VarChar(20)
+  approvedBy String?   @map("approved_by") @db.Char(26)
+  sentAt     DateTime? @map("sent_at") @db.DateTime(3)
+  provider   String?   @db.VarChar(20)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([userId, week])
+  @@index([status, createdAt])
+  @@map("community_digests")
 }
 
 model Homework {
@@ -795,6 +1045,7 @@ model TranslationTask {
 }
 
 model User {
+  communityPosts CommunityPost[]
   id                String              @id @db.Char(26)
   createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
