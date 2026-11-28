@@ -144,6 +144,7 @@ export const resources: Record<string, Resource> = {
   },
   '/settings/customer-services': catalog('customer-services', 'cs:write', [
     'name',
+    'serviceUrl',
     'scenes',
     'languages',
     'email',

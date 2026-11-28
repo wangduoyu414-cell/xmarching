@@ -157,7 +157,7 @@ export class PublicProducts {
       })),
       skus: skuViews,
       orderMode: (await this.settings.get<{ mode: string }>('order.config')).mode,
-      customerServices: await this.cs.list('SHOP', lang),
+      customerServices: await this.cs.list('SHOP', lang, this.db.client, row.id),
       seo: {
         title: resolveText(seo.title, lang, locales).value || card.name,
         description:

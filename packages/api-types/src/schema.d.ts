@@ -23145,6 +23145,9 @@ export interface components {
             available: boolean;
         };
         CustomerServiceItemDto: {
+            contactUrl: string | null;
+            /** @description 仅明确成年用户且 cs.softPrompt 允许时为 true；前端每浏览器仅提示一次 */
+            softPromptAllowed: boolean;
             id: string;
             name: string;
             avatar: components["schemas"]["ImageDto"] | null;
@@ -24886,6 +24889,8 @@ export interface components {
             };
             createdByName: string | null;
             updatedByName: string | null;
+            serviceUrl: string | null;
+            sceneParamTemplate: string | null;
             name: {
                 [key: string]: string;
             };
@@ -24919,6 +24924,10 @@ export interface components {
         CustomerServiceInputDto: {
             /** @default 0 */
             sort: number;
+            /** @description 企业微信生成的 HTTPS 客服链接，保留原参数；不填则不开启链接入口 */
+            serviceUrl?: string | null;
+            /** @description 可用 {scene}、{targetId}、{lang}；替换并编码后不超过 128 字节；客服链接须含 enc_scene */
+            sceneParamTemplate?: string | null;
             name: {
                 [key: string]: string;
             };
@@ -24940,6 +24949,10 @@ export interface components {
         CustomerServicePatchDto: {
             /** @default 0 */
             sort: number;
+            /** @description 企业微信生成的 HTTPS 客服链接，保留原参数；不填则不开启链接入口 */
+            serviceUrl?: string | null;
+            /** @description 可用 {scene}、{targetId}、{lang}；替换并编码后不超过 128 字节；客服链接须含 enc_scene */
+            sceneParamTemplate?: string | null;
             name?: {
                 [key: string]: string;
             };
@@ -121561,7 +121574,7 @@ export interface operations {
                 deleted?: boolean;
                 q?: string;
                 enabled?: boolean;
-                scene?: "GENERAL" | "EVENT" | "TRAINING" | "SHOP" | "MEMBERSHIP";
+                scene?: "GENERAL" | "EVENT" | "TRAINING" | "SHOP" | "MEMBERSHIP" | "COURSE" | "ORG";
             };
             header?: never;
             path?: never;
@@ -127490,7 +127503,9 @@ export interface operations {
     ContentController_customerServices: {
         parameters: {
             query?: {
-                scene?: "GENERAL" | "EVENT" | "TRAINING" | "SHOP" | "MEMBERSHIP";
+                /** @description 公开商品、赛事、培训文章、课程或机构的 ID；用于客服识别咨询对象 */
+                targetId?: string;
+                scene?: "GENERAL" | "EVENT" | "TRAINING" | "SHOP" | "MEMBERSHIP" | "COURSE" | "ORG";
                 lang?: string;
             };
             header?: never;

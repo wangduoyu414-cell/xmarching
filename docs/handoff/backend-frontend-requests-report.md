@@ -48,3 +48,11 @@ FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-23–25 �
 ## 学习营接续（2026-11-28）
 
 FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用原教师作业/点评接口；报名、营名单、挑战接口与 DTO 见 [学习营交付](backend-camps-report.md)。本机已 seed 学习营、挑战、营内作业，保留六项联调开关；未动官网/学堂代码。
+
+## WP1.11 客服链接（2026-11-28）
+
+代码完成、本地流程完成；外部平台实测待企业微信账号，北京待联合更新。`GET /customer-services?scene=SHOP|TRAINING|COURSE|ORG|EVENT&targetId=<id>&lang=zh-CN` 返回 `contactUrl`（无配置为 null）和 `softPromptAllowed`；已下架或未公开目标返回 404。商品、活动、赛事详情内客服同时携带对象编号。原电话、二维码和通用客服回退保留。
+
+后台“设置→客服”增加链接与来源模板；演示记录保持禁用。前端使用服务端完整链接，不自行拼编码；商城提示仅在 `softPromptAllowed` 为 true 时按浏览器显示一次。
+
+迁移 39 已在 DEV/TEST 应用；catalog-e2e 8 通过、customer-service-links 单元 2 通过；OpenAPI/类型生成、typecheck、ESLint、后台构建通过（仍有原大包警告）。后台保存后重读模板正确、演示仍禁用、控制台零错误。日志：`server/.local/full-plan/customer-service-{e2e,unit,export,types,typecheck,lint,admin-build,ui-cleanup}.log` 与 `customer-service-browser.txt`；初次页面登录遇到 Prisma 生成期间开发进程停机，重启 watcher 后正常，临时账号已清理。

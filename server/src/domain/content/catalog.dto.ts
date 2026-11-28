@@ -1,3 +1,4 @@
+import { CS_SCENES } from './customer-services.dto';
 import {
   ApiProperty,
   ApiPropertyOptional,
@@ -46,7 +47,7 @@ export const BANNER_LINK_TYPES = [
   'PAGE',
   'URL',
 ] as const;
-export const SERVICE_SCENES = ['GENERAL', 'EVENT', 'TRAINING', 'SHOP', 'MEMBERSHIP'] as const;
+export const SERVICE_SCENES = CS_SCENES;
 export class CatalogInputDto {
   @ApiPropertyOptional({ type: 'integer', default: 0 })
   @ValidateIf((_o, v) => v !== undefined)
@@ -402,6 +403,27 @@ export class AdminExpertDto extends AdminContentDto {
   @ApiProperty({ enum: ['DRAFT', 'PUBLISHED'] }) status!: string;
 }
 export class CustomerServiceInputDto extends CatalogInputDto {
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2048,
+    description: '企业微信生成的 HTTPS 客服链接，保留原参数；不填则不开启链接入口',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  serviceUrl?: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 128,
+    description:
+      '可用 {scene}、{targetId}、{lang}；替换并编码后不超过 128 字节；客服链接须含 enc_scene',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  sceneParamTemplate?: string | null;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   @IsObject()
   name!: Record<string, string>;
@@ -458,6 +480,8 @@ export class CustomerServicePatchDto extends PartialType(CustomerServiceInputDto
 }
 @ApiExtraModels(ContentFileRefDto)
 export class AdminCustomerServiceDto extends AdminContentDto {
+  @ApiProperty({ type: String, nullable: true }) serviceUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sceneParamTemplate!: string | null;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) name!: Record<
     string,
     string

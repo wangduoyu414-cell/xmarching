@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Controller, Header, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Min } from 'class-validator';
@@ -91,8 +91,9 @@ export class ContentController {
       : this.cache.remember('/pages/' + key, q, lang, ['pages', 'page:' + key], 60, load);
   }
   @Get('customer-services')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(CustomerServiceItemDto, { array: true })
   async customerServices(@Query() q: CustomerServicesQueryDto, @Req() req: HttpRequest) {
-    return this.cs.list(q.scene, await this.settings.language(req));
+    return this.cs.publicList(q, await this.settings.language(req), req.principal);
   }
 }

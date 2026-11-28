@@ -3,6 +3,8 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
+import { Sessions } from '../src/domain/auth/sessions';
+import { Response } from 'express';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { FilePurpose } from '../src/generated/prisma/client';
@@ -500,6 +502,140 @@ describe('P1 marketing, about, experts and customer services', () => {
       .expect((r) =>
         expect(r.body.data.items.some((x: { id: string }) => x.id === event.id)).toBe(true),
       );
+  });
+  test('customer service links carry public product IDs, enforce templates and respect adult prompting', async () => {
+    const product = ulid(),
+      categoryId = ulid(),
+      adults = [ulid(), ulid()],
+      userCookies: string[][] = [[], []];
+    const flag = await db.client.featureFlag.findUnique({ where: { key: 'organizations' } });
+    const base = 'https://work.weixin.qq.com/kfid/unit-test?enc_scene=unit%2Bvalue';
+    const service = await create('customer-services', {
+      name: { 'zh-CN': '链接测试' },
+      languages: ['zh-CN'],
+      scenes: ['SHOP'],
+      workingHours: {},
+      autoReply: {},
+      enabled: true,
+      serviceUrl: base,
+      sceneParamTemplate: '{scene}:{targetId}',
+    });
+    try {
+      await db.client.productCategory.create({
+        data: { id: categoryId, slug: 'cs-' + run, name: { 'zh-CN': '测试' }, enabled: true },
+      });
+      await db.client.product.create({
+        data: {
+          id: product,
+          slug: 'cs-' + run,
+          categoryId,
+          name: { 'zh-CN': '客服测试商品' },
+          images: [],
+          description: {},
+          badges: [],
+          specs: [],
+          status: 'ON_SALE',
+          minPriceBase: 100,
+          seo: { title: {}, description: {} },
+        },
+      });
+      await db.client.productSku.create({
+        data: {
+          id: ulid(),
+          productId: product,
+          skuCode: 'cs-' + run,
+          specValues: {},
+          specKey: 'default',
+          priceBase: 100,
+          priceOverrides: {},
+          stock: 1,
+          enabled: true,
+        },
+      });
+      for (const [i, id] of adults.entries()) {
+        await db.client.user.create({
+          data: {
+            id,
+            nickname: '客服提示测试',
+            birthDate: new Date(i ? '2014-01-01' : '1990-01-01'),
+            isMinor: !!i,
+            locale: 'zh-CN',
+            status: 'ACTIVE',
+            registerChannel: 'EMAIL',
+            registeredIp: '127.0.0.1',
+          },
+        });
+        await app.get(Sessions).issue(
+          'user',
+          id,
+          {
+            cookie(n: string, v: string) {
+              userCookies[i].push(n + '=' + v);
+              return this;
+            },
+          } as Response,
+          '127.0.0.1',
+          'cs-links-test',
+        );
+      }
+      const url = '/api/v1/customer-services?scene=SHOP&targetId=' + product;
+      const result = (await api.get(url).expect(200)).body.data.find(
+        (r: { id: string }) => r.id === service.id,
+      );
+      expect(result.contactUrl).toBe(base + '&scene_param=SHOP%3A' + product);
+      expect(result.softPromptAllowed).toBe(false);
+      const page = (await api.get('/api/v1/products/cs-' + run).expect(200)).body.data;
+      expect(
+        page.customerServices.find((r: { id: string }) => r.id === service.id).contactUrl,
+      ).toBe(result.contactUrl);
+      await api.get('/api/v1/customer-services?scene=SHOP&targetId=' + ulid()).expect(404);
+      await patch('customer-services', service.id, {
+        version: service.version,
+        serviceUrl: 'https://example.test/kfid/test?enc_scene=x',
+      }).expect(400);
+      await patch('customer-services', service.id, {
+        version: service.version,
+        sceneParamTemplate: '{userId}',
+      }).expect(400);
+      await patch('customer-services', service.id, {
+        version: service.version,
+        sceneParamTemplate: '中'.repeat(20),
+      }).expect(400);
+      await db.client.featureFlag.upsert({
+        where: { key: 'organizations' },
+        create: { key: 'organizations', enabled: true },
+        update: { enabled: true },
+      });
+      for (const [i, cookie] of userCookies.entries()) {
+        const r = (await api.get(url).set('Cookie', cookie).expect(200)).body.data.find(
+          (x: { id: string }) => x.id === service.id,
+        );
+        expect(r.softPromptAllowed).toBe(i === 0);
+      }
+      await db.client.product.update({ where: { id: product }, data: { status: 'OFF_SALE' } });
+      await api.get(url).expect(404);
+      await patch('customer-services', service.id, {
+        version: service.version,
+        enabled: false,
+      }).expect(200);
+      expect(
+        (await api.get('/api/v1/customer-services?scene=SHOP').expect(200)).body.data.some(
+          (r: { id: string }) => r.id === service.id,
+        ),
+      ).toBe(false);
+    } finally {
+      await db.client.userSession.deleteMany({ where: { userId: { in: adults } } });
+      await db.client.user.deleteMany({ where: { id: { in: adults } } });
+      await db.client.productSku.deleteMany({ where: { productId: product } });
+      await db.client.product.deleteMany({ where: { id: product } });
+      await db.client.productCategory.deleteMany({ where: { id: categoryId } });
+      if (flag)
+        await db.client.featureFlag.update({
+          where: { key: 'organizations' },
+          data: { enabled: flag.enabled },
+        });
+      else await db.client.featureFlag.deleteMany({ where: { key: 'organizations' } });
+    }
   });
   test('catalog validation, unauthenticated access and audit mutations', async () => {
     await api.get('/api/admin/v1/experts').expect(401);

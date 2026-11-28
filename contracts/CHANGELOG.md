@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.11 客服场景链接
+
+- 原客服接口新增 COURSE/ORG 场景、可选 targetId；返回 contactUrl 与 softPromptAllowed。公开目标实时校验，个性化响应 no-store；商品/赛事/培训详情携带对象编号。
+- 客服管理新增 serviceUrl、sceneParamTemplate；迁移 39、禁用演示与后台编辑齐备，OpenAPI/api-types 同步。代码完成、本地流程完成；企业微信实测待账号，见 [联调记录](../docs/handoff/backend-frontend-requests-report.md)。
+
 ## 2026-11-28 · WP2.12 开通与付费
 
 - 实现原 22 项草案并增加 12 项套餐/订单/支付/导出操作；七表迁移、后台、演示齐备。LearnOrder 复用支付与对账，家长审批绑定具体报价；团体席位按当前范围分配，兑换码加密，退款撤回权益。见 [交付证据](../docs/handoff/backend-learning-commerce-report.md)。

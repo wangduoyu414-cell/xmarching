@@ -257,7 +257,7 @@ export class PublicEvents {
         year: season.year,
         name: resolveText(season.name, lang, locales).value,
       },
-      customerServices: await this.cs.list('EVENT', lang),
+      customerServices: await this.cs.list('EVENT', lang, this.db.client, row.id),
       relatedArticles: await Promise.all(related.map((a) => this.articles.card(a, lang))),
       works: await Promise.all(
         (

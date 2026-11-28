@@ -554,7 +554,12 @@ export class Articles implements OnApplicationBootstrap {
         prev: neighbor(prev),
         next: neighbor(next),
         related: await Promise.all(related.map((r) => this.card(r, lang))),
-        customerServices: await this.cs.list(category.customerServiceScene, lang),
+        customerServices: await this.cs.list(
+          category.customerServiceScene,
+          lang,
+          this.db.client,
+          row.id,
+        ),
         showAutoReply: category.showAutoReply,
         seo: {
           title: resolveText(seo.title, lang, locales).value,

@@ -575,6 +575,23 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
         ...by,
       },
     });
+    await db.customerService.upsert({
+      where: { id: demoId('service:scene-links') },
+      update: {},
+      create: {
+        id: demoId('service:scene-links'),
+        name: ltext('客服场景配置示例（未接账号）', 'Service link example (not connected)'),
+        languages: ['zh-CN', 'en'],
+        scenes: ['SHOP', 'TRAINING', 'COURSE', 'ORG'],
+        workingHours: {},
+        autoReply: {},
+        enabled: false,
+        serviceUrl: 'https://work.weixin.qq.com/kfid/demo-only?enc_scene=DEMO',
+        sceneParamTemplate: '{scene}:{targetId}',
+        ...by,
+      },
+    });
+
     for (const [key, photo, linkType, linkTarget, zh, en] of [
       [
         'event',

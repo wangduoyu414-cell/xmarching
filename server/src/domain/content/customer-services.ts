@@ -1,3 +1,8 @@
+import { serviceLink } from './customer-service-links';
+import { BizException } from '../../common/errors/biz.exception';
+import { Principal } from '../auth/sessions';
+import { EcosystemPolicies, policyMinor } from '../ecosystem/policies';
+import { CustomerServicesQueryDto } from './customer-services.dto';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Prisma } from '../../generated/prisma/client';
@@ -8,8 +13,67 @@ export class CustomerServices {
   constructor(
     private readonly db: Db,
     private readonly presentation: ContentPresentation,
+    private readonly policies: EcosystemPolicies,
   ) {}
-  async list(scene: string, lang: string, tx: Prisma.TransactionClient = this.db.client) {
+  async publicList(q: CustomerServicesQueryDto, lang: string, p?: Principal) {
+    return this.db.client.$transaction(async (tx) => {
+      if (q.targetId) await this.target(tx, q.scene, q.targetId);
+      const user =
+        p?.typ === 'user'
+          ? await tx.user.findFirst({ where: { id: p.id, status: 'ACTIVE' } })
+          : null;
+      const allowed =
+        q.scene === 'SHOP' &&
+        !!user &&
+        !policyMinor(user) &&
+        !!(await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled &&
+        (await this.policies.forDomain(tx, 'cs.softPrompt', user.id)).value.boolean === true;
+      return this.list(q.scene, lang, tx, q.targetId, allowed);
+    });
+  }
+  private async target(tx: Prisma.TransactionClient, scene: string, id: string) {
+    const published = {
+      status: 'PUBLISHED' as const,
+      deletedAt: null,
+      publishedAt: { lte: new Date() },
+    };
+    let found = false;
+    if (scene === 'SHOP')
+      found = !!(await tx.product.count({ where: { id, status: 'ON_SALE', deletedAt: null } }));
+    else if (scene === 'TRAINING')
+      found = !!(await tx.article.count({
+        where: { id, ...published, activity: { not: Prisma.DbNull } },
+      }));
+    else if (scene === 'COURSE') {
+      const course = await tx.course.findFirst({ where: { id, ...published } });
+      found =
+        !!course &&
+        (!course.learnAccess ||
+          !!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled);
+    } else if (scene === 'ORG')
+      found =
+        !!(await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled &&
+        !!(await tx.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled &&
+        !!(await tx.organization.count({ where: { id, status: 'PUBLISHED', deletedAt: null } }));
+    else if (scene === 'EVENT') {
+      const event = await tx.event.findFirst({
+        where: { id, status: 'PUBLISHED', deletedAt: null },
+      });
+      found =
+        !!event &&
+        !!(await tx.season.count({
+          where: { id: event.seasonId, status: 'PUBLISHED', deletedAt: null },
+        }));
+    }
+    if (!found) throw new BizException('NOT_FOUND');
+  }
+  async list(
+    scene: string,
+    lang: string,
+    tx: Prisma.TransactionClient = this.db.client,
+    targetId?: string,
+    softPromptAllowed = false,
+  ) {
     const load = (value: string) =>
       tx.customerService.findMany({
         where: { enabled: true, deletedAt: null, scenes: { array_contains: [value] } },
@@ -32,6 +96,8 @@ export class CustomerServices {
           };
         return {
           id: r.id,
+          contactUrl: serviceLink(r.serviceUrl, r.sceneParamTemplate, scene, targetId, lang),
+          softPromptAllowed: !!r.serviceUrl && softPromptAllowed,
           name,
           avatar: await this.presentation.image(r.avatarFileId, lang, locales, tx),
           phone: r.phone,

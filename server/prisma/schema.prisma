@@ -1466,6 +1466,8 @@ model Expert {
 }
 
 model CustomerService {
+  serviceUrl String? @map("service_url") @db.VarChar(2048)
+  sceneParamTemplate String? @map("scene_param_template") @db.VarChar(128)
   id              String    @id @db.Char(26)
   createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)

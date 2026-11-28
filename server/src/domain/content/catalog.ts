@@ -1,3 +1,4 @@
+import { validateServiceLink } from './customer-service-links';
 import { courseLearning } from '../courses/curriculum-access';
 import { Course } from '../../generated/prisma/client';
 import { canonical } from '../../common/redis-tools';
@@ -218,6 +219,8 @@ const definitions: Record<CatalogType, Definition> = {
   CUSTOMER_SERVICE: {
     fields: [
       'name',
+      'serviceUrl',
+      'sceneParamTemplate',
       'avatarFileId',
       'phone',
       'wechatId',
@@ -230,7 +233,15 @@ const definitions: Record<CatalogType, Definition> = {
       'enabled',
       'sort',
     ],
-    nullable: ['avatarFileId', 'phone', 'wechatId', 'wechatQrFileId', 'email'],
+    nullable: [
+      'serviceUrl',
+      'sceneParamTemplate',
+      'avatarFileId',
+      'phone',
+      'wechatId',
+      'wechatQrFileId',
+      'email',
+    ],
     files: { avatarFileId: 'CONTENT_IMAGE', wechatQrFileId: 'QR_CODE' },
     json: ['languages', 'scenes'],
     sort: ['sort'],
@@ -438,6 +449,8 @@ export class ContentCatalog {
           value === code ? specialty.code : value,
         );
       }
+    if (type === 'CUSTOMER_SERVICE')
+      validateServiceLink(row.serviceUrl as string | null, row.sceneParamTemplate as string | null);
     if (
       type === 'CUSTOMER_SERVICE' &&
       (row.languages as string[]).some((code) => !locales.some((l) => l.code === code))
