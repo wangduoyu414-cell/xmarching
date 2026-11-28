@@ -1,3 +1,4 @@
+import { currentMemberWhere } from '../ecosystem/activity-facts';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -529,7 +530,7 @@ export class Curriculum {
         await this.access.manageTeam(tx, p, input.teamId);
         if (
           !(await tx.teamMember.count({
-            where: { teamId: input.teamId, userId: input.userId, status: 'ACTIVE' },
+            where: { teamId: input.teamId, ...currentMemberWhere(input.userId) },
           }))
         )
           throw new BizException('FORBIDDEN');

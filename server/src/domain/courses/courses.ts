@@ -1,3 +1,5 @@
+import { beijingDay } from './checkin-rules';
+import { CheckIns } from './checkins';
 import {
   courseLearning,
   curriculumAccess,
@@ -41,6 +43,7 @@ const publishedCourse = (): Prisma.CourseWhereInput => ({
 @Injectable()
 export class Courses {
   constructor(
+    private readonly checkIns: CheckIns,
     private readonly db: Db,
     private readonly presentation: ContentPresentation,
     private readonly providers: Providers,
@@ -347,6 +350,14 @@ export class Courses {
         });
       if (!old || (saved.completed && !old.completed))
         await recordSkillProgress(tx, lesson, userId);
+      if (
+        done &&
+        stored &&
+        (!old?.completed ||
+          beijingDay(old.updatedAt) !== beijingDay() ||
+          position > old.positionSec)
+      )
+        await this.checkIns.onLessonCompleted(tx, userId, lessonId);
       return { positionSec: saved.positionSec, completed: saved.completed };
     });
   }

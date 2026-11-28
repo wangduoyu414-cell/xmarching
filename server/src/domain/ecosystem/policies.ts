@@ -510,6 +510,10 @@ export class EcosystemPolicies {
     if (scope) scopes.push(...(await this.scopeChain(tx, scope)));
     return (await this.resolveAt([key], uniqueScopes(scopes), policyMinor(subject), tx, false))[0];
   }
+  /** Domain-owned business rules for one authorized scope, without unrelated affiliations. */
+  async forScope(tx: Prisma.TransactionClient, key: string, scope: PolicyScopeRef) {
+    return (await this.resolveAt([key], await this.scopeChain(tx, scope), false, tx, false))[0];
+  }
   async resolve(principal: Principal, query: PolicyResolveQueryDto) {
     if (principal.typ === 'user') await this.features.require('policies');
     const keys =

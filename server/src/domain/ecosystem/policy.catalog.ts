@@ -98,6 +98,14 @@ const P: PolicyScope[] = ['PLATFORM'];
 // Ordered options are least permissive first. Business values use OVERRIDE with locked ancestors.
 export const POLICY_CATALOG: readonly PolicyDefinition[] = [
   policy(
+    'learning.attendance',
+    '打卡与出勤规则',
+    'learning',
+    ['PLATFORM', 'TEAM'],
+    'OVERRIDE',
+    object({ completionPercent: 80, makeupDays: 7, trainingDays: 'WEEKDAYS' }),
+  ),
+  policy(
     'school.inviteDefaults',
     '入团邀请码默认期限与名额',
     'schools',

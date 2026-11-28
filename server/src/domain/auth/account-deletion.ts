@@ -273,6 +273,20 @@ export class AccountDeletion implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
+          await tx.checkIn.deleteMany({ where: { userId: user.id } });
+          await tx.stampAward.deleteMany({ where: { userId: user.id } });
+          const leaves = await tx.leaveRequest.findMany({
+            where: { userId: user.id },
+            select: { id: true },
+          });
+          await tx.opsTask.deleteMany({
+            where: {
+              source: 'SYSTEM',
+              refType: 'LEAVE_REQUEST',
+              refId: { in: leaves.map((r) => r.id) },
+            },
+          });
+          await tx.leaveRequest.deleteMany({ where: { userId: user.id } });
           await tx.skillProgress.deleteMany({ where: { userId: user.id } });
           await tx.stageUnlock.deleteMany({ where: { userId: user.id } });
           const people = await tx.person.findMany({

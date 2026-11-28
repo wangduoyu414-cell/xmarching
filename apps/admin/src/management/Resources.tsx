@@ -57,6 +57,7 @@ export interface Resource {
   list: string;
   detail?: string;
   columns: string[];
+  labels?: Record<string, Bilingual>;
   write?: string;
   publish?: string;
   exports?: string;
@@ -115,12 +116,16 @@ export function detailValue(v: unknown, locale: 'zh-CN' | 'en', key = ''): React
   if (typeof v === 'number' && key.endsWith('Base')) return <Money amount={v} />;
   return display(v, locale);
 }
-export function describe(data: Row, locale: 'zh-CN' | 'en') {
+export function describe(data: Row, locale: 'zh-CN' | 'en', labels?: Record<string, Bilingual>) {
   return Object.entries(data)
     .filter(
       ([k, v]) => !['translationMeta', 'translationStatus'].includes(k) && v != null && v !== '',
     )
-    .map(([k, v]) => ({ key: k, label: label(k, locale), children: detailValue(v, locale, k) }));
+    .map(([k, v]) => ({
+      key: k,
+      label: labels?.[k]?.[locale === 'zh-CN' ? 0 : 1] ?? label(k, locale),
+      children: detailValue(v, locale, k),
+    }));
 }
 function rebaseEdits(previous: unknown, draft: unknown, current: unknown): unknown {
   if (JSON.stringify(previous) === JSON.stringify(draft)) return current;
@@ -539,7 +544,11 @@ export function ResourceTable({
         scroll={{ x: 'max-content' }}
         columns={[
           ...columns.map((k) => ({
-            title: k === 'priceBase' ? pick(['人民币价', 'Price in CNY']) : label(k, locale),
+            title: resource.labels?.[k]
+              ? pick(resource.labels[k])
+              : k === 'priceBase'
+                ? pick(['人民币价', 'Price in CNY'])
+                : label(k, locale),
             key: k,
             render: (_: unknown, row: Row) =>
               k === 'status' ? (
@@ -578,7 +587,12 @@ export function ResourceTable({
           )}
         >
           {rowChildren?.(active)}
-          <Descriptions bordered size="small" column={1} items={describe(active, locale)} />
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            items={describe(active, locale, resource.labels)}
+          />
         </Drawer>
       )}
       {sheet && active && editing && (

@@ -18,6 +18,7 @@ describe('curriculum, reviewed timelines and learning progress', () => {
     role = ulid(),
     users = [ulid(), ulid(), ulid()],
     team = ulid(),
+    disabledSchool = ulid(),
     run = ulid(),
     track = 'C_' + run.slice(-20),
     cookies: Record<string, string[]> = {};
@@ -166,8 +167,8 @@ describe('curriculum, reviewed timelines and learning progress', () => {
         teamId: team,
         userId: users[0],
         role: 'MEMBER',
-        status: 'ACTIVE',
-        joinMethod: 'MANUAL',
+        status: 'CONFIRMED',
+        joinMethod: 'ADMIN',
       },
     });
     await db.client.scopeRole.create({
@@ -202,6 +203,8 @@ describe('curriculum, reviewed timelines and learning progress', () => {
   afterAll(async () => {
     try {
       const ids = [courseId, legacyId].filter(Boolean);
+      await db.client.checkIn.deleteMany({ where: { userId: { in: users } } });
+      await db.client.stampAward.deleteMany({ where: { userId: { in: users } } });
       await db.client.stageUnlock.deleteMany({ where: { userId: { in: users } } });
       await db.client.skillProgress.deleteMany({ where: { userId: { in: users } } });
       await db.client.lessonProgress.deleteMany({ where: { userId: { in: users } } });
@@ -213,8 +216,10 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       await db.client.skillNode.deleteMany({ where: { id: { in: skillIds } } });
       await db.client.expertSpecialty.deleteMany({ where: { code: track } });
       await db.client.scopeRole.deleteMany({ where: { userId: { in: users } } });
+      await db.client.policySetting.deleteMany({ where: { scopeType: 'TEAM', scopeId: team } });
       await db.client.teamMember.deleteMany({ where: { teamId: team } });
       await db.client.team.deleteMany({ where: { id: team } });
+      await db.client.school.deleteMany({ where: { id: disabledSchool } });
       await db.client.accountDeletion.deleteMany({ where: { userId: { in: users } } });
       await db.client.notification.deleteMany({ where: { userId: { in: users } } });
       await db.client.consent.deleteMany({ where: { userId: { in: users } } });
@@ -374,6 +379,32 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       (await http(users[0], 'post', `lessons/${legacyLesson}/play`, {}).expect(200)).body.data.mode,
     ).toBe('HLS');
     await db.client.featureFlag.update({ where: { key: 'learning' }, data: { enabled: true } });
+    await db.client.policySetting.create({
+      data: {
+        id: ulid(),
+        key: 'learning.attendance',
+        scopeType: 'TEAM',
+        scopeId: team,
+        updatedBy: admin,
+        value: {
+          kind: 'OBJECT',
+          fields: [
+            { key: 'completionPercent', value: '100' },
+            { key: 'makeupDays', value: '7' },
+            { key: 'trainingDays', value: 'WEEKDAYS' },
+          ],
+        },
+      },
+    });
+    const partialPlay = (
+      await http(users[0], 'post', `lessons/${lessonIds[0]}/play`, {}).expect(200)
+    ).body.data;
+    // Completing a course at its existing threshold must succeed even when the team's check-in needs 100%.
+    await http(users[0], 'post', `lessons/${lessonIds[0]}/progress`, {
+      playToken: partialPlay.playToken,
+      positionSec: 49,
+    }).expect(200);
+    expect(await db.client.checkIn.count({ where: { userId: users[0] } })).toBe(0);
     for (const lesson of lessonIds.slice(0, 2)) {
       const play = (await http(users[0], 'post', `lessons/${lesson}/play`, {}).expect(200)).body
         .data;
@@ -393,6 +424,25 @@ describe('curriculum, reviewed timelines and learning progress', () => {
     ).toEqual(['COMPLETED', 'COMPLETED']);
     expect((await http(users[2], 'get', 'me/skills').expect(200)).body.data).toEqual([]);
     expect(
+      await db.client.checkIn.count({
+        where: { userId: users[0], teamId: team, proof: 'LESSON_PROGRESS' },
+      }),
+    ).toBe(1);
+    await db.client.lessonProgress.update({
+      where: { userId_lessonId: { userId: users[0], lessonId: lessonIds[0] } },
+      data: { positionSec: 1 },
+    });
+    await http(users[0], 'post', 'check-ins', {
+      lessonId: lessonIds[0],
+      method: 'VIDEO',
+      completion: 100,
+    }).expect(422);
+    await db.client.lessonProgress.update({
+      where: { userId_lessonId: { userId: users[0], lessonId: lessonIds[0] } },
+      data: { positionSec: 51 },
+    });
+
+    expect(
       (await http(users[0], 'get', `courses/${courseId}/stages`).expect(200)).body.data[1].unlocked,
     ).toBe(true);
     expect(
@@ -404,6 +454,48 @@ describe('curriculum, reviewed timelines and learning progress', () => {
         },
       }),
     ).toBe(2);
+    await db.client.school.create({
+      data: {
+        id: disabledSchool,
+        name: 'Disabled school fixture',
+        aliases: [],
+        regionCode: 'UNAVAILABLE',
+        type: 'OTHER',
+        source: 'TEST',
+        status: 'DISABLED',
+      },
+    });
+    await db.client.team.update({ where: { id: team }, data: { schoolId: disabledSchool } });
+    const legacyPlay = (
+      await http(users[0], 'post', `lessons/${legacyLesson}/play`, {}).expect(200)
+    ).body.data;
+    await http(users[0], 'post', `lessons/${legacyLesson}/progress`, {
+      playToken: legacyPlay.playToken,
+      positionSec: 4,
+    }).expect(200);
+    expect(
+      await db.client.checkIn.count({
+        where: { userId: users[0], scopeKey: 'SELF:' + users[0], proof: 'LESSON_PROGRESS' },
+      }),
+    ).toBe(1);
+    await db.client.team.update({ where: { id: team }, data: { schoolId: null } });
+    await db.client.lesson.update({
+      where: { id: legacyLesson },
+      data: { video: { provider: 'MOCK', status: 'READY', videoId: ulid() } },
+    });
+    const unknownDuration = (
+      await http(users[0], 'post', `lessons/${legacyLesson}/play`, {}).expect(200)
+    ).body.data;
+    await http(users[0], 'post', `lessons/${legacyLesson}/progress`, {
+      playToken: unknownDuration.playToken,
+      positionSec: 1,
+      durationSec: 1,
+    }).expect(200);
+    await http(users[0], 'post', 'check-ins', {
+      lessonId: legacyLesson,
+      method: 'VIDEO',
+      completion: 100,
+    }).expect(422);
   });
   test('legacy lesson editing cannot move a paid video into a legacy free-to-login course', async () => {
     await access('PAID');

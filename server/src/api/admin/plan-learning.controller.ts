@@ -1,3 +1,7 @@
+import { CheckInWallDto } from '../../domain/ecosystem/learning.dto';
+import { Header } from '@nestjs/common';
+import { CheckIns } from '../../domain/courses/checkins';
+import { CheckInQueryDto, TeamAttendanceDto } from '../../domain/courses/checkins.dto';
 import { Curriculum } from '../../domain/courses/curriculum';
 import { LessonLearningDto, LessonLearningInputDto } from '../../domain/courses/curriculum.dto';
 import { HttpRequest } from '../../common/http';
@@ -73,6 +77,7 @@ import {
 @Controller('/api/admin/v1')
 export class PlanLearningAdminController {
   constructor(
+    private readonly checkins: CheckIns,
     private readonly curriculum: Curriculum,
     private readonly idem: Idempotency,
   ) {}
@@ -384,23 +389,14 @@ export class PlanLearningAdminController {
   @Get('leave-requests')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getLeaveRequests',
-    summary: 'DRAFT · GET /api/admin/v1/leave-requests',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/leave-requests',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(LeaveRequestDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getLeaveRequests(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getLeaveRequests',
-    });
+  getLeaveRequests(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.checkins.leaves(req.principal!, query);
   }
 
   @Get('redeem-code-batches')
@@ -483,47 +479,31 @@ export class PlanLearningAdminController {
   @Get('stamp-definitions')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getStampDefinitions',
-    summary: 'DRAFT · GET /api/admin/v1/stamp-definitions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/stamp-definitions',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(StampDefinitionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getStampDefinitions(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getStampDefinitions',
-    });
+  getStampDefinitions(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.checkins.definitions(req.principal!, query);
   }
 
   @Post('stamp-definitions')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postStampDefinitions',
-    summary: 'DRAFT · POST /api/admin/v1/stamp-definitions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/stamp-definitions',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(StampDefinitionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postStampDefinitions(@Body() _input: StampDefinitionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postStampDefinitions',
-    });
+  postStampDefinitions(@Req() req: HttpRequest, @Body() input: StampDefinitionInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.checkins.saveDefinition(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('timelines')
@@ -877,24 +857,19 @@ export class PlanLearningAdminController {
   @Get('leave-requests/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getLeaveRequestsId',
-    summary: 'DRAFT · GET /api/admin/v1/leave-requests/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/leave-requests/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
   @RequirePermissions('ecosystem_learning:read')
-  @ApiParam({ name: 'id', type: String })
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(LeaveRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getLeaveRequestsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getLeaveRequestsId',
-    });
+  getLeaveRequestsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: PlanListQueryDto,
+  ) {
+    return this.checkins.leaves(req.principal!, query, id);
   }
 
   @Get('redeem-code-batches/:id')
@@ -983,48 +958,41 @@ export class PlanLearningAdminController {
   @Get('stamp-definitions/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getStampDefinitionsId',
-    summary: 'DRAFT · GET /api/admin/v1/stamp-definitions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/stamp-definitions/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
   @RequirePermissions('ecosystem_learning:read')
-  @ApiParam({ name: 'id', type: String })
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(StampDefinitionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getStampDefinitionsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getStampDefinitionsId',
-    });
+  getStampDefinitionsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: PlanListQueryDto,
+  ) {
+    return this.checkins.definitions(req.principal!, query, id);
   }
 
   @Patch('stamp-definitions/:id')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_patchStampDefinitionsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/stamp-definitions/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/stamp-definitions/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
   @RequirePermissions('ecosystem_learning:write')
-  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(StampDefinitionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchStampDefinitionsId(@Body() _input: StampDefinitionPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_patchStampDefinitionsId',
-    });
+  patchStampDefinitionsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: StampDefinitionPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.checkins.saveDefinition(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('timelines/:id')
@@ -1114,28 +1082,25 @@ export class PlanLearningAdminController {
   }
 
   @Post('leave-requests/:id/review')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postLeaveRequestsIdReview',
-    summary: 'DRAFT · POST /api/admin/v1/leave-requests/{id}/review',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/leave-requests/{id}/review',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
   @RequirePermissions('ecosystem_learning:write')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LeaveRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postLeaveRequestsIdReview(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postLeaveRequestsIdReview',
-    });
+  postLeaveRequestsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.checkins.review(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Get('redeem-code-batches/:id/codes')
@@ -1219,5 +1184,36 @@ export class PlanLearningAdminController {
     return planWrite(this.idem, req, () =>
       this.curriculum.unlock(req.principal!, id, input, auditActor(req)),
     );
+  }
+
+  @Get('teams/:id/attendance')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_getTeamsIdAttendance',
+    summary: 'GET /api/admin/v1/teams/{id}/attendance',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
+  @RequirePermissions('ecosystem_learning:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(TeamAttendanceDto)
+  getTeamsIdAttendance(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: CheckInQueryDto,
+  ) {
+    return this.checkins.attendance(req.principal!, id, query);
+  }
+
+  @Get('check-in-walls')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_getCheckInWalls',
+    summary: 'GET /api/admin/v1/check-in-walls',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_learning:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(CheckInWallDto)
+  getCheckInWalls(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+    return this.checkins.wall(req.principal!, query);
   }
 }

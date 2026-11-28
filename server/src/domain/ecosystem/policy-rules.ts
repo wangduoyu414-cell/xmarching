@@ -31,6 +31,16 @@ const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
   max,
 });
 export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'learning.attendance': [
+    { ...numeric('completionPercent', 1, 100), merge: 'MAX' },
+    numeric('makeupDays', 0, 90),
+    {
+      key: 'trainingDays',
+      kind: 'ENUM',
+      merge: 'REPLACE',
+      options: ['WEEKDAYS', 'WEEKENDS', 'EVERY_DAY'],
+    },
+  ],
   'school.inviteDefaults': [numeric('validityHours', 1, 8760), numeric('maxUses', 1, 10000)],
   'guardian.requests': [
     numeric('invitationMinutes', 1, 60),

@@ -39,6 +39,49 @@ export const ecosystemCatalog = {
   },
   policies: [
     {
+      key: 'learning.attendance',
+      label: '打卡与出勤规则',
+      feature: 'learning',
+      scopes: ['PLATFORM', 'TEAM'],
+      merge: 'OVERRIDE',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'completionPercent',
+            value: '80',
+          },
+          {
+            key: 'makeupDays',
+            value: '7',
+          },
+          {
+            key: 'trainingDays',
+            value: 'WEEKDAYS',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'completionPercent',
+            value: '80',
+          },
+          {
+            key: 'makeupDays',
+            value: '7',
+          },
+          {
+            key: 'trainingDays',
+            value: 'WEEKDAYS',
+          },
+        ],
+      },
+      options: [],
+      description: '打卡与出勤规则',
+    },
+    {
       key: 'school.inviteDefaults',
       label: '入团邀请码默认期限与名额',
       feature: 'schools',
@@ -1503,6 +1546,13 @@ export const ecosystemCatalog = {
     requireBoth: true,
   },
   notifications: [
+    {
+      key: 'leave_result',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
     {
       key: 'claim_result',
       category: 'APPLICATIONS',

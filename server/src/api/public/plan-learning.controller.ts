@@ -1,3 +1,7 @@
+import { TeamAttendanceRankDto } from '../../domain/courses/checkins.dto';
+import { PlanDecisionDto } from '../../domain/ecosystem/shared.dto';
+import { CheckIns } from '../../domain/courses/checkins';
+import { CheckInQueryDto, TeamAttendanceDto } from '../../domain/courses/checkins.dto';
 import { Curriculum } from '../../domain/courses/curriculum';
 import { LearnCourseStageDto } from '../../domain/courses/curriculum.dto';
 import { Settings } from '../../domain/site/settings';
@@ -54,6 +58,7 @@ import {
 @Controller('/api/v1')
 export class PlanLearningPublicController {
   constructor(
+    private readonly checkins: CheckIns,
     private readonly curriculum: Curriculum,
     private readonly idem: Idempotency,
     private readonly settings: Settings,
@@ -106,45 +111,29 @@ export class PlanLearningPublicController {
   @Get('check-in-walls')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getCheckInWalls',
-    summary: 'DRAFT · GET /api/v1/check-in-walls',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/check-in-walls',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(CheckInWallDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCheckInWalls(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getCheckInWalls',
-    });
+  getCheckInWalls(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+    return this.checkins.wall(req.principal!, query);
   }
 
   @Post('check-ins')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postCheckIns',
-    summary: 'DRAFT · POST /api/v1/check-ins',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/check-ins',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(CheckInDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCheckIns(@Body() _input: CheckInInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postCheckIns',
-    });
+  postCheckIns(@Req() req: HttpRequest, @Body() input: CheckInInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.checkins.create(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Post('group-activations')
@@ -217,26 +206,19 @@ export class PlanLearningPublicController {
   }
 
   @Post('leave-requests')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postLeaveRequests',
-    summary: 'DRAFT · POST /api/v1/leave-requests',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/leave-requests',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(LeaveRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postLeaveRequests(@Body() _input: LeaveRequestInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postLeaveRequests',
-    });
+  postLeaveRequests(@Req() req: HttpRequest, @Body() input: LeaveRequestInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.checkins.leave(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Post('redeem')
@@ -286,22 +268,13 @@ export class PlanLearningPublicController {
   @Get('me/stamps')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getMeStamps',
-    summary: 'DRAFT · GET /api/v1/me/stamps',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/me/stamps',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(StampDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeStamps() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getMeStamps',
-    });
+  getMeStamps(@Req() req: HttpRequest) {
+    return this.checkins.stamps(req.principal!);
   }
 
   @Get('challenges/:id')
@@ -542,5 +515,80 @@ export class PlanLearningPublicController {
     return planWrite(this.idem, req, () =>
       this.curriculum.unlock(req.principal!, id, input, auditActor(req)),
     );
+  }
+
+  @Get('me/check-ins')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getMeCheckIns',
+    summary: 'GET /api/v1/me/check-ins',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(CheckInDto, { page: true })
+  getMeCheckIns(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+    return this.checkins.mine(req.principal!, query);
+  }
+
+  @Get('me/leave-requests')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getMeLeaveRequests',
+    summary: 'GET /api/v1/me/leave-requests',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(LeaveRequestDto, { page: true })
+  getMeLeaveRequests(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.checkins.leaves(req.principal!, query);
+  }
+
+  @Get('teams/:id/attendance')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getTeamsIdAttendance',
+    summary: 'GET /api/v1/teams/{id}/attendance',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(TeamAttendanceDto)
+  getTeamsIdAttendance(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: CheckInQueryDto,
+  ) {
+    return this.checkins.attendance(req.principal!, id, query);
+  }
+
+  @Post('leave-requests/:id/review')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postLeaveRequestsIdReview',
+    summary: 'POST /api/v1/leave-requests/{id}/review',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', required: true })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(LeaveRequestDto)
+  postLeaveRequestsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.checkins.review(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('learning/team-rankings')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getTeamRankings',
+    summary: '乐团周出勤榜（仅集体数据）',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(TeamAttendanceRankDto, { page: true })
+  async getTeamRankings(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+    return this.checkins.teamRanking(query, await this.settings.language(req));
   }
 }

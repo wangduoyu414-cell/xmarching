@@ -134,6 +134,14 @@ export class LessonTimelineDto extends PlanRecordDto {
 }
 
 export class CheckInInputDto {
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    description: '北京时间日期；省略为今天，补卡受配置期限限制',
+  })
+  @IsOptional()
+  @IsDateString()
+  date?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   @IsOptional()
   @IsString()
@@ -172,8 +180,8 @@ export class CheckInInputDto {
 export class CheckInDto {
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  userId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  userId?: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
   date!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
@@ -186,9 +194,20 @@ export class CheckInDto {
   completion!: number;
   @ApiProperty({ type: 'string', maxLength: 200, isArray: true })
   stampCodes!: string[];
+  @ApiPropertyOptional() sectionCode?: string;
+  @ApiPropertyOptional() campId?: string;
+  @ApiPropertyOptional() challengeId?: string;
+  @ApiPropertyOptional() displayName?: string;
+  @ApiProperty({ enum: ['LESSON_PROGRESS', 'SELF_REPORTED', 'LIVE_ATTENDANCE'] }) proof!: string;
 }
 
+export class CheckInDotDto {
+  @ApiProperty() id!: string;
+  @ApiPropertyOptional() displayName?: string;
+}
 export class CheckInWallDto {
+  @ApiProperty({ type: [CheckInDotDto], description: '匿名点位；昵称按名册策略返回，不含学习明细' })
+  points!: CheckInDotDto[];
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
   date!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -238,6 +257,10 @@ export class LeaveRequestPatchDto extends PartialType(LeaveRequestInputDto) {
 }
 
 export class LeaveRequestDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' } })
+  teamName?: Record<string, string>;
+  @ApiPropertyOptional({ type: String }) userName?: string;
+  @ApiPropertyOptional({ maxLength: 500 }) reviewReason?: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   teamId!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
@@ -836,22 +859,23 @@ export class SkillNodeDto extends PlanRecordDto {
 }
 
 export class StampDefinitionInputDto {
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(64)
   code!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
   name!: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 26 })
   @IsOptional()
   @IsString()
   @MaxLength(64)
-  artFileId?: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  artFileId?: string | null;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 36500 })
   @IsInt()
-  @Min(0)
+  @Min(1)
+  @Max(36500)
   checkInDays!: number;
   @ApiProperty({ type: 'boolean' })
   @IsBoolean()

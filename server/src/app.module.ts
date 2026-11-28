@@ -1,3 +1,4 @@
+import { CheckIns } from './domain/courses/checkins';
 import { Curriculum } from './domain/courses/curriculum';
 import { EcosystemClaims } from './domain/ecosystem/claims';
 import { AnnualReviews } from './domain/ecosystem/annual-reviews';
@@ -416,6 +417,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     EventFollows,
     Courses,
     Curriculum,
+    CheckIns,
     Enrollments,
     PublicEvents,
     ContentCatalog,

@@ -5,6 +5,9 @@ type Schemas = components['schemas'];
 export type PolicyValue = Schemas['PolicyValueDto'];
 export type PolicyKey = Schemas['PolicyKeyDto'];
 const fieldNames: Record<string, string> = {
+  completionPercent: '打卡完成度（%）',
+  makeupDays: '补卡期限（天）',
+  trainingDays: '训练日',
   image: '图片',
   audio: '语音',
   video: '视频',
@@ -50,6 +53,9 @@ const fieldNames: Record<string, string> = {
   timezone: '时区',
 };
 const choices: Record<string, string> = {
+  WEEKDAYS: '周一至周五',
+  WEEKENDS: '周六、周日',
+  EVERY_DAY: '每天',
   OFF: '关闭',
   ON: '开启',
   PRIVATE: '仅自己',

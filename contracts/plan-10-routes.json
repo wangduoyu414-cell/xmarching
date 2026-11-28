@@ -2183,7 +2183,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postCheckIns"
     },
     {
@@ -2197,7 +2197,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getCheckInWalls"
     },
     {
@@ -2211,7 +2211,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getMeStamps"
     },
     {
@@ -2225,7 +2225,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postLeaveRequests"
     },
     {
@@ -5963,7 +5963,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getStampDefinitions"
     },
     {
@@ -5977,7 +5977,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getStampDefinitionsId"
     },
     {
@@ -5991,7 +5991,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postStampDefinitions"
     },
     {
@@ -6005,7 +6005,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchStampDefinitionsId"
     },
     {
@@ -6243,7 +6243,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getLeaveRequests"
     },
     {
@@ -6257,7 +6257,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getLeaveRequestsId"
     },
     {
@@ -6271,7 +6271,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postLeaveRequestsIdReview"
     },
     {
@@ -8107,6 +8107,104 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanLearningAdminController_unlock"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/check-ins",
+      "response": "CheckInDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "CheckInQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getMeCheckIns"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/leave-requests",
+      "response": "LeaveRequestDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getMeLeaveRequests"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/{id}/attendance",
+      "response": "TeamAttendanceDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "single",
+      "query": "CheckInQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getTeamsIdAttendance"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/leave-requests/{id}/review",
+      "response": "LeaveRequestDto",
+      "body": "PlanDecisionDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": "single",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_postLeaveRequestsIdReview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/teams/{id}/attendance",
+      "response": "TeamAttendanceDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "single",
+      "query": "CheckInQueryDto",
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getTeamsIdAttendance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/check-in-walls",
+      "response": "CheckInWallDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "single",
+      "query": "CheckInQueryDto",
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getCheckInWalls"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/team-rankings",
+      "response": "TeamAttendanceRankDto",
+      "body": null,
+      "group": "learning",
+      "audience": "public",
+      "shape": "page",
+      "query": "CheckInQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getTeamRankings"
     }
   ]
 }
