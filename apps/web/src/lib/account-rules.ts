@@ -58,6 +58,17 @@ export function safeRedirect(from: string | null | undefined, fallback = '/me'):
     : fallback;
 }
 
+/** 学堂（/learn）是同一域名下的另一个应用，登录后要整页跳过去，不能用官网的站内路由 */
+export function isLearnPath(path: string): boolean {
+  return /^\/learn(?:[/?#]|$)/.test(path);
+}
+
+/** 登录、注册、第三方登录完成后回到来处：学堂整页跳转，官网页面走站内路由 */
+export function returnTo(path: string, navigate: (path: string) => void): void {
+  if (isLearnPath(path)) window.location.href = path;
+  else navigate(path);
+}
+
 /** 手机号脱敏：138****0000 */
 export function maskPhone(number: string): string {
   return number.length > 7

@@ -22,6 +22,7 @@
     "season": "Saison {year}",
     "experts": "Ruhmeshalle",
     "academy": "Akademie",
+    "enterAcademy": "Zur Akademie",
     "community": "Community",
     "learning": "Weiterbildung",
     "shop": "Shop",
@@ -1051,7 +1052,11 @@
       "EVENT": "Veranstaltungen",
       "ARTICLE": "Beiträge",
       "PRODUCT": "Shop",
-      "EXPERT": "Personen"
+      "EXPERT": "Ruhmeshalle",
+      "TEAM": "Ensembles",
+      "SHOW": "Shows",
+      "PERSON": "Personen",
+      "ORG": "Organisationen"
     },
     "resultCount": "{count} Treffer für „{q}“",
     "empty": "Keine Treffer für „{q}“. Versuchen Sie einen anderen Suchbegriff.",

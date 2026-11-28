@@ -22,6 +22,7 @@
     "season": "{year}賽季",
     "experts": "名人堂",
     "academy": "學堂",
+    "enterAcademy": "進入學堂",
     "community": "社群",
     "learning": "學習交流",
     "shop": "文創",
@@ -1051,7 +1052,11 @@
       "EVENT": "賽事",
       "ARTICLE": "文章",
       "PRODUCT": "文創",
-      "EXPERT": "人物"
+      "EXPERT": "名人堂",
+      "TEAM": "樂團",
+      "SHOW": "節目",
+      "PERSON": "人物",
+      "ORG": "機構"
     },
     "resultCount": "找到 {count} 筆與「{q}」有關的結果",
     "empty": "沒有找到與「{q}」有關的內容，換個關鍵字試試。",

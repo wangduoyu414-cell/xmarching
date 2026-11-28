@@ -23,11 +23,12 @@ const PAGE_SIZE = 20;
 const ALL_SIZE = 60;
 const GROUP_SIZE = 5;
 /** 没有搜索词时，按类型直接去对应栏目 */
-const BROWSE: Record<SearchType, string> = {
-  EXPERT: '/experts',
+const BROWSE: Partial<Record<SearchType, string>> = {
   EVENT: '/season',
+  TEAM: '/review',
   ARTICLE: '/learning',
   PRODUCT: '/shop',
+  EXPERT: '/experts',
 };
 
 const one = (value: Param) => (Array.isArray(value) ? value[0] : value) ?? '';
@@ -112,12 +113,12 @@ export default async function SearchPage({ params, searchParams }: Props) {
           <section>
             <h2 className="font-serif text-xl font-bold text-navy">{t('browse')}</h2>
             <ul className="mt-5 grid gap-4 sm:grid-cols-3">
-              {SEARCH_TYPES.map((item) => {
+              {SEARCH_TYPES.filter((item) => BROWSE[item]).map((item) => {
                 const Icon = TYPE_ICON[item];
                 return (
                   <li key={item}>
                     <Link
-                      href={BROWSE[item]}
+                      href={BROWSE[item]!}
                       className="group flex items-center gap-4 card p-5 transition-shadow hover:shadow-lift"
                     >
                       <span className="grid size-10 place-items-center rounded-full bg-navy text-white">

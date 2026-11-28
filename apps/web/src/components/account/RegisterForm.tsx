@@ -15,6 +15,7 @@ import {
   isValidEmail,
   isValidPhone,
   passwordProblem,
+  returnTo,
 } from '@/lib/account-rules';
 import { api, call, type ConsentKey } from '@/lib/client';
 import {
@@ -231,7 +232,7 @@ export function RegisterForm({ from }: { from: string }) {
       );
       clearRegisterTicket();
       signedIn(result.user);
-      router.replace(from);
+      returnTo(from, router.replace);
     } catch (error) {
       const message = errorText(error);
       // registerTicket 过期或已用过：清掉，让用户改用验证码

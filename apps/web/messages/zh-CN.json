@@ -22,6 +22,7 @@
     "season": "{year}赛季",
     "experts": "名人堂",
     "academy": "学堂",
+    "enterAcademy": "进入学堂",
     "community": "社区",
     "learning": "学习交流",
     "shop": "文创",
@@ -1051,7 +1052,11 @@
       "EVENT": "赛事",
       "ARTICLE": "文章",
       "PRODUCT": "文创",
-      "EXPERT": "人物"
+      "EXPERT": "名人堂",
+      "TEAM": "乐团",
+      "SHOW": "节目",
+      "PERSON": "人物",
+      "ORG": "机构"
     },
     "resultCount": "找到 {count} 条与“{q}”有关的结果",
     "empty": "没有找到与“{q}”有关的内容，换个关键词试试。",

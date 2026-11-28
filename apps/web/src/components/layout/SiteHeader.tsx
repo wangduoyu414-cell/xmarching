@@ -11,7 +11,8 @@ import { NavLinks, type NavItem } from './NavLinks';
 import { CurrencyMenu, LocaleMenu } from './PreferenceMenus';
 
 /**
- * 顶部：字标 · 首页 赛事 学堂 社区 名人堂 文创 关于我们 · 搜索 语言 币种 登录（docs/10 WP1.7）。
+ * 顶部：字标 · 首页 赛事 学堂 社区 名人堂 文创 关于我们 · 搜索 语言 币种 进入学堂 登录（docs/10 WP1.7、09 §2.3）。
+ * 手机上右边是“进入学堂”小按钮和菜单。
  * 过渡期：“学堂”先到学习交流页（以后改成学堂介绍页），“社区”先到赛季回顾（节目、队伍、投票、榜单），
  * 社区首页上线后再改；“教育”移到页脚。下沿是随滚动前进的码线刻度尺。
  */
@@ -47,6 +48,12 @@ export function SiteHeader({ site }: { site: SiteView }) {
           <div className="header-tools items-center">
             <LocaleMenu locales={site.locales} />
             <CurrencyMenu />
+          </div>
+          {/* 学堂是同一域名下的另一个应用（/learn），不加语言前缀，用普通链接整页进入 */}
+          <a href="/learn" className="btn btn-navy btn-sm mx-1 shrink-0 whitespace-nowrap">
+            {t('enterAcademy')}
+          </a>
+          <div className="header-tools items-center">
             <UserMenu />
           </div>
           <MobileMenu items={items} locales={site.locales} />

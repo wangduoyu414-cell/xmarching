@@ -22,6 +22,7 @@
     "season": "Saison {year}",
     "experts": "Panthéon",
     "academy": "Académie",
+    "enterAcademy": "Aller à l'Académie",
     "community": "Communauté",
     "learning": "Formation",
     "shop": "Boutique",
@@ -1051,7 +1052,11 @@
       "EVENT": "Événements",
       "ARTICLE": "Articles",
       "PRODUCT": "Boutique",
-      "EXPERT": "Personnes"
+      "EXPERT": "Panthéon",
+      "TEAM": "Ensembles",
+      "SHOW": "Spectacles",
+      "PERSON": "Personnes",
+      "ORG": "Organisations"
     },
     "resultCount": "{count, plural, one {# résultat} other {# résultats}} pour « {q} »",
     "empty": "Aucun résultat pour « {q} ». Essayez un autre mot-clé.",

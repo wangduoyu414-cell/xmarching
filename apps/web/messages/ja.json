@@ -22,6 +22,7 @@
     "season": "{year}シーズン",
     "experts": "殿堂",
     "academy": "アカデミー",
+    "enterAcademy": "アカデミーへ",
     "community": "コミュニティ",
     "learning": "学習・交流",
     "shop": "ストア",
@@ -1051,7 +1052,11 @@
       "EVENT": "大会",
       "ARTICLE": "記事",
       "PRODUCT": "グッズ",
-      "EXPERT": "人物"
+      "EXPERT": "殿堂",
+      "TEAM": "楽団",
+      "SHOW": "ショー",
+      "PERSON": "人物",
+      "ORG": "団体"
     },
     "resultCount": "「{q}」の検索結果：{count} 件",
     "empty": "「{q}」に一致する内容は見つかりませんでした。別のキーワードでお試しください。",

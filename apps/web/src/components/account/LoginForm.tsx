@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, useRouter } from '@/i18n/navigation';
-import { isValidEmail, isValidPhone } from '@/lib/account-rules';
+import { isValidEmail, isValidPhone, returnTo } from '@/lib/account-rules';
 import { getCaptchaTicket } from '@/lib/captcha';
 import { api, call } from '@/lib/client';
 import { saveRegisterTicket, takeFlash, type FlashKey } from '@/lib/flash';
@@ -160,7 +160,7 @@ export function LoginForm({ from }: { from: string }) {
         return;
       }
       signedIn(result.user);
-      router.replace(from);
+      returnTo(from, router.replace);
     } catch (error) {
       const message = errorText(error);
       if (!applyFieldError(error, form.setError, message, { VERIFY_CODE_INVALID: 'code' }))

@@ -22,6 +22,7 @@
     "season": "{year} Season",
     "experts": "Hall of Fame",
     "academy": "Academy",
+    "enterAcademy": "Enter Academy",
     "community": "Community",
     "learning": "Learning",
     "shop": "Store",
@@ -1051,7 +1052,11 @@
       "EVENT": "Events",
       "ARTICLE": "Articles",
       "PRODUCT": "Shop",
-      "EXPERT": "People"
+      "EXPERT": "Hall of Fame",
+      "TEAM": "Bands",
+      "SHOW": "Shows",
+      "PERSON": "People",
+      "ORG": "Organizations"
     },
     "resultCount": "{count, plural, one {# result} other {# results}} for “{q}”",
     "empty": "Nothing found for “{q}”. Try another keyword.",

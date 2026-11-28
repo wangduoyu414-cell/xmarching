@@ -22,6 +22,7 @@
     "season": "{year} 시즌",
     "experts": "명예의 전당",
     "academy": "아카데미",
+    "enterAcademy": "아카데미 입장",
     "community": "커뮤니티",
     "learning": "학습 교류",
     "shop": "스토어",
@@ -1051,7 +1052,11 @@
       "EVENT": "대회",
       "ARTICLE": "글",
       "PRODUCT": "굿즈",
-      "EXPERT": "인물"
+      "EXPERT": "명예의 전당",
+      "TEAM": "악단",
+      "SHOW": "공연",
+      "PERSON": "인물",
+      "ORG": "기관"
     },
     "resultCount": "‘{q}’ 검색 결과 {count}건",
     "empty": "‘{q}’에 대한 결과가 없습니다. 다른 검색어로 시도해 보세요.",

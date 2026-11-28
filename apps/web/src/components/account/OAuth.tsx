@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, call } from '@/lib/client';
-import { safeRedirect } from '@/lib/account-rules';
+import { returnTo, safeRedirect } from '@/lib/account-rules';
 import { saveRegisterTicket } from '@/lib/flash';
 import { sendCode, useSession } from '@/lib/session';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -137,7 +137,9 @@ export function OAuthCallback({
         );
         if ('user' in answer) {
           signedIn(answer.user);
-          router.replace(destination.from, { locale: destination.locale });
+          returnTo(destination.from, (path) =>
+            router.replace(path, { locale: destination.locale }),
+          );
         } else setTicket(answer.bindTicket);
       } catch (e) {
         setError(errorText(e));
@@ -167,7 +169,7 @@ export function OAuthCallback({
       );
       if ('user' in result) {
         signedIn(result.user);
-        router.replace(back.from, { locale: back.locale });
+        returnTo(back.from, (path) => router.replace(path, { locale: back.locale }));
       } else {
         saveRegisterTicket({
           ticket: result.registerTicket,
