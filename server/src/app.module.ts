@@ -1,3 +1,4 @@
+import { EcosystemPolicies } from './domain/ecosystem/policies';
 import { EcosystemFeatures } from './domain/ecosystem/features';
 import { EcosystemIdentity } from './domain/ecosystem/identity';
 import { IdentityAdministration } from './domain/ecosystem/identity-administration';
@@ -337,6 +338,7 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
   providers: [
     EcosystemFeatures,
     EcosystemIdentity,
+    EcosystemPolicies,
     IdentityAdministration,
     Editorial,
     Sources,

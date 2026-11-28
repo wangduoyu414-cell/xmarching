@@ -22,8 +22,8 @@ const sections = [
     key: 'ecosystem',
     title: ['社区生态与职责', 'Ecosystem & responsibilities'],
     hint: [
-      '指派范围角色与空位，配置身份底栏、地区和赛季阶段。',
-      'Assign scoped responsibilities and configure persona navigation, regions and season phases.',
+      '指派范围角色与空位，配置分层策略、身份底栏、地区和赛季阶段。',
+      'Assign scoped responsibilities and configure layered policies, persona navigation, regions and season phases.',
     ],
     icon: <TeamOutlined />,
     paths: ['/ecosystem'],

@@ -1,0 +1,219 @@
+import { BizException } from '../../common/errors/biz.exception';
+import { PolicyDefinition } from './policy.catalog';
+import { PolicySourceDto, PolicyValueDto } from './shared.dto';
+import { validPolicyValue } from './policy-value';
+
+export interface PolicyFieldRule {
+  key: string;
+  kind: 'BOOL' | 'ENUM' | 'NUMBER' | 'TIME' | 'TIMEZONE';
+  merge: 'AND' | 'OR' | 'MIN' | 'MAX' | 'RANK' | 'REPLACE';
+  options?: string[];
+  min?: number;
+  max?: number;
+  fixed?: string;
+}
+const field = (key: string, protection = false): PolicyFieldRule => ({
+  key,
+  kind: 'BOOL',
+  merge: protection ? 'OR' : 'AND',
+});
+const rank = (key: string, options: string[]): PolicyFieldRule => ({
+  key,
+  kind: 'ENUM',
+  merge: 'RANK',
+  options,
+});
+const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
+  key,
+  kind: 'NUMBER',
+  merge: 'MIN',
+  min,
+  max,
+});
+export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'chat.media': ['image', 'audio', 'video', 'file', 'link'].map((k) => field(k)),
+  'channel.confidential': [
+    field('download'),
+    field('forward'),
+    field('screenshotNotice', true),
+    field('watermark', true),
+  ],
+  'ui.reactions': [field('counts'), field('comments')],
+  'camera.followAlong': [
+    field('enabled'),
+    field('firstUseConsent', true),
+    field('guardianUnder14', true),
+  ],
+  'homework.video': [
+    field('enabled'),
+    numeric('retentionDays', 1, 3650),
+    rank('viewers', ['PRIVATE', 'TEAM_TEACHERS', 'TEAM']),
+  ],
+  'assessment.audio': [field('enabled'), field('uploadRaw')],
+  'live.interaction': [
+    field('bulletComments'),
+    field('preReview', true),
+    field('micInviteOnly', true),
+  ],
+  'profile.identityDisplay': [field('school'), rank('realName', ['PRIVATE', 'TEAM', 'PUBLIC'])],
+  'share.poster': [field('enabled'), field('schoolName')],
+  'market.access': [field('upload'), rank('purchase', ['OFF', 'GUARDIAN', 'ON'])],
+  'guardian.visibility': [field('learningReport'), field('dmContactList')],
+  'community.sections': ['general', 'brass', 'woodwind', 'percussion', 'guard', 'drill'].map((k) =>
+    field(k),
+  ),
+  'results.inquiry': [
+    field('enabled'),
+    numeric('submitDays', 1, 365),
+    numeric('answerDays', 1, 365),
+  ],
+  'ai.drafts': [
+    ...['news', 'cards', 'grading', 'weeklyReport'].map((k) => field(k)),
+    { ...field('humanApproval', true), fixed: 'true' },
+  ],
+  'digest.schedule': [
+    numeric('weekday', 1, 7),
+    { key: 'time', kind: 'TIME', merge: 'REPLACE' },
+    { key: 'timezone', kind: 'TIMEZONE', merge: 'REPLACE' },
+  ],
+};
+const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+function invalid(key: string): never {
+  throw new BizException('VALIDATION_FAILED', 400, [
+    { field: 'value', message: `Invalid value for ${key}` },
+  ]);
+}
+export function validatePolicy(def: PolicyDefinition, value: PolicyValueDto): void {
+  if (!validPolicyValue(value) || value.kind !== def.minor.kind) invalid(def.key);
+  if (value.kind === 'ENUM' && !def.options.includes(value.choice!)) invalid(def.key);
+  if (value.kind === 'NUMBER' || value.kind === 'DURATION') {
+    if (
+      value.number! < (def.min ?? 0) ||
+      value.number! > (def.max ?? Number.MAX_SAFE_INTEGER) ||
+      (def.integer && !Number.isInteger(value.number))
+    )
+      invalid(def.key);
+  }
+  if (value.kind === 'TIME_RANGE' && value.timezone !== 'Asia/Shanghai') invalid(def.key);
+  if (value.kind !== 'OBJECT') return;
+  const rules = POLICY_FIELDS[def.key];
+  if (!rules || value.fields!.length !== rules.length) invalid(def.key);
+  for (const rule of rules) {
+    const v = value.fields!.find((f) => f.key === rule.key)?.value;
+    if (v === undefined || (rule.fixed !== undefined && v !== rule.fixed)) invalid(def.key);
+    if (rule.kind === 'BOOL' && v !== 'true' && v !== 'false') invalid(def.key);
+    if (rule.kind === 'ENUM' && !rule.options!.includes(v)) invalid(def.key);
+    if (
+      rule.kind === 'NUMBER' &&
+      (!/^\d+$/.test(v) ||
+        !Number.isSafeInteger(Number(v)) ||
+        Number(v) < rule.min! ||
+        Number(v) > rule.max!)
+    )
+      invalid(def.key);
+    if (rule.kind === 'TIME' && !timePattern.test(v)) invalid(def.key);
+    if (rule.kind === 'TIMEZONE') {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: v });
+      } catch {
+        invalid(def.key);
+      }
+    }
+  }
+}
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const clock = (minute: number) =>
+  `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+export function quietWindows(
+  values: PolicyValueDto[],
+): { startMinute: number; endMinute: number }[] {
+  const intervals = values
+    .flatMap((v) => {
+      if (v.windows) return v.windows;
+      const start = minutes(v.start!),
+        end = minutes(v.end!);
+      if (start === end) return [];
+      return start < end
+        ? [{ startMinute: start, endMinute: end }]
+        : [
+            { startMinute: 0, endMinute: end },
+            { startMinute: start, endMinute: 1440 },
+          ];
+    })
+    .filter((i) => i.startMinute < i.endMinute)
+    .sort((a, b) => a.startMinute - b.startMinute);
+  const merged: typeof intervals = [];
+  for (const interval of intervals) {
+    const last = merged.at(-1);
+    if (last && interval.startMinute <= last.endMinute)
+      last.endMinute = Math.max(last.endMinute, interval.endMinute);
+    else merged.push({ ...interval });
+  }
+  return merged;
+}
+function mergeObject(def: PolicyDefinition, a: PolicyValueDto, b: PolicyValueDto): PolicyValueDto {
+  return {
+    kind: 'OBJECT',
+    fields: POLICY_FIELDS[def.key].map((rule) => {
+      const x = a.fields!.find((f) => f.key === rule.key)!.value,
+        y = b.fields!.find((f) => f.key === rule.key)!.value;
+      let value = y;
+      if (rule.merge === 'AND') value = String(x === 'true' && y === 'true');
+      if (rule.merge === 'OR') value = String(x === 'true' || y === 'true');
+      if (rule.merge === 'MIN') value = String(Math.min(Number(x), Number(y)));
+      if (rule.merge === 'MAX') value = String(Math.max(Number(x), Number(y)));
+      if (rule.merge === 'RANK')
+        value = rule.options![Math.min(rule.options!.indexOf(x), rule.options!.indexOf(y))];
+      return { key: rule.key, value };
+    }),
+  };
+}
+export function mergePolicy(
+  def: PolicyDefinition,
+  a: PolicyValueDto,
+  b: PolicyValueDto,
+): PolicyValueDto {
+  if (def.merge === 'OVERRIDE') return b;
+  if (def.merge === 'RANK')
+    return {
+      kind: 'ENUM',
+      choice: def.options[Math.min(def.options.indexOf(a.choice!), def.options.indexOf(b.choice!))],
+    };
+  if (def.merge === 'OBJECT_STRICT') return mergeObject(def, a, b);
+  if (def.merge === 'QUIET_UNION') {
+    const windows = quietWindows([a, b]);
+    // The legacy pair is a display hint. Consumers enforce the exact union in windows,
+    // including a full day (0..1440), which must never be mistaken for the empty 00:00 pair.
+    return {
+      kind: 'TIME_RANGE',
+      timezone: 'Asia/Shanghai',
+      start: windows.length ? clock(windows[0].startMinute) : '00:00',
+      end: windows.length ? clock(windows.at(-1)!.endMinute) : '00:00',
+      windows,
+    };
+  }
+  if (a.kind === 'BOOL')
+    return {
+      kind: 'BOOL',
+      boolean: def.merge === 'MAX' ? a.boolean! || b.boolean! : a.boolean! && b.boolean!,
+    };
+  return {
+    kind: a.kind,
+    number: def.merge === 'MAX' ? Math.max(a.number!, b.number!) : Math.min(a.number!, b.number!),
+  };
+}
+export function resolvePolicySources(
+  def: PolicyDefinition,
+  isMinor: boolean,
+  sources: PolicySourceDto[],
+): PolicyValueDto {
+  let value = isMinor ? def.minor : def.adult;
+  // A locked platform restriction is an age-specific ceiling, not an editable default.
+  if (def.locked && isMinor) return value;
+  const applicable = sources.filter((s) => s.applied !== false);
+  if (!applicable.length)
+    return def.merge === 'QUIET_UNION' ? { ...value, windows: quietWindows([value]) } : value;
+  value = applicable[0].value;
+  for (const source of applicable.slice(1)) value = mergePolicy(def, value, source.value);
+  return def.merge === 'QUIET_UNION' ? { ...value, windows: quietWindows([value]) } : value;
+}

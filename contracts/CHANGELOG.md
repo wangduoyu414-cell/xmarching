@@ -1,5 +1,13 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.2 分层策略与管理后台
+
+- 公开策略目录、解析、范围读取/保存和后台策略目录、配置、审计共 11 个草案操作已实现。新增后台 GET `/policies/resolve` 与 `/policy-settings/{scopeType}/{scopeId}/{key}`，受 ecosystem_foundation:read 保护。总计 483 个计划操作：42 implemented、22 existing、419 draft。
+- 策略目录增加对象字段规则及数值边界；单项响应包含 configured/effective。解析来源增加 default/applied 标记，锁定审计增加 beforeLocked/afterLocked/actorType。修改沿用 version 和 Idempotency-Key，拒绝覆盖陈旧版本或绕过祖先锁定。
+- TIME_RANGE 的解析响应新增只读 windows（左闭右开分钟区间）；消费端应据此判断免打扰，保存输入仍为 start/end/timezone，禁止写入 windows。timezone 当前限定 Asia/Shanghai。
+- 真实范围归属、有效监护关系和年龄从数据库计算；未知年龄按未成年人约束。多个独立学校/团队分支分别补默认值再从严合并，禁止通过省略上下文绕过限制。未落地的频道/机构等范围返回 422，待其所属模块接通。
+- 新增策略锁定审计增量迁移、后台策略中心与幂等演示数据。代码、本地流程、外部平台状态及检查证据见 docs/handoff/backend-policy-report.md。
+
 ## 2026-11-28 · WP1.1 身份与范围角色
 
 - 身份、主身份切换/撤销、当前范围、快照、底栏、功能标志，以及后台范围角色/地区/底栏/赛季阶段已实现，`x-implementation` 从 draft 更新为 implemented；其余操作仍为 501。

@@ -11886,15 +11886,16 @@
     },
     "/api/v1/policies/resolve": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_getPoliciesResolve",
         "parameters": [
           {
             "name": "keys",
             "required": true,
             "in": "query",
+            "description": "Comma-separated keys, or * for all keys",
             "schema": {
-              "maxLength": 200,
+              "maxLength": 4000,
               "type": "string"
             }
           },
@@ -11999,16 +12000,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12020,11 +12011,11 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/policies/resolve",
+        "summary": "GET /api/v1/policies/resolve",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/personas/{id}": {
@@ -12343,7 +12334,7 @@
     },
     "/api/v1/me/policies/{key}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_getMePoliciesKey",
         "parameters": [
           {
@@ -12446,16 +12437,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12467,14 +12448,14 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/me/policies/{key}",
+        "summary": "GET /api/v1/me/policies/{key}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "put": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_putMePoliciesKey",
         "parameters": [
           {
@@ -12617,16 +12598,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12638,20 +12609,20 @@
             }
           }
         },
-        "summary": "DRAFT · PUT /api/v1/me/policies/{key}",
+        "summary": "PUT /api/v1/me/policies/{key}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/children/{userId}/policies/{key}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_getMeChildrenUseridPoliciesKey",
         "parameters": [
           {
-            "name": "key",
+            "name": "userId",
             "required": true,
             "in": "path",
             "schema": {
@@ -12659,7 +12630,7 @@
             }
           },
           {
-            "name": "userId",
+            "name": "key",
             "required": true,
             "in": "path",
             "schema": {
@@ -12758,16 +12729,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12779,18 +12740,18 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/me/children/{userId}/policies/{key}",
+        "summary": "GET /api/v1/me/children/{userId}/policies/{key}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "put": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_putMeChildrenUseridPoliciesKey",
         "parameters": [
           {
-            "name": "key",
+            "name": "userId",
             "required": true,
             "in": "path",
             "schema": {
@@ -12798,7 +12759,7 @@
             }
           },
           {
-            "name": "userId",
+            "name": "key",
             "required": true,
             "in": "path",
             "schema": {
@@ -12937,16 +12898,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12958,20 +12909,20 @@
             }
           }
         },
-        "summary": "DRAFT · PUT /api/v1/me/children/{userId}/policies/{key}",
+        "summary": "PUT /api/v1/me/children/{userId}/policies/{key}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/scopes/{scopeType}/{scopeId}/policies/{key}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_getScopesScopetypeScopeidPoliciesKey",
         "parameters": [
           {
-            "name": "key",
+            "name": "scopeType",
             "required": true,
             "in": "path",
             "schema": {
@@ -12987,7 +12938,7 @@
             }
           },
           {
-            "name": "scopeType",
+            "name": "key",
             "required": true,
             "in": "path",
             "schema": {
@@ -13086,16 +13037,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -13107,18 +13048,18 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}",
+        "summary": "GET /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "put": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationPublicController_putScopesScopetypeScopeidPoliciesKey",
         "parameters": [
           {
-            "name": "key",
+            "name": "scopeType",
             "required": true,
             "in": "path",
             "schema": {
@@ -13134,7 +13075,7 @@
             }
           },
           {
-            "name": "scopeType",
+            "name": "key",
             "required": true,
             "in": "path",
             "schema": {
@@ -13273,16 +13214,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -13294,11 +13225,11 @@
             }
           }
         },
-        "summary": "DRAFT · PUT /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}",
+        "summary": "PUT /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/features": {
@@ -13425,7 +13356,7 @@
     },
     "/api/admin/v1/policy-audits": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationAdminController_getPolicyAudits",
         "parameters": [
           {
@@ -13659,16 +13590,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -13688,16 +13609,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/policy-audits",
+        "summary": "GET /api/admin/v1/policy-audits",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/policy-keys": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationAdminController_getPolicyKeys",
         "parameters": [],
         "responses": {
@@ -13791,16 +13712,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -13820,16 +13731,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/policy-keys",
+        "summary": "GET /api/admin/v1/policy-keys",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/policy-settings": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationAdminController_getPolicySettings",
         "parameters": [
           {
@@ -14063,16 +13974,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -14092,14 +13993,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/policy-settings",
+        "summary": "GET /api/admin/v1/policy-settings",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "put": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.",
         "operationId": "PlanFoundationAdminController_putPolicySettings",
         "parameters": [
           {
@@ -14234,16 +14135,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -14263,11 +14154,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PUT /api/admin/v1/policy-settings",
+        "summary": "PUT /api/admin/v1/policy-settings",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/regions": {
@@ -17868,6 +17759,293 @@
           }
         ],
         "summary": "指派候选用户（仅昵称和账号 ID）",
+        "tags": [
+          "Plan · foundation · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/policies/resolve": {
+      "get": {
+        "operationId": "PlanFoundationAdminController_getPoliciesResolve",
+        "parameters": [
+          {
+            "name": "keys",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated keys, or * for all keys",
+            "schema": {
+              "maxLength": 4000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "context",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 20000,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedPolicyDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview effective policies; without a subject, minor defaults apply",
+        "tags": [
+          "Plan · foundation · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/policy-settings/{scopeType}/{scopeId}/{key}": {
+      "get": {
+        "operationId": "PlanFoundationAdminController_getPolicySetting",
+        "parameters": [
+          {
+            "name": "scopeType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySettingDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a policy setting and its effective inheritance chain",
         "tags": [
           "Plan · foundation · admin"
         ],
@@ -156991,6 +157169,25 @@
           "data"
         ]
       },
+      "PolicyQuietWindowDto": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        },
+        "required": [
+          "startMinute",
+          "endMinute"
+        ]
+      },
       "PolicyObjectFieldDto": {
         "type": "object",
         "properties": {
@@ -157044,6 +157241,14 @@
           "timezone": {
             "type": "string",
             "maxLength": 200
+          },
+          "windows": {
+            "readOnly": true,
+            "description": "Resolved TIME_RANGE only: exact union in local minutes, end exclusive. Empty means off; 0..1440 means all day. When present, use these windows instead of the start/end display hint. Settings accept only start/end/timezone.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyQuietWindowDto"
+            }
           },
           "fields": {
             "type": "array",
@@ -157162,6 +157367,14 @@
               "timezone": {
                 "type": "string",
                 "maxLength": 200
+              },
+              "windows": {
+                "readOnly": true,
+                "description": "Resolved TIME_RANGE only: exact union in local minutes, end exclusive. Empty means off; 0..1440 means all day. When present, use these windows instead of the start/end display hint. Settings accept only start/end/timezone.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PolicyQuietWindowDto"
+                }
               }
             }
           },
@@ -157205,6 +157418,14 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "default": {
+            "type": "boolean",
+            "description": "Catalog fallback rather than a saved setting"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "False when an ancestor lock blocks this saved setting"
           }
         },
         "required": [
@@ -157324,6 +157545,13 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "False means inherited; version is zero"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/ResolvedPolicyDto"
           }
         },
         "required": [
@@ -157399,8 +157627,21 @@
           "before": {
             "$ref": "#/components/schemas/PolicyValueDto"
           },
+          "beforeLocked": {
+            "type": "boolean"
+          },
           "after": {
             "$ref": "#/components/schemas/PolicyValueDto"
+          },
+          "afterLocked": {
+            "type": "boolean"
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "user"
+            ]
           },
           "actorId": {
             "type": "string",
@@ -157422,6 +157663,8 @@
           "scopeType",
           "scopeId",
           "after",
+          "afterLocked",
+          "actorType",
           "actorId",
           "reason",
           "at"
@@ -157470,6 +157713,55 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "PolicyFieldRuleDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "ENUM",
+              "NUMBER",
+              "TIME",
+              "TIMEZONE"
+            ]
+          },
+          "merge": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR",
+              "MIN",
+              "MAX",
+              "RANK",
+              "REPLACE"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "fixed": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "merge"
         ]
       },
       "PolicyKeyDto": {
@@ -157528,6 +157820,21 @@
           "description": {
             "type": "string",
             "maxLength": 20000
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "integer": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyFieldRuleDto"
+            }
           }
         },
         "required": [
@@ -157541,7 +157848,8 @@
           "minorDefault",
           "adultDefault",
           "platformLocked",
-          "description"
+          "description",
+          "fields"
         ]
       },
       "PolicyKeyDtoListResponse": {

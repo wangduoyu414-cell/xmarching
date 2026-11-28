@@ -97,7 +97,7 @@
       "query": "PolicyResolveQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getPoliciesResolve"
     },
     {
@@ -111,7 +111,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getScopesScopetypeScopeidPoliciesKey"
     },
     {
@@ -125,7 +125,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_putScopesScopetypeScopeidPoliciesKey"
     },
     {
@@ -139,7 +139,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getMeChildrenUseridPoliciesKey"
     },
     {
@@ -153,7 +153,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_putMeChildrenUseridPoliciesKey"
     },
     {
@@ -167,7 +167,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getMePoliciesKey"
     },
     {
@@ -181,7 +181,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_putMePoliciesKey"
     },
     {
@@ -2925,7 +2925,7 @@
       "query": null,
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getPolicyKeys"
     },
     {
@@ -2939,7 +2939,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getPolicySettings"
     },
     {
@@ -2953,7 +2953,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_putPolicySettings"
     },
     {
@@ -2967,7 +2967,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getPolicyAudits"
     },
     {
@@ -6735,6 +6735,34 @@
       "description": "Minimal candidate identities for assigning scope roles",
       "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getScopeAssignees"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/policies/resolve",
+      "response": "ResolvedPolicyDto",
+      "body": null,
+      "group": "foundation",
+      "audience": "admin",
+      "shape": "array",
+      "query": "PolicyResolveQueryDto",
+      "permission": "ecosystem_foundation:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanFoundationAdminController_getPoliciesResolve"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/policy-settings/{scopeType}/{scopeId}/{key}",
+      "response": "PolicySettingDto",
+      "body": null,
+      "group": "foundation",
+      "audience": "admin",
+      "shape": "one",
+      "query": null,
+      "permission": "ecosystem_foundation:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanFoundationAdminController_getPolicySetting"
     }
   ]
 }

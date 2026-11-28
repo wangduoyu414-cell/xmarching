@@ -16,7 +16,7 @@ import {
   ArrayMinSize,
   IsOptional,
 } from 'class-validator';
-import { PlanRecordDto, PolicyValueDto } from './shared.dto';
+import { PlanRecordDto, PolicyValueDto, ResolvedPolicyDto } from './shared.dto';
 
 export class PersonaInputDto {
   @ApiProperty({
@@ -348,6 +348,16 @@ export class SeasonPhaseDto extends PlanRecordDto {
   modules!: string[];
 }
 
+export class PolicyFieldRuleDto {
+  @ApiProperty() key!: string;
+  @ApiProperty({ enum: ['BOOL', 'ENUM', 'NUMBER', 'TIME', 'TIMEZONE'] }) kind!: string;
+  @ApiProperty({ enum: ['AND', 'OR', 'MIN', 'MAX', 'RANK', 'REPLACE'] }) merge!: string;
+  @ApiPropertyOptional({ type: String, isArray: true }) options?: string[];
+  @ApiPropertyOptional({ type: Number }) min?: number;
+  @ApiPropertyOptional({ type: Number }) max?: number;
+  @ApiPropertyOptional() fixed?: string;
+}
+
 export class PolicyKeyDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   key!: string;
@@ -371,6 +381,10 @@ export class PolicyKeyDto {
   platformLocked!: boolean;
   @ApiProperty({ type: 'string', maxLength: 20000 })
   description!: string;
+  @ApiPropertyOptional({ type: Number }) min?: number;
+  @ApiPropertyOptional({ type: Number }) max?: number;
+  @ApiPropertyOptional({ type: Boolean }) integer?: boolean;
+  @ApiProperty({ type: () => PolicyFieldRuleDto, isArray: true }) fields!: PolicyFieldRuleDto[];
 }
 
 export class PolicySettingInputDto {
@@ -410,6 +424,9 @@ export class PolicySettingDto {
   updatedBy!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   updatedAt!: string;
+  @ApiPropertyOptional({ type: Boolean, description: 'False means inherited; version is zero' })
+  configured?: boolean;
+  @ApiPropertyOptional({ type: () => ResolvedPolicyDto }) effective?: ResolvedPolicyDto;
 }
 
 export class PolicyAuditDto {
@@ -423,8 +440,11 @@ export class PolicyAuditDto {
   scopeId!: string;
   @ApiPropertyOptional({ type: () => PolicyValueDto })
   before?: PolicyValueDto;
+  @ApiPropertyOptional({ type: Boolean }) beforeLocked?: boolean;
   @ApiProperty({ type: () => PolicyValueDto })
   after!: PolicyValueDto;
+  @ApiProperty({ type: Boolean }) afterLocked!: boolean;
+  @ApiProperty({ enum: ['admin', 'user'] }) actorType!: 'admin' | 'user';
   @ApiProperty({ type: 'string', maxLength: 64 })
   actorId!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })

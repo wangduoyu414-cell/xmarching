@@ -15,6 +15,7 @@ import {
   IsArray,
   ArrayMaxSize,
   IsOptional,
+  IsEmpty,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 
@@ -280,6 +281,11 @@ export class PolicyObjectFieldDto {
   value!: string;
 }
 
+export class PolicyQuietWindowDto {
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: 1439 }) startMinute!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 1440 }) endMinute!: number;
+}
+
 export class PolicyValueDto {
   @ApiProperty({ enum: ['BOOL', 'ENUM', 'NUMBER', 'DURATION', 'TIME_RANGE', 'OBJECT'] })
   @IsIn(['BOOL', 'ENUM', 'NUMBER', 'DURATION', 'TIME_RANGE', 'OBJECT'])
@@ -314,6 +320,15 @@ export class PolicyValueDto {
   @IsString()
   @MaxLength(200)
   timezone?: string;
+  @ApiPropertyOptional({
+    type: () => PolicyQuietWindowDto,
+    isArray: true,
+    readOnly: true,
+    description:
+      'Resolved TIME_RANGE only: exact union in local minutes, end exclusive. Empty means off; 0..1440 means all day. When present, use these windows instead of the start/end display hint. Settings accept only start/end/timezone.',
+  })
+  @IsEmpty()
+  windows?: PolicyQuietWindowDto[];
   @ApiPropertyOptional({ type: () => PolicyObjectFieldDto, isArray: true })
   @IsOptional()
   @IsArray()
@@ -392,9 +407,13 @@ export class PolicyContextDto {
 }
 
 export class PolicyResolveQueryDto {
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({
+    type: 'string',
+    maxLength: 4000,
+    description: 'Comma-separated keys, or * for all keys',
+  })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(4000)
   keys!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
   @IsOptional()
@@ -412,6 +431,16 @@ export class PolicySourceDto {
   value!: PolicyValueDto;
   @ApiProperty({ type: 'boolean' })
   locked!: boolean;
+  @ApiPropertyOptional({
+    type: 'boolean',
+    description: 'Catalog fallback rather than a saved setting',
+  })
+  default?: boolean;
+  @ApiPropertyOptional({
+    type: 'boolean',
+    description: 'False when an ancestor lock blocks this saved setting',
+  })
+  applied?: boolean;
 }
 
 export class ResolvedPolicyDto {

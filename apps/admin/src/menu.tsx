@@ -45,6 +45,11 @@ export const MENU: MenuNode[] = [
         name: ['功能与界面配置', 'Features & navigation'],
         permission: 'ecosystem_foundation:read',
       },
+      {
+        path: '/ecosystem/policies',
+        name: ['策略中心', 'Policy center'],
+        permission: 'ecosystem_foundation:read',
+      },
     ],
   },
   {

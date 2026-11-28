@@ -1,3 +1,4 @@
+import { EcosystemPolicies } from '../../domain/ecosystem/policies';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { IdentityAdministration } from '../../domain/ecosystem/identity-administration';
 import { ScopeTreeNodeDto, ScopeAssigneeDto } from '../../domain/ecosystem/identity.dto';
@@ -19,11 +20,9 @@ import {
   Delete,
   HttpCode,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   ScopeRoleInputDto,
   ScopeRolePatchDto,
@@ -44,7 +43,12 @@ import {
   FeatureFlagDto,
   FeatureFlagInputDto,
 } from '../../domain/ecosystem/identity.dto';
-import { PlanOkDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
+import {
+  PlanOkDto,
+  PlanListQueryDto,
+  PolicyResolveQueryDto,
+  ResolvedPolicyDto,
+} from '../../domain/ecosystem/shared.dto';
 
 @ApiTags('Plan · foundation · admin')
 @AdminAudience()
@@ -55,6 +59,7 @@ export class PlanFoundationAdminController {
     private readonly features: EcosystemFeatures,
     private readonly identity: EcosystemIdentity,
     private readonly idem: Idempotency,
+    private readonly policies: EcosystemPolicies,
     private readonly management: IdentityAdministration,
   ) {}
   @Get('features')
@@ -73,90 +78,60 @@ export class PlanFoundationAdminController {
   @Get('policy-audits')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getPolicyAudits',
-    summary: 'DRAFT · GET /api/admin/v1/policy-audits',
+    summary: 'GET /api/admin/v1/policy-audits',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(PolicyAuditDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getPolicyAudits(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getPolicyAudits',
-    });
+  async getPolicyAudits(@Query() query: PlanListQueryDto) {
+    return this.policies.audits(query);
   }
 
   @Get('policy-keys')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getPolicyKeys',
-    summary: 'DRAFT · GET /api/admin/v1/policy-keys',
+    summary: 'GET /api/admin/v1/policy-keys',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(PolicyKeyDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
   getPolicyKeys() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getPolicyKeys',
-    });
+    return this.policies.keys();
   }
 
   @Get('policy-settings')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getPolicySettings',
-    summary: 'DRAFT · GET /api/admin/v1/policy-settings',
+    summary: 'GET /api/admin/v1/policy-settings',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(PolicySettingDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getPolicySettings(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getPolicySettings',
-    });
+  async getPolicySettings(@Query() query: PlanListQueryDto) {
+    return this.policies.list(query);
   }
 
   @Put('policy-settings')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_putPolicySettings',
-    summary: 'DRAFT · PUT /api/admin/v1/policy-settings',
+    summary: 'PUT /api/admin/v1/policy-settings',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putPolicySettings(@Body() _input: PolicySettingAdminInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_putPolicySettings',
-    });
+  async putPolicySettings(@Body() input: PolicySettingAdminInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () =>
+      this.policies.saveAdmin(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('regions')
@@ -461,5 +436,36 @@ export class PlanFoundationAdminController {
   @ApiDataResponse(ScopeAssigneeDto, { page: true })
   getScopeAssignees(@Query() query: PlanListQueryDto) {
     return this.management.assignees(query);
+  }
+
+  @Get('policies/resolve')
+  @ApiOperation({
+    operationId: 'PlanFoundationAdminController_getPoliciesResolve',
+    summary: 'Preview effective policies; without a subject, minor defaults apply',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_foundation:read')
+  @ApiDataResponse(ResolvedPolicyDto, { array: true })
+  getPoliciesResolve(@Query() query: PolicyResolveQueryDto, @Req() req: HttpRequest) {
+    return this.policies.resolve(req.principal!, query);
+  }
+  @Get('policy-settings/:scopeType/:scopeId/:key')
+  @ApiOperation({
+    operationId: 'PlanFoundationAdminController_getPolicySetting',
+    summary: 'Read a policy setting and its effective inheritance chain',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_foundation:read')
+  @ApiParam({ name: 'scopeType', type: String })
+  @ApiParam({ name: 'scopeId', type: String })
+  @ApiParam({ name: 'key', type: String })
+  @ApiDataResponse(PolicySettingDto)
+  getPolicySetting(
+    @Param('scopeType') scopeType: string,
+    @Param('scopeId') scopeId: string,
+    @Param('key') key: string,
+    @Req() req: HttpRequest,
+  ) {
+    return this.policies.read(req.principal!, scopeType, scopeId, key);
   }
 }

@@ -85,6 +85,7 @@ export function documentPolicyValues(doc: OpenAPIObject): OpenAPIObject {
     properties: {
       kind: { type: 'string', enum: [kind] },
       ...Object.fromEntries(fields.map((key) => [key, schema.properties![key]])),
+      ...(kind === 'TIME_RANGE' ? { windows: schema.properties!.windows } : {}),
     },
   }));
   return doc;

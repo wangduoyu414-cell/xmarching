@@ -1,3 +1,5 @@
+import { auditActor } from '../../common/audit';
+import { EcosystemPolicies } from '../../domain/ecosystem/policies';
 import { HttpRequest } from '../../common/http';
 import { Idempotency } from '../../common/redis-tools';
 import { EcosystemFeatures } from '../../domain/ecosystem/features';
@@ -16,11 +18,9 @@ import {
   Delete,
   HttpCode,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   PersonaInputDto,
   PersonaPatchDto,
@@ -45,6 +45,7 @@ export class PlanFoundationPublicController {
     private readonly features: EcosystemFeatures,
     private readonly identity: EcosystemIdentity,
     private readonly idem: Idempotency,
+    private readonly policies: EcosystemPolicies,
   ) {}
   @Get('features')
   @ApiOperation({
@@ -125,22 +126,14 @@ export class PlanFoundationPublicController {
   @Get('policies/resolve')
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_getPoliciesResolve',
-    summary: 'DRAFT · GET /api/v1/policies/resolve',
+    summary: 'GET /api/v1/policies/resolve',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ResolvedPolicyDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getPoliciesResolve(@Query() _query: PolicyResolveQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_getPoliciesResolve',
-    });
+  async getPoliciesResolve(@Query() query: PolicyResolveQueryDto, @Req() req: HttpRequest) {
+    return this.policies.resolve(req.principal!, query);
   }
 
   @Delete('me/personas/:id')
@@ -178,141 +171,123 @@ export class PlanFoundationPublicController {
   @Get('me/policies/:key')
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_getMePoliciesKey',
-    summary: 'DRAFT · GET /api/v1/me/policies/{key}',
+    summary: 'GET /api/v1/me/policies/{key}',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMePoliciesKey() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_getMePoliciesKey',
-    });
+  async getMePoliciesKey(@Param('key') key: string, @Req() req: HttpRequest) {
+    return this.policies.read(req.principal!, 'USER', req.principal!.id, key);
   }
 
   @Put('me/policies/:key')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_putMePoliciesKey',
-    summary: 'DRAFT · PUT /api/v1/me/policies/{key}',
+    summary: 'PUT /api/v1/me/policies/{key}',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putMePoliciesKey(@Body() _input: PolicySettingInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_putMePoliciesKey',
-    });
+  async putMePoliciesKey(
+    @Param('key') key: string,
+    @Body() input: PolicySettingInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.policies.save(req.principal!, 'USER', req.principal!.id, key, input, auditActor(req)),
+    );
   }
 
   @Get('me/children/:userId/policies/:key')
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_getMeChildrenUseridPoliciesKey',
-    summary: 'DRAFT · GET /api/v1/me/children/{userId}/policies/{key}',
+    summary: 'GET /api/v1/me/children/{userId}/policies/{key}',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'userId', type: String })
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeChildrenUseridPoliciesKey() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_getMeChildrenUseridPoliciesKey',
-    });
+  async getMeChildrenUseridPoliciesKey(
+    @Param('userId') userId: string,
+    @Param('key') key: string,
+    @Req() req: HttpRequest,
+  ) {
+    return this.policies.read(req.principal!, 'PARENT', userId, key);
   }
 
   @Put('me/children/:userId/policies/:key')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_putMeChildrenUseridPoliciesKey',
-    summary: 'DRAFT · PUT /api/v1/me/children/{userId}/policies/{key}',
+    summary: 'PUT /api/v1/me/children/{userId}/policies/{key}',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'userId', type: String })
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putMeChildrenUseridPoliciesKey(@Body() _input: PolicySettingInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_putMeChildrenUseridPoliciesKey',
-    });
+  async putMeChildrenUseridPoliciesKey(
+    @Param('userId') userId: string,
+    @Param('key') key: string,
+    @Body() input: PolicySettingInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.policies.save(req.principal!, 'PARENT', userId, key, input, auditActor(req)),
+    );
   }
 
   @Get('scopes/:scopeType/:scopeId/policies/:key')
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_getScopesScopetypeScopeidPoliciesKey',
-    summary: 'DRAFT · GET /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}',
+    summary: 'GET /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'scopeType', type: String })
   @ApiParam({ name: 'scopeId', type: String })
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getScopesScopetypeScopeidPoliciesKey() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_getScopesScopetypeScopeidPoliciesKey',
-    });
+  async getScopesScopetypeScopeidPoliciesKey(
+    @Param('scopeType') scopeType: string,
+    @Param('scopeId') scopeId: string,
+    @Param('key') key: string,
+    @Req() req: HttpRequest,
+  ) {
+    return this.policies.read(req.principal!, scopeType, scopeId, key);
   }
 
   @Put('scopes/:scopeType/:scopeId/policies/:key')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_putScopesScopetypeScopeidPoliciesKey',
-    summary: 'DRAFT · PUT /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}',
+    summary: 'PUT /api/v1/scopes/{scopeType}/{scopeId}/policies/{key}',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'Policies use verified scopes, age defaults, strict merging, ancestor locks and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'scopeType', type: String })
   @ApiParam({ name: 'scopeId', type: String })
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(PolicySettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putScopesScopetypeScopeidPoliciesKey(@Body() _input: PolicySettingInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationPublicController_putScopesScopetypeScopeidPoliciesKey',
-    });
+  async putScopesScopetypeScopeidPoliciesKey(
+    @Param('scopeType') scopeType: string,
+    @Param('scopeId') scopeId: string,
+    @Param('key') key: string,
+    @Body() input: PolicySettingInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.policies.save(req.principal!, scopeType, scopeId, key, input, auditActor(req)),
+    );
   }
 }

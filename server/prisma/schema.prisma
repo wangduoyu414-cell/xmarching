@@ -2111,16 +2111,18 @@ model PolicySetting {
 }
 
 model PolicyAudit {
-  id        String   @id @db.Char(26)
-  key       String   @db.VarChar(64)
-  scopeType String   @map("scope_type") @db.VarChar(20)
-  scopeId   String   @map("scope_id") @db.VarChar(64)
-  before    Json?
-  after     Json
-  actorId   String   @map("actor_id") @db.Char(26)
-  actorType String   @map("actor_type") @db.VarChar(10)
-  reason    String   @db.VarChar(200)
-  at        DateTime @default(now()) @db.DateTime(3)
+  id           String   @id @db.Char(26)
+  key          String   @db.VarChar(64)
+  scopeType    String   @map("scope_type") @db.VarChar(20)
+  scopeId      String   @map("scope_id") @db.VarChar(64)
+  before       Json?
+  beforeLocked Boolean? @map("before_locked")
+  after        Json
+  afterLocked  Boolean  @default(false) @map("after_locked")
+  actorId      String   @map("actor_id") @db.Char(26)
+  actorType    String   @map("actor_type") @db.VarChar(10)
+  reason       String   @db.VarChar(200)
+  at           DateTime @default(now()) @db.DateTime(3)
 
   @@index([key, scopeType, scopeId, at])
   @@map("policy_audits")
