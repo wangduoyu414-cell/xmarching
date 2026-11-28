@@ -41,6 +41,11 @@ export const MENU: MenuNode[] = [
         permission: 'ecosystem_claims:read',
       },
       {
+        path: '/ecosystem/yearbook',
+        name: ['年度回顾与年鉴', 'Annual reviews and yearbook'],
+        permission: 'ecosystem_claims:read',
+      },
+      {
         path: '/ecosystem/terms',
         name: ['术语与搜索', 'Terms and search'],
         permission: 'ecosystem_community:read',

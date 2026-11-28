@@ -962,10 +962,10 @@
       "group": "claims",
       "audience": "public",
       "shape": null,
-      "query": null,
+      "query": "AnnualReadQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_getYearbookYear"
     },
     {
@@ -976,10 +976,10 @@
       "group": "claims",
       "audience": "user",
       "shape": null,
-      "query": null,
+      "query": "AnnualReadQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_getMeAnnualReviewsYear"
     },
     {
@@ -990,10 +990,10 @@
       "group": "claims",
       "audience": "public",
       "shape": null,
-      "query": null,
+      "query": "AnnualReadQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_getTeamsIdAnnualReviewsYear"
     },
     {
@@ -6593,7 +6593,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getAnnualReviews"
     },
     {
@@ -6607,7 +6607,7 @@
       "query": null,
       "permission": "ecosystem_claims:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_postAnnualReviewsGenerate"
     },
     {
@@ -6618,10 +6618,10 @@
       "group": "claims",
       "audience": "admin",
       "shape": null,
-      "query": null,
+      "query": "AnnualReadQueryDto",
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getYearbookYear"
     },
     {
@@ -6635,7 +6635,7 @@
       "query": null,
       "permission": "ecosystem_claims:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_postYearbookYearPublish"
     },
     {
@@ -7855,6 +7855,160 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getClaimIntentsExport"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/teams/{id}/annual-reviews/{year}",
+      "response": "AnnualReviewDto",
+      "body": "YearbookTeamPatchDto",
+      "group": "claims",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsPublicController_editTeamAnnual"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/yearbook/{year}/pdf",
+      "response": null,
+      "body": null,
+      "group": "claims",
+      "audience": "public",
+      "shape": "binary",
+      "query": "AnnualReadQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsPublicController_yearbookPdf"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/annual-reviews/{year}/pdf",
+      "response": null,
+      "body": null,
+      "group": "claims",
+      "audience": "user",
+      "shape": "binary",
+      "query": "AnnualReadQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsPublicController_myAnnualPdf"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/annual-reviews/{year}/poster",
+      "response": null,
+      "body": null,
+      "group": "claims",
+      "audience": "user",
+      "shape": "binary",
+      "query": "AnnualReadQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsPublicController_myAnnualPoster"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/annual-reviews/subjects",
+      "response": "ShareTargetDto",
+      "body": null,
+      "group": "claims",
+      "audience": "admin",
+      "shape": "array",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_claims:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_subjects"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/annual-reviews/{id}",
+      "response": "AnnualReviewDto",
+      "body": null,
+      "group": "claims",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_claims:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_annualDetail"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/annual-reviews/{id}/pdf",
+      "response": null,
+      "body": null,
+      "group": "claims",
+      "audience": "admin",
+      "shape": "binary",
+      "query": null,
+      "permission": "ecosystem_claims:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_annualPdf"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/yearbook/{year}/pdf",
+      "response": null,
+      "body": null,
+      "group": "claims",
+      "audience": "admin",
+      "shape": "binary",
+      "query": "AnnualReadQueryDto",
+      "permission": "ecosystem_claims:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_yearbookPdf"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/yearbook/{year}/generate",
+      "response": "YearbookDto",
+      "body": null,
+      "group": "claims",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_claims:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_generateYearbook"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/yearbook/{year}/hide",
+      "response": "YearbookDto",
+      "body": "ClaimRevokeDto",
+      "group": "claims",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_claims:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_hideYearbook"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/teams/{id}/annual-reviews/{year}",
+      "response": "AnnualReviewDto",
+      "body": "YearbookTeamPatchDto",
+      "group": "claims",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_claims:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_editTeamAnnual"
     }
   ]
 }

@@ -17,7 +17,13 @@ import {
   ArrayMaxSize,
   IsOptional,
 } from 'class-validator';
-import { PlanRecordDto, PlanFileDto, PlanTargetDto, PlanMetricValueDto } from './shared.dto';
+import {
+  PlanRecordDto,
+  PlanFileDto,
+  PlanTargetDto,
+  PlanMetricValueDto,
+  PlanListQueryDto,
+} from './shared.dto';
 
 export class PersonInputDto {
   @ApiPropertyOptional({
@@ -645,6 +651,9 @@ export class PersonResumeDto {
 }
 
 export class AnnualReviewDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) version!: number;
+  @ApiPropertyOptional({ maxLength: 240 }) caption?: string;
+  @ApiPropertyOptional({ type: () => PlanFileDto }) cover?: PlanFileDto;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ enum: ['USER', 'TEAM', 'PERSON', 'ORG'] })
@@ -665,7 +674,32 @@ export class AnnualReviewDto {
   generatedAt!: string;
 }
 
+export class AnnualReadQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ maxLength: 30 }) @IsOptional() @IsString() @MaxLength(30) lang?: string;
+}
+
+export class YearbookEntryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() href!: string;
+  @ApiPropertyOptional() teamId?: string;
+  @ApiPropertyOptional() eventId?: string;
+  @ApiPropertyOptional() showId?: string;
+  @ApiPropertyOptional({ type: 'integer', minimum: 1 }) place?: number;
+  @ApiPropertyOptional({ type: 'number' }) score?: number;
+  @ApiPropertyOptional() award?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) startAt?: string;
+  @ApiPropertyOptional({ type: () => PlanFileDto }) cover?: PlanFileDto;
+}
+
 export class YearbookDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) version!: number;
+  @ApiProperty({ enum: ['DRAFT', 'PUBLISHED'] }) status!: 'DRAFT' | 'PUBLISHED';
+  @ApiProperty({ type: () => PlanMetricValueDto, isArray: true }) metrics!: PlanMetricValueDto[];
+  @ApiProperty({ type: () => YearbookEntryDto, isArray: true }) events!: YearbookEntryDto[];
+  @ApiProperty({ type: () => YearbookEntryDto, isArray: true }) shows!: YearbookEntryDto[];
+  @ApiProperty({ type: () => YearbookEntryDto, isArray: true }) teams!: YearbookEntryDto[];
+  @ApiProperty({ type: () => YearbookEntryDto, isArray: true }) results!: YearbookEntryDto[];
   @ApiProperty({ type: 'integer', minimum: 0 })
   year!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -674,6 +708,20 @@ export class YearbookDto {
   reviews!: AnnualReviewDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   publishedAt?: string;
+}
+
+export class YearbookTeamPatchDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiPropertyOptional({ maxLength: 240, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  caption?: string | null;
+  @ApiPropertyOptional({ maxLength: 26, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(26)
+  coverFileId?: string | null;
 }
 
 export class EntityMergeInputDto {

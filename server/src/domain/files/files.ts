@@ -1,4 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import sharp from 'sharp';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
@@ -87,6 +88,12 @@ export class Files implements OnApplicationBootstrap {
     await this.db.client.$transaction(
       async (tx) => {
         await this.writer(tx, p);
+        if (
+          purpose === 'YEARBOOK_COVER' &&
+          p.typ === 'user' &&
+          !(await tx.featureFlag.findUnique({ where: { key: 'yearbook' } }))?.enabled
+        )
+          throw new BizException('FEATURE_DISABLED');
         if (
           purpose === 'VERIFICATION_EVIDENCE' &&
           !(await tx.featureFlag.findUnique({ where: { key: 'claims' } }))?.enabled
@@ -177,6 +184,20 @@ export class Files implements OnApplicationBootstrap {
               )
                 throw new BizException('FILE_NOT_READY');
               throw e;
+            }
+          }
+          if (dimensions && file.purpose === 'YEARBOOK_COVER') {
+            const bytes = await this.providers.storage.readRange(
+              file.bucket,
+              pending,
+              0,
+              head.size - 1,
+              head.etag!,
+            );
+            try {
+              await sharp(bytes, { limitInputPixels: 40000000 }).resize(1, 1).png().toBuffer();
+            } catch {
+              dimensions = null;
             }
           }
           if (!dimensions) {

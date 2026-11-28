@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  YEARBOOK_COVER
   VERIFICATION_EVIDENCE
   AVATAR
   REGISTRATION_ATTACHMENT
@@ -29,6 +30,37 @@ enum FilePurpose {
   RESULT_IMPORT
   REGISTRATION_DOCUMENT
   SHARE_POSTER
+}
+
+model AnnualReview {
+  id          String   @id @db.Char(26)
+  subjectType String   @map("subject_type") @db.VarChar(10)
+  subjectId   String   @map("subject_id") @db.Char(26)
+  year        Int
+  data        Json
+  caption     String?  @db.VarChar(240)
+  coverFileId String?  @map("cover_file_id") @db.Char(26)
+  shareFileId String?  @map("share_file_id") @db.Char(26)
+  generatedAt DateTime @map("generated_at") @db.DateTime(3)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([subjectType, subjectId, year])
+  @@index([year, subjectType])
+  @@map("annual_reviews")
+}
+
+model Yearbook {
+  year        Int       @id
+  entries     Json
+  publishedAt DateTime? @map("published_at") @db.DateTime(3)
+  updatedBy   String?   @map("updated_by") @db.Char(26)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("yearbooks")
 }
 
 enum FileOwnerType {

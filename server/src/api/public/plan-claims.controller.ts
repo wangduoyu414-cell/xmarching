@@ -1,3 +1,7 @@
+import { Response } from 'express';
+import { AnnualReviews } from '../../domain/ecosystem/annual-reviews';
+import { ApiAnnualFile, annualPoster, sendAnnualFile } from '../../domain/ecosystem/annual-export';
+import { AnnualReadQueryDto, YearbookTeamPatchDto } from '../../domain/ecosystem/graph.dto';
 import { sha256 } from '../../common/crypto';
 import { HttpRequest } from '../../common/http';
 import { auditActor, TransactionalAudit } from '../../common/audit';
@@ -6,12 +10,22 @@ import { planWrite } from '../../common/plan-mutation';
 import { EcosystemClaims } from '../../domain/ecosystem/claims';
 import { ClaimRevokeDto } from '../../domain/ecosystem/claims.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, HttpCode, Req, Param } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  HttpCode,
+  Req,
+  Param,
+  Res,
+  Header,
+  Patch,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   VerificationApplicationInputDto,
   VerificationApplicationDto,
@@ -28,6 +42,7 @@ import { PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 export class PlanClaimsPublicController {
   constructor(
     private readonly claims: EcosystemClaims,
+    private readonly annual: AnnualReviews,
     private readonly idem: Idempotency,
   ) {}
   @Post('claim-intents')
@@ -113,70 +128,64 @@ export class PlanClaimsPublicController {
   @Get('me/annual-reviews/:year')
   @ApiOperation({
     operationId: 'PlanClaimsPublicController_getMeAnnualReviewsYear',
-    summary: 'DRAFT · GET /api/v1/me/annual-reviews/{year}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/me/annual-reviews/{year}',
+    description: '年度回顾按当前权限读取，公开年鉴须经后台发布。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'year', type: String })
   @ApiDataResponse(AnnualReviewDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeAnnualReviewsYear() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsPublicController_getMeAnnualReviewsYear',
-    });
+  getMeAnnualReviewsYear(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+  ) {
+    return this.annual.mine(
+      req.principal!,
+      year,
+      query,
+      query.lang ?? req.headers['accept-language'],
+    );
   }
 
   @Get('yearbook/:year')
   @ApiOperation({
     operationId: 'PlanClaimsPublicController_getYearbookYear',
-    summary: 'DRAFT · GET /api/v1/yearbook/{year}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/yearbook/{year}',
+    description: '年度回顾按当前权限读取，公开年鉴须经后台发布。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @Public()
   @ApiParam({ name: 'year', type: String })
   @ApiDataResponse(YearbookDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getYearbookYear() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsPublicController_getYearbookYear',
-    });
+  getYearbookYear(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+  ) {
+    return this.annual.yearbook(undefined, year, query.lang ?? req.headers['accept-language']);
   }
 
   @Get('teams/:id/annual-reviews/:year')
   @ApiOperation({
     operationId: 'PlanClaimsPublicController_getTeamsIdAnnualReviewsYear',
-    summary: 'DRAFT · GET /api/v1/teams/{id}/annual-reviews/{year}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/teams/{id}/annual-reviews/{year}',
+    description: '年度回顾按当前权限读取，公开年鉴须经后台发布。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @Public()
   @ApiParam({ name: 'id', type: String })
   @ApiParam({ name: 'year', type: String })
   @ApiDataResponse(AnnualReviewDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getTeamsIdAnnualReviewsYear() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsPublicController_getTeamsIdAnnualReviewsYear',
-    });
+  getTeamsIdAnnualReviewsYear(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+  ) {
+    return this.annual.team(year, id, query.lang ?? req.headers['accept-language']);
   }
 
   @Post('claims/:id/withdraw')
@@ -189,6 +198,88 @@ export class PlanClaimsPublicController {
   withdraw(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: ClaimRevokeDto) {
     return planWrite(this.idem, req, () =>
       this.claims.withdraw(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Patch('teams/:id/annual-reviews/:year')
+  @PlanMutation()
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(AnnualReviewDto)
+  @TransactionalAudit()
+  editTeamAnnual(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('year') year: string,
+    @Body() input: YearbookTeamPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.annual.editTeam(req.principal!, id, year, input, auditActor(req)),
+    );
+  }
+  @Get('yearbook/:year/pdf')
+  @Public()
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiAnnualFile()
+  async yearbookPdf(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+    @Res() res: Response,
+  ) {
+    await this.annual.limitExport(req.ip ?? 'unknown');
+    sendAnnualFile(
+      res,
+      await this.annual.pdf(
+        await this.annual.yearbook(undefined, year, query.lang ?? req.headers['accept-language']),
+      ),
+      'yearbook-' + year + '.pdf',
+    );
+  }
+  @Get('me/annual-reviews/:year/pdf')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiAnnualFile()
+  async myAnnualPdf(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+    @Res() res: Response,
+  ) {
+    await this.annual.limitExport(req.principal!.id);
+    sendAnnualFile(
+      res,
+      await this.annual.pdf(
+        await this.annual.mine(
+          req.principal!,
+          year,
+          query,
+          query.lang ?? req.headers['accept-language'],
+        ),
+      ),
+      'annual-review-' + year + '.pdf',
+    );
+  }
+  @Get('me/annual-reviews/:year/poster')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiAnnualFile('image/png')
+  async myAnnualPoster(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+    @Res() res: Response,
+  ) {
+    await this.annual.limitExport(req.principal!.id);
+    sendAnnualFile(
+      res,
+      await annualPoster(
+        await this.annual.mine(
+          req.principal!,
+          year,
+          query,
+          query.lang ?? req.headers['accept-language'],
+        ),
+      ),
+      'annual-review-' + year + '.png',
+      'image/png',
     );
   }
 }

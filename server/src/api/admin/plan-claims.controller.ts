@@ -1,3 +1,10 @@
+import { AnnualReviews } from '../../domain/ecosystem/annual-reviews';
+import { ApiAnnualFile, sendAnnualFile } from '../../domain/ecosystem/annual-export';
+import {
+  AnnualReadQueryDto,
+  YearbookTeamPatchDto,
+  ShareTargetDto,
+} from '../../domain/ecosystem/graph.dto';
 import { Response } from 'express';
 import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
 import { HttpRequest } from '../../common/http';
@@ -7,12 +14,22 @@ import { planWrite } from '../../common/plan-mutation';
 import { EcosystemClaims } from '../../domain/ecosystem/claims';
 import { ClaimRevokeDto, VerificationReviewDto } from '../../domain/ecosystem/claims.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, HttpCode, Req, Param, Res } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  HttpCode,
+  Req,
+  Param,
+  Res,
+  Header,
+  Patch,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   VerificationApplicationDto,
   ClaimDto,
@@ -36,6 +53,7 @@ import {
 export class PlanClaimsAdminController {
   constructor(
     private readonly claims: EcosystemClaims,
+    private readonly annual: AnnualReviews,
     private readonly idem: Idempotency,
   ) {}
   @Get('claim-intents/export')
@@ -59,23 +77,15 @@ export class PlanClaimsAdminController {
   @Get('annual-reviews')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getAnnualReviews',
-    summary: 'DRAFT · GET /api/admin/v1/annual-reviews',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/annual-reviews',
+    description: '生成、预览与发布年度回顾；个人回顾始终私密。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_claims:read')
   @ApiDataResponse(AnnualReviewDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getAnnualReviews(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getAnnualReviews',
-    });
+  getAnnualReviews(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.annual.list(req.principal!, query);
   }
 
   @Get('claim-intents')
@@ -121,24 +131,19 @@ export class PlanClaimsAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_postAnnualReviewsGenerate',
-    summary: 'DRAFT · POST /api/admin/v1/annual-reviews/generate',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/annual-reviews/generate',
+    description: '生成、预览与发布年度回顾；个人回顾始终私密。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_claims:write')
   @HttpCode(200)
   @ApiDataResponse(AnnualReviewDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postAnnualReviewsGenerate(@Body() _input: AnnualReviewGenerateDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_postAnnualReviewsGenerate',
-    });
+  @TransactionalAudit()
+  postAnnualReviewsGenerate(@Req() req: HttpRequest, @Body() input: AnnualReviewGenerateDto) {
+    return planWrite(this.idem, req, () =>
+      this.annual.generate(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('claim-intents/:id')
@@ -186,24 +191,20 @@ export class PlanClaimsAdminController {
   @Get('yearbook/:year')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getYearbookYear',
-    summary: 'DRAFT · GET /api/admin/v1/yearbook/{year}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/yearbook/{year}',
+    description: '生成、预览与发布年度回顾；个人回顾始终私密。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_claims:read')
   @ApiParam({ name: 'year', type: String })
   @ApiDataResponse(YearbookDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getYearbookYear() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getYearbookYear',
-    });
+  getYearbookYear(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+  ) {
+    return this.annual.yearbook(req.principal!, year, query.lang ?? req.headers['accept-language']);
   }
 
   @Post('claim-intents/:id/handle')
@@ -279,25 +280,24 @@ export class PlanClaimsAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_postYearbookYearPublish',
-    summary: 'DRAFT · POST /api/admin/v1/yearbook/{year}/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/yearbook/{year}/publish',
+    description: '生成、预览与发布年度回顾；个人回顾始终私密。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_claims:write')
   @HttpCode(200)
   @ApiParam({ name: 'year', type: String })
   @ApiDataResponse(YearbookDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postYearbookYearPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_postYearbookYearPublish',
-    });
+  @TransactionalAudit()
+  postYearbookYearPublish(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.annual.publish(req.principal!, year, input.version, auditActor(req)),
+    );
   }
 
   @Post('claims/:id/revoke')
@@ -329,6 +329,103 @@ export class PlanClaimsAdminController {
   ) {
     return planWrite(this.idem, req, () =>
       this.claims.revokeVerification(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('annual-reviews/subjects')
+  @RequirePermissions('ecosystem_claims:read')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ShareTargetDto, { array: true })
+  subjects(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.annual.subjects(req.principal!, query);
+  }
+
+  @Get('annual-reviews/:id')
+  @RequirePermissions('ecosystem_claims:read')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(AnnualReviewDto)
+  annualDetail(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.annual.detail(req.principal!, id);
+  }
+
+  @Get('annual-reviews/:id/pdf')
+  @RequirePermissions('ecosystem_claims:read')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiAnnualFile()
+  async annualPdf(@Req() req: HttpRequest, @Param('id') id: string, @Res() res: Response) {
+    await this.annual.limitExport(req.principal!.id);
+    sendAnnualFile(
+      res,
+      await this.annual.pdf(await this.annual.detail(req.principal!, id)),
+      'annual-review.pdf',
+    );
+  }
+  @Get('yearbook/:year/pdf')
+  @RequirePermissions('ecosystem_claims:read')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiAnnualFile()
+  async yearbookPdf(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Query() query: AnnualReadQueryDto,
+    @Res() res: Response,
+  ) {
+    await this.annual.limitExport(req.principal!.id);
+    sendAnnualFile(
+      res,
+      await this.annual.pdf(
+        await this.annual.yearbook(
+          req.principal!,
+          year,
+          query.lang ?? req.headers['accept-language'],
+        ),
+      ),
+      'yearbook-' + year + '.pdf',
+    );
+  }
+  @Post('yearbook/:year/generate')
+  @PlanMutation()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_claims:write')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(YearbookDto)
+  @TransactionalAudit()
+  generateYearbook(@Req() req: HttpRequest, @Param('year') year: string) {
+    return planWrite(this.idem, req, () =>
+      this.annual.generateBook(req.principal!, year, auditActor(req)),
+    );
+  }
+  @Post('yearbook/:year/hide')
+  @PlanMutation()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_claims:write')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(YearbookDto)
+  @TransactionalAudit()
+  hideYearbook(
+    @Req() req: HttpRequest,
+    @Param('year') year: string,
+    @Body() input: ClaimRevokeDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.annual.publish(req.principal!, year, input.version, auditActor(req), true, input.reason),
+    );
+  }
+  @Patch('teams/:id/annual-reviews/:year')
+  @PlanMutation()
+  @RequirePermissions('ecosystem_claims:write')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(AnnualReviewDto)
+  @TransactionalAudit()
+  editTeamAnnual(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('year') year: string,
+    @Body() input: YearbookTeamPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.annual.editTeam(req.principal!, id, year, input, auditActor(req)),
     );
   }
 }

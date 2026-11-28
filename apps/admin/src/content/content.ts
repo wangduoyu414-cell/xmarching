@@ -44,6 +44,7 @@ export type UploadedFile = ResponseData<'/api/admin/v1/uploads/{fileId}/complete
 type UploadPurpose =
   | 'CONTENT_IMAGE'
   | 'BANNER_IMAGE'
+  | 'YEARBOOK_COVER'
   | 'QR_CODE'
   | 'DOCUMENT'
   | 'RESULT_IMPORT'

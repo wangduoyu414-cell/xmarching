@@ -157,6 +157,7 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
     [
       ['AVATAR', jpeg, 5, 'PUBLIC'],
       ['VERIFICATION_EVIDENCE', ['application/pdf', ...jpeg.slice(0, 2)], 10, 'PRIVATE'],
+      ['YEARBOOK_COVER', jpeg, 10, 'PUBLIC'],
       [
         'REGISTRATION_ATTACHMENT',
         ['application/pdf', ...jpeg.slice(0, 2), xlsx, docx],

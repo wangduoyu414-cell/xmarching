@@ -11,7 +11,7 @@ export interface ImageValue {
   id: string;
   url: string | null;
 }
-export type ImagePurpose = 'CONTENT_IMAGE' | 'BANNER_IMAGE' | 'QR_CODE';
+export type ImagePurpose = 'CONTENT_IMAGE' | 'BANNER_IMAGE' | 'QR_CODE' | 'YEARBOOK_COVER';
 export const imageAccept = (purpose: ImagePurpose) =>
   'image/jpeg,image/png,image/webp' + (purpose === 'CONTENT_IMAGE' ? ',image/gif' : '');
 export const existingSource = (v: ImageValue) => ({

@@ -273,6 +273,18 @@ export class AccountDeletion implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
+          const people = await tx.person.findMany({
+            where: { userId: user.id },
+            select: { id: true },
+          });
+          await tx.annualReview.deleteMany({
+            where: {
+              OR: [
+                { subjectType: 'USER', subjectId: user.id },
+                { subjectType: 'PERSON', subjectId: { in: people.map((person) => person.id) } },
+              ],
+            },
+          });
           await tx.person.updateMany({
             where: { userId: user.id },
             data: {
@@ -334,7 +346,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: {
               ownerType: 'USER',
               ownerId: user.id,
-              purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE'] },
+              purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE', 'YEARBOOK_COVER'] },
             },
             data: { status: 'DELETED' },
           });
@@ -353,7 +365,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
     // Deleted private files remain discoverable, so storage outages are retried.
     const avatars = await this.db.client.file.findMany({
       where: {
-        purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE'] },
+        purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE', 'YEARBOOK_COVER'] },
         ownerType: 'USER',
         status: 'DELETED',
       },

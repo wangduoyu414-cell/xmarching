@@ -1,4 +1,5 @@
 import { EcosystemClaims } from './domain/ecosystem/claims';
+import { AnnualReviews } from './domain/ecosystem/annual-reviews';
 import { CommunityTerms } from './domain/ecosystem/community-terms';
 import { Disclosures } from './domain/ecosystem/disclosures';
 import { Backfill } from './domain/ecosystem/backfill';
@@ -364,6 +365,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     Disclosures,
     CommunityTerms,
     EcosystemClaims,
+    AnnualReviews,
     Backfill,
     GraphMaintenance,
     GraphSharing,
