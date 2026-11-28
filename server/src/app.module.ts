@@ -1,3 +1,4 @@
+import { GraphSharing } from './domain/ecosystem/graph-sharing';
 import { GraphAccess } from './domain/ecosystem/graph-access';
 import { GraphCatalog } from './domain/ecosystem/graph-catalog';
 import { GraphRelations } from './domain/ecosystem/graph-relations';
@@ -355,6 +356,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     EcosystemSchools,
     TeamInvites,
     GraphAccess,
+    GraphSharing,
     GraphCatalog,
     GraphRelations,
     GraphOrganizations,

@@ -32,9 +32,9 @@ export class AdminUploadDto extends UploadInputDto {
   @ApiProperty({ enum: ADMIN_PURPOSES }) @IsIn(ADMIN_PURPOSES) purpose!: FilePurpose;
 }
 export class FileQueryDto extends PaginationDto {
-  @ApiPropertyOptional({ enum: [...USER_PURPOSES, ...ADMIN_PURPOSES] })
+  @ApiPropertyOptional({ enum: [...USER_PURPOSES, ...ADMIN_PURPOSES, 'SHARE_POSTER'] })
   @IsOptional()
-  @IsIn([...USER_PURPOSES, ...ADMIN_PURPOSES])
+  @IsIn([...USER_PURPOSES, ...ADMIN_PURPOSES, 'SHARE_POSTER'])
   purpose?: FilePurpose;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) q?: string;
 }
@@ -63,7 +63,7 @@ export class FileViewDto {
   @ApiProperty({ type: 'integer', nullable: true }) height!: number | null;
 }
 export class AdminFileViewDto extends FileViewDto {
-  @ApiProperty({ enum: ADMIN_PURPOSES }) purpose!: string;
+  @ApiProperty({ enum: [...ADMIN_PURPOSES, 'SHARE_POSTER'] }) purpose!: string;
   @ApiProperty({ enum: ['PUBLIC', 'PRIVATE'] }) visibility!: string;
   @ApiProperty({ enum: ['READY'] }) status!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, nullable: true })

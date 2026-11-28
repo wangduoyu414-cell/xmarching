@@ -22,6 +22,7 @@ import {
   request,
   rowsOf,
   type Row,
+  type Params,
 } from './model';
 
 export const optionSources: Record<string, string> = {
@@ -111,6 +112,7 @@ export function ReferenceSelect({
   multiple = false,
   labelText,
   code = false,
+  fixedQuery = {},
 }: {
   resource: string;
   value: unknown;
@@ -118,6 +120,7 @@ export function ReferenceSelect({
   multiple?: boolean;
   labelText: string;
   code?: boolean;
+  fixedQuery?: Params;
 }) {
   const { locale } = useI18n();
   const [search, setSearch] = useState(''),
@@ -125,7 +128,7 @@ export function ReferenceSelect({
   const publicList = resource === 'countries' || resource === 'currencies';
   const paged = !publicList && 'page' in queryFor(resource);
   const q = useQuery({
-    queryKey: ['desk-options', resource, locale, publicList ? '' : search, page],
+    queryKey: ['desk-options', resource, locale, publicList ? '' : search, page, fixedQuery],
     queryFn: async () => {
       if (resource === 'countries')
         return call(() => client.GET('/api/v1/countries', { params: { query: { lang: locale } } }));
@@ -137,6 +140,7 @@ export function ReferenceSelect({
         query: {
           ...(paged ? { page, pageSize: 100 } : {}),
           ...('q' in queryFor(resource) ? { q: search } : {}),
+          ...fixedQuery,
         },
       });
     },
@@ -505,11 +509,21 @@ export function Field({
       ARTICLE: 'articles',
       PRODUCT: 'products',
     };
-    control = res[kind] ? (
-      <ReferenceSelect resource={res[kind]} labelText={l} value={value} onChange={onChange} />
-    ) : (
-      <Input id={id} disabled />
-    );
+    control =
+      name === 'targetId' && context.template ? (
+        <ReferenceSelect
+          key={kind}
+          resource="share-targets"
+          fixedQuery={{ targetType: kind }}
+          labelText={l}
+          value={value}
+          onChange={onChange}
+        />
+      ) : res[kind] ? (
+        <ReferenceSelect resource={res[kind]} labelText={l} value={value} onChange={onChange} />
+      ) : (
+        <Input id={id} disabled />
+      );
   } else if (name === 'ownerSource' || name === 'targetSource')
     control = (
       <ReferenceSelect

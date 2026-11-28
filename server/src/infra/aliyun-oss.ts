@@ -89,6 +89,16 @@ export class AliyunOss implements StorageProvider {
       throw error;
     }
   }
+  async putObject(bucket: Bucket, key: string, body: Buffer, contentType: string) {
+    await this.request(() =>
+      this.clients[bucket].put(key, body, {
+        headers: {
+          'Content-Type': contentType,
+          'x-oss-object-acl': bucket === 'PUBLIC' ? 'public-read' : 'private',
+        },
+      }),
+    );
+  }
   async readRange(bucket: Bucket, key: string, start: number, end: number, ifMatch?: string) {
     const result = await this.request(() =>
       this.clients[bucket].get(key, {

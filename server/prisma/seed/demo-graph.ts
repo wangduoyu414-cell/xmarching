@@ -34,6 +34,27 @@ export async function seedGraphDemo(db: PrismaClient, adminId: string, seasonId:
         updatedBy: adminId,
       },
     });
+    await tx.follow.upsert({
+      where: { userId_targetType_targetId: { userId, targetType: 'TEAM', targetId: teamId } },
+      update: {},
+      create: {
+        id: demoId('graph:follow'),
+        userId,
+        targetType: 'TEAM',
+        targetId: teamId,
+        level: 'DIGEST',
+      },
+    });
+    await tx.verifyCode.upsert({
+      where: { code: demoId('graph:verify').slice(0, 24) },
+      update: {},
+      create: {
+        code: demoId('graph:verify').slice(0, 24),
+        targetType: 'TEAM',
+        targetId: teamId,
+        issuedTo: userId,
+      },
+    });
     await tx.person.upsert({
       where: { id: personId },
       update: {},

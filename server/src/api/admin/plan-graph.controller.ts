@@ -1,3 +1,12 @@
+import { ShareTargetDto, ShareTargetQueryDto } from '../../domain/ecosystem/graph.dto';
+import { GraphSharing } from '../../domain/ecosystem/graph-sharing';
+import {
+  ShareCardInputDto,
+  ShareCardDto,
+  ShareCardAdminDto,
+  VerifyCodeAdminDto,
+  FollowDto,
+} from '../../domain/ecosystem/graph.dto';
 import { ShowLinksDto, ShowMusicRemoveDto } from '../../domain/ecosystem/graph.dto';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
 import { GraphRelations } from '../../domain/ecosystem/graph-relations';
@@ -64,6 +73,7 @@ import { PlanOkDto, PlanVersionDto, PlanListQueryDto } from '../../domain/ecosys
 @Controller('/api/admin/v1')
 export class PlanGraphAdminController {
   constructor(
+    private readonly sharing: GraphSharing,
     private readonly catalog: GraphCatalog,
     private readonly relations: GraphRelations,
     private readonly idem: Idempotency,
@@ -1136,5 +1146,87 @@ export class PlanGraphAdminController {
     return planWrite(this.idem, req, () =>
       this.relations.removeMusic(req.principal!, id, input.musicId, auditActor(req)),
     );
+  }
+
+  @Get('share-cards')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_listShareCards',
+    summary: 'GET /api/admin/v1/share-cards',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiDataResponse(ShareCardAdminDto, { page: true })
+  listShareCards(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.sharing.list(req.principal!, q);
+  }
+
+  @Post('share-cards')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_createShareCard',
+    summary: 'POST /api/admin/v1/share-cards',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(ShareCardDto)
+  createShareCard(@Req() req: HttpRequest, @Body() input: ShareCardInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.sharing.create(req.principal!, input, auditActor(req)),
+    );
+  }
+
+  @Get('verify-codes')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_listVerifyCodes',
+    summary: 'GET /api/admin/v1/verify-codes',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiDataResponse(VerifyCodeAdminDto, { page: true })
+  listVerifyCodes(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.sharing.list(req.principal!, q, true);
+  }
+
+  @Post('verify-codes/:id/revoke')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_revokeVerifyCode',
+    summary: 'POST /api/admin/v1/verify-codes/:id/revoke',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(PlanOkDto)
+  revokeVerifyCode(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanReasonDto) {
+    return planWrite(this.idem, req, () =>
+      this.sharing.revoke(req.principal!, id, input.reason, auditActor(req)),
+    );
+  }
+
+  @Get('follows')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_listFollows',
+    summary: 'GET /api/admin/v1/follows',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiDataResponse(FollowDto, { page: true })
+  listFollows(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.sharing.follows(req.principal!, q);
+  }
+
+  @Get('share-targets')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_listShareTargets',
+    summary: 'GET /api/admin/v1/share-targets',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiDataResponse(ShareTargetDto, { page: true })
+  listShareTargets(@Req() req: HttpRequest, @Query() q: ShareTargetQueryDto) {
+    return this.sharing.targets(req.principal!, q);
   }
 }

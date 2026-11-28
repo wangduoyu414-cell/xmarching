@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.6 关注与分享核心
+
+- 5 项公开操作实现，新增 6 项后台操作：关注/海报/核验列表、公开目标选择、生成和撤销。计划 555 操作（219 实现、22 沿用、314 草案）；OpenAPI 761 路径、1000 操作、1406 schema，api-types 已重生成。
+- EVENT 收藏迁入 Follow（即时提醒与原时间保留），Favorite 只保留 WORK，旧赛事关注接口沿用。人物/机构按实时隐私和开关过滤；后续装备/社区类型仍明确 501。
+- ShareCardInput 新增 CREDIT/PARTICIPATION_CARD；template 固定 ARCHIVE/PARTICIPATION。参演卡 targetId 引用已发布 EventResult；返回 shareUrl 与五分钟私有 file 链接。VerifyResult 新增 status/source/sourcePath，不可公开时省略姓名、目标 ID 和来源。
+- 生成图片经 S3/OSS 文件适配，扫码复用 MarketingSource/Visit；撤销同时禁用来源和新下载。后台权限 ecosystem_graph:read/write。交付边界与证据见 [分享交付](../docs/handoff/backend-sharing-report.md)。
+
 ## 2026-11-28 · WP1.5 档案核心与机构基础
 
 - 人物、节目、曲目、署名和师承的公开与后台操作已实现；补充本人档案/待确认列表、节目关联、后台成员与机构品类管理。计划共 549 操作：208 implemented、22 existing、319 draft；OpenAPI 756 路径、994 操作、1397 schema。

@@ -27,6 +27,7 @@ enum FilePurpose {
   DOCUMENT
   RESULT_IMPORT
   REGISTRATION_DOCUMENT
+  SHARE_POSTER
 }
 
 enum FileOwnerType {
@@ -420,7 +421,6 @@ enum WorkStatus {
 
 enum FavoriteTargetType {
   WORK
-  EVENT
 }
 
 enum VoteCampaignStatus {
@@ -1705,6 +1705,54 @@ model Favorite {
 
   @@id([userId, targetType, targetId])
   @@map("favorites")
+}
+
+model Follow {
+  id         String   @id @db.Char(26)
+  userId     String   @map("user_id") @db.Char(26)
+  targetType String   @map("target_type") @db.VarChar(16)
+  targetId   String   @map("target_id") @db.Char(26)
+  level      String   @default("DIGEST") @db.VarChar(16)
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([userId, targetType, targetId])
+  @@index([targetType, targetId])
+  @@map("follows")
+}
+
+model VerifyCode {
+  code       String    @id @db.VarChar(32)
+  targetType String    @map("target_type") @db.VarChar(32)
+  targetId   String    @map("target_id") @db.Char(26)
+  issuedTo   String?   @map("issued_to") @db.Char(26)
+  revokedAt  DateTime? @map("revoked_at") @db.DateTime(3)
+  reason     String?   @db.VarChar(200)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([targetType, targetId])
+  @@map("verify_codes")
+}
+
+model ShareCard {
+  id          String   @id @db.Char(26)
+  targetType  String   @map("target_type") @db.VarChar(32)
+  targetId    String   @map("target_id") @db.Char(26)
+  template    String   @db.VarChar(32)
+  fileId      String   @map("file_id") @db.Char(26)
+  sourceCode  String   @unique @map("source_code") @db.VarChar(48)
+  verifyCode  String?  @unique @map("verify_code") @db.VarChar(32)
+  createdBy   String   @map("created_by") @db.Char(26)
+  creatorType String   @map("creator_type") @db.VarChar(8)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([createdBy, createdAt])
+  @@map("share_cards")
 }
 
 model VoteCampaign {

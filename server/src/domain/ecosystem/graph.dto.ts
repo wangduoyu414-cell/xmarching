@@ -1,3 +1,4 @@
+import { PaginationDto } from '../../common/pagination';
 import { IsDefined } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType, OmitType, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -528,22 +529,61 @@ export class VerifyResultDto {
   issuedAt?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   revokedAt?: string;
+  @ApiProperty({ enum: ['ACTIVE', 'REVOKED', 'UNAVAILABLE'] })
+  status!: 'ACTIVE' | 'REVOKED' | 'UNAVAILABLE';
+  @ApiPropertyOptional() source?: string;
+  @ApiPropertyOptional() sourcePath?: string;
 }
 
 export class ShareCardInputDto {
   @ApiProperty({
-    enum: ['TEAM', 'SHOW', 'PERSON', 'ORG', 'GEAR', 'POST', 'ANNUAL_REVIEW', 'CERTIFICATE'],
+    enum: [
+      'TEAM',
+      'SHOW',
+      'PERSON',
+      'ORG',
+      'GEAR',
+      'POST',
+      'ANNUAL_REVIEW',
+      'CERTIFICATE',
+      'CREDIT',
+      'PARTICIPATION_CARD',
+    ],
   })
-  @IsIn(['TEAM', 'SHOW', 'PERSON', 'ORG', 'GEAR', 'POST', 'ANNUAL_REVIEW', 'CERTIFICATE'])
+  @IsIn([
+    'TEAM',
+    'SHOW',
+    'PERSON',
+    'ORG',
+    'GEAR',
+    'POST',
+    'ANNUAL_REVIEW',
+    'CERTIFICATE',
+    'CREDIT',
+    'PARTICIPATION_CARD',
+  ])
   targetType!:
-    'TEAM' | 'SHOW' | 'PERSON' | 'ORG' | 'GEAR' | 'POST' | 'ANNUAL_REVIEW' | 'CERTIFICATE';
+    | 'TEAM'
+    | 'SHOW'
+    | 'PERSON'
+    | 'ORG'
+    | 'GEAR'
+    | 'POST'
+    | 'ANNUAL_REVIEW'
+    | 'CERTIFICATE'
+    | 'CREDIT'
+    | 'PARTICIPATION_CARD';
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
   targetId!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({
+    enum: ['ARCHIVE', 'PARTICIPATION'],
+    description:
+      'PARTICIPATION_CARD 的 targetId 为已发布 EventResult.id；PARTICIPATION 模板只用于该类型。',
+  })
   @IsString()
-  @MaxLength(200)
+  @IsIn(['ARCHIVE', 'PARTICIPATION'])
   template!: string;
 }
 
@@ -556,6 +596,30 @@ export class ShareCardDto {
   sourceCode!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   verifyCode?: string;
+  @ApiProperty({ format: 'uri' }) shareUrl!: string;
+}
+
+export class ShareCardAdminDto extends ShareCardDto {
+  @ApiProperty() targetType!: string;
+  @ApiProperty() targetId!: string;
+  @ApiProperty() template!: string;
+  @ApiProperty() createdBy!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty() status!: string;
+}
+
+export class ShareTargetDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
+export class VerifyCodeAdminDto extends PlanRecordDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() targetType!: string;
+  @ApiProperty() targetId!: string;
+  @ApiPropertyOptional() issuedTo?: string;
+  @ApiProperty() status!: string;
+  @ApiPropertyOptional() reason?: string;
 }
 
 export class ResumeItemDto {
@@ -932,3 +996,10 @@ export class ShowLinksDto {
 }
 
 export class ShowMusicRemoveDto extends PickType(ShowMusicInputDto, ['musicId'] as const) {}
+
+export class ShareTargetQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: ['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD'] })
+  @IsOptional()
+  @IsIn(['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD'])
+  targetType?: string;
+}

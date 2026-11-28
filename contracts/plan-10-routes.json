@@ -895,7 +895,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postFollows"
     },
     {
@@ -909,7 +909,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_deleteFollows"
     },
     {
@@ -923,7 +923,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getMeFollows"
     },
     {
@@ -937,7 +937,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getVerifyCode"
     },
     {
@@ -951,7 +951,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGraphPublicController_postShareCards"
     },
     {
@@ -7687,6 +7687,90 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanGraphAdminController_removeShowMusic"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/share-cards",
+      "response": "ShareCardAdminDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_listShareCards"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/share-cards",
+      "response": "ShareCardDto",
+      "body": "ShareCardInputDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_createShareCard"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/verify-codes",
+      "response": "VerifyCodeAdminDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_listVerifyCodes"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/verify-codes/{id}/revoke",
+      "response": "PlanOkDto",
+      "body": "PlanReasonDto",
+      "group": "graph",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_graph:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_revokeVerifyCode"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/follows",
+      "response": "FollowDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_listFollows"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/share-targets",
+      "response": "ShareTargetDto",
+      "body": null,
+      "group": "graph",
+      "audience": "admin",
+      "shape": "page",
+      "query": "ShareTargetQueryDto",
+      "permission": "ecosystem_graph:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGraphAdminController_listShareTargets"
     }
   ]
 }

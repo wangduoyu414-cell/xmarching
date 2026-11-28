@@ -1,0 +1,537 @@
+import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { ulid } from 'ulid';
+import { GraphAccess, GraphTx } from './graph-access';
+import { Principal } from '../auth/sessions';
+import { AuditActor } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
+import { Providers } from '../../infra/providers';
+import { Env } from '../../config/env';
+import { RateLimit } from '../../common/redis-tools';
+import { sha256 } from '../../common/crypto';
+import { pageResult } from '../../common/pagination';
+import { Follow, ShareCard } from '../../generated/prisma/client';
+import { EcosystemPolicies } from './policies';
+import { analyticsEnabled, recordActivity } from './activity-facts';
+import { schoolRecord } from './school-access';
+import { renderSharePoster } from './share-poster';
+import { PlanListQueryDto } from './shared.dto';
+import {
+  FollowInputDto,
+  FollowDeleteInputDto,
+  FollowDto,
+  ShareCardInputDto,
+  ShareCardDto,
+  VerifyResultDto,
+} from './graph.dto';
+
+const label = (value: unknown): string => {
+  if (typeof value === 'string') return value;
+  const text = value as Record<string, string> | null;
+  return text?.['zh-CN'] ?? text?.en ?? Object.values(text ?? {})[0] ?? '';
+};
+const followView = (r: Follow): FollowDto => ({
+  ...schoolRecord(r),
+  targetType: r.targetType as FollowDto['targetType'],
+  targetId: r.targetId,
+  level: r.level as FollowDto['level'],
+});
+type PublicRecord = { title: string; path: string; source: string };
+
+@Injectable()
+export class GraphSharing {
+  constructor(
+    private readonly access: GraphAccess,
+    private readonly providers: Providers,
+    private readonly env: Env,
+    private readonly policies: EcosystemPolicies,
+    private readonly rate: RateLimit,
+  ) {}
+
+  /** Resolve afresh for both issuance and every verification/redirect; never trust poster snapshots. */
+  async target(tx: GraphTx, type: string, id: string): Promise<PublicRecord | null> {
+    if (!(await tx.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled) return null;
+    const base = { id, deletedAt: null, status: 'PUBLISHED' };
+    switch (type) {
+      case 'TEAM': {
+        const r = await tx.team.findFirst({ where: { ...base, status: 'PUBLISHED' } });
+        return r
+          ? { title: label(r.name), path: '/teams/' + r.slug, source: '乐团公开档案' }
+          : null;
+      }
+      case 'SHOW': {
+        const r = await tx.show.findFirst({ where: { ...base, mergedIntoId: null } });
+        return r && (await this.target(tx, 'TEAM', r.teamId))
+          ? { title: label(r.title), path: '/shows/' + r.id, source: '节目公开档案' }
+          : null;
+      }
+      case 'PERSON': {
+        const r = await tx.person.findUnique({ where: { id } });
+        return r && (await this.access.personPublic(tx, r))
+          ? { title: r.displayName, path: '/people/' + r.id, source: '人物公开档案' }
+          : null;
+      }
+      case 'ORG': {
+        if (!(await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled)
+          return null;
+        const r = await tx.organization.findFirst({ where: { ...base, mergedIntoId: null } });
+        return r ? { title: label(r.name), path: '/orgs/' + r.slug, source: '机构公开档案' } : null;
+      }
+      case 'EVENT': {
+        const r = await tx.event.findFirst({
+          where: { id, deletedAt: null, status: { in: ['PUBLISHED', 'ARCHIVED'] } },
+        });
+        return r
+          ? { title: label(r.name), path: '/events/' + r.slug, source: '赛事公开档案' }
+          : null;
+      }
+      case 'CREDIT': {
+        const r = await tx.credit.findFirst({ where: { id, status: 'CONFIRMED' } });
+        if (!r?.subjectId || !['PERSON', 'ORG'].includes(r.subjectType)) return null;
+        const [show, subject] = await Promise.all([
+          this.target(tx, 'SHOW', r.showId),
+          this.target(tx, r.subjectType, r.subjectId),
+        ]);
+        return show && subject
+          ? {
+              title: subject.title + ' · ' + show.title,
+              path: show.path,
+              source: '双方确认的合作署名',
+            }
+          : null;
+      }
+      case 'PARTICIPATION_CARD': {
+        const r = await tx.eventResult.findFirst({ where: { id, published: true } });
+        if (!r) return null;
+        const [team, event] = await Promise.all([
+          this.target(tx, 'TEAM', r.teamId),
+          this.target(tx, 'EVENT', r.eventId),
+        ]);
+        return team && event
+          ? {
+              title: team.title,
+              path: event.path + '#results',
+              source:
+                label((await tx.event.findUniqueOrThrow({ where: { id: r.eventId } })).name) +
+                ' · 已发布参演记录',
+            }
+          : null;
+      }
+      default:
+        return null;
+    }
+  }
+  async follow(p: Principal, input: FollowInputDto | FollowDeleteInputDto, remove = false) {
+    return this.access.run(p, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const key = { userId: p.id, targetType: input.targetType, targetId: input.targetId };
+      if (remove) {
+        await tx.follow.deleteMany({ where: key });
+        return { ok: true };
+      }
+      if (['GEAR', 'SPACE', 'POST'].includes(input.targetType))
+        throw new BizException('NOT_IMPLEMENTED', 501);
+      if (!(await this.target(tx, input.targetType, input.targetId)))
+        throw new BizException('NOT_FOUND');
+      const level = (input as FollowInputDto).level;
+      const old = await tx.follow.findUnique({ where: { userId_targetType_targetId: key } });
+      const row =
+        old?.level === level
+          ? old
+          : await tx.follow.upsert({
+              where: { userId_targetType_targetId: key },
+              create: { ...key, id: ulid(), level },
+              update: { level, version: { increment: 1 } },
+            });
+      return followView(row);
+    });
+  }
+  async follows(p: Principal, q: PlanListQueryDto) {
+    return this.access.run(
+      p,
+      async (tx) => {
+        const where = {
+          userId: p.typ === 'user' ? p.id : q.scopeId,
+          targetType: q.targetType,
+          targetId: q.targetId,
+        };
+        const [rows, count] = await Promise.all([
+          tx.follow.findMany({
+            where,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: q.pageSize,
+            skip: (q.page - 1) * q.pageSize,
+          }),
+          tx.follow.count({ where }),
+        ]);
+        return pageResult(rows.map(followView), count, q);
+      },
+      'ecosystem_graph',
+      false,
+    );
+  }
+  shareUrl(code: string) {
+    return new URL('/api/v1/go/' + code, this.env.get('APP_BASE_URL')).href;
+  }
+  async targets(p: Principal, q: PlanListQueryDto) {
+    return this.access.run(
+      p,
+      async (tx) => {
+        const args = {
+          take: q.pageSize,
+          skip: (q.page - 1) * q.pageSize,
+          orderBy: { id: 'desc' as const },
+        };
+        const type = q.targetType ?? 'TEAM';
+        const [rows, total] =
+          type === 'TEAM'
+            ? await Promise.all([
+                tx.team.findMany({ ...args, where: { deletedAt: null, status: 'PUBLISHED' } }),
+                tx.team.count({ where: { deletedAt: null, status: 'PUBLISHED' } }),
+              ])
+            : type === 'SHOW'
+              ? await Promise.all([
+                  tx.show.findMany({
+                    ...args,
+                    where: { deletedAt: null, mergedIntoId: null, status: 'PUBLISHED' },
+                  }),
+                  tx.show.count({
+                    where: { deletedAt: null, mergedIntoId: null, status: 'PUBLISHED' },
+                  }),
+                ])
+              : type === 'PERSON'
+                ? await Promise.all([
+                    tx.person.findMany({
+                      ...args,
+                      where: {
+                        deletedAt: null,
+                        mergedIntoId: null,
+                        status: 'PUBLISHED',
+                        visibility: 'PUBLIC',
+                        isMinor: false,
+                      },
+                    }),
+                    tx.person.count({
+                      where: {
+                        deletedAt: null,
+                        mergedIntoId: null,
+                        status: 'PUBLISHED',
+                        visibility: 'PUBLIC',
+                        isMinor: false,
+                      },
+                    }),
+                  ])
+                : type === 'ORG'
+                  ? await Promise.all([
+                      tx.organization.findMany({
+                        ...args,
+                        where: { deletedAt: null, mergedIntoId: null, status: 'PUBLISHED' },
+                      }),
+                      tx.organization.count({
+                        where: { deletedAt: null, mergedIntoId: null, status: 'PUBLISHED' },
+                      }),
+                    ])
+                  : type === 'CREDIT'
+                    ? await Promise.all([
+                        tx.credit.findMany({ ...args, where: { status: 'CONFIRMED' } }),
+                        tx.credit.count({ where: { status: 'CONFIRMED' } }),
+                      ])
+                    : type === 'PARTICIPATION_CARD'
+                      ? await Promise.all([
+                          tx.eventResult.findMany({ ...args, where: { published: true } }),
+                          tx.eventResult.count({ where: { published: true } }),
+                        ])
+                      : ([[], 0] as const);
+        const items = [];
+        for (const row of rows) {
+          const record = await this.target(tx, type, row.id);
+          if (record) items.push({ id: row.id, name: record.title + ' · ' + record.source });
+        }
+        return pageResult(items, total, q);
+      },
+      'ecosystem_graph',
+      false,
+    );
+  }
+  private async view(r: ShareCard): Promise<ShareCardDto> {
+    const f = await this.access.db.client.file.findFirst({
+      where: { id: r.fileId, status: 'READY' },
+    });
+    return {
+      id: r.id,
+      file: {
+        id: r.fileId,
+        ...(f
+          ? {
+              url: await this.providers.storage.signGetUrl('PRIVATE', f.objectKey, 300),
+              expiresAt: new Date(Date.now() + 300000).toISOString(),
+            }
+          : {}),
+      },
+      sourceCode: r.sourceCode,
+      ...(r.verifyCode ? { verifyCode: r.verifyCode } : {}),
+      shareUrl: this.shareUrl(r.sourceCode),
+    };
+  }
+  async create(p: Principal, input: ShareCardInputDto, actor: AuditActor): Promise<ShareCardDto> {
+    if (
+      !['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD'].includes(input.targetType)
+    )
+      throw new BizException('NOT_IMPLEMENTED', 501);
+    if ((input.targetType === 'PARTICIPATION_CARD') !== (input.template === 'PARTICIPATION'))
+      throw new BizException('VALIDATION_FAILED');
+    await this.rate.check('share-card:' + p.typ + ':' + p.id, 10, 60000);
+    const resolve = async (tx: GraphTx) => {
+      await this.access.feature(tx);
+      if (p.typ === 'user') {
+        const policy = await this.policies.forDomain(tx, 'share.poster', p.id);
+        if (policy.value.fields?.find((f) => f.key === 'enabled')?.value !== 'true')
+          throw new BizException('FORBIDDEN');
+      }
+      const record = await this.target(tx, input.targetType, input.targetId);
+      if (!record) throw new BizException('NOT_FOUND');
+      return record;
+    };
+    const record = await this.access.run(p, resolve);
+    const id = ulid(),
+      fileId = ulid(),
+      code = randomBytes(18).toString('base64url'),
+      sourceCode = 'share-' + randomBytes(12).toString('hex');
+    const body = await renderSharePoster(record.title, record.source, this.shareUrl(sourceCode));
+    const objectKey = 'share-posters/' + fileId + '.png';
+    // Upload to a private object before persisting references; compensate only our new object on failure.
+    await this.providers.storage.putObject('PRIVATE', objectKey, body, 'image/png');
+    let row: ShareCard;
+    try {
+      row = await this.access.run(p, async (tx) => {
+        const latest = await resolve(tx);
+        if (JSON.stringify(latest) !== JSON.stringify(record))
+          throw new BizException('VERSION_CONFLICT');
+        await tx.file.create({
+          data: {
+            id: fileId,
+            bucket: 'PRIVATE',
+            objectKey,
+            purpose: 'SHARE_POSTER',
+            originalName: 'xmarching-' + id + '.png',
+            mime: 'image/png',
+            size: body.length,
+            width: 1080,
+            height: 1440,
+            ownerType: p.typ === 'admin' ? 'ADMIN' : 'USER',
+            ownerId: p.id,
+            status: 'READY',
+            readyAt: new Date(),
+          },
+        });
+        await tx.verifyCode.create({
+          data: {
+            code,
+            targetType: input.targetType,
+            targetId: input.targetId,
+            issuedTo: p.typ === 'user' ? p.id : null,
+          },
+        });
+        await tx.marketingSource.create({
+          data: {
+            code: sourceCode,
+            name: record.title.slice(0, 120),
+            channel: 'SHARE_CARD',
+            targetType: 'SHARE_CARD',
+            targetId: id,
+            enabled: true,
+            updatedBy: p.id,
+          },
+        });
+        const saved = await tx.shareCard.create({
+          data: {
+            id,
+            ...input,
+            fileId,
+            sourceCode,
+            verifyCode: code,
+            createdBy: p.id,
+            creatorType: p.typ.toUpperCase(),
+          },
+        });
+        if (await analyticsEnabled(tx))
+          await recordActivity(tx, {
+            type: 'share_created',
+            userId: p.typ === 'user' ? p.id : undefined,
+            targetType: input.targetType,
+            targetId: input.targetId,
+            dedupeKey: id,
+          });
+        await this.access.log(tx, p, actor, 'share.create', 'share_cards', id, null, saved);
+        return saved;
+      });
+    } catch (error) {
+      await this.providers.storage.deleteObject('PRIVATE', objectKey).catch(() => undefined);
+      throw error;
+    }
+    return this.view(row);
+  }
+  async verification(tx: GraphTx, code: string): Promise<VerifyResultDto> {
+    const r = /^[A-Za-z0-9_-]{24}$/.test(code)
+      ? await tx.verifyCode.findUnique({ where: { code } })
+      : null;
+    if (!r) throw new BizException('NOT_FOUND');
+    const unavailable: VerifyResultDto = {
+      valid: false,
+      targetType: 'UNAVAILABLE',
+      status: 'UNAVAILABLE',
+    };
+    if (!(await tx.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled)
+      return unavailable;
+    if (r.revokedAt)
+      return { ...unavailable, status: 'REVOKED', revokedAt: r.revokedAt.toISOString() };
+    const record = await this.target(tx, r.targetType, r.targetId);
+    return record
+      ? {
+          valid: true,
+          status: 'ACTIVE',
+          targetType: r.targetType,
+          targetId: r.targetId,
+          displayName: record.title,
+          source: record.source,
+          sourcePath: record.path,
+          issuedAt: r.createdAt.toISOString(),
+        }
+      : unavailable;
+  }
+  async verify(code: string, visitor: string) {
+    await this.rate.check('verify:' + visitor, 120, 60000);
+    return this.access.db.client.$transaction(async (tx) => {
+      const result = await this.verification(tx, code);
+      if (result.valid && (await analyticsEnabled(tx)))
+        await recordActivity(tx, {
+          type: 'verify_scanned',
+          targetType: result.targetType,
+          targetId: result.targetId,
+          dedupeKey: sha256(code + ':' + visitor + ':' + Math.floor(Date.now() / 1800000)),
+        });
+      return result;
+    });
+  }
+  async destination(tx: GraphTx, id: string) {
+    const card = await tx.shareCard.findUnique({ where: { id } });
+    if (!card?.verifyCode) return null;
+    const result = await this.verification(tx, card.verifyCode);
+    return result.valid
+      ? {
+          type: 'SHARE_CARD' as const,
+          id,
+          title: result.displayName!,
+          path: '/verify/' + card.verifyCode + '?source=' + card.sourceCode,
+        }
+      : null;
+  }
+  async list(p: Principal, q: PlanListQueryDto, codes = false) {
+    return this.access.run(
+      p,
+      async (tx) => {
+        const where = { targetType: q.targetType, targetId: q.targetId };
+        if (codes) {
+          const filter = {
+            ...where,
+            ...(q.status === 'REVOKED'
+              ? { revokedAt: { not: null } }
+              : q.status === 'ACTIVE'
+                ? { revokedAt: null }
+                : {}),
+          };
+          const [rows, total] = await Promise.all([
+            tx.verifyCode.findMany({
+              where: filter,
+              orderBy: { createdAt: 'desc' },
+              take: q.pageSize,
+              skip: (q.page - 1) * q.pageSize,
+            }),
+            tx.verifyCode.count({ where: filter }),
+          ]);
+          return pageResult(
+            rows.map((r) => ({
+              ...schoolRecord({ ...r, id: r.code }),
+              code: r.code,
+              targetType: r.targetType,
+              targetId: r.targetId,
+              ...(r.issuedTo ? { issuedTo: r.issuedTo } : {}),
+              status: r.revokedAt ? 'REVOKED' : 'ACTIVE',
+              ...(r.reason ? { reason: r.reason } : {}),
+            })),
+            total,
+            q,
+          );
+        }
+        const [rows, total] = await Promise.all([
+          tx.shareCard.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            take: q.pageSize,
+            skip: (q.page - 1) * q.pageSize,
+          }),
+          tx.shareCard.count({ where }),
+        ]);
+        const items = [];
+        for (const r of rows) {
+          const valid = r.verifyCode && (await this.verification(tx, r.verifyCode)).valid;
+          const data = valid
+            ? await this.view(r)
+            : {
+                id: r.id,
+                file: { id: r.fileId },
+                sourceCode: r.sourceCode,
+                verifyCode: r.verifyCode ?? undefined,
+                shareUrl: this.shareUrl(r.sourceCode),
+              };
+          items.push({
+            ...data,
+            targetType: r.targetType,
+            targetId: r.targetId,
+            template: r.template,
+            createdBy: r.createdBy,
+            createdAt: r.createdAt.toISOString(),
+            status: valid ? 'ACTIVE' : 'UNAVAILABLE',
+          });
+        }
+        return pageResult(items, total, q);
+      },
+      'ecosystem_graph',
+      false,
+    );
+  }
+  async revoke(p: Principal, code: string, reason: string, actor: AuditActor) {
+    return this.access.run(p, async (tx) => {
+      if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
+      if (!reason.trim()) throw new BizException('VALIDATION_FAILED');
+      const before = await tx.verifyCode.findUnique({ where: { code } });
+      if (!before) throw new BizException('NOT_FOUND');
+      if (!before.revokedAt) {
+        await tx.verifyCode.update({
+          where: { code },
+          data: { revokedAt: new Date(), reason: reason.slice(0, 200), version: { increment: 1 } },
+        });
+        const card = await tx.shareCard.findUnique({ where: { verifyCode: code } });
+        if (card) {
+          await tx.marketingSource.update({
+            where: { code: card.sourceCode },
+            data: { enabled: false, version: { increment: 1 } },
+          });
+          await tx.file.update({ where: { id: card.fileId }, data: { status: 'DELETED' } });
+        }
+        await this.access.log(
+          tx,
+          p,
+          actor,
+          'verify.revoke',
+          'verify_codes',
+          code,
+          before,
+          { status: 'REVOKED' },
+          reason,
+        );
+      }
+      return { ok: true };
+    });
+  }
+}

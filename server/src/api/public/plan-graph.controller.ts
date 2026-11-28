@@ -1,3 +1,4 @@
+import { GraphSharing } from '../../domain/ecosystem/graph-sharing';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
 import { GraphRelations } from '../../domain/ecosystem/graph-relations';
 import {
@@ -23,6 +24,7 @@ import {
   Patch,
   Delete,
   HttpCode,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../common/security';
@@ -60,6 +62,7 @@ import { PlanOkDto, PlanReasonDto, PlanListQueryDto } from '../../domain/ecosyst
 @Controller('/api/v1')
 export class PlanGraphPublicController {
   constructor(
+    private readonly sharing: GraphSharing,
     private readonly invites: TeamInvites,
     private readonly catalog: GraphCatalog,
     private readonly relations: GraphRelations,
@@ -91,45 +94,27 @@ export class PlanGraphPublicController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphPublicController_deleteFollows',
-    summary: 'DRAFT · DELETE /api/v1/follows',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/v1/follows',
+    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteFollows(@Body() _input: FollowDeleteInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_deleteFollows',
-    });
+  deleteFollows(@Req() req: HttpRequest, @Body() input: FollowDeleteInputDto) {
+    return planWrite(this.idem, req, () => this.sharing.follow(req.principal!, input, true));
   }
 
   @Post('follows')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postFollows',
-    summary: 'DRAFT · POST /api/v1/follows',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/follows',
+    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
   @ApiDataResponse(FollowDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postFollows(@Body() _input: FollowInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_postFollows',
-    });
+  postFollows(@Req() req: HttpRequest, @Body() input: FollowInputDto) {
+    return planWrite(this.idem, req, () => this.sharing.follow(req.principal!, input));
   }
 
   @Post('mentorships')
@@ -152,44 +137,28 @@ export class PlanGraphPublicController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postShareCards',
-    summary: 'DRAFT · POST /api/v1/share-cards',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/share-cards',
+    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
   @ApiDataResponse(ShareCardDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postShareCards(@Body() _input: ShareCardInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_postShareCards',
-    });
+  postShareCards(@Req() req: HttpRequest, @Body() input: ShareCardInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.sharing.create(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('me/follows')
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getMeFollows',
-    summary: 'DRAFT · GET /api/v1/me/follows',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/me/follows',
+    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(FollowDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeFollows(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_getMeFollows',
-    });
+  getMeFollows(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.sharing.follows(req.principal!, query);
   }
 
   @Patch('me/person')
@@ -288,24 +257,16 @@ export class PlanGraphPublicController {
   @Get('verify/:code')
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getVerifyCode',
-    summary: 'DRAFT · GET /api/v1/verify/{code}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/verify/{code}',
+    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @Public()
+  @Header('Cache-Control', 'private, no-store')
   @ApiParam({ name: 'code', type: String })
   @ApiDataResponse(VerifyResultDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getVerifyCode() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_getVerifyCode',
-    });
+  getVerifyCode(@Req() req: HttpRequest, @Param('code') code: string) {
+    return this.sharing.verify(code, req.ip ?? 'unknown');
   }
 
   @Post('credits/:id/confirm')

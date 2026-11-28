@@ -191,6 +191,23 @@ export class AccountDeletion implements OnApplicationBootstrap {
           for (const favorite of favorites)
             await tx.$executeRaw`UPDATE works SET favorite_count=GREATEST(0,favorite_count-1) WHERE id=${favorite.targetId}`;
           await tx.favorite.deleteMany({ where: { userId: user.id } });
+          await tx.follow.deleteMany({ where: { userId: user.id } });
+          await tx.verifyCode.updateMany({
+            where: { issuedTo: user.id, revokedAt: null },
+            data: {
+              issuedTo: null,
+              revokedAt: new Date(),
+              reason: 'Account deleted',
+              version: { increment: 1 },
+            },
+          });
+          const shares = await tx.shareCard.findMany({
+            where: { createdBy: user.id, creatorType: 'USER' },
+          });
+          await tx.marketingSource.updateMany({
+            where: { code: { in: shares.map((s) => s.sourceCode) } },
+            data: { enabled: false },
+          });
           await tx.notification.deleteMany({ where: { userId: user.id } });
           await tx.activityEvent.deleteMany({ where: { userId: user.id } });
           const children = await tx.guardianBinding.findMany({

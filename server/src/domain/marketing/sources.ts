@@ -1,3 +1,4 @@
+import { GraphSharing } from '../ecosystem/graph-sharing';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Db } from '../../infra/prisma';
@@ -40,6 +41,7 @@ const reads: Record<TargetType, string> = {
 @Injectable()
 export class Sources {
   constructor(
+    private readonly sharing: GraphSharing,
     private readonly db: Db,
     private readonly audit: Audit,
     private readonly auth: AdminAuth,
@@ -157,13 +159,16 @@ export class Sources {
     return this.db.client.$transaction(async (tx) => {
       const source = await tx.marketingSource.findFirst({ where: { code, enabled: true } });
       if (!source) throw new BizException('NOT_FOUND');
-      const dest = await target(
-        tx,
-        source.targetType as TargetType,
-        source.targetId,
-        lang,
-        await tx.locale.findMany(),
-      );
+      const dest =
+        source.targetType === 'SHARE_CARD'
+          ? await this.sharing.destination(tx, source.targetId)
+          : await target(
+              tx,
+              source.targetType as TargetType,
+              source.targetId,
+              lang,
+              await tx.locale.findMany(),
+            );
       if (!dest) throw new BizException('NOT_FOUND');
       const previous = cookieHash(req);
       if (
@@ -190,13 +195,15 @@ export class Sources {
     });
     if (
       !source ||
-      !(await target(
-        this.db.client,
-        source.targetType as TargetType,
-        source.targetId,
-        'zh-CN',
-        await this.db.client.locale.findMany(),
-      ))
+      !(source.targetType === 'SHARE_CARD'
+        ? await this.sharing.destination(this.db.client, source.targetId)
+        : await target(
+            this.db.client,
+            source.targetType as TargetType,
+            source.targetId,
+            'zh-CN',
+            await this.db.client.locale.findMany(),
+          ))
     )
       throw new BizException('NOT_FOUND');
     await this.db.client.marketingSignal.createMany({

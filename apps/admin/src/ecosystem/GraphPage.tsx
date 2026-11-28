@@ -254,6 +254,58 @@ export function GraphPage({ organizations = false }: { organizations?: boolean }
           label: pick(['师承', 'Mentorships']),
           children: <ResourceTable resource={mentors} />,
         },
+        {
+          key: 'sharing',
+          label: pick(['分享海报', 'Share cards']),
+          children: (
+            <ResourceTable
+              resource={{
+                list: 'share-cards',
+                columns: ['targetType', 'targetId', 'template', 'shareUrl', 'status', 'createdAt'],
+                write: graphWrite,
+                idempotent: true,
+                createPreset: () => ({ targetType: 'TEAM', template: 'ARCHIVE' }),
+                filters: ['targetType', 'targetId'],
+              }}
+            />
+          ),
+        },
+        {
+          key: 'verification',
+          label: pick(['核验记录', 'Verification']),
+          children: (
+            <ResourceTable
+              resource={{
+                list: 'verify-codes',
+                columns: ['code', 'targetType', 'targetId', 'status', 'createdAt'],
+                filters: ['targetType', 'targetId', 'status'],
+                actions: [
+                  {
+                    title: ['撤销核验', 'Revoke verification'],
+                    route: 'verify-codes/{id}/revoke',
+                    method: 'post',
+                    permission: graphWrite,
+                    idempotent: true,
+                    allowed: (r) => r.status === 'ACTIVE',
+                  },
+                ],
+              }}
+            />
+          ),
+        },
+        {
+          key: 'follows',
+          label: pick(['关注记录', 'Follows']),
+          children: (
+            <ResourceTable
+              resource={{
+                list: 'follows',
+                columns: ['targetType', 'targetId', 'level', 'createdAt'],
+                filters: ['scopeId', 'targetType', 'targetId'],
+              }}
+            />
+          ),
+        },
         ...(can('ecosystem_schools:read')
           ? [
               {

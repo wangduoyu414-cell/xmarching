@@ -12,6 +12,7 @@ import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   S3Client,
+  PutObjectCommand,
   HeadObjectCommand,
   CopyObjectCommand,
   GetObjectCommand,
@@ -49,6 +50,7 @@ export interface CaptchaProvider {
 }
 export type Bucket = 'PUBLIC' | 'PRIVATE';
 export interface StorageProvider {
+  putObject(bucket: Bucket, objectKey: string, body: Buffer, contentType: string): Promise<void>;
   createPostPolicy(p: {
     bucket: Bucket;
     objectKey: string;
@@ -168,6 +170,11 @@ export class Providers {
     const bucket = (b: Bucket) =>
       env.get(b === 'PUBLIC' ? 'STORAGE_PUBLIC_BUCKET' : 'STORAGE_PRIVATE_BUCKET');
     this.storage = {
+      putObject: async (b, k, body, contentType) => {
+        await this.s3.send(
+          new PutObjectCommand({ Bucket: bucket(b), Key: k, Body: body, ContentType: contentType }),
+        );
+      },
       createPostPolicy: async (p) =>
         createPresignedPost(signingClient, {
           Bucket: bucket(p.bucket),

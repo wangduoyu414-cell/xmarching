@@ -1,3 +1,4 @@
+import { ulid } from 'ulid';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Prisma, Event } from '../../generated/prisma/client';
@@ -23,7 +24,7 @@ const MAX_RECIPIENTS = 5000;
 
 /**
  * 关注赛事：领队最关心“什么时候开报、什么时候截止、章程改了没有”。
- * 关注记录复用收藏表（targetType = EVENT），提醒按赛事和时间点去重，时间点改了会重新提醒。
+ * 关注记录使用 Follow（targetType = EVENT），提醒按赛事和时间点去重，时间点改了会重新提醒。
  */
 @Injectable()
 export class EventFollows implements OnApplicationBootstrap {
@@ -51,9 +52,9 @@ export class EventFollows implements OnApplicationBootstrap {
   async status(id: string, userId?: string) {
     const event = await this.publicEvent(id);
     const [followers, mine] = await Promise.all([
-      this.db.client.favorite.count({ where: { targetType: 'EVENT', targetId: event.id } }),
+      this.db.client.follow.count({ where: { targetType: 'EVENT', targetId: event.id } }),
       userId
-        ? this.db.client.favorite.findUnique({
+        ? this.db.client.follow.findUnique({
             where: {
               userId_targetType_targetId: { userId, targetType: 'EVENT', targetId: event.id },
             },
@@ -68,23 +69,23 @@ export class EventFollows implements OnApplicationBootstrap {
     await this.db.client.$transaction(async (tx) => {
       await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
       const key = { userId, targetType: 'EVENT' as const, targetId: event.id };
-      const found = await tx.favorite.findUnique({ where: { userId_targetType_targetId: key } });
-      if (enabled && !found) await tx.favorite.create({ data: key });
-      if (!enabled && found)
-        await tx.favorite.delete({ where: { userId_targetType_targetId: key } });
+      const found = await tx.follow.findUnique({ where: { userId_targetType_targetId: key } });
+      if (enabled && !found)
+        await tx.follow.create({ data: { ...key, id: ulid(), level: 'INSTANT' } });
+      if (!enabled && found) await tx.follow.delete({ where: { userId_targetType_targetId: key } });
     });
     return this.status(event.id, userId);
   }
   async mine(q: PublicContentQueryDto, userId: string, lang: string) {
-    const where: Prisma.FavoriteWhereInput = { userId, targetType: 'EVENT' };
+    const where: Prisma.FollowWhereInput = { userId, targetType: 'EVENT' };
     const [favorites, total] = await Promise.all([
-      this.db.client.favorite.findMany({
+      this.db.client.follow.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
       }),
-      this.db.client.favorite.count({ where }),
+      this.db.client.follow.count({ where }),
     ]);
     const rows = await this.db.client.event.findMany({
       where: {
@@ -108,8 +109,8 @@ export class EventFollows implements OnApplicationBootstrap {
     key: string,
     params: (locale: string) => Record<string, string>,
   ) {
-    const followers = await this.db.client.favorite.findMany({
-      where: { targetType: 'EVENT', targetId: event.id },
+    const followers = await this.db.client.follow.findMany({
+      where: { targetType: 'EVENT', targetId: event.id, level: 'INSTANT' },
       select: { userId: true },
       take: MAX_RECIPIENTS,
     });

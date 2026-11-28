@@ -9,7 +9,7 @@ COPY . .
 RUN pnpm build
 
 FROM node:24.22.1-bookworm-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates fontconfig fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@11.25.0
 WORKDIR /app/server
 COPY --from=build --chown=node:node /app/server ./

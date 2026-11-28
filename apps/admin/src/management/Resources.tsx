@@ -106,7 +106,7 @@ export function detailValue(v: unknown, locale: 'zh-CN' | 'en', key = ''): React
       </dl>
     );
   }
-  if (typeof v === 'string' && key === 'url' && /^https?:\/\//.test(v))
+  if (typeof v === 'string' && ['url', 'shareUrl'].includes(key) && /^https?:\/\//.test(v))
     return (
       <a href={v} target="_blank" rel="noreferrer">
         {v}
