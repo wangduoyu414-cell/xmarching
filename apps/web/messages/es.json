@@ -480,7 +480,23 @@
     "quotaValue": "{count, plural, one {# plaza} other {# plazas}}",
     "contact": "Información e inscripción",
     "previewBanner": "Vista previa: es un borrador sin publicar, visible solo para quien tenga el enlace.",
-    "previewExpired": "El enlace de vista previa no es válido o ha caducado (dura 30 minutos). Vuelve a abrir la vista previa desde el panel de administración."
+    "previewExpired": "El enlace de vista previa no es válido o ha caducado (dura 30 minutos). Vuelve a abrir la vista previa desde el panel de administración.",
+    "academySub": "Cursos en línea, formación, viajes de estudio e intercambio docente",
+    "coursesTitle": "Cursos en línea",
+    "coursesNote": "Los cursos cubren cuatro áreas (marching, percusión, color guard y diseño de drill), cada una en nivel inicial, intermedio y avanzado. Los vídeos solo se ven en línea, no se pueden descargar y muestran una marca de agua de tu cuenta.",
+    "courseTrack": "Área",
+    "coursePreparing": "En preparación",
+    "courseLessons": "{count, plural, one {# lección} other {# lecciones}}",
+    "courseMinutes": "{count} min",
+    "level": {
+      "BEGINNER": "Inicial",
+      "INTERMEDIATE": "Intermedio",
+      "ADVANCED": "Avanzado"
+    },
+    "activitiesTitle": "Formación y viajes de estudio",
+    "guideTitle": "¿Quieres crear una banda de marcha?",
+    "guideText": "La guía explica la plantilla, los instrumentos, los espacios, los planes de entrenamiento y los centros de formación de la Alianza.",
+    "guideCta": "Leer la guía"
   },
   "membership": {
     "memberCard": "Carné de miembro",
@@ -1120,5 +1136,67 @@
     "manual": "Selecciona y copia el nombre de la cuenta.",
     "view": "Ver cuenta",
     "mail": "Enviar correo a la alianza"
+  },
+  "enroll": {
+    "title": "Inscripción en línea",
+    "intro": "Indica una persona de contacto y el número de participantes. Revisaremos tu inscripción.",
+    "remaining": "Quedan {count} plazas",
+    "checking": "Comprobando tu sesión…",
+    "loginFirst": "Inicia sesión para inscribirte en línea. Tu inscripción se guarda en tu cuenta.",
+    "login": "Inicia sesión para inscribirte",
+    "stamp": "Inscrito",
+    "number": "Número de inscripción",
+    "viewMine": "Ver mis inscripciones",
+    "done": {
+      "SUBMITTED": "Inscripción enviada, pendiente de revisión",
+      "AWAITING_PAYMENT": "Inscripción aprobada. Paga según las instrucciones",
+      "CONFIRMED": "Ya estás inscrito",
+      "REJECTED": "Inscripción no aprobada",
+      "CANCELLED": "Inscripción cancelada",
+      "REFUNDED": "Inscripción reembolsada"
+    },
+    "contactName": "Persona de contacto",
+    "contactPhone": "Número de móvil",
+    "contactEmail": "Correo electrónico",
+    "organization": "Escuela, banda u organización",
+    "organizationHint": "Para inscripciones de grupo",
+    "count": "Número de participantes",
+    "countHint": "Máximo {max} por inscripción",
+    "countInvalid": "Indica un número entre 1 y {max}",
+    "participants": "Participantes",
+    "participantsHint": "Esta actividad registra a cada participante. Los números de documento se guardan cifrados y solo se muestran en parte.",
+    "participantName": "Nombre del participante {n}",
+    "birthDate": "Fecha de nacimiento",
+    "gender": "Sexo",
+    "male": "Hombre",
+    "female": "Mujer",
+    "idType": "Tipo de documento",
+    "idTypes": {
+      "ID_CARD": "Documento de identidad chino",
+      "PASSPORT": "Pasaporte",
+      "HK_MACAO_PERMIT": "Permiso de viaje para residentes de Hong Kong y Macao",
+      "TAIWAN_PERMIT": "Permiso de viaje para residentes de Taiwán",
+      "OTHER": "Otro documento"
+    },
+    "idNumber": "Número de documento",
+    "remark": "Observaciones",
+    "submit": "Enviar inscripción",
+    "submitting": "Enviando…",
+    "privacy": "Tus datos de contacto solo se usan para esta actividad.",
+    "cta": "Inscribirse en línea",
+    "closesAt": "Cierre de inscripciones",
+    "state": {
+      "OPEN": "Inscripción abierta",
+      "CONTACT_ONLY": "Inscríbete a través de atención al cliente",
+      "CLOSED": "Inscripción cerrada",
+      "FULL": "Completo"
+    },
+    "tabEvents": "Eventos",
+    "tabActivities": "Actividades",
+    "myEmpty": "Todavía no tienes inscripciones a actividades. Cuando una formación o un viaje de estudio abra la inscripción en línea, podrás inscribirte en su página.",
+    "browse": "Ver formación y viajes de estudio",
+    "people": "{count, plural, one {# persona} other {# personas}}",
+    "cancel": "Cancelar inscripción",
+    "cancelConfirm": "¿Cancelar esta inscripción? Las plazas quedarán libres."
   }
 }

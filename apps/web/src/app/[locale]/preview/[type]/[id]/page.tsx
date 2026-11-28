@@ -44,7 +44,7 @@ export default async function PreviewPage({ params, searchParams }: Props) {
       </div>
       {data &&
         (type === 'article' ? (
-          <ArticleView article={data as ArticlePreview} site={site} />
+          <ArticleView article={data as ArticlePreview} site={site} enroll={false} />
         ) : type === 'page' ? (
           <LegalView
             page={data as PagePreview}

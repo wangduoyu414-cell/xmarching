@@ -480,7 +480,23 @@
     "quotaValue": "{count} 名",
     "contact": "お問い合わせ・お申し込み",
     "previewBanner": "プレビュー：公開前の下書きです。プレビューリンクを持つ人だけが閲覧できます。",
-    "previewExpired": "プレビューリンクが無効か、有効期限（30 分）が切れています。管理画面からもう一度プレビューを開いてください。"
+    "previewExpired": "プレビューリンクが無効か、有効期限（30 分）が切れています。管理画面からもう一度プレビューを開いてください。",
+    "academySub": "オンライン講座、研修・研学、指導者交流",
+    "coursesTitle": "オンライン講座",
+    "coursesNote": "講座はマーチング、パーカッション、カラーガード、ドリルデザインの4分野で、それぞれ初級・中級・上級があります。動画はオンライン再生のみでダウンロードできず、再生中はアカウントの透かしが表示されます。",
+    "courseTrack": "分野",
+    "coursePreparing": "準備中",
+    "courseLessons": "{count} レッスン",
+    "courseMinutes": "{count} 分",
+    "level": {
+      "BEGINNER": "初級",
+      "INTERMEDIATE": "中級",
+      "ADVANCED": "上級"
+    },
+    "activitiesTitle": "研修と研学",
+    "guideTitle": "マーチングバンドを立ち上げたい方へ",
+    "guideText": "編成、楽器、練習場所、練習計画、連盟の研修拠点をまとめたバンド立ち上げガイドです。",
+    "guideCta": "ガイドを読む"
   },
   "membership": {
     "memberCard": "会員証",
@@ -1120,5 +1136,67 @@
     "manual": "アカウント名を選択してコピーしてください。",
     "view": "アカウントを見る",
     "mail": "メールで問い合わせる"
+  },
+  "enroll": {
+    "title": "オンライン申込",
+    "intro": "連絡担当者と人数を入力してください。送信後に審査します。",
+    "remaining": "残り {count} 名",
+    "checking": "ログイン状態を確認しています…",
+    "loginFirst": "オンライン申込にはログインが必要です。申込履歴はアカウントに保存されます。",
+    "login": "ログインして申し込む",
+    "stamp": "申込済",
+    "number": "申込番号",
+    "viewMine": "申込履歴を見る",
+    "done": {
+      "SUBMITTED": "申込を受け付けました。審査をお待ちください",
+      "AWAITING_PAYMENT": "申込が承認されました。案内に沿ってお支払いください",
+      "CONFIRMED": "申込が完了しました",
+      "REJECTED": "申込は承認されませんでした",
+      "CANCELLED": "申込を取り消しました",
+      "REFUNDED": "申込は返金済みです"
+    },
+    "contactName": "連絡担当者",
+    "contactPhone": "携帯電話番号",
+    "contactEmail": "メールアドレス",
+    "organization": "学校・バンド・団体",
+    "organizationHint": "団体で申し込む場合に入力",
+    "count": "申込人数",
+    "countHint": "1回につき最大 {max} 名",
+    "countInvalid": "1〜{max} の人数を入力してください",
+    "participants": "参加者情報",
+    "participantsHint": "この活動は参加者ごとの登録が必要です。身分証番号は暗号化して保存し、画面には一部のみ表示します。",
+    "participantName": "参加者 {n} の氏名",
+    "birthDate": "生年月日",
+    "gender": "性別",
+    "male": "男性",
+    "female": "女性",
+    "idType": "身分証の種類",
+    "idTypes": {
+      "ID_CARD": "中国の居民身分証",
+      "PASSPORT": "パスポート",
+      "HK_MACAO_PERMIT": "港澳居民来往内地通行証",
+      "TAIWAN_PERMIT": "台湾居民来往大陸通行証",
+      "OTHER": "その他の身分証"
+    },
+    "idNumber": "身分証番号",
+    "remark": "備考",
+    "submit": "申し込む",
+    "submitting": "送信中…",
+    "privacy": "連絡先はこの活動の連絡にのみ使用します。",
+    "cta": "オンライン申込",
+    "closesAt": "申込締切",
+    "state": {
+      "OPEN": "申込受付中",
+      "CONTACT_ONLY": "カスタマーサービスでお申し込みください",
+      "CLOSED": "申込は締め切りました",
+      "FULL": "定員に達しました"
+    },
+    "tabEvents": "大会の申込",
+    "tabActivities": "活動の申込",
+    "myEmpty": "活動の申込はまだありません。研修・研学がオンライン申込を受け付けると、活動ページから申し込めます。",
+    "browse": "研修と研学を見る",
+    "people": "{count} 名",
+    "cancel": "申込を取り消す",
+    "cancelConfirm": "この申込を取り消しますか？取り消すと枠が空きます。"
   }
 }

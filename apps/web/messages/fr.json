@@ -480,7 +480,23 @@
     "quotaValue": "{count, plural, one {# place} other {# places}}",
     "contact": "Renseignements et inscription",
     "previewBanner": "Aperçu : ce brouillon n’est pas publié et n’est visible qu’avec le lien d’aperçu.",
-    "previewExpired": "Ce lien d’aperçu est invalide ou a expiré (valable 30 minutes). Rouvrez l’aperçu depuis l’administration."
+    "previewExpired": "Ce lien d’aperçu est invalide ou a expiré (valable 30 minutes). Rouvrez l’aperçu depuis l’administration.",
+    "academySub": "Cours en ligne, formations, voyages d’études et échanges entre enseignants",
+    "coursesTitle": "Cours en ligne",
+    "coursesNote": "Les cours couvrent quatre filières (marching, percussions, color guard et conception de drill), chacune en niveau débutant, intermédiaire et avancé. Les vidéos se regardent en ligne uniquement, ne se téléchargent pas et portent le filigrane de votre compte.",
+    "courseTrack": "Filière",
+    "coursePreparing": "En préparation",
+    "courseLessons": "{count, plural, one {# leçon} other {# leçons}}",
+    "courseMinutes": "{count} min",
+    "level": {
+      "BEGINNER": "Débutant",
+      "INTERMEDIATE": "Intermédiaire",
+      "ADVANCED": "Avancé"
+    },
+    "activitiesTitle": "Formations et voyages d’études",
+    "guideTitle": "Vous voulez créer un orchestre de marche ?",
+    "guideText": "Le guide présente l’effectif, les instruments, les lieux, les plans d’entraînement et les centres de formation de l’Alliance.",
+    "guideCta": "Lire le guide"
   },
   "membership": {
     "memberCard": "Carte de membre",
@@ -1120,5 +1136,67 @@
     "manual": "Sélectionnez et copiez le nom du compte.",
     "view": "Voir le compte",
     "mail": "Écrire à l’alliance"
+  },
+  "enroll": {
+    "title": "Inscription en ligne",
+    "intro": "Indiquez une personne de contact et le nombre de participants. Nous examinerons votre inscription.",
+    "remaining": "Plus que {count} places",
+    "checking": "Vérification de la connexion…",
+    "loginFirst": "Connectez-vous pour vous inscrire en ligne. Votre inscription est enregistrée dans votre compte.",
+    "login": "Se connecter pour s’inscrire",
+    "stamp": "Inscrit",
+    "number": "Numéro d’inscription",
+    "viewMine": "Voir mes inscriptions",
+    "done": {
+      "SUBMITTED": "Inscription envoyée, en attente d’examen",
+      "AWAITING_PAYMENT": "Inscription acceptée. Veuillez payer selon les instructions",
+      "CONFIRMED": "Vous êtes inscrit",
+      "REJECTED": "Inscription refusée",
+      "CANCELLED": "Inscription annulée",
+      "REFUNDED": "Inscription remboursée"
+    },
+    "contactName": "Personne de contact",
+    "contactPhone": "Numéro de mobile",
+    "contactEmail": "E-mail",
+    "organization": "École, orchestre ou organisation",
+    "organizationHint": "Pour les inscriptions de groupe",
+    "count": "Nombre de participants",
+    "countHint": "{max} au maximum par inscription",
+    "countInvalid": "Indiquez un nombre entre 1 et {max}",
+    "participants": "Participants",
+    "participantsHint": "Cette activité enregistre chaque participant. Les numéros de pièce d’identité sont chiffrés et affichés en partie seulement.",
+    "participantName": "Nom du participant {n}",
+    "birthDate": "Date de naissance",
+    "gender": "Sexe",
+    "male": "Homme",
+    "female": "Femme",
+    "idType": "Type de pièce",
+    "idTypes": {
+      "ID_CARD": "Carte d’identité chinoise",
+      "PASSPORT": "Passeport",
+      "HK_MACAO_PERMIT": "Permis de voyage pour les résidents de Hong Kong et Macao",
+      "TAIWAN_PERMIT": "Permis de voyage pour les résidents de Taïwan",
+      "OTHER": "Autre pièce"
+    },
+    "idNumber": "Numéro de pièce",
+    "remark": "Remarques",
+    "submit": "Envoyer l’inscription",
+    "submitting": "Envoi…",
+    "privacy": "Vos coordonnées servent uniquement pour cette activité.",
+    "cta": "S’inscrire en ligne",
+    "closesAt": "Clôture des inscriptions",
+    "state": {
+      "OPEN": "Inscriptions ouvertes",
+      "CONTACT_ONLY": "Inscription auprès du service client",
+      "CLOSED": "Inscriptions closes",
+      "FULL": "Complet"
+    },
+    "tabEvents": "Événements",
+    "tabActivities": "Activités",
+    "myEmpty": "Aucune inscription à une activité pour l’instant. Quand une formation ou un voyage d’études ouvre l’inscription en ligne, vous pouvez vous inscrire sur sa page.",
+    "browse": "Voir les formations et voyages d’études",
+    "people": "{count, plural, one {# personne} other {# personnes}}",
+    "cancel": "Annuler l’inscription",
+    "cancelConfirm": "Annuler cette inscription ? Les places seront libérées."
   }
 }

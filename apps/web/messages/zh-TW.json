@@ -480,7 +480,23 @@
     "quotaValue": "{count} 人",
     "contact": "諮詢與報名",
     "previewBanner": "預覽模式：這是尚未發布的草稿，只有取得預覽連結的人能看到。",
-    "previewExpired": "預覽連結無效或已過期（30 分鐘內有效），請回到管理後台重新點選「預覽」。"
+    "previewExpired": "預覽連結無效或已過期（30 分鐘內有效），請回到管理後台重新點選「預覽」。",
+    "academySub": "線上課程、培訓與研學、師資交流",
+    "coursesTitle": "線上課程",
+    "coursesNote": "課程分行進、打擊樂、旗舞、行進編導四個方向，各分初級、中級、高級。課程影片只能線上觀看，不提供下載，播放時畫面帶帳號浮水印。",
+    "courseTrack": "課程方向",
+    "coursePreparing": "籌備中",
+    "courseLessons": "{count} 課時",
+    "courseMinutes": "{count} 分鐘",
+    "level": {
+      "BEGINNER": "初級",
+      "INTERMEDIATE": "中級",
+      "ADVANCED": "高級"
+    },
+    "activitiesTitle": "培訓與研學",
+    "guideTitle": "想組建行進樂團？",
+    "guideText": "建團指南：編制、器材、場地和訓練安排，以及聯盟的實訓基地。",
+    "guideCta": "看建團指南"
   },
   "membership": {
     "memberCard": "聯盟會員證",
@@ -1120,5 +1136,67 @@
     "manual": "請選取並複製帳號名稱。",
     "view": "查看帳號",
     "mail": "聯絡聯盟：寄送電子郵件"
+  },
+  "enroll": {
+    "title": "線上報名",
+    "intro": "填寫聯絡人和人數，提交後等待審核。",
+    "remaining": "還剩 {count} 個名額",
+    "checking": "正在確認登入狀態……",
+    "loginFirst": "登入後才能線上報名，報名紀錄會保存在你的帳號裡。",
+    "login": "登入後報名",
+    "stamp": "已報名",
+    "number": "報名編號",
+    "viewMine": "查看我的報名",
+    "done": {
+      "SUBMITTED": "報名已提交，等待審核",
+      "AWAITING_PAYMENT": "報名已通過，請按說明繳費",
+      "CONFIRMED": "報名成功",
+      "REJECTED": "報名未通過",
+      "CANCELLED": "報名已取消",
+      "REFUNDED": "報名已退款"
+    },
+    "contactName": "聯絡人",
+    "contactPhone": "手機號碼",
+    "contactEmail": "電子郵件",
+    "organization": "學校、樂團或單位",
+    "organizationHint": "團體報名時填寫",
+    "count": "報名人數",
+    "countHint": "每次最多 {max} 人",
+    "countInvalid": "請填寫 1 到 {max} 之間的人數",
+    "participants": "學員資料",
+    "participantsHint": "這項活動需要逐人登記。證件號碼加密保存，頁面上只顯示部分字元。",
+    "participantName": "學員 {n} 姓名",
+    "birthDate": "出生日期",
+    "gender": "性別",
+    "male": "男",
+    "female": "女",
+    "idType": "證件類型",
+    "idTypes": {
+      "ID_CARD": "居民身分證",
+      "PASSPORT": "護照",
+      "HK_MACAO_PERMIT": "港澳居民來往內地通行證",
+      "TAIWAN_PERMIT": "台灣居民來往大陸通行證",
+      "OTHER": "其他證件"
+    },
+    "idNumber": "證件號碼",
+    "remark": "備註",
+    "submit": "提交報名",
+    "submitting": "正在提交……",
+    "privacy": "聯絡方式只用於這次活動的通知和聯絡。",
+    "cta": "線上報名",
+    "closesAt": "報名截止",
+    "state": {
+      "OPEN": "正在報名",
+      "CONTACT_ONLY": "請聯絡客服報名",
+      "CLOSED": "報名已截止",
+      "FULL": "名額已滿"
+    },
+    "tabEvents": "賽事報名",
+    "tabActivities": "活動報名",
+    "myEmpty": "還沒有活動報名。培訓、研學開放線上報名時，可以在活動頁直接報名。",
+    "browse": "看培訓與研學",
+    "people": "{count} 人",
+    "cancel": "取消報名",
+    "cancelConfirm": "確定取消這次報名嗎？取消後名額會釋出。"
   }
 }

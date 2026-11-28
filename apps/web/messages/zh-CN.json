@@ -480,7 +480,23 @@
     "quotaValue": "{count} 人",
     "contact": "咨询与报名",
     "previewBanner": "预览模式：这是还没有发布的草稿，只有拿到预览链接的人能看到。",
-    "previewExpired": "预览链接无效或已过期（30 分钟内有效），请回到管理后台重新点“预览”。"
+    "previewExpired": "预览链接无效或已过期（30 分钟内有效），请回到管理后台重新点“预览”。",
+    "academySub": "在线课程、培训与研学、师资交流",
+    "coursesTitle": "在线课程",
+    "coursesNote": "课程分行进、打击乐、旗舞、行进编导四个方向，各分初级、中级、高级。课程视频只能在线观看，不提供下载，播放时画面带账号水印。",
+    "courseTrack": "课程方向",
+    "coursePreparing": "筹备中",
+    "courseLessons": "{count} 课时",
+    "courseMinutes": "{count} 分钟",
+    "level": {
+      "BEGINNER": "初级",
+      "INTERMEDIATE": "中级",
+      "ADVANCED": "高级"
+    },
+    "activitiesTitle": "培训与研学",
+    "guideTitle": "想组建行进乐团？",
+    "guideText": "建团指南：编制、器材、场地和训练安排，以及联盟的实训基地。",
+    "guideCta": "看建团指南"
   },
   "membership": {
     "memberCard": "联盟会员证",
@@ -1120,5 +1136,67 @@
     "manual": "请选中并复制账号名。",
     "view": "查看账号",
     "mail": "联系联盟：发送邮件"
+  },
+  "enroll": {
+    "title": "在线报名",
+    "intro": "填写联系人和人数，提交后等待审核。",
+    "remaining": "还剩 {count} 个名额",
+    "checking": "正在确认登录状态……",
+    "loginFirst": "登录后才能在线报名，报名记录会保存在你的账号里。",
+    "login": "登录后报名",
+    "stamp": "已报名",
+    "number": "报名号",
+    "viewMine": "查看我的报名",
+    "done": {
+      "SUBMITTED": "报名已提交，等待审核",
+      "AWAITING_PAYMENT": "报名已通过，请按说明缴费",
+      "CONFIRMED": "报名成功",
+      "REJECTED": "报名未通过",
+      "CANCELLED": "报名已取消",
+      "REFUNDED": "报名已退款"
+    },
+    "contactName": "联系人",
+    "contactPhone": "手机号",
+    "contactEmail": "邮箱",
+    "organization": "学校、乐团或单位",
+    "organizationHint": "团体报名时填写",
+    "count": "报名人数",
+    "countHint": "每次最多 {max} 人",
+    "countInvalid": "请填写 1 到 {max} 之间的人数",
+    "participants": "学员信息",
+    "participantsHint": "这项活动需要逐人登记。证件号加密保存，页面上只显示部分字符。",
+    "participantName": "学员 {n} 姓名",
+    "birthDate": "出生日期",
+    "gender": "性别",
+    "male": "男",
+    "female": "女",
+    "idType": "证件类型",
+    "idTypes": {
+      "ID_CARD": "居民身份证",
+      "PASSPORT": "护照",
+      "HK_MACAO_PERMIT": "港澳居民来往内地通行证",
+      "TAIWAN_PERMIT": "台湾居民来往大陆通行证",
+      "OTHER": "其他证件"
+    },
+    "idNumber": "证件号",
+    "remark": "备注",
+    "submit": "提交报名",
+    "submitting": "正在提交……",
+    "privacy": "联系方式只用于这次活动的通知和联系。",
+    "cta": "在线报名",
+    "closesAt": "报名截止",
+    "state": {
+      "OPEN": "正在报名",
+      "CONTACT_ONLY": "请联系客服报名",
+      "CLOSED": "报名已截止",
+      "FULL": "名额已满"
+    },
+    "tabEvents": "赛事报名",
+    "tabActivities": "活动报名",
+    "myEmpty": "还没有活动报名。培训、研学开放在线报名时，可以在活动页直接报名。",
+    "browse": "看培训与研学",
+    "people": "{count} 人",
+    "cancel": "取消报名",
+    "cancelConfirm": "确定取消这次报名吗？取消后名额会释放。"
   }
 }

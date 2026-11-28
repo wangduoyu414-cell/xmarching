@@ -480,7 +480,23 @@
     "quotaValue": "{count}명",
     "contact": "문의 및 신청",
     "previewBanner": "미리보기: 아직 게시되지 않은 초안으로, 미리보기 링크가 있는 사람만 볼 수 있습니다.",
-    "previewExpired": "미리보기 링크가 유효하지 않거나 만료되었습니다(30분 유효). 관리자 화면에서 미리보기를 다시 열어 주세요."
+    "previewExpired": "미리보기 링크가 유효하지 않거나 만료되었습니다(30분 유효). 관리자 화면에서 미리보기를 다시 열어 주세요.",
+    "academySub": "온라인 강좌, 연수와 탐방, 지도자 교류",
+    "coursesTitle": "온라인 강좌",
+    "coursesNote": "강좌는 마칭, 타악, 컬러가드, 드릴 디자인 네 분야로, 분야마다 초급·중급·고급이 있습니다. 영상은 온라인으로만 재생되고 다운로드할 수 없으며, 재생 중 계정 워터마크가 표시됩니다.",
+    "courseTrack": "분야",
+    "coursePreparing": "준비 중",
+    "courseLessons": "{count}개 강의",
+    "courseMinutes": "{count}분",
+    "level": {
+      "BEGINNER": "초급",
+      "INTERMEDIATE": "중급",
+      "ADVANCED": "고급"
+    },
+    "activitiesTitle": "연수와 탐방",
+    "guideTitle": "마칭 밴드를 만들고 싶다면",
+    "guideText": "편성, 악기, 연습 장소와 훈련 계획, 연맹 훈련 기지를 정리한 밴드 창단 가이드입니다.",
+    "guideCta": "가이드 보기"
   },
   "membership": {
     "memberCard": "회원증",
@@ -1120,5 +1136,67 @@
     "manual": "계정 이름을 선택하고 복사하세요.",
     "view": "계정 보기",
     "mail": "연맹에 이메일 보내기"
+  },
+  "enroll": {
+    "title": "온라인 신청",
+    "intro": "연락 담당자와 인원을 입력하세요. 제출 후 심사합니다.",
+    "remaining": "남은 자리 {count}개",
+    "checking": "로그인 상태를 확인하는 중…",
+    "loginFirst": "온라인 신청은 로그인 후 가능합니다. 신청 기록은 계정에 저장됩니다.",
+    "login": "로그인하고 신청",
+    "stamp": "신청 완료",
+    "number": "신청 번호",
+    "viewMine": "내 신청 보기",
+    "done": {
+      "SUBMITTED": "신청이 접수되었습니다. 심사를 기다려 주세요",
+      "AWAITING_PAYMENT": "신청이 승인되었습니다. 안내에 따라 결제해 주세요",
+      "CONFIRMED": "신청이 완료되었습니다",
+      "REJECTED": "신청이 승인되지 않았습니다",
+      "CANCELLED": "신청이 취소되었습니다",
+      "REFUNDED": "신청이 환불되었습니다"
+    },
+    "contactName": "연락 담당자",
+    "contactPhone": "휴대폰 번호",
+    "contactEmail": "이메일",
+    "organization": "학교, 밴드 또는 단체",
+    "organizationHint": "단체 신청 시 입력",
+    "count": "신청 인원",
+    "countHint": "한 번에 최대 {max}명",
+    "countInvalid": "1~{max} 사이의 인원을 입력하세요",
+    "participants": "참가자 정보",
+    "participantsHint": "이 활동은 참가자별 등록이 필요합니다. 신분증 번호는 암호화해 저장하며 화면에는 일부만 표시합니다.",
+    "participantName": "참가자 {n} 이름",
+    "birthDate": "생년월일",
+    "gender": "성별",
+    "male": "남성",
+    "female": "여성",
+    "idType": "신분증 종류",
+    "idTypes": {
+      "ID_CARD": "중국 주민 신분증",
+      "PASSPORT": "여권",
+      "HK_MACAO_PERMIT": "홍콩·마카오 주민 내지 통행증",
+      "TAIWAN_PERMIT": "대만 주민 대륙 통행증",
+      "OTHER": "기타 신분증"
+    },
+    "idNumber": "신분증 번호",
+    "remark": "메모",
+    "submit": "신청하기",
+    "submitting": "제출하는 중…",
+    "privacy": "연락처는 이 활동 안내에만 사용합니다.",
+    "cta": "온라인 신청",
+    "closesAt": "신청 마감",
+    "state": {
+      "OPEN": "신청 중",
+      "CONTACT_ONLY": "고객센터로 신청해 주세요",
+      "CLOSED": "신청이 마감되었습니다",
+      "FULL": "정원이 찼습니다"
+    },
+    "tabEvents": "대회 신청",
+    "tabActivities": "활동 신청",
+    "myEmpty": "활동 신청이 아직 없습니다. 연수나 탐방이 온라인 신청을 열면 활동 페이지에서 신청할 수 있습니다.",
+    "browse": "연수와 탐방 보기",
+    "people": "{count}명",
+    "cancel": "신청 취소",
+    "cancelConfirm": "이 신청을 취소할까요? 취소하면 자리가 다시 열립니다."
   }
 }

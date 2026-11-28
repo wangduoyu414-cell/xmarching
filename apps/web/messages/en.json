@@ -480,7 +480,23 @@
     "quotaValue": "{count, plural, one {# place} other {# places}}",
     "contact": "Enquiries & registration",
     "previewBanner": "Preview: this is an unpublished draft, visible only to people with the preview link.",
-    "previewExpired": "This preview link is invalid or has expired (links last 30 minutes). Open the preview again from the admin."
+    "previewExpired": "This preview link is invalid or has expired (links last 30 minutes). Open the preview again from the admin.",
+    "academySub": "Online courses, training, study tours and teacher exchange",
+    "coursesTitle": "Online courses",
+    "coursesNote": "Courses cover four tracks (marching, percussion, color guard and drill design), each at beginner, intermediate and advanced level. Videos stream online only, can't be downloaded and carry your account's watermark.",
+    "courseTrack": "Track",
+    "coursePreparing": "Coming soon",
+    "courseLessons": "{count, plural, one {# lesson} other {# lessons}}",
+    "courseMinutes": "{count} min",
+    "level": {
+      "BEGINNER": "Beginner",
+      "INTERMEDIATE": "Intermediate",
+      "ADVANCED": "Advanced"
+    },
+    "activitiesTitle": "Training and study tours",
+    "guideTitle": "Starting a marching band?",
+    "guideText": "The band guide covers line-ups, equipment, venues, training plans and the alliance's training bases.",
+    "guideCta": "Read the band guide"
   },
   "membership": {
     "memberCard": "Membership card",
@@ -1120,5 +1136,67 @@
     "manual": "Select and copy the account name.",
     "view": "View account",
     "mail": "Email the alliance"
+  },
+  "enroll": {
+    "title": "Register online",
+    "intro": "Enter a contact person and the number of participants. We'll review your registration.",
+    "remaining": "{count} places left",
+    "checking": "Checking your sign-in…",
+    "loginFirst": "Sign in to register online. Your registration is saved to your account.",
+    "login": "Sign in to register",
+    "stamp": "Registered",
+    "number": "Registration number",
+    "viewMine": "View my registrations",
+    "done": {
+      "SUBMITTED": "Registration submitted and awaiting review",
+      "AWAITING_PAYMENT": "Registration approved. Please pay as instructed",
+      "CONFIRMED": "You're registered",
+      "REJECTED": "Registration not approved",
+      "CANCELLED": "Registration cancelled",
+      "REFUNDED": "Registration refunded"
+    },
+    "contactName": "Contact person",
+    "contactPhone": "Mobile number",
+    "contactEmail": "Email",
+    "organization": "School, band or organization",
+    "organizationHint": "For group registrations",
+    "count": "Number of participants",
+    "countHint": "Up to {max} per registration",
+    "countInvalid": "Enter a number from 1 to {max}",
+    "participants": "Participants",
+    "participantsHint": "This activity registers each participant. ID numbers are stored encrypted and shown only in part.",
+    "participantName": "Participant {n} name",
+    "birthDate": "Date of birth",
+    "gender": "Gender",
+    "male": "Male",
+    "female": "Female",
+    "idType": "ID type",
+    "idTypes": {
+      "ID_CARD": "Chinese ID card",
+      "PASSPORT": "Passport",
+      "HK_MACAO_PERMIT": "Mainland Travel Permit for Hong Kong and Macao Residents",
+      "TAIWAN_PERMIT": "Mainland Travel Permit for Taiwan Residents",
+      "OTHER": "Other ID"
+    },
+    "idNumber": "ID number",
+    "remark": "Notes",
+    "submit": "Submit registration",
+    "submitting": "Submitting…",
+    "privacy": "Contact details are used only for this activity.",
+    "cta": "Register online",
+    "closesAt": "Registration closes",
+    "state": {
+      "OPEN": "Registration open",
+      "CONTACT_ONLY": "Contact us to register",
+      "CLOSED": "Registration closed",
+      "FULL": "Fully booked"
+    },
+    "tabEvents": "Events",
+    "tabActivities": "Activities",
+    "myEmpty": "No activity registrations yet. When training or a study tour opens online registration, you can sign up on its page.",
+    "browse": "Browse training and study tours",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "cancel": "Cancel registration",
+    "cancelConfirm": "Cancel this registration? Your places will be released."
   }
 }

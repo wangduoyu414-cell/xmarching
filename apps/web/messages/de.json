@@ -480,7 +480,23 @@
     "quotaValue": "{count, plural, one {# Platz} other {# Plätze}}",
     "contact": "Anfragen und Anmeldung",
     "previewBanner": "Vorschau: Dies ist ein unveröffentlichter Entwurf, sichtbar nur mit dem Vorschaulink.",
-    "previewExpired": "Der Vorschaulink ist ungültig oder abgelaufen (30 Minuten gültig). Öffnen Sie die Vorschau erneut im Verwaltungsbereich."
+    "previewExpired": "Der Vorschaulink ist ungültig oder abgelaufen (30 Minuten gültig). Öffnen Sie die Vorschau erneut im Verwaltungsbereich.",
+    "academySub": "Onlinekurse, Fortbildungen, Studienreisen und Austausch für Lehrkräfte",
+    "coursesTitle": "Onlinekurse",
+    "coursesNote": "Die Kurse decken vier Bereiche ab: Marching, Percussion, Color Guard und Drill Design, jeweils für Einsteiger, Fortgeschrittene und Profis. Die Videos laufen nur online, lassen sich nicht herunterladen und zeigen ein Wasserzeichen deines Kontos.",
+    "courseTrack": "Bereich",
+    "coursePreparing": "In Vorbereitung",
+    "courseLessons": "{count, plural, one {# Lektion} other {# Lektionen}}",
+    "courseMinutes": "{count} Min.",
+    "level": {
+      "BEGINNER": "Einsteiger",
+      "INTERMEDIATE": "Fortgeschritten",
+      "ADVANCED": "Profi"
+    },
+    "activitiesTitle": "Fortbildungen und Studienreisen",
+    "guideTitle": "Du willst eine Marching Band gründen?",
+    "guideText": "Der Leitfaden behandelt Besetzung, Instrumente, Probenorte, Trainingspläne und die Trainingszentren der Allianz.",
+    "guideCta": "Zum Leitfaden"
   },
   "membership": {
     "memberCard": "Mitgliedsausweis",
@@ -1120,5 +1136,67 @@
     "manual": "Kontonamen auswählen und kopieren.",
     "view": "Konto ansehen",
     "mail": "E-Mail an die Allianz"
+  },
+  "enroll": {
+    "title": "Online anmelden",
+    "intro": "Gib eine Kontaktperson und die Teilnehmerzahl an. Wir prüfen deine Anmeldung.",
+    "remaining": "Noch {count} Plätze frei",
+    "checking": "Anmeldestatus wird geprüft …",
+    "loginFirst": "Zum Anmelden musst du eingeloggt sein. Deine Anmeldung wird in deinem Konto gespeichert.",
+    "login": "Einloggen und anmelden",
+    "stamp": "Angemeldet",
+    "number": "Anmeldenummer",
+    "viewMine": "Meine Anmeldungen",
+    "done": {
+      "SUBMITTED": "Anmeldung eingereicht, sie wird geprüft",
+      "AWAITING_PAYMENT": "Anmeldung bestätigt. Bitte bezahle wie beschrieben",
+      "CONFIRMED": "Du bist angemeldet",
+      "REJECTED": "Anmeldung abgelehnt",
+      "CANCELLED": "Anmeldung storniert",
+      "REFUNDED": "Anmeldung erstattet"
+    },
+    "contactName": "Kontaktperson",
+    "contactPhone": "Handynummer",
+    "contactEmail": "E-Mail",
+    "organization": "Schule, Band oder Organisation",
+    "organizationHint": "Bei Gruppenanmeldungen",
+    "count": "Teilnehmerzahl",
+    "countHint": "Höchstens {max} pro Anmeldung",
+    "countInvalid": "Gib eine Zahl von 1 bis {max} ein",
+    "participants": "Teilnehmende",
+    "participantsHint": "Für diese Aktivität wird jede Person einzeln erfasst. Ausweisnummern werden verschlüsselt gespeichert und nur teilweise angezeigt.",
+    "participantName": "Name von Teilnehmer {n}",
+    "birthDate": "Geburtsdatum",
+    "gender": "Geschlecht",
+    "male": "Männlich",
+    "female": "Weiblich",
+    "idType": "Ausweisart",
+    "idTypes": {
+      "ID_CARD": "Chinesischer Personalausweis",
+      "PASSPORT": "Reisepass",
+      "HK_MACAO_PERMIT": "Reisegenehmigung für Einwohner von Hongkong und Macau",
+      "TAIWAN_PERMIT": "Reisegenehmigung für Einwohner Taiwans",
+      "OTHER": "Anderer Ausweis"
+    },
+    "idNumber": "Ausweisnummer",
+    "remark": "Anmerkungen",
+    "submit": "Anmeldung absenden",
+    "submitting": "Wird gesendet …",
+    "privacy": "Deine Kontaktdaten nutzen wir nur für diese Aktivität.",
+    "cta": "Online anmelden",
+    "closesAt": "Anmeldeschluss",
+    "state": {
+      "OPEN": "Anmeldung offen",
+      "CONTACT_ONLY": "Anmeldung über den Kundendienst",
+      "CLOSED": "Anmeldung geschlossen",
+      "FULL": "Ausgebucht"
+    },
+    "tabEvents": "Events",
+    "tabActivities": "Aktivitäten",
+    "myEmpty": "Noch keine Anmeldungen zu Aktivitäten. Wenn eine Fortbildung oder Studienreise online offen ist, meldest du dich direkt auf ihrer Seite an.",
+    "browse": "Fortbildungen und Studienreisen",
+    "people": "{count, plural, one {# Person} other {# Personen}}",
+    "cancel": "Anmeldung stornieren",
+    "cancelConfirm": "Diese Anmeldung stornieren? Die Plätze werden wieder frei."
   }
 }

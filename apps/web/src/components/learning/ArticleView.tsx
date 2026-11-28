@@ -1,6 +1,14 @@
 import { ContentSocial } from '@/components/social/SocialHub';
 import { clsx } from 'clsx';
-import { ArrowLeft, ArrowRight, CalendarDays, MapPin, Ticket, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  CalendarDays,
+  MapPin,
+  Ticket,
+  Users,
+} from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
@@ -13,6 +21,7 @@ import { categoryTone } from '../brand/category-tone';
 import { FlagTag } from '../brand/FlagTag';
 import { SectionTitle } from '../ui/SectionTitle';
 import { ArticleTile } from './ArticleTile';
+import { EnrollmentForm } from './EnrollmentForm';
 
 function InfoRow({
   icon,
@@ -25,7 +34,7 @@ function InfoRow({
 }) {
   return (
     <div className="flex gap-3">
-      <span className="mt-0.5 text-accent">{icon}</span>
+      <span className="mt-0.5 text-navy">{icon}</span>
       <div className="min-w-0">
         <dt className="text-xs text-muted">{label}</dt>
         <dd className="mt-0.5 text-sm text-ink">{children}</dd>
@@ -34,16 +43,30 @@ function InfoRow({
   );
 }
 
-/** 文章详情（正式页面和后台预览共用）：正文、活动信息、客服、上一篇/下一篇、相关文章 */
-export function ArticleView({ article, site }: { article: ArticlePreview; site: SiteView }) {
+/**
+ * 文章详情（正式页面和后台预览共用）：正文、活动信息、客服、上一篇/下一篇、相关文章。
+ * 开启在线报名的培训、研学，正文后面是报名表（后台预览不显示）。
+ */
+export function ArticleView({
+  article,
+  site,
+  enroll = true,
+}: {
+  article: ArticlePreview;
+  site: SiteView;
+  enroll?: boolean;
+}) {
   const t = useTranslations('learning');
-  const tp = useTranslations('pages');
+  const tEnroll = useTranslations('enroll');
+  const tn = useTranslations('nav');
   const format = useFormatter();
   const locale = useLocale();
   const { activity } = article;
   const localeName = (code: string | null) =>
     site.locales.find((item) => item.code === code)?.nativeName ?? code ?? '';
-  const hasActivity = !!activity && !!(activity.startAt || activity.location || activity.price);
+  const online = activity?.registrationMode === 'ONLINE';
+  const hasActivity =
+    !!activity && !!(activity.startAt || activity.location || activity.price || online);
   const contacts = article.customerServices;
   const hasAside = hasActivity || contacts.length > 0;
 
@@ -71,14 +94,14 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
               className="inline-flex items-center gap-1 text-sm text-muted hover:text-navy"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
-              {t('back', { section: tp('learning') })}
+              {t('back', { section: tn('academy') })}
             </Link>
             <p className="mt-5 flex flex-wrap items-center gap-3 text-sm">
               <FlagTag tone={categoryTone(article.category.code)}>{article.category.name}</FlagTag>
               {article.publishedAt && (
                 <time
                   dateTime={article.publishedAt}
-                  className="font-num text-base tracking-wide text-brass-dark"
+                  className="font-num text-base tracking-wide text-faint"
                 >
                   {businessDate(article.publishedAt)}
                 </time>
@@ -116,11 +139,16 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
             />
           )}
           {article.summary && (
-            <p className="mb-8 border-l-4 border-accent pl-4 font-serif text-lg font-bold leading-relaxed text-navy">
+            <p className="mb-8 border-l-4 border-navy pl-4 font-serif text-lg font-bold leading-relaxed text-navy">
               {article.summary}
             </p>
           )}
           <RichContent html={article.content} />
+          {enroll && activity && online && (
+            <div className="mt-12">
+              <EnrollmentForm articleId={article.id} activity={activity} />
+            </div>
+          )}
           {article.tags.length > 0 && (
             <ul className="mt-10 flex flex-wrap gap-2" aria-label={t('tags')}>
               {article.tags.map((tag) => (
@@ -128,7 +156,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
                   key={tag}
                   className="rounded-full border border-line bg-card px-2.5 py-1 text-xs text-muted"
                 >
-                  <span className="text-brass">#</span> {tag}
+                  <span className="text-faint">#</span> {tag}
                 </li>
               ))}
             </ul>
@@ -208,10 +236,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
                       t('free')
                     ) : (
                       <>
-                        <Price
-                          price={activity.price}
-                          className="font-num text-xl text-brass-dark"
-                        />
+                        <Price price={activity.price} className="font-num text-xl text-navy" />
                         <span className="block text-xs text-muted">{t('refPrice')}</span>
                       </>
                     )}
@@ -222,9 +247,39 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
                       label={t('activityQuota')}
                     >
                       {t('quotaValue', { count: activity.quota })}
+                      {online && activity.remainingQuota != null && (
+                        <span className="block text-xs text-muted">
+                          {tEnroll('remaining', { count: activity.remainingQuota })}
+                        </span>
+                      )}
+                    </InfoRow>
+                  )}
+                  {online && activity.registrationClosesAt && (
+                    <InfoRow
+                      icon={<CalendarClock className="size-4" aria-hidden="true" />}
+                      label={tEnroll('closesAt')}
+                    >
+                      {format.dateTime(new Date(activity.registrationClosesAt), {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: activity.timezone ?? 'Asia/Shanghai',
+                      })}
                     </InfoRow>
                   )}
                 </dl>
+                {online && (
+                  <div className="border-t border-line p-5">
+                    {activity.registrationStatus === 'OPEN' ? (
+                      <a href="#enroll" className="btn btn-flag w-full">
+                        {tEnroll('cta')}
+                      </a>
+                    ) : (
+                      <p className="text-sm text-muted">
+                        {tEnroll(`state.${activity.registrationStatus}`)}
+                      </p>
+                    )}
+                  </div>
+                )}
               </section>
             )}
             {contacts.length > 0 && (
