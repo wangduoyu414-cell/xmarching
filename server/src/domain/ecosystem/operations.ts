@@ -289,7 +289,7 @@ export class EcosystemOperations {
     source: OpsTaskDto['source'],
     refType: string,
     refId: string,
-    actor: AuditActor,
+    actor: Omit<AuditActor, 'adminId'> & { adminId: string | null },
     reason: string,
   ) {
     await lockConfiguration(tx);

@@ -156,6 +156,7 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   'upload.limits': Object.fromEntries(
     [
       ['AVATAR', jpeg, 5, 'PUBLIC'],
+      ['VERIFICATION_EVIDENCE', ['application/pdf', ...jpeg.slice(0, 2)], 10, 'PRIVATE'],
       [
         'REGISTRATION_ATTACHMENT',
         ['application/pdf', ...jpeg.slice(0, 2), xlsx, docx],

@@ -90,6 +90,35 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
       cursor = rows.at(-1)!.id;
     }
   }
+  // New claim data uses the same versioned envelope and compare-and-swap rule.
+  for (const [kind, table, column] of [
+    ['claim', 'claims', 'evidence_text_cipher'],
+    ['verification', 'verifications', 'evidence_text_cipher'],
+    ['claimIntent', 'claim_intents', 'contact_phone_cipher'],
+  ] as const) {
+    const stats = { checked: 0, outdated: 0, updated: 0 };
+    summary[kind] = stats;
+    let after = '';
+    for (;;) {
+      const rows = await db.$queryRaw<{ id: string; cipher: string }[]>`
+        SELECT id, ${Prisma.raw(column)} AS cipher FROM ${Prisma.raw(table)}
+        WHERE id > ${after} AND ${Prisma.raw(column)} IS NOT NULL ORDER BY id LIMIT 100
+      `;
+      if (!rows.length) break;
+      for (const row of rows) {
+        const plain = decrypt(row.cipher, env);
+        stats.checked++;
+        if (row.cipher.split(':')[0] === active) continue;
+        stats.outdated++;
+        if (apply)
+          stats.updated += await db.$executeRaw`
+          UPDATE ${Prisma.raw(table)} SET ${Prisma.raw(column)} = ${encrypt(plain, env)}, updated_at = NOW(3)
+          WHERE id = ${row.id} AND BINARY ${Prisma.raw(column)} = BINARY ${row.cipher}
+        `;
+      }
+      after = rows.at(-1)!.id;
+    }
+  }
   // One enrollment contains multiple independently versioned identity ciphers.
   // Statistics count enrollment rows, as for the other resource categories.
   const stats = { checked: 0, outdated: 0, updated: 0 };

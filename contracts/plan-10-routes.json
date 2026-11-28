@@ -391,7 +391,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_postClaimIntents"
     },
     {
@@ -405,7 +405,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_postVerifications"
     },
     {
@@ -419,7 +419,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_getMeVerifications"
     },
     {
@@ -433,7 +433,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_postClaims"
     },
     {
@@ -447,7 +447,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsPublicController_getMeClaims"
     },
     {
@@ -3359,7 +3359,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getVerifications"
     },
     {
@@ -3373,21 +3373,21 @@
       "query": null,
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getVerificationsId"
     },
     {
       "method": "POST",
       "path": "/api/admin/v1/verifications/{id}/review",
       "response": "VerificationApplicationDto",
-      "body": "PlanDecisionDto",
+      "body": "VerificationReviewDto",
       "group": "claims",
       "audience": "admin",
       "shape": null,
       "query": null,
       "permission": "ecosystem_claims:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_postVerificationsIdReview"
     },
     {
@@ -3401,7 +3401,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getClaims"
     },
     {
@@ -3415,7 +3415,7 @@
       "query": null,
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getClaimsId"
     },
     {
@@ -3429,7 +3429,7 @@
       "query": null,
       "permission": "ecosystem_claims:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_postClaimsIdReview"
     },
     {
@@ -3443,7 +3443,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getClaimIntents"
     },
     {
@@ -3457,7 +3457,7 @@
       "query": null,
       "permission": "ecosystem_claims:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_getClaimIntentsId"
     },
     {
@@ -3471,7 +3471,7 @@
       "query": null,
       "permission": "ecosystem_claims:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_postClaimIntentsIdHandle"
     },
     {
@@ -7799,6 +7799,62 @@
       "description": "历史补录占位信息",
       "implementation": "implemented",
       "operationId": "PlanGraphPublicController_getBackfillSettings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/claims/{id}/withdraw",
+      "response": "ClaimDto",
+      "body": "ClaimRevokeDto",
+      "group": "claims",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsPublicController_postClaimsIdWithdraw"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/claims/{id}/revoke",
+      "response": "ClaimDto",
+      "body": "ClaimRevokeDto",
+      "group": "claims",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_claims:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_postClaimsIdRevoke"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/verifications/{id}/revoke",
+      "response": "VerificationApplicationDto",
+      "body": "ClaimRevokeDto",
+      "group": "claims",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_claims:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_postVerificationsIdRevoke"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/claim-intents/export",
+      "response": null,
+      "body": null,
+      "group": "claims",
+      "audience": "admin",
+      "shape": "binary",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_claims:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanClaimsAdminController_getClaimIntentsExport"
     }
   ]
 }

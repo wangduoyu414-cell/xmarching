@@ -252,6 +252,27 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { status: 'REVOKED', version: { increment: 1 } },
           });
           await tx.teamInviteUse.deleteMany({ where: { userId: user.id } });
+          await tx.claim.updateMany({
+            where: { claimantId: user.id },
+            data: {
+              status: 'WITHDRAWN',
+              activeSubjectKey: null,
+              evidenceFileIds: [],
+              evidenceTextCipher: null,
+              reason: 'ACCOUNT_DELETED',
+              version: { increment: 1 },
+            },
+          });
+          await tx.verification.updateMany({
+            where: { applicantId: user.id },
+            data: {
+              status: 'REVOKED',
+              evidenceFileIds: [],
+              evidenceTextCipher: null,
+              rejectReason: 'ACCOUNT_DELETED',
+              version: { increment: 1 },
+            },
+          });
           await tx.person.updateMany({
             where: { userId: user.id },
             data: {
@@ -310,7 +331,11 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { status: 'COMPLETED', completedAt: new Date(), reason: null },
           });
           await tx.file.updateMany({
-            where: { ownerType: 'USER', ownerId: user.id, purpose: 'AVATAR' },
+            where: {
+              ownerType: 'USER',
+              ownerId: user.id,
+              purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE'] },
+            },
             data: { status: 'DELETED' },
           });
           return { user, postponed: false, scheduledAt: current.scheduledAt };
@@ -325,9 +350,13 @@ export class AccountDeletion implements OnApplicationBootstrap {
         });
     }
     await this.jobs.recoverNotifications();
-    // Deleted avatar rows remain discoverable, so object deletion is retried after storage outages.
+    // Deleted private files remain discoverable, so storage outages are retried.
     const avatars = await this.db.client.file.findMany({
-      where: { purpose: 'AVATAR', ownerType: 'USER', status: 'DELETED' },
+      where: {
+        purpose: { in: ['AVATAR', 'VERIFICATION_EVIDENCE'] },
+        ownerType: 'USER',
+        status: 'DELETED',
+      },
       take: 100,
     });
     for (const f of avatars) {

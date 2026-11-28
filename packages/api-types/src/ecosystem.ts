@@ -1504,6 +1504,20 @@ export const ecosystemCatalog = {
   },
   notifications: [
     {
+      key: 'claim_result',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX', 'WECHAT_SUBSCRIPTION'],
+      audience: 'USER',
+    },
+    {
+      key: 'verification_result',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX', 'WECHAT_SUBSCRIPTION'],
+      audience: 'USER',
+    },
+    {
       key: 'question_answered',
       category: 'ANSWERS',
       timing: 'IMMEDIATE',

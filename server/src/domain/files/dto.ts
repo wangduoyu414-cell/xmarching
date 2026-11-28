@@ -11,7 +11,11 @@ import {
 } from 'class-validator';
 import { FilePurpose } from '../../generated/prisma/client';
 import { PaginationDto } from '../../common/pagination';
-export const USER_PURPOSES = ['AVATAR', 'REGISTRATION_ATTACHMENT'] as const;
+export const USER_PURPOSES = [
+  'AVATAR',
+  'REGISTRATION_ATTACHMENT',
+  'VERIFICATION_EVIDENCE',
+] as const;
 export const ADMIN_PURPOSES = [
   'CONTENT_IMAGE',
   'BANNER_IMAGE',

@@ -8,8 +8,19 @@ import {
   IsOptional,
   IsInt,
   Min,
+  IsDateString,
 } from 'class-validator';
-import { PlanRecordDto } from './shared.dto';
+import { PlanRecordDto, PlanDecisionDto, PlanReasonDto } from './shared.dto';
+
+export class VerificationReviewDto extends PlanDecisionDto {
+  @ApiPropertyOptional({ type: 'string', format: 'date-time' })
+  @IsOptional()
+  @IsDateString()
+  validTo?: string;
+}
+export class ClaimRevokeDto extends PlanReasonDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
 
 export class VerificationApplicationInputDto {
   @ApiProperty({ enum: ['USER', 'PERSON', 'ORG', 'TEAM'] })
@@ -33,9 +44,9 @@ export class VerificationApplicationInputDto {
   @IsIn(['REAL_NAME', 'TEACHER', 'EXPERT', 'JUDGE', 'ORG_LICENSE', 'TEAM_OFFICIAL', 'SCHOOL_STAFF'])
   type!:
     'REAL_NAME' | 'TEACHER' | 'EXPERT' | 'JUDGE' | 'ORG_LICENSE' | 'TEAM_OFFICIAL' | 'SCHOOL_STAFF';
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, maxItems: 10 })
   @IsArray()
-  @ArrayMaxSize(200)
+  @ArrayMaxSize(10)
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   evidenceFileIds!: string[];
@@ -51,6 +62,8 @@ export class VerificationApplicationPatchDto extends PartialType(VerificationApp
 }
 
 export class VerificationApplicationDto extends PlanRecordDto {
+  @ApiPropertyOptional() subjectLabel?: string;
+  @ApiPropertyOptional() applicantName?: string;
   @ApiProperty({ enum: ['USER', 'PERSON', 'ORG', 'TEAM'] })
   subjectType!: 'USER' | 'PERSON' | 'ORG' | 'TEAM';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -68,7 +81,7 @@ export class VerificationApplicationDto extends PlanRecordDto {
   })
   type!:
     'REAL_NAME' | 'TEACHER' | 'EXPERT' | 'JUDGE' | 'ORG_LICENSE' | 'TEAM_OFFICIAL' | 'SCHOOL_STAFF';
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, maxItems: 10 })
   evidenceFileIds!: string[];
   @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
   evidenceText?: string;
@@ -92,9 +105,9 @@ export class ClaimInputDto {
   @IsString()
   @MaxLength(64)
   subjectId!: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, maxItems: 10 })
   @IsArray()
-  @ArrayMaxSize(200)
+  @ArrayMaxSize(10)
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   evidenceFileIds!: string[];
@@ -110,11 +123,13 @@ export class ClaimPatchDto extends PartialType(ClaimInputDto) {
 }
 
 export class ClaimDto extends PlanRecordDto {
+  @ApiPropertyOptional() subjectLabel?: string;
+  @ApiPropertyOptional() applicantName?: string;
   @ApiProperty({ enum: ['TEAM', 'PERSON', 'ORG', 'CREDIT'] })
   subjectType!: 'TEAM' | 'PERSON' | 'ORG' | 'CREDIT';
   @ApiProperty({ type: 'string', maxLength: 64 })
   subjectId!: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, maxItems: 10 })
   evidenceFileIds!: string[];
   @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
   evidenceText?: string;

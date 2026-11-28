@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/claims',
+        name: ['认证与认领', 'Verification and claims'],
+        permission: 'ecosystem_claims:read',
+      },
+      {
         path: '/ecosystem/terms',
         name: ['术语与搜索', 'Terms and search'],
         permission: 'ecosystem_community:read',

@@ -23,6 +23,7 @@ function fixture(participants: unknown) {
     userIdentity: empty,
     enrollment,
     $executeRaw: executeRaw,
+    $queryRaw: jest.fn().mockResolvedValue([]),
   } as unknown as PrismaClient;
   return { enrollment, db, executeRaw };
 }
@@ -40,6 +41,24 @@ describe('enrollment key rotation boundaries', () => {
     });
     env.values.ID_ENCRYPTION_ACTIVE_KEY = '2';
   }
+  test('rotates claim evidence and intent contacts with ciphertext compare-and-swap', async () => {
+    const cipher = encrypt('synthetic-private-proof', env);
+    rotateKey();
+    const { db, executeRaw } = fixture([]);
+    const query = db.$queryRaw as jest.Mock;
+    for (const id of ['claim', 'verification', 'claimIntent'])
+      query.mockResolvedValueOnce([{ id, cipher }]).mockResolvedValueOnce([]);
+    const result = await reencrypt(db, env, true);
+    for (const key of ['claim', 'verification', 'claimIntent'])
+      expect(result[key]).toEqual({ checked: 1, outdated: 1, updated: 1 });
+    expect(executeRaw.mock.calls).toHaveLength(3);
+    for (const call of executeRaw.mock.calls) {
+      expect(call[0].join('?')).toContain('AND BINARY');
+      expect(call.at(-1)).toBe(cipher);
+      expect(decrypt(call[3], env)).toBe('synthetic-private-proof');
+      expect(call[3]).toMatch(/^2:/);
+    }
+  });
   test('preserves all fields and guards against a changed participant list', async () => {
     const original = [
       {

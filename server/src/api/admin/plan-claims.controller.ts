@@ -1,5 +1,13 @@
+import { Response } from 'express';
+import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
+import { HttpRequest } from '../../common/http';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
+import { EcosystemClaims } from '../../domain/ecosystem/claims';
+import { ClaimRevokeDto, VerificationReviewDto } from '../../domain/ecosystem/claims.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, HttpCode } from '@nestjs/common';
+import { Controller, Body, Query, Get, Post, HttpCode, Req, Param, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -26,6 +34,28 @@ import {
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanClaimsAdminController {
+  constructor(
+    private readonly claims: EcosystemClaims,
+    private readonly idem: Idempotency,
+  ) {}
+  @Get('claim-intents/export')
+  @ApiOperation({ operationId: 'PlanClaimsAdminController_getClaimIntentsExport' })
+  @RequirePermissions('ecosystem_claims:read')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiXlsxResponse()
+  @TransactionalAudit()
+  async exportIntents(
+    @Req() req: HttpRequest,
+    @Query() query: PlanListQueryDto,
+    @Res() res: Response,
+  ) {
+    sendWorkbook(
+      res,
+      'claim-intents',
+      await this.claims.exportIntents(req.principal!, query, auditActor(req)),
+    );
+  }
+
   @Get('annual-reviews')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getAnnualReviews',
@@ -51,67 +81,40 @@ export class PlanClaimsAdminController {
   @Get('claim-intents')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getClaimIntents',
-    summary: 'DRAFT · GET /api/admin/v1/claim-intents',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/claim-intents',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:read')
   @ApiDataResponse(ClaimIntentDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClaimIntents(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getClaimIntents',
-    });
+  getClaimIntents(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.claims.list(req.principal!, 'intents', query);
   }
 
   @Get('claims')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getClaims',
-    summary: 'DRAFT · GET /api/admin/v1/claims',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/claims',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:read')
   @ApiDataResponse(ClaimDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClaims(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getClaims',
-    });
+  getClaims(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.claims.list(req.principal!, 'claims', query);
   }
 
   @Get('verifications')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getVerifications',
-    summary: 'DRAFT · GET /api/admin/v1/verifications',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/verifications',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:read')
   @ApiDataResponse(VerificationApplicationDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getVerifications(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getVerifications',
-    });
+  getVerifications(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.claims.list(req.principal!, 'verifications', query);
   }
 
   @Post('annual-reviews/generate')
@@ -141,70 +144,43 @@ export class PlanClaimsAdminController {
   @Get('claim-intents/:id')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getClaimIntentsId',
-    summary: 'DRAFT · GET /api/admin/v1/claim-intents/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/claim-intents/{id}',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ClaimIntentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClaimIntentsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getClaimIntentsId',
-    });
+  getClaimIntentsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.claims.detail(req.principal!, 'intents', id);
   }
 
   @Get('claims/:id')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getClaimsId',
-    summary: 'DRAFT · GET /api/admin/v1/claims/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/claims/{id}',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ClaimDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getClaimsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getClaimsId',
-    });
+  getClaimsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.claims.detail(req.principal!, 'claims', id);
   }
 
   @Get('verifications/:id')
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_getVerificationsId',
-    summary: 'DRAFT · GET /api/admin/v1/verifications/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/verifications/{id}',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(VerificationApplicationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getVerificationsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_getVerificationsId',
-    });
+  getVerificationsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.claims.detail(req.principal!, 'verifications', id);
   }
 
   @Get('yearbook/:year')
@@ -234,75 +210,69 @@ export class PlanClaimsAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_postClaimIntentsIdHandle',
-    summary: 'DRAFT · POST /api/admin/v1/claim-intents/{id}/handle',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/claim-intents/{id}/handle',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ClaimIntentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postClaimIntentsIdHandle(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_postClaimIntentsIdHandle',
-    });
+  @TransactionalAudit()
+  postClaimIntentsIdHandle(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.claims.handleIntent(req.principal!, id, input.reason, auditActor(req)),
+    );
   }
 
   @Post('claims/:id/review')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_postClaimsIdReview',
-    summary: 'DRAFT · POST /api/admin/v1/claims/{id}/review',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/claims/{id}/review',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ClaimDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postClaimsIdReview(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_postClaimsIdReview',
-    });
+  @TransactionalAudit()
+  postClaimsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.claims.reviewClaim(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Post('verifications/:id/review')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanClaimsAdminController_postVerificationsIdReview',
-    summary: 'DRAFT · POST /api/admin/v1/verifications/{id}/review',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/verifications/{id}/review',
+    description: '认证与认领按权限、版本和有效期审核；证明材料仅本人和授权运营可读。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_claims:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(VerificationApplicationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postVerificationsIdReview(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'claims',
-      operationId: 'PlanClaimsAdminController_postVerificationsIdReview',
-    });
+  @TransactionalAudit()
+  postVerificationsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: VerificationReviewDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.claims.reviewVerification(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Post('yearbook/:year/publish')
@@ -328,5 +298,37 @@ export class PlanClaimsAdminController {
       module: 'claims',
       operationId: 'PlanClaimsAdminController_postYearbookYearPublish',
     });
+  }
+
+  @Post('claims/:id/revoke')
+  @ApiOperation({ operationId: 'PlanClaimsAdminController_postClaimsIdRevoke' })
+  @PlanMutation()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_claims:write')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ClaimDto)
+  @TransactionalAudit()
+  revokeClaim(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: ClaimRevokeDto) {
+    return planWrite(this.idem, req, () =>
+      this.claims.withdraw(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('verifications/:id/revoke')
+  @ApiOperation({ operationId: 'PlanClaimsAdminController_postVerificationsIdRevoke' })
+  @PlanMutation()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_claims:write')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(VerificationApplicationDto)
+  @TransactionalAudit()
+  revokeVerification(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ClaimRevokeDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.claims.revokeVerification(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

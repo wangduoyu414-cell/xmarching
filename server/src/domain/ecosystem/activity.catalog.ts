@@ -56,6 +56,20 @@ export const NORTH_STAR_DEFINITION = {
 
 export const NOTIFICATION_CATALOG = [
   {
+    key: 'claim_result',
+    category: 'APPLICATIONS',
+    timing: 'IMMEDIATE',
+    channels: ['INBOX', 'WECHAT_SUBSCRIPTION'],
+    audience: 'USER',
+  },
+  {
+    key: 'verification_result',
+    category: 'APPLICATIONS',
+    timing: 'IMMEDIATE',
+    channels: ['INBOX', 'WECHAT_SUBSCRIPTION'],
+    audience: 'USER',
+  },
+  {
     key: 'question_answered',
     category: 'ANSWERS',
     timing: 'IMMEDIATE',

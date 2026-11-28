@@ -66,6 +66,11 @@ export class Files implements OnApplicationBootstrap {
     const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
     const limit = await this.limit(purpose);
+    if (purpose === 'VERIFICATION_EVIDENCE' && limit?.bucket !== 'PRIVATE')
+      throw new BizException('VALIDATION_FAILED', 400, {
+        field: 'upload.limits',
+        reason: '认证材料必须使用私有存储',
+      });
     if (!limit || !limit.mime.includes(input.contentType) || !MIME_EXT[input.contentType])
       throw new BizException('FILE_TYPE_NOT_ALLOWED');
     if (input.size > limit.maxBytes) throw new BizException('FILE_TOO_LARGE');
@@ -82,6 +87,11 @@ export class Files implements OnApplicationBootstrap {
     await this.db.client.$transaction(
       async (tx) => {
         await this.writer(tx, p);
+        if (
+          purpose === 'VERIFICATION_EVIDENCE' &&
+          !(await tx.featureFlag.findUnique({ where: { key: 'claims' } }))?.enabled
+        )
+          throw new BizException('FEATURE_DISABLED');
         await tx.file.create({
           data: {
             id: fileId,
@@ -338,11 +348,13 @@ export class Files implements OnApplicationBootstrap {
       throw new BizException('NOT_FOUND');
     if (p.typ === 'admin') {
       const permission =
-        file.purpose === 'REGISTRATION_ATTACHMENT' || file.purpose === 'REGISTRATION_DOCUMENT'
-          ? 'registration:read'
-          : file.purpose === 'RESULT_IMPORT'
-            ? 'result:write'
-            : 'file:read';
+        file.purpose === 'VERIFICATION_EVIDENCE'
+          ? 'ecosystem_claims:read'
+          : file.purpose === 'REGISTRATION_ATTACHMENT' || file.purpose === 'REGISTRATION_DOCUMENT'
+            ? 'registration:read'
+            : file.purpose === 'RESULT_IMPORT'
+              ? 'result:write'
+              : 'file:read';
       if (!(await this.admins.me(p.id)).permissions.includes(permission))
         throw new BizException('FORBIDDEN');
     }

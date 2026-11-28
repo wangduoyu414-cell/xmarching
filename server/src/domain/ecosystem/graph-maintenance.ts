@@ -114,6 +114,33 @@ export class GraphMaintenance {
           for (const source of sources) {
             const from = await row(source),
               to = await row(target);
+            const claims = await tx.claim.findMany({
+              where: { subjectType: kind, subjectId: source },
+            });
+            // Only carry forward versions that still belong to the original claim grant.
+            const grants = new Map<string, Prisma.InputJsonObject>();
+            for (const claim of claims) {
+              const grant = { ...((claim.grant ?? {}) as Prisma.InputJsonObject) };
+              if (claim.status === 'APPROVED' && kind === 'TEAM' && grant.scopeRoleId) {
+                const role = await tx.scopeRole.findUnique({
+                  where: { id: String(grant.scopeRoleId) },
+                });
+                if (
+                  role?.scopeType === kind &&
+                  role.scopeId === source &&
+                  role.version === grant.scopeRoleVersion
+                )
+                  grant.scopeRoleVersion = role.version + 1;
+              }
+              if (claim.status === 'APPROVED' && kind === 'ORG' && grant.orgMemberId) {
+                const member = await tx.orgMember.findUnique({
+                  where: { id: String(grant.orgMemberId) },
+                });
+                if (member?.orgId === source && member.version === grant.orgMemberVersion)
+                  grant.orgMemberVersion = member.version + 1;
+              }
+              grants.set(claim.id, grant);
+            }
             if (kind === 'TEAM') await this.team(tx, source, target);
             else if (kind === 'PERSON') await this.person(tx, source, target);
             else if (kind === 'SHOW') {
@@ -166,6 +193,27 @@ export class GraphMaintenance {
               });
 
             if (kind === 'TEAM' || kind === 'ORG') await this.scope(tx, kind, source, target);
+            for (const claim of claims) {
+              const grant = grants.get(claim.id)!;
+              await tx.claim.update({
+                where: { id: claim.id },
+                data: {
+                  subjectId: target,
+                  activeSubjectKey: claim.status === 'APPROVED' ? kind + ':' + target : null,
+                  grant: grant.personId === source ? { ...grant, personId: target } : grant,
+                  version: { increment: 1 },
+                },
+              });
+            }
+            await tx.verification.updateMany({
+              where: { subjectType: kind, subjectId: source },
+              data: { subjectId: target, version: { increment: 1 } },
+            });
+            if (kind === 'TEAM')
+              await tx.claimIntent.updateMany({
+                where: { teamId: source },
+                data: { teamId: target, version: { increment: 1 } },
+              });
             await tx.seedProgramEntry.updateMany({
               where: { targetType: kind, targetId: source },
               data: { targetId: target, version: { increment: 1 } },

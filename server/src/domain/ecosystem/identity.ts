@@ -19,6 +19,7 @@ import {
   TabItemDto,
 } from './identity.dto';
 import { PlanListQueryDto } from './shared.dto';
+import { effectivePersona } from './verification-state';
 
 export const PERSONAS = [
   'STUDENT',
@@ -126,12 +127,14 @@ export class EcosystemIdentity {
   ) {}
   async personas(p: Principal) {
     await this.features.require('identity');
-    return (
-      await this.db.client.userPersona.findMany({
-        where: { userId: p.id, status: { not: 'REVOKED' } },
-        orderBy: [{ primary: 'desc' }, { createdAt: 'asc' }],
-      })
-    ).map(personaView);
+    return Promise.all(
+      (
+        await this.db.client.userPersona.findMany({
+          where: { userId: p.id, status: { not: 'REVOKED' } },
+          orderBy: [{ primary: 'desc' }, { createdAt: 'asc' }],
+        })
+      ).map(async (row) => personaView(await effectivePersona(this.db.client, row))),
+    );
   }
   async savePersona(p: Principal, input: PersonaInputDto | PersonaPatchDto, id?: string) {
     await this.features.require('identity');
@@ -252,7 +255,7 @@ export class EcosystemIdentity {
     return {
       userId: p.id,
       persona: persona?.persona ?? 'ENTHUSIAST',
-      verificationStatus: persona?.status ?? 'SELF_DECLARED',
+      verificationStatus: persona ? (await effectivePersona(tx, persona)).status : 'SELF_DECLARED',
       displayName: user.nickname,
       scopeRoles: roles.map((r) => scopeRoleView(r)),
       capturedAt: new Date().toISOString(),

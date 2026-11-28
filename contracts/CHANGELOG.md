@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.4 认证、认领与登记
+
+- 14 项草案操作实现；新增用户撤回、后台认领/认证撤销及登记导出。561 操作现为 264 实现、22 沿用、275 草案；OpenAPI 767 路径、1006 操作、1409 schema，api-types 已同步。
+- 新增三表及私有 VERIFICATION_EVIDENCE 文件用途；审核版本/有效期、自动认领开关、原授权保护、加密轮换和注销清理齐备。通知目录增加 claim_result、verification_result；后台可直接操作。详见 [认证认领交付](../docs/handoff/backend-claims-report.md)。
+
 ## 2026-11-28 · WP1.15 档案搜索与词表
 
 - 搜索 type 增加 TEAM/SHOW/PERSON/ORG，实时过滤可见对象及计数，响应 no-store；实现 5 项词表后台操作。557 操作现为 246 实现、22 沿用、289 草案。

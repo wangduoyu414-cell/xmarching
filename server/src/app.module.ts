@@ -1,3 +1,4 @@
+import { EcosystemClaims } from './domain/ecosystem/claims';
 import { CommunityTerms } from './domain/ecosystem/community-terms';
 import { Disclosures } from './domain/ecosystem/disclosures';
 import { Backfill } from './domain/ecosystem/backfill';
@@ -362,6 +363,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     GraphAccess,
     Disclosures,
     CommunityTerms,
+    EcosystemClaims,
     Backfill,
     GraphMaintenance,
     GraphSharing,

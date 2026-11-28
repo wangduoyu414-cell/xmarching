@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  VERIFICATION_EVIDENCE
   AVATAR
   REGISTRATION_ATTACHMENT
   CONTENT_IMAGE
@@ -2758,4 +2759,68 @@ model CommunityTerm {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("community_terms")
+}
+
+model Verification {
+  id                 String    @id @db.Char(26)
+  subjectType        String    @map("subject_type") @db.VarChar(20)
+  subjectId          String    @map("subject_id") @db.Char(26)
+  type               String    @db.VarChar(30)
+  applicantId        String    @map("applicant_id") @db.Char(26)
+  evidenceFileIds    Json      @map("evidence_file_ids")
+  evidenceTextCipher String?   @map("evidence_text_cipher") @db.Text
+  status             String    @default("PENDING") @db.VarChar(20)
+  reviewerId         String?   @map("reviewer_id") @db.Char(26)
+  reviewedAt         DateTime? @map("reviewed_at") @db.DateTime(3)
+  validTo            DateTime? @map("valid_to") @db.DateTime(3)
+  rejectReason       String?   @map("reject_reason") @db.Text
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([subjectType, subjectId, type, status])
+  @@index([applicantId, status])
+  @@map("verifications")
+}
+
+model Claim {
+  id                 String    @id @db.Char(26)
+  subjectType        String    @map("subject_type") @db.VarChar(20)
+  subjectId          String    @map("subject_id") @db.Char(26)
+  claimantId         String    @map("claimant_id") @db.Char(26)
+  evidenceFileIds    Json      @map("evidence_file_ids")
+  evidenceTextCipher String?   @map("evidence_text_cipher") @db.Text
+  status             String    @default("PENDING") @db.VarChar(20)
+  activeSubjectKey   String?   @unique @map("active_subject_key") @db.VarChar(64)
+  autoRuleKey        String?   @map("auto_rule_key") @db.VarChar(80)
+  grant              Json?
+  reviewerId         String?   @map("reviewer_id") @db.Char(26)
+  reviewedAt         DateTime? @map("reviewed_at") @db.DateTime(3)
+  reason             String?   @db.Text
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([claimantId, status])
+  @@index([subjectType, subjectId, status])
+  @@map("claims")
+}
+
+model ClaimIntent {
+  id                 String    @id @db.Char(26)
+  teamName           String    @map("team_name") @db.VarChar(200)
+  teamId             String?   @map("team_id") @db.Char(26)
+  contactName        String    @map("contact_name") @db.VarChar(200)
+  contactPhoneCipher String    @map("contact_phone_cipher") @db.VarChar(1024)
+  persona            String    @db.VarChar(200)
+  handled            Boolean   @default(false)
+  handledBy          String?   @map("handled_by") @db.Char(26)
+  handledAt          DateTime? @map("handled_at") @db.DateTime(3)
+  handleReason       String?   @map("handle_reason") @db.Text
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([handled, createdAt])
+  @@map("claim_intents")
 }
