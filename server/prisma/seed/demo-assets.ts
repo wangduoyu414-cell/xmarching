@@ -6,6 +6,24 @@ import { imageSize } from 'image-size';
 import { PrismaClient, FilePurpose } from '../../src/generated/prisma/client';
 import { Env } from '../../src/config/env';
 import { Providers } from '../../src/infra/providers';
+// New object names keep old files immutable and avoid stale CDN/browser caches.
+export const daytimeAssets: Record<string, string> = {
+  'hero.jpg': 'daytime-x-field.webp',
+  'stage.jpg': 'daytime-awards.webp',
+  'news-1.jpg': 'daytime-x-field.webp',
+  'news-2.jpg': 'daytime-awards.webp',
+  'news-3.jpg': 'daytime-parade.webp',
+  'base-shanghai.jpg': 'daytime-practice-hall.webp',
+  'base-amsterdam.jpg': 'daytime-practice-hall.webp',
+  'base-indianapolis.jpg': 'daytime-practice-hall.webp',
+  'product-tshirt.jpg': 'daytime-poster-field.webp',
+  'product-hoodie.jpg': 'daytime-poster-field.webp',
+  'product-baton.jpg': 'daytime-parade.webp',
+  'product-pins.jpg': 'daytime-awards.webp',
+  'product-bottle.jpg': 'daytime-poster-field.webp',
+  'product-backpack.jpg': 'daytime-poster-field.webp',
+};
+
 export const demoId = (key: string) =>
   '0000000000' +
   createHash('sha256')
@@ -24,7 +42,7 @@ export class DemoAssets {
     this.providers = new Providers(env);
   }
   async file(name: string, purpose: FilePurpose = 'CONTENT_IMAGE') {
-    return this.upload(name, purpose);
+    return this.upload(daytimeAssets[name] ?? name, purpose);
   }
   async sourceFile(
     name: string,
@@ -46,7 +64,11 @@ export class DemoAssets {
         (alt ? 'source/' : 'demo/') + (this.env.get('NODE_ENV') === 'test' ? 'test/v1/' : 'v1/'),
       // Keep the published purpose prefix required by the public bucket policy.
       objectKey = purpose.toLowerCase() + '/' + prefix + name;
-    const mime = name.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    const mime = name.endsWith('.webp')
+      ? 'image/webp'
+      : name.endsWith('.png')
+        ? 'image/png'
+        : 'image/jpeg';
     await this.providers.s3.send(
       new PutObjectCommand({
         Bucket: this.env.get('STORAGE_PUBLIC_BUCKET'),

@@ -78,6 +78,14 @@ docker compose --env-file server/.env -f deploy/docker-compose.yml exec -T \
 
 演示登录邮箱为 `approved@demo.example.test`、`pending@demo.example.test`、`minor@demo.example.test`，初始密码均为 `DemoPass1234!`；依次为通过审核的会员、待审会员、带监护人信息的 13 岁账号。种子会上传真实图片、失效缓存并异步重建搜索。素材保留公开用途前缀，如开发 `content_image/demo/v1/`、测试 `content_image/demo/test/v1/`，测试清理不会删除开发素材。
 
+FR-12 日场演示配图已随种子提供（`daytime-*.webp`）。已有轮播、资讯、演示基地和商品只在仍使用该记录自己的原始种子配图时升级；人工换过的图片、真实资料、内容、库存均保留。新文件使用独立地址，不覆盖旧对象。只更新本机现有演示配图、无需重新导入其他种子时，在 `server/` 执行：
+
+```sh
+NODE_ENV=development SEED_DEMO=true pnpm exec tsx scripts/demo-daytime.ts --apply
+```
+
+该命令只接受本机开发数据库，更新后刷新缓存与搜索。北京验收站的照片由运营更换，不执行此开发命令。
+
 开发演示种子保留津宝 2026 的组别、日程、赛场图集，以及刘新波的肖像和中英文简介。资料来自本项目素材库，整理后的内容在 `prisma/seed/jinbao-2026.json`。重建开发库时执行上面的演示导入命令。未经确认的合作方和会员规模不进入初始展示。
 
 ## 搜索与局部验证
@@ -105,6 +113,9 @@ P0 的管理员、角色、密码、TOTP 有效状态写入与审计在同一 My
 - [全后端交接](../docs/handoff/backend-complete.md)：功能清单、运营使用顺序、前端分工和上线前缺口。
 - [部署维护手册](../deploy/OPERATIONS.md)：生产Compose/Nginx模板、发布与回滚、每日备份、隔离恢复、日志告警、搜索、汇率和加密密钥轮换。
 - `pnpm keys:reencrypt`只读检查密文；显式加`--apply`才用当前活动密钥分批更新。必须先部署包含新旧密钥的配置，不得提前删除旧密钥。
+- 轮换覆盖会员证件、管理员 TOTP、通知载荷、第三方身份令牌及培训报名 `participants[].idCipher`。报名统计按含密文的报名行计数，同一行可以混用多个密钥版本；缺失／空证件不计数。损坏密文立即报错，报名数组用 MySQL 原生 JSON 相等比较防止覆盖并发重排或增补。若 `updated < outdated`，保留旧密钥并重新只读核对，不能据此退役旧密钥。预演与应用都不输出明文。
+
+本机阶段 0 的海报、学堂网关及只读数据盘点脚本、运行方法与证据见 [阶段 0 后端报告](../docs/handoff/backend-phase0-report.md)。这些探针不注册正式业务接口、不建社区表。
 - 生产模板为`.env.production.example`，不含真实凭据；未完成真实供应商适配前，生产模式会拒绝启动。
 
 ## 支付宝和微信支付

@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Env } from '../src/config/env';
 import { createPrisma } from '../src/infra/prisma';
 import { decrypt, encrypt } from '../src/common/crypto';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { Prisma, PrismaClient } from '../src/generated/prisma/client';
 
 // Compare-and-swap prevents a concurrent profile edit or delivery from being overwritten.
 export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
@@ -89,6 +89,48 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
       }
       cursor = rows.at(-1)!.id;
     }
+  }
+  // One enrollment contains multiple independently versioned identity ciphers.
+  // Statistics count enrollment rows, as for the other resource categories.
+  const stats = { checked: 0, outdated: 0, updated: 0 };
+  summary.enrollment = stats;
+  let cursor: string | undefined;
+  for (;;) {
+    const rows = await db.enrollment.findMany({
+      take: 100,
+      orderBy: { id: 'asc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: { id: true, participants: true },
+    });
+    if (!rows.length) break;
+    for (const row of rows) {
+      if (!Array.isArray(row.participants)) throw new Error('Invalid enrollment participants');
+      let checked = false,
+        outdated = false;
+      const participants = row.participants.map((person) => {
+        if (!person || typeof person !== 'object' || Array.isArray(person))
+          throw new Error('Invalid enrollment participant');
+        if (person.idCipher == null) return person;
+        if (typeof person.idCipher !== 'string') throw new Error('Invalid participant cipher');
+        const plain = decrypt(person.idCipher, env);
+        checked = true;
+        if (person.idCipher.split(':')[0] === active) return person;
+        outdated = true;
+        return apply ? { ...person, idCipher: encrypt(plain, env) } : person;
+      }) as Prisma.InputJsonValue[];
+      if (checked) stats.checked++;
+      if (!outdated) continue;
+      stats.outdated++;
+      if (!apply) continue;
+      // Prisma's MySQL Json.equals uses mutual JSON_CONTAINS, which ignores
+      // array order and duplicates. Native JSON equality preserves both.
+      stats.updated += await db.$executeRaw`
+        UPDATE enrollments
+        SET participants = CAST(${JSON.stringify(participants)} AS JSON), updated_at = NOW(3)
+        WHERE id = ${row.id} AND participants = CAST(${JSON.stringify(row.participants)} AS JSON)
+      `;
+    }
+    cursor = rows.at(-1)!.id;
   }
   return summary;
 }

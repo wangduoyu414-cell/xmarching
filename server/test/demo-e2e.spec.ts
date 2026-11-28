@@ -9,7 +9,9 @@ import { Search } from '../src/domain/search/search';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
 import { seedDemo } from '../prisma/seed/demo';
-import { demoId } from '../prisma/seed/demo-assets';
+import { DemoAssets, demoId } from '../prisma/seed/demo-assets';
+import { upgradeDemoArtwork } from '../prisma/seed/demo-daytime';
+import { Env } from '../src/config/env';
 import source from '../prisma/seed/jinbao-2026.json';
 describe('Development demo seed', () => {
   let app: INestApplication,
@@ -130,6 +132,19 @@ describe('Development demo seed', () => {
   });
   test('seeds source-based public content, working images and three usable demo accounts', async () => {
     await seedDemo(db.client, adminId);
+    const banner = await db.client.banner.findUniqueOrThrow({
+      where: { id: demoId('banner:event') },
+    });
+    const imageId = (banner.imagePc as Record<string, string>)['zh-CN'];
+    const daytimeImage = await db.client.file.findUniqueOrThrow({ where: { id: imageId } });
+    expect(daytimeImage).toMatchObject({
+      mime: 'image/webp',
+      objectKey: 'banner_image/demo/test/v1/daytime-x-field.webp',
+    });
+    const response = await fetch(app.get(Env).get('CDN_BASE_URL') + '/' + daytimeImage.objectKey);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/webp');
+    expect((await response.arrayBuffer()).byteLength).toBe(daytimeImage.size);
     expect(await db.client.event.count({ where })).toBe(4);
     expect(await db.client.article.count({ where })).toBe(8);
     expect(await db.client.base.count({ where })).toBe(3);
@@ -213,9 +228,9 @@ describe('Development demo seed', () => {
     await api.get('/api/v1/about?lang=en').expect(200);
     await api.get('/api/v1/customer-services?scene=SHOP&lang=en').expect(200);
     const file = await db.client.file.findUniqueOrThrow({
-      where: { id: demoId('asset:CONTENT_IMAGE:product-tshirt.jpg') },
+      where: { id: demoId('asset:CONTENT_IMAGE:daytime-poster-field.webp') },
     });
-    expect(file.objectKey).toBe('content_image/demo/test/v1/product-tshirt.jpg');
+    expect(file.objectKey).toBe('content_image/demo/test/v1/daytime-poster-field.webp');
     const storage = app.get(Providers).storage;
     expect((await storage.headObject('PUBLIC', file.objectKey))?.size).toBe(file.size);
     const anonymous = new URL(await storage.signGetUrl('PUBLIC', file.objectKey, 60));
@@ -239,6 +254,96 @@ describe('Development demo seed', () => {
       await api.get('/api/v1/me/registrations?lang=en').set('Cookie', cookies).expect(200);
       await api.get('/api/v1/me/orders?lang=en').set('Cookie', cookies).expect(200);
       if (kind === 'approved') expect(me.membership.status).toBe('APPROVED');
+    }
+  });
+  test('upgrades original seed artwork once, preserving editorial images, content and stock', async () => {
+    const articleId = demoId('article:season-registration');
+    const productId = demoId('product:tshirt');
+    const baseId = demoId('base:shanghai');
+    const customId = demoId('asset:CONTENT_IMAGE:jinbao-cover.jpg');
+    const swappedArticleId = demoId('article:new-experts');
+    const swappedProductId = demoId('product:hoodie');
+    const swappedBaseId = demoId('base:amsterdam');
+    const swappedArticleImage = demoId('asset:CONTENT_IMAGE:news-3.jpg');
+    const swappedProductImage = demoId('asset:CONTENT_IMAGE:product-baton.jpg');
+    const swappedBaseImage = demoId('asset:CONTENT_IMAGE:base-shanghai.jpg');
+    const duplicatedProductId = demoId('product:bottle');
+    const duplicateImage = demoId('asset:CONTENT_IMAGE:product-bottle.jpg');
+    await db.client.product.update({
+      where: { id: duplicatedProductId },
+      data: { images: [duplicateImage, duplicateImage] },
+    });
+    await db.client.article.update({
+      where: { id: swappedArticleId },
+      data: { coverFileId: swappedArticleImage },
+    });
+    await db.client.product.update({
+      where: { id: swappedProductId },
+      data: { images: [swappedProductImage] },
+    });
+    await db.client.base.update({
+      where: { id: swappedBaseId },
+      data: { coverFileId: swappedBaseImage },
+    });
+    await db.client.article.update({
+      where: { id: articleId },
+      data: {
+        title: { 'zh-CN': '保留人工标题' },
+        coverFileId: demoId('asset:CONTENT_IMAGE:news-1.jpg'),
+      },
+    });
+    await db.client.base.update({ where: { id: baseId }, data: { coverFileId: customId } });
+    await db.client.product.update({ where: { id: productId }, data: { images: [customId] } });
+    const old = demoId('asset:BANNER_IMAGE:hero.jpg');
+    await db.client.banner.update({
+      where: { id: demoId('banner:event') },
+      data: {
+        imagePc: { 'zh-CN': old, en: old },
+        imageMobile: { 'zh-CN': customId, en: customId },
+      },
+    });
+    const assets = new DemoAssets(db.client, app.get(Env), adminId);
+    try {
+      expect(await upgradeDemoArtwork(db.client, assets)).toEqual({
+        articles: 1,
+        bases: 0,
+        banners: 1,
+        products: 0,
+      });
+      expect(
+        (await db.client.article.findUniqueOrThrow({ where: { id: swappedArticleId } }))
+          .coverFileId,
+      ).toBe(swappedArticleImage);
+      expect(
+        (await db.client.product.findUniqueOrThrow({ where: { id: swappedProductId } })).images,
+      ).toEqual([swappedProductImage]);
+      expect(
+        (await db.client.base.findUniqueOrThrow({ where: { id: swappedBaseId } })).coverFileId,
+      ).toBe(swappedBaseImage);
+      expect(
+        (await db.client.product.findUniqueOrThrow({ where: { id: duplicatedProductId } })).images,
+      ).toEqual([duplicateImage, duplicateImage]);
+      const row = await db.client.article.findUniqueOrThrow({ where: { id: articleId } });
+      expect(row.title).toEqual({ 'zh-CN': '保留人工标题' });
+      expect(row.coverFileId).toBe(demoId('asset:CONTENT_IMAGE:daytime-x-field.webp'));
+      expect((await db.client.base.findUniqueOrThrow({ where: { id: baseId } })).coverFileId).toBe(
+        customId,
+      );
+      expect(
+        (await db.client.product.findUniqueOrThrow({ where: { id: productId } })).images,
+      ).toEqual([customId]);
+      expect(
+        (await db.client.banner.findUniqueOrThrow({ where: { id: demoId('banner:event') } }))
+          .imageMobile,
+      ).toEqual({ 'zh-CN': customId, en: customId });
+      expect(await upgradeDemoArtwork(db.client, assets)).toEqual({
+        articles: 0,
+        bases: 0,
+        banners: 0,
+        products: 0,
+      });
+    } finally {
+      assets.close();
     }
   });
   test('repeat seed preserves edited stock, text, current season and account state', async () => {

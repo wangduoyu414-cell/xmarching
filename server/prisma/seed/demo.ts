@@ -9,6 +9,7 @@ import { encrypt } from '../../src/common/crypto';
 import { nextNumber } from '../../src/common/concurrency';
 import { identityHash, maskIdentity, membershipEnd } from '../../src/domain/memberships/identity';
 import { DemoAssets, demoId, ltext } from './demo-assets';
+import { upgradeDemoArtwork } from './demo-daytime';
 export function demoEnabled(env = process.env) {
   if (env.SEED_DEMO !== 'true') return false;
   if (!['development', 'test'].includes(env.NODE_ENV ?? ''))
@@ -539,6 +540,7 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
       });
     }
     await seedProducts(db, assets, adminId);
+    await upgradeDemoArtwork(db, assets);
     await seedUsers(db, env, adminId, now);
     await seedDemoTransactions(db, now);
     await seedDemoReview(db, adminId, season.id, stage, now);
