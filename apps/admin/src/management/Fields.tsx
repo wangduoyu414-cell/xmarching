@@ -750,7 +750,12 @@ export function Field({
         value={Array.isArray(value) ? value : []}
         options={options(known)}
         onChange={onChange}
-        tokenSeparators={[',', '，']}
+        tokenSeparators={['tips', 'mistakes'].includes(name) ? ['\n'] : [',', '，']}
+        placeholder={
+          ['tips', 'mistakes'].includes(name)
+            ? pick(['逐条输入，按回车确认', 'Enter an item, then press Enter'])
+            : undefined
+        }
       />
     );
   } else if (name === 'allowedSmsCallingCodes')

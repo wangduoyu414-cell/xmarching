@@ -579,7 +579,7 @@
     {
       "method": "GET",
       "path": "/api/v1/shows/{id}",
-      "response": "ShowDto",
+      "response": "ShowPublicDto",
       "body": null,
       "group": "graph",
       "audience": "public",
@@ -635,7 +635,7 @@
     {
       "method": "GET",
       "path": "/api/v1/shows/{id}/credits",
-      "response": "CreditDto",
+      "response": "CreditPublicDto",
       "body": null,
       "group": "graph",
       "audience": "public",
@@ -705,7 +705,7 @@
     {
       "method": "GET",
       "path": "/api/v1/people/{id}",
-      "response": "PersonDto",
+      "response": "PersonPublicDto",
       "body": null,
       "group": "graph",
       "audience": "public",
@@ -733,7 +733,7 @@
     {
       "method": "GET",
       "path": "/api/v1/people/{id}/resume",
-      "response": "PersonResumeDto",
+      "response": "PersonPublicResumeDto",
       "body": null,
       "group": "graph",
       "audience": "public",
@@ -999,12 +999,12 @@
     {
       "method": "GET",
       "path": "/api/v1/orgs",
-      "response": "OrganizationDto",
+      "response": "OrganizationPublicDto",
       "body": null,
       "group": "organizations",
       "audience": "public",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "GraphReadQueryDto",
       "permission": null,
       "description": null,
       "implementation": "implemented",
@@ -1013,7 +1013,7 @@
     {
       "method": "GET",
       "path": "/api/v1/orgs/{slug}",
-      "response": "OrganizationDto",
+      "response": "OrganizationPublicDto",
       "body": null,
       "group": "organizations",
       "audience": "public",
@@ -7285,12 +7285,12 @@
     {
       "method": "GET",
       "path": "/api/v1/me/team-members",
-      "response": "TeamMemberDto",
+      "response": "MyTeamMemberDto",
       "body": null,
       "group": "graph",
       "audience": "user",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "GraphReadQueryDto",
       "permission": null,
       "description": null,
       "implementation": "implemented",
@@ -7299,7 +7299,7 @@
     {
       "method": "GET",
       "path": "/api/v1/teams/{id}/shows",
-      "response": "ShowDto",
+      "response": "ShowPublicCardDto",
       "body": null,
       "group": "graph",
       "audience": "public",

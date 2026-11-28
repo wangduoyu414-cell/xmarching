@@ -9,6 +9,7 @@ import { GraphMaintenance } from './domain/ecosystem/graph-maintenance';
 import { GraphSharing } from './domain/ecosystem/graph-sharing';
 import { GraphAccess } from './domain/ecosystem/graph-access';
 import { GraphCatalog } from './domain/ecosystem/graph-catalog';
+import { GraphPublic } from './domain/ecosystem/graph-public';
 import { GraphRelations } from './domain/ecosystem/graph-relations';
 import { GraphOrganizations } from './domain/ecosystem/graph-organizations';
 import { SchoolAccess } from './domain/ecosystem/school-access';
@@ -372,6 +373,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     GraphMaintenance,
     GraphSharing,
     GraphCatalog,
+    GraphPublic,
     GraphRelations,
     GraphOrganizations,
 

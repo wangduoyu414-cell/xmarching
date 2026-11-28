@@ -298,7 +298,7 @@ function Workshop({ courseId }: { courseId: string }) {
                     <Typography.Text>{display(lesson.kind, locale)}</Typography.Text>
                     {can('ecosystem_learning:write') && (
                       <Button onClick={() => setLessonConfig(true)}>
-                        {pick(['课时类型与阶段', 'Lesson type and stage'])}
+                        {pick(['课时配置与要领', 'Lesson settings and tips'])}
                       </Button>
                     )}
                   </Space>
@@ -338,7 +338,7 @@ function Workshop({ courseId }: { courseId: string }) {
       )}
       {lessonConfig && lesson && (
         <FormSheet
-          title={pick(['课时类型与阶段', 'Lesson type and stage'])}
+          title={pick(['课时配置与要领', 'Lesson settings and tips'])}
           schema={fieldsFor('lessons/{id}/learn-config', 'put')}
           initial={lesson}
           close={() => setLessonConfig(false)}

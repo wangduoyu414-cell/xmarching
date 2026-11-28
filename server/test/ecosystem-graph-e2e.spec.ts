@@ -27,6 +27,7 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
     seasonId = ulid(),
     teamId = ulid(),
     eventId = ulid(),
+    linkedWorkId = ulid(),
     registrationId = ulid();
   const run = ulid(),
     region = 'G-' + run.slice(-10),
@@ -185,6 +186,8 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       if (!db) return;
       const userIds = Object.values(ids);
       await db.client.credit.deleteMany({ where: { showId: { in: showIds } } });
+      await db.client.verifyCode.deleteMany({ where: { code: 'G' + run } });
+      await db.client.work.deleteMany({ where: { id: linkedWorkId } });
       await db.client.mentorship.deleteMany({
         where: {
           OR: [{ mentorPersonId: { in: personIds } }, { menteePersonId: { in: personIds } }],
@@ -306,6 +309,13 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
     await http('post', '/api/v1/team-members/' + pending.id + '/confirm', 'manager', {
       reason: '核对通过',
     }).expect(200);
+    const own = (await http('get', '/api/v1/me/team-members', 'artist').expect(200)).body.data
+      .items;
+    expect(own.find((r: { teamId: string }) => r.teamId === teamId).team).toMatchObject({
+      id: teamId,
+      slug: expect.any(String),
+      name: expect.any(String),
+    });
     const roster = (
       await http('get', '/api/v1/teams/' + teamId + '/roster', 'outsider').expect(200)
     ).body.data;
@@ -362,6 +372,32 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
     await http('post', '/api/v1/credits/' + credit.id + '/confirm', 'artist', {
       reason: '确认合作',
     }).expect(200);
+    const publicShow = (await http('get', '/api/v1/shows/' + show.id, 'outsider').expect(200)).body
+      .data;
+    expect(publicShow).toMatchObject({
+      title: 'Graph show',
+      team: { id: teamId },
+      season: { id: seasonId },
+      music: [],
+      works: [],
+      results: [],
+    });
+    expect(publicShow.credits[0].subject).toMatchObject({
+      id: artist.id,
+      slug: artist.slug,
+      name: 'Graph artist',
+    });
+    expect(publicShow.credits[0]).not.toHaveProperty('dealId');
+    await db.client.verifyCode.create({
+      data: { code: 'G' + run, targetType: 'CREDIT', targetId: credit.id },
+    });
+    const personView = (await http('get', '/api/v1/people/' + artist.slug, 'outsider').expect(200))
+      .body.data;
+    expect(personView.items.find((r: ResumeItemDto) => r.id === credit.id)).toMatchObject({
+      role: 'ARRANGER',
+      slug: show.id,
+      verifyCode: 'G' + run,
+    });
     expect(
       (await http('get', '/api/v1/shows/' + show.id + '/credits', 'outsider').expect(200)).body
         .data,
@@ -397,6 +433,10 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       (await http('get', '/api/v1/shows/' + show.id + '/links', 'outsider').expect(200)).body.data
         .music[0].music.id,
     ).toBe(music.id);
+    expect(
+      (await http('get', '/api/v1/shows/' + show.id, 'outsider').expect(200)).body.data.music[0]
+        .music.title,
+    ).toBe('Demo march');
     expect(
       (await http('get', '/api/admin/v1/shows/' + show.id + '/links').expect(200)).body.data.music,
     ).toHaveLength(1);
@@ -469,6 +509,25 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       }).expect(200)
     ).body.data;
     org = await publish('orgs', org);
+    const publicOrg = (
+      await http('get', '/api/v1/orgs/' + org.slug + '?lang=en', 'outsider').expect(200)
+    ).body.data;
+    expect(publicOrg).toMatchObject({
+      name: 'Graph studio',
+      locale: 'zh-CN',
+      isFallback: true,
+      logo: null,
+    });
+    for (const key of [
+      'payoutStatus',
+      'membershipStatus',
+      'foundingBenefits',
+      'foundingObligations',
+      'foundingPartnerUntil',
+      'partnerId',
+      'baseId',
+    ])
+      expect(publicOrg).not.toHaveProperty(key);
     expect(
       (await http('get', '/api/v1/orgs/' + org.slug, 'outsider').expect(200)).body.data.city,
     ).toBe('北京');
@@ -556,8 +615,53 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       }).expect(200)
     ).body.data;
     expect(results[0].showId).toBe(approved.showId);
+    const draft = await db.client.show.findUniqueOrThrow({ where: { id: approved.showId } });
+    await publish('shows', draft);
+    await db.client.work.create({
+      data: {
+        id: linkedWorkId,
+        showId: draft.id,
+        teamId,
+        eventId,
+        seasonId,
+        title: { 'zh-CN': '联调作品' },
+        video: { provider: 'MOCK', videoId: linkedWorkId, status: 'READY', durationSec: 30 },
+        featured: false,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+      },
+    });
+    await db.client.eventResult.update({
+      where: { id: results[0].id },
+      data: { published: true, award: 'GOLD', awardLabel: { 'zh-CN': '金奖' } },
+    });
+    const view = (await http('get', '/api/v1/shows/' + draft.id, 'outsider').expect(200)).body.data;
+    expect(view.works[0]).toMatchObject({
+      id: linkedWorkId,
+      title: '联调作品',
+      play: { hlsUrl: expect.any(String) },
+    });
+    expect(view.results[0]).toMatchObject({
+      event: { id: eventId, name: 'Graph event' },
+      totalScore: 90,
+      awardLabel: '金奖',
+    });
+    await db.client.eventResult.update({
+      where: { id: results[0].id },
+      data: { published: false },
+    });
+    await db.client.work.update({ where: { id: linkedWorkId }, data: { status: 'OFFLINE' } });
+    const hidden = (await http('get', '/api/v1/shows/' + draft.id, 'outsider').expect(200)).body
+      .data;
+    expect(hidden.works).toEqual([]);
+    expect(hidden.results).toEqual([]);
     await http('patch', '/api/admin/v1/registrations/' + registrationId, 'admin', {
       teamId: null,
     }).expect(422);
+    await db.client.season.update({ where: { id: seasonId }, data: { status: 'DRAFT' } });
+    await http('get', '/api/v1/shows/' + draft.id, 'outsider').expect(404);
+    expect(
+      (await http('get', '/api/v1/teams/' + teamId + '/shows', 'outsider').expect(200)).body.data,
+    ).toEqual([]);
   });
 });

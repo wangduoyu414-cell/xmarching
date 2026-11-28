@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { Locale, resolveText } from '../../common/i18n';
+import { CreditPublicDto } from './graph-public.dto';
 import { ulid } from 'ulid';
 import { Credit, Mentorship, Person } from '../../generated/prisma/client';
 import { AuditActor } from '../../common/audit';
@@ -338,12 +340,39 @@ export class GraphRelations {
       }));
     return type === 'ORG' && id ? this.access.orgAllowed(tx, p, id) : false;
   }
-  private async publicCredit(tx: GraphTx, r: Credit) {
+  private async publicCredit(
+    tx: GraphTx,
+    r: Credit,
+    lang: string,
+    locales: Locale[],
+  ): Promise<CreditPublicDto | null> {
     if (r.status !== 'CONFIRMED') return null;
+    const view = (
+      type: 'PERSON' | 'ORG',
+      id: string,
+      slug: string,
+      name: string,
+    ): CreditPublicDto => ({
+      id: r.id,
+      showId: r.showId,
+      subjectType: type,
+      subjectId: id,
+      nameText: name,
+      role: r.role as CreditPublicDto['role'],
+      status: 'CONFIRMED',
+      ...(r.roleNote ? { roleNote: r.roleNote } : {}),
+      ...(r.sectionCode ? { sectionCode: r.sectionCode } : {}),
+      subject: { type, id, slug, name },
+    });
     if (r.subjectType === 'PERSON' && r.subjectId) {
       const person = await tx.person.findUnique({ where: { id: r.subjectId } });
       return person && (await this.access.personPublic(tx, person))
-        ? { ...creditView(r), nameText: person.displayName }
+        ? view(
+            'PERSON',
+            person.id,
+            person.slug,
+            resolveText(person.names, lang, locales).value || person.displayName,
+          )
         : null;
     }
     if (r.subjectType === 'ORG' && r.subjectId) {
@@ -351,17 +380,12 @@ export class GraphRelations {
         where: { id: r.subjectId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
       });
       if (org && (await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled)
-        return {
-          ...creditView(r),
-          nameText:
-            (org.name as Record<string, string>)['zh-CN'] ??
-            Object.values(org.name as Record<string, string>)[0],
-        };
+        return view('ORG', org.id, org.slug, resolveText(org.name, lang, locales).value);
     }
     // Unclaimed name-only credits have no verified age/visibility; they remain in the managed view.
     return null;
   }
-  async credits(showId: string, p?: Principal) {
+  async credits(showId: string, p?: Principal, lang = 'zh-CN') {
     const read = async (tx: GraphTx) => {
       const show = p
         ? await this.catalog.row(tx, 'shows', showId)
@@ -372,7 +396,8 @@ export class GraphRelations {
         orderBy: { createdAt: 'asc' },
       });
       if (p) return rows.map(creditView);
-      const visible = await Promise.all(rows.map((r) => this.publicCredit(tx, r)));
+      const locales = await tx.locale.findMany();
+      const visible = await Promise.all(rows.map((r) => this.publicCredit(tx, r, lang, locales)));
       return visible.filter((r): r is NonNullable<typeof r> => r !== null);
     };
     return p
@@ -588,9 +613,10 @@ export class GraphRelations {
       return mentorshipView(row);
     });
   }
-  async resume(id: string) {
+  async resume(id: string, lang = 'zh-CN') {
     return this.access.db.client.$transaction(async (tx) => {
       const person = (await this.catalog.publicRow(tx, 'people', id)) as unknown as Person;
+      const locales = await tx.locale.findMany();
       const credits = await tx.credit.findMany({
         where: { subjectType: 'PERSON', subjectId: person.id, status: 'CONFIRMED' },
       });
@@ -603,13 +629,16 @@ export class GraphRelations {
       });
       for (const member of memberships) {
         const team = await tx.team.findFirst({
-          where: { id: member.teamId, deletedAt: null, status: 'PUBLISHED' },
+          where: { id: member.teamId, deletedAt: null, status: 'PUBLISHED', mergedIntoId: null },
         });
         if (team)
           items.push({
             id: member.id,
             kind: member.graduatedAt ? 'ALUMNI' : 'TEAM_MEMBER',
-            title: Object.values(team.name as Record<string, string>)[0],
+            title: resolveText(team.name, lang, locales).value,
+            slug: team.slug,
+            role: member.role,
+            ...(member.toYear != null ? { toYear: member.toYear } : {}),
             year: member.fromYear ?? member.createdAt.getUTCFullYear(),
             subjectId: team.id,
           });
@@ -630,7 +659,9 @@ export class GraphRelations {
           items.push({
             id: link.id,
             kind: 'MENTORSHIP',
-            title: other.displayName,
+            title: resolveText(other.names, lang, locales).value || other.displayName,
+            slug: other.slug,
+            role: link.mentorPersonId === person.id ? 'MENTOR' : 'MENTEE',
             year: link.sinceYear ?? link.createdAt.getUTCFullYear(),
             subjectId: other.id,
           });
@@ -641,18 +672,34 @@ export class GraphRelations {
         });
         if (!show || (await this.access.team(tx, show.teamId)).status !== 'PUBLISHED') continue;
         const season = await tx.season.findUnique({ where: { id: show.seasonId } });
-        if (!season || season.deletedAt) continue;
+        if (!season || season.deletedAt || season.status !== 'PUBLISHED') continue;
         items.push({
           id: credit.id,
           kind: 'CREDIT',
-          title: Object.values(show.title as Record<string, string>)[0],
+          title: resolveText(show.title, lang, locales).value,
+          slug: show.id,
+          role: credit.role,
           year: season.year,
           subjectId: show.id,
         });
       }
+      const codes = await tx.verifyCode.findMany({
+        where: {
+          targetType: 'CREDIT',
+          targetId: { in: credits.map((c) => c.id) },
+          revokedAt: null,
+        },
+        orderBy: { createdAt: 'asc' },
+      });
       return {
         person: this.catalog.view('people', person, true),
-        items: items.sort((a, b) => b.year - a.year),
+        items: items
+          .sort((a, b) => b.year - a.year)
+          .map((item) => {
+            const code =
+              item.kind === 'CREDIT' ? codes.find((c) => c.targetId === item.id)?.code : undefined;
+            return { ...item, ...(code ? { verifyCode: code } : {}) };
+          }),
       };
     });
   }

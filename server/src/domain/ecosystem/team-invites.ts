@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { resolveText } from '../../common/i18n';
 import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -377,20 +378,35 @@ export class TeamInvites {
       false,
     );
   }
-  async ownMembers(p: Principal, q: PlanListQueryDto) {
+  async ownMembers(p: Principal, q: PlanListQueryDto, lang = 'zh-CN') {
     return this.access.run(
       p,
       async (tx) => {
         const where = { userId: p.id, ...(q.status ? { status: q.status } : {}) };
+        const rows = await tx.teamMember.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        });
+        const [teams, locales] = await Promise.all([
+          tx.team.findMany({ where: { id: { in: rows.map((r) => r.teamId) }, deletedAt: null } }),
+          tx.locale.findMany(),
+        ]);
         return pageResult(
-          (
-            await tx.teamMember.findMany({
-              where,
-              orderBy: { createdAt: 'desc' },
-              skip: (q.page - 1) * q.pageSize,
-              take: q.pageSize,
-            })
-          ).map(memberView),
+          rows.map((r) => {
+            const team = teams.find((t) => t.id === r.teamId);
+            return {
+              ...memberView(r),
+              team: team
+                ? {
+                    id: team.id,
+                    slug: team.slug,
+                    name: resolveText(team.name, lang, locales).value,
+                  }
+                : null,
+            };
+          }),
           await tx.teamMember.count({ where }),
           q,
         );

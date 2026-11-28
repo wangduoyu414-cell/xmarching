@@ -2095,6 +2095,8 @@ model Lesson {
   kind            String    @default("VIDEO") @db.VarChar(16)
   durationSec     Int?      @map("duration_sec")
   timelineId      String?   @map("timeline_id") @db.Char(26)
+  tips            Json      @default("[]")
+  mistakes        Json      @default("[]")
 
   @@index([courseId, sort])
   @@index([stageId])

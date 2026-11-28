@@ -20,7 +20,15 @@ import {
 } from 'class-validator';
 import { PlanRecordDto, PolicyObjectFieldDto } from './shared.dto';
 
+export class LessonCourseDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty() title!: string;
+}
 export class LearnLessonDto {
+  @ApiProperty({ type: LessonCourseDto }) course!: LessonCourseDto;
+  @ApiProperty() summary!: string;
+  @ApiProperty({ type: [String] }) tips!: string[];
+  @ApiProperty({ type: [String] }) mistakes!: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })

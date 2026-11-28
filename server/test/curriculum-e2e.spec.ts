@@ -297,6 +297,9 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       await http(admin, 'put', `lessons/${l.id}/learn-config`, {
         kind: 'AVATAR_3D',
         stageId: st.id,
+        summary: { 'zh-CN': '片段简介', en: 'Lesson summary' },
+        tips: ['跟随拍点'],
+        mistakes: ['抢拍'],
         version: l.version,
       }).expect(200);
       const t = (
@@ -336,10 +339,21 @@ describe('curriculum, reviewed timelines and learning progress', () => {
     await http(users[0], 'post', `lessons/${lessonIds[1]}/play`, {}).expect(403);
     for (const mode of ['MEMBER', 'PAID', 'GROUP']) {
       await access(mode);
+      const locked = (await http(users[0], 'get', `lessons/${lessonIds[0]}`).expect(200)).body.data;
+      expect(locked.tips).toEqual([]);
+      expect(locked.mistakes).toEqual([]);
       await http(users[0], 'get', `lessons/${lessonIds[0]}/timeline`).expect(403);
       await http(users[0], 'post', `lessons/${lessonIds[0]}/play`, {}).expect(403);
     }
     await access('FREE');
+    const lesson = (await http(null, 'get', `lessons/${lessonIds[0]}?lang=en`).expect(200)).body
+      .data;
+    expect(lesson).toMatchObject({
+      course: { slug },
+      summary: 'Lesson summary',
+      tips: ['跟随拍点'],
+      mistakes: ['抢拍'],
+    });
     await http(null, 'get', `lessons/${lessonIds[0]}/timeline`).expect(200);
     const anon = (await http(null, 'post', `lessons/${lessonIds[0]}/play`, {}).expect(200)).body
       .data;

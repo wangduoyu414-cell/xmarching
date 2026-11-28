@@ -1,3 +1,14 @@
+import { Settings } from '../../domain/site/settings';
+import { GraphPublic } from '../../domain/ecosystem/graph-public';
+import {
+  GraphReadQueryDto,
+  MyTeamMemberDto,
+  PersonPublicDto,
+  PersonPublicResumeDto,
+  ShowPublicDto,
+  ShowPublicCardDto,
+  CreditPublicDto,
+} from '../../domain/ecosystem/graph-public.dto';
 import { Disclosures } from '../../domain/ecosystem/disclosures';
 import { Backfill } from '../../domain/ecosystem/backfill';
 import { BackfillSettingDto } from '../../domain/ecosystem/graph.dto';
@@ -31,7 +42,14 @@ import {
   HttpCode,
   Header,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiExtension,
+  ApiParam,
+  ApiResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import {
@@ -56,7 +74,6 @@ import {
   VerifyResultDto,
   ShareCardInputDto,
   ShareCardDto,
-  PersonResumeDto,
   DisclosureDto,
 } from '../../domain/ecosystem/graph.dto';
 import { PlanOkDto, PlanReasonDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
@@ -70,6 +87,8 @@ export class PlanGraphPublicController {
     private readonly sharing: GraphSharing,
     private readonly invites: TeamInvites,
     private readonly catalog: GraphCatalog,
+    private readonly publicViews: GraphPublic,
+    private readonly settings: Settings,
     private readonly relations: GraphRelations,
     private readonly idem: Idempotency,
   ) {}
@@ -213,12 +232,18 @@ export class PlanGraphPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(PersonDto)
+  @ApiDataResponse(PersonPublicDto)
+  @ApiQuery({ name: 'lang', required: false, type: String })
   @ApiResponse({ status: 308, description: '旧档案合并至 Location 指向的公开档案' })
   @Header('Cache-Control', 'no-store')
-  async getPeopleId(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    const row = await this.catalog.detail('people', id);
-    if (row.id !== id) res.status(308).setHeader('Location', '/api/v1/people/' + row.id);
+  async getPeopleId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const row = await this.publicViews.person(id, await this.settings.language(req));
+    if (row.id !== id && row.slug !== id)
+      res.status(308).setHeader('Location', '/api/v1/people/' + row.id);
     return row;
   }
 
@@ -231,11 +256,16 @@ export class PlanGraphPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(ShowDto)
+  @ApiDataResponse(ShowPublicDto)
+  @ApiQuery({ name: 'lang', required: false, type: String })
   @ApiResponse({ status: 308, description: '旧档案合并至 Location 指向的公开档案' })
   @Header('Cache-Control', 'no-store')
-  async getShowsId(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    const row = await this.catalog.detail('shows', id);
+  async getShowsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const row = await this.publicViews.show(id, await this.settings.language(req));
     if (row.id !== id) res.status(308).setHeader('Location', '/api/v1/shows/' + row.id);
     return row;
   }
@@ -405,9 +435,15 @@ export class PlanGraphPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(PersonResumeDto)
-  getPeopleIdResume(@Param('id') id: string) {
-    return this.relations.resume(id);
+  @ApiDataResponse(PersonPublicResumeDto)
+  @ApiQuery({ name: 'lang', required: false, type: String })
+  @Header('Cache-Control', 'no-store')
+  async getPeopleIdResume(@Req() req: HttpRequest, @Param('id') id: string) {
+    const { items, ...person } = await this.publicViews.person(
+      id,
+      await this.settings.language(req),
+    );
+    return { person, items };
   }
 
   @Get('shows/:id/credits')
@@ -419,9 +455,11 @@ export class PlanGraphPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CreditDto, { array: true })
-  getShowsIdCredits(@Param('id') id: string) {
-    return this.relations.credits(id);
+  @ApiDataResponse(CreditPublicDto, { array: true })
+  @ApiQuery({ name: 'lang', required: false, type: String })
+  @Header('Cache-Control', 'no-store')
+  async getShowsIdCredits(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.relations.credits(id, undefined, await this.settings.language(req));
   }
 
   @Post('shows/:id/credits')
@@ -640,9 +678,10 @@ export class PlanGraphPublicController {
     summary: 'GET /api/v1/me/team-members',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(TeamMemberDto, { page: true })
-  getMeTeamMembers(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
-    return this.invites.ownMembers(req.principal!, query);
+  @ApiDataResponse(MyTeamMemberDto, { page: true })
+  @Header('Cache-Control', 'no-store')
+  async getMeTeamMembers(@Req() req: HttpRequest, @Query() query: GraphReadQueryDto) {
+    return this.invites.ownMembers(req.principal!, query, await this.settings.language(req));
   }
 
   @Get('teams/:id/shows')
@@ -652,10 +691,12 @@ export class PlanGraphPublicController {
     summary: 'GET /api/v1/teams/{id}/shows',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(ShowDto, { array: true })
+  @ApiDataResponse(ShowPublicCardDto, { array: true })
   @ApiParam({ name: 'id', type: String })
-  getteamShows(@Param('id') id: string) {
-    return this.relations.teamShows(id);
+  @ApiQuery({ name: 'lang', required: false, type: String })
+  @Header('Cache-Control', 'no-store')
+  async getteamShows(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.publicViews.teamShows(id, await this.settings.language(req));
   }
 
   @Get('shows/:id/links')

@@ -9,7 +9,7 @@ import { Env } from '../../config/env';
 import { Prisma } from '../../generated/prisma/client';
 import { Principal } from '../auth/sessions';
 import { resolveText } from '../../common/i18n';
-import { GraphAccess, GraphTx } from '../ecosystem/graph-access';
+import { GraphAccess, GraphTx, graphText } from '../ecosystem/graph-access';
 import { schoolRecord } from '../ecosystem/school-access';
 import { PlanListQueryDto } from '../ecosystem/shared.dto';
 import {
@@ -139,6 +139,13 @@ export class Curriculum {
         data: {
           stageId: input.stageId || null,
           kind: input.kind,
+          ...(input.summary !== undefined
+            ? { summary: input.summary === null ? Prisma.DbNull : graphText(input.summary, false) }
+            : {}),
+          ...(input.tips ? { tips: input.tips.map((s) => s.trim()).filter(Boolean) } : {}),
+          ...(input.mistakes
+            ? { mistakes: input.mistakes.map((s) => s.trim()).filter(Boolean) }
+            : {}),
           durationSec: t?.status === 'PUBLISHED' ? t.durationSec : (input.durationSec ?? null),
           version: { increment: 1 },
         },
@@ -150,12 +157,27 @@ export class Curriculum {
         'lesson.learning.configure',
         'lessons',
         id,
-        { kind: l.kind, stageId: l.stageId },
-        { kind: row.kind, stageId: row.stageId },
+        {
+          kind: l.kind,
+          stageId: l.stageId,
+          summary: l.summary,
+          tips: l.tips,
+          mistakes: l.mistakes,
+        },
+        {
+          kind: row.kind,
+          stageId: row.stageId,
+          summary: row.summary,
+          tips: row.tips,
+          mistakes: row.mistakes,
+        },
       );
       return {
         id: row.id,
         kind: row.kind,
+        summary: row.summary,
+        tips: row.tips,
+        mistakes: row.mistakes,
         stageId: row.stageId,
         durationSec: row.durationSec,
         version: row.version,
@@ -170,6 +192,9 @@ export class Curriculum {
       return {
         id: l.id,
         kind: l.kind,
+        summary: l.summary,
+        tips: l.tips,
+        mistakes: l.mistakes,
         stageId: l.stageId,
         durationSec: l.durationSec,
         version: l.version,
@@ -471,6 +496,10 @@ export class Curriculum {
       return {
         id: l.id,
         courseId: l.courseId,
+        course: { slug: c.slug, title: resolveText(c.title, lang, locales).value },
+        summary: resolveText(l.summary, lang, locales).value,
+        tips: reason === 'OK' ? l.tips : [],
+        mistakes: reason === 'OK' ? l.mistakes : [],
         ...(l.stageId ? { stageId: l.stageId } : {}),
         title: resolveText(l.title, lang, locales).value,
         kind: l.kind,

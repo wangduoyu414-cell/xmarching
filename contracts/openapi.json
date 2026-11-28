@@ -25520,6 +25520,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -25528,7 +25536,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PersonDtoResponse"
+                  "$ref": "#/components/schemas/PersonPublicDtoResponse"
                 }
               }
             }
@@ -25647,6 +25655,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -25655,7 +25671,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShowDtoResponse"
+                  "$ref": "#/components/schemas/ShowPublicDtoResponse"
                 }
               }
             }
@@ -27037,6 +27053,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -27045,7 +27069,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PersonResumeDtoResponse"
+                  "$ref": "#/components/schemas/PersonPublicResumeDtoResponse"
                 }
               }
             }
@@ -27161,6 +27185,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -27169,7 +27201,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreditDtoListResponse"
+                  "$ref": "#/components/schemas/CreditPublicDtoListResponse"
                 }
               }
             }
@@ -28707,6 +28739,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -28715,7 +28755,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShowDtoListResponse"
+                  "$ref": "#/components/schemas/ShowPublicCardDtoListResponse"
                 }
               }
             }
@@ -29467,6 +29507,14 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -29475,7 +29523,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TeamMemberDtoPageResponse"
+                  "$ref": "#/components/schemas/MyTeamMemberDtoPageResponse"
                 }
               }
             }
@@ -83874,6 +83922,14 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -83882,7 +83938,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizationDtoPageResponse"
+                  "$ref": "#/components/schemas/OrganizationPublicDtoPageResponse"
                 }
               }
             }
@@ -84131,6 +84187,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -84139,7 +84203,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizationDtoResponse"
+                  "$ref": "#/components/schemas/OrganizationPublicDtoResponse"
                 }
               }
             }
@@ -178487,6 +178551,681 @@
           "data"
         ]
       },
+      "ImageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          },
+          "alt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "width",
+          "height",
+          "alt"
+        ]
+      },
+      "PublicResumeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subjectId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "verifyCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "slug": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "toYear": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "year",
+          "subjectId",
+          "slug"
+        ]
+      },
+      "PersonPublicDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "avatar": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "country": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicResumeItemDto"
+            }
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "slug",
+          "displayName",
+          "bio",
+          "avatar",
+          "items"
+        ]
+      },
+      "PersonPublicDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonPublicDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "TeamRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "所属国家或地区 ISO 3166-1 代码，用于显示旗帜"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "logo",
+          "countryCode"
+        ]
+      },
+      "WorkSeasonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "year",
+          "name"
+        ]
+      },
+      "CreditSubjectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PERSON",
+              "ORG"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "type"
+        ]
+      },
+      "CreditPublicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "showId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "PERSON",
+              "ORG",
+              "NAME_ONLY"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "nameText": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CHOREOGRAPHER",
+              "DRILL_DESIGNER",
+              "ARRANGER",
+              "VISUAL_DESIGNER",
+              "COSTUME",
+              "FLAG_DESIGN",
+              "FLAG_PRODUCTION",
+              "PROPS",
+              "EQUIPMENT",
+              "SECTION_COACH",
+              "PRODUCER",
+              "MEDIA",
+              "OTHER"
+            ]
+          },
+          "roleNote": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sectionCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "CONFIRMED",
+              "DISPUTED",
+              "REJECTED"
+            ]
+          },
+          "subject": {
+            "$ref": "#/components/schemas/CreditSubjectDto"
+          }
+        },
+        "required": [
+          "id",
+          "showId",
+          "subjectType",
+          "role",
+          "status",
+          "subject"
+        ]
+      },
+      "ShowMusicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "showId": {
+            "type": "string"
+          },
+          "music": {
+            "$ref": "#/components/schemas/MusicPieceDto"
+          },
+          "arrangedByPersonId": {
+            "type": "string"
+          },
+          "arrangedByText": {
+            "type": "string"
+          },
+          "licenseNote": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "showId",
+          "music",
+          "sort"
+        ]
+      },
+      "WorkEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ]
+      },
+      "VideoPlayDto": {
+        "type": "object",
+        "properties": {
+          "hlsUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "hlsUrl",
+          "expiresAt"
+        ]
+      },
+      "WorkVoteDto": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "voteCount": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "campaignId",
+          "itemId",
+          "phase",
+          "voteCount"
+        ]
+      },
+      "WorkDetailDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "durationSec": {
+            "type": "number",
+            "nullable": true
+          },
+          "team": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamRefDto"
+              }
+            ]
+          },
+          "event": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkEventDto"
+              }
+            ]
+          },
+          "season": {
+            "$ref": "#/components/schemas/WorkSeasonDto"
+          },
+          "likeCount": {
+            "type": "integer"
+          },
+          "favoriteCount": {
+            "type": "integer"
+          },
+          "viewCount": {
+            "type": "integer"
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "play": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VideoPlayDto"
+              }
+            ]
+          },
+          "liked": {
+            "type": "boolean"
+          },
+          "favorited": {
+            "type": "boolean"
+          },
+          "votes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkVoteDto"
+            }
+          },
+          "availableLocales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "title",
+          "cover",
+          "durationSec",
+          "team",
+          "event",
+          "season",
+          "likeCount",
+          "favoriteCount",
+          "viewCount",
+          "featured",
+          "publishedAt",
+          "description",
+          "play",
+          "liked",
+          "favorited",
+          "votes",
+          "availableLocales"
+        ]
+      },
+      "ShowResultPublicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "event": {
+            "$ref": "#/components/schemas/WorkEventDto"
+          },
+          "division": {
+            "type": "string"
+          },
+          "place": {
+            "type": "integer"
+          },
+          "totalScore": {
+            "type": "number"
+          },
+          "award": {
+            "type": "string",
+            "nullable": true
+          },
+          "awardLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "division",
+          "place",
+          "totalScore",
+          "award",
+          "awardLabel"
+        ]
+      },
+      "ShowPublicDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "seasonId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "bpm": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamRefDto"
+          },
+          "season": {
+            "$ref": "#/components/schemas/WorkSeasonDto"
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditPublicDto"
+            }
+          },
+          "music": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShowMusicDto"
+            }
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkDetailDto"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShowResultPublicDto"
+            }
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "teamId",
+          "seasonId",
+          "title",
+          "theme",
+          "description",
+          "cover",
+          "source",
+          "team",
+          "season",
+          "credits",
+          "music",
+          "works",
+          "results"
+        ]
+      },
+      "ShowPublicDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShowPublicDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ShowDto": {
         "type": "object",
         "properties": {
@@ -178577,22 +179316,6 @@
           "source"
         ]
       },
-      "ShowDtoResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ShowDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
       "ShowPatchDto": {
         "type": "object",
         "properties": {
@@ -178637,6 +179360,22 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "ShowDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShowDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "TeamMemberDto": {
@@ -178990,16 +179729,64 @@
           "data"
         ]
       },
-      "PersonResumeDto": {
+      "PersonPublicCardDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "avatar": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "country": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "slug",
+          "displayName",
+          "bio",
+          "avatar"
+        ]
+      },
+      "PersonPublicResumeDto": {
         "type": "object",
         "properties": {
           "person": {
-            "$ref": "#/components/schemas/PersonDto"
+            "$ref": "#/components/schemas/PersonPublicCardDto"
           },
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ResumeItemDto"
+              "$ref": "#/components/schemas/PublicResumeItemDto"
             }
           }
         },
@@ -179008,14 +179795,14 @@
           "items"
         ]
       },
-      "PersonResumeDtoResponse": {
+      "PersonPublicResumeDtoResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/PersonResumeDto"
+                "$ref": "#/components/schemas/PersonPublicResumeDto"
               }
             ]
           }
@@ -179024,14 +179811,14 @@
           "data"
         ]
       },
-      "CreditDtoListResponse": {
+      "CreditPublicDtoListResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CreditDto"
+              "$ref": "#/components/schemas/CreditPublicDto"
             }
           }
         },
@@ -179346,67 +180133,26 @@
           "data"
         ]
       },
-      "TeamMemberDtoPageDto": {
+      "MemberTeamDto": {
         "type": "object",
         "properties": {
-          "total": {
-            "type": "integer",
-            "minimum": 0
+          "id": {
+            "type": "string"
           },
-          "page": {
-            "type": "integer",
-            "minimum": 1
+          "slug": {
+            "type": "string"
           },
-          "pageSize": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TeamMemberDto"
-            }
+          "name": {
+            "type": "string"
           }
         },
         "required": [
-          "total",
-          "page",
-          "pageSize",
-          "items"
+          "id",
+          "slug",
+          "name"
         ]
       },
-      "TeamMemberDtoPageResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TeamMemberDtoPageDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "ShowDtoListResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ShowDto"
-            }
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "ShowMusicDto": {
+      "MyTeamMemberDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -179427,23 +180173,84 @@
             "maxLength": 200,
             "format": "date-time"
           },
-          "showId": {
-            "type": "string"
+          "personId": {
+            "type": "string",
+            "maxLength": 64
           },
-          "music": {
-            "$ref": "#/components/schemas/MusicPieceDto"
+          "userId": {
+            "type": "string",
+            "maxLength": 64
           },
-          "arrangedByPersonId": {
-            "type": "string"
+          "role": {
+            "type": "string",
+            "enum": [
+              "LEADER",
+              "TEACHER",
+              "COACH",
+              "SECTION_LEADER",
+              "MEMBER",
+              "ALUMNI",
+              "STAFF"
+            ]
           },
-          "arrangedByText": {
-            "type": "string"
+          "sectionCode": {
+            "type": "string",
+            "maxLength": 200
           },
-          "licenseNote": {
-            "type": "string"
+          "fromYear": {
+            "type": "integer",
+            "minimum": 0
           },
-          "sort": {
-            "type": "number"
+          "toYear": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "teamId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED",
+              "LEFT"
+            ]
+          },
+          "joinMethod": {
+            "type": "string",
+            "enum": [
+              "CLAIM",
+              "INVITE",
+              "APPLY",
+              "REGISTRATION",
+              "IMPORT",
+              "ADMIN"
+            ]
+          },
+          "confirmedBy": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "graduatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "lastShowId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "team": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MemberTeamDto"
+              }
+            ]
           }
         },
         "required": [
@@ -179451,9 +180258,136 @@
           "version",
           "createdAt",
           "updatedAt",
-          "showId",
-          "music",
-          "sort"
+          "role",
+          "teamId",
+          "status",
+          "joinMethod",
+          "team"
+        ]
+      },
+      "MyTeamMemberDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyTeamMemberDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "MyTeamMemberDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyTeamMemberDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ShowPublicCardDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "seasonId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "bpm": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamRefDto"
+          },
+          "season": {
+            "$ref": "#/components/schemas/WorkSeasonDto"
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "teamId",
+          "seasonId",
+          "title",
+          "theme",
+          "description",
+          "cover",
+          "source",
+          "team",
+          "season"
+        ]
+      },
+      "ShowPublicCardDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShowPublicCardDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ShowLinksDto": {
@@ -179494,6 +180428,36 @@
                 "$ref": "#/components/schemas/ShowLinksDto"
               }
             ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ShowDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShowDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreditDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditDto"
+            }
           }
         },
         "required": [
@@ -182741,9 +183705,42 @@
           "data"
         ]
       },
+      "LessonCourseDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ]
+      },
       "LearnLessonDto": {
         "type": "object",
         "properties": {
+          "course": {
+            "$ref": "#/components/schemas/LessonCourseDto"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mistakes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string",
             "maxLength": 64
@@ -182790,6 +183787,10 @@
           }
         },
         "required": [
+          "course",
+          "summary",
+          "tips",
+          "mistakes",
           "id",
           "courseId",
           "title",
@@ -186622,6 +187623,25 @@
       "LessonLearningDto": {
         "type": "object",
         "properties": {
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "tips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mistakes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string"
           },
@@ -186648,6 +187668,9 @@
           }
         },
         "required": [
+          "summary",
+          "tips",
+          "mistakes",
           "id",
           "kind",
           "stageId",
@@ -186674,6 +187697,27 @@
       "LessonLearningInputDto": {
         "type": "object",
         "properties": {
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "tips": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mistakes": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -192925,6 +193969,127 @@
           "data"
         ]
       },
+      "OrganizationPublicDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "regionCode": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "intro": {
+            "type": "string"
+          },
+          "website": {
+            "type": "string"
+          },
+          "claimStatus": {
+            "type": "string",
+            "enum": [
+              "UNCLAIMED",
+              "CLAIMED"
+            ]
+          },
+          "foundingPartner": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "id",
+          "slug",
+          "name",
+          "type",
+          "categories",
+          "regionCode",
+          "city",
+          "logo",
+          "intro",
+          "claimStatus",
+          "foundingPartner"
+        ]
+      },
+      "OrganizationPublicDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationPublicDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "OrganizationPublicDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationPublicDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "OrganizationDto": {
         "type": "object",
         "properties": {
@@ -193073,51 +194238,6 @@
           "membershipStatus",
           "foundingPartner",
           "payoutStatus"
-        ]
-      },
-      "OrganizationDtoPageDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrganizationDto"
-            }
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "pageSize",
-          "items"
-        ]
-      },
-      "OrganizationDtoPageResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OrganizationDtoPageDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
         ]
       },
       "OrgStatsDto": {
@@ -193288,14 +194408,14 @@
           "data"
         ]
       },
-      "OrganizationDtoResponse": {
+      "OrganizationPublicDtoResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/OrganizationDto"
+                "$ref": "#/components/schemas/OrganizationPublicDto"
               }
             ]
           }
@@ -193701,6 +194821,22 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "OrganizationDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "OrgStatsDtoResponse": {
@@ -194352,6 +195488,51 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrgPromotionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OrganizationDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "OrganizationDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationDtoPageDto"
               }
             ]
           }
@@ -195383,6 +196564,51 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/TeamInviteLandingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "TeamMemberDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "TeamMemberDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamMemberDtoPageDto"
               }
             ]
           }
@@ -197301,25 +198527,6 @@
           "phase"
         ]
       },
-      "WorkSeasonDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "year": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "year",
-          "name"
-        ]
-      },
       "RankingDivisionDto": {
         "type": "object",
         "properties": {
@@ -197332,88 +198539,6 @@
         },
         "required": [
           "code",
-          "name"
-        ]
-      },
-      "ImageDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "width": {
-            "type": "integer",
-            "nullable": true
-          },
-          "height": {
-            "type": "integer",
-            "nullable": true
-          },
-          "alt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "url",
-          "width",
-          "height",
-          "alt"
-        ]
-      },
-      "TeamRefDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "logo": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImageDto"
-              }
-            ]
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "所属国家或地区 ISO 3166-1 代码，用于显示旗帜"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "name",
-          "logo",
-          "countryCode"
-        ]
-      },
-      "WorkEventDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
           "name"
         ]
       },
@@ -200094,166 +201219,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "VideoPlayDto": {
-        "type": "object",
-        "properties": {
-          "hlsUrl": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "hlsUrl",
-          "expiresAt"
-        ]
-      },
-      "WorkVoteDto": {
-        "type": "object",
-        "properties": {
-          "campaignId": {
-            "type": "string"
-          },
-          "itemId": {
-            "type": "string"
-          },
-          "phase": {
-            "type": "string"
-          },
-          "voteCount": {
-            "type": "integer",
-            "nullable": true
-          }
-        },
-        "required": [
-          "campaignId",
-          "itemId",
-          "phase",
-          "voteCount"
-        ]
-      },
-      "WorkDetailDto": {
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": "string",
-            "nullable": true
-          },
-          "isFallback": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "cover": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImageDto"
-              }
-            ]
-          },
-          "durationSec": {
-            "type": "number",
-            "nullable": true
-          },
-          "team": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TeamRefDto"
-              }
-            ]
-          },
-          "event": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/WorkEventDto"
-              }
-            ]
-          },
-          "season": {
-            "$ref": "#/components/schemas/WorkSeasonDto"
-          },
-          "likeCount": {
-            "type": "integer"
-          },
-          "favoriteCount": {
-            "type": "integer"
-          },
-          "viewCount": {
-            "type": "integer"
-          },
-          "featured": {
-            "type": "boolean"
-          },
-          "publishedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "description": {
-            "type": "string"
-          },
-          "play": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/VideoPlayDto"
-              }
-            ]
-          },
-          "liked": {
-            "type": "boolean"
-          },
-          "favorited": {
-            "type": "boolean"
-          },
-          "votes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkVoteDto"
-            }
-          },
-          "availableLocales": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "locale",
-          "isFallback",
-          "id",
-          "title",
-          "cover",
-          "durationSec",
-          "team",
-          "event",
-          "season",
-          "likeCount",
-          "favoriteCount",
-          "viewCount",
-          "featured",
-          "publishedAt",
-          "description",
-          "play",
-          "liked",
-          "favorited",
-          "votes",
-          "availableLocales"
         ]
       },
       "WorkDetailDtoResponse": {
@@ -209359,6 +210324,18 @@
             "type": "string",
             "nullable": true
           },
+          "tips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mistakes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -209423,6 +210400,8 @@
           "translationStatus",
           "createdByName",
           "updatedByName",
+          "tips",
+          "mistakes",
           "kind",
           "stageId",
           "timelineId",

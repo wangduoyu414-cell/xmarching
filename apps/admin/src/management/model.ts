@@ -311,6 +311,8 @@ const words: Record<string, string> = {
   claimStatus: '认领状态',
   description: '介绍',
   summary: '摘要',
+  tips: '要领卡',
+  mistakes: '常见错误',
   content: '正文',
   bio: '人物简介',
   intro: '简介',

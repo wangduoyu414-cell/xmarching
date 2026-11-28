@@ -15943,6 +15943,158 @@ export interface components {
         MusicPieceDtoResponse: {
             data: components["schemas"]["MusicPieceDto"];
         };
+        ImageDto: {
+            id: string;
+            url: string;
+            width: number | null;
+            height: number | null;
+            alt: string;
+        };
+        PublicResumeItemDto: {
+            id: string;
+            kind: string;
+            title: string;
+            year: number;
+            subjectId: string;
+            verifyCode?: string;
+            slug: string;
+            role?: string;
+            toYear?: number;
+        };
+        PersonPublicDto: {
+            locale: string | null;
+            isFallback: boolean;
+            id: string;
+            slug: string;
+            displayName: string;
+            bio: string;
+            avatar: components["schemas"]["ImageDto"] | null;
+            country?: string;
+            city?: string;
+            items: components["schemas"]["PublicResumeItemDto"][];
+        };
+        PersonPublicDtoResponse: {
+            data: components["schemas"]["PersonPublicDto"];
+        };
+        TeamRefDto: {
+            id: string;
+            slug: string;
+            name: string;
+            logo: components["schemas"]["ImageDto"] | null;
+            /** @description 所属国家或地区 ISO 3166-1 代码，用于显示旗帜 */
+            countryCode: string;
+        };
+        WorkSeasonDto: {
+            id: string;
+            year: number;
+            name: string;
+        };
+        CreditSubjectDto: {
+            id: string;
+            slug: string;
+            name: string;
+            /** @enum {string} */
+            type: "PERSON" | "ORG";
+        };
+        CreditPublicDto: {
+            id: string;
+            showId: string;
+            /** @enum {string} */
+            subjectType: "PERSON" | "ORG" | "NAME_ONLY";
+            subjectId?: string;
+            nameText?: string;
+            /** @enum {string} */
+            role: "CHOREOGRAPHER" | "DRILL_DESIGNER" | "ARRANGER" | "VISUAL_DESIGNER" | "COSTUME" | "FLAG_DESIGN" | "FLAG_PRODUCTION" | "PROPS" | "EQUIPMENT" | "SECTION_COACH" | "PRODUCER" | "MEDIA" | "OTHER";
+            roleNote?: string;
+            sectionCode?: string;
+            /** @enum {string} */
+            status: "INVITED" | "CONFIRMED" | "DISPUTED" | "REJECTED";
+            subject: components["schemas"]["CreditSubjectDto"];
+        };
+        ShowMusicDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            showId: string;
+            music: components["schemas"]["MusicPieceDto"];
+            arrangedByPersonId?: string;
+            arrangedByText?: string;
+            licenseNote?: string;
+            sort: number;
+        };
+        WorkEventDto: {
+            id: string;
+            slug: string;
+            name: string;
+        };
+        VideoPlayDto: {
+            hlsUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        WorkVoteDto: {
+            campaignId: string;
+            itemId: string;
+            phase: string;
+            voteCount: number | null;
+        };
+        WorkDetailDto: {
+            locale: string | null;
+            isFallback: boolean;
+            id: string;
+            title: string;
+            cover: components["schemas"]["ImageDto"] | null;
+            durationSec: number | null;
+            team: components["schemas"]["TeamRefDto"] | null;
+            event: components["schemas"]["WorkEventDto"] | null;
+            season: components["schemas"]["WorkSeasonDto"];
+            likeCount: number;
+            favoriteCount: number;
+            viewCount: number;
+            featured: boolean;
+            /** Format: date-time */
+            publishedAt: string;
+            description: string;
+            play: components["schemas"]["VideoPlayDto"] | null;
+            liked: boolean;
+            favorited: boolean;
+            votes: components["schemas"]["WorkVoteDto"][];
+            availableLocales: string[];
+        };
+        ShowResultPublicDto: {
+            id: string;
+            event: components["schemas"]["WorkEventDto"];
+            division: string;
+            place: number;
+            totalScore: number;
+            award: string | null;
+            awardLabel: string;
+        };
+        ShowPublicDto: {
+            locale: string | null;
+            isFallback: boolean;
+            id: string;
+            teamId: string;
+            seasonId: string;
+            title: string;
+            theme: string;
+            description: string;
+            cover: components["schemas"]["ImageDto"] | null;
+            bpm?: number;
+            source: string;
+            team: components["schemas"]["TeamRefDto"];
+            season: components["schemas"]["WorkSeasonDto"];
+            credits: components["schemas"]["CreditPublicDto"][];
+            music: components["schemas"]["ShowMusicDto"][];
+            works: components["schemas"]["WorkDetailDto"][];
+            results: components["schemas"]["ShowResultPublicDto"][];
+        };
+        ShowPublicDtoResponse: {
+            data: components["schemas"]["ShowPublicDto"];
+        };
         ShowDto: {
             id: string;
             version: number;
@@ -15969,9 +16121,6 @@ export interface components {
             source: "REGISTRATION" | "TEAM" | "ADMIN" | "IMPORT";
             mergedIntoId?: string;
         };
-        ShowDtoResponse: {
-            data: components["schemas"]["ShowDto"];
-        };
         ShowPatchDto: {
             teamId?: string;
             seasonId?: string;
@@ -15987,6 +16136,9 @@ export interface components {
             coverFileId?: string;
             bpm?: number;
             version: number;
+        };
+        ShowDtoResponse: {
+            data: components["schemas"]["ShowDto"];
         };
         TeamMemberDto: {
             id: string;
@@ -16069,15 +16221,26 @@ export interface components {
         CreditDtoResponse: {
             data: components["schemas"]["CreditDto"];
         };
-        PersonResumeDto: {
-            person: components["schemas"]["PersonDto"];
-            items: components["schemas"]["ResumeItemDto"][];
+        PersonPublicCardDto: {
+            locale: string | null;
+            isFallback: boolean;
+            id: string;
+            slug: string;
+            displayName: string;
+            bio: string;
+            avatar: components["schemas"]["ImageDto"] | null;
+            country?: string;
+            city?: string;
         };
-        PersonResumeDtoResponse: {
-            data: components["schemas"]["PersonResumeDto"];
+        PersonPublicResumeDto: {
+            person: components["schemas"]["PersonPublicCardDto"];
+            items: components["schemas"]["PublicResumeItemDto"][];
         };
-        CreditDtoListResponse: {
-            data: components["schemas"]["CreditDto"][];
+        PersonPublicResumeDtoResponse: {
+            data: components["schemas"]["PersonPublicResumeDto"];
+        };
+        CreditPublicDtoListResponse: {
+            data: components["schemas"]["CreditPublicDto"][];
         };
         CreditInputDto: {
             showId: string;
@@ -16151,31 +16314,62 @@ export interface components {
         MentorshipDtoPageResponse: {
             data: components["schemas"]["MentorshipDtoPageDto"];
         };
-        TeamMemberDtoPageDto: {
-            total: number;
-            page: number;
-            pageSize: number;
-            items: components["schemas"]["TeamMemberDto"][];
+        MemberTeamDto: {
+            id: string;
+            slug: string;
+            name: string;
         };
-        TeamMemberDtoPageResponse: {
-            data: components["schemas"]["TeamMemberDtoPageDto"];
-        };
-        ShowDtoListResponse: {
-            data: components["schemas"]["ShowDto"][];
-        };
-        ShowMusicDto: {
+        MyTeamMemberDto: {
             id: string;
             version: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            showId: string;
-            music: components["schemas"]["MusicPieceDto"];
-            arrangedByPersonId?: string;
-            arrangedByText?: string;
-            licenseNote?: string;
-            sort: number;
+            personId?: string;
+            userId?: string;
+            /** @enum {string} */
+            role: "LEADER" | "TEACHER" | "COACH" | "SECTION_LEADER" | "MEMBER" | "ALUMNI" | "STAFF";
+            sectionCode?: string;
+            fromYear?: number;
+            toYear?: number;
+            teamId: string;
+            /** @enum {string} */
+            status: "INVITED" | "PENDING" | "CONFIRMED" | "REJECTED" | "LEFT";
+            /** @enum {string} */
+            joinMethod: "CLAIM" | "INVITE" | "APPLY" | "REGISTRATION" | "IMPORT" | "ADMIN";
+            confirmedBy?: string;
+            /** Format: date-time */
+            graduatedAt?: string;
+            lastShowId?: string;
+            team: components["schemas"]["MemberTeamDto"] | null;
+        };
+        MyTeamMemberDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["MyTeamMemberDto"][];
+        };
+        MyTeamMemberDtoPageResponse: {
+            data: components["schemas"]["MyTeamMemberDtoPageDto"];
+        };
+        ShowPublicCardDto: {
+            locale: string | null;
+            isFallback: boolean;
+            id: string;
+            teamId: string;
+            seasonId: string;
+            title: string;
+            theme: string;
+            description: string;
+            cover: components["schemas"]["ImageDto"] | null;
+            bpm?: number;
+            source: string;
+            team: components["schemas"]["TeamRefDto"];
+            season: components["schemas"]["WorkSeasonDto"];
+        };
+        ShowPublicCardDtoListResponse: {
+            data: components["schemas"]["ShowPublicCardDto"][];
         };
         ShowLinksDto: {
             workIds: string[];
@@ -16184,6 +16378,12 @@ export interface components {
         };
         ShowLinksDtoResponse: {
             data: components["schemas"]["ShowLinksDto"];
+        };
+        ShowDtoListResponse: {
+            data: components["schemas"]["ShowDto"][];
+        };
+        CreditDtoListResponse: {
+            data: components["schemas"]["CreditDto"][];
         };
         ShowMusicInputDto: {
             musicId: string;
@@ -16944,7 +17144,15 @@ export interface components {
         HomeworkSubmissionDtoResponse: {
             data: components["schemas"]["HomeworkSubmissionDto"];
         };
+        LessonCourseDto: {
+            slug: string;
+            title: string;
+        };
         LearnLessonDto: {
+            course: components["schemas"]["LessonCourseDto"];
+            summary: string;
+            tips: string[];
+            mistakes: string[];
             id: string;
             courseId: string;
             stageId?: string;
@@ -17796,6 +18004,11 @@ export interface components {
             data: components["schemas"]["RedeemCodeDtoPageDto"];
         };
         LessonLearningDto: {
+            summary: {
+                [key: string]: string;
+            } | null;
+            tips: string[];
+            mistakes: string[];
             id: string;
             /** @enum {string} */
             kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
@@ -17807,6 +18020,11 @@ export interface components {
             data: components["schemas"]["LessonLearningDto"];
         };
         LessonLearningInputDto: {
+            summary?: {
+                [key: string]: string;
+            } | null;
+            tips?: string[];
+            mistakes?: string[];
             /** @enum {string} */
             kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
             stageId?: string | null;
@@ -19196,6 +19414,32 @@ export interface components {
         OrgPlanOfferDtoListResponse: {
             data: components["schemas"]["OrgPlanOfferDto"][];
         };
+        OrganizationPublicDto: {
+            locale: string | null;
+            isFallback: boolean;
+            id: string;
+            slug: string;
+            name: string;
+            type: string;
+            categories: string[];
+            regionCode: string;
+            city: string;
+            logo: components["schemas"]["ImageDto"] | null;
+            intro: string;
+            website?: string;
+            /** @enum {string} */
+            claimStatus: "UNCLAIMED" | "CLAIMED";
+            foundingPartner: boolean;
+        };
+        OrganizationPublicDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["OrganizationPublicDto"][];
+        };
+        OrganizationPublicDtoPageResponse: {
+            data: components["schemas"]["OrganizationPublicDtoPageDto"];
+        };
         OrganizationDto: {
             id: string;
             version: number;
@@ -19233,15 +19477,6 @@ export interface components {
             partnerId?: string;
             baseId?: string;
             payoutStatus: string;
-        };
-        OrganizationDtoPageDto: {
-            total: number;
-            page: number;
-            pageSize: number;
-            items: components["schemas"]["OrganizationDto"][];
-        };
-        OrganizationDtoPageResponse: {
-            data: components["schemas"]["OrganizationDtoPageDto"];
         };
         OrgStatsDto: {
             profileViews: number;
@@ -19283,8 +19518,8 @@ export interface components {
         OrgCenterDtoResponse: {
             data: components["schemas"]["OrgCenterDto"];
         };
-        OrganizationDtoResponse: {
-            data: components["schemas"]["OrganizationDto"];
+        OrganizationPublicDtoResponse: {
+            data: components["schemas"]["OrganizationPublicDto"];
         };
         OrgMemberDto: {
             id: string;
@@ -19383,6 +19618,9 @@ export interface components {
             /** Format: uri */
             website?: string;
             version: number;
+        };
+        OrganizationDtoResponse: {
+            data: components["schemas"]["OrganizationDto"];
         };
         OrgStatsDtoResponse: {
             data: components["schemas"]["OrgStatsDto"];
@@ -19528,6 +19766,15 @@ export interface components {
         };
         OrgPromotionDtoResponse: {
             data: components["schemas"]["OrgPromotionDto"];
+        };
+        OrganizationDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["OrganizationDto"][];
+        };
+        OrganizationDtoPageResponse: {
+            data: components["schemas"]["OrganizationDtoPageDto"];
         };
         OrganizationInputDto: {
             slug: string;
@@ -19769,6 +20016,15 @@ export interface components {
         };
         TeamInviteLandingDtoResponse: {
             data: components["schemas"]["TeamInviteLandingDto"];
+        };
+        TeamMemberDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["TeamMemberDto"][];
+        };
+        TeamMemberDtoPageResponse: {
+            data: components["schemas"]["TeamMemberDtoPageDto"];
         };
         GuardianInvitationDto: {
             id: string;
@@ -20223,33 +20479,8 @@ export interface components {
             title: string;
             phase: string;
         };
-        WorkSeasonDto: {
-            id: string;
-            year: number;
-            name: string;
-        };
         RankingDivisionDto: {
             code: string;
-            name: string;
-        };
-        ImageDto: {
-            id: string;
-            url: string;
-            width: number | null;
-            height: number | null;
-            alt: string;
-        };
-        TeamRefDto: {
-            id: string;
-            slug: string;
-            name: string;
-            logo: components["schemas"]["ImageDto"] | null;
-            /** @description 所属国家或地区 ISO 3166-1 代码，用于显示旗帜 */
-            countryCode: string;
-        };
-        WorkEventDto: {
-            id: string;
-            slug: string;
             name: string;
         };
         WorkCardDto: {
@@ -20926,40 +21157,6 @@ export interface components {
         };
         TeamDetailDtoResponse: {
             data: components["schemas"]["TeamDetailDto"];
-        };
-        VideoPlayDto: {
-            hlsUrl: string;
-            /** Format: date-time */
-            expiresAt: string;
-        };
-        WorkVoteDto: {
-            campaignId: string;
-            itemId: string;
-            phase: string;
-            voteCount: number | null;
-        };
-        WorkDetailDto: {
-            locale: string | null;
-            isFallback: boolean;
-            id: string;
-            title: string;
-            cover: components["schemas"]["ImageDto"] | null;
-            durationSec: number | null;
-            team: components["schemas"]["TeamRefDto"] | null;
-            event: components["schemas"]["WorkEventDto"] | null;
-            season: components["schemas"]["WorkSeasonDto"];
-            likeCount: number;
-            favoriteCount: number;
-            viewCount: number;
-            featured: boolean;
-            /** Format: date-time */
-            publishedAt: string;
-            description: string;
-            play: components["schemas"]["VideoPlayDto"] | null;
-            liked: boolean;
-            favorited: boolean;
-            votes: components["schemas"]["WorkVoteDto"][];
-            availableLocales: string[];
         };
         WorkDetailDtoResponse: {
             data: components["schemas"]["WorkDetailDto"];
@@ -23311,6 +23508,8 @@ export interface components {
             };
             createdByName: string | null;
             updatedByName: string | null;
+            tips: string[];
+            mistakes: string[];
             /** @enum {string} */
             kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
             stageId: string | null;
@@ -41921,7 +42120,9 @@ export interface operations {
     };
     PlanGraphPublicController_getPeopleId: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -41935,7 +42136,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonDtoResponse"];
+                    "application/json": components["schemas"]["PersonPublicDtoResponse"];
                 };
             };
             /** @description 旧档案合并至 Location 指向的公开档案 */
@@ -42030,7 +42231,9 @@ export interface operations {
     };
     PlanGraphPublicController_getShowsId: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -42044,7 +42247,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShowDtoResponse"];
+                    "application/json": components["schemas"]["ShowPublicDtoResponse"];
                 };
             };
             /** @description 旧档案合并至 Location 指向的公开档案 */
@@ -43004,7 +43207,9 @@ export interface operations {
     };
     PlanGraphPublicController_getPeopleIdResume: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -43018,7 +43223,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonResumeDtoResponse"];
+                    "application/json": components["schemas"]["PersonPublicResumeDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -43106,7 +43311,9 @@ export interface operations {
     };
     PlanGraphPublicController_getShowsIdCredits: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -43120,7 +43327,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreditDtoListResponse"];
+                    "application/json": components["schemas"]["CreditPublicDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -44073,7 +44280,9 @@ export interface operations {
     };
     PlanGraphPublicController_getteamShows: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -44087,7 +44296,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShowDtoListResponse"];
+                    "application/json": components["schemas"]["ShowPublicCardDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -44532,6 +44741,7 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                lang?: string;
             };
             header?: never;
             path?: never;
@@ -44544,7 +44754,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TeamMemberDtoPageResponse"];
+                    "application/json": components["schemas"]["MyTeamMemberDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -78186,6 +78396,7 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                lang?: string;
             };
             header?: never;
             path?: never;
@@ -78198,7 +78409,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganizationDtoPageResponse"];
+                    "application/json": components["schemas"]["OrganizationPublicDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -78397,7 +78608,9 @@ export interface operations {
     };
     PlanOrganizationsPublicController_getOrgsSlug: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -78411,7 +78624,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganizationDtoResponse"];
+                    "application/json": components["schemas"]["OrganizationPublicDtoResponse"];
                 };
             };
             /** @description 旧机构入口重定向到合并后的公开档案 */

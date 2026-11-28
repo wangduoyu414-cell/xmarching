@@ -117,6 +117,8 @@ export class LessonPatchDto extends PartialType(LessonInputDto, { skipNullProper
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
 export class AdminLessonDto extends AdminContentDto {
+  @ApiProperty({ type: [String] }) tips!: string[];
+  @ApiProperty({ type: [String] }) mistakes!: string[];
   @ApiProperty({ enum: ['VIDEO', 'AVATAR_3D', 'DRILL_3D', 'LIVE_REPLAY', 'QUIZ'] }) kind!: string;
   @ApiProperty({ type: String, nullable: true }) stageId!: string | null;
   @ApiProperty({ type: String, nullable: true }) timelineId!: string | null;

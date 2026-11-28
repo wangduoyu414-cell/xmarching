@@ -110,7 +110,18 @@ export class GraphCatalog {
       status: row.status,
       ...Object.fromEntries(
         [...fields[kind], ...readonlyFields[kind]]
-          .filter((k) => row[k] !== null && row[k] !== undefined && !(publicView && k === 'userId'))
+          .filter(
+            (k) =>
+              row[k] !== null &&
+              row[k] !== undefined &&
+              !(
+                publicView &&
+                (k === 'userId' ||
+                  (kind === 'orgs' &&
+                    readonlyFields.orgs.includes(k) &&
+                    !['claimStatus', 'foundingPartner'].includes(k)))
+              ),
+          )
           .map((k) => [k, row[k] instanceof Date ? row[k].toISOString() : row[k]]),
       ),
       ...(publicView && kind === 'orgs'
@@ -192,9 +203,12 @@ export class GraphCatalog {
       throw new BizException('NOT_FOUND');
     if (
       kind === 'shows' &&
-      !(await tx.team.findFirst({
+      (!(await tx.team.findFirst({
         where: { id: String(row.teamId), status: 'PUBLISHED', deletedAt: null },
-      }))
+      })) ||
+        !(await tx.season.findFirst({
+          where: { id: String(row.seasonId), status: 'PUBLISHED', deletedAt: null },
+        })))
     )
       throw new BizException('NOT_FOUND');
     return row;

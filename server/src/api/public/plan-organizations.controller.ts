@@ -1,3 +1,6 @@
+import { Settings } from '../../domain/site/settings';
+import { GraphPublic } from '../../domain/ecosystem/graph-public';
+import { GraphReadQueryDto, OrganizationPublicDto } from '../../domain/ecosystem/graph-public.dto';
 import { Response } from 'express';
 import { OrgMemberPatchDto } from '../../domain/ecosystem/organizations.dto';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
@@ -9,6 +12,7 @@ import { planWrite } from '../../common/plan-mutation';
 import { PlanMutation } from '../../common/plan-mutation';
 import {
   Controller,
+  Header,
   Req,
   Res,
   Param,
@@ -20,7 +24,14 @@ import {
   Delete,
   HttpCode,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiExtension,
+  ApiParam,
+  ApiResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import { ErrorResponseDto } from '../../common/response.dto';
@@ -54,6 +65,8 @@ import {
 export class PlanOrganizationsPublicController {
   constructor(
     private readonly catalog: GraphCatalog,
+    private readonly publicViews: GraphPublic,
+    private readonly settings: Settings,
     private readonly orgs: GraphOrganizations,
     private readonly idem: Idempotency,
   ) {}
@@ -100,9 +113,10 @@ export class PlanOrganizationsPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @Public()
-  @ApiDataResponse(OrganizationDto, { page: true })
-  getOrgs(@Query() query: PlanListQueryDto) {
-    return this.catalog.list('orgs', query);
+  @ApiDataResponse(OrganizationPublicDto, { page: true })
+  @Header('Cache-Control', 'no-store')
+  async getOrgs(@Req() req: HttpRequest, @Query() query: GraphReadQueryDto) {
+    return this.publicViews.organizations(query, await this.settings.language(req));
   }
 
   @Get('org-center/:orgId')
@@ -136,10 +150,15 @@ export class PlanOrganizationsPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiParam({ name: 'slug', type: String })
-  @ApiDataResponse(OrganizationDto)
+  @ApiDataResponse(OrganizationPublicDto)
+  @ApiQuery({ name: 'lang', required: false, type: String })
   @ApiResponse({ status: 308, description: '旧机构入口重定向到合并后的公开档案' })
-  async getOrgsSlug(@Param('slug') slug: string, @Res({ passthrough: true }) res: Response) {
-    const row = await this.catalog.detail('orgs', slug);
+  async getOrgsSlug(
+    @Req() req: HttpRequest,
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const row = await this.publicViews.organization(slug, await this.settings.language(req));
     const canonicalSlug = String((row as Record<string, unknown>).slug);
     if (canonicalSlug !== slug)
       res.status(308).setHeader('Location', '/api/v1/orgs/' + canonicalSlug);
