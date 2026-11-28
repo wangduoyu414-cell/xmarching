@@ -50,7 +50,7 @@
 | WP2.9 直播 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | TRTC：待账号 |
 | WP2.10 AI 伴学 v1 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 大模型：待账号 |
 | WP2.11 录像作业与按拍点评 | P0 | 6 | 乐团/声部作业与按拍点评代码/后台/本地完成；CAMP 已接通，FR-19 可接。验证见 [作业](backend-homework-report.md) / [学习营](backend-camps-report.md)，北京/真机待验。 | 未开始 | — |
-| WP2.12 开通与付费 | P0 | 6 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 支付：待商户 |
+| WP2.12 开通与付费 | P0 | 6 | 代码/后台、本地流程完成：7 模块端到端、8 既有支付回归、8 单元/契约通过；演示、家长审批、席位/兑换、到账与退款齐备，待学堂/北京/真实商户。见 [证据](backend-learning-commerce-report.md) | 未开始 | 支付：待商户 |
 | WP2.13 频道与聊天 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 即时通讯：待账号 |
 | WP2.14 教师工作台 v1 `/learn/teach` | P0 | 6 | 请假/周出勤、乐团/声部/营作业列表、评分、按拍点评及营内名单接口代码与本地完成；教师前端待接。见 WP1.10 / WP2.11 / [学习营](backend-camps-report.md)。 | 未开始 | — |
 | WP3.1 赛季清单 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |

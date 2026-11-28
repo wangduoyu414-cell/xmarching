@@ -1,3 +1,4 @@
+import { syncUserGroups } from '../courses/learning-grants';
 import { Injectable } from '@nestjs/common';
 import { resolveText } from '../../common/i18n';
 import { randomBytes } from 'node:crypto';
@@ -313,6 +314,7 @@ export class TeamInvites {
         ...member,
         inviteId: invite.id,
       });
+      await syncUserGroups(tx, p.id);
       return memberView(member);
     });
   }
@@ -483,6 +485,7 @@ export class TeamInvites {
         row,
         reason,
       );
+      if (row.userId) await syncUserGroups(tx, row.userId);
       return memberView(row);
     });
   }
@@ -570,6 +573,7 @@ export class TeamInvites {
         old,
         row,
       );
+      if (row.userId) await syncUserGroups(tx, row.userId);
       return memberView(row);
     });
   }
@@ -605,6 +609,7 @@ export class TeamInvites {
         : await tx.teamMember.create({ data: { id: ulid(), teamId, userId: p.id, ...data } });
       await this.notifyManagers(tx, teamId, '收到入团申请', '有一名成员等待入团确认。');
       await this.access.log(tx, p, actor, 'team_member.apply', 'team_members', row.id, old, row);
+      if (row.userId) await syncUserGroups(tx, row.userId);
       return memberView(row);
     });
   }

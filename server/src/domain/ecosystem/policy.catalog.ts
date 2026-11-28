@@ -98,6 +98,20 @@ const P: PolicyScope[] = ['PLATFORM'];
 // Ordered options are least permissive first. Business values use OVERRIDE with locked ancestors.
 export const POLICY_CATALOG: readonly PolicyDefinition[] = [
   policy(
+    'learning.commerce',
+    '学堂开通额度',
+    'learning',
+    P,
+    'OBJECT_STRICT',
+    object({
+      maxMonths: 3,
+      redeemMonths: 3,
+      paymentMinutes: 30,
+      maxBatchCodes: 1000,
+      maxGroupSeats: 1000,
+    }),
+  ),
+  policy(
     'learning.attendance',
     '打卡与出勤规则',
     'learning',

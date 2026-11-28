@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP2.12 开通与付费
+
+- 实现原 22 项草案并增加 12 项套餐/订单/支付/导出操作；七表迁移、后台、演示齐备。LearnOrder 复用支付与对账，家长审批绑定具体报价；团体席位按当前范围分配，兑换码加密，退款撤回权益。见 [交付证据](../docs/handoff/backend-learning-commerce-report.md)。
+- 增加 learning.commerce 默认配置、learning_entitlement 站内通知及 LEARN_ORDER 支付业务；iOS 微信响应省略价格。家长请求新增 PURCHASE 与明确报价，未付款的授权失效回执隔离为可退款异常。
+- 617 项计划操作（399 实现、22 沿用、196 草案）；OpenAPI 818 路径、1062 操作、1469 schema，api-types 同步；功能默认开关不变。
+
 ## 2026-11-28 · 学习营与挑战
 
 - 实现原 11 项营/挑战草案并新增 8 项详情、报名管理与候选人操作；三表迁移、CAMP 作业/打卡、后台和演示齐备，见 [交付证据](../docs/handoff/backend-camps-report.md)。退营/换人实时撤权，名单不公开。

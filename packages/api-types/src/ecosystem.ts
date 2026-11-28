@@ -39,6 +39,65 @@ export const ecosystemCatalog = {
   },
   policies: [
     {
+      key: 'learning.commerce',
+      label: '学堂开通额度',
+      feature: 'learning',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'maxMonths',
+            value: '3',
+          },
+          {
+            key: 'redeemMonths',
+            value: '3',
+          },
+          {
+            key: 'paymentMinutes',
+            value: '30',
+          },
+          {
+            key: 'maxBatchCodes',
+            value: '1000',
+          },
+          {
+            key: 'maxGroupSeats',
+            value: '1000',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'maxMonths',
+            value: '3',
+          },
+          {
+            key: 'redeemMonths',
+            value: '3',
+          },
+          {
+            key: 'paymentMinutes',
+            value: '30',
+          },
+          {
+            key: 'maxBatchCodes',
+            value: '1000',
+          },
+          {
+            key: 'maxGroupSeats',
+            value: '1000',
+          },
+        ],
+      },
+      options: [],
+      description: '学堂开通额度',
+    },
+    {
       key: 'learning.attendance',
       label: '打卡与出勤规则',
       feature: 'learning',
@@ -1546,6 +1605,13 @@ export const ecosystemCatalog = {
     requireBoth: true,
   },
   notifications: [
+    {
+      key: 'learning_entitlement',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
     {
       key: 'leave_result',
       category: 'APPLICATIONS',

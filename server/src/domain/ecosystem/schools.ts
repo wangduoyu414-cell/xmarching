@@ -1,3 +1,4 @@
+import { syncUserGroups } from '../courses/learning-grants';
 import beijingSchools from './beijing-schools-2026.json';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -542,6 +543,7 @@ export class EcosystemSchools implements OnModuleInit {
         '有一项学校归属申请待审核。',
         '/learn/manage',
       );
+      await syncUserGroups(tx, row.userId);
       return affiliationView(row);
     });
   }
@@ -608,6 +610,7 @@ export class EcosystemSchools implements OnModuleInit {
       '学校归属审核已处理',
       decision === 'APPROVE' ? '你的学校归属已通过。' : '学校归属未通过，请核对信息后重新申请。',
     );
+    await syncUserGroups(tx, row.userId);
     return affiliationView(row);
   }
   async reviewAffiliation(

@@ -42,6 +42,7 @@ export const optionSources: Record<string, string> = {
   track: 'expert-specialties',
   teacherId: 'experts',
   courseId: 'courses',
+  packageId: 'learn-packages',
   stageId: 'course-stages',
   homeworkId: 'homework',
   campId: 'camps',
@@ -653,6 +654,25 @@ export function Field({
   else if (name === 'regionCode')
     control = (
       <ReferenceSelect resource="regions" labelText={l} value={value} onChange={onChange} code />
+    );
+  else if (name === 'resourceIds' && ['COURSE', 'STAGE'].includes(String(context.resourceType)))
+    control = (
+      <ReferenceSelect
+        resource={context.resourceType === 'COURSE' ? 'courses' : 'course-stages'}
+        labelText={l}
+        value={value}
+        onChange={onChange}
+        multiple
+      />
+    );
+  else if (name === 'buyerId' && ['SCHOOL', 'TEAM'].includes(String(context.buyerType)))
+    control = (
+      <ReferenceSelect
+        resource={context.buyerType === 'SCHOOL' ? 'schools' : 'teams'}
+        labelText={l}
+        value={value}
+        onChange={onChange}
+      />
     );
   else if (optionSources[name])
     control = (

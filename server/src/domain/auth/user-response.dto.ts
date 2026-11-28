@@ -70,7 +70,7 @@ export class VerifyOldResultDto {
   @ApiProperty({ type: 'integer' }) expiresIn!: number;
 }
 export class DeletionBlockerDto {
-  @ApiProperty({ enum: ['ORDER', 'REGISTRATION'] }) type!: string;
+  @ApiProperty({ enum: ['ORDER', 'REGISTRATION', 'LEARN_ORDER'] }) type!: string;
   @ApiProperty() refNo!: string;
   @ApiProperty() status!: string;
 }

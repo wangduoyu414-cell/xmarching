@@ -44520,7 +44520,6 @@
     },
     "/api/v1/group-activations": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningPublicController_postGroupActivations",
         "parameters": [
           {
@@ -44655,16 +44654,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -44676,11 +44665,11 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/group-activations",
+        "summary": "POST /api/v1/group-activations",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/homework": {
@@ -44839,7 +44828,6 @@
     },
     "/api/v1/learn-orders": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningPublicController_postLearnOrders",
         "parameters": [
           {
@@ -44974,16 +44962,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -44995,11 +44973,11 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/learn-orders",
+        "summary": "POST /api/v1/learn-orders",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/leave-requests": {
@@ -45158,7 +45136,6 @@
     },
     "/api/v1/redeem": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningPublicController_postRedeem",
         "parameters": [
           {
@@ -45293,16 +45270,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -45314,16 +45281,15 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/redeem",
+        "summary": "POST /api/v1/redeem",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/entitlements": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningPublicController_getMeEntitlements",
         "parameters": [],
         "responses": {
@@ -45417,16 +45383,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -45438,11 +45394,11 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/me/entitlements",
+        "summary": "GET /api/v1/me/entitlements",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/stamps": {
@@ -46087,7 +46043,6 @@
     },
     "/api/v1/learn-orders/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningPublicController_getLearnOrdersId",
         "parameters": [
           {
@@ -46190,16 +46145,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -46211,11 +46156,11 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/learn-orders/{id}",
+        "summary": "GET /api/v1/learn-orders/{id}",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/lessons/{id}": {
@@ -46658,7 +46603,6 @@
     },
     "/api/v1/learn-orders/{id}/pay": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningPublicController_postLearnOrdersIdPay",
         "parameters": [
           {
@@ -46801,16 +46745,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -46822,11 +46756,11 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/learn-orders/{id}/pay",
+        "summary": "POST /api/v1/learn-orders/{id}/pay",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/lessons/{id}/timeline": {
@@ -50570,6 +50504,875 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/learn-packages": {
+      "get": {
+        "operationId": "PlanLearningPublicController_getLearnPackages",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnPackagePublicDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "GET /api/v1/learn-packages",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/me/learn-orders": {
+      "get": {
+        "operationId": "PlanLearningPublicController_getMeLearnOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnOrderDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/me/learn-orders",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/learn-orders/{id}/payment-status": {
+      "get": {
+        "operationId": "PlanLearningPublicController_getLearnOrdersIdPaymentStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPaymentDtoNullableResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/learn-orders/{id}/payment-status",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/learn-orders/{id}/payment/close": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postLearnOrdersIdPaymentClose",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/learn-orders/{id}/payment/close",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/group-activations/{id}": {
+      "get": {
+        "operationId": "PlanLearningPublicController_getGroupActivationsId",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupActivationDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/group-activations/{id}",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/learn-orders/{id}/cancel": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postLearnOrdersIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnOrderDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/learn-orders/{id}/cancel",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/admin/v1/camps": {
       "get": {
         "operationId": "PlanLearningAdminController_getCamps",
@@ -51700,7 +52503,6 @@
     },
     "/api/admin/v1/group-activations": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getGroupActivations",
         "parameters": [
           {
@@ -51733,11 +52535,10 @@
             }
           },
           {
-            "name": "q",
+            "name": "packageId",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
               "type": "string"
             }
           },
@@ -51746,100 +52547,14 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "REVOKED",
+                "EXPIRED",
+                "CANCELLED",
+                "PENDING_PAYMENT"
+              ]
             }
           }
         ],
@@ -51934,16 +52649,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -51963,14 +52668,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/group-activations",
+        "summary": "GET /api/admin/v1/group-activations",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_postGroupActivations",
         "parameters": [
           {
@@ -52105,16 +52809,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -52134,11 +52828,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/group-activations",
+        "summary": "POST /api/admin/v1/group-activations",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/homework": {
@@ -52654,7 +53348,6 @@
     },
     "/api/admin/v1/learn-orders": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getLearnOrders",
         "parameters": [
           {
@@ -52683,116 +53376,6 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
               "type": "string"
             }
           }
@@ -52888,16 +53471,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -52917,16 +53490,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/learn-orders",
+        "summary": "GET /api/admin/v1/learn-orders",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/learn-packages": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getLearnPackages",
         "parameters": [
           {
@@ -52963,109 +53535,23 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
               "type": "string"
             }
           },
           {
-            "name": "status",
+            "name": "resourceId",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
               "type": "string"
             }
           },
           {
-            "name": "region",
+            "name": "enabled",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -53160,16 +53646,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -53189,14 +53665,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/learn-packages",
+        "summary": "GET /api/admin/v1/learn-packages",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_postLearnPackages",
         "parameters": [
           {
@@ -53331,16 +53806,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -53360,11 +53825,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/learn-packages",
+        "summary": "POST /api/admin/v1/learn-packages",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/leave-requests": {
@@ -53630,7 +54095,6 @@
     },
     "/api/admin/v1/redeem-code-batches": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getRedeemCodeBatches",
         "parameters": [
           {
@@ -53663,11 +54127,10 @@
             }
           },
           {
-            "name": "q",
+            "name": "packageId",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
               "type": "string"
             }
           },
@@ -53676,100 +54139,14 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "REVOKED",
+                "EXPIRED",
+                "CANCELLED",
+                "PENDING_PAYMENT"
+              ]
             }
           }
         ],
@@ -53864,16 +54241,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -53893,14 +54260,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/redeem-code-batches",
+        "summary": "GET /api/admin/v1/redeem-code-batches",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_postRedeemCodeBatches",
         "parameters": [
           {
@@ -54035,16 +54401,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -54064,11 +54420,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/redeem-code-batches",
+        "summary": "POST /api/admin/v1/redeem-code-batches",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/skill-nodes": {
@@ -56236,7 +56592,6 @@
     },
     "/api/admin/v1/group-activations/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getGroupActivationsId",
         "parameters": [
           {
@@ -56339,16 +56694,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -56368,14 +56713,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/group-activations/{id}",
+        "summary": "GET /api/admin/v1/group-activations/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_patchGroupActivationsId",
         "parameters": [
           {
@@ -56518,16 +56862,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -56547,11 +56881,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/group-activations/{id}",
+        "summary": "PATCH /api/admin/v1/group-activations/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/homework-submissions/{id}": {
@@ -56984,7 +57318,6 @@
     },
     "/api/admin/v1/learn-orders/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getLearnOrdersId",
         "parameters": [
           {
@@ -57087,16 +57420,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -57116,16 +57439,15 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/learn-orders/{id}",
+        "summary": "GET /api/admin/v1/learn-orders/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/learn-packages/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getLearnPackagesId",
         "parameters": [
           {
@@ -57228,16 +57550,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -57257,14 +57569,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/learn-packages/{id}",
+        "summary": "GET /api/admin/v1/learn-packages/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_patchLearnPackagesId",
         "parameters": [
           {
@@ -57407,16 +57718,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -57436,11 +57737,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/learn-packages/{id}",
+        "summary": "PATCH /api/admin/v1/learn-packages/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/leave-requests/{id}": {
@@ -57714,7 +58015,6 @@
     },
     "/api/admin/v1/redeem-code-batches/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getRedeemCodeBatchesId",
         "parameters": [
           {
@@ -57817,16 +58117,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -57846,14 +58136,13 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/redeem-code-batches/{id}",
+        "summary": "GET /api/admin/v1/redeem-code-batches/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_patchRedeemCodeBatchesId",
         "parameters": [
           {
@@ -57996,16 +58285,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -58025,11 +58304,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/redeem-code-batches/{id}",
+        "summary": "PATCH /api/admin/v1/redeem-code-batches/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/skill-nodes/{id}": {
@@ -59241,7 +59520,6 @@
     },
     "/api/admin/v1/learn-orders/{id}/confirm-offline": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_postLearnOrdersIdConfirmOffline",
         "parameters": [
           {
@@ -59384,16 +59662,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -59413,11 +59681,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/learn-orders/{id}/confirm-offline",
+        "summary": "POST /api/admin/v1/learn-orders/{id}/confirm-offline",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/leave-requests/{id}/review": {
@@ -59592,9 +59860,16 @@
     },
     "/api/admin/v1/redeem-code-batches/{id}/codes": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanLearningAdminController_getRedeemCodeBatchesIdCodes",
         "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -59620,124 +59895,6 @@
             "name": "sort",
             "required": false,
             "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
             "schema": {
               "type": "string"
             }
@@ -59834,16 +59991,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -59863,11 +60010,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/redeem-code-batches/{id}/codes",
+        "summary": "GET /api/admin/v1/redeem-code-batches/{id}/codes",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/timelines/{id}/publish": {
@@ -62011,6 +62158,945 @@
           }
         ],
         "summary": "营负责人候选（成年有效用户，仅昵称与 ID）",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/learn-orders/{id}/refund-offline": {
+      "post": {
+        "operationId": "PlanLearningAdminController_postLearnOrdersIdRefundOffline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearnOfflineRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnOrderDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /api/admin/v1/learn-orders/{id}/refund-offline",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/learn-orders/{id}/payments": {
+      "get": {
+        "operationId": "PlanLearningAdminController_getLearnOrdersIdPayments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentRecordDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GET /api/admin/v1/learn-orders/{id}/payments",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/learn-orders/{id}/payment/refund": {
+      "post": {
+        "operationId": "PlanLearningAdminController_postLearnOrdersIdPaymentRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentViewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /api/admin/v1/learn-orders/{id}/payment/refund",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/learn-orders/{id}/payments/{paymentId}/refresh": {
+      "post": {
+        "operationId": "PlanLearningAdminController_postLearnOrdersIdPaymentsPaymentIdRefresh",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentViewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /api/admin/v1/learn-orders/{id}/payments/{paymentId}/refresh",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/learn-orders/{id}/cancel": {
+      "post": {
+        "operationId": "PlanLearningAdminController_postLearnOrdersIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnOrderDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /api/admin/v1/learn-orders/{id}/cancel",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/redeem-code-batches/{id}/codes/export": {
+      "get": {
+        "operationId": "PlanLearningAdminController_getRedeemCodeBatchesIdCodesExport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel workbook",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "导出本批次兑换码（含未使用的凭证）",
         "tags": [
           "Plan · learning · admin"
         ],
@@ -160000,7 +161086,8 @@
               "type": "string",
               "enum": [
                 "ORDER",
-                "REGISTRATION"
+                "REGISTRATION",
+                "LEARN_ORDER"
               ]
             }
           }
@@ -185262,6 +186349,18 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "buyerName": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "learnOrderId": {
+            "type": "string"
+          },
+          "grantReason": {
+            "type": "string"
+          },
           "buyerType": {
             "type": "string",
             "enum": [
@@ -185314,6 +186413,8 @@
           "version",
           "createdAt",
           "updatedAt",
+          "buyerName",
+          "packageName",
           "buyerType",
           "buyerId",
           "packageId",
@@ -185327,6 +186428,15 @@
       "GroupActivationInputDto": {
         "type": "object",
         "properties": {
+          "expectedAmount": {
+            "type": "number",
+            "description": "个人申请必须确认总金额；后台人工授权不收款"
+          },
+          "reason": {
+            "type": "string",
+            "description": "后台人工授权必填",
+            "maxLength": 500
+          },
           "buyerType": {
             "type": "string",
             "enum": [
@@ -185569,6 +186679,9 @@
       "EntitlementDto": {
         "type": "object",
         "properties": {
+          "packageId": {
+            "type": "string"
+          },
           "id": {
             "type": "string",
             "maxLength": 64
@@ -185610,6 +186723,7 @@
           }
         },
         "required": [
+          "packageId",
           "id",
           "resourceType",
           "resourceId",
@@ -185622,6 +186736,25 @@
       "LearnOrderDto": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "number"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "priceHidden": {
+            "type": "boolean"
+          },
+          "amountBase": {
+            "type": "number"
+          },
+          "groupActivationId": {
+            "type": "string"
+          },
+          "paymentDeadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "id": {
             "type": "string",
             "maxLength": 64
@@ -185667,12 +186800,14 @@
           }
         },
         "required": [
+          "version",
+          "packageName",
+          "priceHidden",
+          "paymentDeadlineAt",
           "id",
           "userId",
           "packageId",
           "months",
-          "amount",
-          "currency",
           "status",
           "entitlements"
         ]
@@ -186358,6 +187493,12 @@
       "PlanPaymentDto": {
         "type": "object",
         "properties": {
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string",
             "maxLength": 64
@@ -186369,6 +187510,7 @@
               "PAID",
               "CLOSED",
               "FAILED",
+              "REFUNDING",
               "REFUNDED"
             ]
           },
@@ -186420,6 +187562,10 @@
       "PlanPayInputDto": {
         "type": "object",
         "properties": {
+          "expectedAmountBase": {
+            "type": "number",
+            "minimum": 1
+          },
           "method": {
             "type": "string",
             "enum": [
@@ -188038,6 +189184,194 @@
           "version"
         ]
       },
+      "LearnPackagePublicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "resourceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "resourceType": {
+            "type": "string",
+            "enum": [
+              "COURSE",
+              "STAGE"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "priceHidden": {
+            "type": "boolean"
+          },
+          "purchaseAllowed": {
+            "type": "boolean"
+          },
+          "monthlyPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maxMonths": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "code",
+          "name",
+          "resourceIds",
+          "resourceType",
+          "currency",
+          "enabled",
+          "priceHidden",
+          "purchaseAllowed",
+          "maxMonths"
+        ]
+      },
+      "LearnPackagePublicDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearnPackagePublicDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "LearnPackagePublicDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LearnPackagePublicDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LearnOrderDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearnOrderDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "LearnOrderDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LearnOrderDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PlanPaymentDtoNullableResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanPaymentDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CampInputDto": {
         "type": "object",
         "properties": {
@@ -188340,51 +189674,6 @@
           "data"
         ]
       },
-      "LearnOrderDtoPageDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LearnOrderDto"
-            }
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "pageSize",
-          "items"
-        ]
-      },
-      "LearnOrderDtoPageResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LearnOrderDtoPageDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
       "LearnPackageDto": {
         "type": "object",
         "properties": {
@@ -188583,6 +189872,14 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "packageName": {
+            "type": "string"
+          },
+          "months": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3
+          },
           "packageId": {
             "type": "string",
             "maxLength": 64
@@ -188618,6 +189915,8 @@
           "version",
           "createdAt",
           "updatedAt",
+          "packageName",
+          "months",
           "packageId",
           "count",
           "validTo",
@@ -188674,6 +189973,12 @@
       "RedeemCodeBatchInputDto": {
         "type": "object",
         "properties": {
+          "months": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "省略时使用 learning.commerce.redeemMonths"
+          },
           "packageId": {
             "type": "string",
             "maxLength": 64
@@ -189628,6 +190933,15 @@
       "GroupActivationPatchDto": {
         "type": "object",
         "properties": {
+          "expectedAmount": {
+            "type": "number",
+            "description": "个人申请必须确认总金额；后台人工授权不收款"
+          },
+          "reason": {
+            "type": "string",
+            "description": "后台人工授权必填",
+            "maxLength": 500
+          },
           "buyerType": {
             "type": "string",
             "enum": [
@@ -189656,6 +190970,13 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "CANCELLED"
+            ]
           },
           "version": {
             "type": "integer",
@@ -189714,6 +191035,12 @@
       "RedeemCodeBatchPatchDto": {
         "type": "object",
         "properties": {
+          "months": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "省略时使用 learning.commerce.redeemMonths"
+          },
           "packageId": {
             "type": "string",
             "maxLength": 64
@@ -189730,6 +191057,13 @@
           "channel": {
             "type": "string",
             "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
           },
           "version": {
             "type": "integer",
@@ -190517,6 +191851,371 @@
         "required": [
           "kind",
           "version"
+        ]
+      },
+      "LearnOfflineRefundDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string"
+          },
+          "refundedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "amount",
+          "currency",
+          "refundedAt",
+          "reference",
+          "reason"
+        ]
+      },
+      "CheckoutDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "redirect",
+              "qr",
+              "jsapi"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "AdminPaymentRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "businessType": {
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "REGISTRATION",
+              "LEARN_ORDER"
+            ]
+          },
+          "businessId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "WECHAT_PAY",
+              "ALIPAY",
+              "PAYPAL"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "JSAPI",
+              "H5",
+              "NATIVE",
+              "PC",
+              "WAP",
+              "PAYPAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "PAID",
+              "FAILED",
+              "CLOSED",
+              "REFUNDING",
+              "REFUNDED"
+            ]
+          },
+          "amount": {
+            "type": "integer"
+          },
+          "amountBase": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "refundAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "mockUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkout": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutDto"
+              }
+            ]
+          },
+          "channelMode": {
+            "type": "string"
+          },
+          "transactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "exception": {
+            "type": "string",
+            "nullable": true
+          },
+          "blocksOffline": {
+            "type": "boolean"
+          },
+          "refundRemark": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundRequestNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "restock": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "businessType",
+          "businessId",
+          "provider",
+          "method",
+          "status",
+          "amount",
+          "amountBase",
+          "currency",
+          "expiresAt",
+          "paidAt",
+          "refundAmount",
+          "mockUrl",
+          "checkout",
+          "channelMode",
+          "transactionId",
+          "exception",
+          "blocksOffline",
+          "refundRemark",
+          "refundRequestNo",
+          "restock"
+        ]
+      },
+      "AdminPaymentRecordDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPaymentRecordDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PaymentViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "businessType": {
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "REGISTRATION",
+              "LEARN_ORDER"
+            ]
+          },
+          "businessId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "WECHAT_PAY",
+              "ALIPAY",
+              "PAYPAL"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "JSAPI",
+              "H5",
+              "NATIVE",
+              "PC",
+              "WAP",
+              "PAYPAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "PAID",
+              "FAILED",
+              "CLOSED",
+              "REFUNDING",
+              "REFUNDED"
+            ]
+          },
+          "amount": {
+            "type": "integer"
+          },
+          "amountBase": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "refundAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "mockUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkout": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutDto"
+              }
+            ]
+          },
+          "channelMode": {
+            "type": "string"
+          },
+          "transactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "exception": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "businessType",
+          "businessId",
+          "provider",
+          "method",
+          "status",
+          "amount",
+          "amountBase",
+          "currency",
+          "expiresAt",
+          "paidAt",
+          "refundAmount",
+          "mockUrl",
+          "checkout",
+          "channelMode",
+          "transactionId",
+          "exception"
+        ]
+      },
+      "OnlineRefundDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string"
+          },
+          "retryClosed": {
+            "type": "boolean"
+          },
+          "expectedRefundRequestNo": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "remark": {
+            "type": "string"
+          },
+          "restock": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "amount",
+          "remark"
+        ]
+      },
+      "PaymentViewDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentViewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PlanScopeDto": {
@@ -199452,9 +201151,43 @@
           "data"
         ]
       },
+      "LearningPurchaseQuoteDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "packageVersion": {
+            "type": "number"
+          },
+          "months": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packageId",
+          "packageName",
+          "packageVersion",
+          "months",
+          "amount",
+          "currency"
+        ]
+      },
       "GuardianRequestDto": {
         "type": "object",
         "properties": {
+          "purchase": {
+            "$ref": "#/components/schemas/LearningPurchaseQuoteDto"
+          },
           "responderUserId": {
             "type": "string"
           },
@@ -199736,15 +201469,41 @@
           "data"
         ]
       },
+      "LearnPurchaseApprovalInputDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expectedAmount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "packageId",
+          "months",
+          "expectedAmount"
+        ]
+      },
       "GuardianConsentInputDto": {
         "type": "object",
         "properties": {
+          "purchase": {
+            "$ref": "#/components/schemas/LearnPurchaseApprovalInputDto"
+          },
           "kind": {
             "type": "string",
             "enum": [
               "ONBOARDING",
               "CAMERA",
-              "RAW_AUDIO"
+              "RAW_AUDIO",
+              "PURCHASE"
             ]
           },
           "guardianUserId": {
@@ -221242,144 +223001,6 @@
           "data"
         ]
       },
-      "CheckoutDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "redirect",
-              "qr",
-              "jsapi"
-            ]
-          },
-          "url": {
-            "type": "string"
-          },
-          "parameters": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "kind"
-        ]
-      },
-      "PaymentViewDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "businessType": {
-            "type": "string",
-            "enum": [
-              "ORDER",
-              "REGISTRATION"
-            ]
-          },
-          "businessId": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string",
-            "enum": [
-              "WECHAT_PAY",
-              "ALIPAY",
-              "PAYPAL"
-            ]
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "JSAPI",
-              "H5",
-              "NATIVE",
-              "PC",
-              "WAP",
-              "PAYPAL"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "CREATED",
-              "PAID",
-              "FAILED",
-              "CLOSED",
-              "REFUNDING",
-              "REFUNDED"
-            ]
-          },
-          "amount": {
-            "type": "integer"
-          },
-          "amountBase": {
-            "type": "integer"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "paidAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "refundAmount": {
-            "type": "number",
-            "nullable": true
-          },
-          "mockUrl": {
-            "type": "string",
-            "nullable": true
-          },
-          "checkout": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CheckoutDto"
-              }
-            ]
-          },
-          "channelMode": {
-            "type": "string"
-          },
-          "transactionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "exception": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "businessType",
-          "businessId",
-          "provider",
-          "method",
-          "status",
-          "amount",
-          "amountBase",
-          "currency",
-          "expiresAt",
-          "paidAt",
-          "refundAmount",
-          "mockUrl",
-          "checkout",
-          "channelMode",
-          "transactionId",
-          "exception"
-        ]
-      },
       "PaymentViewDtoNullableResponse": {
         "type": "object",
         "properties": {
@@ -221422,22 +223043,6 @@
         "required": [
           "method",
           "returnUrl"
-        ]
-      },
-      "PaymentViewDtoResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentViewDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
         ]
       },
       "PaymentCallbackDto": {
@@ -221535,181 +223140,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "AdminPaymentRecordDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "businessType": {
-            "type": "string",
-            "enum": [
-              "ORDER",
-              "REGISTRATION"
-            ]
-          },
-          "businessId": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string",
-            "enum": [
-              "WECHAT_PAY",
-              "ALIPAY",
-              "PAYPAL"
-            ]
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "JSAPI",
-              "H5",
-              "NATIVE",
-              "PC",
-              "WAP",
-              "PAYPAL"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "CREATED",
-              "PAID",
-              "FAILED",
-              "CLOSED",
-              "REFUNDING",
-              "REFUNDED"
-            ]
-          },
-          "amount": {
-            "type": "integer"
-          },
-          "amountBase": {
-            "type": "integer"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "paidAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "refundAmount": {
-            "type": "number",
-            "nullable": true
-          },
-          "mockUrl": {
-            "type": "string",
-            "nullable": true
-          },
-          "checkout": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CheckoutDto"
-              }
-            ]
-          },
-          "channelMode": {
-            "type": "string"
-          },
-          "transactionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "exception": {
-            "type": "string",
-            "nullable": true
-          },
-          "blocksOffline": {
-            "type": "boolean"
-          },
-          "refundRemark": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundRequestNo": {
-            "type": "string",
-            "nullable": true
-          },
-          "restock": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "businessType",
-          "businessId",
-          "provider",
-          "method",
-          "status",
-          "amount",
-          "amountBase",
-          "currency",
-          "expiresAt",
-          "paidAt",
-          "refundAmount",
-          "mockUrl",
-          "checkout",
-          "channelMode",
-          "transactionId",
-          "exception",
-          "blocksOffline",
-          "refundRemark",
-          "refundRequestNo",
-          "restock"
-        ]
-      },
-      "AdminPaymentRecordDtoListResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdminPaymentRecordDto"
-            }
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "OnlineRefundDto": {
-        "type": "object",
-        "properties": {
-          "paymentId": {
-            "type": "string"
-          },
-          "retryClosed": {
-            "type": "boolean"
-          },
-          "expectedRefundRequestNo": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
-          },
-          "remark": {
-            "type": "string"
-          },
-          "restock": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "amount",
-          "remark"
         ]
       },
       "PaymentDifferenceDto": {
@@ -221942,7 +223372,8 @@
             "type": "string",
             "enum": [
               "ORDER",
-              "REGISTRATION"
+              "REGISTRATION",
+              "LEARN_ORDER"
             ]
           },
           "refNo": {

@@ -150,6 +150,7 @@ enum FileStatus {
 }
 
 enum StatusLogEntityType {
+  LEARN_ORDER
   REGISTRATION
   ORDER
   MEMBERSHIP
@@ -1991,6 +1992,7 @@ model EventResult {
 enum PaymentBusinessType {
   ORDER
   REGISTRATION
+  LEARN_ORDER
 }
 
 enum PaymentStatus {
@@ -2629,6 +2631,7 @@ model GuardianRequest {
   responderUserId String    @map("responder_user_id") @db.Char(26)
   kind            String    @db.VarChar(20)
   targetId        String?   @map("target_id") @db.Char(26)
+  purchase        Json?
   summary         String    @db.VarChar(200)
   status          String    @default("PENDING") @db.VarChar(20)
   expiresAt       DateTime  @map("expires_at") @db.DateTime(3)
@@ -3130,4 +3133,126 @@ model Challenge {
 
   @@index([scopeType, scopeId, status, startAt])
   @@map("challenges")
+}
+
+model LearnPackage {
+  id           String   @id @db.Char(26)
+  code         String   @unique @db.VarChar(200)
+  name         String   @db.VarChar(200)
+  resourceType String   @map("resource_type") @db.VarChar(16)
+  resourceIds  Json     @map("resource_ids")
+  monthlyPrice Int      @map("monthly_price")
+  currency     String   @db.Char(3)
+  enabled      Boolean  @default(false)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("learn_packages")
+}
+
+model Entitlement {
+  id           String   @id @db.Char(26)
+  userId       String   @map("user_id") @db.Char(26)
+  packageId    String   @map("package_id") @db.Char(26)
+  resourceType String   @map("resource_type") @db.VarChar(16)
+  resourceId   String   @map("resource_id") @db.Char(26)
+  source       String   @db.VarChar(16)
+  sourceId     String   @map("source_id") @db.Char(26)
+  status       String   @default("ACTIVE") @db.VarChar(16)
+  validFrom    DateTime @map("valid_from") @db.DateTime(3)
+  validTo      DateTime @map("valid_to") @db.DateTime(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([userId, source, sourceId, resourceType, resourceId])
+  @@index([userId, status, validTo])
+  @@index([source, sourceId])
+  @@map("entitlements")
+}
+
+model GroupActivation {
+  id          String   @id @db.Char(26)
+  buyerType   String   @map("buyer_type") @db.VarChar(16)
+  buyerId     String   @map("buyer_id") @db.Char(26)
+  packageId   String   @map("package_id") @db.Char(26)
+  snapshot    Json
+  seats       Int
+  usedSeats   Int      @default(0) @map("used_seats")
+  validFrom   DateTime @map("valid_from") @db.DateTime(3)
+  validTo     DateTime @map("valid_to") @db.DateTime(3)
+  paymentId   String?  @map("payment_id") @db.Char(26)
+  grantReason String?  @map("grant_reason") @db.VarChar(500)
+  status      String   @default("PENDING_PAYMENT") @db.VarChar(20)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([buyerType, buyerId, status])
+  @@map("group_activations")
+}
+
+model GroupSeat {
+  groupId     String   @map("group_id") @db.Char(26)
+  userId      String   @map("user_id") @db.Char(26)
+  allocatedAt DateTime @default(now()) @map("allocated_at") @db.DateTime(3)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@map("group_seats")
+}
+
+model RedeemCodeBatch {
+  id        String   @id @db.Char(26)
+  packageId String   @map("package_id") @db.Char(26)
+  snapshot  Json
+  count     Int
+  months    Int
+  validTo   DateTime @map("valid_to") @db.DateTime(3)
+  channel   String   @db.VarChar(200)
+  status    String   @default("ACTIVE") @db.VarChar(16)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("redeem_code_batches")
+}
+
+model RedeemCode {
+  id         String    @id @db.Char(26)
+  batchId    String    @map("batch_id") @db.Char(26)
+  codeHash   String    @unique @map("code_hash") @db.Char(64)
+  codeCipher String    @map("code_cipher") @db.Text
+  status     String    @default("ACTIVE") @db.VarChar(16)
+  usedBy     String?   @map("used_by") @db.Char(26)
+  usedAt     DateTime? @map("used_at") @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([batchId, status])
+  @@map("redeem_codes")
+}
+
+model LearnOrder {
+  id                String    @id @db.Char(26)
+  userId            String    @map("user_id") @db.Char(26)
+  packageId         String    @map("package_id") @db.Char(26)
+  groupActivationId String?   @unique @map("group_activation_id") @db.Char(26)
+  guardianConsentId String?   @unique @map("guardian_consent_id") @db.Char(26)
+  snapshot          Json
+  months            Int
+  amount            Int
+  amountBase        Int       @map("amount_base")
+  currency          String    @db.Char(3)
+  status            String    @default("AWAITING_PAYMENT") @db.VarChar(20)
+  paymentDeadlineAt DateTime  @map("payment_deadline_at") @db.DateTime(3)
+  paymentId         String?   @map("payment_id") @db.Char(26)
+  paidAt            DateTime? @map("paid_at") @db.DateTime(3)
+  receipt           Json?
+  refundedAt        DateTime? @map("refunded_at") @db.DateTime(3)
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([userId, status])
+  @@index([status, paymentDeadlineAt])
+  @@map("learn_orders")
 }

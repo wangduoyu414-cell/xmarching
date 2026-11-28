@@ -32,7 +32,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
       await this.jobs.schedule('auth.completeDeletion', 3600000);
   }
   async blockers(id: string, tx: Prisma.TransactionClient = this.db.client) {
-    const [orders, registrations] = await Promise.all([
+    const [orders, registrations, learning] = await Promise.all([
       tx.order.findMany({
         where: {
           userId: id,
@@ -43,6 +43,10 @@ export class AccountDeletion implements OnApplicationBootstrap {
       tx.registration.findMany({
         where: { userId: id, status: { in: ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] } },
         select: { no: true, status: true, targetId: true, targetType: true },
+      }),
+      tx.learnOrder.findMany({
+        where: { userId: id, status: 'AWAITING_PAYMENT' },
+        select: { id: true, status: true },
       }),
     ]);
     const result = orders.map((o) => ({
@@ -60,6 +64,8 @@ export class AccountDeletion implements OnApplicationBootstrap {
       if (r.status !== 'CONFIRMED' || !end || end.endAt > new Date())
         result.push({ type: 'REGISTRATION', refNo: r.no, status: r.status });
     }
+    for (const order of learning)
+      result.push({ type: 'LEARN_ORDER', refNo: order.id, status: order.status });
     return result;
   }
   async state(id: string) {
@@ -272,6 +278,20 @@ export class AccountDeletion implements OnApplicationBootstrap {
               rejectReason: 'ACCOUNT_DELETED',
               version: { increment: 1 },
             },
+          });
+          const learningSeats = await tx.groupSeat.findMany({
+            where: { userId: user.id },
+            orderBy: { groupId: 'asc' },
+          });
+          for (const seat of learningSeats)
+            await tx.groupActivation.updateMany({
+              where: { id: seat.groupId, usedSeats: { gt: 0 } },
+              data: { usedSeats: { decrement: 1 } },
+            });
+          await tx.groupSeat.deleteMany({ where: { userId: user.id } });
+          await tx.entitlement.updateMany({
+            where: { userId: user.id },
+            data: { status: 'REVOKED' },
           });
           await tx.campEnrollment.updateMany({
             where: { userId: user.id, status: 'ENROLLED' },

@@ -1,3 +1,9 @@
+import { Type } from 'class-transformer';
+import { ValidateNested } from 'class-validator';
+import {
+  LearnPurchaseApprovalInputDto,
+  LearningPurchaseQuoteDto,
+} from '../courses/learning-commerce.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
   IsIn,
@@ -244,6 +250,7 @@ export class GuardianBindInputDto {
 }
 
 export class GuardianRequestDto {
+  @ApiPropertyOptional({ type: LearningPurchaseQuoteDto }) purchase?: LearningPurchaseQuoteDto;
   @ApiProperty({ type: String }) responderUserId!: string;
   @ApiProperty({ type: String }) bindingId!: string;
   @ApiProperty({ type: Number }) version!: number;
@@ -327,9 +334,14 @@ export class GuardianInvitationDto {
   @ApiProperty({ type: String }) issuerUserId!: string;
 }
 export class GuardianConsentInputDto {
-  @ApiProperty({ enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO'] })
-  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO'])
-  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO';
+  @ApiPropertyOptional({ type: LearnPurchaseApprovalInputDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LearnPurchaseApprovalInputDto)
+  purchase?: LearnPurchaseApprovalInputDto;
+  @ApiProperty({ enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE'] })
+  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE'])
+  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO' | 'PURCHASE';
   @ApiProperty({ type: String }) @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) guardianUserId!: string;
 }
 export class GuardianBindingDto extends PlanRecordDto {

@@ -2351,7 +2351,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getMeEntitlements"
     },
     {
@@ -2365,7 +2365,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postRedeem"
     },
     {
@@ -2379,7 +2379,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postLearnOrders"
     },
     {
@@ -2393,7 +2393,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postLearnOrdersIdPay"
     },
     {
@@ -2407,7 +2407,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getLearnOrdersId"
     },
     {
@@ -2421,7 +2421,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postGroupActivations"
     },
     {
@@ -5680,10 +5680,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "LearningAdminQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getRedeemCodeBatches"
     },
     {
@@ -5697,7 +5697,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getRedeemCodeBatchesId"
     },
     {
@@ -5711,7 +5711,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postRedeemCodeBatches"
     },
     {
@@ -5725,7 +5725,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchRedeemCodeBatchesId"
     },
     {
@@ -5736,10 +5736,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "LearningAdminQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getGroupActivations"
     },
     {
@@ -5753,7 +5753,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getGroupActivationsId"
     },
     {
@@ -5767,7 +5767,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postGroupActivations"
     },
     {
@@ -5781,7 +5781,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchGroupActivationsId"
     },
     {
@@ -5792,10 +5792,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "LearnPackageQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getLearnPackages"
     },
     {
@@ -5809,7 +5809,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getLearnPackagesId"
     },
     {
@@ -5823,7 +5823,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postLearnPackages"
     },
     {
@@ -5837,7 +5837,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchLearnPackagesId"
     },
     {
@@ -6086,10 +6086,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
-      "permission": "ecosystem_learning:read",
+      "query": "PaginationDto",
+      "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getRedeemCodeBatchesIdCodes"
     },
     {
@@ -6100,10 +6100,10 @@
       "group": "learning",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "PaginationDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getLearnOrders"
     },
     {
@@ -6117,7 +6117,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getLearnOrdersId"
     },
     {
@@ -6131,7 +6131,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postLearnOrdersIdConfirmOffline"
     },
     {
@@ -8471,6 +8471,174 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getCampHeads"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learn-packages",
+      "response": "LearnPackagePublicDto",
+      "body": null,
+      "group": "learning",
+      "audience": "public",
+      "shape": "page",
+      "query": "LearnPackageQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getLearnPackages"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/learn-orders",
+      "response": "LearnOrderDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getMeLearnOrders"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learn-orders/{id}/payment-status",
+      "response": "PlanPaymentDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "nullable",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getLearnOrdersIdPaymentStatus"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/learn-orders/{id}/payment/close",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "object",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_postLearnOrdersIdPaymentClose"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/group-activations/{id}",
+      "response": "GroupActivationDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_getGroupActivationsId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/learn-orders/{id}/cancel",
+      "response": "LearnOrderDto",
+      "body": "PlanVersionDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_postLearnOrdersIdCancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/learn-orders/{id}/refund-offline",
+      "response": "LearnOrderDto",
+      "body": "LearnOfflineRefundDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_postLearnOrdersIdRefundOffline"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/learn-orders/{id}/payments",
+      "response": "AdminPaymentRecordDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "array",
+      "query": null,
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getLearnOrdersIdPayments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/learn-orders/{id}/payment/refund",
+      "response": "PaymentViewDto",
+      "body": "OnlineRefundDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_postLearnOrdersIdPaymentRefund"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/learn-orders/{id}/payments/{paymentId}/refresh",
+      "response": "PaymentViewDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_postLearnOrdersIdPaymentsPaymentIdRefresh"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/learn-orders/{id}/cancel",
+      "response": "LearnOrderDto",
+      "body": "PlanVersionDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_postLearnOrdersIdCancel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/redeem-code-batches/{id}/codes/export",
+      "response": "binary",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "binary",
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_getRedeemCodeBatchesIdCodesExport"
     }
   ]
 }

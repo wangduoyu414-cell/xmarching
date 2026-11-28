@@ -1,3 +1,5 @@
+import { LearningOrders, PurchaseConsent } from '../courses/learning-orders';
+import { Prisma } from '../../generated/prisma/client';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulid';
@@ -33,6 +35,7 @@ export const guardianRequestView = (r: GuardianRequest): GuardianRequestDto => (
   kind: r.kind as GuardianRequestDto['kind'],
   ...(r.targetId ? { targetId: r.targetId } : {}),
   summary: r.summary,
+  ...(r.purchase ? { purchase: r.purchase as unknown as PurchaseConsent } : {}),
   status: (r.status === 'PENDING' && r.expiresAt <= new Date()
     ? 'EXPIRED'
     : r.status) as GuardianRequestDto['status'],
@@ -47,6 +50,7 @@ export const guardianBindingView = (r: GuardianBinding): GuardianBindingDto => (
   ...(r.boundAt ? { boundAt: r.boundAt.toISOString() } : {}),
 });
 const consentSummaries = {
+  PURCHASE: '确认本次学堂套餐开通',
   ONBOARDING: '同意孩子使用学堂并处理必要的学习信息',
   CAMERA: '同意孩子使用摄像头跟练功能',
   RAW_AUDIO: '同意孩子上传原始练习录音',
@@ -54,6 +58,7 @@ const consentSummaries = {
 @Injectable()
 export class Guardians {
   constructor(
+    private readonly learning: LearningOrders,
     private readonly access: SchoolAccess,
     private readonly policies: EcosystemPolicies,
   ) {}
@@ -299,16 +304,31 @@ export class Guardians {
     return this.access.run(p, async (tx) => {
       const binding = await this.binding(tx, p.id, input.guardianUserId);
       await this.consentPolicy(tx, p.id, input.kind);
+      if ((input.kind === 'PURCHASE') !== !!input.purchase)
+        throw new BizException('VALIDATION_FAILED');
+      const purchase = input.purchase
+        ? await this.learning.purchaseContext(tx, input.purchase)
+        : undefined;
+      if (purchase) await this.learning.access.feature(tx, 'learning');
       const existing = await tx.guardianRequest.findFirst({
         where: {
           bindingId: binding.id,
           kind: input.kind,
+          ...(purchase
+            ? {
+                targetId: purchase.packageId,
+                purchase: { equals: purchase as unknown as Prisma.InputJsonValue },
+              }
+            : {}),
           status: 'PENDING',
           expiresAt: { gt: new Date() },
         },
       });
       if (existing) return guardianRequestView(existing);
       const config = await this.config(tx);
+      const currency = purchase
+        ? await tx.currency.findUniqueOrThrow({ where: { code: purchase.currency } })
+        : null;
       const row = await tx.guardianRequest.create({
         data: {
           id: ulid(),
@@ -317,7 +337,11 @@ export class Guardians {
           guardianUserId: input.guardianUserId,
           responderUserId: input.guardianUserId,
           kind: input.kind,
-          summary: consentSummaries[input.kind],
+          targetId: purchase?.packageId,
+          purchase: purchase as unknown as Prisma.InputJsonValue | undefined,
+          summary: purchase
+            ? `确认开通「${purchase.packageName.slice(0, 60)}」${purchase.months} 个月，${purchase.currency} ${(purchase.amount / 10 ** currency!.exponent).toFixed(currency!.exponent)}`
+            : consentSummaries[input.kind],
           expiresAt: new Date(Date.now() + config.requestHours * 3600000),
         },
       });

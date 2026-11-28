@@ -1,3 +1,4 @@
+import { effectiveLearning } from './learning-grants';
 import { Course, Lesson, Prisma } from '../../generated/prisma/client';
 import { StoredVideo } from '../review/review.dto';
 export type CurriculumTx = Prisma.TransactionClient;
@@ -86,8 +87,17 @@ export async function curriculumAccess(tx: CurriculumTx, c: Course, userId?: str
     )
       return 'MEMBERSHIP_REQUIRED';
   }
-  // Entitlement grants are connected by WP2.12; never fall back to legacy LOGIN access.
-  if (mode === 'PAID' || mode === 'GROUP') return 'ENTITLEMENT_REQUIRED';
+  if (mode === 'PAID' || mode === 'GROUP') {
+    const grants = userId ? await effectiveLearning(tx, userId) : [];
+    if (
+      !grants.some(
+        (e) =>
+          (e.resourceType === 'COURSE' && e.resourceId === c.id) ||
+          (l?.stageId && e.resourceType === 'STAGE' && e.resourceId === l.stageId),
+      )
+    )
+      return 'ENTITLEMENT_REQUIRED';
+  }
   if (l?.stageId && !(await stageAllowed(tx, l.stageId, userId))) return 'STAGE_LOCKED';
   return 'OK';
 }

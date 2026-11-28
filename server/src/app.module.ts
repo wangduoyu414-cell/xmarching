@@ -1,3 +1,5 @@
+import { LearningOrders } from './domain/courses/learning-orders';
+import { LearningCommerce } from './domain/courses/learning-commerce';
 import { Camps } from './domain/courses/camps';
 import { HomeworkService } from './domain/courses/homework';
 import { CheckIns } from './domain/courses/checkins';
@@ -424,6 +426,8 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     CheckIns,
     HomeworkService,
     Camps,
+    LearningOrders,
+    LearningCommerce,
     Enrollments,
     PublicEvents,
     ContentCatalog,

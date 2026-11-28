@@ -76,7 +76,13 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([\w.]+)`/g),
   ].map((m) => m[1]);
   expect(POLICY_CATALOG.map((p) => p.key).sort()).toEqual(
-    [...keys, 'school.inviteDefaults', 'guardian.requests', 'learning.attendance'].sort(),
+    [
+      ...keys,
+      'school.inviteDefaults',
+      'guardian.requests',
+      'learning.attendance',
+      'learning.commerce',
+    ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);
   expect(Object.values(FEATURE_DEFAULTS).every((enabled) => !enabled)).toBe(true);
@@ -87,9 +93,9 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([a-z_]+)`/g),
   ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
-  expect(NOTIFICATION_CATALOG).toHaveLength(19);
+  expect(NOTIFICATION_CATALOG).toHaveLength(20);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(
-    expect.arrayContaining(['claim_result', 'verification_result']),
+    expect.arrayContaining(['claim_result', 'verification_result', 'learning_entitlement']),
   );
   expect(NOTIFICATION_RULES.honorQuietHours).toBe(true);
   expect(NOTIFICATION_RULES.honorCategoryUnsubscribe).toBe(true);

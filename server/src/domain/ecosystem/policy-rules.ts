@@ -31,6 +31,13 @@ const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
   max,
 });
 export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'learning.commerce': [
+    numeric('maxMonths', 1, 3),
+    numeric('redeemMonths', 1, 3),
+    numeric('paymentMinutes', 1, 1440),
+    numeric('maxBatchCodes', 1, 1000),
+    numeric('maxGroupSeats', 1, 1000),
+  ],
   'learning.attendance': [
     { ...numeric('completionPercent', 1, 100), merge: 'MAX' },
     numeric('makeupDays', 0, 90),

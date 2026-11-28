@@ -614,6 +614,7 @@ export class AssessmentDto {
 }
 
 export class EntitlementDto {
+  @ApiProperty() packageId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ enum: ['COURSE', 'STAGE', 'PACKAGE'] })
@@ -665,6 +666,12 @@ export class LearnOrderInputDto {
 }
 
 export class LearnOrderDto {
+  @ApiProperty() version!: number;
+  @ApiProperty() packageName!: string;
+  @ApiProperty() priceHidden!: boolean;
+  @ApiPropertyOptional() amountBase?: number;
+  @ApiPropertyOptional() groupActivationId?: string;
+  @ApiProperty({ format: 'date-time' }) paymentDeadlineAt!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -673,10 +680,10 @@ export class LearnOrderDto {
   packageId!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   months!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  amount!: number;
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  currency!: string;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  amount?: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  currency?: string;
   @ApiProperty({ enum: ['PENDING_PAYMENT', 'PAID', 'CANCELLED', 'REFUNDED'] })
   status!: 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'REFUNDED';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
@@ -686,6 +693,16 @@ export class LearnOrderDto {
 }
 
 export class GroupActivationInputDto {
+  @ApiPropertyOptional({ description: '个人申请必须确认总金额；后台人工授权不收款' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedAmount?: number;
+  @ApiPropertyOptional({ description: '后台人工授权必填', maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
   @ApiProperty({ enum: ['SCHOOL', 'TEAM'] })
   @IsIn(['SCHOOL', 'TEAM'])
   buyerType!: 'SCHOOL' | 'TEAM';
@@ -710,10 +727,18 @@ export class GroupActivationInputDto {
 }
 
 export class GroupActivationPatchDto extends PartialType(GroupActivationInputDto) {
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'CANCELLED'] })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'CANCELLED'])
+  status?: string;
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
 export class GroupActivationDto extends PlanRecordDto {
+  @ApiProperty() buyerName!: string;
+  @ApiProperty() packageName!: string;
+  @ApiPropertyOptional() learnOrderId?: string;
+  @ApiPropertyOptional() grantReason?: string;
   @ApiProperty({ enum: ['SCHOOL', 'TEAM'] })
   buyerType!: 'SCHOOL' | 'TEAM';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -735,6 +760,16 @@ export class GroupActivationDto extends PlanRecordDto {
 }
 
 export class RedeemCodeBatchInputDto {
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 3,
+    description: '省略时使用 learning.commerce.redeemMonths',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  months?: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -753,10 +788,16 @@ export class RedeemCodeBatchInputDto {
 }
 
 export class RedeemCodeBatchPatchDto extends PartialType(RedeemCodeBatchInputDto) {
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'REVOKED'] })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'REVOKED'])
+  status?: string;
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
 export class RedeemCodeBatchDto extends PlanRecordDto {
+  @ApiProperty() packageName!: string;
+  @ApiProperty({ minimum: 1, maximum: 3 }) months!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   packageId!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })

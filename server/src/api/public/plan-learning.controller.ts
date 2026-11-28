@@ -1,3 +1,13 @@
+import { PlanVersionDto } from '../../domain/ecosystem/shared.dto';
+import { LearningOrders } from '../../domain/courses/learning-orders';
+import { LearningCommerce } from '../../domain/courses/learning-commerce';
+import {
+  LearnPackageQueryDto,
+  LearnPackagePublicDto,
+} from '../../domain/courses/learning-commerce.dto';
+import { Payments } from '../../domain/payments/payments';
+import { learningPayInput, learningPaymentView } from '../../domain/courses/learning-payment';
+import { Env } from '../../config/env';
 import { Camps } from '../../domain/courses/camps';
 import {
   CampQueryDto,
@@ -75,6 +85,10 @@ import {
 @Controller('/api/v1')
 export class PlanLearningPublicController {
   constructor(
+    private readonly commerce: LearningCommerce,
+    private readonly learningOrders: LearningOrders,
+    private readonly payments: Payments,
+    private readonly env: Env,
     private readonly camps: Camps,
     private readonly homework: HomeworkService,
     private readonly checkins: CheckIns,
@@ -147,26 +161,20 @@ export class PlanLearningPublicController {
   }
 
   @Post('group-activations')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postGroupActivations',
-    summary: 'DRAFT · POST /api/v1/group-activations',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/group-activations',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(GroupActivationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postGroupActivations(@Body() _input: GroupActivationInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postGroupActivations',
-    });
+  async postGroupActivations(@Req() req: HttpRequest, @Body() input: GroupActivationInputDto) {
+    return planWrite(this.idem, req, async () =>
+      this.commerce.saveGroup(req.principal!, input, auditActor(req), req.get('user-agent') ?? ''),
+    );
   }
 
   @Post('homework')
@@ -187,26 +195,26 @@ export class PlanLearningPublicController {
   }
 
   @Post('learn-orders')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postLearnOrders',
-    summary: 'DRAFT · POST /api/v1/learn-orders',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/learn-orders',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(LearnOrderDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postLearnOrders(@Body() _input: LearnOrderInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postLearnOrders',
-    });
+  async postLearnOrders(@Req() req: HttpRequest, @Body() input: LearnOrderInputDto) {
+    const result = await planWrite(this.idem, req, async () =>
+      this.learningOrders.create(
+        req.principal!,
+        input,
+        req.get('user-agent') ?? '',
+        auditActor(req),
+      ),
+    );
+    return this.learningOrders.get(req.principal!, result.id, req.get('user-agent') ?? '');
   }
 
   @Post('leave-requests')
@@ -226,47 +234,32 @@ export class PlanLearningPublicController {
   }
 
   @Post('redeem')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postRedeem',
-    summary: 'DRAFT · POST /api/v1/redeem',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/redeem',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiDataResponse(RedeemResultDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postRedeem(@Body() _input: RedeemInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postRedeem',
-    });
+  async postRedeem(@Req() req: HttpRequest, @Body() input: RedeemInputDto) {
+    return planWrite(this.idem, req, async () =>
+      this.commerce.redeem(req.principal!, input.code, auditActor(req)),
+    );
   }
 
   @Get('me/entitlements')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getMeEntitlements',
-    summary: 'DRAFT · GET /api/v1/me/entitlements',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/me/entitlements',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(EntitlementDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeEntitlements() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getMeEntitlements',
-    });
+  async getMeEntitlements(@Req() req: HttpRequest) {
+    return this.commerce.entitlements(req.principal!);
   }
 
   @Get('me/stamps')
@@ -324,23 +317,14 @@ export class PlanLearningPublicController {
   @Get('learn-orders/:id')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getLearnOrdersId',
-    summary: 'DRAFT · GET /api/v1/learn-orders/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/learn-orders/{id}',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LearnOrderDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getLearnOrdersId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getLearnOrdersId',
-    });
+  async getLearnOrdersId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '');
   }
 
   @Get('lessons/:id')
@@ -402,27 +386,31 @@ export class PlanLearningPublicController {
   }
 
   @Post('learn-orders/:id/pay')
-  @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postLearnOrdersIdPay',
-    summary: 'DRAFT · POST /api/v1/learn-orders/{id}/pay',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/learn-orders/{id}/pay',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
   @ApiDataResponse(PlanPaymentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postLearnOrdersIdPay(@Body() _input: PlanPayInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postLearnOrdersIdPay',
-    });
+  async postLearnOrdersIdPay(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanPayInputDto,
+  ) {
+    if (
+      (await this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '')).priceHidden
+    )
+      throw new BizException('POLICY_DENIED');
+    return planWrite(this.idem, req, async () =>
+      learningPaymentView(
+        await this.payments.pay('LEARN_ORDER', id, learningPayInput(input, this.env), req),
+      ),
+    );
   }
 
   @Get('lessons/:id/timeline')
@@ -765,5 +753,103 @@ export class PlanLearningPublicController {
     return planWrite(this.idem, req, () =>
       this.camps.changeEnrollment(req.principal!, id, input, auditActor(req)),
     );
+  }
+  @Get('learn-packages')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getLearnPackages',
+    summary: 'GET /api/v1/learn-packages',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @Public()
+  @ApiDataResponse(LearnPackagePublicDto, { page: true })
+  async getLearnPackages(@Req() req: HttpRequest, @Query() query: LearnPackageQueryDto) {
+    return this.commerce.packages(req.principal, query, req.get('user-agent') ?? '');
+  }
+  @Get('me/learn-orders')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getMeLearnOrders',
+    summary: 'GET /api/v1/me/learn-orders',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(LearnOrderDto, { page: true })
+  async getMeLearnOrders(@Req() req: HttpRequest, @Query() query: PaginationDto) {
+    return this.learningOrders.list(req.principal!, query, req.get('user-agent') ?? '');
+  }
+  @Get('learn-orders/:id/payment-status')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getLearnOrdersIdPaymentStatus',
+    summary: 'GET /api/v1/learn-orders/{id}/payment-status',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PlanPaymentDto, { nullable: true })
+  async getLearnOrdersIdPaymentStatus(@Req() req: HttpRequest, @Param('id') id: string) {
+    if (
+      (await this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '')).priceHidden
+    )
+      throw new BizException('POLICY_DENIED');
+    return learningPaymentView(await this.payments.status('LEARN_ORDER', id, req.principal!.id));
+  }
+  @Post('learn-orders/:id/payment/close')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postLearnOrdersIdPaymentClose',
+    summary: 'POST /api/v1/learn-orders/{id}/payment/close',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(PlanOkDto)
+  async postLearnOrdersIdPaymentClose(@Req() req: HttpRequest, @Param('id') id: string) {
+    await this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '');
+    return planWrite(this.idem, req, async () => {
+      await this.payments.close('LEARN_ORDER', id, req.principal!.id);
+      return { ok: true };
+    });
+  }
+  @Get('group-activations/:id')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getGroupActivationsId',
+    summary: 'GET /api/v1/group-activations/{id}',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(GroupActivationDto)
+  async getGroupActivationsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.commerce.group(req.principal!, id);
+  }
+  @Post('learn-orders/:id/cancel')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postLearnOrdersIdCancel',
+    summary: 'POST /api/v1/learn-orders/{id}/cancel',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiDataResponse(LearnOrderDto)
+  async postLearnOrdersIdCancel(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    await planWrite(this.idem, req, async () =>
+      this.learningOrders.cancel(
+        req.principal!,
+        id,
+        input.version,
+        auditActor(req),
+        req.get('user-agent') ?? '',
+      ),
+    );
+    return this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '');
   }
 }

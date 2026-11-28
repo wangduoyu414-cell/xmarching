@@ -457,6 +457,7 @@ export class ResolvedPolicyDto {
 }
 
 export class PlanPayInputDto {
+  @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) expectedAmountBase?: number;
   @ApiProperty({ enum: ['WECHAT_JSAPI', 'WECHAT_NATIVE', 'ALIPAY_PAGE', 'MOCK'] })
   @IsIn(['WECHAT_JSAPI', 'WECHAT_NATIVE', 'ALIPAY_PAGE', 'MOCK'])
   method!: 'WECHAT_JSAPI' | 'WECHAT_NATIVE' | 'ALIPAY_PAGE' | 'MOCK';
@@ -467,10 +468,12 @@ export class PlanPayInputDto {
 }
 
 export class PlanPaymentDto {
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' } })
+  parameters?: Record<string, string>;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
-  @ApiProperty({ enum: ['PENDING', 'PAID', 'CLOSED', 'FAILED', 'REFUNDED'] })
-  status!: 'PENDING' | 'PAID' | 'CLOSED' | 'FAILED' | 'REFUNDED';
+  @ApiProperty({ enum: ['PENDING', 'PAID', 'CLOSED', 'FAILED', 'REFUNDING', 'REFUNDED'] })
+  status!: 'PENDING' | 'PAID' | 'CLOSED' | 'FAILED' | 'REFUNDING' | 'REFUNDED';
   @ApiProperty({ type: 'integer', minimum: 0 })
   amount!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
