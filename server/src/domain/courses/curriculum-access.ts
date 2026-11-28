@@ -1,0 +1,148 @@
+import { Course, Lesson, Prisma } from '../../generated/prisma/client';
+import { StoredVideo } from '../review/review.dto';
+export type CurriculumTx = Prisma.TransactionClient;
+export const learningEnabled = async (tx: CurriculumTx) =>
+  !!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled;
+export async function learningVisibility(tx: CurriculumTx): Promise<Prisma.CourseWhereInput> {
+  return (await learningEnabled(tx)) ? {} : { learnAccess: null };
+}
+export async function courseLearning(tx: CurriculumTx, c: Course) {
+  if (!c.learnAccess) return undefined;
+  return {
+    courseId: c.id,
+    access: c.learnAccess,
+    system: c.learningSystem,
+    ...(c.priceRef ? { priceRef: c.priceRef } : {}),
+    ...(c.avatarId ? { avatarId: c.avatarId } : {}),
+    skillNodeIds: c.skillNodeIds as string[],
+    stageIds: (
+      await tx.courseStage.findMany({
+        where: { courseId: c.id },
+        orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+      })
+    ).map((s) => s.id),
+    version: c.version,
+  };
+}
+export async function lessonReady(tx: CurriculumTx, l: Lesson, provider: string) {
+  if (l.deletedAt) return false;
+  if (['VIDEO', 'LIVE_REPLAY'].includes(l.kind)) {
+    const v = l.video as unknown as StoredVideo;
+    return v?.status === 'READY' && v.provider === provider;
+  }
+  return (
+    !!l.timelineId &&
+    !!(await tx.lessonTimeline.count({
+      where: { id: l.timelineId, lessonId: l.id, status: 'PUBLISHED', durationSec: { gt: 0 } },
+    }))
+  );
+}
+export async function stageAllowed(tx: CurriculumTx, stageId: string, userId?: string) {
+  const s = await tx.courseStage.findUnique({ where: { id: stageId } });
+  if (!s) return false;
+  if (s.unlockRule === 'OPEN') return true;
+  if (
+    userId &&
+    (await tx.stageUnlock.findUnique({ where: { userId_stageId: { userId, stageId } } }))
+  )
+    return true;
+  const before = await tx.courseStage.findFirst({
+    where: {
+      courseId: s.courseId,
+      OR: [{ sort: { lt: s.sort } }, { sort: s.sort, id: { lt: s.id } }],
+    },
+    orderBy: [{ sort: 'desc' }, { id: 'desc' }],
+  });
+  if (!before) return true;
+  if (!userId) return false;
+  const lessons = await tx.lesson.findMany({
+    where: { courseId: s.courseId, stageId: before.id, deletedAt: null },
+    select: { id: true },
+  });
+  if (!lessons.length) return false;
+  return (
+    (await tx.lessonProgress.count({
+      where: { userId, lessonId: { in: lessons.map((l) => l.id) }, completed: true },
+    })) === lessons.length
+  );
+}
+export async function curriculumAccess(tx: CurriculumTx, c: Course, userId?: string, l?: Lesson) {
+  if (c.learnAccess && !(await learningEnabled(tx))) return 'FEATURE_DISABLED';
+  const mode = c.learnAccess ?? c.access;
+  if (!userId && mode !== 'FREE') return 'LOGIN_REQUIRED';
+  if (l?.freePreview) return 'OK';
+  if (mode === 'MEMBER') {
+    const now = new Date();
+    if (
+      !userId ||
+      !(await tx.membership.count({
+        where: {
+          userId,
+          status: 'APPROVED',
+          validFrom: { lte: now },
+          OR: [{ validTo: null }, { validTo: { gt: now } }],
+        },
+      }))
+    )
+      return 'MEMBERSHIP_REQUIRED';
+  }
+  // Entitlement grants are connected by WP2.12; never fall back to legacy LOGIN access.
+  if (mode === 'PAID' || mode === 'GROUP') return 'ENTITLEMENT_REQUIRED';
+  if (l?.stageId && !(await stageAllowed(tx, l.stageId, userId))) return 'STAGE_LOCKED';
+  return 'OK';
+}
+export async function recordSkillProgress(tx: CurriculumTx, lesson: Lesson, userId: string) {
+  const c = await tx.course.findUnique({ where: { id: lesson.courseId } });
+  if (!c?.learnAccess || !(await learningEnabled(tx))) return;
+  const ids = c.skillNodeIds as string[];
+  if (!ids.length) return;
+  const lessons = await tx.lesson.findMany({
+    where: { courseId: c.id, deletedAt: null },
+    select: { id: true },
+  });
+  const done = await tx.lessonProgress.count({
+    where: { userId, lessonId: { in: lessons.map((l) => l.id) }, completed: true },
+  });
+  const skills = await tx.skillNode.findMany({ where: { id: { in: ids } } });
+  const completed = new Set(
+    (await tx.skillProgress.findMany({ where: { userId, status: 'COMPLETED' } })).map(
+      (p) => p.skillCode,
+    ),
+  );
+  if (done === lessons.length) {
+    let advanced: boolean;
+    do {
+      advanced = false;
+      for (const skill of skills)
+        if (
+          !completed.has(skill.code) &&
+          (skill.prerequisites as string[]).every((p) => completed.has(p))
+        ) {
+          completed.add(skill.code);
+          advanced = true;
+        }
+    } while (advanced);
+  }
+  for (const skill of skills) {
+    const status = completed.has(skill.code) ? 'COMPLETED' : 'IN_PROGRESS';
+    const old = await tx.skillProgress.findUnique({
+      where: { userId_skillCode: { userId, skillCode: skill.code } },
+    });
+    if (old?.status === 'COMPLETED') continue;
+    await tx.skillProgress.upsert({
+      where: { userId_skillCode: { userId, skillCode: skill.code } },
+      create: {
+        userId,
+        skillCode: skill.code,
+        status,
+        evidence: { source: 'COURSE_PROGRESS', courseId: c.id },
+      },
+      update: {
+        status,
+        evidence: { source: 'COURSE_PROGRESS', courseId: c.id },
+        version: { increment: 1 },
+      },
+    });
+    if (status === 'COMPLETED') completed.add(skill.code);
+  }
+}

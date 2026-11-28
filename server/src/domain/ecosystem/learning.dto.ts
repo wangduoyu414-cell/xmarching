@@ -1,3 +1,5 @@
+import { IsObject } from 'class-validator';
+import { TIMELINE_SCHEMA } from '../courses/timeline';
 import { IsDefined } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -84,6 +86,16 @@ export class TimelineCueDto {
 }
 
 export class LessonTimelineInputDto {
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    allOf: [TIMELINE_SCHEMA],
+    description: '按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。',
+  })
+  @IsOptional()
+  @IsObject()
+  data?: Record<string, unknown>;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -105,6 +117,10 @@ export class LessonTimelinePatchDto extends PartialType(LessonTimelineInputDto) 
 }
 
 export class LessonTimelineDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true, allOf: [TIMELINE_SCHEMA] })
+  data?: Record<string, unknown>;
+  @ApiProperty({ type: 'integer', minimum: 0 }) durationSec!: number;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   lessonId!: string;
   @ApiProperty({ enum: ['XM_TIMELINE_V1'] })
@@ -857,4 +873,17 @@ export class StampDefinitionDto extends PlanRecordDto {
   checkInDays!: number;
   @ApiProperty({ type: 'boolean' })
   enabled!: boolean;
+}
+
+export class SkillProgressDto {
+  @ApiProperty() userId!: string;
+  @ApiProperty() skillCode!: string;
+  @ApiProperty({ enum: ['IN_PROGRESS', 'COMPLETED'] }) status!: string;
+  @ApiProperty({ type: 'object', additionalProperties: true }) evidence!: Record<string, unknown>;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+export class StageUnlockInputDto {
+  @ApiProperty({ maxLength: 26 }) @IsString() @MaxLength(26) userId!: string;
+  @ApiPropertyOptional({ maxLength: 26 }) @IsOptional() @IsString() @MaxLength(26) teamId?: string;
+  @ApiProperty({ maxLength: 500 }) @IsString() @MaxLength(500) reason!: string;
 }

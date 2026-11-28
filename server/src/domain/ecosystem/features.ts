@@ -1,3 +1,4 @@
+import { TaggedCache } from '../../common/redis-tools';
 import { Jobs } from '../../jobs/jobs';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
@@ -34,6 +35,7 @@ export class EcosystemFeatures {
     private readonly db: Db,
     private readonly audit: Audit,
     private readonly jobs: Jobs,
+    private readonly cache: TaggedCache,
   ) {}
   async enabled(key: FeatureKey) {
     return (await this.db.client.featureFlag.findUnique({ where: { key } }))?.enabled ?? false;
@@ -85,6 +87,7 @@ export class EcosystemFeatures {
         version: row.version,
       };
     });
+    if (key === 'learning') await this.cache.invalidate(['courses']);
     if (key === 'graph' || key === 'organizations') await this.jobs.kick('search.rebuild');
     return result;
   }

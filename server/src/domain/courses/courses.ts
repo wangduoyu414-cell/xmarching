@@ -1,3 +1,11 @@
+import {
+  courseLearning,
+  curriculumAccess,
+  learningVisibility,
+  lessonReady,
+  recordSkillProgress,
+} from './curriculum-access';
+import { lockConfiguration } from '../site/configuration';
 import { PLAY_KEY, PLAY_TTL_SEC, playbackState } from './playback-state';
 import { analyticsEnabled, recordActivity } from '../ecosystem/activity-facts';
 import { lockAccount } from '../auth/account-state';
@@ -40,13 +48,8 @@ export class Courses {
     private readonly rate: RateLimit,
     private readonly env: Env,
   ) {}
-  private ready(lesson: Lesson) {
-    const video = lesson.video as unknown as StoredVideo;
-    return (
-      !lesson.deletedAt &&
-      video?.status === 'READY' &&
-      video.provider === this.env.get('VOD_PROVIDER')
-    );
+  private ready(lesson: Lesson, tx: Prisma.TransactionClient = this.db.client) {
+    return lessonReady(tx, lesson, this.env.get('VOD_PROVIDER'));
   }
   private async tracks(lang: string, locales: Locale[]) {
     const rows = await this.db.client.expertSpecialty.findMany({
@@ -66,7 +69,8 @@ export class Courses {
       this.db.client.lesson.findMany({ where: { courseId: row.id, deletedAt: null } }),
       this.presentation.image(row.coverFileId, lang, locales),
     ]);
-    const ready = lessons.filter((l) => this.ready(l));
+    const states = await Promise.all(lessons.map((l) => this.ready(l)));
+    const ready = lessons.filter((_l, i) => states[i]);
     return {
       id: row.id,
       slug: row.slug,
@@ -84,9 +88,10 @@ export class Courses {
           }
         : null,
       access: row.access,
+      ...(row.learnAccess ? { learning: await courseLearning(this.db.client, row) } : {}),
       lessonCount: ready.length,
       durationSec: ready.reduce(
-        (n, l) => n + ((l.video as unknown as StoredVideo).durationSec ?? 0),
+        (n, l) => n + (l.durationSec ?? (l.video as unknown as StoredVideo).durationSec ?? 0),
         0,
       ),
       ...localizedInfo(row.title, lang, locales),
@@ -97,7 +102,7 @@ export class Courses {
     const [tracks, rows] = await Promise.all([
       this.tracks(lang, locales),
       this.db.client.course.findMany({
-        where: publishedCourse(),
+        where: { ...publishedCourse(), ...(await learningVisibility(this.db.client)) },
         orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }, { id: 'asc' }],
       }),
     ]);
@@ -110,6 +115,7 @@ export class Courses {
   async list(q: CourseQueryDto, lang: string) {
     const where: Prisma.CourseWhereInput = {
       ...publishedCourse(),
+      ...(await learningVisibility(this.db.client)),
       track: q.track,
       level: q.level as Prisma.CourseWhereInput['level'],
       teacherId: q.teacherId,
@@ -131,28 +137,18 @@ export class Courses {
       pageSize: q.pageSize,
     };
   }
-  /** OK, LOGIN_REQUIRED or MEMBERSHIP_REQUIRED for the course's non-preview lessons. */
-  private async accessState(
+  private accessState(
     course: Course,
     userId?: string,
     tx: Prisma.TransactionClient = this.db.client,
   ) {
-    if (!userId) return 'LOGIN_REQUIRED';
-    if (course.access === 'LOGIN') return 'OK';
-    const now = new Date();
-    const member = await tx.membership.findFirst({
-      where: {
-        userId,
-        status: 'APPROVED',
-        validFrom: { lte: now },
-        OR: [{ validTo: null }, { validTo: { gt: now } }],
-      },
-    });
-    return member ? 'OK' : 'MEMBERSHIP_REQUIRED';
+    return curriculumAccess(tx, course, userId);
   }
   async detail(slug: string, lang: string, userId?: string, preview = false) {
     const row = await this.db.client.course.findFirst({
-      where: preview ? { id: slug, deletedAt: null } : { slug, ...publishedCourse() },
+      where: preview
+        ? { id: slug, deletedAt: null }
+        : { slug, ...publishedCourse(), ...(await learningVisibility(this.db.client)) },
     });
     if (!row) throw new BizException('NOT_FOUND');
     const [locales, lessons, progress] = await Promise.all([
@@ -166,19 +162,29 @@ export class Courses {
     return {
       ...(await this.card(row, lang, locales)),
       description: resolveText(row.description, lang, locales).value,
-      lessons: lessons.map((l) => {
-        const mine = progress.find((p) => p.lessonId === l.id);
-        return {
-          id: l.id,
-          title: resolveText(l.title, lang, locales).value,
-          summary: resolveText(l.summary, lang, locales).value,
-          durationSec: (l.video as unknown as StoredVideo)?.durationSec ?? null,
-          freePreview: l.freePreview,
-          ready: this.ready(l),
-          positionSec: mine?.positionSec ?? null,
-          completed: mine?.completed ?? false,
-        };
-      }),
+      lessons: await Promise.all(
+        lessons.map(async (l) => {
+          const mine = progress.find((p) => p.lessonId === l.id);
+          return {
+            id: l.id,
+            title: resolveText(l.title, lang, locales).value,
+            summary: resolveText(l.summary, lang, locales).value,
+            durationSec: l.durationSec ?? (l.video as unknown as StoredVideo)?.durationSec ?? null,
+            ...(row.learnAccess
+              ? {
+                  kind: l.kind,
+                  stageId: l.stageId,
+                  timelineId: l.timelineId,
+                  accessAllowed: (await curriculumAccess(this.db.client, row, userId, l)) === 'OK',
+                }
+              : {}),
+            freePreview: l.freePreview,
+            ready: await this.ready(l),
+            positionSec: mine?.positionSec ?? null,
+            completed: mine?.completed ?? false,
+          };
+        }),
+      ),
       accessState: await this.accessState(row, userId),
       availableLocales: availableLocales(row.title),
     };
@@ -198,7 +204,7 @@ export class Courses {
   }
   private async authorizedLesson(
     lessonId: string,
-    userId: string,
+    userId?: string,
     tx: Prisma.TransactionClient = this.db.client,
   ) {
     const lesson = await tx.lesson.findFirst({
@@ -208,41 +214,61 @@ export class Courses {
     const course = await tx.course.findFirst({
       where: { id: lesson.courseId, ...publishedCourse() },
     });
-    if (!course || !this.ready(lesson)) throw new BizException('NOT_FOUND');
-    if (!lesson.freePreview) {
-      const state = await this.accessState(course, userId, tx);
-      if (state !== 'OK') throw new BizException('MEMBERSHIP_REQUIRED');
-    }
+    if (!course || !(await this.ready(lesson, tx))) throw new BizException('NOT_FOUND');
+    const state = await curriculumAccess(tx, course, userId, lesson);
+    if (state !== 'OK')
+      throw new BizException(
+        state === 'LOGIN_REQUIRED'
+          ? 'UNAUTHENTICATED'
+          : state === 'MEMBERSHIP_REQUIRED'
+            ? 'MEMBERSHIP_REQUIRED'
+            : state === 'FEATURE_DISABLED'
+              ? 'FEATURE_DISABLED'
+              : 'FORBIDDEN',
+        undefined,
+        { reason: state },
+      );
     return { lesson, course };
   }
   async play(lessonId: string, req: HttpRequest) {
-    const userId = req.principal!.id;
-    await this.rate.check('course-play:' + userId, 30, 60000);
+    const userId = req.principal?.typ === 'user' ? req.principal.id : undefined;
+    await this.rate.check('course-play:' + (userId ?? req.ip), 30, 60000);
     const { lesson, course } = await this.authorizedLesson(lessonId, userId);
-    const user = await this.db.client.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = userId
+      ? await this.db.client.user.findUniqueOrThrow({ where: { id: userId } })
+      : null;
     const video = lesson.video as unknown as StoredVideo,
       ttl = 1800,
       playToken = ulid();
+    const isVideo = ['VIDEO', 'LIVE_REPLAY'].includes(lesson.kind);
     const encrypted =
-      this.env.get('VOD_COURSE_ENCRYPTION') === 'ALIYUN_PRIVATE' && !!this.providers.vod.playAuth;
-    const credential = encrypted
-      ? await this.providers.vod.playAuth!(video.videoId, ttl)
-      : await this.providers.vod.signPlayUrl(video.videoId, ttl);
+      isVideo &&
+      this.env.get('VOD_COURSE_ENCRYPTION') === 'ALIYUN_PRIVATE' &&
+      !!this.providers.vod.playAuth;
+    const credential = !isVideo
+      ? { expiresAt: new Date(Date.now() + ttl * 1000) }
+      : encrypted
+        ? await this.providers.vod.playAuth!(video.videoId, ttl)
+        : await this.providers.vod.signPlayUrl(video.videoId, ttl);
     await this.db.client.$transaction(async (tx) => {
-      await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
+      await lockConfiguration(tx);
+      if (userId)
+        await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
       const fresh = await this.authorizedLesson(lessonId, userId, tx);
       if (
         fresh.course.id !== course.id ||
+        fresh.lesson.version !== lesson.version ||
         JSON.stringify(fresh.lesson.video) !== JSON.stringify(lesson.video)
       )
         throw new BizException('VERSION_CONFLICT');
-      await this.redis.client.set(
-        PLAY_KEY(userId),
-        JSON.stringify({ token: playToken, lessonId, issuedAt: new Date().toISOString() }),
-        'EX',
-        PLAY_TTL_SEC,
-      );
-      if (await analyticsEnabled(tx))
+      if (userId)
+        await this.redis.client.set(
+          PLAY_KEY(userId),
+          JSON.stringify({ token: playToken, lessonId, issuedAt: new Date().toISOString() }),
+          'EX',
+          PLAY_TTL_SEC,
+        );
+      if (userId && (await analyticsEnabled(tx)))
         await recordActivity(tx, {
           type: 'lesson_started',
           userId,
@@ -252,17 +278,20 @@ export class Courses {
           dedupeKey: 'play:' + playToken,
         });
     });
-    const progress = await this.db.client.lessonProgress.findUnique({
-      where: { userId_lessonId: { userId, lessonId: lesson.id } },
-    });
+    const progress = userId
+      ? await this.db.client.lessonProgress.findUnique({
+          where: { userId_lessonId: { userId, lessonId: lesson.id } },
+        })
+      : null;
     return {
-      mode: encrypted ? 'ALIYUN_PLAYAUTH' : 'HLS',
+      mode: !isVideo ? 'TIMELINE' : encrypted ? 'ALIYUN_PLAYAUTH' : 'HLS',
       hlsUrl: 'hlsUrl' in credential ? credential.hlsUrl : null,
       videoId: encrypted ? video.videoId : null,
       playAuth: 'playAuth' in credential ? credential.playAuth : null,
       expiresAt: credential.expiresAt,
       playToken,
-      watermark: this.watermark(user),
+      watermark: user ? this.watermark(user) : 'XMARCHING',
+      progressTracked: !!userId,
       resumeAt: progress && !progress.completed ? progress.positionSec : 0,
     };
   }
@@ -282,9 +311,10 @@ export class Courses {
     const userId = req.principal!.id;
     await this.rate.check('course-progress:' + userId, 120, 60000);
     return this.db.client.$transaction(async (tx) => {
+      await lockConfiguration(tx);
       await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
       const { lesson } = await this.currentPlayback(lessonId, userId, input.playToken, tx);
-      const stored = (lesson.video as unknown as StoredVideo)?.durationSec;
+      const stored = lesson.durationSec ?? (lesson.video as unknown as StoredVideo)?.durationSec;
       const duration = stored ?? input.durationSec ?? null;
       const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
       const done = !!duration && position >= duration * COMPLETE_RATIO;
@@ -315,6 +345,8 @@ export class Courses {
           context: { courseId: lesson.courseId },
           dedupeKey: 'completed:' + userId + ':' + lessonId,
         });
+      if (!old || (saved.completed && !old.completed))
+        await recordSkillProgress(tx, lesson, userId);
       return { positionSec: saved.positionSec, completed: saved.completed };
     });
   }
@@ -326,7 +358,13 @@ export class Courses {
     });
     const courseIds = [...new Set(rows.map((r) => r.courseId))].slice(0, 50);
     const [courses, lessons, locales] = await Promise.all([
-      this.db.client.course.findMany({ where: { id: { in: courseIds }, ...publishedCourse() } }),
+      this.db.client.course.findMany({
+        where: {
+          id: { in: courseIds },
+          ...publishedCourse(),
+          ...(await learningVisibility(this.db.client)),
+        },
+      }),
       this.db.client.lesson.findMany({
         where: { id: { in: rows.map((r) => r.lessonId) } },
       }),

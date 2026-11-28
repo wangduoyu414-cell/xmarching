@@ -1,5 +1,24 @@
+import { Curriculum } from '../../domain/courses/curriculum';
+import { LessonLearningDto, LessonLearningInputDto } from '../../domain/courses/curriculum.dto';
+import { HttpRequest } from '../../common/http';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { StageUnlockInputDto } from '../../domain/ecosystem/learning.dto';
+import { PlanOkDto } from '../../domain/ecosystem/shared.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  Patch,
+  HttpCode,
+  Put,
+  Param,
+  Req,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -53,6 +72,10 @@ import {
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanLearningAdminController {
+  constructor(
+    private readonly curriculum: Curriculum,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('camps')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getCamps',
@@ -148,47 +171,32 @@ export class PlanLearningAdminController {
   @Get('course-stages')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getCourseStages',
-    summary: 'DRAFT · GET /api/admin/v1/course-stages',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/course-stages',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiDataResponse(CourseStageDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCourseStages(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getCourseStages',
-    });
+  getCourseStages(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.curriculum.list(req.principal!, 'stages', q);
   }
 
   @Post('course-stages')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postCourseStages',
-    summary: 'DRAFT · POST /api/admin/v1/course-stages',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/course-stages',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @HttpCode(200)
   @ApiDataResponse(CourseStageDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCourseStages(@Body() _input: CourseStageInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postCourseStages',
-    });
+  @TransactionalAudit()
+  postCourseStages(@Req() req: HttpRequest, @Body() input: CourseStageInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.stage(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('group-activations')
@@ -444,47 +452,32 @@ export class PlanLearningAdminController {
   @Get('skill-nodes')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getSkillNodes',
-    summary: 'DRAFT · GET /api/admin/v1/skill-nodes',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/skill-nodes',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiDataResponse(SkillNodeDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSkillNodes(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getSkillNodes',
-    });
+  getSkillNodes(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.curriculum.list(req.principal!, 'skills', q);
   }
 
   @Post('skill-nodes')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postSkillNodes',
-    summary: 'DRAFT · POST /api/admin/v1/skill-nodes',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/skill-nodes',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @HttpCode(200)
   @ApiDataResponse(SkillNodeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSkillNodes(@Body() _input: SkillNodeInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postSkillNodes',
-    });
+  @TransactionalAudit()
+  postSkillNodes(@Req() req: HttpRequest, @Body() input: SkillNodeInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.skill(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('stamp-definitions')
@@ -536,47 +529,32 @@ export class PlanLearningAdminController {
   @Get('timelines')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getTimelines',
-    summary: 'DRAFT · GET /api/admin/v1/timelines',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/timelines',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiDataResponse(LessonTimelineDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getTimelines(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getTimelines',
-    });
+  getTimelines(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.curriculum.list(req.principal!, 'timelines', q);
   }
 
   @Post('timelines')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postTimelines',
-    summary: 'DRAFT · POST /api/admin/v1/timelines',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/timelines',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @HttpCode(200)
   @ApiDataResponse(LessonTimelineDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postTimelines(@Body() _input: LessonTimelineInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postTimelines',
-    });
+  @TransactionalAudit()
+  postTimelines(@Req() req: HttpRequest, @Body() input: LessonTimelineInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.timeline(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('camps/:id')
@@ -676,48 +654,37 @@ export class PlanLearningAdminController {
   @Get('course-stages/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getCourseStagesId',
-    summary: 'DRAFT · GET /api/admin/v1/course-stages/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/course-stages/{id}',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(CourseStageDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCourseStagesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getCourseStagesId',
-    });
+  getCourseStagesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.detail(req.principal!, 'stages', id);
   }
 
   @Patch('course-stages/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_patchCourseStagesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/course-stages/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/course-stages/{id}',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(CourseStageDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchCourseStagesId(@Body() _input: CourseStagePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_patchCourseStagesId',
-    });
+  @TransactionalAudit()
+  patchCourseStagesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CourseStagePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.stage(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('group-activations/:id')
@@ -980,48 +947,37 @@ export class PlanLearningAdminController {
   @Get('skill-nodes/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getSkillNodesId',
-    summary: 'DRAFT · GET /api/admin/v1/skill-nodes/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/skill-nodes/{id}',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SkillNodeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSkillNodesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getSkillNodesId',
-    });
+  getSkillNodesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.detail(req.principal!, 'skills', id);
   }
 
   @Patch('skill-nodes/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_patchSkillNodesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/skill-nodes/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/skill-nodes/{id}',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SkillNodeDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchSkillNodesId(@Body() _input: SkillNodePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_patchSkillNodesId',
-    });
+  @TransactionalAudit()
+  patchSkillNodesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: SkillNodePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.skill(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Get('stamp-definitions/:id')
@@ -1074,48 +1030,37 @@ export class PlanLearningAdminController {
   @Get('timelines/:id')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_getTimelinesId',
-    summary: 'DRAFT · GET /api/admin/v1/timelines/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/timelines/{id}',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LessonTimelineDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getTimelinesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_getTimelinesId',
-    });
+  getTimelinesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.detail(req.principal!, 'timelines', id);
   }
 
   @Patch('timelines/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_patchTimelinesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/timelines/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/timelines/{id}',
+    description: '课程框架、阶段与时间轴按版本管理。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LessonTimelineDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchTimelinesId(@Body() _input: LessonTimelinePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_patchTimelinesId',
-    });
+  @TransactionalAudit()
+  patchTimelinesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: LessonTimelinePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.timeline(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Post('homework-submissions/:id/grade')
@@ -1220,24 +1165,59 @@ export class PlanLearningAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postTimelinesIdPublish',
-    summary: 'DRAFT · POST /api/admin/v1/timelines/{id}/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/timelines/{id}/publish',
+    description: '审核当前版本后发布。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LessonTimelineDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postTimelinesIdPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningAdminController_postTimelinesIdPublish',
-    });
+  @TransactionalAudit()
+  postTimelinesIdPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.publishTimeline(req.principal!, id, input.version, auditActor(req)),
+    );
+  }
+
+  @Get('lessons/:id/learn-config')
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_learning:read')
+  @ApiDataResponse(LessonLearningDto)
+  lessonConfig(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.lessonConfig(req.principal!, id);
+  }
+
+  @Put('lessons/:id/learn-config')
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_learning:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiDataResponse(LessonLearningDto)
+  configureLesson(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: LessonLearningInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.configureLesson(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('course-stages/:id/unlock')
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_learning:write')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiDataResponse(PlanOkDto)
+  unlock(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: StageUnlockInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.unlock(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

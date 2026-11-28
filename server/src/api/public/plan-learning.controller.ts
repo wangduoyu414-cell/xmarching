@@ -1,5 +1,18 @@
+import { Curriculum } from '../../domain/courses/curriculum';
+import { LearnCourseStageDto } from '../../domain/courses/curriculum.dto';
+import { Settings } from '../../domain/site/settings';
+import { HttpRequest } from '../../common/http';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import {
+  StageUnlockInputDto,
+  SkillNodeDto,
+  SkillProgressDto,
+} from '../../domain/ecosystem/learning.dto';
+import { PlanOkDto } from '../../domain/ecosystem/shared.dto';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, HttpCode } from '@nestjs/common';
+import { Controller, Body, Query, Get, Post, HttpCode, Param, Req, Header } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -40,6 +53,11 @@ import {
 @ApiTags('Plan · learning · public')
 @Controller('/api/v1')
 export class PlanLearningPublicController {
+  constructor(
+    private readonly curriculum: Curriculum,
+    private readonly idem: Idempotency,
+    private readonly settings: Settings,
+  ) {}
   @Post('assessments')
   @PlanMutation()
   @ApiOperation({
@@ -378,23 +396,21 @@ export class PlanLearningPublicController {
   @Get('lessons/:id')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getLessonsId',
-    summary: 'DRAFT · GET /api/v1/lessons/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/lessons/{id}',
+    description: '课程按当前开关、开通和阶段权限读取。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LearnLessonDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getLessonsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getLessonsId',
-    });
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  async getLessonsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.publicLesson(
+      id,
+      req.principal?.typ === 'user' ? req.principal.id : undefined,
+      await this.settings.language(req),
+      false,
+    );
   }
 
   @Post('camps/:id/enroll')
@@ -472,22 +488,59 @@ export class PlanLearningPublicController {
   @Get('lessons/:id/timeline')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getLessonsIdTimeline',
-    summary: 'DRAFT · GET /api/v1/lessons/{id}/timeline',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/lessons/{id}/timeline',
+    description: '课程按当前开关、开通和阶段权限读取。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(LessonTimelineDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getLessonsIdTimeline() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_getLessonsIdTimeline',
-    });
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  async getLessonsIdTimeline(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.publicLesson(
+      id,
+      req.principal?.typ === 'user' ? req.principal.id : undefined,
+      await this.settings.language(req),
+      true,
+    );
+  }
+
+  @Get('courses/:id/stages')
+  @Public()
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(LearnCourseStageDto, { array: true })
+  stages(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.publicStages(
+      id,
+      req.principal?.typ === 'user' ? req.principal.id : undefined,
+    );
+  }
+
+  @Get('skill-nodes')
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SkillNodeDto, { array: true })
+  skills(@Req() req: HttpRequest) {
+    return this.curriculum.publicSkills(req.principal!);
+  }
+
+  @Get('me/skills')
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(SkillProgressDto, { array: true })
+  skillProgress(@Req() req: HttpRequest) {
+    return this.curriculum.publicSkills(req.principal!, true);
+  }
+
+  @Post('course-stages/:id/unlock')
+  @ApiExtension('x-implementation', 'implemented')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiDataResponse(PlanOkDto)
+  unlock(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: StageUnlockInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.unlock(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

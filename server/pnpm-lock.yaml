@@ -56,6 +56,9 @@ importers:
       '@sentry/node':
         specifier: 11.10.0
         version: 11.10.0
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       ali-oss:
         specifier: 6.23.0
         version: 6.23.0(supports-color@8.1.1)
@@ -171,9 +174,6 @@ importers:
       '@types/supertest':
         specifier: 7.2.1
         version: 7.2.1
-      ajv:
-        specifier: 8.20.0
-        version: 8.20.0
       ajv-formats:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)

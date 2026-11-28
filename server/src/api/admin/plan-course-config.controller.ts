@@ -1,45 +1,42 @@
-import { PlanMutation } from '../../common/plan-mutation';
-import { Body, Controller, Get, Put } from '@nestjs/common';
-import { ApiExtension, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { Body, Controller, Get, Put, Param, Req } from '@nestjs/common';
+import { ApiExtension, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
+import { Idempotency } from '../../common/redis-tools';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { HttpRequest } from '../../common/http';
+import { Curriculum } from '../../domain/courses/curriculum';
 import {
   LearnCourseConfigDto,
   LearnCourseConfigInputDto,
 } from '../../domain/ecosystem/course-config.dto';
-
 @ApiTags('Plan · learning · admin')
 @AdminAudience()
 @Controller('api/admin/v1/courses/:id/learn-config')
 export class PlanCourseConfigAdminController {
+  constructor(
+    private readonly curriculum: Curriculum,
+    private readonly idem: Idempotency,
+  ) {}
   @Get()
   @ApiOperation({ operationId: 'PlanCourseConfigAdminController_get' })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:read')
   @ApiDataResponse(LearnCourseConfigDto)
-  @ApiResponse({ status: 501, type: ErrorResponseDto })
-  get() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanCourseConfigAdminController_get',
-    });
+  get(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.curriculum.config(req.principal!, id);
   }
-
   @Put()
   @PlanMutation()
+  @TransactionalAudit()
   @ApiOperation({ operationId: 'PlanCourseConfigAdminController_put' })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_learning:write')
   @ApiDataResponse(LearnCourseConfigDto)
-  @ApiResponse({ status: 501, type: ErrorResponseDto })
-  put(@Body() _input: LearnCourseConfigInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanCourseConfigAdminController_put',
-    });
+  put(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: LearnCourseConfigInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.curriculum.configure(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

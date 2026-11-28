@@ -273,6 +273,8 @@ export class AccountDeletion implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
+          await tx.skillProgress.deleteMany({ where: { userId: user.id } });
+          await tx.stageUnlock.deleteMany({ where: { userId: user.id } });
           const people = await tx.person.findMany({
             where: { userId: user.id },
             select: { id: true },

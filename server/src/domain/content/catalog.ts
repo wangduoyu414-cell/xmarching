@@ -1,3 +1,5 @@
+import { courseLearning } from '../courses/curriculum-access';
+import { Course } from '../../generated/prisma/client';
 import { canonical } from '../../common/redis-tools';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -304,6 +306,11 @@ export class ContentCatalog {
     };
     // Foundation links are internal until the school's team-management contract
     // exposes them. Keep the existing administration response shape unchanged.
+    if (type === 'COURSE') {
+      result.learning = await courseLearning(this.db.client, row as unknown as Course);
+      for (const key of ['learnAccess', 'learningSystem', 'priceRef', 'skillNodeIds', 'avatarId'])
+        delete result[key];
+    }
     if (type === 'WORK') delete result.showId;
     if (type === 'TEAM') {
       delete result.mergedIntoId;
@@ -502,6 +509,20 @@ export class ContentCatalog {
         throw new BizException('VALIDATION_FAILED', 400, [
           { field: 'courseId', message: 'Existing course required' },
         ]);
+      if (
+        ((row.kind && row.kind !== 'VIDEO') || row.timelineId || row.stageId) &&
+        !course!.learnAccess
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 422, {
+          reason: 'CONFIGURE_COURSE_FIRST',
+        });
+      if (
+        row.stageId &&
+        !(await tx.courseStage.count({
+          where: { id: String(row.stageId), courseId: String(row.courseId) },
+        }))
+      )
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'stageId' });
     }
     if (type === 'WORK') {
       const season = await tx.season.findFirst({
@@ -606,6 +627,20 @@ export class ContentCatalog {
           if (old?.deletedAt) throw new BizException('INVALID_STATE_TRANSITION');
           if (old && old.version !== (input as { version?: number }).version)
             throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
+          if (type === 'LESSON' && old && patch.courseId && patch.courseId !== old.courseId) {
+            const courseIds = [String(old.courseId), String(patch.courseId)].sort();
+            await tx.$queryRaw(
+              Prisma.sql`SELECT id FROM courses WHERE id IN (${Prisma.join(courseIds)}) ORDER BY id FOR UPDATE`,
+            );
+            if (
+              await tx.course.count({
+                where: { id: { in: courseIds }, learnAccess: { not: null } },
+              })
+            )
+              throw new BizException('INVALID_STATE_TRANSITION', 422, {
+                reason: 'LEARNING_LESSON_COURSE_FIXED',
+              });
+          }
           const next: Record<string, unknown> = { ...old, ...patch };
           for (const field of def.nullable) if (next[field] === undefined) next[field] = null;
           for (const field of text.fields) {
@@ -737,7 +772,23 @@ export class ContentCatalog {
             where: {
               courseId: old.id,
               deletedAt: null,
-              video: { path: '$.status', equals: 'READY' },
+              OR: [
+                {
+                  kind: { in: ['VIDEO', 'LIVE_REPLAY'] },
+                  video: { path: '$.status', equals: 'READY' },
+                },
+                {
+                  kind: { in: ['AVATAR_3D', 'DRILL_3D', 'QUIZ'] },
+                  timelineId: {
+                    in: (
+                      await tx.lessonTimeline.findMany({
+                        where: { status: 'PUBLISHED', durationSec: { gt: 0 } },
+                        select: { id: true },
+                      })
+                    ).map((t) => t.id),
+                  },
+                },
+              ],
             },
           });
           if (!ready)

@@ -3952,8 +3952,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/v1/lessons/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/v1/lessons/{id}
+         * @description 课程按当前开关、开通和阶段权限读取。
          */
         get: operations["PlanLearningPublicController_getLessonsId"];
         put?: never;
@@ -4032,12 +4032,76 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/v1/lessons/{id}/timeline
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/v1/lessons/{id}/timeline
+         * @description 课程按当前开关、开通和阶段权限读取。
          */
         get: operations["PlanLearningPublicController_getLessonsIdTimeline"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanLearningPublicController_stages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skill-nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanLearningPublicController_skills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanLearningPublicController_skillProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-stages/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlanLearningPublicController_unlock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4100,14 +4164,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/course-stages
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/course-stages
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         get: operations["PlanLearningAdminController_getCourseStages"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/course-stages
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/course-stages
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         post: operations["PlanLearningAdminController_postCourseStages"];
         delete?: never;
@@ -4280,14 +4344,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/skill-nodes
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/skill-nodes
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         get: operations["PlanLearningAdminController_getSkillNodes"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/skill-nodes
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/skill-nodes
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         post: operations["PlanLearningAdminController_postSkillNodes"];
         delete?: never;
@@ -4328,14 +4392,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/timelines
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/timelines
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         get: operations["PlanLearningAdminController_getTimelines"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/timelines
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/timelines
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         post: operations["PlanLearningAdminController_postTimelines"];
         delete?: never;
@@ -4400,8 +4464,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/course-stages/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/course-stages/{id}
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         get: operations["PlanLearningAdminController_getCourseStagesId"];
         put?: never;
@@ -4410,8 +4474,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * DRAFT · PATCH /api/admin/v1/course-stages/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PATCH /api/admin/v1/course-stages/{id}
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         patch: operations["PlanLearningAdminController_patchCourseStagesId"];
         trace?: never;
@@ -4580,8 +4644,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/skill-nodes/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/skill-nodes/{id}
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         get: operations["PlanLearningAdminController_getSkillNodesId"];
         put?: never;
@@ -4590,8 +4654,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * DRAFT · PATCH /api/admin/v1/skill-nodes/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PATCH /api/admin/v1/skill-nodes/{id}
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         patch: operations["PlanLearningAdminController_patchSkillNodesId"];
         trace?: never;
@@ -4628,8 +4692,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/timelines/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/timelines/{id}
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         get: operations["PlanLearningAdminController_getTimelinesId"];
         put?: never;
@@ -4638,8 +4702,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * DRAFT · PATCH /api/admin/v1/timelines/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PATCH /api/admin/v1/timelines/{id}
+         * @description 课程框架、阶段与时间轴按版本管理。
          */
         patch: operations["PlanLearningAdminController_patchTimelinesId"];
         trace?: never;
@@ -4734,10 +4798,42 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/timelines/{id}/publish
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/timelines/{id}/publish
+         * @description 审核当前版本后发布。
          */
         post: operations["PlanLearningAdminController_postTimelinesIdPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/lessons/{id}/learn-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanLearningAdminController_lessonConfig"];
+        put: operations["PlanLearningAdminController_configureLesson"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/course-stages/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlanLearningAdminController_unlock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14373,21 +14469,6 @@ export interface components {
         LearnCourseConfigDtoResponse: {
             data: components["schemas"]["LearnCourseConfigDto"];
         };
-        ErrorDetailDto: {
-            /** @enum {string} */
-            code: "VALIDATION_FAILED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "VERIFY_CODE_INVALID" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "LOCALE_NOT_SUPPORTED" | "CURRENCY_NOT_SUPPORTED" | "UNAUTHENTICATED" | "LOGIN_FAILED" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "ACCOUNT_DELETION_PENDING" | "CONSENT_REQUIRED" | "FEATURE_DISABLED" | "POLICY_DENIED" | "MINOR_RESTRICTED" | "SCHOOL_UNAVAILABLE" | "SCHOOL_EXISTS" | "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW" | "SCHOOL_MERGE_CONFLICT" | "SCHOOL_MERGE_REVIEW_REQUIRED" | "INVITE_UNAVAILABLE" | "INVITE_ALREADY_USED" | "GUARDIAN_AGE_INVALID" | "GUARDIAN_INVITATION_INVALID" | "GUARDIAN_LIMIT_REACHED" | "GUARDIAN_REQUEST_EXPIRED" | "GUARDIAN_CONSENT_REQUIRED" | "PENDING_REVIEW" | "MEMBERSHIP_REQUIRED" | "NOT_FOUND" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "SLUG_TAKEN" | "ALREADY_REGISTERED" | "ALREADY_VOTED" | "MEMBERSHIP_EXISTS" | "ID_NUMBER_IN_USE" | "VERSION_CONFLICT" | "PRICE_CHANGED" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "PLAYBACK_TAKEN_OVER" | "CONSENT_OUTDATED" | "MINOR_CONSENT_REQUIRED" | "MINOR_NOT_ALLOWED" | "CONTACT_NOT_VERIFIED" | "REGISTRATION_CLOSED" | "REGISTRATION_FULL" | "MEMBER_NO_INVALID" | "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE" | "INVALID_STATE_TRANSITION" | "VOTE_NOT_ACTIVE" | "VOTE_LIMIT_REACHED" | "FILE_NOT_READY" | "ACCOUNT_DELETION_BLOCKED" | "EXPORT_TOO_LARGE" | "CODE_SEND_TOO_FREQUENT" | "TOO_MANY_LOGIN_ATTEMPTS" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE";
-            message: string;
-            /** @description Error-specific object or validation field list */
-            details?: {
-                [key: string]: unknown;
-            } | {
-                [key: string]: unknown;
-            }[];
-        };
-        ErrorResponseDto: {
-            error: components["schemas"]["ErrorDetailDto"];
-            requestId: string;
-        };
         LearnCourseConfigInputDto: {
             /** @enum {string} */
             access: "FREE" | "LOGIN" | "MEMBER" | "PAID" | "GROUP";
@@ -14664,6 +14745,21 @@ export interface components {
         };
         ClinicSessionDtoPageResponse: {
             data: components["schemas"]["ClinicSessionDtoPageDto"];
+        };
+        ErrorDetailDto: {
+            /** @enum {string} */
+            code: "VALIDATION_FAILED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "VERIFY_CODE_INVALID" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "LOCALE_NOT_SUPPORTED" | "CURRENCY_NOT_SUPPORTED" | "UNAUTHENTICATED" | "LOGIN_FAILED" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "ACCOUNT_DELETION_PENDING" | "CONSENT_REQUIRED" | "FEATURE_DISABLED" | "POLICY_DENIED" | "MINOR_RESTRICTED" | "SCHOOL_UNAVAILABLE" | "SCHOOL_EXISTS" | "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW" | "SCHOOL_MERGE_CONFLICT" | "SCHOOL_MERGE_REVIEW_REQUIRED" | "INVITE_UNAVAILABLE" | "INVITE_ALREADY_USED" | "GUARDIAN_AGE_INVALID" | "GUARDIAN_INVITATION_INVALID" | "GUARDIAN_LIMIT_REACHED" | "GUARDIAN_REQUEST_EXPIRED" | "GUARDIAN_CONSENT_REQUIRED" | "PENDING_REVIEW" | "MEMBERSHIP_REQUIRED" | "NOT_FOUND" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "SLUG_TAKEN" | "ALREADY_REGISTERED" | "ALREADY_VOTED" | "MEMBERSHIP_EXISTS" | "ID_NUMBER_IN_USE" | "VERSION_CONFLICT" | "PRICE_CHANGED" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "PLAYBACK_TAKEN_OVER" | "CONSENT_OUTDATED" | "MINOR_CONSENT_REQUIRED" | "MINOR_NOT_ALLOWED" | "CONTACT_NOT_VERIFIED" | "REGISTRATION_CLOSED" | "REGISTRATION_FULL" | "MEMBER_NO_INVALID" | "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE" | "INVALID_STATE_TRANSITION" | "VOTE_NOT_ACTIVE" | "VOTE_LIMIT_REACHED" | "FILE_NOT_READY" | "ACCOUNT_DELETION_BLOCKED" | "EXPORT_TOO_LARGE" | "CODE_SEND_TOO_FREQUENT" | "TOO_MANY_LOGIN_ATTEMPTS" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE";
+            message: string;
+            /** @description Error-specific object or validation field list */
+            details?: {
+                [key: string]: unknown;
+            } | {
+                [key: string]: unknown;
+            }[];
+        };
+        ErrorResponseDto: {
+            error: components["schemas"]["ErrorDetailDto"];
+            requestId: string;
         };
         PlanAnchorDto: {
             startMs: number;
@@ -16814,6 +16910,93 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            data?: {
+                [key: string]: unknown;
+            } & {
+                lesson?: string;
+                bpm: number;
+                meter?: string;
+                avatar?: string;
+                field?: {
+                    width: number;
+                    depth: number;
+                    /** @enum {string} */
+                    unit: "m";
+                };
+                sets?: {
+                    id: string;
+                    count: number;
+                }[];
+                segments?: {
+                    from: number;
+                    to: number;
+                    type: string;
+                    id?: string;
+                    stance?: string;
+                    cue?: {
+                        [key: string]: string;
+                    };
+                    pattern?: {
+                        dir: string;
+                        counts: number;
+                    }[];
+                    repeat?: number;
+                    count_breakdown?: {
+                        [key: string]: number[];
+                    };
+                    camera?: {
+                        at: number;
+                        preset: string;
+                    }[];
+                    check?: {
+                        pose: string;
+                        /** @enum {string} */
+                        tolerance: "low" | "medium" | "high";
+                    };
+                }[];
+                tracks?: {
+                    narration?: {
+                        from: number;
+                        to: number;
+                        text: {
+                            [key: string]: string;
+                        };
+                    }[];
+                    camera?: {
+                        at: number;
+                        preset: string;
+                    }[];
+                    performers?: {
+                        id: string;
+                        section?: string;
+                        positions: {
+                            [key: string]: number[];
+                        };
+                        actions?: {
+                            from: number;
+                            to: number;
+                            clip: string;
+                        }[];
+                    }[];
+                    annotations?: {
+                        at: number;
+                        target?: string;
+                        text: {
+                            [key: string]: string;
+                        };
+                    }[];
+                    practice?: {
+                        at?: number;
+                        from?: number;
+                        to?: number;
+                        /** @enum {string} */
+                        type: "quiz" | "follow_along";
+                        ref?: string;
+                        skill?: string;
+                    }[];
+                };
+            };
+            durationSec: number;
             lessonId: string;
             /** @enum {string} */
             format: "XM_TIMELINE_V1";
@@ -16824,6 +17007,59 @@ export interface components {
         };
         LessonTimelineDtoResponse: {
             data: components["schemas"]["LessonTimelineDto"];
+        };
+        LearnCourseStageDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            courseId: string;
+            title: string;
+            sort: number;
+            /** @enum {string} */
+            unlockRule: "OPEN" | "PREVIOUS_COMPLETED";
+            unlocked: boolean;
+        };
+        LearnCourseStageDtoListResponse: {
+            data: components["schemas"]["LearnCourseStageDto"][];
+        };
+        SkillNodeDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            level: "L1" | "L2" | "L3" | "L4";
+            sectionCode: string;
+            prerequisites: string[];
+        };
+        SkillNodeDtoListResponse: {
+            data: components["schemas"]["SkillNodeDto"][];
+        };
+        SkillProgressDto: {
+            userId: string;
+            skillCode: string;
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "COMPLETED";
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SkillProgressDtoListResponse: {
+            data: components["schemas"]["SkillProgressDto"][];
+        };
+        StageUnlockInputDto: {
+            userId: string;
+            teamId?: string;
+            reason: string;
         };
         CampInputDto: {
             title: string;
@@ -17013,20 +17249,6 @@ export interface components {
         RedeemCodeBatchDtoResponse: {
             data: components["schemas"]["RedeemCodeBatchDto"];
         };
-        SkillNodeDto: {
-            id: string;
-            version: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            code: string;
-            name: string;
-            /** @enum {string} */
-            level: "L1" | "L2" | "L3" | "L4";
-            sectionCode: string;
-            prerequisites: string[];
-        };
         SkillNodeDtoPageDto: {
             total: number;
             page: number;
@@ -17089,6 +17311,93 @@ export interface components {
             data: components["schemas"]["LessonTimelineDtoPageDto"];
         };
         LessonTimelineInputDto: {
+            /** @description 按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。 */
+            data?: {
+                [key: string]: unknown;
+            } & {
+                lesson?: string;
+                bpm: number;
+                meter?: string;
+                avatar?: string;
+                field?: {
+                    width: number;
+                    depth: number;
+                    /** @enum {string} */
+                    unit: "m";
+                };
+                sets?: {
+                    id: string;
+                    count: number;
+                }[];
+                segments?: {
+                    from: number;
+                    to: number;
+                    type: string;
+                    id?: string;
+                    stance?: string;
+                    cue?: {
+                        [key: string]: string;
+                    };
+                    pattern?: {
+                        dir: string;
+                        counts: number;
+                    }[];
+                    repeat?: number;
+                    count_breakdown?: {
+                        [key: string]: number[];
+                    };
+                    camera?: {
+                        at: number;
+                        preset: string;
+                    }[];
+                    check?: {
+                        pose: string;
+                        /** @enum {string} */
+                        tolerance: "low" | "medium" | "high";
+                    };
+                }[];
+                tracks?: {
+                    narration?: {
+                        from: number;
+                        to: number;
+                        text: {
+                            [key: string]: string;
+                        };
+                    }[];
+                    camera?: {
+                        at: number;
+                        preset: string;
+                    }[];
+                    performers?: {
+                        id: string;
+                        section?: string;
+                        positions: {
+                            [key: string]: number[];
+                        };
+                        actions?: {
+                            from: number;
+                            to: number;
+                            clip: string;
+                        }[];
+                    }[];
+                    annotations?: {
+                        at: number;
+                        target?: string;
+                        text: {
+                            [key: string]: string;
+                        };
+                    }[];
+                    practice?: {
+                        at?: number;
+                        from?: number;
+                        to?: number;
+                        /** @enum {string} */
+                        type: "quiz" | "follow_along";
+                        ref?: string;
+                        skill?: string;
+                    }[];
+                };
+            };
             lessonId: string;
             /** @enum {string} */
             format: "XM_TIMELINE_V1";
@@ -17192,6 +17501,93 @@ export interface components {
             version: number;
         };
         LessonTimelinePatchDto: {
+            /** @description 按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。 */
+            data?: {
+                [key: string]: unknown;
+            } & {
+                lesson?: string;
+                bpm: number;
+                meter?: string;
+                avatar?: string;
+                field?: {
+                    width: number;
+                    depth: number;
+                    /** @enum {string} */
+                    unit: "m";
+                };
+                sets?: {
+                    id: string;
+                    count: number;
+                }[];
+                segments?: {
+                    from: number;
+                    to: number;
+                    type: string;
+                    id?: string;
+                    stance?: string;
+                    cue?: {
+                        [key: string]: string;
+                    };
+                    pattern?: {
+                        dir: string;
+                        counts: number;
+                    }[];
+                    repeat?: number;
+                    count_breakdown?: {
+                        [key: string]: number[];
+                    };
+                    camera?: {
+                        at: number;
+                        preset: string;
+                    }[];
+                    check?: {
+                        pose: string;
+                        /** @enum {string} */
+                        tolerance: "low" | "medium" | "high";
+                    };
+                }[];
+                tracks?: {
+                    narration?: {
+                        from: number;
+                        to: number;
+                        text: {
+                            [key: string]: string;
+                        };
+                    }[];
+                    camera?: {
+                        at: number;
+                        preset: string;
+                    }[];
+                    performers?: {
+                        id: string;
+                        section?: string;
+                        positions: {
+                            [key: string]: number[];
+                        };
+                        actions?: {
+                            from: number;
+                            to: number;
+                            clip: string;
+                        }[];
+                    }[];
+                    annotations?: {
+                        at: number;
+                        target?: string;
+                        text: {
+                            [key: string]: string;
+                        };
+                    }[];
+                    practice?: {
+                        at?: number;
+                        from?: number;
+                        to?: number;
+                        /** @enum {string} */
+                        type: "quiz" | "follow_along";
+                        ref?: string;
+                        skill?: string;
+                    }[];
+                };
+            };
             lessonId?: string;
             /** @enum {string} */
             format?: "XM_TIMELINE_V1";
@@ -17228,6 +17624,24 @@ export interface components {
         };
         RedeemCodeDtoPageResponse: {
             data: components["schemas"]["RedeemCodeDtoPageDto"];
+        };
+        LessonLearningDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
+            stageId: string | null;
+            durationSec: number | null;
+            version: number;
+        };
+        LessonLearningDtoResponse: {
+            data: components["schemas"]["LessonLearningDto"];
+        };
+        LessonLearningInputDto: {
+            /** @enum {string} */
+            kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
+            stageId?: string | null;
+            durationSec?: number | null;
+            version: number;
         };
         PlanScopeDto: {
             /** @enum {string} */
@@ -22311,7 +22725,7 @@ export interface components {
         CourseCardDto: {
             locale: string | null;
             isFallback: boolean;
-            /** @description 10 号计划学堂扩展；模块交付前省略。 */
+            /** @description 已启用学堂配置时返回，access 为实际访问方式。 */
             learning?: components["schemas"]["LearnCourseConfigDto"];
             id: string;
             slug: string;
@@ -22348,6 +22762,11 @@ export interface components {
             data: components["schemas"]["CourseCardDtoPageDto"];
         };
         LessonItemDto: {
+            /** @enum {string} */
+            kind?: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
+            stageId?: string | null;
+            timelineId?: string | null;
+            accessAllowed?: boolean;
             id: string;
             title: string;
             summary: string;
@@ -22362,7 +22781,7 @@ export interface components {
         CourseDetailDto: {
             locale: string | null;
             isFallback: boolean;
-            /** @description 10 号计划学堂扩展；模块交付前省略。 */
+            /** @description 已启用学堂配置时返回，access 为实际访问方式。 */
             learning?: components["schemas"]["LearnCourseConfigDto"];
             id: string;
             slug: string;
@@ -22384,18 +22803,20 @@ export interface components {
              * @description 当前访问者能否观看非试看课时
              * @enum {string}
              */
-            accessState: "OK" | "LOGIN_REQUIRED" | "MEMBERSHIP_REQUIRED";
+            accessState: "OK" | "LOGIN_REQUIRED" | "MEMBERSHIP_REQUIRED" | "ENTITLEMENT_REQUIRED" | "FEATURE_DISABLED" | "STAGE_LOCKED";
             availableLocales: string[];
         };
         CourseDetailDtoResponse: {
             data: components["schemas"]["CourseDetailDto"];
         };
         LessonPlayDto: {
+            /** @description 登录后记录学习进度；匿名免费课不记录 */
+            progressTracked?: boolean;
             /**
              * @description HLS 直接播放签名地址；ALIYUN_PLAYAUTH 使用阿里云播放器解密私有加密视频
              * @enum {string}
              */
-            mode: "HLS" | "ALIYUN_PLAYAUTH";
+            mode: "HLS" | "ALIYUN_PLAYAUTH" | "TIMELINE";
             hlsUrl: string | null;
             videoId: string | null;
             playAuth: string | null;
@@ -22611,7 +23032,7 @@ export interface components {
             };
             createdByName: string | null;
             updatedByName: string | null;
-            /** @description 10 号计划学堂扩展；模块交付前省略。 */
+            /** @description 已启用学堂配置时返回，access 为实际访问方式。 */
             learning?: components["schemas"]["LearnCourseConfigDto"];
             slug: string;
             track: string;
@@ -22720,6 +23141,11 @@ export interface components {
             };
             createdByName: string | null;
             updatedByName: string | null;
+            /** @enum {string} */
+            kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
+            stageId: string | null;
+            timelineId: string | null;
+            durationSec: number | null;
             courseId: string;
             title: {
                 [key: string]: string;
@@ -26006,14 +26432,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -26116,14 +26534,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54627,15 +55037,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -55088,8 +55489,410 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_stages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnCourseStageDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_skills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillNodeDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_skillProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillProgressDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_unlock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageUnlockInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOkDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55695,15 +56498,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -55804,15 +56598,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57275,15 +58060,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -57384,15 +58160,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57757,15 +58524,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -57866,15 +58624,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -58442,15 +59191,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -58553,15 +59293,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59920,15 +60651,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -60031,15 +60753,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60378,15 +61091,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -60489,15 +61193,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61095,8 +61790,319 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningAdminController_lessonConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonLearningDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningAdminController_configureLesson: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonLearningInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonLearningDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningAdminController_unlock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageUnlockInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOkDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

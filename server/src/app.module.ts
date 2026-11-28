@@ -1,3 +1,4 @@
+import { Curriculum } from './domain/courses/curriculum';
 import { EcosystemClaims } from './domain/ecosystem/claims';
 import { AnnualReviews } from './domain/ecosystem/annual-reviews';
 import { CommunityTerms } from './domain/ecosystem/community-terms';
@@ -414,6 +415,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     SeasonDocuments,
     EventFollows,
     Courses,
+    Curriculum,
     Enrollments,
     PublicEvents,
     ContentCatalog,

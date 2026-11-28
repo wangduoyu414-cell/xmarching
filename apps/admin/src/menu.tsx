@@ -148,6 +148,11 @@ export const MENU: MenuNode[] = [
         permission: 'course:read',
       },
       {
+        path: '/learning/workshop',
+        name: ['课程工坊', 'Curriculum workshop'],
+        permission: 'ecosystem_learning:read',
+      },
+      {
         path: '/learning/enrollments',
         name: ['培训与研学报名', 'Activity sign-ups'],
         permission: 'registration:read',

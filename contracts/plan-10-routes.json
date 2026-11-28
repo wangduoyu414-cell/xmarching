@@ -2141,7 +2141,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getLessonsId"
     },
     {
@@ -2155,7 +2155,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_getLessonsIdTimeline"
     },
     {
@@ -5515,7 +5515,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getTimelines"
     },
     {
@@ -5529,7 +5529,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getTimelinesId"
     },
     {
@@ -5543,7 +5543,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postTimelines"
     },
     {
@@ -5557,7 +5557,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchTimelinesId"
     },
     {
@@ -5851,7 +5851,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getCourseStages"
     },
     {
@@ -5865,7 +5865,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getCourseStagesId"
     },
     {
@@ -5879,7 +5879,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postCourseStages"
     },
     {
@@ -5893,7 +5893,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchCourseStagesId"
     },
     {
@@ -5907,7 +5907,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getSkillNodes"
     },
     {
@@ -5921,7 +5921,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_getSkillNodesId"
     },
     {
@@ -5935,7 +5935,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postSkillNodes"
     },
     {
@@ -5949,7 +5949,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_patchSkillNodesId"
     },
     {
@@ -6075,7 +6075,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningAdminController_postTimelinesIdPublish"
     },
     {
@@ -6691,7 +6691,7 @@
       "query": null,
       "permission": "ecosystem_learning:read",
       "description": "Additive course framework, preserving legacy course writes until implementation.",
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCourseConfigAdminController_get"
     },
     {
@@ -6705,7 +6705,7 @@
       "query": null,
       "permission": "ecosystem_learning:write",
       "description": "Additive course framework, preserving legacy course writes until implementation.",
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanCourseConfigAdminController_put"
     },
     {
@@ -8009,6 +8009,104 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanClaimsAdminController_editTeamAnnual"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/{id}/stages",
+      "response": "LearnCourseStageDto",
+      "body": null,
+      "group": "learning",
+      "audience": "public",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_stages"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skill-nodes",
+      "response": "SkillNodeDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_skills"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/skills",
+      "response": "SkillProgressDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_skillProgress"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/course-stages/{id}/unlock",
+      "response": "PlanOkDto",
+      "body": "StageUnlockInputDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningPublicController_unlock"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/lessons/{id}/learn-config",
+      "response": "LessonLearningDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_lessonConfig"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/v1/lessons/{id}/learn-config",
+      "response": "LessonLearningDto",
+      "body": "LessonLearningInputDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_configureLesson"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/course-stages/{id}/unlock",
+      "response": "PlanOkDto",
+      "body": "StageUnlockInputDto",
+      "group": "learning",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_learning:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLearningAdminController_unlock"
     }
   ]
 }

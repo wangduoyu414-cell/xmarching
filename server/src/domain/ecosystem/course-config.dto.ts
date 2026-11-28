@@ -30,7 +30,7 @@ export class LearnCourseConfigInputDto {
   @IsString()
   @MaxLength(64)
   avatarId?: string;
-  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) version!: number;
 }
 
 export class LearnCourseConfigDto {

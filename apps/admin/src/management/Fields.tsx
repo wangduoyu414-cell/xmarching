@@ -42,6 +42,9 @@ export const optionSources: Record<string, string> = {
   track: 'expert-specialties',
   teacherId: 'experts',
   courseId: 'courses',
+  stageId: 'course-stages',
+  skillNodeIds: 'skill-nodes',
+  sectionCode: 'expert-specialties',
   country: 'countries',
   defaultCurrency: 'currencies',
   currency: 'currencies',
@@ -456,17 +459,29 @@ export function Field({
   context?: Row;
 }) {
   const { locale, pick } = useI18n(),
+    f = fieldSpec(schema),
     l =
       name === 'targetId' && context.entityType
         ? pick(['保留的主档案', 'Canonical record to keep'])
-        : label(name, locale),
+        : name === 'access' && f.enum?.includes('PAID')
+          ? pick(['开通方式', 'Access type'])
+          : name === 'kind' && f.enum?.includes('AVATAR_3D')
+            ? pick(['课时类型', 'Lesson type'])
+            : label(name, locale),
     id = useId();
   const { can, me } = useAuth();
-  const { locales } = useContentLocales(),
-    f = fieldSpec(schema);
+  const { locales } = useContentLocales();
   let control;
   const options = (items: readonly (string | number)[]) =>
-    items.map((v) => ({ value: v, label: label(String(v), locale) }));
+    items.map((v) => ({
+      value: v,
+      label:
+        name === 'access' && v === 'PAID'
+          ? pick(['付费开通', 'Paid access'])
+          : name === 'unlockRule' && v === 'OPEN'
+            ? pick(['直接开放', 'Open'])
+            : label(String(v), locale),
+    }));
   const text = typeof value === 'string' ? value : '';
   if (
     (name === 'phone' && context.channel === 'EMAIL') ||
@@ -634,6 +649,9 @@ export function Field({
     control = (
       <ReferenceSelect
         resource={optionSources[name]}
+        fixedQuery={
+          name === 'stageId' && context.courseId ? { targetId: String(context.courseId) } : {}
+        }
         labelText={l}
         value={value}
         onChange={onChange}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Header } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public, RequireConsents } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -49,6 +49,7 @@ export class CoursesController {
     );
   }
   @Get('courses/:slug')
+  @Header('Cache-Control', 'no-store')
   @Public()
   @ApiDataResponse(CourseDetailDto)
   async detail(@Param('slug') slug: string, @Req() req: HttpRequest) {
@@ -59,6 +60,8 @@ export class CoursesController {
     );
   }
   @Post('lessons/:id/play')
+  @Public()
+  @Header('Cache-Control', 'no-store')
   @HttpCode(200)
   @RequireConsents()
   @ApiDataResponse(LessonPlayDto)

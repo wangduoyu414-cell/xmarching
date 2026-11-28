@@ -105,16 +105,6 @@
               }
             }
           },
-          "501": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -138,7 +128,7 @@
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "put": {
         "operationId": "PlanCourseConfigAdminController_put",
@@ -283,16 +273,6 @@
               }
             }
           },
-          "501": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -316,7 +296,7 @@
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/claim-intents": {
@@ -46188,7 +46168,7 @@
     },
     "/api/v1/lessons/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程按当前开关、开通和阶段权限读取。",
         "operationId": "PlanLearningPublicController_getLessonsId",
         "parameters": [
           {
@@ -46291,16 +46271,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -46312,11 +46282,12 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/lessons/{id}",
+        "security": [],
+        "summary": "GET /api/v1/lessons/{id}",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/camps/{id}/enroll": {
@@ -46830,7 +46801,7 @@
     },
     "/api/v1/lessons/{id}/timeline": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程按当前开关、开通和阶段权限读取。",
         "operationId": "PlanLearningPublicController_getLessonsIdTimeline",
         "parameters": [
           {
@@ -46933,8 +46904,121 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "GET /api/v1/lessons/{id}/timeline",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/courses/{id}/stages": {
+      "get": {
+        "operationId": "PlanLearningPublicController_stages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnCourseStageDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
@@ -46954,11 +47038,397 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/lessons/{id}/timeline",
+        "security": [],
+        "summary": "",
         "tags": [
           "Plan · learning · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/skill-nodes": {
+      "get": {
+        "operationId": "PlanLearningPublicController_skills",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillNodeDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/me/skills": {
+      "get": {
+        "operationId": "PlanLearningPublicController_skillProgress",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillProgressDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/course-stages/{id}/unlock": {
+      "post": {
+        "operationId": "PlanLearningPublicController_unlock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageUnlockInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/camps": {
@@ -47849,7 +48319,7 @@
     },
     "/api/admin/v1/course-stages": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_getCourseStages",
         "parameters": [
           {
@@ -48083,16 +48553,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -48112,14 +48572,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/course-stages",
+        "summary": "GET /api/admin/v1/course-stages",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_postCourseStages",
         "parameters": [
           {
@@ -48254,16 +48714,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -48283,11 +48733,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/course-stages",
+        "summary": "POST /api/admin/v1/course-stages",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/group-activations": {
@@ -50880,7 +51330,7 @@
     },
     "/api/admin/v1/skill-nodes": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_getSkillNodes",
         "parameters": [
           {
@@ -51114,16 +51564,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -51143,14 +51583,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/skill-nodes",
+        "summary": "GET /api/admin/v1/skill-nodes",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_postSkillNodes",
         "parameters": [
           {
@@ -51285,16 +51725,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -51314,11 +51744,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/skill-nodes",
+        "summary": "POST /api/admin/v1/skill-nodes",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/stamp-definitions": {
@@ -51766,7 +52196,7 @@
     },
     "/api/admin/v1/timelines": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_getTimelines",
         "parameters": [
           {
@@ -52000,16 +52430,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -52029,14 +52449,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/timelines",
+        "summary": "GET /api/admin/v1/timelines",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_postTimelines",
         "parameters": [
           {
@@ -52171,16 +52591,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -52200,11 +52610,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/timelines",
+        "summary": "POST /api/admin/v1/timelines",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/camps/{id}": {
@@ -52849,7 +53259,7 @@
     },
     "/api/admin/v1/course-stages/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_getCourseStagesId",
         "parameters": [
           {
@@ -52952,16 +53362,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -52981,14 +53381,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/course-stages/{id}",
+        "summary": "GET /api/admin/v1/course-stages/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_patchCourseStagesId",
         "parameters": [
           {
@@ -53131,16 +53531,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -53160,11 +53550,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/course-stages/{id}",
+        "summary": "PATCH /api/admin/v1/course-stages/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/group-activations/{id}": {
@@ -54872,7 +55262,7 @@
     },
     "/api/admin/v1/skill-nodes/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_getSkillNodesId",
         "parameters": [
           {
@@ -54975,16 +55365,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -55004,14 +55384,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/skill-nodes/{id}",
+        "summary": "GET /api/admin/v1/skill-nodes/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_patchSkillNodesId",
         "parameters": [
           {
@@ -55154,16 +55534,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -55183,11 +55553,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/skill-nodes/{id}",
+        "summary": "PATCH /api/admin/v1/skill-nodes/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/stamp-definitions/{id}": {
@@ -55512,7 +55882,7 @@
     },
     "/api/admin/v1/timelines/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_getTimelinesId",
         "parameters": [
           {
@@ -55615,16 +55985,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -55644,14 +56004,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/timelines/{id}",
+        "summary": "GET /api/admin/v1/timelines/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "课程框架、阶段与时间轴按版本管理。",
         "operationId": "PlanLearningAdminController_patchTimelinesId",
         "parameters": [
           {
@@ -55794,16 +56154,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -55823,11 +56173,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/timelines/{id}",
+        "summary": "PATCH /api/admin/v1/timelines/{id}",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/homework-submissions/{id}/grade": {
@@ -56655,7 +57005,7 @@
     },
     "/api/admin/v1/timelines/{id}/publish": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "审核当前版本后发布。",
         "operationId": "PlanLearningAdminController_postTimelinesIdPublish",
         "parameters": [
           {
@@ -56798,8 +57148,128 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /api/admin/v1/timelines/{id}/publish",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/lessons/{id}/learn-config": {
+      "get": {
+        "operationId": "PlanLearningAdminController_lessonConfig",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonLearningDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
@@ -56827,11 +57297,346 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/timelines/{id}/publish",
         "tags": [
           "Plan · learning · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
+      },
+      "put": {
+        "operationId": "PlanLearningAdminController_configureLesson",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessonLearningInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonLearningDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/course-stages/{id}/unlock": {
+      "post": {
+        "operationId": "PlanLearningAdminController_unlock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageUnlockInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/live": {
@@ -128638,6 +129443,8 @@
             }
           }
         },
+        "security": [],
+        "summary": "",
         "tags": [
           "Online learning"
         ]
@@ -169466,119 +170273,6 @@
           "data"
         ]
       },
-      "ErrorDetailDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "VALIDATION_FAILED",
-              "CAPTCHA_REQUIRED",
-              "CAPTCHA_FAILED",
-              "VERIFY_CODE_INVALID",
-              "FILE_TYPE_NOT_ALLOWED",
-              "FILE_TOO_LARGE",
-              "LOCALE_NOT_SUPPORTED",
-              "CURRENCY_NOT_SUPPORTED",
-              "UNAUTHENTICATED",
-              "LOGIN_FAILED",
-              "FORBIDDEN",
-              "ACCOUNT_DISABLED",
-              "ACCOUNT_DELETION_PENDING",
-              "CONSENT_REQUIRED",
-              "FEATURE_DISABLED",
-              "POLICY_DENIED",
-              "MINOR_RESTRICTED",
-              "SCHOOL_UNAVAILABLE",
-              "SCHOOL_EXISTS",
-              "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW",
-              "SCHOOL_MERGE_CONFLICT",
-              "SCHOOL_MERGE_REVIEW_REQUIRED",
-              "INVITE_UNAVAILABLE",
-              "INVITE_ALREADY_USED",
-              "GUARDIAN_AGE_INVALID",
-              "GUARDIAN_INVITATION_INVALID",
-              "GUARDIAN_LIMIT_REACHED",
-              "GUARDIAN_REQUEST_EXPIRED",
-              "GUARDIAN_CONSENT_REQUIRED",
-              "PENDING_REVIEW",
-              "MEMBERSHIP_REQUIRED",
-              "NOT_FOUND",
-              "PHONE_TAKEN",
-              "EMAIL_TAKEN",
-              "SLUG_TAKEN",
-              "ALREADY_REGISTERED",
-              "ALREADY_VOTED",
-              "MEMBERSHIP_EXISTS",
-              "ID_NUMBER_IN_USE",
-              "VERSION_CONFLICT",
-              "PRICE_CHANGED",
-              "IDEMPOTENCY_CONFLICT",
-              "IDEMPOTENCY_IN_PROGRESS",
-              "PLAYBACK_TAKEN_OVER",
-              "CONSENT_OUTDATED",
-              "MINOR_CONSENT_REQUIRED",
-              "MINOR_NOT_ALLOWED",
-              "CONTACT_NOT_VERIFIED",
-              "REGISTRATION_CLOSED",
-              "REGISTRATION_FULL",
-              "MEMBER_NO_INVALID",
-              "OUT_OF_STOCK",
-              "PRODUCT_UNAVAILABLE",
-              "INVALID_STATE_TRANSITION",
-              "VOTE_NOT_ACTIVE",
-              "VOTE_LIMIT_REACHED",
-              "FILE_NOT_READY",
-              "ACCOUNT_DELETION_BLOCKED",
-              "EXPORT_TOO_LARGE",
-              "CODE_SEND_TOO_FREQUENT",
-              "TOO_MANY_LOGIN_ATTEMPTS",
-              "RATE_LIMITED",
-              "INTERNAL_ERROR",
-              "NOT_IMPLEMENTED",
-              "UPSTREAM_UNAVAILABLE"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "oneOf": [
-              {
-                "type": "object",
-                "additionalProperties": true
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            ],
-            "description": "Error-specific object or validation field list"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
-      },
-      "ErrorResponseDto": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ErrorDetailDto"
-          },
-          "requestId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "error",
-          "requestId"
-        ]
-      },
       "LearnCourseConfigInputDto": {
         "type": "object",
         "properties": {
@@ -169612,7 +170306,7 @@
           },
           "version": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
           }
         },
         "required": [
@@ -170810,6 +171504,119 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "ErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_FAILED",
+              "CAPTCHA_REQUIRED",
+              "CAPTCHA_FAILED",
+              "VERIFY_CODE_INVALID",
+              "FILE_TYPE_NOT_ALLOWED",
+              "FILE_TOO_LARGE",
+              "LOCALE_NOT_SUPPORTED",
+              "CURRENCY_NOT_SUPPORTED",
+              "UNAUTHENTICATED",
+              "LOGIN_FAILED",
+              "FORBIDDEN",
+              "ACCOUNT_DISABLED",
+              "ACCOUNT_DELETION_PENDING",
+              "CONSENT_REQUIRED",
+              "FEATURE_DISABLED",
+              "POLICY_DENIED",
+              "MINOR_RESTRICTED",
+              "SCHOOL_UNAVAILABLE",
+              "SCHOOL_EXISTS",
+              "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW",
+              "SCHOOL_MERGE_CONFLICT",
+              "SCHOOL_MERGE_REVIEW_REQUIRED",
+              "INVITE_UNAVAILABLE",
+              "INVITE_ALREADY_USED",
+              "GUARDIAN_AGE_INVALID",
+              "GUARDIAN_INVITATION_INVALID",
+              "GUARDIAN_LIMIT_REACHED",
+              "GUARDIAN_REQUEST_EXPIRED",
+              "GUARDIAN_CONSENT_REQUIRED",
+              "PENDING_REVIEW",
+              "MEMBERSHIP_REQUIRED",
+              "NOT_FOUND",
+              "PHONE_TAKEN",
+              "EMAIL_TAKEN",
+              "SLUG_TAKEN",
+              "ALREADY_REGISTERED",
+              "ALREADY_VOTED",
+              "MEMBERSHIP_EXISTS",
+              "ID_NUMBER_IN_USE",
+              "VERSION_CONFLICT",
+              "PRICE_CHANGED",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_IN_PROGRESS",
+              "PLAYBACK_TAKEN_OVER",
+              "CONSENT_OUTDATED",
+              "MINOR_CONSENT_REQUIRED",
+              "MINOR_NOT_ALLOWED",
+              "CONTACT_NOT_VERIFIED",
+              "REGISTRATION_CLOSED",
+              "REGISTRATION_FULL",
+              "MEMBER_NO_INVALID",
+              "OUT_OF_STOCK",
+              "PRODUCT_UNAVAILABLE",
+              "INVALID_STATE_TRANSITION",
+              "VOTE_NOT_ACTIVE",
+              "VOTE_LIMIT_REACHED",
+              "FILE_NOT_READY",
+              "ACCOUNT_DELETION_BLOCKED",
+              "EXPORT_TOO_LARGE",
+              "CODE_SEND_TOO_FREQUENT",
+              "TOO_MANY_LOGIN_ATTEMPTS",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR",
+              "NOT_IMPLEMENTED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            ],
+            "description": "Error-specific object or validation field list"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetailDto"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "requestId"
         ]
       },
       "PlanAnchorDto": {
@@ -180205,6 +181012,445 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "data": {
+            "additionalProperties": true,
+            "allOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "lesson": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "bpm": {
+                    "type": "number",
+                    "minimum": 20,
+                    "maximum": 300
+                  },
+                  "meter": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]?/(1|2|4|8|16)$"
+                  },
+                  "avatar": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "field": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 500
+                      },
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 500
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "m"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "width",
+                      "depth",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sets": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "segments": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "to": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "stance": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "cue": {
+                          "type": "object",
+                          "minProperties": 1,
+                          "maxProperties": 20,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 2000
+                          }
+                        },
+                        "pattern": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "dir": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "counts": {
+                                "type": "number",
+                                "minimum": 0.01,
+                                "maximum": 1000
+                              }
+                            },
+                            "required": [
+                              "dir",
+                              "counts"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "repeat": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "count_breakdown": {
+                          "type": "object",
+                          "maxProperties": 20,
+                          "additionalProperties": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            }
+                          }
+                        },
+                        "camera": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "preset": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "preset"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "tolerance": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "pose",
+                            "tolerance"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "tracks": {
+                    "type": "object",
+                    "properties": {
+                      "narration": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "to": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "text": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 20,
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              }
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "camera": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "preset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "preset"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "performers": {
+                        "type": "array",
+                        "maxItems": 500,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "section": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "positions": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 200,
+                              "additionalProperties": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": {
+                                  "type": "number",
+                                  "minimum": -500,
+                                  "maximum": 500
+                                }
+                              }
+                            },
+                            "actions": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "to": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "clip": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to",
+                                  "clip"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "positions"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "annotations": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "text": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 20,
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              }
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "practice": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "from": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "to": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "quiz",
+                                "follow_along"
+                              ]
+                            },
+                            "ref": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "skill": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "bpm"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 0
+          },
           "lessonId": {
             "type": "string",
             "maxLength": 64
@@ -180238,6 +181484,7 @@
           "version",
           "createdAt",
           "updatedAt",
+          "durationSec",
           "lessonId",
           "format",
           "cues",
@@ -180259,6 +181506,223 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "LearnCourseStageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "courseId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sort": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unlockRule": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PREVIOUS_COMPLETED"
+            ]
+          },
+          "unlocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "courseId",
+          "title",
+          "sort",
+          "unlockRule",
+          "unlocked"
+        ]
+      },
+      "LearnCourseStageDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearnCourseStageDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SkillNodeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "L1",
+              "L2",
+              "L3",
+              "L4"
+            ]
+          },
+          "sectionCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "code",
+          "name",
+          "level",
+          "sectionCode",
+          "prerequisites"
+        ]
+      },
+      "SkillNodeDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillNodeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SkillProgressDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "skillCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "userId",
+          "skillCode",
+          "status",
+          "evidence",
+          "updatedAt"
+        ]
+      },
+      "SkillProgressDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillProgressDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "StageUnlockInputDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "maxLength": 26
+          },
+          "teamId": {
+            "type": "string",
+            "maxLength": 26
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "userId",
+          "reason"
         ]
       },
       "CampInputDto": {
@@ -181126,68 +182590,6 @@
           "data"
         ]
       },
-      "SkillNodeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "maxLength": 64
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "createdAt": {
-            "type": "string",
-            "maxLength": 200,
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "maxLength": 200,
-            "format": "date-time"
-          },
-          "code": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "level": {
-            "type": "string",
-            "enum": [
-              "L1",
-              "L2",
-              "L3",
-              "L4"
-            ]
-          },
-          "sectionCode": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "prerequisites": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 200
-            }
-          }
-        },
-        "required": [
-          "id",
-          "version",
-          "createdAt",
-          "updatedAt",
-          "code",
-          "name",
-          "level",
-          "sectionCode",
-          "prerequisites"
-        ]
-      },
       "SkillNodeDtoPageDto": {
         "type": "object",
         "properties": {
@@ -181480,6 +182882,442 @@
       "LessonTimelineInputDto": {
         "type": "object",
         "properties": {
+          "data": {
+            "additionalProperties": true,
+            "allOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "lesson": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "bpm": {
+                    "type": "number",
+                    "minimum": 20,
+                    "maximum": 300
+                  },
+                  "meter": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]?/(1|2|4|8|16)$"
+                  },
+                  "avatar": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "field": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 500
+                      },
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 500
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "m"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "width",
+                      "depth",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sets": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "segments": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "to": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "stance": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "cue": {
+                          "type": "object",
+                          "minProperties": 1,
+                          "maxProperties": 20,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 2000
+                          }
+                        },
+                        "pattern": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "dir": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "counts": {
+                                "type": "number",
+                                "minimum": 0.01,
+                                "maximum": 1000
+                              }
+                            },
+                            "required": [
+                              "dir",
+                              "counts"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "repeat": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "count_breakdown": {
+                          "type": "object",
+                          "maxProperties": 20,
+                          "additionalProperties": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            }
+                          }
+                        },
+                        "camera": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "preset": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "preset"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "tolerance": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "pose",
+                            "tolerance"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "tracks": {
+                    "type": "object",
+                    "properties": {
+                      "narration": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "to": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "text": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 20,
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              }
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "camera": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "preset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "preset"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "performers": {
+                        "type": "array",
+                        "maxItems": 500,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "section": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "positions": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 200,
+                              "additionalProperties": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": {
+                                  "type": "number",
+                                  "minimum": -500,
+                                  "maximum": 500
+                                }
+                              }
+                            },
+                            "actions": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "to": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "clip": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to",
+                                  "clip"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "positions"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "annotations": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "text": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 20,
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              }
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "practice": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "from": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "to": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "quiz",
+                                "follow_along"
+                              ]
+                            },
+                            "ref": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "skill": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "bpm"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。"
+          },
           "lessonId": {
             "type": "string",
             "maxLength": 64
@@ -181873,6 +183711,442 @@
       "LessonTimelinePatchDto": {
         "type": "object",
         "properties": {
+          "data": {
+            "additionalProperties": true,
+            "allOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "lesson": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "bpm": {
+                    "type": "number",
+                    "minimum": 20,
+                    "maximum": 300
+                  },
+                  "meter": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]?/(1|2|4|8|16)$"
+                  },
+                  "avatar": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "field": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 500
+                      },
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 500
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "m"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "width",
+                      "depth",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sets": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "segments": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "to": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "stance": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "cue": {
+                          "type": "object",
+                          "minProperties": 1,
+                          "maxProperties": 20,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 2000
+                          }
+                        },
+                        "pattern": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "dir": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "counts": {
+                                "type": "number",
+                                "minimum": 0.01,
+                                "maximum": 1000
+                              }
+                            },
+                            "required": [
+                              "dir",
+                              "counts"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "repeat": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "count_breakdown": {
+                          "type": "object",
+                          "maxProperties": 20,
+                          "additionalProperties": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            }
+                          }
+                        },
+                        "camera": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "preset": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "preset"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "tolerance": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "pose",
+                            "tolerance"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "tracks": {
+                    "type": "object",
+                    "properties": {
+                      "narration": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "to": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "text": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 20,
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              }
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "camera": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "preset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "preset"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "performers": {
+                        "type": "array",
+                        "maxItems": 500,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "section": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "positions": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 200,
+                              "additionalProperties": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": {
+                                  "type": "number",
+                                  "minimum": -500,
+                                  "maximum": 500
+                                }
+                              }
+                            },
+                            "actions": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "to": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "clip": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to",
+                                  "clip"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "positions"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "annotations": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "text": {
+                              "type": "object",
+                              "minProperties": 1,
+                              "maxProperties": 20,
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              }
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "practice": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "from": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "to": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "quiz",
+                                "follow_along"
+                              ]
+                            },
+                            "ref": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "skill": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "bpm"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。"
+          },
           "lessonId": {
             "type": "string",
             "maxLength": 64
@@ -182033,6 +184307,91 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "LessonLearningDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "VIDEO",
+              "AVATAR_3D",
+              "DRILL_3D",
+              "LIVE_REPLAY",
+              "QUIZ"
+            ]
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "stageId",
+          "durationSec",
+          "version"
+        ]
+      },
+      "LessonLearningDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LessonLearningDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LessonLearningInputDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "VIDEO",
+              "AVATAR_3D",
+              "DRILL_3D",
+              "LIVE_REPLAY",
+              "QUIZ"
+            ]
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "kind",
+          "version"
         ]
       },
       "PlanScopeDto": {
@@ -203083,7 +205442,7 @@
             "type": "boolean"
           },
           "learning": {
-            "description": "10 号计划学堂扩展；模块交付前省略。",
+            "description": "已启用学堂配置时返回，access 为实际访问方式。",
             "allOf": [
               {
                 "$ref": "#/components/schemas/LearnCourseConfigDto"
@@ -203261,6 +205620,27 @@
       "LessonItemDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "VIDEO",
+              "AVATAR_3D",
+              "DRILL_3D",
+              "LIVE_REPLAY",
+              "QUIZ"
+            ]
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "timelineId": {
+            "type": "string",
+            "nullable": true
+          },
+          "accessAllowed": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -203312,7 +205692,7 @@
             "type": "boolean"
           },
           "learning": {
-            "description": "10 号计划学堂扩展；模块交付前省略。",
+            "description": "已启用学堂配置时返回，access 为实际访问方式。",
             "allOf": [
               {
                 "$ref": "#/components/schemas/LearnCourseConfigDto"
@@ -203388,7 +205768,10 @@
             "enum": [
               "OK",
               "LOGIN_REQUIRED",
-              "MEMBERSHIP_REQUIRED"
+              "MEMBERSHIP_REQUIRED",
+              "ENTITLEMENT_REQUIRED",
+              "FEATURE_DISABLED",
+              "STAGE_LOCKED"
             ],
             "description": "当前访问者能否观看非试看课时"
           },
@@ -203438,11 +205821,16 @@
       "LessonPlayDto": {
         "type": "object",
         "properties": {
+          "progressTracked": {
+            "type": "boolean",
+            "description": "登录后记录学习进度；匿名免费课不记录"
+          },
           "mode": {
             "type": "string",
             "enum": [
               "HLS",
-              "ALIYUN_PLAYAUTH"
+              "ALIYUN_PLAYAUTH",
+              "TIMELINE"
             ],
             "description": "HLS 直接播放签名地址；ALIYUN_PLAYAUTH 使用阿里云播放器解密私有加密视频"
           },
@@ -204300,7 +206688,7 @@
             "nullable": true
           },
           "learning": {
-            "description": "10 号计划学堂扩展；模块交付前省略。",
+            "description": "已启用学堂配置时返回，access 为实际访问方式。",
             "allOf": [
               {
                 "$ref": "#/components/schemas/LearnCourseConfigDto"
@@ -204656,6 +207044,28 @@
             "type": "string",
             "nullable": true
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "VIDEO",
+              "AVATAR_3D",
+              "DRILL_3D",
+              "LIVE_REPLAY",
+              "QUIZ"
+            ]
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "timelineId": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "nullable": true
+          },
           "courseId": {
             "type": "string"
           },
@@ -204698,6 +207108,10 @@
           "translationStatus",
           "createdByName",
           "updatedByName",
+          "kind",
+          "stageId",
+          "timelineId",
+          "durationSec",
           "courseId",
           "title",
           "summary",

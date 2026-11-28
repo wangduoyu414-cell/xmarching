@@ -2063,6 +2063,11 @@ model Course {
   coverFileId     String?      @map("cover_file_id") @db.Char(26)
   teacherId       String?      @map("teacher_id") @db.Char(26)
   access          CourseAccess @default(LOGIN)
+  learnAccess     String?      @map("learn_access") @db.VarChar(10)
+  learningSystem  String       @default("") @map("learning_system") @db.VarChar(100)
+  priceRef        String?      @map("price_ref") @db.VarChar(64)
+  skillNodeIds    Json         @default("[]") @map("skill_node_ids")
+  avatarId        String?      @map("avatar_id") @db.VarChar(64)
   status          CourseStatus
   publishedAt     DateTime?    @map("published_at") @db.DateTime(3)
 
@@ -2086,8 +2091,13 @@ model Lesson {
   summary         Json?
   video           Json
   freePreview     Boolean   @default(false) @map("free_preview")
+  stageId         String?   @map("stage_id") @db.Char(26)
+  kind            String    @default("VIDEO") @db.VarChar(16)
+  durationSec     Int?      @map("duration_sec")
+  timelineId      String?   @map("timeline_id") @db.Char(26)
 
   @@index([courseId, sort])
+  @@index([stageId])
   @@map("lessons")
 }
 
@@ -2855,4 +2865,73 @@ model ClaimIntent {
 
   @@index([handled, createdAt])
   @@map("claim_intents")
+}
+
+model CourseStage {
+  id         String   @id @db.Char(26)
+  courseId   String   @map("course_id") @db.Char(26)
+  title      String   @db.VarChar(200)
+  sort       Int      @default(0)
+  unlockRule String   @default("OPEN") @map("unlock_rule") @db.VarChar(24)
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([courseId, sort])
+  @@map("course_stages")
+}
+
+model LessonTimeline {
+  id          String   @id @db.Char(26)
+  lessonId    String   @unique @map("lesson_id") @db.Char(26)
+  format      String   @db.VarChar(24)
+  cues        Json
+  data        Json?
+  durationSec Int      @map("duration_sec")
+  checksum    String   @db.Char(64)
+  status      String   @default("DRAFT") @db.VarChar(16)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("lesson_timelines")
+}
+
+model SkillNode {
+  id            String   @id @db.Char(26)
+  code          String   @unique @db.VarChar(200)
+  name          String   @db.VarChar(200)
+  level         String   @db.VarChar(2)
+  sectionCode   String   @map("section_code") @db.VarChar(30)
+  prerequisites Json
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([sectionCode, level])
+  @@map("skill_nodes")
+}
+
+model SkillProgress {
+  userId    String   @map("user_id") @db.Char(26)
+  skillCode String   @map("skill_code") @db.VarChar(200)
+  status    String   @db.VarChar(16)
+  evidence  Json
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@id([userId, skillCode])
+  @@map("skill_progress")
+}
+
+model StageUnlock {
+  userId    String   @map("user_id") @db.Char(26)
+  stageId   String   @map("stage_id") @db.Char(26)
+  grantedBy String   @map("granted_by") @db.Char(26)
+  reason    String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@id([userId, stageId])
+  @@map("stage_unlocks")
 }

@@ -66,7 +66,7 @@ export class CoursePatchDto extends PartialType(CourseInputDto, { skipNullProper
 export class AdminCourseDto extends AdminContentDto {
   @ApiPropertyOptional({
     type: LearnCourseConfigDto,
-    description: '10 号计划学堂扩展；模块交付前省略。',
+    description: '已启用学堂配置时返回，access 为实际访问方式。',
   })
   learning?: LearnCourseConfigDto;
   @ApiProperty() slug!: string;
@@ -117,6 +117,11 @@ export class LessonPatchDto extends PartialType(LessonInputDto, { skipNullProper
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
 export class AdminLessonDto extends AdminContentDto {
+  @ApiProperty({ enum: ['VIDEO', 'AVATAR_3D', 'DRILL_3D', 'LIVE_REPLAY', 'QUIZ'] }) kind!: string;
+  @ApiProperty({ type: String, nullable: true }) stageId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) timelineId!: string | null;
+  @ApiProperty({ type: 'integer', nullable: true }) durationSec!: number | null;
+
   @ApiProperty() courseId!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) title!: Record<
     string,
@@ -154,7 +159,7 @@ export class CourseTrackDto {
 export class CourseCardDto extends I18nInfoDto {
   @ApiPropertyOptional({
     type: LearnCourseConfigDto,
-    description: '10 号计划学堂扩展；模块交付前省略。',
+    description: '已启用学堂配置时返回，access 为实际访问方式。',
   })
   learning?: LearnCourseConfigDto;
   @ApiProperty() id!: string;
@@ -177,6 +182,12 @@ export class CourseCatalogDto {
   @ApiProperty({ type: [CourseCardDto] }) courses!: CourseCardDto[];
 }
 export class LessonItemDto {
+  @ApiPropertyOptional({ enum: ['VIDEO', 'AVATAR_3D', 'DRILL_3D', 'LIVE_REPLAY', 'QUIZ'] })
+  kind?: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) stageId?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) timelineId?: string | null;
+  @ApiPropertyOptional() accessAllowed?: boolean;
+
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty() summary!: string;
@@ -191,15 +202,24 @@ export class CourseDetailDto extends CourseCardDto {
   @ApiProperty() description!: string;
   @ApiProperty({ type: [LessonItemDto] }) lessons!: LessonItemDto[];
   @ApiProperty({
-    enum: ['OK', 'LOGIN_REQUIRED', 'MEMBERSHIP_REQUIRED'],
+    enum: [
+      'OK',
+      'LOGIN_REQUIRED',
+      'MEMBERSHIP_REQUIRED',
+      'ENTITLEMENT_REQUIRED',
+      'FEATURE_DISABLED',
+      'STAGE_LOCKED',
+    ],
     description: '当前访问者能否观看非试看课时',
   })
   accessState!: string;
   @ApiProperty({ type: [String] }) availableLocales!: string[];
 }
 export class LessonPlayDto {
+  @ApiPropertyOptional({ description: '登录后记录学习进度；匿名免费课不记录' })
+  progressTracked?: boolean;
   @ApiProperty({
-    enum: ['HLS', 'ALIYUN_PLAYAUTH'],
+    enum: ['HLS', 'ALIYUN_PLAYAUTH', 'TIMELINE'],
     description: 'HLS 直接播放签名地址；ALIYUN_PLAYAUTH 使用阿里云播放器解密私有加密视频',
   })
   mode!: string;
