@@ -71,7 +71,7 @@ export function WorldMap({ points }: { points: ExpertDistribution['points'] }) {
                   x < 30 ? 'left-0' : x > 70 ? 'right-0' : 'left-1/2 -translate-x-1/2',
                 )}
               >
-                <div className="border border-line bg-card p-3 text-left text-sm shadow-card">
+                <div className="card p-3 text-left text-sm">
                   <p className="font-semibold text-navy">{place}</p>
                   <ul className="mt-1 space-y-0.5">
                     {point.experts.map((expert) => (

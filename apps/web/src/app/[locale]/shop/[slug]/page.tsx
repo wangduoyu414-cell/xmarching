@@ -81,7 +81,7 @@ export default async function ProductPage({ params }: Props) {
         )}
         {product.customerServices.length > 0 && (
           <aside id="contacts" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
-            <section className="border border-line bg-card p-5">
+            <section className="card p-5">
               <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactTitle')}</h2>
               <div className="space-y-6">
                 {product.customerServices.map((item) => (

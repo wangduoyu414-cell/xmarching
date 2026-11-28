@@ -56,7 +56,7 @@ export function MyRegistrations() {
             <li key={entry.no}>
               <Link
                 href={`/me/registrations/${entry.no}`}
-                className="group grid overflow-hidden border border-line bg-card transition-shadow hover:shadow-card sm:grid-cols-[minmax(0,1fr)_12rem]"
+                className="group grid overflow-hidden card transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,1fr)_12rem]"
               >
                 <span className="min-w-0 p-4">
                   <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted">

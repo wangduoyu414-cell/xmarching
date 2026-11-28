@@ -17,10 +17,7 @@ export function HallGlimpse({ experts }: { experts: ExpertCard[] }) {
           title={t('hallTitle')}
           en="Hall of Fame"
           action={
-            <Link
-              href="/experts"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
-            >
+            <Link href="/experts" className="link-yard">
               {t('hallMore')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>

@@ -124,7 +124,10 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
           {article.tags.length > 0 && (
             <ul className="mt-10 flex flex-wrap gap-2" aria-label={t('tags')}>
               {article.tags.map((tag) => (
-                <li key={tag} className="border border-line bg-card px-2.5 py-1 text-xs text-muted">
+                <li
+                  key={tag}
+                  className="rounded-full border border-line bg-card px-2.5 py-1 text-xs text-muted"
+                >
                   <span className="text-brass">#</span> {tag}
                 </li>
               ))}
@@ -167,7 +170,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
           <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
             {hasActivity && activity && (
               // 活动信息像一张课程票：标题下有撕口
-              <section className="relative overflow-hidden border border-line bg-card">
+              <section className="relative overflow-hidden card">
                 <h2 className="p-5 pb-4 font-serif text-lg font-bold text-navy">{t('activity')}</h2>
                 <div aria-hidden="true" className="relative border-t-2 border-dashed border-line">
                   <span className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
@@ -225,7 +228,7 @@ export function ArticleView({ article, site }: { article: ArticlePreview; site: 
               </section>
             )}
             {contacts.length > 0 && (
-              <section className="border border-line bg-card p-5">
+              <section className="card p-5">
                 <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contact')}</h2>
                 <div className="space-y-5">
                   {contacts.map((item) => (

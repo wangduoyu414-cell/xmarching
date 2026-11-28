@@ -1,73 +1,97 @@
 @import 'tailwindcss';
 
 /*
- * 品牌色：字标蓝、夜场蓝、暖纸白、旗红、黄铜，旗面四色只用于装饰（docs/04-官网视觉与交互方案.md §3）。
- * navy-deep 即夜场蓝，accent 即旗红。
+ * 日场（docs/09-附-日场视觉样张.html）：白底，字标蓝作墨；旗面四色用中国传统色命名，同时是四个声部的颜色：
+ * 朱红打击乐、藤黄铜管、石青旗舞、石绿指挥。藤黄也是主按钮色。
+ * 旧变量名保留，值换成日场：accent 即朱红，brass 系列即藤黄，navy-deep 只用于页脚和少量深色块。
  */
 @theme {
   --color-navy: #1a3a5c;
-  --color-navy-dark: #132d48;
-  --color-navy-deep: #0e1e33;
-  --color-accent: #b8322e;
-  --color-accent-dark: #9a2824;
-  --color-brass: #b48a45;
-  --color-brass-dark: #8c6a2f;
-  --color-brass-light: #d8b673;
-  --color-paper: #f8f6ef;
-  --color-card: #fffdf8;
-  --color-ink: #243341;
-  --color-muted: #5d6874;
-  --color-line: #ddd5c4;
-  --color-surface: #f1ede3;
-  --color-footer: #0e1e33;
+  --color-navy-dark: #122b45;
+  --color-navy-deep: #122b45;
+  --color-accent: #d6402e;
+  --color-accent-dark: #b8322e;
+  --color-brass: #c48a16;
+  --color-brass-dark: #8f5f08;
+  --color-brass-light: #f5b731;
+  --color-paper: #f4f7fb;
+  --color-card: #ffffff;
+  --color-cream: #fbf7ee;
+  --color-ink: #1a3a5c;
+  --color-muted: #4a5f75;
+  --color-faint: #5e7184;
+  --color-line: #dce3ec;
+  --color-line-strong: #c3cdd9;
+  --color-surface: #edf2f7;
+  --color-footer: #122b45;
   --color-flag-red: #d6402e;
-  --color-flag-yellow: #f2b437;
-  --color-flag-blue: #2457a6;
-  --color-flag-green: #2e8b5a;
+  --color-flag-yellow: #f5b731;
+  --color-flag-blue: #2f64b5;
+  --color-flag-green: #2e8b57;
+  /* 声部色 */
+  --color-zhu: #d6402e;
+  --color-zhu-soft: #fde3de;
+  --color-teng: #f5b731;
+  --color-teng-deep: #c48a16;
+  --color-teng-soft: #fff1cc;
+  --color-qing: #2f64b5;
+  --color-qing-soft: #dfeafb;
+  --color-lv: #2e8b57;
+  --color-lv-deep: #23744a;
+  --color-lv-soft: #ddf3e4;
+  --radius-card: 0.25rem;
+  --radius-btn: 0.1875rem;
   --container-content: 75rem;
-  --shadow-card: 0 1px 2px rgb(36 51 65 / 5%), 0 6px 18px rgb(36 51 65 / 7%);
-  --font-display: 'Bodoni Moda', Didot, 'Bodoni 72', serif;
-  --font-num: Oswald, 'DIN Condensed', 'Arial Narrow', sans-serif;
-  --font-hand: Caveat, 'Bradley Hand', cursive;
+  --shadow-card: 0 0 0 1px var(--color-line);
+  --shadow-lift: 0 0 0 1px var(--color-line-strong), 0 8px 20px rgb(26 58 92 / 10%);
+  --font-num: Barlow, 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif;
+  --font-hand: Barlow, 'Helvetica Neue', Arial, sans-serif;
   --ease-march: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* font-serif 是全站的题名字体，日场改成黑体；font-song 才是宋体，只给证书和“联盟力量” */
 @theme inline {
   --font-sans: var(--font-locale);
-  --font-serif: var(--font-serif-locale);
+  --font-serif: var(--font-title-locale);
+  --font-display: var(--font-title-locale);
+  --font-song: var(--font-song-locale);
 }
 
-/* 正文用系统字体；题名用宋体/明朝，中日韩各用对应字体，保证繁体、日文、韩文字形正确 */
+/* 正文用系统字体；题名用思源黑体，中日韩各用对应字体，保证繁体、日文、韩文字形正确 */
 :root {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
-  --font-serif-locale: 'Noto Serif SC', 'Songti SC', STSong, SimSun, serif;
+  --font-title-locale: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-song-locale: 'Noto Serif SC', 'Songti SC', STSong, SimSun, serif;
 }
 :root:lang(zh-TW) {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang TC',
     'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
-  --font-serif-locale: 'Songti TC', PMingLiU, 'Noto Serif TC', serif;
+  --font-title-locale: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  --font-song-locale: 'Songti TC', PMingLiU, 'Noto Serif TC', serif;
 }
 :root:lang(ja) {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans',
     'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, 'Noto Sans JP', sans-serif;
-  --font-serif-locale: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  --font-title-locale:
+    'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', sans-serif;
+  --font-song-locale: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
 }
 :root:lang(ko) {
   --font-locale:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Apple SD Gothic Neo', 'Malgun Gothic',
     'Noto Sans KR', sans-serif;
-  --font-serif-locale: AppleMyungjo, 'Nanum Myeongjo', 'Noto Serif KR', Batang, serif;
+  --font-title-locale: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  --font-song-locale: AppleMyungjo, 'Nanum Myeongjo', 'Noto Serif KR', Batang, serif;
 }
 
 @layer base {
   html {
     color: var(--color-ink);
-    background: var(--color-paper) url('/brand/paper.webp') repeat;
-    background-size: 560px;
+    background: var(--color-paper);
     -webkit-font-smoothing: antialiased;
     text-size-adjust: 100%;
   }
@@ -79,61 +103,146 @@
 }
 
 @layer components {
-  /* 按钮：右上角旗角缺口，移入向前“踏”一步 */
+  /*
+   * 按钮（日场 · 收严肃）：直角小圆角 3px，不加阴影和立体下沿，移入不上跳。
+   * btn-flag 队旗主按钮：字标蓝、右端燕尾缺口、底部一道细金线（制服滚边），移入向右走一步（齐步走），
+   *   每屏最多一个；在深色块上加 btn-flag-light。里面可放 .count-off 四个点，移入按 120 拍依次亮起。
+   * btn-navy 字标蓝实心，btn-ghost 白底细边，btn-light 用在深色块上。
+   */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.625rem 1.25rem;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
     font-size: 0.9375rem;
     font-weight: 600;
-    letter-spacing: 0.02em;
-    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    line-height: 1.2;
+    border-radius: var(--radius-btn);
     transition:
-      transform 0.15s var(--ease-march),
+      transform 0.25s var(--ease-march),
       background-color 0.2s,
+      box-shadow 0.2s,
       color 0.2s;
   }
-  .btn:hover {
-    transform: translateY(-2px);
-  }
-  .btn:active {
-    transform: none;
-  }
-  .btn-red {
-    background: var(--color-accent);
+  .btn-flag {
+    position: relative;
+    padding-right: 2.25rem;
+    background: var(--color-navy);
     color: #fff;
+    border-radius: var(--radius-btn) 0 0 var(--radius-btn);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%);
   }
-  .btn-red:hover {
-    background: var(--color-accent-dark);
+  .btn-flag::after {
+    content: '';
+    position: absolute;
+    left: 0.75rem;
+    right: 1.75rem;
+    bottom: 6px;
+    height: 1.5px;
+    background: var(--color-teng);
+  }
+  .btn-flag:hover {
+    background: #20476f;
+    transform: translateX(4px);
+  }
+  .btn-flag:active {
+    transform: translateX(1px);
+  }
+  /* 燕尾会裁掉外描边，焦点改成内描边 */
+  .btn-flag:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--color-teng);
+  }
+  .btn-flag-light {
+    background: #fff;
+    color: var(--color-navy);
+  }
+  .btn-flag-light:hover {
+    background: var(--color-teng-soft);
+  }
+  .count-off {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .count-off i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 30%);
+  }
+  .btn-flag:hover .count-off i {
+    animation: count-off 2s steps(1) infinite;
+  }
+  .btn-flag:hover .count-off i:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+  .btn-flag:hover .count-off i:nth-child(3) {
+    animation-delay: 1s;
+  }
+  .btn-flag:hover .count-off i:nth-child(4) {
+    animation-delay: 1.5s;
   }
   .btn-navy {
     background: var(--color-navy);
     color: #fff;
   }
   .btn-navy:hover {
-    background: var(--color-navy-dark);
+    background: #20476f;
   }
   .btn-ghost {
+    background: var(--color-card);
     color: var(--color-navy);
-    box-shadow: inset 0 0 0 1.5px var(--color-navy);
+    box-shadow: inset 0 0 0 1px var(--color-navy);
   }
   .btn-ghost:hover {
-    background: var(--color-navy);
-    color: #fff;
+    background: var(--color-surface);
   }
   .btn-light {
     color: #fff;
-    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 70%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%);
   }
   .btn-light:hover {
     background: #fff;
     color: var(--color-navy-deep);
   }
   .btn-sm {
-    padding: 0.4375rem 0.875rem;
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
     font-size: 0.8125rem;
+  }
+  .btn-sm.btn-flag {
+    padding-right: 1.75rem;
+  }
+
+  /* 码线链接：文字下面是一条线加每 8px 一道刻度，移入刻度变长 */
+  .link-yard {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-bottom: 7px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-navy);
+    background:
+      linear-gradient(var(--color-navy), var(--color-navy)) left bottom / 100% 1px no-repeat,
+      repeating-linear-gradient(90deg, rgb(26 58 92 / 55%) 0 1px, transparent 1px 8px) left bottom /
+        100% 4px no-repeat;
+    transition: background-size 0.25s var(--ease-march);
+  }
+  .link-yard:hover {
+    background-size:
+      100% 1px,
+      100% 7px;
+  }
+
+  /* 卡片：白底、圆角 4px、细线分层，顶部一道字标蓝细线；不加阴影 */
+  .card {
+    border-radius: var(--radius-card);
+    border-top: 2px solid var(--color-navy);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
   }
 
   /* 三角旗标签：分类、状态；移入轻摆 */
@@ -278,6 +387,16 @@
 }
 
 /* 节拍器摆动（加载中）；淡入（延迟出现的加载提示） */
+@keyframes count-off {
+  0% {
+    background: var(--color-teng);
+  }
+  25%,
+  100% {
+    background: rgb(255 255 255 / 30%);
+  }
+}
+
 @keyframes metronome {
   from {
     transform: rotate(-24deg);

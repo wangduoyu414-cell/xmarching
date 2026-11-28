@@ -24,10 +24,7 @@ export function EducationGlimpse() {
           title={t('baseTitle')}
           en="Training Base"
           action={
-            <Link
-              href="/education"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
-            >
+            <Link href="/education" className="link-yard">
               {t('baseMore')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>

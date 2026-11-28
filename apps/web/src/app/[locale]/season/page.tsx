@@ -64,16 +64,18 @@ async function PageContent({ params }: Props) {
   return (
     <>
       {season.year === 2026 ? (
-        <header className="season-turf bg-navy-deep text-white">
+        <header className="bg-card text-navy">
           <div className="container-content grid items-center gap-6 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10 md:py-12">
             <div>
-              <p className="font-num tracking-[0.25em] text-brass-light">SEASON {season.year}</p>
+              <p className="font-num font-semibold tracking-[0.25em] text-faint">
+                SEASON {season.year}
+              </p>
               <h1 className="mt-3 font-serif text-4xl font-bold md:text-5xl">{season.name}</h1>
-              <p className="mt-5 max-w-prose text-white/85">{tp('seasonSub')}</p>
+              <p className="mt-5 max-w-prose text-muted">{tp('seasonSub')}</p>
             </div>
             <SeasonPoster />
           </div>
-          <div className="flag-silk-strip" aria-hidden="true" />
+          <div aria-hidden="true" className="yard-ruler h-2.5" />
         </header>
       ) : (
         <PageHeader
@@ -111,7 +113,7 @@ async function PageContent({ params }: Props) {
             </Reveal>
           ))}
           {season.scheduleNote && (
-            <p className="mt-8 border-l-2 border-brass pl-4 font-hand text-xl text-brass-dark">
+            <p className="mt-8 border-l-2 border-brass pl-4 text-lg font-semibold text-brass-dark">
               {season.scheduleNote}
             </p>
           )}
@@ -119,13 +121,13 @@ async function PageContent({ params }: Props) {
         </div>
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           {season.notice && (
-            <section className="border border-line bg-card p-5">
+            <section className="card p-5">
               <h2 className="mb-3 font-serif text-lg font-bold text-navy">{t('noticeTitle')}</h2>
               <RichContent html={season.notice} className="text-sm" />
             </section>
           )}
           {season.registrationContacts.length > 0 && (
-            <section className="border border-line bg-card p-5">
+            <section className="card p-5">
               <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>
               <div className="space-y-6">
                 {season.registrationContacts.map((item) => (

@@ -109,7 +109,7 @@ export function RegistrationWizard({
       <EmptyState
         text={t('loginRequired')}
         action={
-          <Link href={`/login?from=${encodeURIComponent(pathname)}`} className="btn btn-red">
+          <Link href={`/login?from=${encodeURIComponent(pathname)}`} className="btn btn-flag">
             {t('login')}
           </Link>
         }
@@ -278,7 +278,7 @@ function WizardForm({
 
   if (result)
     return (
-      <div className="border border-line bg-card px-6 py-12">
+      <div className="card px-6 py-12">
         <SuccessStamp stamp={t('stamp')}>
           <p className="mt-6 font-serif text-xl font-bold text-navy">
             {!entry
@@ -291,7 +291,7 @@ function WizardForm({
           <p className="mt-5 text-xs text-muted">{t('entryNo')}</p>
           <p className="font-num text-2xl tracking-widest text-brass-dark">{result.no}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={`/me/registrations/${result.no}`} className="btn btn-red">
+            <Link href={`/me/registrations/${result.no}`} className="btn btn-flag">
               {t('viewRegistration')}
             </Link>
             <Link href={`/events/${event.slug}`} className="btn btn-ghost">
@@ -406,7 +406,7 @@ function WizardForm({
         <StepBar steps={[t('step1'), t('step2'), t('step3'), t('step4')]} current={step} />
 
         {step === 0 && (
-          <fieldset className="space-y-6 border border-line bg-card p-5 sm:p-6">
+          <fieldset className="space-y-6 card p-5 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('step1')}</legend>
             {event.divisions.length > 0 && (
               <div>
@@ -469,7 +469,7 @@ function WizardForm({
         )}
 
         {step === 1 && (
-          <fieldset className="space-y-5 border border-line bg-card p-5 sm:p-6">
+          <fieldset className="space-y-5 card p-5 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('step2')}</legend>
             <TextField name="teamName" label={t('teamName')} />
             <TextField name="organization" label={t('organization')} optional />
@@ -506,7 +506,7 @@ function WizardForm({
         )}
 
         {step === 2 && (
-          <fieldset className="space-y-5 border border-line bg-card p-5 sm:p-6">
+          <fieldset className="space-y-5 card p-5 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('step3')}</legend>
             <Field
               label={t('attachments')}
@@ -578,7 +578,7 @@ function WizardForm({
         )}
 
         {step === 3 && (
-          <section className="relative overflow-hidden border border-line bg-card">
+          <section className="relative overflow-hidden card">
             <h2 className="p-5 pb-4 font-serif text-lg font-bold text-navy">{t('step4')}</h2>
             <dl className="grid gap-x-6 gap-y-3 px-5 pb-5 text-sm sm:grid-cols-2">
               <div>

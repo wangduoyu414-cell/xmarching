@@ -18,8 +18,11 @@
   },
   "nav": {
     "home": "Startseite",
+    "events": "Events",
     "season": "Saison {year}",
     "experts": "Ruhmeshalle",
+    "academy": "Akademie",
+    "community": "Community",
     "learning": "Weiterbildung",
     "shop": "Shop",
     "about": "Über uns",
@@ -100,10 +103,10 @@
     "lensBrass": "Blech",
     "lensGuard": "Color Guard",
     "drill": "Positionen zeigen",
-    "set1": "Fotoformation",
+    "set1": "X-Formation",
     "set2": "Ensō-Kreis",
     "set3": "Drei Reihen",
-    "drillCaption": "Die Punkte markieren erkennbare Mitwirkende. Wähle den Kreis oder die Reihen, um den Formationswechsel zu sehen.",
+    "drillCaption": "Die Punkte markieren die Mitwirkenden auf dem Feld, farbig nach Register: Rot für Schlagwerk, Gelb für Blech, Blau für die Color Guard. Wählen Sie Kreis oder Reihen, um zu sehen, wie sich die Formation verändert.",
     "sound": "Klangeffekte",
     "entrySeason": "Wettbewerbe, Anmeldung und Gebühren",
     "entryExperts": "Meister der Marching Arts weltweit",
@@ -146,6 +149,7 @@
     "hallMore": "Zur Ruhmeshalle",
     "seasonIllustration": "Saisonillustration 2026 · Sporthalle Baodi",
     "heroCaption": "Wähle eine Ansicht, um ein Register aus der Nähe zu sehen.",
+    "heroPlate": "Saison {year} · X-Formation · Illustration",
     "jinbaoRole": "Die Ausschreibung nennt Jinbao und Drum Corps Asia unter den Veranstaltern sowie Xmarching Arts International als Mitorganisator."
   },
   "status": {

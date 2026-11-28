@@ -18,8 +18,11 @@
   },
   "nav": {
     "home": "홈",
+    "events": "대회",
     "season": "{year} 시즌",
     "experts": "명예의 전당",
+    "academy": "아카데미",
+    "community": "커뮤니티",
     "learning": "학습 교류",
     "shop": "스토어",
     "about": "연맹 소개",
@@ -100,10 +103,10 @@
     "lensBrass": "브라스",
     "lensGuard": "컬러가드",
     "drill": "위치 표시",
-    "set1": "사진 대형",
+    "set1": "X 대형",
     "set2": "한붓 원",
     "set3": "3열 횡대",
-    "drillCaption": "점은 사진에서 식별되는 연주자의 위치입니다. 원형 또는 가로줄을 선택해 대형 변화를 보세요.",
+    "drillCaption": "점은 필드 위 단원을 표시하고, 색은 파트를 나타냅니다. 빨강은 타악기, 노랑은 금관, 파랑은 컬러가드입니다. 원이나 가로줄을 고르면 대형이 어떻게 바뀌는지 볼 수 있습니다.",
     "sound": "효과음",
     "entrySeason": "연간 대회, 신청 방법, 참가비",
     "entryExperts": "세계의 마칭 예술 명인들",
@@ -146,6 +149,7 @@
     "hallMore": "명예의 전당 보기",
     "seasonIllustration": "2026 시즌 일러스트 · 바오디 체육관",
     "heroCaption": "시점을 선택해 각 파트를 가까이 살펴보세요.",
+    "heroPlate": "{year} 시즌 · X 대형 · 일러스트",
     "jinbaoRole": "대회 규정에는 진바오와 Drum Corps Asia가 주관 단체로, Xmarching이 협력 단체로 기재되어 있습니다."
   },
   "status": {

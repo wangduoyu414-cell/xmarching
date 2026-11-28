@@ -9,7 +9,7 @@ import { WorkTile } from '../review/WorkTile';
 import { SectionTitle } from '../ui/SectionTitle';
 
 /**
- * 赛季回顾：夜场蓝底、场灯光斑。精选节目 + 当前投票 + 人气榜，名次像计分牌（docs/04 §5.1 ⑤）。
+ * 赛季回顾：白底，节目和投票卡片用细线分层。精选节目 + 当前投票 + 人气榜，前三名用藤黄名次牌。
  * 没有数据时整块不显示。
  */
 export function SeasonReview({
@@ -26,26 +26,13 @@ export function SeasonReview({
   if (featuredWorks.length === 0 && !hasSidebar) return null;
 
   return (
-    <section className="relative overflow-hidden bg-navy-deep review-lights py-16 text-white md:py-20">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-40 left-1/4 size-[36rem] rounded-full bg-[radial-gradient(circle,rgb(242_180_55/16%),transparent_65%)]"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-48 right-0 size-[30rem] rounded-full bg-[radial-gradient(circle,rgb(255_255_255/9%),transparent_65%)]"
-      />
+    <section className="relative overflow-hidden bg-card py-16 md:py-20">
       <Reveal className="container-content relative">
         <SectionTitle
           title={t('reviewTitle')}
           en="Season Review"
-          tone="light"
-          note="Under the lights"
           action={
-            <Link
-              href="/review"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white"
-            >
+            <Link href="/review" className="link-yard">
               {t('reviewAll')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
@@ -59,7 +46,7 @@ export function SeasonReview({
             <ul className="grid gap-6 sm:grid-cols-2">
               {featuredWorks.map((work) => (
                 <li key={work.id}>
-                  <WorkTile work={work} />
+                  <WorkTile work={work} tone="light" />
                 </li>
               ))}
             </ul>
@@ -67,21 +54,20 @@ export function SeasonReview({
           {hasSidebar && (
             <div className="space-y-6">
               {currentVote && (
-                <div className="relative overflow-hidden bg-accent p-6">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-3 top-0 h-full w-16 bg-white/10 [clip-path:polygon(0_0,100%_0,60%_50%,100%_100%,0_100%)]"
-                  />
-                  <p className="text-sm font-medium text-white/80">{t('voteTitle')}</p>
+                <div className="card relative overflow-hidden p-6">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-accent">
+                    <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
+                    {t('voteTitle')}
+                  </p>
                   <p className="mt-1 font-serif text-xl font-bold">{currentVote.title}</p>
-                  <p className="mt-2 text-sm text-white/80">
+                  <p className="mt-2 text-sm text-muted">
                     {t('voteEnds', {
                       date: zonedTime(currentVote.endAt, locale),
                     })}
                   </p>
                   <Link
                     href={`/review/vote/${currentVote.id}`}
-                    className="btn btn-sm mt-5 bg-white text-accent hover:bg-white/90"
+                    className="btn btn-sm btn-flag mt-5"
                   >
                     {t('voteNow')}
                     <ArrowRight className="size-4" aria-hidden="true" />
@@ -89,9 +75,9 @@ export function SeasonReview({
                 </div>
               )}
               {topRanking.length > 0 && (
-                <div className="border border-white/15 p-6">
+                <div className="card p-6">
                   <p className="mb-4 flex items-center gap-2 font-serif font-bold">
-                    <Trophy className="size-4 text-brass-light" aria-hidden="true" />
+                    <Trophy className="size-4 text-teng-deep" aria-hidden="true" />
                     {t('ranking')}
                   </p>
                   <ol className="space-y-3">
@@ -102,10 +88,8 @@ export function SeasonReview({
                       >
                         <span
                           className={clsx(
-                            'grid h-8 w-7 shrink-0 place-items-center font-num text-base',
-                            entry.rank <= 3
-                              ? 'bg-brass-plate text-navy-deep'
-                              : 'bg-white/10 text-white/80',
+                            'grid h-8 w-7 shrink-0 place-items-center rounded-md font-num text-base font-semibold',
+                            entry.rank <= 3 ? 'bg-teng text-navy' : 'bg-surface text-muted',
                           )}
                         >
                           {entry.rank}
@@ -115,13 +99,13 @@ export function SeasonReview({
                             {entry.work?.title ?? entry.team?.name}
                           </span>
                           {entry.work?.team && (
-                            <span className="block truncate text-xs text-white/55">
+                            <span className="block truncate text-xs text-muted">
                               {entry.work.team.name}
                             </span>
                           )}
                         </span>
                         {entry.voteCount !== undefined && (
-                          <span className="shrink-0 font-num tabular-nums text-brass-light">
+                          <span className="shrink-0 font-num font-semibold tabular-nums text-brass-dark">
                             {t('votes', { count: format.number(entry.voteCount) })}
                           </span>
                         )}

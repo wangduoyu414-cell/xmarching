@@ -1,35 +1,5 @@
-/* Each exported frame keeps the whole source photograph inside this rectangle.
-   The photograph, formation coordinates, empty plate and camera share one projection. */
+/* 首屏插画框：比例和 public/art/scenes/x-field.webp（1600 × 893）一致，整张插画都在框里，
+   队员坐标、镜头和准星共用同一个 900 × 502 坐标系。手机上也用同一张，镜头负责看细节。 */
 .frame {
-  --field-width: calc(100% * 3076 / 4032);
-  --field-left: calc((100% - var(--field-width)) / 2);
-  --field-height: 100%;
-  --field-top: 0%;
-  aspect-ratio: 21 / 9;
-}
-
-@media (max-width: 767px) and (orientation: portrait) {
-  .frame {
-    --field-width: 100%;
-    --field-height: calc(100% * 1798 / 4000);
-    --field-top: 22%;
-    aspect-ratio: 4 / 5;
-  }
-}
-
-@media (max-width: 479px) and (max-aspect-ratio: 9/16) {
-  .frame {
-    --field-width: 100%;
-    --field-height: calc(100% * 1294 / 4096);
-    --field-top: calc(100% * 1072 / 4096);
-    aspect-ratio: 9 / 16;
-  }
-}
-
-.field {
-  position: absolute;
-  left: var(--field-left);
-  top: var(--field-top);
-  width: var(--field-width);
-  height: var(--field-height);
+  aspect-ratio: 1600 / 893;
 }

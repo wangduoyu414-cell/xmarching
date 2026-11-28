@@ -39,7 +39,7 @@ function WorkVoteButton({
       type="button"
       disabled={pending || !!label || (signedIn && !data?.my)}
       onClick={cast}
-      className="btn btn-red disabled:cursor-not-allowed disabled:bg-white/15"
+      className="btn btn-flag btn-flag-light disabled:cursor-not-allowed disabled:bg-white/15"
     >
       <Vote className="size-4" aria-hidden="true" />
       {label ?? t('voteForThis')}

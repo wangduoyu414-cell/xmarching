@@ -152,7 +152,7 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
                   type="button"
                   disabled={blocked}
                   onClick={() => cast(item.itemId)}
-                  className="btn btn-sm btn-red disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50 disabled:hover:translate-y-0"
+                  className="btn btn-sm btn-flag btn-flag-light disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50 disabled:hover:translate-y-0"
                 >
                   {disabledLabel ?? t('voteForThis')}
                 </button>

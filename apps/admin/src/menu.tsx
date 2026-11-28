@@ -112,7 +112,7 @@ export const MENU: MenuNode[] = [
   },
   {
     path: '/shop',
-    name: ['货柜', 'Store'],
+    name: ['文创', 'Store'],
     icon: <ShopOutlined />,
     children: [
       {

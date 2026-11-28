@@ -25,10 +25,7 @@ export function UpcomingEvents({
           title={t(recent ? 'pastEvents' : 'eventsTitle')}
           en={recent ? 'Season in Review' : 'Upcoming Events'}
           action={
-            <Link
-              href="/season"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
-            >
+            <Link href="/season" className="link-yard">
               {t('eventsAll')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>

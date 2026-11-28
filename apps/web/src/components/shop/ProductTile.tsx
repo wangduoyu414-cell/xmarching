@@ -10,7 +10,7 @@ export function ProductTile({ product }: { product: ProductCard }) {
   return (
     <Link
       href={`/shop/${product.slug}`}
-      className="group flex h-full flex-col border border-line bg-card transition-shadow hover:shadow-card"
+      className="group flex h-full flex-col card transition-shadow hover:shadow-lift"
     >
       <span className="relative block aspect-square overflow-hidden bg-surface">
         {product.cover && (

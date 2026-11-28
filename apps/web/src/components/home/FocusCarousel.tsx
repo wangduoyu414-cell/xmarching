@@ -47,7 +47,7 @@ function Cta({ link, label }: { link: BannerItem['link']; label: string }) {
       href={target.href}
       target={link.openInNewTab ? '_blank' : undefined}
       rel="noreferrer"
-      className="btn btn-red mt-6 self-start"
+      className="btn btn-flag btn-flag-light mt-6 self-start"
     >
       {content}
     </a>
@@ -55,7 +55,7 @@ function Cta({ link, label }: { link: BannerItem['link']; label: string }) {
     <Link
       href={target.href}
       target={link.openInNewTab ? '_blank' : undefined}
-      className="btn btn-red mt-6 self-start"
+      className="btn btn-flag btn-flag-light mt-6 self-start"
     >
       {content}
     </Link>
@@ -92,7 +92,7 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
 
   return (
     <section className="container-content py-6" aria-roledescription="carousel">
-      <div className="relative overflow-hidden bg-navy-deep [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]">
+      <div className="relative overflow-hidden rounded-card bg-navy-deep [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]">
         <div className="overflow-hidden" ref={emblaRef}>
           <div className="flex">
             {banners.map((banner, index) => (

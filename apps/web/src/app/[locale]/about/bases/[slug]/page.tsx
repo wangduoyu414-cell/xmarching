@@ -92,7 +92,7 @@ export default async function BasePage({ params }: Props) {
         </div>
         {base.address && (
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <section className="border border-line bg-card p-5">
+            <section className="card p-5">
               <h2 className="font-serif text-lg font-bold text-navy">{t('address')}</h2>
               <p className="mt-3 flex gap-2 text-sm leading-relaxed">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden="true" />

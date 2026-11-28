@@ -11,7 +11,7 @@ export function ProductGallery({ images, name }: { images: Image[]; name: string
   if (!current) return <div className="aspect-square bg-surface" />;
   return (
     <div>
-      <div className="aspect-square overflow-hidden border border-line bg-card">
+      <div className="aspect-square overflow-hidden card">
         {/* eslint-disable-next-line @next/next/no-img-element -- 商品图来自 CDN */}
         <img src={current.url} alt={current.alt || name} className="size-full object-cover" />
       </div>

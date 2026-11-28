@@ -13,7 +13,7 @@ export function ArticleTile({ article }: { article: ArticleCard }) {
   return (
     <Link
       href={`/learning/${article.slug}`}
-      className="group flex h-full flex-col overflow-hidden border border-line bg-card transition-shadow hover:shadow-card"
+      className="group flex h-full flex-col overflow-hidden card transition-shadow hover:shadow-lift"
     >
       <div className="relative aspect-[2/1] overflow-hidden bg-navy/10">
         {article.cover && (

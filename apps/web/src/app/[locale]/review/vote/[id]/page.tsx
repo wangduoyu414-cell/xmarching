@@ -53,7 +53,7 @@ export default async function VotePage({ params }: Props) {
             </h1>
           </div>
           {campaign.description && (
-            <div className="border border-line bg-card p-5 text-ink">
+            <div className="card p-5 text-ink">
               <RichContent html={campaign.description} className="text-sm" />
             </div>
           )}

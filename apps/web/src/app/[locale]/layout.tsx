@@ -15,12 +15,14 @@ import { getCustomerServices, getPage, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 import { SITE_ORIGIN } from '@/lib/site-origin';
-// 字体自托管（不依赖境外字体服务）：思源宋体只取粗体做题名，Bodoni 做西文题名，Oswald 做码数，Caveat 做手写批注
+// 字体自托管（不依赖境外字体服务）。日场：题名用思源黑体粗、特粗，数字用 Barlow；
+// 思源宋体只留给证书和“联盟力量”（font-song）。CJK 字体按 unicode-range 分片，只下载页面上用到的字。
+import '@fontsource/noto-sans-sc/700.css';
+import '@fontsource/noto-sans-sc/900.css';
 import '@fontsource/noto-serif-sc/700.css';
-import '@fontsource/bodoni-moda/500.css';
-import '@fontsource/bodoni-moda/500-italic.css';
-import '@fontsource/oswald/500.css';
-import '@fontsource/caveat/500.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
 import '../globals.css';
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };

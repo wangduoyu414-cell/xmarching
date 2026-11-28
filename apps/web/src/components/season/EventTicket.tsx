@@ -52,7 +52,7 @@ export function EventTicket({
         : t('home.details');
 
   return (
-    <article className="relative grid h-full overflow-hidden border border-line bg-card transition-shadow hover:shadow-card sm:grid-cols-[minmax(0,1fr)_9.5rem]">
+    <article className="relative grid h-full overflow-hidden card transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,1fr)_9.5rem]">
       {showCover && event.cover && (
         // eslint-disable-next-line @next/next/no-img-element -- Show only this event’s published cover.
         <img
@@ -116,7 +116,7 @@ export function EventTicket({
         </span>
         <Link
           href={canRegister ? href + '/register' : href}
-          className={clsx('btn btn-sm', canRegister ? 'btn-red' : 'btn-navy')}
+          className={clsx('btn btn-sm', canRegister ? 'btn-flag' : 'btn-navy')}
         >
           {cta}
         </Link>

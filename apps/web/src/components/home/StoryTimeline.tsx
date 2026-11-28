@@ -57,13 +57,9 @@ export function StoryTimeline({ more = true }: { more?: boolean }) {
         <SectionTitle
           title={t('storyTitle')}
           en="Our Story"
-          note="Twenty years on the march"
           action={
             more && (
-              <Link
-                href="/about"
-                className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
-              >
+              <Link href="/about" className="link-yard">
                 {t('aboutMore')}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>

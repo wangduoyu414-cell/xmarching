@@ -150,7 +150,7 @@ export function JinbaoRules({ editionLocale }: { editionLocale: string }) {
           { label: choose('铜管', 'Brass'), items: brass, Icon: Music },
         ].map(({ label, items, Icon }) => {
           return (
-            <details key={label} className="mt-3 border border-line bg-card">
+            <details key={label} className="mt-3 card">
               <summary className="cursor-pointer p-3 text-navy">
                 <Icon className="mr-2 inline size-4" aria-hidden="true" />
                 {label}
@@ -195,7 +195,7 @@ export function JinbaoRules({ editionLocale }: { editionLocale: string }) {
             'Winning bands and ensembles receive plaques and certificates. Winning participants receive certificates. DCA International teams also receive the championship trophy.',
           )}
         </p>
-        <details className="mt-3 border border-line bg-card p-3">
+        <details className="mt-3 card p-3">
           <summary className="cursor-pointer font-semibold">
             {choose('金奖第一名实物奖品价值', 'Value of prizes for first-place gold winners')}
           </summary>

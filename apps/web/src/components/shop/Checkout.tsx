@@ -187,7 +187,7 @@ export function Checkout() {
         action={
           <Link
             href={`/login?from=${encodeURIComponent(`${pathname}?${searchParams.toString()}`)}`}
-            className="btn btn-red"
+            className="btn btn-flag"
           >
             {t('login')}
           </Link>
@@ -260,7 +260,7 @@ export function Checkout() {
         className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]"
       >
         <div className="space-y-8">
-          <fieldset className="space-y-5 border border-line bg-card p-5 sm:p-6">
+          <fieldset className="space-y-5 card p-5 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('contact')}</legend>
             <TextField name="name" label={t('contactName')} autoComplete="name" />
             <PhoneFields name="phone" label={t('contactPhone')} />
@@ -273,7 +273,7 @@ export function Checkout() {
             />
           </fieldset>
 
-          <fieldset className="space-y-5 border border-line bg-card p-5 sm:p-6">
+          <fieldset className="space-y-5 card p-5 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('shipping')}</legend>
             {(addresses.data ?? []).length > 0 && (
               <div className="space-y-2">
@@ -362,7 +362,7 @@ export function Checkout() {
 
         {/* 汇总像一张签收单：商品、数量、小计，运费说明，提交按钮 */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <section className="relative overflow-hidden border border-line bg-card">
+          <section className="relative overflow-hidden card">
             <h2 className="p-5 pb-4 font-serif text-lg font-bold text-navy">{t('summary')}</h2>
             <ul className="space-y-4 px-5 pb-5">
               {data.items.map((item) => (

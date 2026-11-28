@@ -1,0 +1,1957 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>日场视觉样张</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="XMarching 网站视觉“日场”第三版：用生成的插画做的页面样张，附生成图检查、画风、动效、学生头像和生图提示词">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&text=%E6%95%B2%E5%93%8D%E7%AC%AC%E4%B8%80%E6%8B%8D&display=swap">
+<style>
+/* 版式：先看放进真图的页面（电脑、手机、栏目页、海报），再看生成图检查，最后是画风、动效、头像、提示词这些规矩。
+   这一页只做亮色：“日场”本身就是白天。 */
+:root {
+  color-scheme: light;
+  /* 墨：字标蓝。字、描边、插画的线都用它 */
+  --ink: #1a3a5c;
+  --ink-deep: #122b45;
+  --ink-2: #4a5f75;
+  --ink-3: #5e7184;
+  --line: #dce3ec;
+  --line-2: #c3cdd9;
+  --page: #f4f7fb;
+  --paper: #ffffff;
+  --white: #ffffff;
+  --cream: #fbf7ee;
+  /* 旗面四色，用中国传统色命名；同时是四个声部的颜色 */
+  --zhu: #d6402e;       /* 朱红：打击乐，印章 */
+  --zhu-soft: #fde3de;
+  --teng: #f5b731;      /* 藤黄：铜管，主按钮，“现在” */
+  --teng-deep: #c48a16;
+  --teng-soft: #fff1cc;
+  --qing: #2f64b5;      /* 石青：旗舞 */
+  --qing-soft: #dfeafb;
+  --lv: #2e8b57;        /* 石绿：指挥，场地 */
+  --lv-deep: #23744a;
+  --lv-soft: #ddf3e4;
+  --turf: #45a066;
+  --skin: #ffd9bf;
+  --blush: #ffb4a6;
+  --no: #b8322e;
+  --no-soft: #f6ddda;
+  --yes: #1f6b43;
+  --yes-soft: #ddefe3;
+  --warn-ink: #6e4c07;
+
+  --f-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --f-title: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-num: Barlow, "DIN Alternate", "Helvetica Neue", Arial, "PingFang SC", sans-serif;
+  --f-serif: "Noto Serif SC", "Songti SC", STSong, serif;
+  --f-kuaile: "ZCOOL KuaiLe", "PingFang SC", sans-serif;
+
+  --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 18px;
+  --fs-2xl: 22px; --fs-3xl: 28px; --fs-4xl: 36px; --fs-5xl: 40px; --fs-6xl: 64px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
+  --r-s: 8px; --r-btn: 10px; --r-m: 12px; --r-l: 16px; --r-xl: 20px; --r-full: 999px;
+  --edge: 3px;
+  --shadow-1: 0 1px 2px rgb(26 58 92 / 6%), 0 6px 16px rgb(26 58 92 / 8%);
+  --shadow-2: 0 18px 40px rgb(26 58 92 / 18%);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --t-zoom: 600ms;
+  --screen-w: 340px;
+  --screen-h: 700px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: var(--fs-lg);
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 var(--sp-16);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, h5, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--qing); outline-offset: 2px; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic-fill { fill: currentColor; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.wrap { max-width: 1160px; margin-inline: auto; }
+
+/* ---------- 页头 ---------- */
+.top { padding-block: var(--sp-10) var(--sp-10); }
+.top-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); align-items: end; }
+@media (min-width: 760px) { .top-row { grid-template-columns: auto minmax(0, 400px); justify-content: space-between; } }
+.top h1 { font-family: var(--f-title); font-weight: 900; font-size: clamp(72px, 13vw, 128px); line-height: 1; letter-spacing: .02em; }
+.hero-drill { margin: 0; padding: var(--sp-3); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.drill { display: block; width: 100%; height: auto; }
+.drill-yard { stroke: var(--line); stroke-width: 1; }
+.drill-50 { stroke: var(--line-2); stroke-width: 1.5; }
+.fd { stroke: var(--ink); stroke-width: 1.5; transition: transform 500ms var(--ease); transition-delay: calc(var(--i, 0) * 18ms); }
+.hero-drill figcaption { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.drill-set { min-width: 4.4em; font-weight: 800; color: var(--ink); }
+.drill-name { flex: 1; }
+.ticks8 { display: flex; gap: 3px; }
+.ticks8 i { position: relative; width: 10px; height: 10px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.ticks8 i:first-child { background: var(--line-2); }
+.ticks8 i::before { content: ""; position: absolute; inset: 0; background: var(--teng); opacity: 0; }
+.ruler { height: 12px; margin-top: var(--sp-4); background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 96px) left bottom / 100% 12px no-repeat, repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 19.2px) left bottom / 100% 6px no-repeat; }
+.top .sub { margin-top: var(--sp-4); font-size: var(--fs-xl); font-weight: 700; }
+.top .lede { margin-top: var(--sp-3); max-width: 38em; color: var(--ink-2); text-wrap: pretty; }
+.changes { margin-top: var(--sp-6); display: grid; gap: var(--sp-3); max-width: 48em; }
+.changes li { display: grid; grid-template-columns: 28px 1fr; gap: var(--sp-3); font-size: var(--fs-md); color: var(--ink-2); }
+.changes li::before { content: ""; width: 12px; height: 12px; margin: 6px 0 0 8px; background: var(--teng); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.changes b { color: var(--ink); }
+.jump { margin-top: var(--sp-6); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.jump a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp-4); border-radius: var(--r-full); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line-2); font-size: var(--fs-md); font-weight: 700; text-decoration: none; }
+.jump a:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.note-bar { margin-top: var(--sp-6); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-m); background: var(--teng-soft); font-size: var(--fs-md); }
+.tag { display: inline-flex; align-items: center; flex: none; height: 26px; padding: 0 var(--sp-3); border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
+.tag-yes { color: var(--white); background: var(--yes); }
+.tag-no { color: var(--white); background: var(--no); }
+
+/* ---------- 每一节 ---------- */
+.row { padding-block: var(--sp-12); border-top: 1px solid var(--line); }
+.row-h { display: grid; gap: var(--sp-2); max-width: 46em; }
+.row-h h2 { font-family: var(--f-title); font-weight: 900; font-size: clamp(26px, 3.6vw, 34px); line-height: 1.25; text-wrap: balance; }
+.row-h h3 { margin-top: var(--sp-10); font-family: var(--f-title); font-weight: 700; font-size: var(--fs-2xl); line-height: 1.3; }
+.row-h p { color: var(--ink-2); text-wrap: pretty; }
+.card { min-width: 0; padding: var(--sp-5); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.card h3 { font-family: var(--f-title); font-weight: 700; font-size: var(--fs-xl); line-height: 1.35; }
+.card > p { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* ---------- 电脑首页 ---------- */
+.desk-scroll { margin-top: var(--sp-6); overflow-x: auto; padding-bottom: var(--sp-4); }
+.browser { width: 1080px; border-radius: var(--r-l); overflow: hidden; background: var(--paper); box-shadow: var(--shadow-2); }
+.b-bar { display: flex; align-items: center; gap: var(--sp-3); height: 36px; padding: 0 var(--sp-4); background: var(--line); }
+.b-dots { display: flex; gap: 6px; }
+.b-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-2); }
+.b-url { display: flex; align-items: center; height: 22px; padding: 0 var(--sp-3); border-radius: var(--r-full); font-size: var(--fs-xs); color: var(--ink-2); background: var(--paper); }
+.d { background: var(--page); padding-bottom: var(--sp-8); }
+.d-head { display: flex; align-items: center; gap: var(--sp-8); height: 68px; padding: 0 var(--sp-8); background: var(--paper); }
+.d-logo { width: auto; height: 28px; }
+.d-nav { display: flex; gap: var(--sp-6); font-size: var(--fs-md); font-weight: 600; color: var(--ink-2); }
+.d-nav .on { position: relative; color: var(--ink); font-weight: 800; }
+.d-nav .on::after { content: ""; position: absolute; left: 50%; bottom: -16px; width: 13px; height: 10px; margin-left: -4px; background: var(--zhu); box-shadow: inset 2px 0 0 var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.d-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-md); color: var(--ink-2); }
+.d-tools .av { width: 36px; height: 36px; }
+.d-ruler { position: relative; height: 18px; padding: 0 var(--sp-8); background-color: var(--paper); background-image: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 10%), repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 2%); background-size: calc(100% - 64px + 2px) 10px, calc(100% - 64px) 5px; background-position: 32px bottom, 32px bottom; background-repeat: no-repeat; box-shadow: 0 1px 0 var(--line); }
+.d-glide { position: absolute; left: var(--sp-8); right: var(--sp-8); top: 0; height: 12px; transform: translateX(22%); }
+.d-stage { position: relative; height: 470px; overflow: hidden; background: var(--cream); --ox: 64.5%; --oy: 47.5%; --z: 1; }
+.d-shot { position: absolute; inset: 0; }
+.d-shot img { width: 100%; height: 100%; object-fit: cover; transform-origin: var(--ox) var(--oy); transform: scale(var(--z)); transition: transform var(--t-zoom) var(--ease); }
+.d-xh { position: absolute; left: var(--ox); top: var(--oy); width: 0; height: 0; pointer-events: none; }
+.d-card-hero { position: absolute; left: var(--sp-8); top: var(--sp-8); width: 420px; padding: var(--sp-6); border-radius: var(--r-xl); background: var(--paper); box-shadow: var(--shadow-2); }
+.d-card-hero h3 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-6xl); line-height: 1.05; letter-spacing: .02em; }
+.d-card-hero p { margin-top: var(--sp-3); font-size: var(--fs-lg); color: var(--ink-2); }
+.d-card-hero .acts { margin-top: var(--sp-5); }
+.cams { position: absolute; right: var(--sp-6); bottom: var(--sp-6); display: flex; gap: 4px; padding: 4px; border-radius: var(--r-full); background: var(--paper); box-shadow: var(--shadow-2); }
+.cams button { min-height: 36px; padding: 0 var(--sp-4); border-radius: var(--r-full); font-size: var(--fs-md); font-weight: 700; color: var(--ink-2); }
+.cams button:hover { color: var(--ink); }
+.cams button[aria-pressed="true"] { color: var(--white); background: var(--ink); }
+.art-tag { position: absolute; left: var(--sp-6); bottom: var(--sp-6); padding: 2px var(--sp-2); border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 600; color: var(--ink); background: var(--paper); }
+.d-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); padding: var(--sp-6) var(--sp-8) 0; }
+.d-tiles .tile { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--sp-3); padding: var(--sp-4); }
+.d-tiles .tile .ic { grid-row: span 2; width: 26px; height: 26px; }
+.d-tiles .tile b { margin: 0; }
+.d-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--sp-4); padding: var(--sp-6) var(--sp-8) 0; }
+.d-card { border-radius: var(--r-m); overflow: hidden; background: var(--paper); box-shadow: var(--shadow-1); }
+.d-card > img { width: 100%; height: 132px; object-fit: cover; }
+.d-card-b { padding: var(--sp-4); display: grid; gap: var(--sp-2); }
+.d-k { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+.d-card h4 { font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
+.d-li { display: grid; grid-template-columns: 80px 1fr; gap: var(--sp-2); font-size: var(--fs-sm); }
+.d-li .num { font-weight: 700; }
+.d-li span:last-child { color: var(--ink-2); }
+.d-meta { font-size: var(--fs-sm); color: var(--ink-2); }
+.power { display: grid; grid-template-columns: 96px 1fr; gap: var(--sp-4); align-items: center; padding: var(--sp-5); }
+.power .av-photo { width: 96px; height: 96px; }
+.power-name { font-family: var(--f-serif); font-weight: 600; font-size: var(--fs-3xl); line-height: 1.2; }
+.power-role { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.power .d-k, .power-more { grid-column: 1 / -1; }
+.power-more { font-size: var(--fs-sm); font-weight: 700; }
+.d-parade { display: grid; grid-template-columns: 2fr 1fr; gap: var(--sp-4); margin: var(--sp-6) var(--sp-8) 0; }
+.d-parade-img { position: relative; height: 250px; border-radius: var(--r-xl); overflow: hidden; }
+.d-parade-img img { width: 100%; height: 100%; object-fit: cover; object-position: 40% 60%; }
+.d-parade-copy { display: grid; align-content: center; gap: var(--sp-2); padding: var(--sp-6); border-radius: var(--r-xl); background: var(--paper); box-shadow: var(--shadow-1); }
+.d-parade-copy h4 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-2xl); line-height: 1.3; }
+.d-parade-copy p { font-size: var(--fs-sm); color: var(--ink-2); }
+.d-parade-copy .btn { justify-self: start; margin-top: var(--sp-2); }
+
+/* ---------- 手机屏 ---------- */
+.phones { margin-top: var(--sp-6); display: grid; grid-auto-flow: column; grid-auto-columns: var(--screen-w); gap: var(--sp-8); justify-content: start; overflow-x: auto; padding-bottom: var(--sp-4); scroll-snap-type: x mandatory; }
+@media (max-width: 760px) {
+  .phones { grid-auto-columns: min(var(--screen-w), calc(100vw - 72px)); gap: var(--sp-4); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px))); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+.ph { scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); align-content: start; min-width: 0; }
+.ph figcaption { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; font-size: var(--fs-md); font-weight: 700; }
+.ph-note { font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.55; text-wrap: pretty; }
+.swipe-hint { display: none; margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-3); }
+@media (max-width: 760px) { .swipe-hint { display: block; } }
+.frame { padding: 6px; border-radius: 44px; background: var(--ink); box-shadow: var(--shadow-2); }
+.scr { position: relative; height: var(--screen-h); border-radius: 38px; overflow: hidden; display: flex; flex-direction: column; background: var(--page); color: var(--ink); font-size: var(--fs-lg); line-height: 1.5; }
+.sb { flex: none; display: flex; justify-content: space-between; align-items: center; height: 34px; padding: 0 var(--sp-6); font-family: var(--f-num); font-weight: 700; font-size: var(--fs-sm); }
+.sb-r { display: flex; align-items: center; gap: 6px; }
+.sb-sig { display: flex; align-items: flex-end; gap: 2px; height: 10px; }
+.sb-sig i { width: 3px; border-radius: 1px; background: currentColor; }
+.sb-sig i:nth-child(1) { height: 4px; } .sb-sig i:nth-child(2) { height: 6px; } .sb-sig i:nth-child(3) { height: 8px; } .sb-sig i:nth-child(4) { height: 10px; }
+.sb-bat { position: relative; width: 22px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; }
+.sb-bat::after { content: ""; position: absolute; inset: 1.5px 5px 1.5px 1.5px; border-radius: 1px; background: currentColor; }
+
+/* 按钮：主按钮藤黄，右上角旗角缺口，底下一条同色深一号的厚边 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 48px; padding: 0 var(--sp-5); font-family: var(--f-ui); font-size: var(--fs-lg); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--ink); background: transparent; border-radius: var(--r-btn); }
+.btn-sun { background: var(--teng); box-shadow: 0 var(--edge) 0 var(--teng-deep); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% + var(--edge)), 0 calc(100% + var(--edge))); }
+.btn-line { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.btn-xs { --edge: 2px; min-height: 32px; padding: 0 var(--sp-3); font-size: var(--fs-sm); }
+.btn-big { min-height: 56px; font-size: var(--fs-xl); }
+.btn-block { width: 100%; }
+.ib { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-full); }
+.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-s); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.chip-zhu { color: var(--white); background: var(--zhu); }
+.chip-lv { color: var(--white); background: var(--lv-deep); }
+
+/* 官网首页（手机） */
+.mh { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: 52px; padding: 0 var(--sp-3) 0 var(--sp-4); }
+.mh-logo { width: auto; height: 24px; margin-right: auto; }
+.mhero { padding: var(--sp-3) var(--sp-4) 0; }
+.mhero h3 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-5xl); line-height: 1.1; letter-spacing: .02em; }
+.mhero p { margin-top: var(--sp-2); font-size: var(--fs-md); color: var(--ink-2); }
+.acts { margin-top: var(--sp-4); display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.mart { position: relative; margin: var(--sp-5) var(--sp-4) 0; height: 182px; border-radius: var(--r-m); overflow: hidden; }
+.mart img { width: 100%; height: 100%; object-fit: cover; object-position: 63% 50%; }
+.mart-tag { position: absolute; left: var(--sp-2); top: var(--sp-2); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: var(--sp-4); }
+.tile { display: grid; gap: 2px; align-content: start; padding: var(--sp-3); border-radius: var(--r-m); background: var(--t-bg); }
+.tile .ic { width: 22px; height: 22px; }
+.tile b { margin-top: var(--sp-1); font-size: var(--fs-lg); font-weight: 800; line-height: 1.25; }
+.tile em { font-style: normal; font-size: var(--fs-xs); color: var(--ink-2); }
+.t-teng { --t-bg: var(--teng-soft); } .t-zhu { --t-bg: var(--zhu-soft); } .t-qing { --t-bg: var(--qing-soft); } .t-lv { --t-bg: var(--lv-soft); }
+
+/* 学堂首页 */
+.lh { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3) 0 var(--sp-4); }
+.lh .av { width: 44px; height: 44px; }
+.lh-hi { font-family: var(--f-title); font-weight: 700; font-size: var(--fs-xl); line-height: 1.25; }
+.lh-sub { font-size: var(--fs-sm); color: var(--ink-2); }
+.bell { position: relative; }
+.bell::after { content: ""; position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--zhu); box-shadow: 0 0 0 2px var(--page); }
+.season { margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-3); border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.season p { font-size: var(--fs-sm); color: var(--ink-2); }
+.season b { color: var(--ink); }
+.sbar-w { position: relative; margin-top: var(--sp-3); }
+.sbar { display: grid; grid-template-columns: 3fr 4fr 2fr 3fr; height: 10px; border-radius: var(--r-full); overflow: hidden; }
+.sbar i:nth-child(1) { background: var(--qing-soft); } .sbar i:nth-child(2) { background: var(--teng); } .sbar i:nth-child(3) { background: var(--zhu-soft); } .sbar i:nth-child(4) { background: var(--lv-soft); }
+.sbar-ticks { position: absolute; inset: 0; border-radius: var(--r-full); background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1.5px), var(--white) calc(100% / 12 - 1.5px) calc(100% / 12)); }
+.snow { position: absolute; left: 37.5%; top: -5px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.sflag { position: absolute; left: 42.2%; top: -16px; width: 2px; height: 16px; background: var(--ink); }
+.sflag::after { content: ""; position: absolute; left: 2px; top: 0; width: 11px; height: 8px; background: var(--zhu); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.months { display: grid; grid-template-columns: repeat(12, 1fr); margin-top: 3px; font-family: var(--f-num); font-weight: 600; font-size: var(--fs-xs); color: var(--ink-3); text-align: center; }
+.today { position: relative; margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-4); border-radius: var(--r-m); background: var(--zhu-soft); overflow: hidden; }
+.today-fig { position: absolute; right: -14px; top: 6px; width: 80px; height: 100px; opacity: .9; }
+.today-k { position: relative; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.today h4 { position: relative; margin-top: var(--sp-2); font-family: var(--f-title); font-weight: 900; font-size: var(--fs-2xl); line-height: 1.25; }
+.today-meta { position: relative; margin-top: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2); }
+.today .beats { margin-top: var(--sp-3); }
+.today .btn { margin-top: var(--sp-4); }
+.att { margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.att-top { display: flex; align-items: flex-end; justify-content: space-between; }
+.att-top p:first-child { font-weight: 700; }
+.att-big { font-weight: 700; font-size: var(--fs-4xl); line-height: 1; }
+.att-big small { font-size: var(--fs-lg); }
+.att-rows { margin-top: var(--sp-2); display: grid; gap: 6px; }
+.att-row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-2); }
+.dots { display: flex; flex-wrap: wrap; gap: 3px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--d); }
+.dots i.no { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.dots i.me { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+.att-foot { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
+.tabs5 { flex: none; margin-top: auto; display: grid; grid-template-columns: repeat(5, 1fr); height: 72px; padding: 6px 6px 14px; background: var(--paper); box-shadow: 0 -1px 0 var(--line); }
+.tabs5 span { display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--fs-xs); color: var(--ink-3); }
+.tabs5 .tic { display: grid; place-items: center; width: 48px; height: 28px; border-radius: var(--r-full); }
+.tabs5 .ic { width: 22px; height: 22px; }
+.tabs5 .on { color: var(--ink); font-weight: 700; }
+.tabs5 .on .tic { background: var(--teng); }
+
+/* 小学学员：同一套视觉，只放大字号和按钮 */
+.young { font-size: var(--fs-xl); }
+.young .lh .av { width: 52px; height: 52px; }
+.young .lh-hi { font-size: var(--fs-2xl); }
+.young .lh-sub { font-size: var(--fs-md); }
+.young .tabs5 { height: 78px; }
+.young .tabs5 span { font-size: var(--fs-sm); }
+.young .tabs5 .ic { width: 24px; height: 24px; }
+.route-card { margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-3); border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.route-h { display: flex; align-items: baseline; justify-content: space-between; padding: 0 var(--sp-1) var(--sp-2); }
+.route-h b { font-size: var(--fs-lg); font-weight: 700; }
+.route-h span { font-size: var(--fs-sm); color: var(--ink-2); }
+.route-card svg { display: block; width: 100%; height: auto; }
+.young .route-card + .btn { margin: var(--sp-4) var(--sp-4) 0; width: calc(100% - 32px); }
+.kstamps { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: var(--sp-5) var(--sp-4) 0; }
+.kstamps p { font-size: var(--fs-md); font-weight: 700; }
+.mst-row { display: flex; gap: 6px; }
+.mst { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: var(--zhu); background: var(--paper); box-shadow: inset 0 0 0 2px var(--zhu), inset 0 0 0 4px var(--paper), inset 0 0 0 5px var(--zhu); transform: rotate(var(--rot, -10deg)); font-family: var(--f-serif); font-weight: 600; font-size: var(--fs-lg); line-height: 1; }
+.mst:nth-child(2n) { --rot: 8deg; }
+.mst:nth-child(3n) { --rot: -4deg; }
+.rt-field { fill: var(--turf); }
+.rt-yard { stroke: var(--white); stroke-opacity: .3; stroke-width: 1.5; }
+.rt-road-o { fill: none; stroke: var(--ink); stroke-width: 17; stroke-linecap: round; stroke-linejoin: round; }
+.rt-road { fill: none; stroke: var(--cream); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.rt-dash { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 5 6; }
+.rt-done { fill: var(--paper); stroke: var(--zhu); stroke-width: 2.5; }
+.rt-done-t { fill: var(--zhu); font-family: var(--f-serif); font-weight: 600; font-size: 14px; text-anchor: middle; }
+.rt-now { fill: var(--teng); stroke: var(--ink); stroke-width: 2.5; }
+.rt-now-t { fill: var(--ink); font-family: var(--f-num); font-weight: 800; font-size: 17px; text-anchor: middle; }
+.rt-lock { fill: var(--paper); stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.rt-lock-t { fill: var(--ink-3); font-family: var(--f-num); font-weight: 700; font-size: 13px; text-anchor: middle; }
+.rt-pole { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.rt-pennant { fill: var(--zhu); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.rt-label { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.rt-label-t { fill: var(--ink); font-family: var(--f-ui); font-weight: 700; font-size: 12px; text-anchor: middle; }
+
+/* 跟练 */
+.ph-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) 0 var(--sp-2); }
+.ph-head .t { flex: 1; min-width: 0; }
+.ph-head .t b { display: block; font-size: var(--fs-lg); font-weight: 700; line-height: 1.3; }
+.ph-head .t span { font-size: var(--fs-xs); color: var(--ink-2); }
+.rep { font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; }
+.rep b { font-family: var(--f-num); font-weight: 700; color: var(--ink); }
+.stage { position: relative; margin: var(--sp-3) var(--sp-4) 0; height: 240px; border-radius: var(--r-m); overflow: hidden; background: var(--cream); }
+.stage-turf { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background-color: var(--turf); background-image: repeating-linear-gradient(90deg, transparent 0 38px, var(--white) 38px 40px); }
+.stage .demo { position: absolute; left: 50%; bottom: 8px; height: 214px; width: auto; transform: translateX(-50%); mix-blend-mode: multiply; }
+.stage-tag { position: absolute; left: var(--sp-3); top: var(--sp-3); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+.views { position: absolute; right: var(--sp-3); top: var(--sp-3); display: flex; gap: 4px; }
+.views span { padding: 2px var(--sp-2); border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 700; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); }
+.views .on { color: var(--white); background: var(--ink); box-shadow: none; }
+.ctrl { padding: var(--sp-4); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.cue { font-size: var(--fs-sm); color: var(--ink-2); }
+.cue b { color: var(--ink); }
+.ctrl-row { display: flex; align-items: center; gap: var(--sp-3); }
+.play { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; color: var(--white); background: var(--ink); box-shadow: 0 var(--edge) 0 var(--ink-deep); }
+.play:active { transform: translateY(var(--edge)); box-shadow: none; }
+.play[aria-pressed="true"] { color: var(--ink); background: var(--teng); box-shadow: 0 var(--edge) 0 var(--teng-deep); }
+.play .ic { width: 22px; height: 22px; }
+.speed { display: flex; gap: var(--sp-1); }
+.speed span { display: grid; place-items: center; min-width: 44px; height: 32px; border-radius: var(--r-full); font-family: var(--f-num); font-weight: 700; font-size: var(--fs-sm); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--paper); }
+.speed .on { color: var(--white); background: var(--ink); box-shadow: none; }
+.speed-k { font-size: var(--fs-xs); color: var(--ink-3); }
+.cam { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
+.cam .ic { width: 16px; height: 16px; }
+
+/* 节拍气泡 */
+.beats { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.beats li { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; font-family: var(--f-num); font-weight: 700; font-size: var(--fs-md); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line-2); transition: transform 180ms var(--spring), background-color 120ms var(--ease); }
+.beats li:first-child { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.beats li.done { color: var(--white); background: var(--ink); box-shadow: none; }
+.beats li.now { color: var(--ink); background: var(--teng); box-shadow: inset 0 0 0 2px var(--ink); transform: scale(1.16); }
+.beats-l li { font-size: var(--fs-lg); }
+
+/* 盖章 */
+.fin { position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-6); text-align: center; }
+.seal-wrap { position: relative; width: 200px; height: 200px; margin-bottom: var(--sp-2); }
+.stamp-big { display: block; width: 200px; height: 200px; transform: rotate(-12deg); }
+.stamp-big.go { animation: stamp-drop 560ms var(--ease) both; }
+@keyframes stamp-drop {
+  0% { opacity: 0; transform: scale(2.1) rotate(-26deg); }
+  55% { opacity: 1; transform: scale(.9) rotate(-10deg); }
+  78% { transform: scale(1.04) rotate(-13deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-12deg); }
+}
+.burst { position: absolute; inset: 0; pointer-events: none; }
+.burst i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--c); transform: rotate(var(--a)) translateY(-114px); }
+.burst.go i { animation: burst-out 640ms var(--ease) both; animation-delay: 220ms; }
+@keyframes burst-out {
+  from { opacity: 0; transform: rotate(var(--a)) translateY(-48px) scale(.3); }
+  to { opacity: 1; transform: rotate(var(--a)) translateY(-114px) scale(1); }
+}
+.fin h4 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-3xl); line-height: 1.2; }
+.fin > p { margin-top: calc(-1 * var(--sp-2)); color: var(--ink-2); font-size: var(--fs-md); }
+.dstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); width: 100%; }
+.dstats div { padding: var(--sp-2) var(--sp-1); border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.dstats dt { font-size: var(--fs-xs); color: var(--ink-2); }
+.dstats dd { font-family: var(--f-num); font-weight: 700; font-size: var(--fs-2xl); line-height: 1.2; }
+.dstats small { margin-left: 2px; font-family: var(--f-ui); font-weight: 600; font-size: var(--fs-xs); color: var(--ink-2); }
+.again { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 36px; padding: 0 var(--sp-3); border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+.again:hover { color: var(--ink); background: var(--paper); }
+.again .ic { width: 16px; height: 16px; }
+.s-ring { fill: none; stroke: var(--zhu); }
+.s-path { fill: none; stroke: none; }
+.s-arc { fill: var(--zhu); font-family: var(--f-num); font-weight: 700; font-size: 15px; letter-spacing: 1px; text-anchor: middle; }
+.s-main { fill: var(--zhu); font-family: var(--f-serif); font-weight: 600; font-size: 46px; letter-spacing: 3px; text-anchor: middle; }
+.s-sub { fill: var(--zhu); font-family: var(--f-ui); font-weight: 700; font-size: 15px; text-anchor: middle; }
+.seal { mix-blend-mode: multiply; }
+
+/* 队员卡 */
+.pcard { position: relative; margin: var(--sp-3) var(--sp-5) 0; border-radius: var(--r-l); overflow: hidden; background: var(--paper); box-shadow: var(--shadow-2); clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%); }
+.pc-top { position: relative; height: 196px; color: var(--white); background: var(--zhu); overflow: hidden; }
+.pc-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 52px; background: var(--paper); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.pc-pos { position: absolute; left: var(--sp-4); top: var(--sp-2); font-family: var(--f-num); font-weight: 800; font-style: italic; font-size: var(--fs-6xl); line-height: 1; }
+.pc-sec { position: absolute; left: var(--sp-4); top: 78px; font-weight: 700; font-size: var(--fs-md); }
+.pc-av { position: absolute; right: var(--sp-4); top: var(--sp-4); width: 112px; height: 112px; --av-bg: var(--paper); --av-ring: var(--zhu); --av-fill: var(--zhu); z-index: 1; }
+.pc-body { padding: 0 var(--sp-4) var(--sp-4); background: var(--paper) url("rizhang-assets/gen-paper.webp") center / 300px; }
+.pc-name { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-4xl); line-height: 1.1; }
+.pc-meta { margin-top: 2px; font-size: var(--fs-sm); color: var(--ink-2); }
+.pc-stats { margin-top: var(--sp-3); display: grid; grid-template-columns: repeat(4, 1fr); border-block: 2px solid var(--ink); }
+.pc-stats div { padding: var(--sp-2) 0; text-align: center; }
+.pc-stats div + div { box-shadow: inset 1px 0 0 var(--line); }
+.pc-stats dt { font-size: var(--fs-xs); color: var(--ink-2); }
+.pc-stats dd { font-family: var(--f-num); font-weight: 700; font-size: var(--fs-2xl); line-height: 1.15; }
+.pc-stats small { font-size: var(--fs-sm); }
+.pc-foot { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-3); }
+.qr { width: 56px; height: 56px; flex: none; }
+.qr-bg { fill: var(--paper); }
+.qr-fg { fill: var(--ink); }
+.pc-foot p { flex: 1; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.45; }
+.pc-logo { width: 64px; height: auto; }
+.card-note { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-4) var(--sp-5) 0; font-size: var(--fs-xs); color: var(--ink-3); }
+.card-note .ic { width: 16px; height: 16px; }
+.ab-img { display: block; border-radius: 50%; object-fit: cover; }
+.zh svg { width: 64%; height: 64%; fill: currentColor; }
+.av-grid { margin-top: var(--sp-6); display: grid; gap: var(--sp-3); grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 720px) { .av-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.av-grid img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ring, var(--zhu)); }
+.inst-art { margin-top: var(--sp-6); display: grid; gap: var(--sp-3); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 720px) { .inst-art { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.inst-art figure { margin: 0; padding: var(--sp-3); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); text-align: center; font-size: var(--fs-sm); color: var(--ink-2); }
+.inst-art img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.scr > .card-btn { margin: var(--sp-3) var(--sp-5) 0; width: calc(100% - 40px); }
+
+/* 栏目页：学堂介绍、赛事详情、空状态 */
+.cover { position: relative; flex: none; margin: var(--sp-2) var(--sp-4) 0; height: 172px; border-radius: var(--r-m); overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover-tag { position: absolute; right: var(--sp-2); bottom: var(--sp-2); padding: 0 var(--sp-2); border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 600; background: var(--paper); }
+.intro { display: grid; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) 0; }
+.intro h3 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-2xl); line-height: 1.3; }
+.intro p { font-size: var(--fs-md); color: var(--ink-2); }
+.intro .btn { justify-self: start; margin-top: var(--sp-1); }
+.cat4 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: var(--sp-4); }
+.cat4 li { display: grid; grid-template-columns: 40px 1fr; align-items: center; column-gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.cat4 .zh { grid-row: span 2; }
+.cat4 b { font-size: var(--fs-md); font-weight: 700; line-height: 1.2; }
+.cat4 span { font-size: var(--fs-xs); color: var(--ink-3); }
+.ev { display: grid; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) 0; }
+.ev-tags { display: flex; gap: 6px; }
+.ev h3 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-2xl); line-height: 1.3; }
+.ev-facts { border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.ev-facts div { display: grid; grid-template-columns: 64px 1fr; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-md); }
+.ev-facts div + div { box-shadow: inset 0 1px 0 var(--line); }
+.ev-facts dt { color: var(--ink-3); }
+.ev-facts b { font-family: var(--f-num); }
+.ev .sets { width: 100%; }
+.ev-steps-k { font-size: var(--fs-xs); color: var(--ink-3); }
+.bar-bottom { flex: none; margin-top: auto; padding: var(--sp-3) var(--sp-4) var(--sp-5); background: var(--paper); box-shadow: 0 -1px 0 var(--line); }
+.segtabs { flex: none; display: flex; gap: var(--sp-5); margin: var(--sp-2) var(--sp-4) 0; border-bottom: 1px solid var(--line); }
+.segtabs span { position: relative; padding: var(--sp-2) 0; font-size: var(--fs-md); color: var(--ink-2); }
+.segtabs .on { color: var(--ink); font-weight: 700; }
+.segtabs .on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); }
+.empty { flex: 1; display: grid; justify-items: center; align-content: center; gap: var(--sp-2); padding: var(--sp-6); text-align: center; }
+.empty img { width: 230px; height: auto; mix-blend-mode: multiply; }
+.empty h4 { margin-top: var(--sp-2); font-family: var(--f-title); font-weight: 900; font-size: var(--fs-2xl); }
+.empty p { max-width: 16em; font-size: var(--fs-md); color: var(--ink-2); }
+.empty .btn { margin-top: var(--sp-3); }
+.empties { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .empties { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .empties { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.empty-card { display: grid; grid-template-columns: 104px 1fr; gap: var(--sp-3); align-items: center; padding: var(--sp-3); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.empty-card img { width: 104px; height: 104px; object-fit: contain; }
+.empty-card b { display: block; font-size: var(--fs-lg); font-weight: 700; }
+.empty-card p { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; }
+.empty-card .act { display: inline-block; margin-top: var(--sp-1); font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-decoration-color: var(--teng); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+/* 分享海报 */
+.posters { margin-top: var(--sp-6); display: grid; gap: var(--sp-6); grid-template-columns: minmax(0, 1fr); justify-items: center; }
+@media (min-width: 640px) { .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) { .posters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pst-fig { margin: 0; display: grid; gap: var(--sp-3); width: 100%; max-width: 280px; }
+.pst-fig figcaption { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; }
+.pst { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: var(--r-l); overflow: hidden; background: var(--cream); box-shadow: var(--shadow-2); }
+.pst-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pst-top { position: absolute; left: 0; right: 0; top: 0; display: grid; gap: var(--sp-1); justify-items: start; padding: var(--sp-5) var(--sp-5) 0; }
+.pst-logo { width: 84px; height: auto; }
+.pst-k { margin-top: var(--sp-3); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .2em; color: var(--ink-2); }
+.pst h4 { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-3xl); line-height: 1.2; }
+.pst-meta { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.pst-date { margin-top: var(--sp-1); font-family: var(--f-num); font-weight: 700; font-size: var(--fs-xl); }
+.pst-x { position: absolute; left: 50%; top: 70%; width: 62%; height: auto; transform: translate(-50%, -50%); }
+.pst-foot { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow-1); }
+.pst-foot .qr { width: 44px; height: 44px; }
+.pst-foot p { font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.4; }
+.pst-foot dl { display: flex; gap: var(--sp-3); flex: 1; }
+.pst-foot dt { font-size: var(--fs-2xs); color: var(--ink-3); }
+.pst-foot dd { font-family: var(--f-num); font-weight: 700; font-size: var(--fs-lg); line-height: 1.1; }
+.pst-av { position: absolute; right: var(--sp-5); top: var(--sp-5); width: 76px; height: 76px; }
+.pst-sm h4 { font-size: var(--fs-2xl); }
+.pst-score { display: flex; align-items: baseline; gap: var(--sp-2); margin-top: var(--sp-1); }
+.pst-score b { font-family: var(--f-num); font-weight: 800; font-size: var(--fs-4xl); line-height: 1; }
+.pst-medal { position: absolute; right: var(--sp-5); top: var(--sp-5); display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-family: var(--f-serif); font-weight: 600; font-size: var(--fs-xl); color: var(--ink); background: var(--teng); box-shadow: inset 0 0 0 3px var(--paper), 0 0 0 2px var(--ink); }
+
+/* 生成图检查 */
+.rv-grid { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .rv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .rv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rv { display: grid; gap: var(--sp-3); align-content: start; padding: var(--sp-3); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.rv img, .rv-missing { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-m); background: var(--page); }
+.rv img { object-fit: cover; }
+.rv img.fit { object-fit: contain; }
+.rv-missing { display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--line-2); font-size: var(--fs-sm); color: var(--ink-3); }
+.rv-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.rv-h b { font-size: var(--fs-lg); font-weight: 700; }
+.rv p { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
+.verdict { display: inline-flex; align-items: center; flex: none; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-s); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.v-ok { color: var(--yes); background: var(--yes-soft); }
+.v-fix { color: var(--warn-ink); background: var(--teng-soft); }
+.v-redo { color: var(--no); background: var(--no-soft); }
+.v-todo { color: var(--ink-2); background: var(--line); }
+.fixes { margin-top: var(--sp-4); }
+.fixes ul { margin-top: var(--sp-3); display: grid; gap: var(--sp-2); font-size: var(--fs-md); color: var(--ink-2); }
+.fixes li { display: grid; grid-template-columns: 16px 1fr; gap: var(--sp-2); }
+.fixes li::before { content: ""; width: 8px; height: 8px; margin-top: 8px; background: var(--teng); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.fixes b { color: var(--ink); }
+
+/* ---------- 画风 ---------- */
+.style-grid { margin-top: var(--sp-6); display: grid; gap: var(--sp-6); grid-template-columns: 1fr; }
+@media (min-width: 880px) { .style-grid { grid-template-columns: 6fr 5fr; align-items: start; } }
+.ref { margin: 0; }
+.ref img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-l); box-shadow: var(--shadow-1); }
+.ref figcaption { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }
+.style-rules { display: grid; gap: 0; }
+.style-rules div { display: grid; grid-template-columns: 56px 1fr; gap: var(--sp-3); padding-block: var(--sp-3); border-bottom: 1px solid var(--line); }
+.style-rules div:first-child { padding-top: 0; }
+.style-rules dt { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-xl); line-height: 1.4; }
+.style-rules dd { color: var(--ink-2); font-size: var(--fs-md); line-height: 1.7; }
+.dodont { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
+@media (min-width: 880px) { .dodont { grid-template-columns: 1fr 1fr; } }
+.dd-items { margin-top: var(--sp-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.dont .dd-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dd-item { display: grid; gap: var(--sp-2); justify-items: center; align-content: start; text-align: center; }
+.dd-vis { display: grid; place-items: center; width: 100%; height: 108px; border-radius: var(--r-m); background: var(--page); overflow: hidden; }
+.dont .dd-vis { background: var(--no-soft); }
+.dd-item span { font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.45; }
+.dd-vis .fig-s { width: 70px; height: 88px; }
+.dd-vis .av { width: 64px; height: 64px; }
+.dd-vis img { width: 100%; height: 100%; object-fit: cover; }
+.dd-vis img.fit { object-fit: contain; mix-blend-mode: multiply; }
+.kuaile { font-family: var(--f-kuaile); font-size: var(--fs-2xl); line-height: 1.2; }
+.candy { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp-4); border-radius: var(--r-full); font-weight: 800; font-size: var(--fs-sm); background: var(--teng); box-shadow: inset 0 0 0 2.5px var(--ink), 0 4px 0 var(--ink); }
+.dd-note { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* ---------- 元素与动效 ---------- */
+.kit { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .kit { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .kit { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.kit-item { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.kit-stage { position: relative; display: grid; place-items: center; height: 124px; border-radius: var(--r-m); background: var(--page); overflow: hidden; }
+.kit-item h3 { margin-top: var(--sp-1); font-family: var(--f-title); font-weight: 700; font-size: var(--fs-lg); }
+.kit-item p { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; }
+.kit .drill { width: auto; height: 108px; max-width: 92%; }
+.bl { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; width: 86%; }
+.bl li { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; overflow: hidden; font-family: var(--f-num); font-weight: 700; font-size: var(--fs-xs); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.bl li:first-child { box-shadow: inset 0 0 0 2px var(--ink); }
+.bl li::before { content: ""; position: absolute; inset: 0; background: var(--teng); opacity: 0; }
+.bl li span { position: relative; }
+.yr { position: relative; width: 84%; padding-top: 16px; }
+.yr-glide { position: absolute; left: 0; right: 0; top: 0; height: 12px; }
+.yr-glide i, .d-glide i { position: absolute; left: -5px; top: 0; width: 10px; height: 12px; background: var(--zhu); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.yr-ticks { height: 16px; background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 25%) left bottom / calc(100% + 2px) 16px no-repeat, repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 5%) left bottom / 100% 8px no-repeat; }
+.yr-n { display: flex; justify-content: space-between; margin-top: 4px; font-family: var(--f-num); font-weight: 700; font-size: var(--fs-xs); color: var(--ink-3); }
+.pns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 92%; }
+.pn { display: inline-flex; align-items: center; height: 26px; padding: 0 var(--sp-4) 0 var(--sp-3); font-size: var(--fs-xs); font-weight: 700; color: var(--white); background: var(--pn); box-shadow: inset 3px 0 0 var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); transform-origin: 0 50%; }
+.pn-zhu { --pn: var(--zhu); } .pn-teng { --pn: var(--teng); color: var(--ink); } .pn-qing { --pn: var(--qing); } .pn-lv { --pn: var(--lv-deep); }
+.stamps3 { display: flex; gap: var(--sp-3); }
+.stamps3 .mst { width: 50px; height: 50px; font-size: var(--fs-xl); }
+.kit-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan { position: absolute; inset: 0; transform: translate(16%, -2%); }
+.xh { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--white), 0 0 0 3.5px var(--ink); }
+.xh::before, .xh::after { content: ""; position: absolute; background: var(--white); box-shadow: 0 0 0 1px var(--ink); }
+.xh::before { left: 50%; top: -9px; bottom: -9px; width: 2px; margin-left: -1px; }
+.xh::after { top: 50%; left: -9px; right: -9px; height: 2px; margin-top: -1px; }
+.d-xh .xh { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+.flipper { position: relative; width: 70%; height: 64px; perspective: 400px; }
+.flipper span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: var(--r-s); font-family: var(--f-num); font-weight: 700; font-size: var(--fs-3xl); line-height: 1; color: var(--white); background: var(--ink); backface-visibility: hidden; }
+.flipper span::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ink-deep); }
+.flipper span:not(:first-child) { opacity: 0; }
+.flipper small { margin-left: 2px; font-size: var(--fs-lg); }
+.sets { width: 88%; }
+.sets ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.sets li { position: relative; display: grid; place-items: center; height: 28px; overflow: hidden; font-family: var(--f-num); font-weight: 700; font-size: var(--fs-xs); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+.sets li::before { content: ""; position: absolute; inset: 0; background: var(--teng); opacity: 0; }
+.sets li:first-child::before { opacity: 1; }
+.sets li span { position: relative; }
+.sets-bar { margin-top: var(--sp-2); height: 6px; border-radius: var(--r-full); background: var(--line); overflow: hidden; }
+.sets-bar i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; transform: scaleX(.25); }
+.rd { width: 92%; height: auto; overflow: visible; }
+.rd-under { fill: none; stroke: var(--line-2); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 6; }
+.rd-path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.rd-st { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.rd-dot { fill: var(--teng); stroke: var(--ink); stroke-width: 2; }
+.cutset { display: flex; gap: var(--sp-3); }
+.cut-card { position: relative; display: grid; align-content: start; width: 80px; height: 80px; padding: 6px 8px; overflow: hidden; color: var(--white); background: var(--zhu); border-radius: var(--r-s); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+.cut-card b { position: relative; z-index: 1; font-family: var(--f-num); font-weight: 800; font-style: italic; font-size: var(--fs-2xl); }
+.cut-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: var(--paper); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.ht { width: 80px; height: 80px; border-radius: var(--r-s); background-color: var(--qing-soft); background-image: radial-gradient(var(--qing) 1.3px, transparent 1.6px); background-size: 7px 7px; }
+.parade { position: absolute; left: 0; right: 0; bottom: 8px; height: 12px; overflow: hidden; }
+.parade-track { position: absolute; left: 0; top: 2px; display: flex; gap: 9px; }
+.parade-track i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px var(--ink); }
+.parade-track i:nth-child(4n+1) { --c: var(--zhu); } .parade-track i:nth-child(4n+2) { --c: var(--teng); } .parade-track i:nth-child(4n+3) { --c: var(--qing); } .parade-track i:nth-child(4n) { --c: var(--lv); }
+
+/* ---------- 头像：乐器徽章 ---------- */
+.av { display: block; flex: none; }
+.av-bg { fill: var(--av-bg, var(--zhu-soft)); stroke: var(--ink); stroke-width: 2; }
+.av-bg-w { fill: var(--paper); }
+.av-ring { fill: none; stroke: var(--av-ring, var(--zhu)); stroke-width: 2.5; }
+.av-lv { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.av-char { fill: var(--ink); font-family: var(--f-serif); font-weight: 600; font-size: 27px; text-anchor: middle; }
+.av-sm .av-lv { display: none; }
+.sec-zhu { --av-bg: var(--zhu-soft); --av-ring: var(--zhu); --av-fill: var(--zhu); }
+.sec-teng { --av-bg: var(--teng-soft); --av-ring: var(--teng); --av-fill: var(--teng); }
+.sec-qing { --av-bg: var(--qing-soft); --av-ring: var(--qing); --av-fill: var(--qing); }
+.sec-lv { --av-bg: var(--lv-soft); --av-ring: var(--lv); --av-fill: var(--lv); }
+.gl-o { stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.gl-c { fill: var(--av-fill, var(--zhu)); }
+.gl-white { fill: var(--white); }
+.gl-none { fill: none; }
+.gl-w { fill: none; stroke: var(--white); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.gl-line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.gl-thick { stroke-width: 3; }
+.gl-cord { fill: none; stroke: var(--av-fill, var(--zhu)); stroke-width: 2; stroke-linecap: round; }
+.gl-ink { fill: var(--ink); }
+.av-photo { display: block; flex: none; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--av-ring, var(--lv)), 0 0 0 5px var(--ink); }
+.av-photo img { width: 100%; height: 100%; object-fit: cover; }
+.av-layout { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
+@media (min-width: 900px) { .av-layout { grid-template-columns: 5fr 7fr; } }
+.anatomy { display: grid; gap: var(--sp-5); align-content: start; }
+.anatomy-top { display: flex; align-items: center; gap: var(--sp-5); }
+.anatomy-top .av { width: 132px; height: 132px; }
+.anatomy-name { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-3xl); line-height: 1.2; }
+.anatomy-meta { font-size: var(--fs-md); color: var(--ink-2); }
+.parts { display: grid; gap: var(--sp-3); counter-reset: p; }
+.parts li { display: grid; grid-template-columns: 28px 1fr; gap: var(--sp-2); font-size: var(--fs-md); color: var(--ink-2); counter-increment: p; }
+.parts li::before { content: counter(p); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-family: var(--f-num); font-weight: 800; font-size: var(--fs-sm); color: var(--white); background: var(--ink); }
+.parts b { color: var(--ink); margin-right: var(--sp-1); }
+.av-k { margin-top: var(--sp-5); font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); }
+.av-k:first-of-type { margin-top: var(--sp-4); }
+.av-row { margin-top: var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); }
+.av-row li { display: grid; justify-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--ink-2); text-align: center; }
+.av-row .av, .av-row .av-photo { width: 64px; height: 64px; }
+.av-row.sizes { align-items: flex-end; }
+.av-rules { margin-top: var(--sp-5); display: grid; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.av-rules li { display: grid; grid-template-columns: 16px 1fr; gap: var(--sp-2); }
+.av-rules li::before { content: ""; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; background: var(--ink-3); }
+
+/* 剪影小人和不要用的 Q 版角色 */
+.pg-b { fill: var(--pg, var(--ink)); }
+.pg-limb { fill: none; stroke: var(--pg, var(--ink)); stroke-linecap: round; stroke-linejoin: round; }
+.pg-stick { fill: none; stroke: var(--pg-acc, var(--teng)); stroke-width: 4.5; stroke-linecap: round; }
+.pg-head { fill: var(--white); stroke: var(--pg, var(--ink)); stroke-width: 3; }
+.pg-drum { fill: var(--pg-drum, var(--zhu)); stroke: var(--pg, var(--ink)); stroke-width: 3; stroke-linejoin: round; }
+.pg-acc { fill: var(--pg-acc, var(--teng)); }
+.pg-speed { fill: none; stroke: var(--pg-acc, var(--teng)); stroke-width: 4; stroke-linecap: round; }
+.k-o { stroke: var(--ink); stroke-width: 3.5; stroke-linejoin: round; }
+.k-red { fill: var(--zhu); } .k-blue { fill: var(--qing); } .k-yellow { fill: var(--teng); }
+.k-skin { fill: var(--skin); } .k-white { fill: var(--white); } .k-ink { fill: var(--ink); } .k-blush { fill: var(--blush); }
+.k-line { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.k-strap { fill: none; stroke: var(--white); stroke-width: 4; stroke-linecap: round; }
+.k-arm-o { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; }
+.k-arm { fill: none; stroke: var(--zhu); stroke-width: 8.5; stroke-linecap: round; }
+.f-zhu { fill: var(--zhu); } .f-teng { fill: var(--teng); } .f-qing { fill: var(--qing); } .f-lv { fill: var(--lv); }
+.formation circle { stroke: var(--ink); stroke-width: 1.5; }
+
+/* ---------- 头像：半身像 + 色环 + 小徽章 + 等级点 ---------- */
+.ab { margin-top: var(--sp-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); align-items: stretch; }
+@media (min-width: 1024px) { .ab { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr); } }
+.ab-step { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.ab-vis { display: grid; place-items: center; height: 124px; border-radius: var(--r-m); background: var(--page); }
+.ab-step b { font-size: var(--fs-lg); font-weight: 700; }
+.ab-step p { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; }
+.ab-op { align-self: center; justify-self: center; font-style: normal; font-family: var(--f-num); font-weight: 700; font-size: var(--fs-2xl); color: var(--ink-3); }
+.ab-result { box-shadow: inset 0 0 0 2px var(--teng), var(--shadow-1); }
+.ab-av { width: 100px; height: 100px; }
+.ab-bg { fill: var(--cream); }
+.ab-sil { fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 4 4; }
+.ab-out { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.ab-ring { fill: none; stroke: var(--zhu); stroke-width: 6; }
+.ab-dot { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; }
+.ab-badge { fill: var(--zhu); stroke: var(--paper); stroke-width: 3; }
+.ab-badge-t { fill: var(--white); font-family: var(--f-serif); font-weight: 600; font-size: 20px; text-anchor: middle; }
+.ab-rings { display: grid; grid-template-columns: repeat(2, 38px); gap: var(--sp-2); }
+.ab-rings i { width: 38px; height: 38px; border-radius: 50%; background: var(--cream); box-shadow: inset 0 0 0 4px var(--c), 0 0 0 1.5px var(--ink); }
+.r-zhu { --c: var(--zhu); } .r-teng { --c: var(--teng); } .r-qing { --c: var(--qing); } .r-lv { --c: var(--lv); }
+.ab-badges { display: flex; gap: var(--sp-2); }
+.ab-lvs { display: grid; grid-template-columns: repeat(2, 40px); gap: var(--sp-2); }
+.ab-lvs svg { width: 40px; height: 40px; }
+.lv-ring { fill: var(--cream); stroke: var(--zhu); stroke-width: 4; }
+.lv-dot { fill: var(--paper); stroke: var(--ink); stroke-width: .8; }
+.zh { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; font-style: normal; font-family: var(--f-serif); font-weight: 600; font-size: var(--fs-lg); line-height: 1; color: var(--white); background: var(--zh-c); box-shadow: inset 0 0 0 2px var(--paper), 0 0 0 1.5px var(--zh-c); }
+.zh-zhu { --zh-c: var(--zhu); } .zh-teng { --zh-c: var(--teng); color: var(--ink); } .zh-qing { --zh-c: var(--qing); } .zh-lv { --zh-c: var(--lv-deep); } .zh-ink { --zh-c: var(--ink); }
+.av-specs { margin-top: var(--sp-4); display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .av-specs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.spec-rows { margin-top: var(--sp-3); display: grid; }
+.spec-rows li { display: grid; grid-template-columns: 72px 1fr; gap: var(--sp-3); padding-block: var(--sp-2); border-bottom: 1px solid var(--line); font-size: var(--fs-md); color: var(--ink-2); }
+.spec-rows .num { font-weight: 700; color: var(--ink); }
+.spec-note { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-3); }
+.fg-wrap { margin-top: var(--sp-3); display: grid; grid-template-columns: 120px 1fr; gap: var(--sp-4); align-items: center; }
+.fg { width: 120px; height: 120px; }
+.fg-box { fill: var(--cream); stroke: var(--line-2); stroke-width: 1.5; }
+.fg-c { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.fg-l { stroke: var(--zhu); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.fg-sil { fill: none; stroke: var(--ink-3); stroke-width: 2; }
+.fg-notes { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2); }
+.fg-notes b { margin-right: var(--sp-1); color: var(--ink); }
+.inst { margin-top: var(--sp-5); display: grid; gap: var(--sp-3); }
+.inst-g { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.inst-k { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 6.5em; font-size: var(--fs-md); font-weight: 700; }
+.inst-k .zh { width: 28px; height: 28px; font-size: var(--fs-sm); }
+.inst-g > span { display: inline-flex; align-items: center; height: 30px; padding: 0 var(--sp-3); border-radius: var(--r-full); font-size: var(--fs-sm); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); }
+.mini-x { width: 90px; height: 60px; }
+.av-dot { fill: var(--paper); stroke: var(--ink); stroke-width: .8; }
+.av-badge-c { fill: var(--av-ring, var(--zhu)); stroke: var(--paper); stroke-width: 2; }
+.av-badge-t { fill: var(--white); font-family: var(--f-serif); font-weight: 600; font-size: 11px; text-anchor: middle; }
+.av-sm .av-badge, .av-sm .av-dot { display: none; }
+
+/* ---------- 代码与生图 ---------- */
+.tbl-scroll { margin-top: var(--sp-6); overflow-x: auto; border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1); }
+.tbl { width: 100%; min-width: 640px; border-collapse: collapse; font-size: var(--fs-md); }
+.tbl th, .tbl td { padding: var(--sp-3) var(--sp-4); text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.tbl thead th { font-size: var(--fs-sm); color: var(--ink-2); border-bottom: 2px solid var(--ink); }
+.tbl tbody th { font-weight: 700; white-space: nowrap; }
+.tbl tbody tr:last-child th, .tbl tbody tr:last-child td { border-bottom: 0; }
+.how { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-s); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.how-code { color: var(--white); background: var(--ink); }
+.how-img { color: var(--ink); background: var(--teng); }
+.tbl td:last-child { color: var(--ink-2); }
+
+/* ---------- 提示词 ---------- */
+.use { margin-top: var(--sp-6); display: grid; gap: var(--sp-2); max-width: 46em; font-size: var(--fs-md); color: var(--ink-2); counter-reset: u; }
+.use li { display: grid; grid-template-columns: 28px 1fr; gap: var(--sp-2); counter-increment: u; }
+.use li::before { content: counter(u); display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; font-family: var(--f-num); font-weight: 700; font-size: var(--fs-xs); color: var(--ink); background: var(--teng); }
+.use b { color: var(--ink); }
+.pr-style { margin-top: var(--sp-6); }
+.pr-grid { margin-top: var(--sp-4); display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
+@media (min-width: 900px) { .pr-grid { grid-template-columns: 1fr 1fr; } }
+.pr { display: grid; gap: var(--sp-3); align-content: start; }
+.pr-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-3); }
+.pr-id { font-family: var(--f-num); font-weight: 800; color: var(--teng-deep); margin-right: var(--sp-2); }
+.pr-meta { font-size: var(--fs-sm); color: var(--ink-2); }
+.pr-for { font-size: var(--fs-sm); color: var(--ink-2); }
+.pr-text { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-s); background: var(--page); font-family: var(--f-ui); font-size: var(--fs-sm); line-height: 1.65; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy { justify-self: start; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 var(--sp-4); border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 700; color: var(--ink); background: var(--teng-soft); box-shadow: inset 0 0 0 1.5px var(--teng-deep); }
+.copy:hover { background: var(--teng); }
+.copy .ic { width: 16px; height: 16px; }
+.pr-new { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-2); margin-left: var(--sp-2); border-radius: var(--r-s); font-size: var(--fs-xs); font-weight: 700; color: var(--warn-ink); background: var(--teng-soft); vertical-align: 2px; }
+
+/* ---------- 组成 ---------- */
+.sys { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
+@media (min-width: 820px) { .sys { grid-template-columns: repeat(3, 1fr); } }
+.swatches { margin-top: var(--sp-3); display: grid; gap: var(--sp-2); }
+.swatches li { display: grid; grid-template-columns: 40px 1fr; gap: var(--sp-3); align-items: center; font-size: var(--fs-sm); color: var(--ink-2); }
+.sw { width: 40px; height: 40px; border-radius: var(--r-m); background: var(--c); box-shadow: inset 0 0 0 1px var(--line-2); }
+.swatches b { display: block; color: var(--ink); font-size: var(--fs-md); }
+.swatches code { font-family: var(--f-num); font-weight: 600; font-size: var(--fs-xs); color: var(--ink-3); }
+.type-list { margin-top: var(--sp-3); display: grid; gap: var(--sp-3); }
+.type-list li { display: grid; gap: 2px; }
+.type-list small { font-size: var(--fs-xs); color: var(--ink-3); }
+.ty-title { font-family: var(--f-title); font-weight: 900; font-size: var(--fs-3xl); line-height: 1.15; }
+.ty-num { font-family: var(--f-num); font-weight: 700; font-size: var(--fs-2xl); }
+.ty-body { font-size: var(--fs-lg); }
+.ty-serif { font-family: var(--f-serif); font-weight: 600; font-size: var(--fs-2xl); }
+.shape-demo { margin-top: var(--sp-4); display: grid; gap: var(--sp-4); }
+.shape-demo div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-2); }
+.el-list { margin-top: var(--sp-3); display: grid; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.el-list b { color: var(--ink); margin-right: var(--sp-1); }
+
+/* ---------- 下一步 ---------- */
+.next { padding-block: var(--sp-12) 0; border-top: 1px solid var(--line); }
+.next h2 { font-family: var(--f-title); font-weight: 900; font-size: clamp(26px, 3.6vw, 34px); }
+.next ol { margin-top: var(--sp-4); display: grid; gap: var(--sp-3); max-width: 46em; counter-reset: n; }
+.next li { display: grid; grid-template-columns: 36px 1fr; gap: var(--sp-3); align-items: start; color: var(--ink-2); counter-increment: n; }
+.next li::before { content: counter(n); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-family: var(--f-num); font-weight: 800; color: var(--ink); background: var(--teng); }
+.next li b { color: var(--ink); }
+
+/* ---------- 动效：按拍子，一拍 500 毫秒 ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .ticks8 i::before, .bl li::before { animation: beat-on 4s linear infinite; animation-delay: calc(var(--i) * 500ms); }
+  .yr-glide { animation: glide 4s var(--ease) infinite alternate; }
+  .d-glide { animation: glide 8s var(--ease) infinite alternate; }
+  .pn { animation: flutter 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 150ms); }
+  .stamps3 .mst { animation: stamp-cycle 6s var(--ease) infinite; animation-delay: calc(var(--i) * 2s); }
+  .scan { animation: scan 6s var(--ease) infinite; }
+  .flipper span { animation: flip-v 6s var(--ease) infinite; animation-delay: calc(var(--i) * 2s - 6s); }
+  .sets-bar i { animation: sets-fill 4s steps(4, jump-none) infinite; }
+  .sets li::before { animation: set-on 4s linear infinite; animation-delay: calc(var(--i) * 1s); }
+  .parade-track { animation: march 10s linear infinite; }
+  .parade-track i { animation: step 500ms var(--ease) infinite alternate; }
+}
+@keyframes beat-on { 0%, 12.4% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
+@keyframes glide { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes flutter { 0%, 100% { transform: none; } 30% { transform: skewY(-5deg) scaleX(.97); } 60% { transform: skewY(3deg) scaleX(1.01); } }
+@keyframes stamp-cycle { 0% { opacity: 0; transform: scale(1.9) rotate(-24deg); } 5% { opacity: 1; transform: scale(.94) rotate(var(--rot, -10deg)); } 8%, 88% { opacity: 1; transform: rotate(var(--rot, -10deg)); } 96%, 100% { opacity: 0; transform: rotate(var(--rot, -10deg)); } }
+@keyframes scan { 0%, 22%, 100% { transform: translate(16%, -2%); } 33%, 55% { transform: translate(-3.5%, 12%); } 66%, 88% { transform: translate(44%, 4%); } }
+@keyframes flip-v { 0% { opacity: 0; transform: rotateX(-90deg); } 4%, 30% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; transform: rotateX(90deg); } }
+@keyframes sets-fill { from { transform: scaleX(.25); } to { transform: scaleX(1); } }
+@keyframes set-on { 0%, 24.9% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes march { from { transform: translateX(-100%); } to { transform: translateX(160%); } }
+@keyframes step { to { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .fd, .d-shot img { transition: none; }
+  .stamp-big.go, .burst.go i { animation: none; }
+  .beats li { transition: none; }
+}
+</style>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12-7.4a1 1 0 0 0 0-1.72l-12-7.4A1 1 0 0 0 7 4.6z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+
+  <!-- 剪影小人：成人比例，像赛事图标 -->
+  <symbol id="pg-drummer" viewBox="0 0 160 200">
+    <path class="pg-speed" d="M12 86h28M6 106h30M16 126h20"/>
+    <path class="pg-limb" stroke-width="13" d="M76 128 62 158 48 186"/>
+    <path class="pg-limb" stroke-width="13" d="M80 128 98 156 106 186"/>
+    <path class="pg-limb" stroke-width="24" d="M80 66 77 112"/>
+    <path class="pg-limb" stroke-width="11" d="M86 74 108 62 118 40"/>
+    <path class="pg-stick" d="M118 40 128 16"/>
+    <path class="pg-drum" d="M50 120v22c0 5 14 9 31 9s31-4 31-9v-22c0 5-14 9-31 9s-31-4-31-9z"/>
+    <ellipse class="pg-head" cx="81" cy="120" rx="31" ry="9"/>
+    <path class="pg-limb" stroke-width="11" d="M76 76 58 98 72 114"/>
+    <path class="pg-stick" d="M72 114 96 106"/>
+    <circle class="pg-b" cx="83" cy="46" r="13"/>
+    <rect class="pg-b" x="71" y="18" width="24" height="18" rx="3"/>
+    <ellipse class="pg-acc" cx="88" cy="10" rx="6" ry="10" transform="rotate(14 88 10)"/>
+  </symbol>
+
+  <!-- 第一版的 Q 版小鼓手：只留在“不要”的对照里 -->
+  <symbol id="kid-drummer" viewBox="0 0 160 200">
+    <rect class="k-ink" x="62" y="186" width="13" height="12" rx="4"/>
+    <rect class="k-ink" x="85" y="186" width="13" height="12" rx="4"/>
+    <circle class="k-skin k-o" cx="80" cy="100" r="28"/>
+    <ellipse class="k-ink" cx="70" cy="101" rx="3.6" ry="4.6"/>
+    <ellipse class="k-ink" cx="90" cy="101" rx="3.6" ry="4.6"/>
+    <circle class="k-blush" cx="62" cy="111" r="5"/>
+    <circle class="k-blush" cx="98" cy="111" r="5"/>
+    <path class="k-line" d="M73 113q7 7 14 0"/>
+    <path class="k-red k-o" d="M80 6c11 5 15 20 8 32H72c-7-12-3-27 8-32z"/>
+    <path class="k-blue k-o" d="M55 38h50a4 4 0 0 1 4 4v30H51V42a4 4 0 0 1 4-4z"/>
+    <rect class="k-yellow k-o" x="51" y="59" width="58" height="9"/>
+    <path class="k-ink" d="M46 70h68v4a6 6 0 0 1-6 6H52a6 6 0 0 1-6-6z"/>
+    <path class="k-red k-o" d="M60 128h40a9 9 0 0 1 9 9v30H51v-30a9 9 0 0 1 9-9z"/>
+    <path class="k-strap" d="M62 133l36 30M98 133l-36 30"/>
+    <path class="k-arm-o" d="M56 138q-15 9-11 25"/>
+    <path class="k-arm" d="M56 138q-15 9-11 25"/>
+    <path class="k-arm-o" d="M104 138q15 9 11 25"/>
+    <path class="k-arm" d="M104 138q15 9 11 25"/>
+    <path class="k-yellow k-o" d="M47 168h66v14a6 6 0 0 1-6 6H53a6 6 0 0 1-6-6z"/>
+    <ellipse class="k-white k-o" cx="80" cy="168" rx="34" ry="7.5"/>
+    <circle class="k-skin k-o" cx="45" cy="164" r="6"/>
+    <circle class="k-skin k-o" cx="115" cy="164" r="6"/>
+  </symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <div class="top-row">
+      <h1>日场</h1>
+      <figure class="hero-drill">
+        <svg class="drill" viewBox="0 0 200 120" data-formation role="img" aria-label="队形变换：X 交汇、两列、方阵、圆、横排，按拍子轮换">
+          <path class="drill-yard" d="M20 4v112M60 4v112M140 4v112M180 4v112"/>
+          <path class="drill-50" d="M100 4v112"/>
+        </svg>
+        <figcaption><span class="drill-set num" data-set>SET 1</span><span class="drill-name" data-form-name>X 交汇</span><span class="ticks8" aria-hidden="true"><i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i><i style="--i: 3"></i><i style="--i: 4"></i><i style="--i: 5"></i><i style="--i: 6"></i><i style="--i: 7"></i></span></figcaption>
+      </figure>
+    </div>
+    <div class="ruler" aria-hidden="true"></div>
+    <p class="sub">XMarching 网站视觉样张 · 第五版</p>
+    <p class="lede">这一版重做了学生头像和乐器图形的做法，重新设计了顾小茹，新增 4 条提示词，并补上了 P3 的检查。首页、学堂、赛事、空状态和海报沿用上一版的生成图。</p>
+    <ul class="changes">
+      <li><span><b>学生头像改了做法。</b>人物交给图片模型画：P9 出 16 个半身像，学生自己选；代码只负责拼色环、乐器小徽章和等级点。图出来之前，样张里先用姓的首字占位。</span></li>
+      <li><span><b>乐器图形分两套。</b>插画版（P10）用在分类、课程和装备墙；单色图标版（P11）用在 32 像素以下，生成后描成矢量。之前代码描的乐器图形全部撤掉。</span></li>
+      <li><span><b>顾小茹重新设计。</b>上一版太死板：立正站姿、正装、表情平。P6 改成排练装、动作放松、表情有精神，再加一排表情。</span></li>
+      <li><span><b>新增 P9–P12 四条提示词，P3 已检查。</b>P3 四张课程封面画风对了，铜管和指挥两张要换成中国面孔，小军鼓那张和顾小茹一起改。</span></li>
+      <li><span><b>第二轮出图清单。</b>“提示词”一节加了出图顺序表，每条写明参照图和文件名；P2、P3、P5 和巡游图给了改图提示词，只换人物、构图不动。</span></li>
+    </ul>
+    <nav class="jump" aria-label="跳到">
+      <a href="#desktop">电脑首页</a><a href="#phones">手机页</a><a href="#pages">栏目页与空状态</a><a href="#posters">分享海报</a><a href="#review">生成图检查</a><a href="#style">画风</a><a href="#motion">元素与动效</a><a href="#avatar">学生头像</a><a href="#prompts">提示词</a><a href="#system">组成</a>
+    </nav>
+    <p class="note-bar">这是设计样张，不是正式页面。插画由图片模型生成；乐团、学生、赛事和日期都是虚构示例；字标、照片和刘新波的信息取自素材库。</p>
+  </header>
+
+  <!-- 电脑首页 -->
+  <section class="row" id="desktop">
+    <header class="row-h">
+      <h2>电脑上的官网首页</h2>
+      <p>首屏整幅铺开白天操场上的 X 队形：字标里的 X 和队形的 X 是同一个。点右下角的“鼓线、铜管、旗队”，画面会推近到那一段，准星跟过去。窄屏上这张图可以左右拖动。</p>
+    </header>
+    <div class="desk-scroll">
+      <div class="browser">
+        <div class="b-bar"><span class="b-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="b-url">xmarching.org（示意）</span></div>
+        <div class="d">
+          <div class="d-head">
+            <img class="d-logo" src="rizhang-assets/logo.png" alt="Xmarching">
+            <nav class="d-nav" aria-label="官网主导航（示意）"><span class="on">首页</span><span>赛事</span><span>学堂</span><span>社区</span><span>名人堂</span><span>文创</span><span>关于</span></nav>
+            <div class="d-tools"><svg class="ic"><use href="#i-search"/></svg><span>中文</span><span class="btn btn-sun btn-xs">进入学堂</span><svg class="av sec-zhu" viewBox="0 0 64 64" role="img" aria-label="林骁的头像"><circle class="av-bg av-bg-w" cx="32" cy="32" r="30"/><circle class="av-ring" cx="32" cy="32" r="25.5"/><text class="av-char" x="32" y="41.5">林</text></svg></div>
+          </div>
+          <div class="d-ruler" aria-hidden="true"><span class="d-glide"><i></i></span></div>
+          <div class="d-stage" data-cam-root>
+            <div class="d-shot"><img src="rizhang-assets/gen-x-field.webp" alt="插画：白天的操场上，乐团交叉站成一个 X，鼓线在交叉点，旗手在四个端点，老师在场边看"></div>
+            <span class="d-xh" aria-hidden="true"><i class="xh"></i></span>
+            <div class="d-card-hero">
+              <h3>敲响第一拍</h3>
+              <p>Xmarching 国际行进艺术联盟。学打鼓、学旗舞，和乐团一起上场；课程、赛事和社区都在这里。</p>
+              <div class="acts"><span class="btn btn-sun btn-big">免费体验一节课</span><span class="btn btn-line btn-big">看看赛事</span></div>
+            </div>
+            <div class="cams" role="group" aria-label="镜头">
+              <button type="button" aria-pressed="true" data-cam="all">全队</button>
+              <button type="button" aria-pressed="false" data-cam="drum">鼓线</button>
+              <button type="button" aria-pressed="false" data-cam="brass">铜管</button>
+              <button type="button" aria-pressed="false" data-cam="guard">旗队</button>
+            </div>
+            <span class="art-tag">插画</span>
+          </div>
+          <div class="d-tiles">
+            <span class="tile t-teng"><svg class="ic"><use href="#i-book"/></svg><b>学堂</b><em>课程 · 直播 · 打卡</em></span>
+            <span class="tile t-zhu"><svg class="ic"><use href="#i-trophy"/></svg><b>赛事</b><em>报名 · 成绩 · 回顾</em></span>
+            <span class="tile t-qing"><svg class="ic"><use href="#i-users"/></svg><b>社区</b><em>乐团 · 问答 · 招募</em></span>
+            <span class="tile t-lv"><svg class="ic"><use href="#i-flag"/></svg><b>名人堂</b><em>联盟力量 · 专家</em></span>
+          </div>
+          <div class="d-row">
+            <article class="d-card">
+              <img src="rizhang-assets/gen-hall.webp" alt="插画：操练厅里，老师给四个学生示范小军鼓">
+              <div class="d-card-b">
+                <p class="d-k">本周直播</p>
+                <p class="d-li"><span class="num">周六 10:00</span><span>打击乐 · 双击与重音 · 林骁</span></p>
+                <p class="d-li"><span class="num">周日 19:30</span><span>旗舞 · 抛接入门 · 许棠</span></p>
+              </div>
+            </article>
+            <article class="d-card">
+              <img src="rizhang-assets/gen-awards.webp" alt="插画：舞台上的颁奖，乐团列队，代表接过奖杯和奖牌" style="object-position: 50% 78%">
+              <div class="d-card-b">
+                <p class="d-k"><span class="chip chip-lv">报名中</span></p>
+                <h4>2027 春季行进展演</h4>
+                <p class="d-meta"><span class="num">5</span> 月 <span class="num">16</span> 日 · 北京 · 报名截止 <span class="num">5</span> 月 <span class="num">3</span> 日</p>
+              </div>
+            </article>
+            <article class="d-card power">
+              <p class="d-k">联盟力量</p>
+              <span class="av-photo sec-lv"><img src="rizhang-assets/portrait.jpg" alt="刘新波"></span>
+              <div>
+                <p class="power-name">刘新波</p>
+                <p class="power-role">Xmarching 国际行进艺术联盟主席<br>原中国人民解放军军乐团编导、行进指挥</p>
+              </div>
+              <p class="power-more">全部理事与专家</p>
+            </article>
+          </div>
+          <div class="d-parade">
+            <div class="d-parade-img">
+              <img src="rizhang-assets/gen-parade.webp" alt="插画：城市街道上的巡游，乐团从圆顶场馆前走过，两边是观众">
+              <span class="art-tag">插画</span>
+              <span class="parade" aria-hidden="true"><span class="parade-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+            </div>
+            <div class="d-parade-copy">
+              <p class="d-k">巡游与展演</p>
+              <h4>跟着乐团走一段</h4>
+              <p>巡游路线、观演位置和时间表，赛前一周公布；路线上每一站都能扫码盖章。</p>
+              <span class="btn btn-sun">查看巡游路线</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 手机页 -->
+  <section class="row" id="phones">
+    <header class="row-h">
+      <h2>手机页：首页、学堂和练习</h2>
+      <p>官网首页用同一张 X 队形图，竖着裁到队伍交叉的地方。学堂两屏和练习三屏沿用上一版的结构，跟练页换上了顾小茹。</p>
+    </header>
+    <p class="swipe-hint">左右滑动，看三屏。</p>
+    <div class="phones">
+      <figure class="ph">
+        <figcaption>官网首页</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>9:41</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="mh"><img class="mh-logo" src="rizhang-assets/logo.png" alt="Xmarching"><span class="btn btn-sun btn-xs">进入学堂</span><span class="ib"><svg class="ic"><use href="#i-menu"/></svg></span></div>
+          <div class="mhero">
+            <h3>敲响<br>第一拍</h3>
+            <p>Xmarching 国际行进艺术联盟：课程、赛事和社区都在这里。</p>
+            <div class="acts"><span class="btn btn-sun">免费体验一节课</span><span class="btn btn-line">看赛事</span></div>
+          </div>
+          <div class="mart"><img src="rizhang-assets/gen-x-field.webp" alt="插画：操场上交叉成 X 的乐团"><span class="chip chip-zhu mart-tag">春季展演 · 报名中</span><span class="parade" aria-hidden="true"><span class="parade-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></div>
+          <div class="tiles">
+            <span class="tile t-teng"><svg class="ic"><use href="#i-book"/></svg><b>学堂</b><em>课程 · 直播 · 打卡</em></span>
+            <span class="tile t-zhu"><svg class="ic"><use href="#i-trophy"/></svg><b>赛事</b><em>报名 · 成绩 · 回顾</em></span>
+            <span class="tile t-qing"><svg class="ic"><use href="#i-users"/></svg><b>社区</b><em>乐团 · 问答 · 招募</em></span>
+            <span class="tile t-lv"><svg class="ic"><use href="#i-flag"/></svg><b>名人堂</b><em>联盟力量 · 专家</em></span>
+          </div>
+        </div></div>
+        <p class="ph-note">插画裁到鼓线和两条斜线交叉的地方，底部有一排小点按拍子走过去。现在是从横版里裁的，竖版（P1 竖版）出来后会更完整。</p>
+      </figure>
+
+      <figure class="ph">
+        <figcaption>学堂首页 · 初高中学员</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>16:20</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="lh">
+            <svg class="av av-sm sec-zhu" viewBox="0 0 64 64" role="img" aria-label="周可的头像：还没选半身像，显示姓的首字"><circle class="av-bg av-bg-w" cx="32" cy="32" r="30"/><text class="av-char" x="32" y="41.5">周</text><circle class="av-ring" cx="32" cy="32" r="25.5"/></svg>
+            <div><p class="lh-hi">下午好，周可</p><p class="lh-sub">今天还有 1 项练习</p></div>
+            <span class="ib bell"><svg class="ic"><use href="#i-bell"/></svg></span>
+          </div>
+          <div class="season">
+            <p><b>春练·备赛</b> · 距春季赛报名截止 <b class="num">18</b> 天</p>
+            <div class="sbar-w" aria-hidden="true"><div class="sbar"><i></i><i></i><i></i><i></i></div><span class="sbar-ticks"></span><i class="snow"></i><i class="sflag"></i></div>
+            <ol class="months" aria-hidden="true"><li>12</li><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li><li>11</li></ol>
+          </div>
+          <article class="today">
+            <svg class="today-fig" viewBox="0 0 160 200" aria-hidden="true"><use href="#pg-drummer"/></svg>
+            <p class="today-k"><span class="chip chip-zhu">打击乐</span>林骁老师布置 · 周五前</p>
+            <h4>小军鼓 · 第 3 课<br>双击稳定</h4>
+            <p class="today-meta"><span class="num">8</span> 分钟 · ♩=<span class="num">80</span> · 跟练和录像</p>
+            <ol class="beats" aria-label="8 拍，第 3 拍"><li>1</li><li>2</li><li class="now">3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li></ol>
+            <span class="btn btn-sun btn-block">开始跟练</span>
+          </article>
+          <article class="att">
+            <div class="att-top"><p>本团本周练习</p><p class="att-big num">86<small>%</small></p></div>
+            <div class="att-rows">
+              <div class="att-row"><span>打击乐</span><span class="dots" style="--d: var(--zhu)"><i></i><i></i><i></i><i class="me"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="no"></i><i class="no"></i></span></div>
+              <div class="att-row"><span>铜管</span><span class="dots" style="--d: var(--teng)"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="no"></i><i class="no"></i><i class="no"></i></span></div>
+              <div class="att-row"><span>旗舞</span><span class="dots" style="--d: var(--qing)"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="no"></i><i class="no"></i></span></div>
+            </div>
+            <p class="att-foot"><span class="num">43</span> / <span class="num">50</span> 人已练 · 只排乐团，不排个人</p>
+          </article>
+          <nav class="tabs5" aria-label="学堂底栏">
+            <span class="on"><i class="tic"><svg class="ic"><use href="#i-book"/></svg></i>学习</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-users"/></svg></i>乐团</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-trophy"/></svg></i>赛事</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-msg"/></svg></i>消息</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-user"/></svg></i>我的</span>
+          </nav>
+        </div></div>
+        <p class="ph-note">左上角是周可的头像位：还没选半身像时显示姓的首字，外圈是声部色。赛季条、节拍气泡、出勤点阵都是代码画的，跟着数据变。</p>
+      </figure>
+
+      <figure class="ph">
+        <figcaption>学堂首页 · 小学学员</figcaption>
+        <div class="frame"><div class="scr young">
+          <div class="sb"><span>16:20</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="lh">
+            <svg class="av av-sm sec-zhu" viewBox="0 0 64 64" role="img" aria-label="苏小禾的头像：还没选半身像，显示姓的首字"><circle class="av-bg av-bg-w" cx="32" cy="32" r="30"/><text class="av-char" x="32" y="41.5">苏</text><circle class="av-ring" cx="32" cy="32" r="25.5"/></svg>
+            <div><p class="lh-hi">下午好，小禾</p><p class="lh-sub">走到第 3 站，就能盖第 8 枚章</p></div>
+            <span class="ib bell"><svg class="ic"><use href="#i-bell"/></svg></span>
+          </div>
+          <div class="route-card">
+            <div class="route-h"><b>鼓队篇 · 三年级上</b><span>第 <span class="num">3</span> / <span class="num">5</span> 站</span></div>
+            <svg viewBox="0 0 300 214" role="img" aria-label="学习路线：已完成 2 站，现在是第 3 站，终点是期末展演">
+              <rect class="rt-field" x="0" y="0" width="300" height="214" rx="10"/>
+              <path class="rt-yard" d="M37.5 0v214M75 0v214M112.5 0v214M150 0v214M187.5 0v214M225 0v214M262.5 0v214"/>
+              <path class="rt-road-o" d="M34 186C88 192 138 178 166 164S238 132 224 112 160 92 120 88 38 72 52 48 138 20 184 26"/>
+              <path class="rt-road" d="M34 186C88 192 138 178 166 164S238 132 224 112 160 92 120 88 38 72 52 48 138 20 184 26"/>
+              <path class="rt-dash" d="M34 186C88 192 138 178 166 164S238 132 224 112 160 92 120 88 38 72 52 48 138 20 184 26"/>
+              <circle class="rt-done" cx="34" cy="186" r="14"/><text class="rt-done-t" x="34" y="191">鼓</text>
+              <circle class="rt-done" cx="166" cy="164" r="14"/><text class="rt-done-t" x="166" y="169">练</text>
+              <circle class="rt-now" cx="224" cy="112" r="17"/><text class="rt-now-t" x="224" y="118">3</text>
+              <svg x="236" y="62" width="40" height="40" viewBox="0 0 64 64" class="sec-zhu" aria-hidden="true"><circle class="av-bg av-bg-w" cx="32" cy="32" r="30"/><text class="av-char" x="32" y="41.5">苏</text><circle class="av-ring" cx="32" cy="32" r="25.5"/></svg>
+              <circle class="rt-lock" cx="120" cy="88" r="12"/><text class="rt-lock-t" x="120" y="93">4</text>
+              <circle class="rt-lock" cx="52" cy="48" r="12"/><text class="rt-lock-t" x="52" y="53">5</text>
+              <path class="rt-pole" d="M184 38V8"/>
+              <path class="rt-pennant" d="M185 8 203 14.5 185 21Z"/>
+              <rect class="rt-label" x="200" y="22" width="68" height="22" rx="11"/>
+              <text class="rt-label-t" x="234" y="37">期末展演</text>
+            </svg>
+          </div>
+          <span class="btn btn-sun btn-big">开始第 3 站：稍息与立正</span>
+          <div class="kstamps"><p>我的印章 <span class="num">7</span> 枚</p><span class="mst-row"><span class="mst">鼓</span><span class="mst">练</span><span class="mst">旗</span><span class="mst">号</span></span></div>
+          <nav class="tabs5" aria-label="学堂底栏">
+            <span class="on"><i class="tic"><svg class="ic"><use href="#i-book"/></svg></i>学习</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-users"/></svg></i>乐团</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-trophy"/></svg></i>赛事</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-msg"/></svg></i>消息</span>
+            <span><i class="tic"><svg class="ic"><use href="#i-user"/></svg></i>我的</span>
+          </nav>
+        </div></div>
+        <p class="ph-note">同一套视觉，字大一号、按钮更高。路线图里“你在这里”用的是小禾的头像。</p>
+      </figure>
+    </div>
+
+    <p class="swipe-hint">左右滑动，看三屏。</p>
+    <div class="phones">
+      <figure class="ph">
+        <figcaption>跟练 · 顾小茹示范</figcaption>
+        <div class="frame"><div class="scr" data-beats-player>
+          <div class="sb"><span>16:24</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="ph-head"><span class="ib"><svg class="ic"><use href="#i-back"/></svg></span><div class="t"><b>第 3 课 · 双击稳定</b><span>小军鼓 · ♩=80 · 8 拍一组</span></div><span class="rep">第 <b>3</b>/<b>4</b> 遍</span></div>
+          <div class="stage">
+            <span class="stage-tag">示范员 顾小茹</span>
+            <span class="views"><span class="on">正面</span><span>侧面</span><span>镜像</span></span>
+            <span class="stage-turf"></span>
+            <img class="demo" src="rizhang-assets/gen-gxr-stroke.webp" alt="顾小茹：穿深蓝制服、背着小军鼓，右手抬槌准备击鼓">
+          </div>
+          <div class="ctrl">
+            <ol class="beats beats-l" aria-label="8 拍"><li class="done">1</li><li class="done">2</li><li class="now">3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li></ol>
+            <p class="cue">每拍两下，左右手轮流：<b>右右 · 左左</b></p>
+            <div class="ctrl-row">
+              <button class="play" type="button" data-play aria-pressed="false" aria-label="播放节拍"><svg class="ic ic-fill"><use href="#i-play"/></svg></button>
+              <div><p class="speed-k">速度</p><div class="speed"><span>60</span><span class="on">80</span><span>100</span></div></div>
+            </div>
+            <span class="btn btn-sun btn-block">完成，盖章</span>
+            <p class="cam"><svg class="ic"><use href="#i-camera"/></svg>摄像头只在手机上判断动作，画面不上传</p>
+          </div>
+        </div></div>
+        <p class="ph-note">这一格还是上一版的设定稿，站姿和表情偏死板；P6 重写后换成更放松、更有精神的形象。正式上线时这里是 3D 示范，可以转视角、镜像、慢放。</p>
+      </figure>
+
+      <figure class="ph">
+        <figcaption>盖章</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>16:33</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="fin">
+            <div class="seal-wrap">
+              <div class="burst" aria-hidden="true">
+                <i style="--a: 0deg; --c: var(--zhu)"></i><i style="--a: 30deg; --c: var(--teng)"></i><i style="--a: 60deg; --c: var(--qing)"></i><i style="--a: 90deg; --c: var(--lv)"></i>
+                <i style="--a: 120deg; --c: var(--zhu)"></i><i style="--a: 150deg; --c: var(--teng)"></i><i style="--a: 180deg; --c: var(--qing)"></i><i style="--a: 210deg; --c: var(--lv)"></i>
+                <i style="--a: 240deg; --c: var(--zhu)"></i><i style="--a: 270deg; --c: var(--teng)"></i><i style="--a: 300deg; --c: var(--qing)"></i><i style="--a: 330deg; --c: var(--lv)"></i>
+              </div>
+              <svg class="stamp-big" viewBox="0 0 200 200" role="img" aria-label="印章：已练，双击稳定第 3 课">
+                <g class="seal" filter="url(#ink)">
+                  <circle class="s-ring" cx="100" cy="100" r="90" stroke-width="7"/>
+                  <circle class="s-ring" cx="100" cy="100" r="78" stroke-width="2.5"/>
+                  <path id="arc-s1" class="s-path" d="M36 100a64 64 0 0 1 128 0"/>
+                  <text class="s-arc"><textPath href="#arc-s1" startOffset="50%">XMARCHING 学堂</textPath></text>
+                  <text class="s-main" x="100" y="114">已练</text>
+                  <text class="s-sub" x="100" y="138">双击稳定 · 第 3 课</text>
+                  <path id="arc-s2" class="s-path" d="M30 100a70 70 0 0 0 140 0"/>
+                  <text class="s-arc"><textPath href="#arc-s2" startOffset="50%">2027.04.15</textPath></text>
+                </g>
+              </svg>
+            </div>
+            <h4>第 3 课完成</h4>
+            <p>林骁老师明天会看你的录像</p>
+            <dl class="dstats">
+              <div><dt>本周练习</dt><dd>4<small>次</small></dd></div>
+              <div><dt>今天本团</dt><dd>31<small>人</small></dd></div>
+              <div><dt>我的印章</dt><dd>23<small>枚</small></dd></div>
+            </dl>
+            <span class="btn btn-sun btn-block">回到学习</span>
+            <button class="again" type="button" data-again><svg class="ic"><use href="#i-replay"/></svg>再盖一次</button>
+          </div>
+        </div></div>
+        <p class="ph-note">印章和周围一圈队形点都是代码画的：课名、日期是数据，要清楚。</p>
+      </figure>
+
+      <figure class="ph">
+        <figcaption>队员卡 · 苏小禾</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>20:05</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="ph-head"><span class="ib"><svg class="ic"><use href="#i-back"/></svg></span><div class="t"><b>我的队员卡</b><span>2026–27 学年</span></div><span class="ib"><svg class="ic"><use href="#i-share"/></svg></span></div>
+          <div class="pcard">
+            <div class="pc-top">
+              <p class="pc-pos">S3</p>
+              <p class="pc-sec">小军鼓 · 鼓号队</p>
+              <svg class="pc-av av" viewBox="0 0 64 64" aria-hidden="true"><circle class="av-bg av-bg-w" cx="32" cy="32" r="30"/><text class="av-char" x="32" y="41.5">苏</text><circle class="av-ring" cx="32" cy="32" r="25.5"/><circle class="av-dot" cx="32" cy="57.5" r="1.9"/><g class="av-badge"><circle class="av-badge-c" cx="50" cy="50" r="10.5"/><text class="av-badge-t" x="50" y="54">鼓</text></g></svg>
+            </div>
+            <div class="pc-body">
+              <p class="pc-name">苏小禾</p>
+              <p class="pc-meta">三年级 · 打击乐 · 入队第 1 年</p>
+              <dl class="pc-stats">
+                <div><dt>出勤</dt><dd>95<small>%</small></dd></div>
+                <div><dt>印章</dt><dd>8</dd></div>
+                <div><dt>节目</dt><dd>1</dd></div>
+                <div><dt>等级</dt><dd>L1</dd></div>
+              </dl>
+              <div class="pc-foot"><svg class="qr" data-qr="11" role="img" aria-label="核验码（示意）"></svg><p>扫码核验<br>XMarching 学堂</p><img class="pc-logo" src="rizhang-assets/logo.png" alt="Xmarching"></div>
+            </div>
+          </div>
+          <p class="card-note"><svg class="ic"><use href="#i-lock"/></svg>默认不印学校名，可以在设置里打开</p>
+          <span class="btn btn-sun btn-block card-btn">发给家长</span>
+        </div></div>
+        <p class="ph-note">上半张是声部色和头像：这里先用首字占位，带“鼓”字小徽章和一个等级点。下半张铺了很淡的纸面纹理。</p>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 栏目页与空状态 -->
+  <section class="row" id="pages">
+    <header class="row-h">
+      <h2>栏目页和空状态</h2>
+      <p>学堂介绍用操练厅那张，赛事详情用颁奖那张（先裁掉了顶部模糊的地方），空状态用六张小插画。插画只占画面的一部分，字、按钮和数据照常排。</p>
+    </header>
+    <p class="swipe-hint">左右滑动，看三屏。</p>
+    <div class="phones">
+      <figure class="ph">
+        <figcaption>学堂介绍</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>10:12</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="mh"><img class="mh-logo" src="rizhang-assets/logo.png" alt="Xmarching"><span class="btn btn-sun btn-xs">进入学堂</span><span class="ib"><svg class="ic"><use href="#i-menu"/></svg></span></div>
+          <div class="cover"><img src="rizhang-assets/gen-hall.webp" alt="插画：操练厅里，老师给四个学生示范小军鼓"><span class="cover-tag">插画</span></div>
+          <div class="intro">
+            <h3>跟着老师，一节一节练</h3>
+            <p>课程按声部和级别排好，每节 5 到 8 分钟。直播课每周都有，录像作业由老师按拍点评。</p>
+            <span class="btn btn-sun">免费体验一节课</span>
+          </div>
+          <ul class="cat4">
+            <li><i class="zh zh-zhu">鼓</i><b>打击乐</b><span>小军鼓 · 大鼓 · 镲</span></li>
+            <li><i class="zh zh-teng">号</i><b>铜管</b><span>小号 · 圆号 · 大号</span></li>
+            <li><i class="zh zh-qing">旗</i><b>旗舞</b><span>旗 · 步法 · 抛接</span></li>
+            <li><i class="zh zh-lv">指</i><b>指挥</b><span>指挥杖 · 口令</span></li>
+          </ul>
+        </div></div>
+        <p class="ph-note">四个分类先用一个字的“字徽”占位，颜色就是声部色；P3 的四张课程封面已经出了，文件到了就换上。</p>
+      </figure>
+
+      <figure class="ph">
+        <figcaption>赛事详情</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>10:15</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="ph-head"><span class="ib"><svg class="ic"><use href="#i-back"/></svg></span><div class="t"><b>赛事</b><span>春练·备赛</span></div><span class="ib"><svg class="ic"><use href="#i-share"/></svg></span></div>
+          <div class="cover"><img src="rizhang-assets/gen-awards.webp" alt="插画：舞台上的颁奖，乐团列队，代表接过奖杯和奖牌" style="object-position: 50% 80%"><span class="cover-tag">插画</span></div>
+          <div class="ev">
+            <p class="ev-tags"><span class="pn pn-lv">报名中</span><span class="pn pn-zhu" style="--i: 1">团体</span><span class="pn pn-qing" style="--i: 2">小编制</span></p>
+            <h3>2027 春季行进展演</h3>
+            <dl class="ev-facts">
+              <div><dt>时间</dt><dd><b>5</b> 月 <b>16</b> 日</dd></div>
+              <div><dt>地点</dt><dd>北京</dd></div>
+              <div><dt>报名截止</dt><dd><b>5</b> 月 <b>3</b> 日 · 还有 <b>18</b> 天</dd></div>
+            </dl>
+            <p class="ev-steps-k">报名四步</p>
+            <div class="sets"><ol><li style="--i: 0"><span>SET 1</span></li><li style="--i: 1"><span>SET 2</span></li><li style="--i: 2"><span>SET 3</span></li><li style="--i: 3"><span>SET 4</span></li></ol><div class="sets-bar"><i></i></div></div>
+          </div>
+          <div class="bar-bottom"><span class="btn btn-sun btn-block">报名参赛</span></div>
+        </div></div>
+        <p class="ph-note">状态和分类用三角旗，报名步骤用 SET 编号；底部固定一个报名按钮，拇指够得着。</p>
+      </figure>
+
+      <figure class="ph">
+        <figcaption>我的报名 · 还没有</figcaption>
+        <div class="frame"><div class="scr">
+          <div class="sb"><span>10:20</span><span class="sb-r"><span class="sb-sig"><i></i><i></i><i></i><i></i></span><span class="sb-bat"></span></span></div>
+          <div class="ph-head"><span class="ib"><svg class="ic"><use href="#i-back"/></svg></span><div class="t"><b>我的报名</b><span>赛事和课程</span></div></div>
+          <div class="segtabs"><span class="on">全部</span><span>进行中</span><span>已结束</span></div>
+          <div class="empty">
+            <img src="rizhang-assets/gen-empty-reg.webp" alt="插画：打开的乐器箱，里面放着一对鼓槌">
+            <h4>还没有报名</h4>
+            <p>报名赛事或课程之后，记录会出现在这里。</p>
+            <span class="btn btn-sun">看看近期赛事</span>
+          </div>
+        </div></div>
+        <p class="ph-note">空状态说清楚这里以后会有什么、现在可以做什么，插画只做陪衬。</p>
+      </figure>
+    </div>
+
+    <header class="row-h">
+      <h3>六张空状态插画怎么用</h3>
+      <p>生成的一组六张，切开后各配一句说明和一个下一步。</p>
+    </header>
+    <div class="empties">
+      <article class="empty-card"><img src="rizhang-assets/gen-empty-404.webp" alt="插画：旗手站错位置，在看走位图"><div><b>页面找不到</b><p>可能地址写错了，或者这一页已经下线。</p><span class="act">回到首页</span></div></article>
+      <article class="empty-card"><img src="rizhang-assets/gen-empty-search.webp" alt="插画：空场地上的一个谱架"><div><b>没有搜到</b><p>换个说法试试，比如乐团名、赛事名或老师名。</p><span class="act">清空搜索</span></div></article>
+      <article class="empty-card"><img src="rizhang-assets/gen-empty-reg.webp" alt="插画：打开的乐器箱，里面放着一对鼓槌"><div><b>还没有报名</b><p>报名赛事或课程之后，记录会出现在这里。</p><span class="act">看看近期赛事</span></div></article>
+      <article class="empty-card"><img src="rizhang-assets/gen-empty-maint.webp" alt="插画：有人在用小螺丝刀调节拍器"><div><b>维护中</b><p>今晚 23:00 到 24:00 维护，课程进度不会丢。</p><span class="act">查看公告</span></div></article>
+      <article class="empty-card"><img src="rizhang-assets/gen-empty-done.webp" alt="插画：指挥举起指挥杖示意开始"><div><b>提交成功</b><p>报名材料已收到，3 个工作日内回复。</p><span class="act">查看我的报名</span></div></article>
+      <article class="empty-card"><img src="rizhang-assets/gen-empty-msg.webp" alt="插画：长凳上放着一顶带羽饰的高帽"><div><b>没有新消息</b><p>老师布置作业、乐团发通知时会提醒你。</p><span class="act">去学习</span></div></article>
+    </div>
+  </section>
+
+  <!-- 分享海报 -->
+  <section class="row" id="posters">
+    <header class="row-h">
+      <h2>分享海报</h2>
+      <p>底图是生成的场地图（P7），上半张留白排字，场地上用代码摆队形点；二维码和数据都由代码生成，一键出图。</p>
+    </header>
+    <div class="posters">
+      <figure class="pst-fig">
+        <div class="pst" role="img" aria-label="参演卡海报示意：《山海行》，晨光中学行进管乐团">
+          <img class="pst-bg" src="rizhang-assets/gen-poster.webp" alt="">
+          <div class="pst-top">
+            <img class="pst-logo" src="rizhang-assets/logo.png" alt="">
+            <p class="pst-k">参演卡</p>
+            <h4>《山海行》</h4>
+            <p class="pst-meta">晨光中学行进管乐团<br>2027 春季行进展演 · 团体</p>
+            <p class="pst-date">2027.05.16 · 北京</p>
+          </div>
+          <svg class="pst-x formation" viewBox="0 0 120 80" aria-hidden="true">
+            <circle class="f-zhu" cx="20" cy="12" r="5"/><circle class="f-teng" cx="35" cy="26" r="5"/><circle class="f-qing" cx="50" cy="40" r="5"/><circle class="f-lv" cx="65" cy="54" r="5"/><circle class="f-zhu" cx="80" cy="68" r="5"/>
+            <circle class="f-teng" cx="100" cy="12" r="5"/><circle class="f-qing" cx="85" cy="26" r="5"/><circle class="f-lv" cx="70" cy="40" r="5"/><circle class="f-zhu" cx="55" cy="54" r="5"/><circle class="f-teng" cx="40" cy="68" r="5"/>
+          </svg>
+          <div class="pst-foot"><svg class="qr" data-qr="3" aria-hidden="true"></svg><p>扫码看节目和演职员表<br>XMarching</p></div>
+        </div>
+        <figcaption>参演卡：乐团和节目，演出前 48 小时生成，发到家长群和朋友圈。</figcaption>
+      </figure>
+      <figure class="pst-fig">
+        <div class="pst pst-sm" role="img" aria-label="成绩海报示意：金奖，92.40 分">
+          <img class="pst-bg" src="rizhang-assets/gen-poster.webp" alt="">
+          <div class="pst-top">
+            <img class="pst-logo" src="rizhang-assets/logo.png" alt="">
+            <p class="pst-k">成绩</p>
+            <h4>晨光中学行进管乐团</h4>
+            <div class="pst-score"><b>92.40</b></div>
+            <p class="pst-meta">团体常规组 · 2027 春季行进展演</p>
+          </div>
+          <span class="pst-medal" aria-hidden="true">金奖</span>
+          <svg class="pst-x formation" viewBox="0 0 120 80" aria-hidden="true">
+            <circle class="f-teng" cx="10" cy="40" r="5"/><circle class="f-zhu" cx="22" cy="40" r="5"/><circle class="f-qing" cx="34" cy="40" r="5"/><circle class="f-lv" cx="46" cy="40" r="5"/><circle class="f-teng" cx="58" cy="40" r="5"/>
+            <circle class="f-zhu" cx="70" cy="40" r="5"/><circle class="f-qing" cx="82" cy="40" r="5"/><circle class="f-lv" cx="94" cy="40" r="5"/><circle class="f-teng" cx="106" cy="40" r="5"/>
+          </svg>
+          <div class="pst-foot"><svg class="qr" data-qr="5" aria-hidden="true"></svg><p>扫码核验成绩<br>XMarching</p></div>
+        </div>
+        <figcaption>成绩海报：分数大字，奖项用印章式圆标；队形点排成一字横排，像谢幕。</figcaption>
+      </figure>
+      <figure class="pst-fig">
+        <div class="pst" role="img" aria-label="队员卡海报示意：苏小禾，小军鼓">
+          <img class="pst-bg" src="rizhang-assets/gen-poster.webp" alt="">
+          <div class="pst-top">
+            <img class="pst-logo" src="rizhang-assets/logo.png" alt="">
+            <p class="pst-k">队员卡</p>
+            <h4>苏小禾</h4>
+            <p class="pst-meta">小军鼓 · 三年级<br>2026–27 学年</p>
+          </div>
+          <svg class="pst-av av sec-zhu" viewBox="0 0 64 64" aria-hidden="true"><circle class="av-bg av-bg-w" cx="32" cy="32" r="30"/><text class="av-char" x="32" y="41.5">苏</text><circle class="av-ring" cx="32" cy="32" r="25.5"/><circle class="av-dot" cx="32" cy="57.5" r="1.9"/><g class="av-badge"><circle class="av-badge-c" cx="50" cy="50" r="10.5"/><text class="av-badge-t" x="50" y="54">鼓</text></g></svg>
+          <div class="pst-foot"><svg class="qr" data-qr="11" aria-hidden="true"></svg><dl><div><dt>出勤</dt><dd>95%</dd></div><div><dt>印章</dt><dd>8</dd></div><div><dt>等级</dt><dd>L1</dd></div></dl></div>
+        </div>
+        <figcaption>队员卡：学生用自己选的半身像（这里先用首字），不印学校名；数据和核验码在底部。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 生成图检查 -->
+  <section class="row" id="review">
+    <header class="row-h">
+      <h2>生成图检查</h2>
+      <p>第二轮的图都可以用：人物换成了中国面孔，赛事封面顶部的模糊没有了，P3 也补上了。头像、乐器、图标已经切好，放进了官网代码。</p>
+    </header>
+    <div class="rv-grid">
+      <article class="rv"><img src="rizhang-assets/gen-x-field.webp" alt="P1 首页主画面"><div class="rv-h"><b>P1 首页主画面</b><span class="verdict v-ok">可以用</span></div><p>X 队形能看出来，鼓线在交叉点，左边留得够空。还要一张 4:5 竖版给手机，现在手机上是从横版裁的。</p></article>
+      <article class="rv"><img src="rizhang-assets/gen-hall.webp" alt="P2 学堂封面"><div class="rv-h"><b>P2 学堂封面</b><span class="verdict v-ok">可以用</span></div><p>第二轮重出：中国学生和老师，节拍器和走位白板都在。</p></article>
+      <article class="rv"><img class="fit" src="rizhang-assets/course-sheet.webp" alt="P3 四个声部的课程封面"><div class="rv-h"><b>P3 四个声部的课程封面</b><span class="verdict v-ok">可以用</span></div><p>第二轮重出：小军鼓改成击鼓动作，四张都是中国面孔，已切成四张封面。</p></article>
+      <article class="rv"><img src="rizhang-assets/gen-awards.webp" alt="P4 赛事封面"><div class="rv-h"><b>P4 赛事封面</b><span class="verdict v-ok">可以用</span></div><p>第二轮重出：顶部留白干净，颁奖人和观众都是中国面孔。</p></article>
+      <article class="rv"><img class="fit" src="rizhang-assets/gen-empty-sheet.webp" alt="P5 空状态一组"><div class="rv-h"><b>P5 空状态一组</b><span class="verdict v-ok">可以用</span></div><p>第二轮重出：旗手和指挥换成中国面孔；六张已去掉白底，单独切开。</p></article>
+      <article class="rv"><img class="fit" src="rizhang-assets/gen-guxiaoru-sheet.webp" alt="P6 顾小茹设定稿"><div class="rv-h"><b>P6 顾小茹设定稿</b><span class="verdict v-ok">可以用</span></div><p>第二轮重出：排练装，六个动作放松有精神，下面一排表情；已切成单个动作和表情。</p></article>
+      <article class="rv"><img class="fit" src="rizhang-assets/av-sheet.webp" alt="P9 学生半身像和 P12 老师半身像"><div class="rv-h"><b>P9、P12 学生和老师半身像</b><span class="verdict v-ok">可以用</span></div><p>16 个学生、8 个老师，中国面孔，服装三种主色，朝向和表情有变化；缩到 32 像素也认得出。</p></article>
+      <article class="rv"><img class="fit" src="rizhang-assets/inst-sheet.webp" alt="P10 乐器插画"><div class="rv-h"><b>P10、P11 乐器插画和图标</b><span class="verdict v-ok">可以用</span></div><p>12 件同一角度、同样线宽，已去掉白底；P11 已描成 24×24 的矢量图标。</p></article>
+      <article class="rv"><img class="fit" src="rizhang-assets/gen-poster.webp" alt="P7 海报底图"><div class="rv-h"><b>P7 海报底图</b><span class="verdict v-ok">可以用</span></div><p>上半张够空，字、头像和二维码都排得下。</p></article>
+      <article class="rv"><img src="rizhang-assets/gen-paper.webp" alt="P8 纸面纹理"><div class="rv-h"><b>P8 纸面纹理</b><span class="verdict v-ok">可以用</span></div><p>很淡，铺在队员卡、证书和海报下面合适；整页底色不用它。</p></article>
+      <article class="rv"><img src="rizhang-assets/gen-parade.webp" alt="另外一张：城市巡游"><div class="rv-h"><b>另外一张 · 城市巡游</b><span class="verdict v-ok">可以用</span></div><p>放在首页“巡游与展演”和赛事页。街边观众以后也换成中国面孔，城市可以按宝坻、北京来画。</p></article>
+    </div>
+    <article class="card fixes">
+      <h3>提示词这样改</h3>
+      <ul>
+        <li><span><b>共用风格加一句人物说明</b>：所有人物都是中国学生、老师和观众，场景是国内的学校和城市。下面的提示词已经加上。</span></li>
+        <li><span><b>共用风格再加一句</b>：每一处都保持平涂矢量的画法，不要模糊、重影和照片感的局部，防止 P4 那样的问题。</span></li>
+        <li><span><b>P4 重出</b>：背景改成挂着三条无字横幅的舞台墙，观众只画成深蓝剪影，颁奖人穿深色西装。</span></li>
+        <li><span><b>补一张 P1 竖版</b>：同一个场景，X 队形放在下面三分之二，上面是天空、树和教学楼，给手机首屏用。</span></li>
+      </ul>
+    </article>
+  </section>
+
+  <!-- 画风 -->
+  <section class="row" id="style">
+    <header class="row-h">
+      <h2>画风：粗线平涂的海报插画，按成人比例画</h2>
+      <p>参照素材里那张宝坻体育馆插画。生成的这批图已经证明这个方向可行：明亮、热闹，但不幼稚；线条干净，颜色有限，人物比例正常。</p>
+    </header>
+    <div class="style-grid">
+      <figure class="ref">
+        <img src="rizhang-assets/season-wide.webp" alt="插画：宝坻体育馆外，乐团沿红色跑道巡游">
+        <figcaption>参照图：宝坻体育馆插画（素材库）。生图时把它作为风格参考一起上传。</figcaption>
+      </figure>
+      <dl class="style-rules">
+        <div><dt>线</dt><dd>统一的深蓝描线，粗细一致，干净的矢量线，不要手绘的抖动。</dd></div>
+        <div><dt>色</dt><dd>只用字标蓝和旗面四色，加暖白。平涂，明暗用细网点，不用渐变、高光和 3D 质感。</dd></div>
+        <div><dt>人</dt><dd>中国学生和老师，真实比例，约 7 头身。脸部简化，但表情自然、有精神；动作放松，不要个个立正。不画大眼睛和腮红，制服和乐器的轮廓要准确。</dd></div>
+        <div><dt>景</dt><dd>白天的操场、排练厅、巡游路线、场馆和城市，多用略高的三分之四视角。</dd></div>
+        <div><dt>情绪</dt><dd>有序、专注、自豪。可以热闹，但不搞笑、不卖萌。</dd></div>
+        <div><dt>动</dt><dd>按拍子走：120 BPM，一拍 500 毫秒。动作干脆、整齐、快出慢停；不做弹跳、挤压、抖动和撒花。</dd></div>
+      </dl>
+    </div>
+    <div class="dodont">
+      <div class="card do">
+        <span class="tag tag-yes">要</span>
+        <div class="dd-items">
+          <div class="dd-item"><div class="dd-vis"><img src="rizhang-assets/gen-hall.webp" alt="插画局部：操练厅"></div><span>平涂插画</span></div>
+          <div class="dd-item"><div class="dd-vis"><span class="mst-row"><span class="mst">鼓</span><span class="mst">练</span></span></div><span>印章</span></div>
+          <div class="dd-item"><div class="dd-vis"><svg class="mini-x formation" viewBox="0 0 120 80" aria-hidden="true"><circle class="f-zhu" cx="20" cy="12" r="5"/><circle class="f-teng" cx="35" cy="26" r="5"/><circle class="f-qing" cx="50" cy="40" r="5"/><circle class="f-lv" cx="65" cy="54" r="5"/><circle class="f-zhu" cx="80" cy="68" r="5"/><circle class="f-teng" cx="100" cy="12" r="5"/><circle class="f-qing" cx="85" cy="26" r="5"/><circle class="f-lv" cx="70" cy="40" r="5"/><circle class="f-zhu" cx="55" cy="54" r="5"/><circle class="f-teng" cx="40" cy="68" r="5"/></svg></div><span>队形点</span></div>
+          <div class="dd-item"><div class="dd-vis"><span class="pn pn-qing">旗舞</span></div><span>三角旗</span></div>
+        </div>
+      </div>
+      <div class="card dont">
+        <span class="tag tag-no">不要</span>
+        <div class="dd-items">
+          <div class="dd-item"><div class="dd-vis"><svg class="fig-s" viewBox="0 0 160 200" aria-hidden="true"><use href="#kid-drummer"/></svg></div><span>Q 版大头、大眼睛、腮红</span></div>
+          <div class="dd-item"><div class="dd-vis"><span class="kuaile">敲响第一拍</span></div><span>圆滚滚的卡通字体</span></div>
+          <div class="dd-item"><div class="dd-vis"><span class="candy">开始第 3 站</span></div><span>粗黑边的糖果按钮</span></div>
+        </div>
+        <p class="dd-note">这三样都是第一版里的，已经去掉。动效也一样：不做果冻弹跳、挤压变形和满屏撒花。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 元素与动效 -->
+  <section class="row" id="motion">
+    <header class="row-h">
+      <h2>元素和动效：可以多，但要像一支队伍</h2>
+      <p>点缀可以多，图形也可以靠动画撑起观感。规矩只有一条：动起来像一支队伍。按拍子走（120 BPM，一拍 500 毫秒），整齐划一，快出慢停；不弹跳、不挤压、不撒花。系统设了“减少动态效果”时，全部静止。</p>
+    </header>
+    <div class="kit">
+      <article class="kit-item">
+        <div class="kit-stage"><svg class="drill" viewBox="0 0 200 120" data-formation aria-hidden="true"><path class="drill-yard" d="M20 4v112M60 4v112M140 4v112M180 4v112"/><path class="drill-50" d="M100 4v112"/></svg></div>
+        <h3>队形变换</h3>
+        <p>16 个点按拍子在 X、两列、方阵、圆、横排之间换。用在首屏、加载、空状态。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><ol class="bl" aria-hidden="true"><li style="--i: 0"><span>1</span></li><li style="--i: 1"><span>2</span></li><li style="--i: 2"><span>3</span></li><li style="--i: 3"><span>4</span></li><li style="--i: 4"><span>5</span></li><li style="--i: 5"><span>6</span></li><li style="--i: 6"><span>7</span></li><li style="--i: 7"><span>8</span></li></ol></div>
+        <h3>节拍灯</h3>
+        <p>8 拍一组循环，第 1 拍是重音。用在跟练和直播里的同步练习。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><div class="yr" aria-hidden="true"><span class="yr-glide"><i></i></span><div class="yr-ticks"></div><ol class="yr-n"><li>10</li><li>20</li><li>30</li><li>40</li><li>50</li></ol></div></div>
+        <h3>码线刻度</h3>
+        <p>球场的码线和码数，红色小旗在上面走。用在页头阅读进度、赛季条、视频进度。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><div class="pns" aria-hidden="true"><span class="pn pn-zhu" style="--i: 0">打击乐</span><span class="pn pn-teng" style="--i: 1">铜管</span><span class="pn pn-qing" style="--i: 2">旗舞</span><span class="pn pn-lv" style="--i: 3">指挥</span></div></div>
+        <h3>三角旗</h3>
+        <p>分类和当前栏目。一面接一面轻轻飘，像风吹过一排旗。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><div class="stamps3" aria-hidden="true"><span class="mst" style="--i: 0">鼓</span><span class="mst" style="--i: 1">练</span><span class="mst" style="--i: 2">演</span></div></div>
+        <h3>印章</h3>
+        <p>打卡、完成、审核通过时落下。半拍落定，不回弹。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage kit-photo"><img src="rizhang-assets/gen-x-field.webp" alt="插画：操场上的 X 队形"><span class="scan" aria-hidden="true"><i class="xh"></i></span></div>
+        <h3>X 准星</h3>
+        <p>从字标的 X 来，依次对准鼓线、铜管、旗队。用在首页首屏和照片局部。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><div class="flipper" aria-hidden="true"><span style="--i: 0">86<small>%</small></span><span style="--i: 1">92.40</span><span style="--i: 2">第 3 名</span></div></div>
+        <h3>计分翻牌</h3>
+        <p>数字像计分牌一样翻到位。用在成绩、出勤率、票数。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><div class="sets" aria-hidden="true"><ol><li style="--i: 0"><span>SET 1</span></li><li style="--i: 1"><span>SET 2</span></li><li style="--i: 2"><span>SET 3</span></li><li style="--i: 3"><span>SET 4</span></li></ol><div class="sets-bar"><i></i></div></div></div>
+        <h3>SET 步骤</h3>
+        <p>走位的编号，也当步骤用：报名、入会、课程进度。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage">
+          <svg class="rd" viewBox="0 0 180 90" aria-hidden="true">
+            <path class="rd-under" d="M14 70C50 80 64 28 96 32S148 74 166 22"/>
+            <path class="rd-path" pathLength="1" d="M14 70C50 80 64 28 96 32S148 74 166 22"><animate attributeName="stroke-dashoffset" values="1;0;0" keyTimes="0;.6;1" dur="4s" repeatCount="indefinite"/></path>
+            <circle class="rd-st" cx="14" cy="70" r="5"/>
+            <circle class="rd-st" cx="166" cy="22" r="5"/>
+            <circle class="rd-dot" r="6" cx="0" cy="0" data-rest="166 22"><animateMotion path="M14 70C50 80 64 28 96 32S148 74 166 22" keyPoints="0;1;1" keyTimes="0;.6;1" calcMode="linear" dur="4s" repeatCount="indefinite"/></circle>
+          </svg>
+        </div>
+        <h3>行进路线</h3>
+        <p>路线一笔画出来，点沿着路线走。用在学习路线和巡游路线。</p>
+      </article>
+      <article class="kit-item">
+        <div class="kit-stage"><div class="cutset" aria-hidden="true"><span class="cut-card"><b>S7</b></span><span class="ht"></span></div></div>
+        <h3>斜切和网点</h3>
+        <p>旗面的斜切做卡片角和封面，半调网点做暗部和底纹。这两样不动。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 学生头像 -->
+  <section class="row" id="avatar">
+    <header class="row-h">
+      <h2>学生头像：插画半身像，代码来拼</h2>
+      <p>上一版的乐器图形是我用代码描的，线条粗、不像真乐器，头像也没有人的感觉。这一版分工：人物和乐器交给图片模型画，和插画同一种画风；代码只负责拼装，并按声部和考级记录自动生成。学生从 16 个半身像里选一个，不用真实照片。</p>
+    </header>
+    <div class="ab">
+      <div class="ab-step">
+        <div class="ab-vis"><img class="ab-av ab-img" src="rizhang-assets/av-s01.webp" alt=""></div>
+        <b>半身像</b>
+        <p>P9 生成 16 个，学生自己选。中国中学生，排练装，表情自然。</p>
+      </div>
+      <i class="ab-op" aria-hidden="true">+</i>
+      <div class="ab-step">
+        <div class="ab-vis"><span class="ab-rings" aria-hidden="true"><i class="r-zhu"></i><i class="r-teng"></i><i class="r-qing"></i><i class="r-lv"></i></span></div>
+        <b>声部色环</b>
+        <p>朱红打击乐、藤黄铜管、石青旗舞、石绿指挥；换声部自动换色。</p>
+      </div>
+      <i class="ab-op" aria-hidden="true">+</i>
+      <div class="ab-step">
+        <div class="ab-vis"><span class="ab-badges" aria-hidden="true"><i class="zh zh-zhu"><svg viewBox="0 0 24 24"><use href="rizhang-assets/inst-icons.svg#snare"/></svg></i><i class="zh zh-teng"><svg viewBox="0 0 24 24"><use href="rizhang-assets/inst-icons.svg#trumpet"/></svg></i><i class="zh zh-qing"><svg viewBox="0 0 24 24"><use href="rizhang-assets/inst-icons.svg#flag"/></svg></i></span></div>
+        <b>乐器小徽章</b>
+        <p>P11 的单色乐器图标，已描成矢量，颜色跟着声部走。</p>
+      </div>
+      <i class="ab-op" aria-hidden="true">+</i>
+      <div class="ab-step">
+        <div class="ab-vis">
+          <span class="ab-lvs" aria-hidden="true">
+            <svg viewBox="0 0 40 40"><circle class="lv-ring" cx="20" cy="20" r="15"/><circle class="lv-dot" cx="20" cy="35" r="1.9"/></svg>
+            <svg viewBox="0 0 40 40"><circle class="lv-ring" cx="20" cy="20" r="15"/><circle class="lv-dot" cx="17.9" cy="34.85" r="1.9"/><circle class="lv-dot" cx="22.1" cy="34.85" r="1.9"/></svg>
+            <svg viewBox="0 0 40 40"><circle class="lv-ring" cx="20" cy="20" r="15"/><circle class="lv-dot" cx="15.87" cy="34.42" r="1.9"/><circle class="lv-dot" cx="20" cy="35" r="1.9"/><circle class="lv-dot" cx="24.13" cy="34.42" r="1.9"/></svg>
+            <svg viewBox="0 0 40 40"><circle class="lv-ring" cx="20" cy="20" r="15"/><circle class="lv-dot" cx="13.9" cy="33.7" r="1.9"/><circle class="lv-dot" cx="17.9" cy="34.85" r="1.9"/><circle class="lv-dot" cx="22.1" cy="34.85" r="1.9"/><circle class="lv-dot" cx="26.1" cy="33.7" r="1.9"/></svg>
+          </span>
+        </div>
+        <b>等级点</b>
+        <p>色环底部 1 到 4 个白点，来自考级记录，本人改不了。</p>
+      </div>
+      <i class="ab-op" aria-hidden="true">=</i>
+      <div class="ab-step ab-result">
+        <div class="ab-vis">
+          <svg class="ab-av" viewBox="0 0 128 128" role="img" aria-label="拼好的头像：半身像、朱红色环、小军鼓图标、一个等级点">
+            <defs><clipPath id="ab-clip"><circle cx="64" cy="64" r="56"/></clipPath></defs>
+            <circle class="ab-bg" cx="64" cy="64" r="58"/>
+            <image href="rizhang-assets/av-s01.webp" x="8" y="8" width="112" height="112" clip-path="url(#ab-clip)"/>
+            <circle class="ab-out" cx="64" cy="64" r="61"/>
+            <circle class="ab-ring" cx="64" cy="64" r="56"/>
+            <circle class="ab-dot" cx="64" cy="120" r="3.4"/>
+            <circle class="ab-badge" cx="100" cy="100" r="19"/>
+            <svg x="88" y="88" width="24" height="24" viewBox="0 0 24 24" style="color:#fff;fill:currentColor"><use href="rizhang-assets/inst-icons.svg#snare"/></svg>
+          </svg>
+        </div>
+        <b>苏小禾</b>
+        <p>打击乐 · 小军鼓 · L1。半身像来自 P9，小徽章是 P11 描成矢量的图标。</p>
+      </div>
+    </div>
+
+    <div class="av-specs">
+      <article class="card">
+        <h3>不同尺寸显示什么</h3>
+        <ul class="spec-rows">
+          <li><span class="num">56 以上</span><span>半身像、色环、乐器小徽章、等级点</span></li>
+          <li><span class="num">32–55</span><span>半身像、色环、乐器小徽章</span></li>
+          <li><span class="num">32 以下</span><span>半身像、色环</span></li>
+        </ul>
+        <p class="spec-note">单位是像素。列表和评论里用小号，个人页和队员卡用大号。</p>
+      </article>
+      <article class="card">
+        <h3>P9 半身像的构图</h3>
+        <div class="fg-wrap">
+          <svg class="fg" viewBox="0 0 160 160" aria-hidden="true">
+            <rect class="fg-box" x="1" y="1" width="158" height="158" rx="10"/>
+            <path class="fg-c" d="M80 1v158"/>
+            <path class="fg-l" d="M1 29h158M1 67h158"/>
+            <ellipse class="fg-sil" cx="80" cy="62" rx="25" ry="31"/>
+            <path class="fg-sil" d="M26 159c6-30 28-44 54-44s48 14 54 44"/>
+          </svg>
+          <ul class="fg-notes">
+            <li><b>头顶</b>在 18% 处</li>
+            <li><b>眼睛</b>在 42% 左右</li>
+            <li><b>肩膀</b>到底边</li>
+            <li><b>朝向</b>四分之三侧脸，朝左</li>
+            <li><b>大小</b>16 个头一样大</li>
+          </ul>
+        </div>
+        <p class="spec-note">16 个头大小、位置一致，裁成圆以后才整齐。图出来后先按这几条检查。</p>
+      </article>
+      <article class="card">
+        <h3>规矩</h3>
+        <ul class="av-rules">
+          <li><span>学生只能从预设里选，不能上传照片；公开页面上不出现学生的真实样貌和学校。</span></li>
+          <li><span>还没选半身像时，显示姓的首字，外圈照样是声部色。</span></li>
+          <li><span>老师和专家可以上传照片，或者从 P12 的老师半身像里选。</span></li>
+          <li><span>换声部，色环和小徽章自动跟着换；等级点来自考级记录。</span></li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="av-grid" role="img" aria-label="16 个学生半身像和 8 个老师半身像，外圈按声部着色"><img src="rizhang-assets/av-s01.webp" alt="" style="--ring: var(--zhu)"><img src="rizhang-assets/av-s02.webp" alt="" style="--ring: var(--teng)"><img src="rizhang-assets/av-s03.webp" alt="" style="--ring: var(--qing)"><img src="rizhang-assets/av-s04.webp" alt="" style="--ring: var(--lv)"><img src="rizhang-assets/av-s05.webp" alt="" style="--ring: var(--zhu)"><img src="rizhang-assets/av-s06.webp" alt="" style="--ring: var(--teng)"><img src="rizhang-assets/av-s07.webp" alt="" style="--ring: var(--qing)"><img src="rizhang-assets/av-s08.webp" alt="" style="--ring: var(--lv)"><img src="rizhang-assets/av-s09.webp" alt="" style="--ring: var(--zhu)"><img src="rizhang-assets/av-s10.webp" alt="" style="--ring: var(--teng)"><img src="rizhang-assets/av-s11.webp" alt="" style="--ring: var(--qing)"><img src="rizhang-assets/av-s12.webp" alt="" style="--ring: var(--lv)"><img src="rizhang-assets/av-s13.webp" alt="" style="--ring: var(--zhu)"><img src="rizhang-assets/av-s14.webp" alt="" style="--ring: var(--teng)"><img src="rizhang-assets/av-s15.webp" alt="" style="--ring: var(--qing)"><img src="rizhang-assets/av-s16.webp" alt="" style="--ring: var(--lv)"><img src="rizhang-assets/av-t01.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t02.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t03.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t04.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t05.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t06.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t07.webp" alt="" style="--ring: var(--ink)"><img src="rizhang-assets/av-t08.webp" alt="" style="--ring: var(--ink)"></div>
+
+    <header class="row-h">
+      <h3>乐器图形：插画一套，图标一套</h3>
+      <p>插画版（P10）用在 40 像素以上：学堂分类、课程卡、装备墙、空状态。图标版（P11）用在 32 像素以下：筛选、标签、头像小徽章，生成后描成矢量。之前代码描的乐器图形全部撤掉了。先做下面 12 件，按声部分组：</p>
+    </header>
+    <div class="inst">
+      <div class="inst-g"><b class="inst-k"><i class="zh zh-zhu">鼓</i>打击乐</b><span>小军鼓</span><span>多音鼓</span><span>大鼓</span><span>镲</span><span>马林巴</span></div>
+      <div class="inst-g"><b class="inst-k"><i class="zh zh-teng">号</i>铜管</b><span>小号</span><span>圆号</span><span>长号</span><span>大号（苏萨号）</span></div>
+      <div class="inst-g"><b class="inst-k"><i class="zh zh-qing">旗</i>旗舞</b><span>旗</span></div>
+      <div class="inst-g"><b class="inst-k"><i class="zh zh-lv">指</i>指挥</b><span>指挥杖</span></div>
+      <div class="inst-g"><b class="inst-k"><i class="zh zh-ink">笛</i>木管</b><span>短笛</span></div>
+    </div>
+      <div class="inst-art"><figure><img src="rizhang-assets/inst-snare.webp" alt="">小军鼓</figure><figure><img src="rizhang-assets/inst-tenors.webp" alt="">多音鼓</figure><figure><img src="rizhang-assets/inst-bass-drum.webp" alt="">大鼓</figure><figure><img src="rizhang-assets/inst-cymbals.webp" alt="">镲</figure><figure><img src="rizhang-assets/inst-marimba.webp" alt="">马林巴</figure><figure><img src="rizhang-assets/inst-trumpet.webp" alt="">小号</figure><figure><img src="rizhang-assets/inst-mellophone.webp" alt="">行进圆号</figure><figure><img src="rizhang-assets/inst-trombone.webp" alt="">长号</figure><figure><img src="rizhang-assets/inst-sousaphone.webp" alt="">苏萨号</figure><figure><img src="rizhang-assets/inst-flag.webp" alt="">旗</figure><figure><img src="rizhang-assets/inst-mace.webp" alt="">指挥杖</figure><figure><img src="rizhang-assets/inst-piccolo.webp" alt="">短笛</figure></div>
+  </section>
+
+  <!-- 代码与生图 -->
+  <section class="row" id="split">
+    <header class="row-h">
+      <h2>哪些用代码，哪些交给图片模型</h2>
+      <p>要跟着数据变、要清楚、要大量复用的，用代码画；要有场景、人物、光线和质感的，交给图片模型。生成的图里一律不放文字，字和数字由网页排上去。</p>
+    </header>
+    <div class="tbl-scroll">
+      <table class="tbl">
+        <thead><tr><th>元素</th><th>怎么做</th><th>为什么</th></tr></thead>
+        <tbody>
+          <tr><th>学生和老师的半身像</th><td><span class="how how-img">图片模型</span></td><td>要有人的样子和表情，代码画不出来（P9、P12）</td></tr>
+          <tr><th>头像的色环、小徽章、等级点</th><td><span class="how how-code">代码</span></td><td>按声部和考级记录自动拼，几百个学生都能生成</td></tr>
+          <tr><th>印章</th><td><span class="how how-code">代码</span></td><td>字要清楚，课名、日期都是数据</td></tr>
+          <tr><th>乐器插画</th><td><span class="how how-img">图片模型</span></td><td>分类、课程、装备墙要像真乐器（P10）</td></tr>
+          <tr><th>乐器小图标</th><td><span class="how how-img">图片模型出形，再描成矢量</span></td><td>32 像素以下要清楚，和界面图标一起用（P11）</td></tr>
+          <tr><th>通用界面图标</th><td><span class="how how-code">代码</span></td><td>搜索、返回、分享这类，用现成的线性图标库</td></tr>
+          <tr><th>节拍气泡、码线、队形点、赛季条、学习路线</th><td><span class="how how-code">代码</span></td><td>跟着数据和节拍动</td></tr>
+          <tr><th>队员卡、分享海报的版式、二维码</th><td><span class="how how-code">代码</span></td><td>文字和数字要能改，要能批量生成</td></tr>
+          <tr><th>首页主画面、学堂封面、赛事封面、巡游</th><td><span class="how how-img">图片模型</span></td><td>场景、人物、光线，代码画出来太抽象</td></tr>
+          <tr><th>四个声部的课程封面</th><td><span class="how how-img">图片模型</span></td><td>动作和乐器要像</td></tr>
+          <tr><th>空状态和系统页插画</th><td><span class="how how-img">图片模型</span></td><td>每张要有一点情节</td></tr>
+          <tr><th>示范员顾小茹的设定稿</th><td><span class="how how-img">图片模型</span></td><td>先定形象，再交给 3D 建模和 AI 视频，前后才能一致</td></tr>
+          <tr><th>分享海报底图、纸面纹理</th><td><span class="how how-img">图片模型</span></td><td>只做背景，字和数据由代码叠上去</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 提示词 -->
+  <section class="row" id="prompts">
+    <header class="row-h">
+      <h2>生图提示词</h2>
+      <p>第二轮按下表的顺序出。卡片上的按钮会把这一条和共用风格一起复制；P10、P11、P12 和改图提示词已经自带需要的说明，只复制它自己。仓库里的 docs/09-附-日场生图提示词.md 是同一份清单，另有每条的检查要点。</p>
+    </header>
+    <ol class="use">
+      <li><span><b>先上传参照图</b>：大多数条目传宝坻体育馆那张插画；有几条要多传一张或换一张，见下表。</span></li>
+      <li><span><b>每条出 4 张，挑一张</b>。不满意就在同一个对话里直接说哪里要改；同一组图尽量在同一个对话里连着出，风格更统一。</span></li>
+      <li><span><b>图里不要有字</b>。如果出现文字、字母或标志，让模型去掉，或者换一张。</span></li>
+      <li><span><b>按下表的文件名保存</b>，放进 docs/rizhang-assets/incoming/，或者作为一条单独的消息发给我。别在我正处理别的事时发，那样图存不成文件。</span></li>
+    </ol>
+    <div class="tbl-scroll">
+      <table class="tbl">
+        <thead><tr><th>顺序</th><th>出什么</th><th>参照图</th><th>存为</th></tr></thead>
+        <tbody>
+          <tr><th>1</th><td><a href="#pr-p6">P6 顾小茹设定稿</a> · 重出</td><td>宝坻插画</td><td>p6-guxiaoru.png</td></tr>
+          <tr><th>2</th><td><a href="#pr-p9">P9 学生半身像</a> · 16 张一组</td><td>宝坻插画；新的 P6 出来了也一起传</td><td>p9-students.png</td></tr>
+          <tr><th>3</th><td><a href="#pr-p10">P10 乐器插画</a> · 12 件一组</td><td>宝坻插画</td><td>p10-instruments.png</td></tr>
+          <tr><th>4</th><td><a href="#pr-p11">P11 乐器图标</a> · 12 个一组</td><td>P10</td><td>p11-icons.png</td></tr>
+          <tr><th>5</th><td><a href="#pr-p4">P4 赛事封面</a> · 重出</td><td>宝坻插画</td><td>p4-awards.png</td></tr>
+          <tr><th>6</th><td><a href="#pr-p1v">P1 竖版</a> · 手机首页</td><td>宝坻插画、横版 P1</td><td>p1-vertical.png</td></tr>
+          <tr><th>7</th><td><a href="#pr-p12">P12 老师半身像</a> · 可选</td><td>P9</td><td>p12-teachers.png</td></tr>
+          <tr><th>8</th><td><a href="#pr-p2">P2 学堂封面</a> · 改图</td><td>P2 原图</td><td>p2-hall.png</td></tr>
+          <tr><th>9</th><td><a href="#pr-p3">P3 课程封面</a> · 改图</td><td>P3 原图</td><td>p3-courses.png</td></tr>
+          <tr><th>10</th><td><a href="#pr-p5">P5 空状态</a> · 改图</td><td>P5 原图</td><td>p5-empty.png</td></tr>
+          <tr><th>11</th><td><a href="#pr-parade">城市巡游</a> · 改图，可选</td><td>巡游原图</td><td>parade.png</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <article class="card pr pr-style">
+      <div class="pr-h"><h3><span class="pr-id">共用风格</span>每条都要带上<span class="pr-new">已更新</span></h3></div>
+      <p class="pr-text" id="style-text">Style: flat editorial poster illustration that matches the attached reference image (a pop-art city illustration of a domed gymnasium with a parade). Clean vector look with uniform dark-navy outlines (#1A3A5C) of consistent medium weight, flat color fills, and sparse fine halftone dots for shading. Keep every area crisp in this flat vector style: no gradients, no glossy highlights, no 3D rendering, no painterly texture, and no blurred, ghosted or photographic areas. Palette strictly limited to dark navy #1A3A5C, vermilion #D6402E, gamboge yellow #F5B731, azurite blue #2F64B5, malachite green #2E8B57, warm off-white #FBF7EE and white. Bright, even daylight. All people are Chinese: students, teachers, presenters and audiences with East Asian features, in settings that look like Chinese schools and cities. People have realistic proportions (about seven heads tall) and simplified faces without detailed features; uniforms (shako with plume, jacket with cross strap) and instruments have accurate silhouettes. Mood: orderly, focused and proud. Avoid chibi or big-head characters, big eyes, blush, cute mascots, animals, speech bubbles, sparkles and candy colors. No text, letters, numbers, logos or national flags anywhere in the image.</p>
+      <button class="copy" type="button" data-copy="style-text" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制共用风格</button>
+    </article>
+    <div class="pr-grid">
+      <article class="card pr" id="pr-p1">
+        <div class="pr-h"><h3><span class="pr-id">P1</span>首页主画面</h3><span class="pr-meta">21:9 · 已出，可以用</span></div>
+        <p class="pr-for">电脑首页首屏，用白天的操场把“X 交汇”再讲一遍。</p>
+        <p class="pr-text" id="p1">A school marching band rehearsing on a sunlit sports field, seen from a raised three-quarter angle. Two columns of performers cross in the middle of the field to form a large X: the drum line stands at the crossing point, brass players line the four arms, and color guard members holding flags split diagonally in vermilion, yellow, blue and green stand at the outer ends. White yard lines are plain bars. A teacher with a clipboard watches from the sideline. Trees and a low school building in the background under a clear sky. Keep the left third of the frame calm and uncluttered for a headline.</p>
+        <button class="copy" type="button" data-copy="p1"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p1v">
+        <div class="pr-h"><h3><span class="pr-id">P1 竖版</span>手机首页主画面<span class="pr-new">新增</span></h3><span class="pr-meta">4:5 · 第 6 条 · 存为 p1-vertical.png</span></div>
+        <p class="pr-for">手机首屏用，X 放在画面下半部，上面留给标题。参照图：宝坻插画，加上横版 P1。</p>
+        <p class="pr-text" id="p1v">Vertical 4:5 version of the attached sports-field scene: a school marching band forming a large X on a sunlit sports field, seen from a raised angle. Place the X formation in the lower two thirds, with the drum line at the crossing point, brass players along the arms and color guard flags split diagonally in vermilion, yellow, blue and green at the outer ends. The upper third shows a clear sky, a row of trees and a low school building, calm enough for a headline.</p>
+        <button class="copy" type="button" data-copy="p1v"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p2">
+        <div class="pr-h"><h3><span class="pr-id">P2</span>学堂封面</h3><span class="pr-meta">4:3 · 第 8 条：改图 · 存为 p2-hall.png</span></div>
+        <p class="pr-for">学堂介绍页和学堂首页的头图。这一轮上传 P2 原图，用下面这段改图：只换人物，构图不动。</p>
+        <p class="pr-text" id="p2e">Edit the attached illustration. Keep the composition, poses, instruments, whiteboard, metronome, colors, line style and background exactly as they are. Change only the people: the teacher and the four students become Chinese, with East Asian features and black hair, keeping their clothes and colors. Simplified faces with natural, attentive expressions, no blush. No text.</p>
+        <button class="copy" type="button" data-copy="p2e" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制改图提示词</button>
+        <p class="pr-for">原提示词，需要整张重新生成时再用：</p>
+        <p class="pr-text" id="p2">An indoor practice hall with a red sports floor and tall windows. A teacher demonstrates a snare drum stroke to four students in practice T-shirts; every student holds the sticks at the same height. A metronome sits on a music stand, and a whiteboard shows a drill chart drawn only with dots and arrows. Calm, attentive atmosphere, soft daylight from the windows.</p>
+        <button class="copy" type="button" data-copy="p2"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p3">
+        <div class="pr-h"><h3><span class="pr-id">P3</span>四个声部的课程封面</h3><span class="pr-meta">1:1 · 四张一组 · 第 9 条：改图 · 存为 p3-courses.png</span></div>
+        <p class="pr-for">打击乐、铜管、旗舞、指挥四类课程的封面。这一轮上传你出好的那张 2×2 原图，用下面这段改图；改好后连同原图一起发我。</p>
+        <p class="pr-text" id="p3e">Edit the attached 2x2 sheet. Keep the layout, framing, background, colors and line style. Snare drummer: replace the stiff standing pose with a lively mid-stroke pose, one stick raised high, body leaning slightly forward, relaxed and confident. Brass players and drum major: make them Chinese, with East Asian features and black hair, keeping their uniforms, instruments and poses. Color guard: keep as it is. All four performers should look Chinese. No text.</p>
+        <button class="copy" type="button" data-copy="p3e" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制改图提示词</button>
+        <p class="pr-for">原提示词，需要整张重新生成时再用：</p>
+        <p class="pr-text" id="p3">A 2x2 sheet of four square course covers with identical framing, margins and figure scale, each on a warm off-white background with one subject centered: (1) a snare drummer in side view mid-stroke, sticks at matching heights; (2) three brass players (trumpet, mellophone, baritone) marching in step; (3) a color guard member tossing a flag whose silk is split diagonally in vermilion, yellow, blue and green; (4) a drum major raising a mace to signal the start.</p>
+        <button class="copy" type="button" data-copy="p3"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p4">
+        <div class="pr-h"><h3><span class="pr-id">P4</span>赛事封面<span class="pr-new">已重写</span></h3><span class="pr-meta">16:9 · 第 5 条：重出 · 存为 p4-awards.png</span></div>
+        <p class="pr-for">赛事页和成绩页的头图：颁奖时刻，热闹但庄重。</p>
+        <p class="pr-text" id="p4">A school marching band in vermilion and white uniforms lined up on an auditorium stage after a performance. Two student representatives receive a trophy and a plaque from a presenter in a dark suit; a few pieces of confetti in the four palette colors drift in the air. The stage backdrop is a plain wall with three hanging banners without any writing. The audience appears only as flat navy silhouettes in the foreground. Festive but dignified. Leave the top fifth of the frame plain for a title. Wide 16:9 composition.</p>
+        <button class="copy" type="button" data-copy="p4"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p5">
+        <div class="pr-h"><h3><span class="pr-id">P5</span>空状态和系统页</h3><span class="pr-meta">1:1 · 六张一组 · 第 10 条：改图 · 存为 p5-empty.png</span></div>
+        <p class="pr-for">依次用于：页面找不到、搜索没有结果、还没有报名、维护中、提交成功、没有消息。这一轮上传 P5 原图，用下面这段改图：只换旗手和指挥两个人。</p>
+        <p class="pr-text" id="p5e">Edit the attached 3x2 sheet. Keep everything exactly the same except two figures: the flag bearer checking a drill chart and the drum major raising the mace become Chinese, with East Asian features and black hair, keeping their poses, clothes and colors. No text.</p>
+        <button class="copy" type="button" data-copy="p5e" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制改图提示词</button>
+        <p class="pr-for">原提示词，需要整张重新生成时再用：</p>
+        <p class="pr-text" id="p5">A 3x2 sheet of six small spot illustrations on a white background, same line weight, palette and figure style, each with quiet, adult humor: (1) a lone flag bearer standing on the wrong spot of a field, checking a drill chart; (2) an empty music stand on a quiet field; (3) an open instrument case holding a pair of drumsticks; (4) a metronome being adjusted with a small screwdriver on a workbench; (5) a drum major raising the mace to signal the start; (6) a uniform shako with a plume resting on a bench.</p>
+        <button class="copy" type="button" data-copy="p5"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p6">
+        <div class="pr-h"><h3><span class="pr-id">P6</span>示范员顾小茹设定稿<span class="pr-new">已重写</span></h3><span class="pr-meta">第 1 条：重出 · 存为 p6-guxiaoru.png</span></div>
+        <p class="pr-for">上一版太死板。改成排练装，动作放松、表情有精神，再加一排表情，给 3D 建模和 AI 视频做参考。</p>
+        <p class="pr-text" id="p6">Character design sheet for an energetic young marching-percussion coach who demonstrates movements in online lessons: a Chinese woman in her mid-twenties with an athletic build and a high ponytail tied with a gamboge-yellow band, wearing a navy zip-up track jacket with vermilion side stripes over a white T-shirt, navy practice trousers and white sneakers; when drumming she carries a marching snare drum on a carrier. Lively, natural body language: weight shifted to one leg, relaxed shoulders, expressive hands, never stiff or symmetrical. Show six full-body poses: (1) a relaxed three-quarter standing pose with a warm, confident smile; (2) mid-stroke drumming with one stick raised high, body leaning slightly forward, ponytail swinging; (3) a marching step with knee lift and natural arm swing; (4) turning sideways and cueing the band with a raised hand; (5) clapping the beat while counting aloud; (6) a back view. Below them, a row of six head close-ups: warm smile, focused, counting aloud, encouraging nod, surprised, thinking. Realistic adult proportions (about seven and a half heads tall), a simplified but expressive face with natural eyebrows and small eyes, no blush. The same outfit and colors in every view, plain warm off-white background.</p>
+        <button class="copy" type="button" data-copy="p6"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p7">
+        <div class="pr-h"><h3><span class="pr-id">P7</span>分享海报底图</h3><span class="pr-meta">9:16 · 已出，可以用</span></div>
+        <p class="pr-for">参演卡、成绩海报、队员卡的底图；队形点、文字和二维码由代码叠上去。</p>
+        <p class="pr-text" id="p7">Vertical poster background: a sports field drawn in gentle perspective with plain white yard lines on green turf, seen from above one end of the field. The field fills the lower half; the upper half stays plain warm off-white for text added later. No performers and no objects carrying writing.</p>
+        <button class="copy" type="button" data-copy="p7"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p9">
+        <div class="pr-h"><h3><span class="pr-id">P9</span>学生半身像<span class="pr-new">新增</span></h3><span class="pr-meta">1:1 · 16 张一组 · 第 2 条 · 存为 p9-students.png</span></div>
+        <p class="pr-for">学生头像的底图，学生从里面选一个。参照图：宝坻插画；新的 P6 出来了也一起传，服装和画风更统一。出来后按“半身像的构图”检查。</p>
+        <p class="pr-text" id="p9">A 4x4 sheet of sixteen avatar portraits for a school marching band app. Each portrait sits in its own square cell on a plain warm off-white background (#FBF7EE) with identical framing: head and shoulders, three-quarter view facing left, head centered, top of the head about 18% from the top of the cell, eyes at about 42%, shoulders reaching the bottom edge, the same head size in every cell. All sixteen are Chinese middle and high school students in the same rehearsal outfit: a navy zip-up track jacket with vermilion side stripes over a white T-shirt. Vary only hairstyle, glasses and headwear: eight girls (high ponytail, short bob, long hair with bangs, two braids, a bun, shoulder-length hair with glasses, short side-swept hair, a shako with a white plume) and eight boys (crew cut, side-parted short hair, short curly hair, short hair with glasses, buzz cut, swept-back hair, a longer fringe, a shako with a white plume). Natural, lively expressions: relaxed smiles, confident looks, a slight head tilt; simplified faces with natural eyebrows and small eyes, no blush, nothing cartoonish. If a coach character sheet is also attached, use it only as a reference for the outfit and line style; the sixteen students are different, younger people.</p>
+        <button class="copy" type="button" data-copy="p9"><svg class="ic"><use href="#i-copy"/></svg>复制完整提示词</button>
+      </article>
+      <article class="card pr" id="pr-p10">
+        <div class="pr-h"><h3><span class="pr-id">P10</span>乐器插画<span class="pr-new">新增</span></h3><span class="pr-meta">1:1 · 12 件一组 · 第 3 条 · 存为 p10-instruments.png</span></div>
+        <p class="pr-for">40 像素以上用：学堂分类、课程卡、装备墙、空状态。12 件同一个角度、同样大小，切开后每件一个文件。参照图：宝坻插画。这一条自带画风说明，只复制它自己。</p>
+        <p class="pr-text" id="p10">A 4x3 sheet of twelve marching band instrument illustrations, each centered in its own square cell on plain white, all drawn from the same three-quarter angle slightly from above, at a similar visual size and with the same line weight: (1) a marching snare drum with a white head, navy shell and gold tension rods, a pair of sticks resting on top; (2) marching tenor drums, four drums of different sizes on one frame; (3) a marching bass drum with a mallet; (4) a pair of crash cymbals with leather straps; (5) a marimba on a frame with two mallets; (6) a trumpet; (7) a mellophone; (8) a trombone; (9) a sousaphone; (10) a color guard flag on a pole with silk split diagonally in vermilion and gamboge yellow; (11) a drum major's mace with a silver head and a cord; (12) a piccolo. Brass in gamboge yellow with darker yellow shading, metal parts in light gray, drum shells in navy and vermilion. No people, no hands, no text, no logos.
+
+Style: flat editorial poster illustration that matches the attached reference image (a pop-art city illustration of a domed gymnasium with a parade). Clean vector look with uniform dark-navy outlines (#1A3A5C) of consistent medium weight, flat color fills, and sparse fine halftone dots for shading. Keep every area crisp in this flat vector style: no gradients, no glossy highlights, no 3D rendering, no painterly texture, and no blurred, ghosted or photographic areas. Palette strictly limited to dark navy #1A3A5C, vermilion #D6402E, gamboge yellow #F5B731, azurite blue #2F64B5, malachite green #2E8B57, warm off-white #FBF7EE and white. Bright, even daylight. Instruments have accurate silhouettes. Mood: orderly, focused and proud. No text, letters, numbers, logos or national flags anywhere in the image.</p>
+        <button class="copy" type="button" data-copy="p10" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制提示词</button>
+      </article>
+      <article class="card pr" id="pr-p11">
+        <div class="pr-h"><h3><span class="pr-id">P11</span>乐器小图标<span class="pr-new">新增</span></h3><span class="pr-meta">1:1 · 12 个一组 · 第 4 条 · 存为 p11-icons.png</span></div>
+        <p class="pr-for">32 像素以下用：筛选、标签、头像小徽章。上传 P10 作参考图，形状才对得上；生成后用矢量描摹（比如 Illustrator 的图像描摹）转成 SVG，统一到 24×24。</p>
+        <p class="pr-text" id="p11">A 4x3 sheet of twelve single-color pictogram icons for an app interface, matching the instruments in the attached sheet: snare drum with sticks, tenor drums, bass drum with mallet, cymbals, marimba, trumpet, mellophone, trombone, sousaphone, flag on a pole, drum major's mace, piccolo. Solid dark navy (#1A3A5C) filled silhouettes on a white background, geometric and simplified so each stays readable at 24 pixels, the same visual weight, each centered with equal padding in its own square cell. Flat silhouettes only: no outlines in another color, no shading, no halftone dots, no text.</p>
+        <button class="copy" type="button" data-copy="p11" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制提示词</button>
+      </article>
+      <article class="card pr" id="pr-p12">
+        <div class="pr-h"><h3><span class="pr-id">P12</span>老师半身像<span class="pr-new">新增 · 可选</span></h3><span class="pr-meta">1:1 · 8 张一组 · 第 7 条 · 存为 p12-teachers.png</span></div>
+        <p class="pr-for">给不想上传照片的老师和教练用。等 P9 满意后，把它作为参考图一起上传，构图和画风才一致。这一条自带画风说明，只复制它自己。</p>
+        <p class="pr-text" id="p12">A 4x2 sheet of eight avatar portraits of Chinese marching band teachers and coaches, matching the framing and style of the attached student avatar sheet: head and shoulders, three-quarter view facing left, plain warm off-white background (#FBF7EE), the same head size in every cell. Adults aged about 28 to 60, four women and four men, in a navy coach jacket or a white shirt with a navy blazer; one with a whistle on a lanyard, one with glasses and graying hair, one holding a conductor's baton near the shoulder. Natural, approachable expressions; simplified faces with natural eyebrows and small eyes, no blush.
+
+Style: flat editorial poster illustration in the same style as the attached sheet. Clean vector look with uniform dark-navy outlines (#1A3A5C), flat color fills, sparse fine halftone dots for shading; no gradients, no 3D rendering, no blurred areas. Palette limited to dark navy, vermilion, gamboge yellow, azurite blue, malachite green, warm off-white and white. No text, letters, numbers or logos.</p>
+        <button class="copy" type="button" data-copy="p12" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制提示词</button>
+      </article>
+      <article class="card pr" id="pr-parade">
+        <div class="pr-h"><h3><span class="pr-id">巡游</span>城市巡游 · 改图<span class="pr-new">可选</span></h3><span class="pr-meta">第 11 条 · 存为 parade.png</span></div>
+        <p class="pr-for">首页“巡游与展演”和赛事页用。上传巡游原图，只把街边观众换成中国面孔，构图不动。</p>
+        <p class="pr-text" id="pde">Edit the attached illustration. Keep the composition, buildings, band and colors exactly. Make the spectators along the street look like Chinese city residents, with East Asian features and black hair, in everyday clothes. No text.</p>
+        <button class="copy" type="button" data-copy="pde" data-solo><svg class="ic"><use href="#i-copy"/></svg>复制改图提示词</button>
+      </article>
+    </div>
+  </section>
+
+  <!-- 组成 -->
+  <section class="row" id="system">
+    <header class="row-h">
+      <h2>这套视觉由什么组成</h2>
+      <p>字标和字标蓝不变。和第一版比，颜色没动，字和按钮收敛了。</p>
+    </header>
+    <div class="sys">
+      <article class="card">
+        <h3>颜色</h3>
+        <p>字标蓝写字和描边。旗面四色做色块，也代表四个声部。夜场深色只留给演出视频。</p>
+        <ul class="swatches">
+          <li><span class="sw" style="--c: var(--ink)"></span><span><b>字标蓝</b>字、描边、插画的线 <code>#1A3A5C</code></span></li>
+          <li><span class="sw" style="--c: var(--zhu)"></span><span><b>朱红</b>打击乐、印章 <code>#D6402E</code></span></li>
+          <li><span class="sw" style="--c: var(--teng)"></span><span><b>藤黄</b>铜管、主按钮、“现在” <code>#F5B731</code></span></li>
+          <li><span class="sw" style="--c: var(--qing)"></span><span><b>石青</b>旗舞 <code>#2F64B5</code></span></li>
+          <li><span class="sw" style="--c: var(--lv)"></span><span><b>石绿</b>指挥、场地 <code>#2E8B57</code></span></li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>字</h3>
+        <p>都是开源字体，可以免费商用。圆头的卡通字体不再使用。</p>
+        <ul class="type-list">
+          <li><small>题名 · 思源黑体 Heavy / Bold</small><span class="ty-title">敲响第一拍</span></li>
+          <li><small>数字 · Barlow</small><span class="ty-num">86% · 3/4 · ♩=80 · S7</span></li>
+          <li><small>正文 · 系统黑体，手机上 16–18px</small><span class="ty-body">每拍两下，左右手轮流。</span></li>
+          <li><small>宋体只给证书和“联盟力量”</small><span class="ty-serif">刘新波</span></li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>按钮、形状和元素</h3>
+        <p>主按钮藤黄，右上角旗角缺口，底下一条深一号的厚边；卡片圆角 16，按钮 10。</p>
+        <div class="shape-demo">
+          <div><span class="btn btn-sun">开始跟练</span><span class="btn btn-line">看赛事</span></div>
+        </div>
+        <ul class="el-list">
+          <li><b>节拍气泡</b>跟练、直播里的同步练习</li>
+          <li><b>集章</b>打卡、上完一课、参加活动</li>
+          <li><b>学习路线</b>一站一节课，小学用得多</li>
+          <li><b>队员卡</b>履历、等级、核验码</li>
+          <li><b>队形点、码线、赛季条</b>加载、完成、时间</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="next" aria-labelledby="next-h">
+    <h2 id="next-h">下一步</h2>
+    <ol>
+      <li><span><b>图已入库</b>：第二轮的图都可以用，已经切图、去底、压缩，放进官网代码（apps/web/public/art）和这份样张。</span></li>
+      <li><span><b>官网已开始换成日场</b>：颜色、字体、按钮、卡片、栏目标题、页头，首页主画面换成 X 队形插画，导航改成首页、赛事、学堂、社区、名人堂、文创、关于我们。</span></li>
+      <li><span><b>下一批</b>：赛季回顾、投票、榜单、节目、搜索、教育、基地、关于我们里的深色整页改成日场；名人堂肖像去掉毛笔圈。</span></li>
+      <li><span><b>之后</b>：出完整的视觉规范，改写 07 §12 和 09 §10；学堂和社区按 10 号开发计划推进。</span></li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    document.querySelectorAll('animate, animateMotion').forEach((a) => {
+      const host = a.parentNode;
+      if (host.dataset.rest) host.setAttribute('transform', `translate(${host.dataset.rest})`);
+      a.remove();
+    });
+  }
+
+  // 首屏镜头：推近到鼓线、铜管、旗队；准星跟过去（位置是插画在首屏里的百分比）
+  const cams = { all: [64.5, 47.5, 1], drum: [64.5, 47.5, 2.1], brass: [47, 64.8, 1.9], guard: [90, 55, 1.9] };
+  document.querySelectorAll('[data-cam-root]').forEach((root) => {
+    const btns = [...root.querySelectorAll('[data-cam]')];
+    const set = (k) => {
+      const [x, y, z] = cams[k];
+      root.style.setProperty('--ox', `${x}%`);
+      root.style.setProperty('--oy', `${y}%`);
+      root.style.setProperty('--z', z);
+      btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cam === k)));
+    };
+    btns.forEach((b) => b.addEventListener('click', () => set(b.dataset.cam)));
+  });
+
+  // 队形变换：16 个点，每 4 拍（2 秒）换一个队形
+  const forms = [
+    ['X 交汇', (i) => { const t = (i % 8) / 7, y = 12 + 96 * t; return i < 8 ? [24 + 152 * t, y] : [176 - 152 * t, y]; }],
+    ['两列', (i) => [i < 8 ? 78 : 122, 12 + 96 * ((i % 8) / 7)]],
+    ['方阵', (i) => [58 + 28 * (i % 4), 21 + 26 * Math.floor(i / 4)]],
+    ['圆', (i) => { const a = -Math.PI / 2 + (i * Math.PI) / 8; return [100 + 46 * Math.cos(a), 60 + 46 * Math.sin(a)]; }],
+    ['横排', (i) => [16 + (168 * i) / 15, 60]],
+  ];
+  const tones = ['f-zhu', 'f-teng', 'f-qing', 'f-lv'];
+  document.querySelectorAll('svg[data-formation]').forEach((svg) => {
+    const dots = Array.from({ length: 16 }, (_, i) => {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('r', '5');
+      c.setAttribute('class', `fd ${tones[i % 4]}`);
+      c.style.setProperty('--i', i);
+      svg.appendChild(c);
+      return c;
+    });
+    const fig = svg.closest('figure');
+    const setEl = fig && fig.querySelector('[data-set]');
+    const nameEl = fig && fig.querySelector('[data-form-name]');
+    let f = 0;
+    const place = () => {
+      const [name, at] = forms[f];
+      dots.forEach((c, i) => {
+        const [x, y] = at(i);
+        c.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      });
+      if (setEl) setEl.textContent = `SET ${f + 1}`;
+      if (nameEl) nameEl.textContent = name;
+    };
+    place();
+    if (!reduce) setInterval(() => { f = (f + 1) % forms.length; place(); }, 2000);
+  });
+
+  // 核验码：示意图案，不能扫
+  document.querySelectorAll('svg[data-qr]').forEach((svg) => {
+    let s = Number(svg.dataset.qr) * 7919 + 17;
+    const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const n = 21;
+    const finder = (r, c) => {
+      for (const [r0, c0] of [[0, 0], [0, n - 7], [n - 7, 0]]) {
+        const y = r - r0, x = c - c0;
+        if (y >= -1 && y <= 7 && x >= -1 && x <= 7) {
+          if (y < 0 || y > 6 || x < 0 || x > 6) return 0;
+          return Math.max(Math.abs(y - 3), Math.abs(x - 3)) === 2 ? 0 : 1;
+        }
+      }
+      return -1;
+    };
+    let d = '';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const f = finder(r, c);
+        if (f === 1 || (f === -1 && rnd() > 0.52)) d += `M${c} ${r}h1v1h-1z`;
+      }
+    }
+    svg.setAttribute('viewBox', `-1 -1 ${n + 2} ${n + 2}`);
+    svg.innerHTML = `<rect class="qr-bg" x="-1" y="-1" width="${n + 2}" height="${n + 2}"/><path class="qr-fg" d="${d}"/>`;
+  });
+
+  // 节拍气泡：♩=80，一拍 750ms
+  document.querySelectorAll('[data-beats-player]').forEach((scr) => {
+    const btn = scr.querySelector('[data-play]');
+    const beats = [...scr.querySelectorAll('.beats li')];
+    const use = btn.querySelector('use');
+    let i = Math.max(0, beats.findIndex((li) => li.classList.contains('now')));
+    let timer = null;
+    const paint = () => beats.forEach((li, k) => {
+      li.classList.toggle('now', k === i);
+      li.classList.toggle('done', k < i);
+    });
+    btn.addEventListener('click', () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', '播放节拍');
+        use.setAttribute('href', '#i-play');
+        return;
+      }
+      btn.setAttribute('aria-pressed', 'true');
+      btn.setAttribute('aria-label', '暂停节拍');
+      use.setAttribute('href', '#i-pause');
+      timer = setInterval(() => { i = (i + 1) % beats.length; paint(); }, 750);
+    });
+  });
+
+  // 再盖一次
+  document.querySelectorAll('[data-again]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.closest('.scr').querySelectorAll('.stamp-big, .burst').forEach((el) => {
+        el.classList.remove('go');
+        void el.getBoundingClientRect();
+        el.classList.add('go');
+      });
+    });
+  });
+
+  // 复制提示词：默认先放这一条，再接上“共用风格”
+  const styleText = document.getElementById('style-text').textContent.trim();
+  document.querySelectorAll('[data-copy]').forEach((btn) => {
+    const label = btn.lastChild.textContent;
+    btn.addEventListener('click', async () => {
+      const box = document.getElementById(btn.dataset.copy);
+      const own = box.textContent.trim();
+      const text = btn.hasAttribute('data-solo') ? own : `${own}\n\n${styleText}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.lastChild.textContent = '已复制';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        btn.lastChild.textContent = '已选中这一条，按 Ctrl+C 或 ⌘C 复制';
+      }
+      setTimeout(() => { btn.lastChild.textContent = label; }, 2400);
+    });
+  });
+})();
+</script>

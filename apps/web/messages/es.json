@@ -18,8 +18,11 @@
   },
   "nav": {
     "home": "Inicio",
+    "events": "Eventos",
     "season": "Temporada {year}",
     "experts": "Salón de la Fama",
+    "academy": "Academia",
+    "community": "Comunidad",
     "learning": "Formación",
     "shop": "Tienda",
     "about": "Nosotros",
@@ -100,10 +103,10 @@
     "lensBrass": "Metales",
     "lensGuard": "Guardia de color",
     "drill": "Mostrar posiciones",
-    "set1": "Formación de la foto",
+    "set1": "Formación en X",
     "set2": "Círculo ensō",
     "set3": "Tres frentes",
-    "drillCaption": "Los puntos indican intérpretes visibles. Elige el círculo o las filas para ver cómo cambia la formación.",
+    "drillCaption": "Los puntos marcan a los integrantes en el campo, con el color de su sección: rojo para percusión, amarillo para metales y azul para la guardia de color. Elige el círculo o las filas para ver cómo cambia la formación.",
     "sound": "Efectos de sonido",
     "entrySeason": "Competiciones, inscripción y cuotas",
     "entryExperts": "Maestros de las artes de marcha en el mundo",
@@ -146,6 +149,7 @@
     "hallMore": "Ver el Salón de la Fama",
     "seasonIllustration": "Ilustración de la temporada 2026 · Gimnasio de Baodi",
     "heroCaption": "Elige una vista para ver cada sección de cerca.",
+    "heroPlate": "Temporada {year} · formación en X · ilustración",
     "jinbaoRole": "El reglamento incluye a Jinbao y Drum Corps Asia entre los organizadores, y a Xmarching Arts International como coorganizador."
   },
   "status": {

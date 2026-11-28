@@ -98,7 +98,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
               aria-label={t('placeholder')}
               className="min-w-0 flex-1 bg-transparent py-3 font-serif text-xl text-white outline-none placeholder:text-white/40 md:text-3xl"
             />
-            <button type="submit" className="btn btn-red mb-1 shrink-0">
+            <button type="submit" className="btn btn-flag btn-flag-light mb-1 shrink-0">
               {t('submit')}
             </button>
           </Form>
@@ -117,7 +117,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
                   <li key={item}>
                     <Link
                       href={BROWSE[item]}
-                      className="group flex items-center gap-4 border border-line bg-card p-5 transition-shadow hover:shadow-card"
+                      className="group flex items-center gap-4 card p-5 transition-shadow hover:shadow-lift"
                     >
                       <span className="grid size-10 place-items-center rounded-full bg-navy text-white">
                         <Icon className="size-5" aria-hidden="true" />

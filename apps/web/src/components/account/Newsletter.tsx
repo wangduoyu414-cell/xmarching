@@ -61,7 +61,7 @@ export function Newsletter({
   );
   return (
     <section className="container-content py-14">
-      <div className="mx-auto max-w-lg rounded border border-line bg-card p-6">
+      <div className="mx-auto max-w-lg card p-6">
         <h1 className="mb-6 font-serif text-2xl text-navy">{title}</h1>
         {result ? (
           <p role="status">{result}</p>

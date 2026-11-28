@@ -84,7 +84,7 @@ export function Regroup({ label }: { label: string }) {
           ))}
         </svg>
       </div>
-      <button type="button" onClick={regroup} className="btn btn-red mt-10">
+      <button type="button" onClick={regroup} className="btn btn-flag mt-10">
         {label}
       </button>
     </div>

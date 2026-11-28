@@ -18,8 +18,11 @@
   },
   "nav": {
     "home": "Home",
+    "events": "Events",
     "season": "{year} Season",
     "experts": "Hall of Fame",
+    "academy": "Academy",
+    "community": "Community",
     "learning": "Learning",
     "shop": "Store",
     "about": "About",
@@ -100,10 +103,10 @@
     "lensBrass": "Brass",
     "lensGuard": "Color guard",
     "drill": "Show positions",
-    "set1": "Photo formation",
+    "set1": "X formation",
     "set2": "Ensō circle",
     "set3": "Three company fronts",
-    "drillCaption": "Dots mark performers visible in the photo. Choose the circle or rows to see how a formation changes.",
+    "drillCaption": "Dots mark the performers on the field, coloured by section: red for percussion, yellow for brass, blue for colour guard. Choose the circle or rows to see how a formation changes.",
     "sound": "Sound effects",
     "entrySeason": "Events, how to enter and entry fees",
     "entryExperts": "Masters of the marching arts around the world",
@@ -146,6 +149,7 @@
     "hallMore": "Visit the Hall of Fame",
     "seasonIllustration": "2026 season illustration · Baodi Gymnasium",
     "heroCaption": "Choose a camera view to see a section up close.",
+    "heroPlate": "{year} season · X formation · illustration",
     "jinbaoRole": "The event regulations list Jinbao and Drum Corps Asia among the organizers, with Xmarching Arts International as a co-organizer."
   },
   "status": {

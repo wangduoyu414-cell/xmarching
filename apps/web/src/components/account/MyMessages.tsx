@@ -162,7 +162,7 @@ export function MyMessages({
       ) : (
         <ul className="space-y-4">
           {list.data.items.map((m) => (
-            <li key={m.id} className="break-words border border-line bg-card p-5">
+            <li key={m.id} className="break-words card p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-semibold">
                   <Link href={'/me/messages/' + m.id} className="hover:underline">

@@ -5,7 +5,7 @@ import { SectionTitle } from '../ui/SectionTitle';
 
 function PartnerLogo({ partner }: { partner: PartnerItem }) {
   const body = (
-    <span className="flex h-16 w-40 items-center justify-center border border-line bg-card px-4">
+    <span className="flex h-16 w-40 items-center justify-center card px-4">
       {partner.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- Logo 来自 CDN
         <img

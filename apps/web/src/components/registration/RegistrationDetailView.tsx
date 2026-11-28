@@ -193,7 +193,7 @@ export function RegistrationDetailView({ no }: { no: string }) {
             {canEditEntry(data.status) && (
               <Link
                 href={`/events/${data.event.slug}/register?edit=${data.no}`}
-                className={data.status === 'REJECTED' ? 'btn btn-red' : 'btn btn-ghost'}
+                className={data.status === 'REJECTED' ? 'btn btn-flag' : 'btn btn-ghost'}
               >
                 {data.status === 'REJECTED' ? t('editResubmit') : t('edit')}
               </Link>

@@ -91,7 +91,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
       {!contactOnly && (
         <div className="mt-6 flex items-center gap-4">
           <span className="text-sm font-semibold text-navy">{t('quantity')}</span>
-          <div className="flex items-center border border-line bg-card">
+          <div className="flex items-center card">
             <button
               type="button"
               onClick={() => setQuantity((value) => Math.max(1, value - 1))}
@@ -128,7 +128,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
         ) : sku?.available ? (
           <Link
             href={{ pathname: '/shop/checkout', query: { sku: sku.id, qty: quantity } }}
-            className="btn btn-red"
+            className="btn btn-flag"
           >
             {t('buyNow')}
           </Link>

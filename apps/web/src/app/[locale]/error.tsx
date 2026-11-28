@@ -17,7 +17,7 @@ export default function ErrorPage({ error, retry }: { error: Error; retry: () =>
       <h1 className="mt-6 font-serif text-3xl font-bold text-navy">{t('errorTitle')}</h1>
       <p className="mt-3 max-w-md text-muted">{t('errorDesc')}</p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={retry} className="btn btn-red">
+        <button type="button" onClick={retry} className="btn btn-flag">
           {t('retry')}
         </button>
         <Link href="/" className="btn btn-ghost">

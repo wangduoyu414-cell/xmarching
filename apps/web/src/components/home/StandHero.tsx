@@ -8,83 +8,63 @@ import { play, setSoundEnabled, useSoundEnabled, useSoundSupported } from '@/lib
 import styles from './StandHero.module.css';
 
 type Point = [x: number, y: number];
+/** d 打击乐（朱红）、b 铜管（藤黄）、g 旗舞（石青）：圆点按声部着色 */
+type Section = 'd' | 'b' | 'g';
 
-/** Verified centres of visible heads in the source photo, projected to 900 × 505. */
-const PERFORMERS: Point[] = [
-  [230, 121],
-  [259, 131],
-  [283, 139],
-  [346, 171],
-  [358, 178],
-  [374, 182],
-  [390, 190],
-  [409, 198],
-  [374, 141],
-  [397, 140],
-  [422, 139],
-  [470, 138],
-  [497, 138],
-  [511, 145],
-  [392, 150],
-  [408, 158],
-  [424, 166],
-  [446, 173],
-  [467, 167],
-  [483, 160],
-  [494, 152],
-  [480, 198],
-  [493, 191],
-  [516, 183],
-  [548, 169],
-  [562, 163],
-  [574, 159],
-  [585, 155],
-  [597, 150],
-  [608, 148],
-  [618, 142],
-  [630, 137],
-  [652, 128],
-  [665, 152],
-  [687, 166],
-  [713, 175],
-  [446, 198],
-  [425, 223],
-  [476, 223],
-  [409, 264],
-  [486, 264],
-  [405, 226],
-  [383, 235],
-  [357, 244],
-  [331, 256],
-  [304, 264],
-  [273, 276],
-  [239, 291],
-  [205, 305],
-  [165, 322],
-  [123, 340],
-  [74, 359],
-  [498, 231],
-  [546, 247],
-  [574, 259],
-  [603, 273],
-  [634, 287],
-  [673, 300],
-  [714, 319],
-  [762, 340],
-  [823, 364],
-  [324, 302],
-  [360, 325],
-  [394, 340],
-  [499, 340],
-  [535, 322],
-  [565, 305],
+/** 插画坐标系：public/art/scenes/x-field.webp（1600 × 893）缩到 900 × 502 */
+const W = 900;
+const H = 502;
+
+const line = (from: Point, to: Point, count: number): Point[] =>
+  Array.from({ length: count }, (_, i) => [
+    Math.round(from[0] + ((to[0] - from[0]) * i) / (count - 1)),
+    Math.round(from[1] + ((to[1] - from[1]) * i) / (count - 1)),
+  ]);
+
+/** 插画里 X 队形的队员：交点是鼓线，四条臂是铜管（各两列），外端是旗队。位置是示意，按插画目测 */
+const PERFORMERS: { at: Point; section: Section }[] = [
+  ...[
+    ...line([444, 150], [520, 205], 5),
+    ...line([468, 138], [545, 190], 5),
+    ...line([640, 205], [795, 150], 6),
+    ...line([655, 228], [805, 175], 5),
+    ...line([358, 318], [510, 272], 6),
+    ...line([385, 350], [500, 300], 4),
+    ...line([615, 300], [760, 398], 6),
+    ...line([650, 285], [770, 350], 4),
+  ].map((at) => ({ at, section: 'b' as const })),
+  ...(
+    [
+      [528, 232],
+      [552, 246],
+      [576, 226],
+      [598, 250],
+      [622, 238],
+      [548, 268],
+      [574, 272],
+      [600, 272],
+    ] as Point[]
+  ).map((at) => ({ at, section: 'd' as const })),
+  ...(
+    [
+      [372, 165],
+      [348, 212],
+      [380, 240],
+      [316, 320],
+      [588, 140],
+      [646, 140],
+      [832, 198],
+      [775, 272],
+      [802, 405],
+    ] as Point[]
+  ).map((at) => ({ at, section: 'g' as const })),
 ];
 
-/** SET 1 照片原位；SET 2 一笔圆（按透视压扁，右上留缺口）；SET 3 三排横队。后两个是示意 */
+/** SET 1 插画原位；SET 2 一笔圆（按透视压扁，右上留缺口）；SET 3 三排横队（远排窄、近排宽） */
 const SETS: Point[][] = (() => {
-  const count = PERFORMERS.length;
-  const s1 = PERFORMERS;
-  const [cx, cy, rx, ry, from, to] = [450, 262, 215, 110, -50, 280];
+  const s1 = PERFORMERS.map((p) => p.at);
+  const count = s1.length;
+  const [cx, cy, rx, ry, from, to] = [580, 268, 230, 108, -50, 280];
   const angle = ([x, y]: Point) => {
     const a = (Math.atan2((y - cy) / ry, (x - cx) / rx) * 180) / Math.PI;
     return (((a - from) % 360) + 360) % 360;
@@ -97,9 +77,9 @@ const SETS: Point[][] = (() => {
       s2[index] = [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
     });
   const rows: [y: number, left: number, right: number][] = [
-    [200, 250, 650],
-    [272, 205, 695],
-    [348, 150, 750],
+    [205, 400, 760],
+    [275, 340, 820],
+    [350, 280, 880],
   ];
   const byDepth = s1.map(([x, y], index) => [y, x, index] as const).sort((a, b) => a[0] - b[0]);
   const s3: Point[] = new Array(count);
@@ -114,11 +94,13 @@ const SETS: Point[][] = (() => {
   return [s1, s2, s3];
 })();
 
+const DOT: Record<Section, string> = { d: 'fill-zhu', b: 'fill-teng-deep', g: 'fill-qing' };
+
 const LENSES = {
-  all: { at: [450, 252], scale: 1, mark: [447, 213] },
-  drums: { at: [446, 237], scale: 2.3, mark: [446, 237] },
-  brass: { at: [300, 160], scale: 2.2, mark: [300, 152] },
-  guard: { at: [720, 320], scale: 2.1, mark: [735, 326] },
+  all: { at: [450, 251], scale: 1, mark: [578, 245] },
+  drums: { at: [576, 248], scale: 2.2, mark: [576, 248] },
+  brass: { at: [432, 300], scale: 2, mark: [432, 300] },
+  guard: { at: [800, 285], scale: 2, mark: [806, 262] },
 } as const satisfies Record<string, { at: Point; scale: number; mark: Point }>;
 type Lens = keyof typeof LENSES;
 const LENS_KEYS = {
@@ -130,28 +112,32 @@ const LENS_KEYS = {
 const LENS_CUES = { all: 'full', drums: 'drums', brass: 'brass', guard: 'guard' } as const;
 const SET_KEYS = ['set1', 'set2', 'set3'] as const;
 
-/** 把镜头对准的点放到画面中央，且不露出照片以外的空白 */
+/** 把镜头对准的点放到画面中央，且不露出插画以外的空白 */
 function lensTransform(lens: Lens): string {
   const { at, scale } = LENSES[lens];
   const floor = (1 - scale) * 100;
-  const x = `clamp(${floor}%, calc(50% - ${scale} * var(--field-left) - ${(scale * at[0]) / 900} * var(--field-width)), 0%)`;
-  const y = `clamp(${floor}%, calc(50% - ${scale} * var(--field-top) - ${(scale * at[1]) / 505} * var(--field-height)), 0%)`;
+  const x = `clamp(${floor}%, calc(50% - ${(scale * at[0]) / W} * 100%), 0%)`;
+  const y = `clamp(${floor}%, calc(50% - ${(scale * at[1]) / H} * 100%), 0%)`;
   return `translate(${x}, ${y}) scale(${scale})`;
 }
 
-const chip = (active: boolean, red = false) =>
+/** 方形分段控件：外面一圈细线，选中项底部一道字标蓝粗线 */
+const segmented = 'flex flex-wrap rounded-btn bg-card shadow-card';
+const segment = (active: boolean) =>
   clsx(
-    'min-h-10 border px-3 py-1 text-sm transition-colors',
+    'min-h-10 px-3 text-sm transition-colors [&+&]:border-l [&+&]:border-line',
     active
-      ? red
-        ? 'border-accent bg-accent text-white'
-        : 'border-navy bg-navy text-white'
-      : 'border-line bg-card text-ink hover:border-navy',
+      ? 'font-semibold text-navy shadow-[inset_0_-2px_0_var(--color-navy)]'
+      : 'text-muted hover:text-navy',
   );
 
+const badge =
+  'absolute rounded-btn bg-white/95 px-2.5 py-0.5 text-[13px] font-semibold text-navy shadow-card';
+
 /**
- * 首屏“看台视角”：左侧题名，右侧队形照片。可以切换镜头（全队、鼓线、铜管、旗队，X 准星跟过去），
- * 打开“队形示意”在照片上叠出点阵并走到下一个队形；“现场声”默认关闭（docs/04 §5.1 ①）。
+ * 首屏：左侧题名和队旗主按钮，右侧日场插画里的 X 队形，下面一条说明栏。镜头可切换（全队、鼓线、铜管、旗队，
+ * X 准星跟过去，准星不自转）；打开“标出队员”后插画蒙一层白，圆点按声部着色，再走到一笔圆、三排横队；
+ * “模拟音效”默认关闭。切换用方形分段控件，选中项底部一道字标蓝粗线。
  */
 export function StandHero({ year }: { year: number }) {
   const t = useTranslations('home');
@@ -161,21 +147,23 @@ export function StandHero({ year }: { year: number }) {
   const [lens, setLens] = useState<Lens>('all');
   const [drill, setDrill] = useState(false);
   const [set, setSet] = useState(0);
-  const [plateLoaded, setPlateLoaded] = useState(false);
   const { scale, mark } = LENSES[lens];
-  const onEmptyPlate = drill && set !== 0;
+  const moved = drill && set !== 0;
   const points = SETS[drill ? set : 0]!;
 
   return (
     <section className="container-content grid items-center gap-8 pb-6 pt-8 md:pt-12 lg:grid-cols-[minmax(0,3.3fr)_minmax(0,6.7fr)] lg:gap-10">
       <div>
         {locale.startsWith('zh') && (
-          <p lang="en" className="font-display text-lg italic text-brass-dark">
+          <p
+            lang="en"
+            className="font-num text-sm font-semibold uppercase tracking-[0.18em] text-faint"
+          >
             Xmarching Arts International
           </p>
         )}
-        <h1 className="mt-1 font-serif text-[2rem] font-bold leading-tight text-navy md:text-[2.5rem] lg:text-[2.1rem] xl:text-[2.5rem]">
-          <span lang="en" className="block font-display font-medium">
+        <h1 className="mt-2 font-serif text-[2rem] font-black leading-tight text-navy md:text-[2.5rem] lg:text-[2.1rem] xl:text-[2.5rem]">
+          <span lang="en" className="block">
             Xmarching
           </span>
           {t('heroName')}
@@ -196,8 +184,14 @@ export function StandHero({ year }: { year: number }) {
             ))}
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/season" className="btn btn-red">
+          <Link href="/season" className="btn btn-flag">
             {t('heroSeason', { year })}
+            <span className="count-off" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
           </Link>
           <Link href="/about" className="btn btn-ghost">
             {t('heroAbout')}
@@ -209,124 +203,100 @@ export function StandHero({ year }: { year: number }) {
         <div
           className={clsx(
             styles.frame,
-            'relative overflow-hidden bg-navy-deep [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]',
+            'relative overflow-hidden rounded-card bg-cream shadow-card [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]',
           )}
         >
           <div
             className="absolute inset-0 origin-top-left transition-transform duration-1000 ease-march"
             style={{ transform: lensTransform(lens) }}
           >
-            <picture>
-              <source
-                media="(max-width: 479px) and (max-aspect-ratio: 9/16)"
-                srcSet="/brand/formation-tall-900.webp 900w, /brand/formation-tall.webp 2304w"
-                sizes="100vw"
-              />
-              <source
-                media="(max-width: 767px) and (orientation: portrait)"
-                srcSet="/brand/formation-portrait-1200.webp 1200w, /brand/formation-portrait.webp 3200w"
-                sizes="100vw"
-              />
-              <img
-                src="/brand/formation-wide-1792.webp"
-                srcSet="/brand/formation-wide-1792.webp 1792w, /brand/formation-wide.webp 4032w"
-                sizes="(min-width: 1024px) 67vw, 100vw"
-                alt={onEmptyPlate && plateLoaded ? '' : t('heroAlt')}
-                width={4032}
-                height={1728}
-                fetchPriority="high"
-                className={clsx(
-                  'size-full object-cover transition-[filter] duration-500',
-                  drill && 'brightness-50 saturate-[.7]',
-                )}
-              />
-            </picture>
-            <div className={styles.field}>
-              {(drill || plateLoaded) && (
-                // eslint-disable-next-line @next/next/no-img-element -- 两种 WebP 已按空场坐标导出，首次打开示意时加载。
-                <img
-                  src="/brand/formation-empty-1424.webp"
-                  srcSet="/brand/formation-empty-1424.webp 1424w, /brand/formation-empty.webp 4005w"
-                  sizes="(min-width: 1024px) 54vw, 100vw"
-                  alt=""
-                  onLoad={() => setPlateLoaded(true)}
-                  width={4005}
-                  height={2250}
-                  className={clsx(
-                    'pointer-events-none absolute inset-0 size-full brightness-50 saturate-[.7] transition-opacity duration-500',
-                    onEmptyPlate && plateLoaded ? 'opacity-100' : 'opacity-0',
-                  )}
-                />
+            {/* eslint-disable-next-line @next/next/no-img-element -- 静态插画，镜头靠 CSS 变换缩放，不走图片优化 */}
+            <img
+              src="/art/scenes/x-field.webp"
+              srcSet="/art/scenes/x-field-800.webp 800w, /art/scenes/x-field.webp 1600w"
+              sizes="(min-width: 1024px) 67vw, 100vw"
+              alt={t('heroAlt')}
+              width={1600}
+              height={893}
+              fetchPriority="high"
+              className="size-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className={clsx(
+                'absolute inset-0 bg-white transition-opacity duration-500',
+                !drill ? 'opacity-0' : moved ? 'opacity-85' : 'opacity-55',
               )}
-              <svg
-                viewBox="0 0 900 505"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                className="absolute inset-0 size-full overflow-visible"
-              >
-                <g className={clsx('transition-opacity duration-500', !drill && 'opacity-0')}>
-                  {points.map(([x, y], index) => (
-                    <circle
-                      key={index}
-                      r={5}
-                      className="fill-flag-yellow stroke-white transition-transform duration-[1200ms] ease-march [stroke-width:1.4]"
-                      style={{
-                        transform: `translate(${x}px, ${y}px)`,
-                        transitionDelay: `${(index % 8) * 70}ms`,
-                      }}
-                    />
-                  ))}
-                </g>
-                {!onEmptyPlate && (
-                  <g
-                    className="transition-transform duration-1000 ease-march"
+            />
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="absolute inset-0 size-full overflow-visible"
+            >
+              <g className={clsx('transition-opacity duration-500', !drill && 'opacity-0')}>
+                {points.map(([x, y], index) => (
+                  <circle
+                    key={index}
+                    r={5.5}
+                    className={clsx(
+                      DOT[PERFORMERS[index]!.section],
+                      'stroke-white transition-transform duration-[1200ms] ease-march [stroke-width:1.6]',
+                    )}
                     style={{
-                      transform: `translate(${mark[0]}px, ${mark[1]}px) scale(${1 / scale})`,
+                      transform: `translate(${x}px, ${y}px)`,
+                      transitionDelay: `${(index % 8) * 70}ms`,
                     }}
-                  >
-                    <g className="animate-[xmark-spin_8s_linear_infinite] [filter:drop-shadow(0_0_2px_rgb(0_0_0/70%))]">
-                      <circle
-                        r={22}
-                        className="fill-navy-deep/30 stroke-white [stroke-dasharray:5_4] [stroke-width:2]"
-                      />
-                      <path
-                        d="M-12 -12 L12 12 M12 -12 L-12 12"
-                        className="stroke-flag-red [stroke-linecap:round] [stroke-width:4]"
-                      />
-                    </g>
+                  />
+                ))}
+              </g>
+              {!moved && (
+                <g
+                  className="transition-transform duration-1000 ease-march"
+                  style={{
+                    transform: `translate(${mark[0]}px, ${mark[1]}px) scale(${1 / scale})`,
+                  }}
+                >
+                  <g>
+                    <circle
+                      r={22}
+                      className="fill-white/40 stroke-navy [stroke-dasharray:5_4] [stroke-width:2]"
+                    />
+                    <path
+                      d="M-12 -12 L12 12 M12 -12 L-12 12"
+                      className="stroke-zhu [stroke-linecap:round] [stroke-width:4]"
+                    />
                   </g>
-                )}
-              </svg>
-            </div>
+                </g>
+              )}
+            </svg>
           </div>
           {drill && (
-            <span className="absolute left-3 top-3 bg-navy-deep/75 px-2.5 py-0.5 font-hand text-lg text-white">
-              {t(SET_KEYS[set]!)}
-            </span>
+            <span className={clsx(badge, 'left-3 top-3 font-num')}>{t(SET_KEYS[set]!)}</span>
           )}
-          <span className="absolute bottom-3 left-3 bg-navy-deep/75 px-2.5 py-0.5 text-[13px] tracking-widest text-white">
+          <span className={clsx(badge, 'bottom-3 left-3 tracking-widest')}>
             {t(LENS_KEYS[lens])}
           </span>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-b border-line py-2 text-xs text-faint">
+          <span className="font-num tracking-wider">{t('heroPlate', { year })}</span>
           {audioSupported && (
             <button
               type="button"
               aria-pressed={sound}
               onClick={() => setSoundEnabled(!sound)}
-              className="absolute bottom-3 right-3 inline-flex items-center gap-2 bg-navy-deep/75 px-2.5 py-1 text-[13px] text-white hover:bg-navy-deep"
+              className="inline-flex items-center gap-2 hover:text-navy"
             >
               <span
                 aria-hidden="true"
-                className={clsx(
-                  'size-2 rounded-full',
-                  sound ? 'animate-pulse bg-flag-red' : 'bg-white/45',
-                )}
+                className={clsx('size-2 rounded-full', sound ? 'bg-zhu' : 'bg-navy/30')}
               />
               {t('sound')}
             </button>
           )}
         </div>
         <div className="mt-3 flex flex-wrap justify-between gap-3">
-          <div role="group" aria-label={t('lens')} className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label={t('lens')} className={segmented}>
             {(Object.keys(LENSES) as Lens[]).map((key) => (
               <button
                 key={key}
@@ -337,13 +307,13 @@ export function StandHero({ year }: { year: number }) {
                   if (set !== 0) setSet(0);
                   play(LENS_CUES[key]);
                 }}
-                className={chip(lens === key)}
+                className={segment(lens === key)}
               >
                 {t(LENS_KEYS[key])}
               </button>
             ))}
           </div>
-          <div role="group" aria-label={t('drill')} className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               aria-pressed={drill}
@@ -351,27 +321,32 @@ export function StandHero({ year }: { year: number }) {
                 setDrill(!drill);
                 if (drill) setSet(0);
               }}
-              className={chip(drill)}
+              className={clsx(
+                'min-h-10 rounded-btn px-3 text-sm shadow-card transition-colors',
+                drill ? 'bg-navy font-semibold text-white' : 'bg-card text-ink hover:text-navy',
+              )}
             >
               {t('drill')}
             </button>
-            {SETS.map((_, index) => (
-              <button
-                key={index}
-                type="button"
-                aria-pressed={drill && set === index}
-                aria-label={t(SET_KEYS[index]!)}
-                onClick={() => {
-                  setDrill(true);
-                  if (index !== 0) setLens('all');
-                  setSet(index);
-                  play('step');
-                }}
-                className={chip(drill && set === index, true)}
-              >
-                {t(SET_KEYS[index]!)}
-              </button>
-            ))}
+            <div role="group" aria-label={t('drill')} className={segmented}>
+              {SETS.map((_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-pressed={drill && set === index}
+                  aria-label={t(SET_KEYS[index]!)}
+                  onClick={() => {
+                    setDrill(true);
+                    if (index !== 0) setLens('all');
+                    setSet(index);
+                    play('step');
+                  }}
+                  className={segment(drill && set === index)}
+                >
+                  {t(SET_KEYS[index]!)}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <figcaption className="mt-2 text-xs text-muted">

@@ -61,7 +61,7 @@ export function MyOrders() {
               <li key={order.orderNo}>
                 <Link
                   href={`/me/orders/${order.orderNo}`}
-                  className="group grid overflow-hidden border border-line bg-card transition-shadow hover:shadow-card sm:grid-cols-[minmax(0,1fr)_10rem]"
+                  className="group grid overflow-hidden card transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,1fr)_10rem]"
                 >
                   <span className="flex min-w-0 gap-4 p-4">
                     <span className="size-16 shrink-0 overflow-hidden bg-surface">

@@ -18,8 +18,11 @@
   },
   "nav": {
     "home": "ホーム",
+    "events": "大会",
     "season": "{year}シーズン",
     "experts": "殿堂",
+    "academy": "アカデミー",
+    "community": "コミュニティ",
     "learning": "学習・交流",
     "shop": "ストア",
     "about": "連盟について",
@@ -100,10 +103,10 @@
     "lensBrass": "ブラス",
     "lensGuard": "カラーガード",
     "drill": "位置を表示",
-    "set1": "写真の隊形",
+    "set1": "X隊形",
     "set2": "円相",
     "set3": "三列横隊",
-    "drillCaption": "点は写真で確認できる演奏者の位置を示します。円や横列に切り替えて隊形の変化を見られます。",
+    "drillCaption": "点はフィールド上のメンバーを示し、色はパートを表します。赤は打楽器、黄は金管、青はカラーガードです。円や横列を選ぶと、隊形の変わり方が見られます。",
     "sound": "効果音",
     "entrySeason": "年間大会・申込方法・参加費",
     "entryExperts": "世界のマーチング芸術の名匠たち",
@@ -146,6 +149,7 @@
     "hallMore": "殿堂を見る",
     "seasonIllustration": "2026 シーズンのイラスト · 宝坻体育館",
     "heroCaption": "視点を選ぶと各パートを拡大できます。",
+    "heroPlate": "{year}シーズン · X隊形 · イラスト",
     "jinbaoRole": "大会規程では津宝と Drum Corps Asia が運営団体に名を連ね、Xmarching は協力団体として記載されています。"
   },
   "status": {

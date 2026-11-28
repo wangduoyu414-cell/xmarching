@@ -64,19 +64,22 @@ export function FiveEntries({ year }: { year: number }) {
               className="group block transition-transform duration-200 ease-march hover:-translate-y-1"
             >
               <Icon
-                className="size-9 text-brass-dark transition-colors group-hover:text-accent"
+                className="size-9 text-navy transition-colors group-hover:text-brass"
                 aria-hidden="true"
               />
               <span className="mt-4 flex items-center gap-2 text-navy">
                 <span className="font-serif text-lg font-bold">{title}</span>
               </span>
               {showEnglish && (
-                <span lang="en" className="mt-0.5 block font-display text-sm italic text-muted">
+                <span
+                  lang="en"
+                  className="mt-0.5 block font-num font-semibold uppercase tracking-[0.18em] text-[11px] text-muted"
+                >
                   {en}
                 </span>
               )}
               <span className="mt-2 block text-sm leading-relaxed text-muted">{desc}</span>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-accent">
+              <span className="link-yard mt-3">
                 {t('home.learnMore')}
                 <ArrowRight
                   className="size-4 transition-transform group-hover:translate-x-1"

@@ -105,7 +105,7 @@ async function PageContent({ params, searchParams }: Props) {
               {page > 1 ? (
                 <Link
                   href={hrefFor(category, page - 1)}
-                  className="inline-flex items-center gap-1 border border-line bg-card px-3 py-2 text-navy hover:border-navy"
+                  className="inline-flex items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                   {t('prev')}
@@ -122,7 +122,7 @@ async function PageContent({ params, searchParams }: Props) {
               {page < pages ? (
                 <Link
                   href={hrefFor(category, page + 1)}
-                  className="inline-flex items-center gap-1 border border-line bg-card px-3 py-2 text-navy hover:border-navy"
+                  className="inline-flex items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy"
                 >
                   {t('next')}
                   <ChevronRight className="size-4" aria-hidden="true" />

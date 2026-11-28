@@ -11,20 +11,18 @@ import { NavLinks, type NavItem } from './NavLinks';
 import { CurrencyMenu, LocaleMenu } from './PreferenceMenus';
 
 /**
- * 顶部：字标 · 首页 赛季 名人堂 学习交流 教育 周边商品 关于我们 · 搜索 语言 币种 登录。
- * 五个服务入口按基础文案（“专家团队”改为“名人堂”，新增“教育”）；下沿是随滚动前进的码线刻度尺。
+ * 顶部：字标 · 首页 赛事 学堂 社区 名人堂 文创 关于我们 · 搜索 语言 币种 登录（docs/10 WP1.7）。
+ * 过渡期：“学堂”先到学习交流页（以后改成学堂介绍页），“社区”先到赛季回顾（节目、队伍、投票、榜单），
+ * 社区首页上线后再改；“教育”移到页脚。下沿是随滚动前进的码线刻度尺。
  */
 export function SiteHeader({ site }: { site: SiteView }) {
   const t = useTranslations('nav');
-  const home = useTranslations('home');
-  const year = site.currentSeason?.year ?? new Date().getFullYear();
   const items: NavItem[] = [
     { href: '/', label: t('home') },
-    { href: '/season', label: t('season', { year }) },
-    { href: '/review', label: home('reviewTitle') },
+    { href: '/season', label: t('events') },
+    { href: '/learning', label: t('academy') },
+    { href: '/review', label: t('community') },
     { href: '/experts', label: t('experts') },
-    { href: '/learning', label: t('learning') },
-    { href: '/education', label: t('education') },
     { href: '/shop', label: t('shop') },
     { href: '/about', label: t('about') },
   ];

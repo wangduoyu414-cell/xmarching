@@ -60,7 +60,7 @@ export function Businesses() {
         <SectionTitle title={t('businessTitle')} en="What we do" />
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {BUSINESSES.map(({ key, icon: Icon }, index) => (
-            <li key={key} className="relative border border-line bg-card p-6">
+            <li key={key} className="relative card p-6">
               <span
                 aria-hidden="true"
                 className="absolute right-4 top-3 font-num text-3xl text-brass/40"
@@ -147,7 +147,7 @@ export function BaseCards({ bases }: { bases: BaseCard[] }) {
             <li key={base.id}>
               <Link
                 href={`/about/bases/${base.slug}`}
-                className="group flex h-full flex-col border border-line bg-card transition-shadow hover:shadow-card"
+                className="group flex h-full flex-col card transition-shadow hover:shadow-lift"
               >
                 <span className="relative block aspect-[16/10] overflow-hidden bg-navy/10">
                   {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
@@ -199,14 +199,14 @@ export function JoinCallout() {
           {showEnglish && (
             <span
               lang="en"
-              className="ml-3 font-display text-lg font-medium italic text-brass-light"
+              className="ml-3 font-num font-semibold uppercase tracking-[0.18em] text-sm text-brass-light"
             >
               Join us
             </span>
           )}
         </h2>
         <p className="mt-3 max-w-2xl text-white/80">{t('joinText')}</p>
-        <Link href="/about/join" className="btn btn-red mt-6">
+        <Link href="/about/join" className="btn btn-flag btn-flag-light mt-6">
           {t('joinCta')}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>

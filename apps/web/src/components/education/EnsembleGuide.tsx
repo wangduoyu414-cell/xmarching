@@ -138,7 +138,7 @@ export function EnsembleGuide() {
         {kinds.map((kind) => (
           <li
             key={kind}
-            className="group flex flex-col items-center gap-3 border border-line bg-card px-3 py-5 text-center transition-colors hover:border-brass"
+            className="group flex flex-col items-center gap-3 card px-3 py-5 text-center transition-shadow hover:shadow-lift"
           >
             <span className="transition-transform duration-300 ease-march group-hover:-translate-y-1">
               <Pictogram kind={kind} />

@@ -53,7 +53,7 @@ export default async function TeamPage({ params }: Props) {
       />
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="grid aspect-square place-items-center overflow-hidden border border-line bg-card">
+          <div className="grid aspect-square place-items-center overflow-hidden card">
             {team.logo ? (
               // eslint-disable-next-line @next/next/no-img-element -- 队徽来自 CDN
               <img src={team.logo.url} alt="" className="size-3/4 object-contain" />

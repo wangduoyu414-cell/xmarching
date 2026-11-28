@@ -24,10 +24,7 @@ export function LatestNews({ articles }: { articles: ArticleCard[] }) {
           title={t('newsTitle')}
           en="Latest News"
           action={
-            <Link
-              href="/learning"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:text-accent"
-            >
+            <Link href="/learning" className="link-yard">
               {t('newsAll')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>

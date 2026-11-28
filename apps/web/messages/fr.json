@@ -18,8 +18,11 @@
   },
   "nav": {
     "home": "Accueil",
+    "events": "Événements",
     "season": "Saison {year}",
     "experts": "Panthéon",
+    "academy": "Académie",
+    "community": "Communauté",
     "learning": "Formation",
     "shop": "Boutique",
     "about": "À propos",
@@ -100,10 +103,10 @@
     "lensBrass": "Cuivres",
     "lensGuard": "Color guard",
     "drill": "Afficher les positions",
-    "set1": "Formation de la photo",
+    "set1": "Formation en X",
     "set2": "Cercle ensō",
     "set3": "Trois rangs",
-    "drillCaption": "Les points indiquent des musiciens visibles. Choisissez le cercle ou les rangs pour voir la formation évoluer.",
+    "drillCaption": "Les points indiquent les musiciens sur le terrain, colorés par pupitre : rouge pour les percussions, jaune pour les cuivres, bleu pour la garde. Choisissez le cercle ou les rangs pour voir comment la formation change.",
     "sound": "Effets sonores",
     "entrySeason": "Compétitions, inscriptions et frais",
     "entryExperts": "Les grands noms des arts de la marche dans le monde",
@@ -146,6 +149,7 @@
     "hallMore": "Voir le Panthéon",
     "seasonIllustration": "Illustration de la saison 2026 · Gymnase de Baodi",
     "heroCaption": "Choisissez une vue pour observer un pupitre de près.",
+    "heroPlate": "Saison {year} · formation en X · illustration",
     "jinbaoRole": "Le règlement cite Jinbao et Drum Corps Asia parmi les organisateurs, et Xmarching Arts International comme coorganisateur."
   },
   "status": {

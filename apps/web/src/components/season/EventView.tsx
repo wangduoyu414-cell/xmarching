@@ -37,7 +37,7 @@ function EntryCard({
   const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
-    <section className="relative overflow-hidden border border-line bg-card">
+    <section className="relative overflow-hidden card">
       <div className="p-5">
         <h2 className="font-serif text-lg font-bold text-navy">{t('entry')}</h2>
         {!charterFees && (
@@ -130,7 +130,7 @@ function EntryCard({
       </dl>
       <div className="border-t border-line p-5">
         {canRegister ? (
-          <Link href={`/events/${event.slug}/register`} className="btn btn-red w-full">
+          <Link href={`/events/${event.slug}/register`} className="btn btn-flag w-full">
             {t('registerOnline')}
           </Link>
         ) : ended ? (
@@ -402,7 +402,7 @@ export function EventView({
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <EntryCard event={event} online={online} hasResults={hasResults} />
           {event.customerServices.length > 0 && (
-            <section id="contacts" className="scroll-mt-24 border border-line bg-card p-5">
+            <section id="contacts" className="scroll-mt-24 card p-5">
               <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>
               <div className="space-y-6">
                 {event.customerServices.map((item) => (

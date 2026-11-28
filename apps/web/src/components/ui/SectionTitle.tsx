@@ -3,8 +3,8 @@ import { useLocale } from 'next-intl';
 import type { ReactNode } from 'react';
 
 /**
- * 栏目标题：宋体题名 + 西文小标题（英文页面不重复），下方一条码线，
- * 放在 Reveal 里时码线从左向右画出（docs/04 §4“栏目标题”）。
+ * 栏目标题：黑体粗体题名 + 灰色西文小标题（英文页面不重复），右侧可放码线链接，下方一条码线，
+ * 放在 Reveal 里时码线从左向右画出。
  */
 export function SectionTitle({
   title,
@@ -12,15 +12,12 @@ export function SectionTitle({
   align = 'left',
   tone = 'dark',
   action,
-  note,
 }: {
   title: string;
   en: string;
   align?: 'left' | 'center';
   tone?: 'dark' | 'light';
   action?: ReactNode;
-  /** 右侧的手写批注（只在大屏显示，纯装饰） */
-  note?: string;
 }) {
   const showEnglish = useLocale() !== 'en' && en !== title;
   const light = tone === 'light';
@@ -43,30 +40,12 @@ export function SectionTitle({
       {showEnglish && (
         <span
           lang="en"
-          className={clsx(
-            'font-display text-base italic md:text-lg',
-            light ? 'text-white/60' : 'text-muted',
-          )}
+          className={clsx('text-sm font-medium', light ? 'text-white/60' : 'text-faint')}
         >
           {en}
         </span>
       )}
-      {(note || action) && !center && (
-        <span className="ml-auto flex items-baseline gap-5">
-          {note && (
-            <span
-              aria-hidden="true"
-              className={clsx(
-                'hidden font-hand text-xl lg:inline',
-                light ? 'text-brass-light' : 'text-brass-dark',
-              )}
-            >
-              {note}
-            </span>
-          )}
-          {action}
-        </span>
-      )}
+      {action && !center && <span className="ml-auto flex items-baseline gap-5">{action}</span>}
       <span
         aria-hidden="true"
         className={clsx(
