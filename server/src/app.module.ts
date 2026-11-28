@@ -1,3 +1,7 @@
+import { SchoolAccess } from './domain/ecosystem/school-access';
+import { EcosystemSchools } from './domain/ecosystem/schools';
+import { TeamInvites } from './domain/ecosystem/team-invites';
+import { Guardians } from './domain/ecosystem/guardians';
 import { EcosystemPolicies } from './domain/ecosystem/policies';
 import { EcosystemFeatures } from './domain/ecosystem/features';
 import { EcosystemIdentity } from './domain/ecosystem/identity';
@@ -343,6 +347,10 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
   ],
   providers: [
     EcosystemActivity,
+    SchoolAccess,
+    EcosystemSchools,
+    TeamInvites,
+    Guardians,
     EcosystemMetrics,
     EcosystemOperations,
     OpsDigestAdapter,

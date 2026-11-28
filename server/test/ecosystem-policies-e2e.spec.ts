@@ -277,7 +277,7 @@ describe('layered policies: real HTTP / MySQL / Redis', () => {
     await http('get', resolveUrl('chat.dm.student'), 'uminor').expect(403);
     await http('get', '/api/admin/v1/policy-keys', 'limited').expect(403);
     const keys = (await http('get', '/api/admin/v1/policy-keys').expect(200)).body.data;
-    expect(keys).toHaveLength(53);
+    expect(keys).toHaveLength(55);
     expect(
       keys
         .find((k: { key: string }) => k.key === 'channel.confidential')
@@ -347,7 +347,11 @@ describe('layered policies: real HTTP / MySQL / Redis', () => {
     ).body.data;
     expect(audit.total).toBe(2);
     expect(audit.items[0].before.choice).toBe('OFF');
-    expect(audit.items[0]).toMatchObject({ beforeLocked: true, afterLocked: false, actorType: 'user' });
+    expect(audit.items[0]).toMatchObject({
+      beforeLocked: true,
+      afterLocked: false,
+      actorType: 'user',
+    });
     await db.client.scopeRole.update({ where: { id: teamRole }, data: { status: 'REVOKED' } });
     await http(
       'put',
@@ -484,9 +488,15 @@ describe('layered policies: real HTTP / MySQL / Redis', () => {
     ).toBe('OFF');
   });
   test('quiet union is exact, preview is guarded, and inherited settings are distinguishable', async () => {
-    const preview = await http('get', '/api/admin/v1/policies/resolve?keys=*&context=' + encodeURIComponent(JSON.stringify({ teamId }))).expect(200);
-    expect(preview.body.data).toHaveLength(53);
-    await http('get', '/api/admin/v1/policy-settings?scopeType=SCHOOL&scopeId=' + schoolId).expect(200);
+    const preview = await http(
+      'get',
+      '/api/admin/v1/policies/resolve?keys=*&context=' +
+        encodeURIComponent(JSON.stringify({ teamId })),
+    ).expect(200);
+    expect(preview.body.data).toHaveLength(55);
+    await http('get', '/api/admin/v1/policy-settings?scopeType=SCHOOL&scopeId=' + schoolId).expect(
+      200,
+    );
     await adminSave('SCHOOL', schoolId, 'notify.quietHours', {
       kind: 'TIME_RANGE',
       start: '12:00',

@@ -31,6 +31,12 @@ const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
   max,
 });
 export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'school.inviteDefaults': [numeric('validityHours', 1, 8760), numeric('maxUses', 1, 10000)],
+  'guardian.requests': [
+    numeric('invitationMinutes', 1, 60),
+    numeric('requestHours', 1, 720),
+    numeric('maxGuardians', 1, 5),
+  ],
   'chat.media': ['image', 'audio', 'video', 'file', 'link'].map((k) => field(k)),
   'channel.confidential': [
     field('download'),

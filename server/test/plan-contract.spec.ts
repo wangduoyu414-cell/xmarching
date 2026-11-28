@@ -70,7 +70,9 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .split('## 附录 D：')[0]
       .matchAll(/`([\w.]+)`/g),
   ].map((m) => m[1]);
-  expect(POLICY_CATALOG.map((p) => p.key).sort()).toEqual(keys.sort());
+  expect(POLICY_CATALOG.map((p) => p.key).sort()).toEqual(
+    [...keys, 'school.inviteDefaults', 'guardian.requests'].sort(),
+  );
   expect(new Set(keys).size).toBe(keys.length);
   expect(Object.values(FEATURE_DEFAULTS).every((enabled) => !enabled)).toBe(true);
   const events = [

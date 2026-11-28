@@ -2279,7 +2279,7 @@ model MetricSnapshot {
   @@map("metric_snapshots")
 }
 
-// Referenced by the foundation hierarchy; school/guardian workflows arrive in the next module.
+// School membership and guardian workflows; new entry points use the schools feature flag.
 model School {
   id           String   @id @db.Char(26)
   name         String   @db.VarChar(200)
@@ -2298,16 +2298,17 @@ model School {
 }
 
 model SchoolAffiliation {
-  id         String   @id @db.Char(26)
-  userId     String   @map("user_id") @db.Char(26)
-  schoolId   String   @map("school_id") @db.Char(26)
-  enrollYear Int      @map("enroll_year")
-  status     String   @default("PENDING") @db.VarChar(20)
-  via        String   @db.VarChar(20)
-  reviewedBy String?  @map("reviewed_by") @db.Char(26)
-  version    Int      @default(1)
-  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  id         String    @id @db.Char(26)
+  userId     String    @map("user_id") @db.Char(26)
+  schoolId   String    @map("school_id") @db.Char(26)
+  enrollYear Int       @map("enroll_year")
+  status     String    @default("PENDING") @db.VarChar(20)
+  via        String    @db.VarChar(20)
+  reviewedBy String?   @map("reviewed_by") @db.Char(26)
+  reviewedAt DateTime? @map("reviewed_at") @db.DateTime(3)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@unique([userId, schoolId])
   @@index([schoolId, status])
@@ -2331,24 +2332,112 @@ model GuardianBinding {
 }
 
 model TeamMember {
-  id          String    @id @db.Char(26)
-  teamId      String    @map("team_id") @db.Char(26)
-  personId    String?   @map("person_id") @db.Char(26)
-  userId      String?   @map("user_id") @db.Char(26)
-  role        String    @db.VarChar(30)
-  sectionCode String?   @map("section_code") @db.VarChar(64)
-  fromYear    Int?      @map("from_year")
-  toYear      Int?      @map("to_year")
-  status      String    @db.VarChar(20)
-  joinMethod  String    @map("join_method") @db.VarChar(30)
-  confirmedBy String?   @map("confirmed_by") @db.Char(26)
-  graduatedAt DateTime? @map("graduated_at") @db.DateTime(3)
-  lastShowId  String?   @map("last_show_id") @db.Char(26)
-  version     Int       @default(1)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  rejoinRequiresApproval Boolean   @default(false) @map("rejoin_requires_approval")
+  id                     String    @id @db.Char(26)
+  teamId                 String    @map("team_id") @db.Char(26)
+  personId               String?   @map("person_id") @db.Char(26)
+  userId                 String?   @map("user_id") @db.Char(26)
+  role                   String    @db.VarChar(30)
+  sectionCode            String?   @map("section_code") @db.VarChar(64)
+  fromYear               Int?      @map("from_year")
+  toYear                 Int?      @map("to_year")
+  status                 String    @db.VarChar(20)
+  joinMethod             String    @map("join_method") @db.VarChar(30)
+  confirmedBy            String?   @map("confirmed_by") @db.Char(26)
+  graduatedAt            DateTime? @map("graduated_at") @db.DateTime(3)
+  lastShowId             String?   @map("last_show_id") @db.Char(26)
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@index([teamId, status])
   @@index([userId, status])
   @@map("team_members")
+}
+
+model SchoolRequest {
+  id             String    @id @db.Char(26)
+  name           String    @db.VarChar(200)
+  regionCode     String    @map("region_code") @db.VarChar(32)
+  type           String    @db.VarChar(30)
+  note           String?   @db.Text
+  requestedBy    String    @map("requested_by") @db.Char(26)
+  status         String    @default("PENDING") @db.VarChar(20)
+  reviewedBy     String?   @map("reviewed_by") @db.Char(26)
+  reviewedAt     DateTime? @map("reviewed_at") @db.DateTime(3)
+  reviewReason   String?   @map("review_reason") @db.Text
+  mergedSchoolId String?   @map("merged_school_id") @db.Char(26)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([regionCode, status])
+  @@index([requestedBy, status])
+  @@map("school_requests")
+}
+
+model TeamInvite {
+  id          String   @id @db.Char(26)
+  teamId      String   @map("team_id") @db.Char(26)
+  code        String   @unique @db.VarChar(64)
+  expiresAt   DateTime @map("expires_at") @db.DateTime(3)
+  maxUses     Int      @map("max_uses")
+  usedCount   Int      @default(0) @map("used_count")
+  autoConfirm Boolean  @default(true) @map("auto_confirm")
+  createdBy   String   @map("created_by") @db.Char(26)
+  creatorType String   @map("creator_type") @db.VarChar(10)
+  status      String   @default("ACTIVE") @db.VarChar(20)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([teamId, status])
+  @@map("team_invites")
+}
+
+model TeamInviteUse {
+  inviteId  String   @map("invite_id") @db.Char(26)
+  userId    String   @map("user_id") @db.Char(26)
+  memberId  String   @map("member_id") @db.Char(26)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@id([inviteId, userId])
+  @@index([userId])
+  @@map("team_invite_uses")
+}
+
+model GuardianInvitation {
+  id           String    @id @db.Char(26)
+  issuerUserId String    @map("issuer_user_id") @db.Char(26)
+  inviteeRole  String    @map("invitee_role") @db.VarChar(15)
+  codeHash     String    @unique @map("code_hash") @db.Char(64)
+  expiresAt    DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt       DateTime? @map("used_at") @db.DateTime(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([issuerUserId, expiresAt])
+  @@map("guardian_invitations")
+}
+
+model GuardianRequest {
+  id              String    @id @db.Char(26)
+  childUserId     String    @map("child_user_id") @db.Char(26)
+  guardianUserId  String    @map("guardian_user_id") @db.Char(26)
+  bindingId       String    @map("binding_id") @db.Char(26)
+  responderUserId String    @map("responder_user_id") @db.Char(26)
+  kind            String    @db.VarChar(20)
+  targetId        String?   @map("target_id") @db.Char(26)
+  summary         String    @db.VarChar(200)
+  status          String    @default("PENDING") @db.VarChar(20)
+  expiresAt       DateTime  @map("expires_at") @db.DateTime(3)
+  decidedAt       DateTime? @map("decided_at") @db.DateTime(3)
+  reason          String?   @db.Text
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([guardianUserId, status])
+  @@index([childUserId, kind, status])
+  @@index([bindingId, status])
+  @@map("guardian_requests")
 }

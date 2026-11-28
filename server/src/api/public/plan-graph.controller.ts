@@ -1,5 +1,21 @@
+import { TeamInvites } from '../../domain/ecosystem/team-invites';
+import { HttpRequest } from '../../common/http';
+import { auditActor } from '../../common/audit';
+import { Idempotency } from '../../common/redis-tools';
+import { planWrite } from '../../common/plan-mutation';
 import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, Delete, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Body,
+  Query,
+  Req,
+  Param,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  HttpCode,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -36,6 +52,10 @@ import { PlanOkDto, PlanReasonDto, PlanListQueryDto } from '../../domain/ecosyst
 @ApiTags('Plan · graph · public')
 @Controller('/api/v1')
 export class PlanGraphPublicController {
+  constructor(
+    private readonly invites: TeamInvites,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('disclosures')
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getDisclosures',
@@ -548,72 +568,63 @@ export class PlanGraphPublicController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postTeamMembersIdConfirm',
-    summary: 'DRAFT · POST /api/v1/team-members/{id}/confirm',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/team-members/{id}/confirm',
+    description: 'Implemented through the school membership workflow.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(TeamMemberDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postTeamMembersIdConfirm(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_postTeamMembersIdConfirm',
-    });
+  async postTeamMembersIdConfirm(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.decision(req.principal!, id, 'CONFIRM', input.reason, auditActor(req)),
+    );
   }
 
   @Post('team-members/:id/leave')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postTeamMembersIdLeave',
-    summary: 'DRAFT · POST /api/v1/team-members/{id}/leave',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/team-members/{id}/leave',
+    description: 'Implemented through the school membership workflow.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(TeamMemberDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postTeamMembersIdLeave(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_postTeamMembersIdLeave',
-    });
+  async postTeamMembersIdLeave(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.decision(req.principal!, id, 'LEAVE', input.reason, auditActor(req)),
+    );
   }
 
   @Post('team-members/:id/reject')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postTeamMembersIdReject',
-    summary: 'DRAFT · POST /api/v1/team-members/{id}/reject',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/v1/team-members/{id}/reject',
+    description: 'Implemented through the school membership workflow.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(TeamMemberDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postTeamMembersIdReject(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_postTeamMembersIdReject',
-    });
+  async postTeamMembersIdReject(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.decision(req.principal!, id, 'REJECT', input.reason, auditActor(req)),
+    );
   }
 
   @Post('teams/:id/join-requests')

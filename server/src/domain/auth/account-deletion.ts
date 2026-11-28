@@ -193,6 +193,53 @@ export class AccountDeletion implements OnApplicationBootstrap {
           await tx.favorite.deleteMany({ where: { userId: user.id } });
           await tx.notification.deleteMany({ where: { userId: user.id } });
           await tx.activityEvent.deleteMany({ where: { userId: user.id } });
+          const children = await tx.guardianBinding.findMany({
+            where: { guardianUserId: user.id },
+            select: { childUserId: true },
+          });
+          await tx.guardianInvitation.deleteMany({ where: { issuerUserId: user.id } });
+          await tx.guardianRequest.deleteMany({
+            where: { OR: [{ childUserId: user.id }, { guardianUserId: user.id }] },
+          });
+          await tx.guardianBinding.deleteMany({
+            where: { OR: [{ childUserId: user.id }, { guardianUserId: user.id }] },
+          });
+          for (const child of children) {
+            await tx.$queryRaw`SELECT id FROM users WHERE id=${child.childUserId} FOR UPDATE`;
+            const [consent] = await tx.$queryRaw<{ consentAt: Date | null }[]>`
+              SELECT MAX(r.decided_at) AS consentAt FROM guardian_requests r
+              JOIN guardian_bindings b ON b.id=r.binding_id AND b.status='APPROVED'
+              JOIN users parent ON parent.id=b.guardian_user_id
+              WHERE r.child_user_id=${child.childUserId} AND r.kind='ONBOARDING'
+                AND r.status='APPROVED' AND parent.status='ACTIVE'`;
+            await tx.user.update({
+              where: { id: child.childUserId },
+              data: { guardianConsentAt: consent?.consentAt ?? null },
+            });
+          }
+          await tx.schoolAffiliation.deleteMany({ where: { userId: user.id } });
+          await tx.schoolRequest.updateMany({
+            where: { requestedBy: user.id },
+            data: { note: null },
+          });
+          await tx.schoolRequest.updateMany({
+            where: { requestedBy: user.id, status: 'PENDING' },
+            data: {
+              status: 'REJECTED',
+              reviewReason: 'ACCOUNT_DELETED',
+              version: { increment: 1 },
+            },
+          });
+          await tx.teamInvite.updateMany({
+            where: { createdBy: user.id, creatorType: 'user' },
+            data: { status: 'REVOKED', version: { increment: 1 } },
+          });
+          await tx.teamInviteUse.deleteMany({ where: { userId: user.id } });
+          await tx.teamMember.updateMany({
+            where: { userId: user.id },
+            data: { userId: null, status: 'LEFT', version: { increment: 1 } },
+          });
+
           await tx.membership.updateMany({
             where: { userId: user.id, status: 'PENDING' },
             data: { status: 'WITHDRAWN' },

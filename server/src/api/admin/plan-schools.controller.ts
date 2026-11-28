@@ -1,207 +1,452 @@
-import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  Controller,
+  Body,
+  Query,
+  Req,
+  Param,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  HttpCode,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { HttpRequest } from '../../common/http';
+import { Idempotency } from '../../common/redis-tools';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { EcosystemSchools } from '../../domain/ecosystem/schools';
+import { TeamInvites } from '../../domain/ecosystem/team-invites';
+import { Guardians } from '../../domain/ecosystem/guardians';
 import {
-  SchoolInputDto,
-  SchoolPatchDto,
+  GuardianBindingDto,
+  SchoolAffiliationDto,
   SchoolDto,
-  SchoolRequestDto,
+  SchoolInputDto,
+  SchoolImportInputDto,
+  SchoolImportResultDto,
   SchoolMergeInputDto,
+  SchoolPatchDto,
+  SchoolRequestDto,
+  SchoolReviewDto,
+  SchoolTeamDto,
+  TeamInviteCreateDto,
+  TeamInviteDto,
 } from '../../domain/ecosystem/schools.dto';
-import { PlanDecisionDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
-
+import { TeamMemberDto } from '../../domain/ecosystem/graph.dto';
+import {
+  PlanListQueryDto,
+  PlanReasonDto,
+  PlanDecisionDto,
+  PlanOkDto,
+} from '../../domain/ecosystem/shared.dto';
 @ApiTags('Plan · schools · admin')
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanSchoolsAdminController {
-  @Get('school-requests')
-  @ApiOperation({
-    operationId: 'PlanSchoolsAdminController_getSchoolRequests',
-    summary: 'DRAFT · GET /api/admin/v1/school-requests',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:read')
-  @ApiDataResponse(SchoolRequestDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSchoolRequests(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_getSchoolRequests',
-    });
-  }
-
+  constructor(
+    private readonly schools: EcosystemSchools,
+    private readonly invites: TeamInvites,
+    private readonly guardians: Guardians,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('schools')
+  @RequirePermissions('ecosystem_schools:read')
   @ApiOperation({
     operationId: 'PlanSchoolsAdminController_getSchools',
-    summary: 'DRAFT · GET /api/admin/v1/schools',
+    summary: 'GET /api/admin/v1/schools',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:read')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(SchoolDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSchools(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_getSchools',
-    });
+  async getSchools(@Query() query: PlanListQueryDto) {
+    return this.schools.list(query, true);
   }
-
   @Post('schools')
   @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
   @ApiOperation({
     operationId: 'PlanSchoolsAdminController_postSchools',
-    summary: 'DRAFT · POST /api/admin/v1/schools',
+    summary: 'POST /api/admin/v1/schools',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:write')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(SchoolDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSchools(@Body() _input: SchoolInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_postSchools',
-    });
+  async postSchools(@Body() input: SchoolInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () =>
+      this.schools.save(req.principal!, input, auditActor(req)),
+    );
   }
-
-  @Post('schools/merge')
+  @Post('schools/import')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanSchoolsAdminController_postSchoolsMerge',
-    summary: 'DRAFT · POST /api/admin/v1/schools/merge',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:write')
   @HttpCode(200)
-  @ApiDataResponse(SchoolDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSchoolsMerge(@Body() _input: SchoolMergeInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_postSchoolsMerge',
-    });
-  }
-
-  @Get('school-requests/:id')
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
   @ApiOperation({
-    operationId: 'PlanSchoolsAdminController_getSchoolRequestsId',
-    summary: 'DRAFT · GET /api/admin/v1/school-requests/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    operationId: 'PlanSchoolsAdminController_postSchoolsImport',
+    summary: 'Import the bundled 2026 Beijing high-school list; retain existing operator edits.',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(SchoolRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSchoolRequestsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_getSchoolRequestsId',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SchoolImportResultDto)
+  async importSchools(@Body() input: SchoolImportInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () =>
+      this.schools.importBeijing(req.principal!, input.reason, auditActor(req)),
+    );
   }
-
   @Get('schools/:id')
+  @RequirePermissions('ecosystem_schools:read')
   @ApiOperation({
     operationId: 'PlanSchoolsAdminController_getSchoolsId',
-    summary: 'DRAFT · GET /api/admin/v1/schools/{id}',
+    summary: 'GET /api/admin/v1/schools/:id',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:read')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SchoolDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSchoolsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_getSchoolsId',
-    });
+  async getSchoolsId(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.schools.detail(req.principal!, id);
   }
-
   @Patch('schools/:id')
   @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
   @ApiOperation({
     operationId: 'PlanSchoolsAdminController_patchSchoolsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/schools/{id}',
+    summary: 'PATCH /api/admin/v1/schools/:id',
     description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:write')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SchoolDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchSchoolsId(@Body() _input: SchoolPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_patchSchoolsId',
-    });
+  async patchSchoolsId(
+    @Param('id') id: string,
+    @Body() input: SchoolPatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.schools.save(req.principal!, input, auditActor(req), id),
+    );
   }
-
-  @Post('school-requests/:id/review')
+  @Post('schools/merge')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanSchoolsAdminController_postSchoolRequestsIdReview',
-    summary: 'DRAFT · POST /api/admin/v1/school-requests/{id}/review',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_schools:write')
   @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolsMerge',
+    summary: 'POST /api/admin/v1/schools/merge',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SchoolDto)
+  async postSchoolsMerge(@Body() input: SchoolMergeInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () =>
+      this.schools.merge(req.principal!, input, auditActor(req)),
+    );
+  }
+  @Get('school-requests')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getSchoolRequests',
+    summary: 'GET /api/admin/v1/school-requests',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SchoolRequestDto, { page: true })
+  async getSchoolRequests(@Query() query: PlanListQueryDto, @Req() req: HttpRequest) {
+    return this.schools.requests(req.principal!, query);
+  }
+  @Get('school-requests/:id')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getSchoolRequestsId',
+    summary: 'GET /api/admin/v1/school-requests/:id',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SchoolRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  async getSchoolRequestsId(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.schools.requestDetail(req.principal!, id);
+  }
+  @Post('school-requests/:id/review')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolRequestsIdReview',
+    summary: 'POST /api/admin/v1/school-requests/:id/review',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
   })
-  postSchoolRequestsIdReview(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'schools',
-      operationId: 'PlanSchoolsAdminController_postSchoolRequestsIdReview',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(SchoolRequestDto)
+  async postSchoolRequestsIdReview(
+    @Param('id') id: string,
+    @Body() input: SchoolReviewDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.schools.reviewRequest(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Get('schools/:id/affiliations')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getSchoolsIdAffiliations',
+    summary: 'GET /api/admin/v1/schools/:id/affiliations',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(SchoolAffiliationDto, { page: true })
+  async getSchoolsIdAffiliations(
+    @Param('id') id: string,
+    @Query() query: PlanListQueryDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.schools.affiliations(req.principal!, query, id);
+  }
+  @Post('school-affiliations/:id/review')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolAffiliationsIdReview',
+    summary: 'POST /api/admin/v1/school-affiliations/:id/review',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(SchoolAffiliationDto)
+  async postSchoolAffiliationsIdReview(
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.schools.reviewAffiliation(
+        req.principal!,
+        id,
+        input.decision,
+        input.reason ?? '后台审核',
+        auditActor(req),
+        input.version,
+      ),
+    );
+  }
+  @Get('schools/:id/teams')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getSchoolsIdTeams',
+    summary: 'GET /api/admin/v1/schools/:id/teams',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(SchoolTeamDto, { array: true })
+  async getSchoolsIdTeams(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.schools.teams(req.principal!, id);
+  }
+  @Get('schools/teams/:id/invites')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getSchoolsTeamsIdInvites',
+    summary: 'GET /api/admin/v1/schools/teams/:id/invites',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(TeamInviteDto, { page: true })
+  async getSchoolsTeamsIdInvites(
+    @Param('id') id: string,
+    @Query() query: PlanListQueryDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.invites.list(req.principal!, id, query);
+  }
+  @Post('schools/teams/:id/invites')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolsTeamsIdInvites',
+    summary: 'POST /api/admin/v1/schools/teams/:id/invites',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(TeamInviteDto)
+  async postSchoolsTeamsIdInvites(
+    @Param('id') id: string,
+    @Body() input: TeamInviteCreateDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.create(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Delete('schools/invites/:id')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_deleteSchoolsInvitesId',
+    summary: 'DELETE /api/admin/v1/schools/invites/:id',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PlanOkDto)
+  async deleteSchoolsInvitesId(@Param('id') id: string, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () =>
+      this.invites.revoke(req.principal!, id, auditActor(req)),
+    );
+  }
+  @Get('schools/teams/:id/members')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getSchoolsTeamsIdMembers',
+    summary: 'GET /api/admin/v1/schools/teams/:id/members',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(TeamMemberDto, { page: true })
+  async getSchoolsTeamsIdMembers(
+    @Param('id') id: string,
+    @Query() query: PlanListQueryDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.invites.members(req.principal!, id, query);
+  }
+  @Post('schools/members/:id/confirm')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolsMembersIdConfirm',
+    summary: 'POST /api/admin/v1/schools/members/:id/confirm',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(TeamMemberDto)
+  async postSchoolsMembersIdConfirm(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.decision(req.principal!, id, 'CONFIRM', input.reason, auditActor(req)),
+    );
+  }
+  @Post('schools/members/:id/reject')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolsMembersIdReject',
+    summary: 'POST /api/admin/v1/schools/members/:id/reject',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(TeamMemberDto)
+  async postSchoolsMembersIdReject(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.decision(req.principal!, id, 'REJECT', input.reason, auditActor(req)),
+    );
+  }
+  @Post('schools/members/:id/remove')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postSchoolsMembersIdRemove',
+    summary: 'POST /api/admin/v1/schools/members/:id/remove',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(TeamMemberDto)
+  async postSchoolsMembersIdRemove(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.invites.decision(req.principal!, id, 'LEAVE', input.reason, auditActor(req)),
+    );
+  }
+  @Get('guardian-bindings')
+  @RequirePermissions('ecosystem_schools:read')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_getGuardianBindings',
+    summary: 'GET /api/admin/v1/guardian-bindings',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(GuardianBindingDto, { page: true })
+  async getGuardianBindings(@Query() query: PlanListQueryDto, @Req() req: HttpRequest) {
+    return this.guardians.bindings(req.principal!, query);
+  }
+  @Post('guardian-bindings/:id/revoke')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @RequirePermissions('ecosystem_schools:write')
+  @ApiOperation({
+    operationId: 'PlanSchoolsAdminController_postGuardianBindingsIdRevoke',
+    summary: 'POST /api/admin/v1/guardian-bindings/:id/revoke',
+    description:
+      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PlanOkDto)
+  async postGuardianBindingsIdRevoke(
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.guardians.revoke(req.principal!, id, input.reason, auditActor(req)),
+    );
   }
 }

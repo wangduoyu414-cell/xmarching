@@ -1,5 +1,13 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.3 学校、入团与监护
+
+- 学校组 48 个操作和图谱成员确认/拒绝/退出 3 个操作已实现；新增后台名录导入、归属审核、乐团邀请码/成员与监护管理，公开端增加管理列表、监护邀请/同意/撤销。权限分别为学校范围角色和 `ecosystem_schools:read/write`；新功能默认关闭。
+- SchoolReviewDto 支持关联已有学校；SchoolDto 增加 DEMO 来源，SchoolPatchDto 可启停。邀请码创建改用可选字段 TeamInviteCreateDto，缺省采用后台配置；上限 1–10000。
+- GuardianRequestDto 增加 bindingId、responderUserId、version、ONBOARDING 和 REVOKED；GuardianChildDto 增加 bindingId/version；新增绑定列表与一次性邀请 DTO。ChildWeeklyDto 的 availableMetrics 表示已接入统计来源，其余计数暂不作为有效指标。
+- 新增学校与监护 5 表和两项可配置默认值：school.inviteDefaults（168 小时、200 人），guardian.requests（15 分钟、168 小时、2 名监护人）。撤销或注销立即移除对应同意与报告权限。
+- 已同步 OpenAPI 与 api-types。计划共 517 操作：118 implemented、22 existing、377 draft；730 路径、962 操作、1384 schema。代码/本地/外部范围及证据见 [学校交付](../docs/handoff/backend-schools-report.md)。
+
 ## 2026-11-28 · WP1.15 行为事件与每日指标
 
 - 公开 POST `/activity-events` 和后台 GET `/metrics/north-star`、`/metrics/roles`、`/metrics/cohorts` 从草案转为实现；新增 POST `/metrics/recompute`，要求运营写权限、UUID v4 幂等头和已结束的北京日期。

@@ -475,7 +475,10 @@ export class EcosystemIdentity {
     });
     if (await this.hasActiveAssignee(schoolRoles, tx))
       return { scopeType: 'SCHOOL', scopeId: schoolId };
-    let code: string | null = school.regionCode;
+    return this.reviewRegionOwner(school.regionCode, tx);
+  }
+  async reviewRegionOwner(regionCode: string, tx: Prisma.TransactionClient = this.db.client) {
+    let code: string | null = regionCode;
     const visited = new Set<string>();
     while (code && !visited.has(code)) {
       visited.add(code);

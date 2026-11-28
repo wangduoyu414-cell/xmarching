@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/schools',
+        name: ['学校与监护', 'Schools and guardians'],
+        permission: 'ecosystem_schools:read',
+      },
+      {
         path: '/ecosystem/identity',
         name: ['身份与范围角色', 'Identity & scope roles'],
         permission: 'ecosystem_foundation:read',

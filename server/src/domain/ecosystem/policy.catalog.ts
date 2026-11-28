@@ -98,6 +98,22 @@ const P: PolicyScope[] = ['PLATFORM'];
 // Ordered options are least permissive first. Business values use OVERRIDE with locked ancestors.
 export const POLICY_CATALOG: readonly PolicyDefinition[] = [
   policy(
+    'school.inviteDefaults',
+    '入团邀请码默认期限与名额',
+    'schools',
+    P,
+    'OBJECT_STRICT',
+    object({ validityHours: 168, maxUses: 200 }),
+  ),
+  policy(
+    'guardian.requests',
+    '监护邀请与同意请求期限',
+    'schools',
+    P,
+    'OBJECT_STRICT',
+    object({ invitationMinutes: 15, requestHours: 168, maxGuardians: 2 }),
+  ),
+  policy(
     'chat.dm.student',
     '学生之间私聊',
     'im',

@@ -10,12 +10,18 @@ import {
   IsArray,
   ArrayMaxSize,
   IsOptional,
+  Max,
+  MinLength,
+  Matches,
+  ArrayMinSize,
+  ArrayUnique,
 } from 'class-validator';
-import { PlanRecordDto } from './shared.dto';
+import { PlanRecordDto, PlanDecisionDto } from './shared.dto';
 
 export class SchoolInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
+  @MinLength(1)
   @MaxLength(200)
   name!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, isArray: true })
@@ -37,6 +43,10 @@ export class SchoolInputDto {
 }
 
 export class SchoolPatchDto extends PartialType(SchoolInputDto) {
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'DISABLED'] })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'DISABLED'])
+  status?: 'ACTIVE' | 'DISABLED';
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
@@ -53,8 +63,8 @@ export class SchoolDto extends PlanRecordDto {
   type!: 'JUNIOR' | 'SENIOR' | 'COMPLETE' | 'NINE_YEAR' | 'PRIMARY' | 'UNIVERSITY' | 'OTHER';
   @ApiProperty({ enum: ['ACTIVE', 'PENDING', 'MERGED', 'DISABLED'] })
   status!: 'ACTIVE' | 'PENDING' | 'MERGED' | 'DISABLED';
-  @ApiProperty({ enum: ['PUBLIC_LIST', 'ALLIANCE', 'USER_REQUEST'] })
-  source!: 'PUBLIC_LIST' | 'ALLIANCE' | 'USER_REQUEST';
+  @ApiProperty({ enum: ['PUBLIC_LIST', 'ALLIANCE', 'USER_REQUEST', 'DEMO'] })
+  source!: 'PUBLIC_LIST' | 'ALLIANCE' | 'USER_REQUEST' | 'DEMO';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   mergedIntoId?: string;
 }
@@ -62,6 +72,7 @@ export class SchoolDto extends PlanRecordDto {
 export class SchoolRequestInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
+  @MinLength(1)
   @MaxLength(200)
   name!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -108,9 +119,10 @@ export class SchoolAffiliationInputDto {
   @IsString()
   @MaxLength(64)
   schoolId!: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 1900, maximum: 2200 })
   @IsInt()
-  @Min(0)
+  @Min(1900)
+  @Max(2200)
   enrollYear!: number;
 }
 
@@ -137,9 +149,10 @@ export class TeamInviteInputDto {
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   @IsDateString()
   expiresAt!: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 10000 })
   @IsInt()
-  @Min(0)
+  @Min(1)
+  @Max(10000)
   maxUses!: number;
   @ApiPropertyOptional({ type: 'boolean' })
   @IsOptional()
@@ -184,9 +197,10 @@ export class TeamInviteLandingDto {
 export class SchoolMergeInputDto {
   @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
   @IsArray()
-  @ArrayMaxSize(200)
-  @IsString({ each: true })
-  @MaxLength(64, { each: true })
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/, { each: true })
   sourceIds!: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
@@ -199,6 +213,8 @@ export class SchoolMergeInputDto {
 }
 
 export class GuardianChildDto {
+  @ApiProperty({ type: String }) bindingId!: string;
+  @ApiProperty({ type: Number }) version!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -216,9 +232,10 @@ export class GuardianBindInputDto {
   @IsString()
   @MaxLength(64)
   childUserId!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({ type: 'string', minLength: 1, maxLength: 50 })
   @IsString()
-  @MaxLength(200)
+  @MinLength(1)
+  @MaxLength(50)
   relationship!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
@@ -227,25 +244,34 @@ export class GuardianBindInputDto {
 }
 
 export class GuardianRequestDto {
+  @ApiProperty({ type: String }) responderUserId!: string;
+  @ApiProperty({ type: String }) bindingId!: string;
+  @ApiProperty({ type: Number }) version!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   childUserId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   guardianUserId!: string;
-  @ApiProperty({ enum: ['BIND', 'PURCHASE', 'CAMERA', 'OPPORTUNITY', 'RAW_AUDIO'] })
-  kind!: 'BIND' | 'PURCHASE' | 'CAMERA' | 'OPPORTUNITY' | 'RAW_AUDIO';
+  @ApiProperty({ enum: ['BIND', 'ONBOARDING', 'PURCHASE', 'CAMERA', 'OPPORTUNITY', 'RAW_AUDIO'] })
+  kind!: 'BIND' | 'ONBOARDING' | 'PURCHASE' | 'CAMERA' | 'OPPORTUNITY' | 'RAW_AUDIO';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   targetId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   summary!: string;
-  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] })
-  status!: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'REVOKED'] })
+  status!: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'REVOKED';
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   expiresAt!: string;
 }
 
 export class ChildWeeklyDto {
+  @ApiProperty({
+    type: [String],
+    description:
+      'Only these counters have an authoritative source; other numeric fields are placeholders, not measured zeroes.',
+  })
+  availableMetrics!: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   childUserId!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
@@ -262,4 +288,62 @@ export class ChildWeeklyDto {
   homeworkSubmitted!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
   summary!: string;
+}
+
+export class SchoolReviewDto extends PlanDecisionDto {
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  mergeIntoId?: string;
+}
+export class SchoolImportInputDto {
+  @ApiProperty({ enum: ['BEIJING_HIGH_SCHOOLS_2026'] })
+  @IsIn(['BEIJING_HIGH_SCHOOLS_2026'])
+  dataset!: 'BEIJING_HIGH_SCHOOLS_2026';
+  @ApiProperty({ type: String, maxLength: 2000 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  reason!: string;
+}
+export class SchoolImportResultDto {
+  @ApiProperty({ type: Number }) created!: number;
+  @ApiProperty({ type: Number }) skipped!: number;
+  @ApiProperty({ type: String }) sourceUrl!: string;
+}
+export class GuardianInvitationInputDto {
+  @ApiProperty({ enum: ['CHILD', 'GUARDIAN'] }) @IsIn(['CHILD', 'GUARDIAN']) inviteeRole!:
+    'CHILD' | 'GUARDIAN';
+}
+export class GuardianInvitationDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({
+    type: String,
+    description: 'One-use secret. Shown only on creation; never a user lookup token.',
+  })
+  code!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ enum: ['CHILD', 'GUARDIAN'] }) inviteeRole!: 'CHILD' | 'GUARDIAN';
+  @ApiProperty({ type: String }) issuerUserId!: string;
+}
+export class GuardianConsentInputDto {
+  @ApiProperty({ enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO'] })
+  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO'])
+  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO';
+  @ApiProperty({ type: String }) @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) guardianUserId!: string;
+}
+export class GuardianBindingDto extends PlanRecordDto {
+  @ApiProperty({ type: String }) childUserId!: string;
+  @ApiProperty({ type: String }) guardianUserId!: string;
+  @ApiProperty({ type: String }) relationship!: string;
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REVOKED'] }) status!:
+    'PENDING' | 'APPROVED' | 'REVOKED';
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) boundAt?: string;
+}
+export class TeamInviteCreateDto extends PartialType(TeamInviteInputDto) {}
+export class SchoolTeamDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String }) status!: string;
+  @ApiProperty({ type: Number }) version!: number;
 }

@@ -488,6 +488,19 @@ export class EcosystemPolicies {
       load,
     );
   }
+  /** Internal business evaluation after domain authorization, using the caller's locked transaction.
+   * Unlike the settings UI, business safety defaults still apply when the policies UI is disabled. */
+  async forDomain(
+    tx: Prisma.TransactionClient,
+    key: string,
+    userId: string,
+    scope?: PolicyScopeRef,
+  ) {
+    const subject = await this.user(tx, userId);
+    const scopes = await this.personScopes(tx, userId);
+    if (scope) scopes.push(...(await this.scopeChain(tx, scope)));
+    return (await this.resolveAt([key], uniqueScopes(scopes), policyMinor(subject), tx, false))[0];
+  }
   async resolve(principal: Principal, query: PolicyResolveQueryDto) {
     if (principal.typ === 'user') await this.features.require('policies');
     const keys =

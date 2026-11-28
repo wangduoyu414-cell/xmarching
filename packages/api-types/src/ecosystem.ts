@@ -39,6 +39,84 @@ export const ecosystemCatalog = {
   },
   policies: [
     {
+      key: 'school.inviteDefaults',
+      label: '入团邀请码默认期限与名额',
+      feature: 'schools',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'validityHours',
+            value: '168',
+          },
+          {
+            key: 'maxUses',
+            value: '200',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'validityHours',
+            value: '168',
+          },
+          {
+            key: 'maxUses',
+            value: '200',
+          },
+        ],
+      },
+      options: [],
+      description: '入团邀请码默认期限与名额',
+    },
+    {
+      key: 'guardian.requests',
+      label: '监护邀请与同意请求期限',
+      feature: 'schools',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'invitationMinutes',
+            value: '15',
+          },
+          {
+            key: 'requestHours',
+            value: '168',
+          },
+          {
+            key: 'maxGuardians',
+            value: '2',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'invitationMinutes',
+            value: '15',
+          },
+          {
+            key: 'requestHours',
+            value: '168',
+          },
+          {
+            key: 'maxGuardians',
+            value: '2',
+          },
+        ],
+      },
+      options: [],
+      description: '监护邀请与同意请求期限',
+    },
+    {
       key: 'chat.dm.student',
       label: '学生之间私聊',
       feature: 'im',
