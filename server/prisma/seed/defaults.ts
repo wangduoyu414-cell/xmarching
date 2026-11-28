@@ -59,6 +59,25 @@ const jpeg = ['image/jpeg', 'image/png', 'image/webp'];
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
+  homeHero: {
+    imageFileId: null,
+    width: 1,
+    height: 1,
+    performers: [],
+    caption: {},
+    lenses: Object.fromEntries(
+      ['all', 'drums', 'brass', 'guard'].map((key) => [
+        key,
+        {
+          x: 0.5,
+          y: 0.5,
+          scale: 1,
+          markX: 0.5,
+          markY: 0.5,
+        },
+      ]),
+    ),
+  },
   'app.basic': { businessTimezone: 'Asia/Shanghai' },
   'site.basic': {
     name: {

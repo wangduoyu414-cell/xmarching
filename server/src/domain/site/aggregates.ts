@@ -9,7 +9,8 @@ import { TaggedCache } from '../../common/redis-tools';
 import { sha256 } from '../../common/crypto';
 import { Articles } from '../content/articles';
 import { PublicCatalog } from '../content/catalog-public';
-import { availableLocales } from '../content/presentation';
+import { availableLocales, ContentPresentation } from '../content/presentation';
+import { HomeHeroSettingDto } from './home-hero.dto';
 import { PublicEvents } from '../events/events-public';
 import { Events } from '../events/events';
 import { SitemapEntryDto } from './aggregate.dto';
@@ -25,10 +26,27 @@ export class SiteAggregates {
     private readonly review: PublicReview,
     private readonly votes: Votes,
     private readonly rankings: Rankings,
+    private readonly presentation: ContentPresentation,
   ) {}
   async home(lang: string, authenticated: boolean) {
     // Banners are evaluated on every request so a cached home never outlives their window.
     const banners = await this.catalog.banners(lang);
+    // Read the configured image outside the content cache so removing it takes effect immediately.
+    const configured = await this.db.client.siteSetting.findUnique({ where: { key: 'homeHero' } });
+    const value = configured?.value as unknown as HomeHeroSettingDto | undefined;
+    const locales = value?.imageFileId ? await this.db.client.locale.findMany() : [];
+    const image = await this.presentation.image(value?.imageFileId ?? null, lang, locales);
+    const hero =
+      image && value
+        ? {
+            image,
+            width: value.width,
+            height: value.height,
+            performers: value.performers,
+            lenses: value.lenses,
+            caption: resolveText(value.caption, lang, locales).value,
+          }
+        : null;
     const campaign = await this.votes.currentRow();
     const load = async () => {
       const now = new Date();
@@ -98,7 +116,7 @@ export class SiteAggregates {
           : [],
       };
     };
-    if (authenticated) return { banners, ...(await load()) };
+    if (authenticated) return { banners, hero, ...(await load()) };
     const clock = sha256(
       JSON.stringify([
         await this.events.clockKey(),
@@ -114,7 +132,7 @@ export class SiteAggregates {
       60,
       load,
     );
-    return { banners, ...content };
+    return { banners, hero, ...content };
   }
   private async articleClock() {
     const now = Date.now();

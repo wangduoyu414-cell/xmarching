@@ -11,6 +11,8 @@ import { ExchangeRates } from '../src/domain/site/fx';
 import { Prisma, Locale, Currency, Country, SiteSetting } from '../src/generated/prisma/client';
 import { contractRequest } from './support/openapi-contract';
 import { seed } from '../prisma/seed';
+import { DEFAULT_SETTINGS } from '../prisma/seed/defaults';
+import { HomeHeroSettingDto } from '../src/domain/site/home-hero.dto';
 describe('P1 settings and dictionaries', () => {
   let app: INestApplication,
     db: Db,
@@ -126,10 +128,10 @@ describe('P1 settings and dictionaries', () => {
       await db.client.$disconnect();
     }
   });
-  it('round trips all 23 typed settings and enforces versions and nested structures', async () => {
+  it('round trips all typed settings and enforces versions and nested structures', async () => {
     await api.get('/api/admin/v1/settings').expect(401);
     const all = await get('settings').expect(200);
-    expect(all.body.data).toHaveLength(23);
+    expect(all.body.data).toHaveLength(Object.keys(DEFAULT_SETTINGS).length);
     for (const row of all.body.data) {
       const saved = await put('settings/' + row.key, {
         version: row.version,
@@ -180,6 +182,68 @@ describe('P1 settings and dictionaries', () => {
         extra: true,
       },
     }).then((r) => expect(r.status).toBe(400));
+  });
+  it('publishes calibrated home imagery only after a valid versioned save', async () => {
+    const id = ulid();
+    const value = structuredClone(DEFAULT_SETTINGS.homeHero) as unknown as HomeHeroSettingDto;
+    expect((await api.get('/api/v1/home').expect(200)).body.data.hero).toBeNull();
+    await db.client.file.create({
+      data: {
+        id,
+        objectKey: 'test/home-hero/' + id,
+        originalName: 'hero.png',
+        purpose: 'CONTENT_IMAGE',
+        ownerType: 'ADMIN',
+        ownerId: adminId,
+        bucket: 'PUBLIC',
+        status: 'READY',
+        mime: 'image/png',
+        size: 123,
+        width: 800,
+        height: 500,
+      },
+    });
+    Object.assign(value, {
+      imageFileId: id,
+      width: 800,
+      height: 500,
+      performers: [{ x: 400, y: 250, section: 'd' }],
+      caption: { 'zh-CN': '联调主图', en: 'Test hero' },
+    });
+    try {
+      const saved = await setting('homeHero', value);
+      expect(saved.status).toBe(200);
+      expect(saved.body.data.imageUrls[id]).toBeTruthy();
+      const published = (await api.get('/api/v1/home?lang=en').expect(200)).body.data.hero;
+      expect(published).toMatchObject({
+        image: { id, width: 800, height: 500 },
+        width: 800,
+        height: 500,
+        performers: value.performers,
+        caption: 'Test hero',
+      });
+      expect(published.imageFileId).toBeUndefined();
+      await put('settings/homeHero', { version: saved.body.data.version - 1, value }).expect(409);
+      for (const invalid of [
+        { ...value, performers: [{ x: 801, y: 250, section: 'd' }] },
+        {
+          ...value,
+          lenses: { ...value.lenses, guard: { x: 10, y: 10, scale: 2, markX: 0, markY: 501 } },
+        },
+        { ...value, width: 799 },
+        { ...value, lenses: {} },
+      ])
+        expect((await setting('homeHero', invalid)).status).toBe(400);
+      await db.client.file.update({ where: { id }, data: { bucket: 'PRIVATE' } });
+      expect((await setting('homeHero', value)).status).toBe(400);
+      expect((await api.get('/api/v1/home?lang=en').expect(200)).body.data.hero).toBeNull();
+      await db.client.file.update({ where: { id }, data: { bucket: 'PUBLIC' } });
+      expect((await setting('homeHero', { ...value, imageFileId: null })).status).toBe(200);
+      expect((await api.get('/api/v1/home?lang=en').expect(200)).body.data.hero).toBeNull();
+    } finally {
+      await setting('homeHero', DEFAULT_SETTINGS.homeHero);
+      await db.client.file.deleteMany({ where: { id } });
+    }
   });
   it('invalidates the site response and sanitizes payment rich text before saving', async () => {
     await api.get('/api/v1/site?lang=en').expect(200);

@@ -22045,6 +22045,34 @@ export interface components {
         DashboardDtoResponse: {
             data: components["schemas"]["DashboardDto"];
         };
+        HomeHeroPerformerDto: {
+            x: number;
+            y: number;
+            /** @enum {string} */
+            section: "d" | "b" | "g";
+        };
+        HomeHeroLensDto: {
+            x: number;
+            y: number;
+            scale: number;
+            markX: number;
+            markY: number;
+        };
+        HomeHeroLensesDto: {
+            all: components["schemas"]["HomeHeroLensDto"];
+            drums: components["schemas"]["HomeHeroLensDto"];
+            brass: components["schemas"]["HomeHeroLensDto"];
+            guard: components["schemas"]["HomeHeroLensDto"];
+        };
+        HomeHeroDto: {
+            /** @description Image pixel width; all coordinates use the original image pixels */
+            width: number;
+            height: number;
+            performers: components["schemas"]["HomeHeroPerformerDto"][];
+            lenses: components["schemas"]["HomeHeroLensesDto"];
+            image: components["schemas"]["ImageDto"];
+            caption?: string;
+        };
         BannerLinkDto: {
             /** @enum {string} */
             type: "NONE" | "EVENT" | "ARTICLE" | "PRODUCT" | "WORK" | "PAGE" | "URL";
@@ -22189,6 +22217,7 @@ export interface components {
             endAt: string;
         };
         HomeViewDto: {
+            hero: components["schemas"]["HomeHeroDto"] | null;
             banners: components["schemas"]["BannerItemDto"][];
             upcomingEvents: components["schemas"]["EventCardDto"][];
             latestNews: components["schemas"]["ArticleCardDto"][];
@@ -22612,6 +22641,18 @@ export interface components {
             /** @default 0 */
             sort: number;
         };
+        HomeHeroSettingDto: {
+            /** @description null uses the built-in website illustration */
+            imageFileId: string | null;
+            /** @description Image pixel width; all coordinates use the original image pixels */
+            width: number;
+            height: number;
+            performers: components["schemas"]["HomeHeroPerformerDto"][];
+            lenses: components["schemas"]["HomeHeroLensesDto"];
+            caption: {
+                [key: string]: string;
+            };
+        };
         AppBasicSettingDto: {
             /** @enum {string} */
             businessTimezone: "Asia/Shanghai";
@@ -22813,7 +22854,7 @@ export interface components {
                 [key: string]: string;
             };
             key: string;
-            value: components["schemas"]["AppBasicSettingDto"] | components["schemas"]["SiteBasicSettingDto"] | components["schemas"]["SiteContactSettingDto"] | components["schemas"]["SiteIcpSettingDto"] | components["schemas"]["SiteSeoSettingDto"] | components["schemas"]["FeaturesSettingDto"] | components["schemas"]["AuthPolicySettingDto"] | components["schemas"]["SmsLimitsSettingDto"] | components["schemas"]["EmailLimitsSettingDto"] | components["schemas"]["CaptchaSettingDto"] | components["schemas"]["I18nSettingDto"] | components["schemas"]["FxSettingDto"] | components["schemas"]["OrderSettingDto"] | components["schemas"]["RegistrationSettingDto"] | components["schemas"]["MembershipSettingDto"] | components["schemas"]["MessageSettingDto"] | components["schemas"]["VoteSettingDto"] | components["schemas"]["RankingSettingDto"] | components["schemas"]["UploadLimitsSettingDto"] | components["schemas"]["NotificationSettingDto"] | components["schemas"]["RetentionSettingDto"] | components["schemas"]["ModerationSettingDto"] | components["schemas"]["SocialSettingItemDto"][];
+            value: components["schemas"]["HomeHeroSettingDto"] | components["schemas"]["AppBasicSettingDto"] | components["schemas"]["SiteBasicSettingDto"] | components["schemas"]["SiteContactSettingDto"] | components["schemas"]["SiteIcpSettingDto"] | components["schemas"]["SiteSeoSettingDto"] | components["schemas"]["FeaturesSettingDto"] | components["schemas"]["AuthPolicySettingDto"] | components["schemas"]["SmsLimitsSettingDto"] | components["schemas"]["EmailLimitsSettingDto"] | components["schemas"]["CaptchaSettingDto"] | components["schemas"]["I18nSettingDto"] | components["schemas"]["FxSettingDto"] | components["schemas"]["OrderSettingDto"] | components["schemas"]["RegistrationSettingDto"] | components["schemas"]["MembershipSettingDto"] | components["schemas"]["MessageSettingDto"] | components["schemas"]["VoteSettingDto"] | components["schemas"]["RankingSettingDto"] | components["schemas"]["UploadLimitsSettingDto"] | components["schemas"]["NotificationSettingDto"] | components["schemas"]["RetentionSettingDto"] | components["schemas"]["ModerationSettingDto"] | components["schemas"]["SocialSettingItemDto"][];
             version: number;
             /** Format: date-time */
             updatedAt: string;
@@ -22831,7 +22872,7 @@ export interface components {
              */
             socialFormat?: 2;
             version: number;
-            value: components["schemas"]["AppBasicSettingDto"] | components["schemas"]["SiteBasicSettingDto"] | components["schemas"]["SiteContactSettingDto"] | components["schemas"]["SiteIcpSettingDto"] | components["schemas"]["SiteSeoSettingDto"] | components["schemas"]["FeaturesSettingDto"] | components["schemas"]["AuthPolicySettingDto"] | components["schemas"]["SmsLimitsSettingDto"] | components["schemas"]["EmailLimitsSettingDto"] | components["schemas"]["CaptchaSettingDto"] | components["schemas"]["I18nSettingDto"] | components["schemas"]["FxSettingDto"] | components["schemas"]["OrderSettingDto"] | components["schemas"]["RegistrationSettingDto"] | components["schemas"]["MembershipSettingDto"] | components["schemas"]["MessageSettingDto"] | components["schemas"]["VoteSettingDto"] | components["schemas"]["RankingSettingDto"] | components["schemas"]["UploadLimitsSettingDto"] | components["schemas"]["NotificationSettingDto"] | components["schemas"]["RetentionSettingDto"] | components["schemas"]["ModerationSettingDto"] | components["schemas"]["SocialSettingItemDto"][];
+            value: components["schemas"]["HomeHeroSettingDto"] | components["schemas"]["AppBasicSettingDto"] | components["schemas"]["SiteBasicSettingDto"] | components["schemas"]["SiteContactSettingDto"] | components["schemas"]["SiteIcpSettingDto"] | components["schemas"]["SiteSeoSettingDto"] | components["schemas"]["FeaturesSettingDto"] | components["schemas"]["AuthPolicySettingDto"] | components["schemas"]["SmsLimitsSettingDto"] | components["schemas"]["EmailLimitsSettingDto"] | components["schemas"]["CaptchaSettingDto"] | components["schemas"]["I18nSettingDto"] | components["schemas"]["FxSettingDto"] | components["schemas"]["OrderSettingDto"] | components["schemas"]["RegistrationSettingDto"] | components["schemas"]["MembershipSettingDto"] | components["schemas"]["MessageSettingDto"] | components["schemas"]["VoteSettingDto"] | components["schemas"]["RankingSettingDto"] | components["schemas"]["UploadLimitsSettingDto"] | components["schemas"]["NotificationSettingDto"] | components["schemas"]["RetentionSettingDto"] | components["schemas"]["ModerationSettingDto"] | components["schemas"]["SocialSettingItemDto"][];
         };
         ExchangeRatesDto: {
             /** @enum {string} */

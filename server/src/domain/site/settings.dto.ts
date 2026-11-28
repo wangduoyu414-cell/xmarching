@@ -1,4 +1,5 @@
 import { SOCIAL_PLATFORMS, SOCIAL_PLACEMENTS, type SocialPlacement } from './social';
+import { HomeHeroSettingDto } from './home-hero.dto';
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -547,6 +548,7 @@ export class ModerationSettingDto {
   sensitiveWords!: string[];
 }
 export const SETTING_TYPES = {
+  homeHero: HomeHeroSettingDto,
   'app.basic': AppBasicSettingDto,
   'site.basic': SiteBasicSettingDto,
   'site.contact': SiteContactSettingDto,

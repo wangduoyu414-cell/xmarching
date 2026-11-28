@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · FR-24 首页主图
+
+- `GET /home` 新增 `hero: HomeHeroDto | null`；站点设置 `homeHero` 保存图片、原图像素坐标、队员声部、四个镜头与多语言说明。默认无图片，官网继续使用内置插画。
+- 迁移 42 只新增默认设置；后台“设置→首页主图”支持上传、标点、拖动、镜头预览与版本校验。OpenAPI/api-types 同步，前端接法及验证见 [联调记录](../docs/handoff/backend-frontend-requests-report.md)。
+
 ## 2026-11-28 · 社区概览与公开档案演示
 
 - 新增 `GET /community/overview`，公开赛季阶段、赛事日期、真实指标与年鉴状态；开关关闭返回 null，问答数随社区模块接入。OpenAPI/api-types 同步，复用已有数据表与后台。

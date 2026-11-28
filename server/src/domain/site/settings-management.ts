@@ -16,6 +16,9 @@ import { LEGACY_SOCIAL_PLATFORMS } from './social';
 import { lockConfiguration } from './configuration';
 import { SETTING_TYPES, SettingWriteDto, SocialSettingItemDto } from './settings.dto';
 import { DEFAULT_SETTINGS } from '../../../prisma/seed/defaults';
+import { ContentPresentation } from '../content/presentation';
+import { HomeHeroSettingDto } from './home-hero.dto';
+import { validateHeroCoordinates } from './home-hero';
 const select = { key: true, value: true, version: true, updatedAt: true } as const;
 const fail = (field: string, message = 'Invalid setting value'): never => {
   throw new BizException('VALIDATION_FAILED', 400, [{ field: 'value.' + field, message }]);
@@ -39,11 +42,17 @@ export class SettingsManagement {
     private readonly rich: RichText,
     private readonly search: Search,
     private readonly fx: ExchangeRates,
+    private readonly presentation: ContentPresentation,
   ) {}
   list() {
     return this.db.client.siteSetting.findMany({ select, orderBy: { key: 'asc' } });
   }
   private async present<T extends { key: string; value: Prisma.JsonValue }>(row: T) {
+    if (row.key === 'homeHero') {
+      const { imageFileId } = row.value as unknown as HomeHeroSettingDto;
+      const file = await this.presentation.fileRef(imageFileId);
+      return { ...row, imageUrls: file?.url ? { [file.id]: file.url } : {} };
+    }
     if (row.key !== 'site.social') return row;
     return {
       ...row,
@@ -130,6 +139,17 @@ export class SettingsManagement {
           for (const field of ['logoFileId', 'faviconFileId']) {
             if (value[field] !== null) value[field] = await file(value[field], 'CONTENT_IMAGE');
           }
+        if (key === 'homeHero') {
+          const hero = value as unknown as HomeHeroSettingDto;
+          validateHeroCoordinates(hero);
+          validateLText(hero.caption, locales, false, 'value.caption');
+          if (hero.imageFileId !== null) {
+            await file(hero.imageFileId, 'CONTENT_IMAGE');
+            const image = await tx.file.findUniqueOrThrow({ where: { id: hero.imageFileId } });
+            if (image.width !== hero.width || image.height !== hero.height)
+              fail('width', 'Use the uploaded image pixel dimensions');
+          }
+        }
         if (key === 'site.social')
           for (const [i, item] of (value as unknown as SocialSettingItemDto[]).entries()) {
             item.id ??= item.platform;

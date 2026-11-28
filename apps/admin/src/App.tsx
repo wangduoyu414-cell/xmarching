@@ -1,4 +1,5 @@
 import { LearningCommercePage } from './ecosystem/LearningCommercePage';
+import { HomeHeroPage } from './pages/HomeHeroPage';
 import { CampsPage } from './ecosystem/CampsPage';
 import { HomeworkPage } from './ecosystem/HomeworkPage';
 import { AttendancePage } from './ecosystem/AttendancePage';
@@ -47,6 +48,7 @@ import { MarketingDesk } from './management/Marketing';
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+  '/settings/home-hero': () => <HomeHeroPage />,
   '/': () => <DashboardPage />,
   '/ecosystem/identity': () => <ScopeRolesPage />,
   '/ecosystem/settings': () => <FoundationSettingsPage />,

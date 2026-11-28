@@ -316,6 +316,11 @@ export const MENU: MenuNode[] = [
         permission: 'setting:read',
       },
       {
+        path: '/settings/home-hero',
+        name: ['首页主图', 'Homepage hero'],
+        permission: 'setting:read',
+      },
+      {
         path: '/settings/social',
         name: ['官方社媒账号', 'Official social accounts'],
         permission: 'setting:read',

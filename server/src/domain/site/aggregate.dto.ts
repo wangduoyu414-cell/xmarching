@@ -9,6 +9,7 @@ import {
 } from '../content/catalog-public.dto';
 import { ArticleCardDto } from '../content/article.dto';
 import { EventCardDto } from '../events/event-public.dto';
+import { HomeHeroDto } from './home-hero.dto';
 export class HomeVoteDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
@@ -16,6 +17,7 @@ export class HomeVoteDto {
   @ApiProperty({ type: String, format: 'date-time' }) endAt!: Date;
 }
 export class HomeViewDto {
+  @ApiProperty({ type: HomeHeroDto, nullable: true }) hero!: HomeHeroDto | null;
   @ApiProperty({ type: [BannerItemDto] }) banners!: BannerItemDto[];
   @ApiProperty({ type: [EventCardDto] }) upcomingEvents!: EventCardDto[];
   @ApiProperty({ type: [ArticleCardDto] }) latestNews!: ArticleCardDto[];

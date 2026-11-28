@@ -30,7 +30,7 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 证据在 `server/.local/full-plan/`：`test:e2e --runTestsByPath test/ecosystem-graph-e2e.spec.ts test/curriculum-e2e.spec.ts test/disclosures-e2e.spec.ts` 13 通过（frontend-views-e2e.log）；补齐实际视频/成绩/核验及草稿赛季用例后，档案 6 项再次通过（frontend-views-graph-final.log）。契约 6 通过；编译、变更 lint、api-types typecheck、admin build/样式通过（frontend-views-* 日志）。后台实际保存并重新读取简介、完整要领和错误，0 控制台错误；临时账号已删除、开关仍全关（frontend-views-browser.txt、frontend-views-ui-cleanup.log）。独立静态复核指出草稿赛季遗漏，已修正并通过上述回归；不等于发布门禁。
 
-FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-24 后续接首页配置。
+FR-19 见上；FR-20 随官网/学堂联合部署；FR-21 见上。FR-24 见下方首页配置。
 
 ## FR-13–16
 
@@ -75,3 +75,11 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - `GET /community/overview?lang=` 返回当前赛季阶段、按赛事当地日期显示的开赛/报名截止、真实计数和年鉴发布状态。活跃乐团复用 north_star_teams 最新快照，附 activeTeamsAsOf；节目只计当前公开乐团下的公开节目，新机构计本季认领通过且当前公开的机构。所属开关关闭或没有指标快照时为 null。answeredQuestions 暂为 null，步骤 7 接真实问答后补齐。
 - FR-21 的显式开发命令现增加 organizations，共七项开关；仅发布未经编辑的初始档案。节目 `/shows/0000000000744C53ADA04A7C82` 含已确认署名、曲目、四秒 MOCK 作品和成绩；成年人物 `/people/demo-graph-arranger`、机构 `/orgs/demo-graph-studio` 均可公开读取。普通 seed 默认值不变，撤回/人工编辑记录不重新发布。
 - 验证：2 项概览 HTTP 端到端、9 项既有种子/契约单元通过；OpenAPI 导出、类型生成/typecheck、ESLint 通过。开发命令重跑记录与版本不变，3 个档案 HTTP 均 200，节目四类关联均非空。证据：`server/.local/full-plan/overview-{e2e,unit-contract,export,types,typecheck,lint}.log`、`graph-preview-verify.log`。
+
+## FR-24 首页主图（2026-11-28）
+
+代码完成、本地流程完成；官网待 Claude 接 `GET /home` 的 hero，北京待部署，外部平台实测不涉及。hero 为 null 时沿用官网内置插画；非 null 含 image、width/height、performers、lenses（all/drums/brass/guard）与按 lang 解析的 caption。所有坐标采用原图像素，scale 为 1–8；不使用缩略图像素。
+
+后台“设置→首页主图”复用现有图片上传与站点设置接口，提供标点、拖动/键盘微调、声部、四镜头中心和准星、实时预览、撤销移除与版本冲突保护。更换图片清空原标点并重置镜头；恢复内置插画须保存。迁移 42 默认 imageFileId=null，不覆盖已有配置。临时演示验收后恢复默认。
+
+验证：settings/aggregates 12 项端到端、7 项单元/契约通过，含私有图片拒绝、越界/尺寸校验、版本冲突和取消配置即时生效。导出、类型生成/typecheck、lint、后台构建/样式检查通过；初次后台构建的 React ref 类型错误已修正，既有 Vite 大包警告保留。浏览器完成新增点、方向键、拖动、放大与保存重读，控制台零错误；临时账号已清理。证据：`server/.local/full-plan/hero-{e2e,unit-contract,export,types,typecheck,lint,admin-build-final,style,ui-cleanup}.log`、`hero-browser.txt`。

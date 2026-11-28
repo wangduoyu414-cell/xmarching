@@ -206542,6 +206542,127 @@
           "data"
         ]
       },
+      "HomeHeroPerformerDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "d",
+              "b",
+              "g"
+            ]
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "section"
+        ]
+      },
+      "HomeHeroLensDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "markX": {
+            "type": "number",
+            "minimum": 0
+          },
+          "markY": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "scale",
+          "markX",
+          "markY"
+        ]
+      },
+      "HomeHeroLensesDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/HomeHeroLensDto"
+          },
+          "drums": {
+            "$ref": "#/components/schemas/HomeHeroLensDto"
+          },
+          "brass": {
+            "$ref": "#/components/schemas/HomeHeroLensDto"
+          },
+          "guard": {
+            "$ref": "#/components/schemas/HomeHeroLensDto"
+          }
+        },
+        "required": [
+          "all",
+          "drums",
+          "brass",
+          "guard"
+        ]
+      },
+      "HomeHeroDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384,
+            "description": "Image pixel width; all coordinates use the original image pixels"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384
+          },
+          "performers": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeHeroPerformerDto"
+            }
+          },
+          "lenses": {
+            "$ref": "#/components/schemas/HomeHeroLensesDto"
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageDto"
+          },
+          "caption": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "performers",
+          "lenses",
+          "image"
+        ]
+      },
       "BannerLinkDto": {
         "type": "object",
         "properties": {
@@ -207121,6 +207242,15 @@
       "HomeViewDto": {
         "type": "object",
         "properties": {
+          "hero": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeHeroDto"
+              }
+            ]
+          },
           "banners": {
             "type": "array",
             "items": {
@@ -207186,6 +207316,7 @@
           }
         },
         "required": [
+          "hero",
           "banners",
           "upcomingEvents",
           "latestNews",
@@ -208877,6 +209008,51 @@
           }
         }
       },
+      "HomeHeroSettingDto": {
+        "type": "object",
+        "properties": {
+          "imageFileId": {
+            "type": "string",
+            "nullable": true,
+            "description": "null uses the built-in website illustration"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384,
+            "description": "Image pixel width; all coordinates use the original image pixels"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384
+          },
+          "performers": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeHeroPerformerDto"
+            }
+          },
+          "lenses": {
+            "$ref": "#/components/schemas/HomeHeroLensesDto"
+          },
+          "caption": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "imageFileId",
+          "width",
+          "height",
+          "performers",
+          "lenses",
+          "caption"
+        ]
+      },
       "AppBasicSettingDto": {
         "type": "object",
         "properties": {
@@ -209733,6 +209909,9 @@
           "value": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/HomeHeroSettingDto"
+              },
+              {
                 "$ref": "#/components/schemas/AppBasicSettingDto"
               },
               {
@@ -209868,6 +210047,9 @@
           },
           "value": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeHeroSettingDto"
+              },
               {
                 "$ref": "#/components/schemas/AppBasicSettingDto"
               },
