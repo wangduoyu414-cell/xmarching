@@ -420,6 +420,11 @@ export class GraphCatalog {
         if (old.mergedIntoId || (version !== undefined && old.version !== version))
           throw new BizException('VERSION_CONFLICT');
         if (action === 'publish') {
+          if (
+            kind === 'orgs' &&
+            !(await tx.region.findFirst({ where: { code: String(old.regionCode), enabled: true } }))
+          )
+            throw new BizException('INVALID_STATE_TRANSITION', 422, { field: 'regionCode' });
           if (kind === 'people') {
             const user = old.userId
               ? await tx.user.findFirst({ where: { id: String(old.userId), status: 'ACTIVE' } })
