@@ -1,5 +1,19 @@
 # 前端联调补充
 
+## FR-21 本机演示入口（2026-11-28）
+
+代码完成、本机流程完成；外部平台未实测，北京未改。已在本机开发库执行：
+
+```sh
+NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
+```
+
+该显式命令只接受 localhost/127.0.0.1 开发库，启用 identity、schools、learning、graph、claims、yearbook 六个开关，发布既有“关节活动”演示课/时间轴及初始 2026 演示年鉴，复用有效乐团核验码。普通 seed 和新开关默认值不变；不覆盖人工编辑的年鉴，不恢复已撤销核验码。
+
+本机 API：`/api/v1/courses/demo-joint-activities`；课时 `00000000003FA417B704B43250`；`/api/v1/yearbook/2026`；`/api/v1/verify/0000000000E64EFE479E5285`。这份课只含方案片段，供页面联调。
+
+3 项种子边界单元通过，lint 通过；命令重跑内容/版本不变，课程、课时、时间轴、年鉴、核验 5 个真实本机 HTTP 请求均 200，核验 valid=true。证据：`server/.local/full-plan/dev-preview-unit-final.log`、`dev-preview-lint.log`、`dev-preview-verify-final.log`。首轮脚本类型和验收路径错误已修正；未改 HTTP 契约。
+
 ## FR-17、18、22（2026-11-28）
 
 代码完成、本地流程完成；北京未部署，视频仅 MOCK，外部平台未实测。
@@ -12,7 +26,7 @@
 
 证据在 `server/.local/full-plan/`：`test:e2e --runTestsByPath test/ecosystem-graph-e2e.spec.ts test/curriculum-e2e.spec.ts test/disclosures-e2e.spec.ts` 13 通过（frontend-views-e2e.log）；补齐实际视频/成绩/核验及草稿赛季用例后，档案 6 项再次通过（frontend-views-graph-final.log）。契约 6 通过；编译、变更 lint、api-types typecheck、admin build/样式通过（frontend-views-* 日志）。后台实际保存并重新读取简介、完整要领和错误，0 控制台错误；临时账号已删除、开关仍全关（frontend-views-browser.txt、frontend-views-ui-cleanup.log）。独立静态复核指出草稿赛季遗漏，已修正并通过上述回归；不等于发布门禁。
 
-FR-19 随作业模块；FR-20 随官网/学堂联合部署；FR-21 将提供显式的本机演示入口，默认种子和北京仍保持关闭。FR-23–25 后续按所属模块处理。
+FR-19 随作业模块；FR-20 随官网/学堂联合部署；FR-21 见上。FR-23–25 后续按所属模块处理。
 
 ## FR-13–16
 
