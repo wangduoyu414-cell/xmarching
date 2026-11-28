@@ -11,8 +11,8 @@
 
 | 线 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|
-| A. 11 月调整 | 代码完成，已提交（`28eb50d`）；待部署 | 进行中：国旗、队伍卡、获奖榜、支付与社媒展示、账号页已做（`5c121b1`），其余见 [revamp-2026-11-progress](revamp-2026-11-progress.md) | — |
-| B. 日场改版 | 代码、本地流程完成：`3275c86`，见 backend-phase0-report；待部署 | 进行中：外框完成，未提交，见 [rizhang-migration-progress](rizhang-migration-progress.md) | — |
+| A. 11 月调整 | 代码完成，已随 `57c4f1a` 部署；[验收站证据](backend-beijing-2026-11-28.md) | 进行中：国旗、队伍卡、获奖榜、支付与社媒展示、账号页已做（`5c121b1`），其余见 [revamp-2026-11-progress](revamp-2026-11-progress.md) | — |
+| B. 日场改版 | 代码、本地流程完成；已随 `57c4f1a` 部署，见 [验收站证据](backend-beijing-2026-11-28.md) | 进行中：外框完成，未提交，见 [rizhang-migration-progress](rizhang-migration-progress.md) | — |
 
 ## 10 号计划
 

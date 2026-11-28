@@ -4,9 +4,9 @@
 
 ## 当前发布与凭据
 
-- 应用代码放在 `/srv/xmarching/releases/9c308d880f6a/source`。其中 `SOURCE.sha256` 是完整文件清单，其 SHA-256 为 `9c308d880f6a8cabbb06efc99d79113bd1a8ae4f1ad0a933d1718882e12992a7`。部署参数单独保存在同级 `ops` 目录。
-- 此次更新 API、官网和管理台，增加可按展示位置维护的社媒目录；后台入口为「设置 → 官方社媒账号」。上一版本 `80e5f4e653b7` 的图片编辑及工作台导览继续可用。不运行初始化、迁移或数据导入，原有四个账号无需转换。
-- 回切前核对 `site.social` 的版本与发布时的值摘要。若运营人员已保存新格式（展示位置、自定义 Logo 或同平台多个账号），保留新版 API，再回切前端或前滚修复。旧 API 无法识别新展示范围。
+- 当前发布为 Git 提交 `57c4f1a9087370b360f883d9b7465bcb013dab9f`，目录 `/srv/xmarching/releases/57c4f1a90873`。源码清单 SHA-256 为 `c93fd4056e4ff0aa6fffef22b7660ceff7d80332851e062aba239b7ed59a5377`；`RELEASE.json` 记录三个运行镜像摘要、备份和回切来源。详见 [11 月更新证据](../../docs/handoff/backend-beijing-2026-11-28.md)。
+- 已更新 11 月后端调整及 Claude 已提交的两批日场页面，执行两项增量迁移；未运行安装 seed，原有文章和账号保留。尚未包含 `8231fa5` 的完整草案接口或 `40eb8b1` 的身份模块，后续按模块联调后更新。
+- 上一版本 `9c308d880f6a` 是历史源码清单标识，不是 Git 提交号。旧目录和镜像保留。新版本可能写入新增枚举值；回切旧 API 前须核对新报名、收藏、文件用途及投票数据的兼容性，否则保留新版 API，回切前端或前滚修复。
 - `/srv/xmarching/shared/acceptance.env` 和 `access.txt` 仅 root 可读。前者是运行配置，后者只含验收人员需要的入口与账号。验收时已完成管理员首次改密，交接卡中为可登录的当前密码。前台验收账号使用测试邮箱，与注册协议及真实用户资料分开。交接卡只列官网测试账号和后台管理账号。
 - 宿主 Nginx 的专属站点为 `/etc/nginx/sites-available/xmarching-acceptance`，共用片段为 `/etc/nginx/snippets/xmarching-acceptance.conf`。两个域名都关闭 HTTP Basic 验证。曾通过浏览器验证的访客再次打开页面时，响应会清除旧的 `xm_qa` Cookie。上传由应用发放签名，私有文件由对象存储验证访问权限。
 - `init-credentials.py` 仅用于首次创建全套凭据，拒绝覆盖已有配置。`create-member.cjs` 在明确的北京验收环境内创建一个合成访客，只从标准输入读密码。密码卡、数据库导出和密钥保存在受限目录。
@@ -17,18 +17,18 @@
 以下命令在北京主机的受限管理会话中运行，按实际发布目录设置版本，不要将读取到的密钥输出到终端日志。
 
 ```sh
-release=9c308d880f6a
+release=57c4f1a90873
 base=/srv/xmarching/releases/$release
 dc() {
   sudo -n env RELEASE_ID="$release" docker compose \
-    --env-file /srv/xmarching/shared/acceptance.env -f "$base/ops/compose.yml" "$@"
+    --env-file /srv/xmarching/shared/acceptance.env -f "$base/ops/compose.yml" -f "$base/ops/upgrade.override.yml" "$@"
 }
 dc ps -a
 (cd "$base/source" && sha256sum --quiet -c SOURCE.sha256)
 dc logs --tail 40 init
 ```
 
-更新时先生成下一版本的完整源码清单和 Linux amd64 镜像，核对镜像标签、平台与摘要后载入北京。用仓库备份工具另存数据库，自有文件桶和密钥环也要进入受限备份。确认新版本迁移与回切兼容后，使用新的 `release` 与对应 Compose 文件执行 `dc up -d --pull never`。更新后应检查两个页面能匿名打开，未登录访问管理数据和个人中心 API 应返回 401。旧版本的目录和镜像可用于回切，涉及不兼容迁移时应使用已核验的独立恢复数据与对应密钥。
+更新时先生成下一版本的完整源码清单和 Linux amd64 镜像，核对镜像标签、平台与摘要后载入北京。用仓库备份工具另存数据库，自有文件桶和密钥环也要进入受限备份。确认新版本迁移与回切兼容后，使用新的 `release` 与对应 Compose 文件，先 `dc run --rm --no-deps -T init pnpm db:migrate < /dev/null`，再 `dc up -d --no-deps --pull never server web admin < /dev/null`。已有验收环境必须叠加 `upgrade.override.yml`，它关闭安装 init 的默认 seed；迁移只在备份校验后显式执行。应用健康且公网检查通过后原子切换 `current`。更新后应检查两个页面能匿名打开，未登录访问管理数据和个人中心 API 应返回 401。旧版本的目录和镜像可用于回切，涉及不兼容迁移时应使用已核验的独立恢复数据与对应密钥。
 
 ```sh
 sudo -n env RELEASE_ID="$release" bash "$base/source/deploy/backup-mysql.sh" \

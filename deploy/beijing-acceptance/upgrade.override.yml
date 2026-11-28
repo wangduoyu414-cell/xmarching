@@ -1,0 +1,5 @@
+# Existing acceptance environment only: run migrations explicitly after backup.
+# Never rerun installation seeds over operator-managed content during an upgrade.
+services:
+  init:
+    command: ["true"]
