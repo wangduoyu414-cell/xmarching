@@ -1,3 +1,4 @@
+import { MatchingPage } from './ecosystem/MatchingPage';
 import { OrgBillingPage } from './ecosystem/OrgBillingPage';
 import { GearPage } from './ecosystem/GearPage';
 import { CommunityPage } from './ecosystem/CommunityPage';
@@ -52,6 +53,7 @@ import { MarketingDesk } from './management/Marketing';
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+  '/ecosystem/matching': () => <MatchingPage />,
   '/ecosystem/org-membership': () => <OrgBillingPage />,
   '/ecosystem/gear': () => <GearPage />,
   '/ecosystem/community': () => <CommunityPage />,

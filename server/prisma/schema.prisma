@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  MATCHING_ATTACHMENT
   ORG_PRODUCT_IMAGE
   ORG_INVOICE
   GEAR_MODEL_3D
@@ -3750,4 +3751,145 @@ model LearnOrder {
   @@index([userId, status])
   @@index([status, paymentDeadlineAt])
   @@map("learn_orders")
+}
+
+model RfqTemplate {
+  id                  String   @id @db.Char(26)
+  categoryCode        String   @unique @map("category_code") @db.VarChar(64)
+  fields              Json
+  requiredAttachments Json     @map("required_attachments")
+  enabled             Boolean  @default(false)
+  version             Int      @default(1)
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("rfq_templates")
+}
+
+model MatchingRequest {
+  id               String          @id @db.Char(26)
+  buyerType        String          @map("buyer_type") @db.VarChar(20)
+  buyerId          String          @map("buyer_id") @db.Char(26)
+  createdBy        String          @map("created_by") @db.Char(26)
+  categoryCode     String          @map("category_code") @db.VarChar(64)
+  templateVersion  Int             @map("template_version")
+  templateSnapshot Json            @map("template_snapshot")
+  fields           Json
+  quantity         Int
+  deliveryDate     DateTime        @map("delivery_date") @db.Date
+  budgetMin        Int?            @map("budget_min")
+  budgetMax        Int?            @map("budget_max")
+  currency         String          @db.Char(3)
+  regionCode       String          @map("region_code") @db.VarChar(32)
+  attachments      Json
+  audience         String          @db.VarChar(20)
+  selectedOrgIds   Json            @map("selected_org_ids")
+  anonymous        Boolean         @default(false)
+  displayName      String?         @map("display_name") @db.VarChar(200)
+  checklistItemId  String?         @map("checklist_item_id") @db.Char(26)
+  eventId          String?         @map("event_id") @db.Char(26)
+  status           String          @default("DRAFT") @db.VarChar(20)
+  expiresAt        DateTime        @map("expires_at") @db.DateTime(3)
+  publishedAt      DateTime?       @map("published_at") @db.DateTime(3)
+  closeReason      String?         @map("close_reason") @db.VarChar(2000)
+  version          Int             @default(1)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+  quotes           MatchingQuote[]
+  deal             MatchingDeal?
+
+  @@index([status, expiresAt])
+  @@index([buyerType, buyerId, createdAt])
+  @@index([categoryCode, status, regionCode])
+  @@map("matching_requests")
+}
+
+model MatchingQuote {
+  id            String          @id @db.Char(26)
+  requestId     String          @map("request_id") @db.Char(26)
+  request       MatchingRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  providerType  String          @map("provider_type") @db.VarChar(20)
+  providerId    String          @map("provider_id") @db.Char(26)
+  createdBy     String          @map("created_by") @db.Char(26)
+  amount        Int
+  currency      String          @db.Char(3)
+  leadTimeDays  Int             @map("lead_time_days")
+  sampleOffered Boolean         @map("sample_offered")
+  notes         String?         @db.Text
+  attachments   Json
+  validUntil    DateTime        @map("valid_until") @db.DateTime(3)
+  status        String          @default("SUBMITTED") @db.VarChar(20)
+  version       Int             @default(1)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+  deal          MatchingDeal?
+
+  @@unique([requestId, providerType, providerId])
+  @@index([providerType, providerId, createdAt])
+  @@index([status, validUntil])
+  @@map("matching_quotes")
+}
+
+model MatchingDeal {
+  id                  String          @id @db.Char(26)
+  requestId           String          @unique @map("request_id") @db.Char(26)
+  request             MatchingRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  quoteId             String          @unique @map("quote_id") @db.Char(26)
+  quote               MatchingQuote   @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  buyerType           String          @map("buyer_type") @db.VarChar(20)
+  buyerId             String          @map("buyer_id") @db.Char(26)
+  providerType        String          @map("provider_type") @db.VarChar(20)
+  providerId          String          @map("provider_id") @db.Char(26)
+  amount              Int
+  currency            String          @db.Char(3)
+  mode                String          @default("MATCH_ONLY") @db.VarChar(20)
+  status              String          @default("AWARDED") @db.VarChar(30)
+  commissionRate      Decimal         @default(0) @map("commission_rate") @db.Decimal(7, 4)
+  commissionAmount    Int             @default(0) @map("commission_amount")
+  paymentId           String?         @map("payment_id") @db.Char(26)
+  settlementId        String?         @map("settlement_id") @db.Char(26)
+  deliveryNote        String?         @map("delivery_note") @db.Text
+  attachmentIds       Json            @map("attachment_ids")
+  deliveredAt         DateTime?       @map("delivered_at") @db.DateTime(3)
+  buyerConfirmedAt    DateTime?       @map("buyer_confirmed_at") @db.DateTime(3)
+  providerConfirmedAt DateTime?       @map("provider_confirmed_at") @db.DateTime(3)
+  confirmedAt         DateTime?       @map("confirmed_at") @db.DateTime(3)
+  autoConfirmAt       DateTime?       @map("auto_confirm_at") @db.DateTime(3)
+  disputeCaseId       String?         @map("dispute_case_id") @db.Char(26)
+  cancelRequestedBy   String?         @map("cancel_requested_by") @db.VarChar(20)
+  cancelReason        String?         @map("cancel_reason") @db.VarChar(2000)
+  version             Int             @default(1)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+  review              DealReview?
+
+  @@index([buyerType, buyerId, status])
+  @@index([providerType, providerId, status])
+  @@map("matching_deals")
+}
+
+model DealReview {
+  id             String       @id @db.Char(26)
+  dealId         String       @unique @map("deal_id") @db.Char(26)
+  deal           MatchingDeal @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  reviewerUserId String       @map("reviewer_user_id") @db.Char(26)
+  providerType   String       @map("provider_type") @db.VarChar(20)
+  providerId     String       @map("provider_id") @db.Char(26)
+  quality        Int
+  timeliness     Int
+  communication  Int
+  value          Int
+  text           String       @db.Text
+  status         String       @default("PENDING_REVIEW") @db.VarChar(30)
+  reply          String?      @db.Text
+  repliedBy      String?      @map("replied_by") @db.Char(26)
+  replyStatus    String?      @map("reply_status") @db.VarChar(30)
+  replyVersion   Int          @default(1) @map("reply_version")
+  replyAt        DateTime?    @map("reply_at") @db.DateTime(3)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([providerType, providerId, status, createdAt])
+  @@map("deal_reviews")
 }

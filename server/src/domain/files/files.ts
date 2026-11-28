@@ -72,6 +72,7 @@ export class Files implements OnApplicationBootstrap {
     if (
       [
         'ORG_INVOICE',
+        'MATCHING_ATTACHMENT',
         'COMMUNITY_IMAGE',
         'VERIFICATION_EVIDENCE',
         'HOMEWORK_MEDIA',
@@ -99,6 +100,12 @@ export class Files implements OnApplicationBootstrap {
     await this.db.client.$transaction(
       async (tx) => {
         await this.writer(tx, p);
+        if (purpose === 'MATCHING_ATTACHMENT' && p.typ === 'user') {
+          if (!(await tx.featureFlag.findUnique({ where: { key: 'matching' } }))?.enabled)
+            throw new BizException('FEATURE_DISABLED');
+          if (policyMinor(await tx.user.findUniqueOrThrow({ where: { id: p.id } })))
+            throw new BizException('FORBIDDEN');
+        }
         if (purpose === 'ORG_PRODUCT_IMAGE' && p.typ === 'user') {
           const user = await tx.user.findUniqueOrThrow({ where: { id: p.id } });
           if (
@@ -411,7 +418,8 @@ export class Files implements OnApplicationBootstrap {
     const file = await this.db.client.file.findFirst({ where: { id, status: 'READY' } });
     if (!file) throw new BizException('NOT_FOUND');
     // Homework URLs are issued only after checking submission scope, policy and retention.
-    if (file.purpose.startsWith('HOMEWORK_')) throw new BizException('NOT_FOUND');
+    if (file.purpose === 'MATCHING_ATTACHMENT' || file.purpose.startsWith('HOMEWORK_'))
+      throw new BizException('NOT_FOUND');
     if (p.typ === 'user' && (file.ownerType !== 'USER' || file.ownerId !== p.id))
       throw new BizException('NOT_FOUND');
     if (p.typ === 'admin') {

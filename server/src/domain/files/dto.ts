@@ -12,6 +12,7 @@ import {
 import { PaginationDto } from '../../common/pagination';
 import { FilePurpose } from '../../generated/prisma/client';
 export const USER_PURPOSES = [
+  'MATCHING_ATTACHMENT',
   'ORG_PRODUCT_IMAGE',
   'COMMUNITY_IMAGE',
   'HOMEWORK_MEDIA',
@@ -22,6 +23,7 @@ export const USER_PURPOSES = [
   'YEARBOOK_COVER',
 ] as const;
 export const ADMIN_PURPOSES = [
+  'MATCHING_ATTACHMENT',
   'ORG_PRODUCT_IMAGE',
   'ORG_INVOICE',
   'GEAR_MODEL_3D',

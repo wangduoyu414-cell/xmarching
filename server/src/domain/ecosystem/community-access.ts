@@ -20,17 +20,22 @@ export class CommunityAccess {
     write: boolean,
     fn: (tx: GraphTx) => Promise<T>,
     moderation = false,
+    feature = 'community',
   ) {
     if (p)
       return this.access.run(
         p,
         fn,
-        moderation ? 'ecosystem_moderation' : 'ecosystem_community',
+        moderation
+          ? 'ecosystem_moderation'
+          : feature === 'matching'
+            ? 'ecosystem_matching'
+            : 'ecosystem_community',
         write,
-        'community',
+        feature,
       );
     return this.access.db.client.$transaction(async (tx) => {
-      await this.access.feature(tx, 'community');
+      await this.access.feature(tx, feature);
       return fn(tx);
     });
   }

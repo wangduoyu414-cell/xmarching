@@ -14,9 +14,30 @@ import {
 import { PlanFileDto, PlanRecordDto } from './shared.dto';
 
 export class CommunityReportInputDto {
-  @ApiProperty({ enum: ['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'] })
-  @IsIn(['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'])
-  targetType!: 'POST' | 'COMMENT' | 'SHOW' | 'WORK' | 'USER' | 'ORG' | 'OPPORTUNITY';
+  @ApiProperty({
+    enum: [
+      'POST',
+      'COMMENT',
+      'SHOW',
+      'WORK',
+      'USER',
+      'ORG',
+      'OPPORTUNITY',
+      'REVIEW',
+      'REVIEW_REPLY',
+    ],
+  })
+  @IsIn(['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY', 'REVIEW', 'REVIEW_REPLY'])
+  targetType!:
+    | 'POST'
+    | 'COMMENT'
+    | 'SHOW'
+    | 'WORK'
+    | 'USER'
+    | 'ORG'
+    | 'OPPORTUNITY'
+    | 'REVIEW'
+    | 'REVIEW_REPLY';
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -37,8 +58,29 @@ export class CommunityReportPatchDto extends PartialType(CommunityReportInputDto
 }
 
 export class CommunityReportDto extends PlanRecordDto {
-  @ApiProperty({ enum: ['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'] })
-  targetType!: 'POST' | 'COMMENT' | 'SHOW' | 'WORK' | 'USER' | 'ORG' | 'OPPORTUNITY';
+  @ApiProperty({
+    enum: [
+      'POST',
+      'COMMENT',
+      'SHOW',
+      'WORK',
+      'USER',
+      'ORG',
+      'OPPORTUNITY',
+      'REVIEW',
+      'REVIEW_REPLY',
+    ],
+  })
+  targetType!:
+    | 'POST'
+    | 'COMMENT'
+    | 'SHOW'
+    | 'WORK'
+    | 'USER'
+    | 'ORG'
+    | 'OPPORTUNITY'
+    | 'REVIEW'
+    | 'REVIEW_REPLY';
   @ApiProperty({ type: 'string', maxLength: 64 })
   targetId!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })

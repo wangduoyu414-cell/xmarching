@@ -44,9 +44,9 @@
 | WP2.3 广场与问答 | P0 | 7 | 代码完成、本地流程完成：身份加权排序、采纳/立即站内通知、未成年人分区限制、每周摘要审核与站内发送；问答计数接社区概览。外部平台实测未完成，服务号仅 MOCK；见 [联调证据](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP2.4 看片会 v1：异步 | P1 | 7 | 代码完成、本地流程完成：场次/投稿、私有锚点点评与技能汇总、专家 AI 草稿、老师公开授权及后台；迁移 45，2 端到端、7 单元/契约及后台保存通过。外部平台实测未完成，AI/VOD 仅 MOCK；待前台联合部署，见 [联调证据](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP2.5 装备库与装备墙 | P0 | 8 | 代码完成、本地流程完成：四表迁移 46、后台/演示/契约齐；装备 2 端到端、既有图谱 10、单元/契约 8 与浏览器保存通过。gear 仍关，真实对象存储未实测，见 [联调证据](backend-frontend-requests-report.md) | 未开始 | — |
-| WP2.6 需求单 v1：仅撮合 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
+| WP2.6 需求单 v1：仅撮合 | P0 | 8 | 代码完成、本地流程完成：模板/私密报价沟通/比价/双确认成交，迁移 48；3 报价主流程与匿名/撤权边界通过。见 [联调证据](backend-frontend-requests-report.md)，待前台联通后部署 | 未开始 | — |
 | WP2.7 机构入驻与会员费 | P0 | 8 | 代码完成、本地流程完成：迁移 47、套餐/优惠/订阅/私密发票/退款/产品后台与演示齐；机构 2、学堂付费 7、单元/契约 8 和浏览器保存通过；见 [联调证据](backend-frontend-requests-report.md) | 未开始 | 支付：待商户 |
-| WP2.8 机构中心 v1 `/learn/org` | P0 | 8 | 中心、产品、成员与浏览统计接口代码/本地流程完成；需求统计、报价沟通随 WP2.6；见 [联调证据](backend-frontend-requests-report.md) | 未开始 | — |
+| WP2.8 机构中心 v1 `/learn/org` | P0 | 8 | 代码完成、本地流程完成：成员/产品/会员/浏览统计、需求收件箱、报价沟通和成交统计已接通；见 [联调证据](backend-frontend-requests-report.md)，待前台 | 未开始 | — |
 | WP2.9 直播 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | TRTC：待账号 |
 | WP2.10 AI 伴学 v1 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 大模型：待账号 |
 | WP2.11 录像作业与按拍点评 | P0 | 6 | 乐团/声部作业与按拍点评代码/后台/本地完成；CAMP 已接通，FR-19 可接。验证见 [作业](backend-homework-report.md) / [学习营](backend-camps-report.md)；真机待验。FR-25/26/28 与重交相关修正代码完成、本地流程完成，外部平台实测待设备/账号，见 [联调记录](backend-frontend-requests-report.md)。 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | 未开始 | — |
@@ -56,7 +56,7 @@
 | WP3.1 赛季清单 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
 | WP3.2 机会与招募 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
 | WP3.3 履历与证书导出 | P0 | 10 | 未开始 | 未开始 | — |
-| WP3.4 评价 | P1 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
+| WP3.4 评价 | P1 | 8 | 代码完成、本地流程完成：完成成交才可评价、机构回复/争议审核、响应率与响应时长；对接+社区 6 项端到端通过。见 [联调证据](backend-frontend-requests-report.md) | 未开始 | — |
 | WP3.5 平台收款模式 | P1 | 10 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 支付分账：待开通 |
 | WP3.6 成绩讨论规则与成绩问询 | P0 | 10 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
 | WP3.7 48 小时内容包 | P0 | 10 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |

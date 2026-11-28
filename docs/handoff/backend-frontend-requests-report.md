@@ -131,3 +131,14 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 验证：机构 2 项端到端、学习付费 7 项回归、价格/月末与契约 8 项通过；品牌额度接入后定向开通/额度/到期用例通过。浏览器套餐编辑持久化、console errors=[]；本机 MinIO 私密 PDF 上传/下载通过。后端类型/ESLint、后台构建/类型、api-types 检查通过（既有 Vite 大包提示保留）。定向独立静态复核发现免费累积年限，已修正且回归覆盖。证据在 `server/.local/full-plan/org-*`：e2e-regression、brand-expiry、unit-contract、admin-build、types-check、seed-ui、ui-cleanup；图谱旧隐私断言随新增公开状态更新后单项复测，见 graph-targeted-final。
 
 保留的失败记录：初次测试编译暴露继承 DTO 重复字段，已删除重复声明；跨北京时间日期统计漏计已修复；首次组合命令误写图谱文件名导致该套未运行，另外两套 9 项通过；图谱原套 5 通过、1 旧字段断言失败，单项执行又暴露依赖前序开关设置，已使该用例自行准备机构开关。真实支付商户、对象存储和服务号待账号；站内提醒及 MOCK 付款不能视为外部验收。
+
+## WP2.6 / WP3.4 需求对接与评价（2026-11-28）
+
+**代码完成、本地流程完成；外部平台未实测，北京未更新。** 迁移 48 新增模板、需求、报价、成交、评价；管理后台“需求对接与评价”含模板、需求/比价、交付与评价入口。3 类演示模板默认停用，重复执行不改人工数据和开关。计划操作 721 项（618 实现、22 沿用、81 草案），OpenAPI/api-types 已同步。
+
+- `GET /rfq-templates`、`GET /requests/{id}/quotes` 从草案数组改为分页。我的需求用 `/requests`，机构收件箱 `/org-center/{orgId}/requests`，认证个人用 `/requests?providerType=PERSON&providerId=`；供应方收件箱禁止买方身份筛选。详情返回 `templateFields` 与 `requiredAttachments` 快照；匿名的 buyerId/createdBy 可缺省。
+- 报价支持我的/机构报价列表、详情、修改、withdraw、shortlist。沟通沿用 comments（targetType=QUOTE、visibility=PARTIES），community 关而 matching 开时仍可使用。私密附件用途 MATCHING_ATTACHMENT（PDF/图片，20 MiB）；必须走需求/报价/成交 `/{id}/files/{fileId}` 获取 5 分钟链接，当前权限每次复核。
+- 发布、撤回、确认要求 version；关闭/取消另需 reason。MATCH_ONLY 成交交付后双方各确认一次，完成后 nextSteps 提示署名、装备墙和评价；PLATFORM_PAY 随步骤 10。比价 `GET /requests/{id}/comparison?format=xlsx|pdf` 直接返回文件，金额转币种主单位并标北京时间。
+- 公开评价 `/reviews?providerType=ORG&providerId=`；双方私密查看 `/deals/{id}/reviews`，机构回复原路径。评价与回复审核通过后公开，争议用 reports（REVIEW/REVIEW_REPLY）；本人审核记录/申诉在任一相关模块开启时可使用。机构中心统计已接入需求、报价、成交、responseRate、averageResponseHours。
+
+验证：2 项对接端到端（同单 3 报价、匿名旁路、私有附件/撤权、双确认、个人提供方、评价、额度/过期/取消）和 4 项社区回归通过；2 单元与 6 契约通过。后台模板浏览器保存持久化、console errors=[]、临时数据清理；中文 PDF 检视、演示重跑、后端 ESLint/类型、后台构建/类型、api-types 通过。静态定向复核发现的两项匿名泄漏已修正并纳入主流程，不作为发布门禁。首次执行中的编译/测试准备、品类策略与 DTO 空字段问题均已修正，失败日志保留。证据为 `server/.local/full-plan/matching-{final-e2e,unit-contract,final-lint,admin-build-third,admin-types-final,api-types,ui-fixture,ui-cleanup}.log` 及 matching-comparison.pdf。内容安全/存储只做本机和 MOCK；等待 Claude 页面联通后再按备份流程联合更新验收站。

@@ -238,6 +238,11 @@ export class EcosystemPolicies {
       if (scope.scopeId !== 'PLATFORM') throw new BizException('VALIDATION_FAILED');
       return [platform];
     }
+    if (scope.scopeType === 'CATEGORY') {
+      if (!(await tx.orgCategory.count({ where: { code: scope.scopeId } })))
+        throw new BizException('NOT_FOUND');
+      return [platform, scope];
+    }
     if (scope.scopeType === 'REGION')
       return [platform, ...(await this.regionScopes(tx, scope.scopeId))];
     if (scope.scopeType === 'SCHOOL') {

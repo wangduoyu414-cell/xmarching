@@ -1,0 +1,77 @@
+import { BizException } from '../../common/errors/biz.exception';
+import { GraphTx } from './graph-access';
+
+/** Preserve private matching records when an administrator merges duplicate entities. */
+export async function mergeMatchingParty(
+  tx: GraphTx,
+  type: string,
+  source: string,
+  target: string,
+) {
+  if (!['TEAM', 'SCHOOL', 'PERSON', 'ORG'].includes(type)) return;
+  if (type === 'ORG' || type === 'PERSON') {
+    const requests = (
+      await tx.matchingQuote.findMany({
+        where: { providerType: type, providerId: source },
+        select: { requestId: true },
+      })
+    ).map((q) => q.requestId);
+    if (
+      await tx.matchingQuote.count({
+        where: { providerType: type, providerId: target, requestId: { in: requests } },
+      })
+    )
+      throw new BizException('INVALID_STATE_TRANSITION', 409, {
+        reason: 'MATCHING_QUOTES_CONFLICT',
+      });
+    if (
+      await tx.matchingDeal.count({
+        where: {
+          buyerType: type,
+          providerType: type,
+          status: { in: ['AWARDED', 'DELIVERED', 'PAID', 'DISPUTED'] },
+          OR: [
+            { buyerId: source, providerId: target },
+            { buyerId: target, providerId: source },
+          ],
+        },
+      })
+    )
+      throw new BizException('INVALID_STATE_TRANSITION', 409, {
+        reason: 'MATCHING_PARTIES_CONFLICT',
+      });
+    await tx.matchingQuote.updateMany({
+      where: { providerType: type, providerId: source },
+      data: { providerId: target, version: { increment: 1 } },
+    });
+    await tx.matchingDeal.updateMany({
+      where: { providerType: type, providerId: source },
+      data: { providerId: target, version: { increment: 1 } },
+    });
+    await tx.dealReview.updateMany({
+      where: { providerType: type, providerId: source },
+      data: { providerId: target },
+    });
+  }
+  await tx.matchingRequest.updateMany({
+    where: { buyerType: type, buyerId: source },
+    data: { buyerId: target, version: { increment: 1 } },
+  });
+  await tx.matchingDeal.updateMany({
+    where: { buyerType: type, buyerId: source },
+    data: { buyerId: target, version: { increment: 1 } },
+  });
+  if (type === 'ORG') {
+    for (const r of await tx.matchingRequest.findMany({ where: { audience: 'SELECTED' } })) {
+      const ids = r.selectedOrgIds as string[];
+      if (ids.includes(source))
+        await tx.matchingRequest.update({
+          where: { id: r.id },
+          data: {
+            selectedOrgIds: [...new Set(ids.map((id) => (id === source ? target : id)))],
+            version: { increment: 1 },
+          },
+        });
+    }
+  }
+}

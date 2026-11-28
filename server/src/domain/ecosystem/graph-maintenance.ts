@@ -1,3 +1,4 @@
+import { mergeMatchingParty } from './matching-merge';
 import { TranslationStore } from '../content/translation-store';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
@@ -267,6 +268,7 @@ export class GraphMaintenance {
                 data: { musicId: target, version: { increment: 1 } },
               });
 
+            await mergeMatchingParty(tx, kind, source, target);
             if (kind === 'TEAM' || kind === 'ORG') await this.scope(tx, kind, source, target);
             for (const claim of claims) {
               const grant = grants.get(claim.id)!;

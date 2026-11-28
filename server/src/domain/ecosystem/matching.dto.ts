@@ -17,7 +17,24 @@ import {
   IsOptional,
 } from 'class-validator';
 import { ResumeItemDto } from './graph.dto';
-import { PlanRecordDto } from './shared.dto';
+import { PlanRecordDto, PlanListQueryDto } from './shared.dto';
+
+export class MatchingQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) requestId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) orgId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) buyerId?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsIn(['TEAM', 'SCHOOL', 'ORG', 'PERSON'])
+  buyerType?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) providerId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsIn(['ORG', 'PERSON']) providerType?: string;
+}
+
+export class MatchingCloseDto {
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty() @IsString() @MaxLength(2000) reason!: string;
+}
 
 export class RfqOptionDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -125,7 +142,7 @@ export class RfqAnswerDto {
   @IsOptional()
   @IsDateString()
   date?: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 64, isArray: true })
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, isArray: true, format: 'matching-file' })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)
@@ -197,7 +214,7 @@ export class MatchingRequestInputDto {
   @IsString()
   @MaxLength(200)
   regionCode!: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, format: 'matching-file' })
   @IsArray()
   @ArrayMaxSize(200)
   @IsString({ each: true })
@@ -240,12 +257,18 @@ export class MatchingRequestPatchDto extends PartialType(MatchingRequestInputDto
 export class MatchingRequestDto extends PlanRecordDto {
   @ApiProperty({ enum: ['TEAM', 'SCHOOL', 'ORG', 'PERSON'] })
   buyerType!: 'TEAM' | 'SCHOOL' | 'ORG' | 'PERSON';
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  buyerId!: string;
+  @ApiPropertyOptional({
+    type: 'string',
+    maxLength: 64,
+    description: '匿名需求仅买方、后台及获选机构可见',
+  })
+  buyerId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   categoryCode!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   templateVersion!: number;
+  @ApiProperty({ type: () => RfqFieldDto, isArray: true }) templateFields!: RfqFieldDto[];
+  @ApiProperty({ type: String, isArray: true }) requiredAttachments!: string[];
   @ApiProperty({ type: () => RfqAnswerDto, isArray: true })
   fields!: RfqAnswerDto[];
   @ApiProperty({ type: 'integer', minimum: 0 })
@@ -274,8 +297,8 @@ export class MatchingRequestDto extends PlanRecordDto {
   checklistItemId?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   eventId?: string;
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  createdBy!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  createdBy?: string;
   @ApiProperty({
     enum: ['DRAFT', 'OPEN', 'EVALUATING', 'AWARDED', 'COMPLETED', 'CANCELLED', 'EXPIRED'],
   })
@@ -314,7 +337,7 @@ export class MatchingQuoteInputDto {
   @IsString()
   @MaxLength(20000)
   notes?: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, format: 'matching-file' })
   @IsArray()
   @ArrayMaxSize(200)
   @IsString({ each: true })
@@ -330,6 +353,7 @@ export class MatchingQuotePatchDto extends PartialType(MatchingQuoteInputDto) {
 }
 
 export class MatchingQuoteDto extends PlanRecordDto {
+  @ApiProperty() providerName!: string;
   @ApiProperty({ enum: ['ORG', 'PERSON'] })
   providerType!: 'ORG' | 'PERSON';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -344,7 +368,7 @@ export class MatchingQuoteDto extends PlanRecordDto {
   sampleOffered!: boolean;
   @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
   notes?: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, format: 'matching-file' })
   attachments!: string[];
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   validUntil!: string;
@@ -375,6 +399,13 @@ export class AwardQuoteInputDto {
 }
 
 export class MatchingDealDto {
+  @ApiPropertyOptional({ format: 'date-time' }) buyerConfirmedAt?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) providerConfirmedAt?: string;
+  @ApiPropertyOptional() deliveryNote?: string;
+  @ApiProperty({ type: [String] }) attachmentIds!: string[];
+  @ApiPropertyOptional({ enum: ['BUYER', 'PROVIDER'] }) cancelRequestedBy?: string;
+  @ApiPropertyOptional() cancelReason?: string;
+  @ApiProperty({ type: [String] }) nextSteps!: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -445,7 +476,7 @@ export class DealDeliveryInputDto {
   @IsString()
   @MaxLength(20000)
   note!: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true, format: 'matching-file' })
   @IsArray()
   @ArrayMaxSize(200)
   @IsString({ each: true })
@@ -537,6 +568,8 @@ export class DealReviewPatchDto extends PartialType(DealReviewInputDto) {
 }
 
 export class DealReviewDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['ORG', 'PERSON'] }) providerType!: string;
+  @ApiPropertyOptional() replyStatus?: string;
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 5 })
   quality!: number;
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 5 })
@@ -549,12 +582,12 @@ export class DealReviewDto extends PlanRecordDto {
   text!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   dealId!: string;
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  reviewerUserId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  reviewerUserId?: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   providerId!: string;
-  @ApiProperty({ enum: ['PUBLISHED', 'HIDDEN'] })
-  status!: 'PUBLISHED' | 'HIDDEN';
+  @ApiProperty({ enum: ['PENDING_REVIEW', 'PUBLISHED', 'HIDDEN'] })
+  status!: 'PENDING_REVIEW' | 'PUBLISHED' | 'HIDDEN';
   @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
   reply?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })

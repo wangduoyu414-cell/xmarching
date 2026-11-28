@@ -78,13 +78,64 @@ export class OrgCenter {
             select: { teamId: true },
           })
         : [];
+    const matchingEnabled = (await tx.featureFlag.findUnique({ where: { key: 'matching' } }))
+      ?.enabled;
+    let matchingStats = {
+      matchedRequests: null as number | null,
+      quotes: null as number | null,
+      completedDeals: null as number | null,
+      responseRate: null as number | null,
+      averageResponseHours: null as number | null,
+    };
+    if (matchingEnabled) {
+      const since = new Date(+start - 8 * 3600000),
+        org = await tx.organization.findUniqueOrThrow({ where: { id: orgId } });
+      const requests = (
+        await tx.matchingRequest.findMany({
+          where: {
+            categoryCode: { in: org.categories as string[] },
+            publishedAt: { gte: since, lte: now },
+          },
+        })
+      ).filter(
+        (r) =>
+          !(r.buyerType === 'ORG' && r.buyerId === orgId) &&
+          (r.audience === 'ALL' ||
+            (r.audience === 'SELECTED' && (r.selectedOrgIds as string[]).includes(orgId)) ||
+            (r.audience === 'REGION' &&
+              (org.regionCode === r.regionCode || org.regionCode.startsWith(r.regionCode + '-')))),
+      );
+      const quotes = await tx.matchingQuote.findMany({
+        where: { providerType: 'ORG', providerId: orgId, createdAt: { gte: since, lte: now } },
+        include: { request: true },
+      });
+      const responded = quotes.filter((q) => requests.some((r) => r.id === q.requestId));
+      const responseHours = responded
+        .filter((q) => q.request.publishedAt)
+        .map((q) => Math.max(0, (+q.createdAt - +q.request.publishedAt!) / 3600000));
+      matchingStats = {
+        matchedRequests: requests.length,
+        quotes: quotes.length,
+        completedDeals: await tx.matchingDeal.count({
+          where: {
+            providerType: 'ORG',
+            providerId: orgId,
+            status: 'COMPLETED',
+            confirmedAt: { gte: since, lte: now },
+          },
+        }),
+        responseRate: requests.length ? responded.length / requests.length : null,
+        averageResponseHours: responseHours.length
+          ? Math.round((responseHours.reduce((a, b) => a + b, 0) / responseHours.length) * 100) /
+            100
+          : null,
+      };
+    }
     return {
       profileViews: count('org_profile_views'),
       productViews: count('org_product_views'),
       teamsUsing: teams.length,
-      matchedRequests: null,
-      quotes: null,
-      completedDeals: null,
+      ...matchingStats,
       periodFrom: new Date(+start - 8 * 3600000).toISOString(),
       periodTo: now.toISOString(),
     };

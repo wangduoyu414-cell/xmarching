@@ -1,3 +1,4 @@
+import { mergeMatchingParty } from './matching-merge';
 import { syncUserGroups } from '../courses/learning-grants';
 import beijingSchools from './beijing-schools-2026.json';
 import { Injectable, OnModuleInit } from '@nestjs/common';
@@ -711,6 +712,7 @@ export class EcosystemSchools implements OnModuleInit {
           where: { scopeType: 'SCHOOL', scopeId: id, status: 'PLACEHOLDER' },
           data: { status: 'REVOKED', version: { increment: 1 } },
         });
+        await mergeMatchingParty(tx, 'SCHOOL', id, target.id);
         const row = await tx.school.update({
           where: { id },
           data: { status: 'MERGED', mergedIntoId: target.id, version: { increment: 1 } },

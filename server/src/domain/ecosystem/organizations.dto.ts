@@ -609,6 +609,9 @@ export class OrgProductDto extends PlanRecordDto {
 }
 
 export class OrgStatsDto {
+  @ApiProperty({ type: Number, nullable: true, minimum: 0, maximum: 1 }) responseRate!:
+    number | null;
+  @ApiProperty({ type: Number, nullable: true, minimum: 0 }) averageResponseHours!: number | null;
   @ApiProperty({ type: 'integer', minimum: 0 }) teamsUsing!: number;
   @ApiProperty({ type: 'integer', minimum: 0 })
   profileViews!: number;

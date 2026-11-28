@@ -21,6 +21,8 @@ import { GraphTx } from './graph-access';
 import { CommunityModeration, commentSubject } from './moderation';
 import { CommunityReportInputDto } from './moderation.dto';
 import { schoolRecord } from './school-access';
+import { MatchingAccess } from './matching-access';
+import { MatchingDeals } from './matching-deals';
 
 type Target = {
   authorUserId: string | null;
@@ -37,6 +39,8 @@ export class CommunityInteractions {
     private readonly moderation: CommunityModeration,
     private readonly homework: HomeworkService,
     private readonly clinics: Clinics,
+    private readonly matching: MatchingAccess,
+    private readonly deals: MatchingDeals,
   ) {}
   private get access() {
     return this.community.access;
@@ -48,6 +52,9 @@ export class CommunityInteractions {
     id: string,
     write = false,
   ): Promise<Target> {
+    if (type === 'QUOTE') return this.matching.quoteContext(tx, p, id, write);
+    if (type === 'REVIEW' || type === 'REVIEW_REPLY')
+      return this.deals.reviewContext(tx, p, id, type === 'REVIEW_REPLY');
     if (type === 'POST') {
       const r = await this.access.post(tx, p, id),
         space = await this.access.space(tx, p, r.spaceId);
@@ -119,7 +126,7 @@ export class CommunityInteractions {
       if (person && (await this.access.access.personPublic(tx, person)))
         return { authorUserId: id, visibility: 'PUBLIC', status: 'PUBLISHED', version: 0 };
     }
-    if (['QUOTE', 'APPLICATION', 'CARD', 'OPPORTUNITY'].includes(type))
+    if (['APPLICATION', 'CARD', 'OPPORTUNITY'].includes(type))
       throw new BizException('NOT_IMPLEMENTED', 501);
     throw new BizException('NOT_FOUND');
   }
@@ -146,7 +153,7 @@ export class CommunityInteractions {
       return !!submission && (await this.clinics.allowed(tx, p, submission));
     }
     const target = await this.target(tx, p, c.targetType, c.targetId);
-    if (c.targetType === 'HOMEWORK_SUBMISSION') return !!p;
+    if (c.targetType === 'HOMEWORK_SUBMISSION' || c.targetType === 'QUOTE') return !!p;
     if (p?.typ === 'admin' || c.authorUserId === p?.id) return true;
     if (c.visibility === 'PUBLIC') return target.visibility === 'PUBLIC';
     if (c.visibility === 'TEAM')
@@ -163,7 +170,14 @@ export class CommunityInteractions {
             orderBy: { createdAt: 'desc' },
           })
         : null;
-    const raw = c.personaSnapshot as Prisma.JsonObject;
+    const { matchingSide, ...raw } = c.personaSnapshot as Prisma.JsonObject;
+    let anonymousBuyer = false;
+    if (c.targetType === 'QUOTE' && p?.typ === 'user') {
+      const { q, r, buyer } = await this.matching.quote(tx, p, c.targetId);
+      anonymousBuyer =
+        r.anonymous && q.status !== 'AWARDED' && !buyer && matchingSide !== 'PROVIDER';
+    }
+
     return {
       ...schoolRecord(c),
       targetType: c.targetType,
@@ -174,243 +188,292 @@ export class CommunityInteractions {
       skillTags: c.skillTags,
       visibility: c.visibility,
       ...(c.clinicSessionId ? { clinicSessionId: c.clinicSessionId } : {}),
-      authorUserId: c.authorUserId,
-      personaSnapshot: raw.userId
-        ? raw
-        : {
-            userId: 'PLATFORM',
-            persona: 'TEACHER',
+      authorUserId: anonymousBuyer ? null : c.authorUserId,
+      personaSnapshot: anonymousBuyer
+        ? {
+            userId: 'ANONYMOUS',
+            persona: 'BUYER',
             verificationStatus: 'VERIFIED',
-            displayName: '平台老师',
+            displayName: '匿名需求方',
             scopeRoles: [],
             capturedAt: c.createdAt.toISOString(),
-          },
+          }
+        : raw.userId
+          ? raw
+          : {
+              userId: 'PLATFORM',
+              persona: 'TEACHER',
+              verificationStatus: 'VERIFIED',
+              displayName: '平台老师',
+              scopeRoles: [],
+              capturedAt: c.createdAt.toISOString(),
+            },
       status: c.status,
       ...(mc ? { moderationCaseId: mc.id } : {}),
     };
   }
   comments(p: Principal | undefined, q: CommunityCommentQueryDto) {
-    return this.access.run(p, false, async (tx) => {
-      if (!q.targetType || !q.targetId) throw new BizException('VALIDATION_FAILED');
-      if (q.clinicSessionId) {
-        if (q.targetType !== 'WORK') throw new BizException('VALIDATION_FAILED');
-        await this.clinics.context(tx, p, q.clinicSessionId, q.targetId);
-        const rows = await tx.comment.findMany({
-          where: {
-            targetType: 'WORK',
-            targetId: q.targetId,
-            clinicSessionId: q.clinicSessionId,
-            ...(q.skillTag ? { skillTags: { array_contains: [q.skillTag] } } : {}),
-          },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        });
-        const visible: Comment[] = [];
-        for (const row of rows) if (await this.commentAllowed(tx, p, row)) visible.push(row);
-        return pageResult(
-          await Promise.all(
-            visible
-              .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-              .map((row) => this.view(tx, p, row)),
-          ),
-          visible.length,
-          q,
-        );
-      }
-      const target = await this.target(tx, p, q.targetType, q.targetId);
-      const canTeam =
-        q.targetType === 'HOMEWORK_SUBMISSION' ||
-        (target.space
-          ? !!p && (await spaceMembership(tx, target.space, p.id))
-          : await this.teamMember(tx, p, target.teamId));
-      const where: Prisma.CommentWhereInput = {
-        targetType: q.targetType,
-        targetId: q.targetId,
-        clinicSessionId: null,
-        ...(p?.typ === 'admin'
-          ? {}
-          : {
-              AND: [
-                {
-                  OR: [
-                    { status: 'PUBLISHED' },
-                    ...(p ? [{ authorUserId: p.id, status: { not: 'REMOVED' } }] : []),
-                  ],
-                },
-                {
-                  OR: [
-                    ...(target.visibility === 'PUBLIC' ? [{ visibility: 'PUBLIC' }] : []),
-                    ...(canTeam
-                      ? [
-                          {
-                            visibility: {
-                              in:
-                                q.targetType === 'HOMEWORK_SUBMISSION'
+    return this.access.run(
+      p,
+      false,
+      async (tx) => {
+        if (!q.targetType || !q.targetId) throw new BizException('VALIDATION_FAILED');
+        if (q.clinicSessionId) {
+          if (q.targetType !== 'WORK') throw new BizException('VALIDATION_FAILED');
+          await this.clinics.context(tx, p, q.clinicSessionId, q.targetId);
+          const rows = await tx.comment.findMany({
+            where: {
+              targetType: 'WORK',
+              targetId: q.targetId,
+              clinicSessionId: q.clinicSessionId,
+              ...(q.skillTag ? { skillTags: { array_contains: [q.skillTag] } } : {}),
+            },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          });
+          const visible: Comment[] = [];
+          for (const row of rows) if (await this.commentAllowed(tx, p, row)) visible.push(row);
+          return pageResult(
+            await Promise.all(
+              visible
+                .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
+                .map((row) => this.view(tx, p, row)),
+            ),
+            visible.length,
+            q,
+          );
+        }
+        const target = await this.target(tx, p, q.targetType, q.targetId);
+        const canTeam =
+          ['HOMEWORK_SUBMISSION', 'QUOTE'].includes(q.targetType) ||
+          (target.space
+            ? !!p && (await spaceMembership(tx, target.space, p.id))
+            : await this.teamMember(tx, p, target.teamId));
+        const where: Prisma.CommentWhereInput = {
+          targetType: q.targetType,
+          targetId: q.targetId,
+          clinicSessionId: null,
+          ...(p?.typ === 'admin'
+            ? {}
+            : {
+                AND: [
+                  {
+                    OR: [
+                      { status: 'PUBLISHED' },
+                      ...(p ? [{ authorUserId: p.id, status: { not: 'REMOVED' } }] : []),
+                    ],
+                  },
+                  {
+                    OR: [
+                      ...(target.visibility === 'PUBLIC' ? [{ visibility: 'PUBLIC' }] : []),
+                      ...(canTeam
+                        ? [
+                            {
+                              visibility: {
+                                in: ['HOMEWORK_SUBMISSION', 'QUOTE'].includes(q.targetType)
                                   ? ['TEAM', 'PARTIES']
                                   : ['TEAM'],
+                              },
                             },
-                          },
-                        ]
-                      : []),
-                    ...(p ? [{ authorUserId: p.id }] : []),
-                  ],
-                },
-              ],
-            }),
-      };
-      const rows = await tx.comment.findMany({
-        where,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        skip: (q.page - 1) * q.pageSize,
-        take: q.pageSize,
-      });
-      const visible: Comment[] = [];
-      for (const c of rows) if (await this.commentAllowed(tx, p, c)) visible.push(c);
-      return pageResult(
-        await Promise.all(visible.map((c) => this.view(tx, p, c))),
-        await tx.comment.count({ where }),
-        q,
-      );
-    });
+                          ]
+                        : []),
+                      ...(p ? [{ authorUserId: p.id }] : []),
+                    ],
+                  },
+                ],
+              }),
+        };
+        const rows = await tx.comment.findMany({
+          where,
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        });
+        const visible: Comment[] = [];
+        for (const c of rows) if (await this.commentAllowed(tx, p, c)) visible.push(c);
+        return pageResult(
+          await Promise.all(visible.map((c) => this.view(tx, p, c))),
+          await tx.comment.count({ where }),
+          q,
+        );
+      },
+      false,
+      q.targetType === 'QUOTE' ? 'matching' : 'community',
+    );
   }
-  comment(
+  async comment(
     p: Principal,
     input: CommunityCommentInputDto | CommunityCommentPatchDto,
     actor: AuditActor,
     id?: string,
   ) {
-    return this.access.run(p, true, async (tx) => {
-      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
-      const old = id ? await tx.comment.findUnique({ where: { id } }) : null;
-      if (id && (!old || old.authorUserId !== p.id || !(await this.commentAllowed(tx, p, old))))
-        throw new BizException('NOT_FOUND');
-      if (old && old.version !== (input as CommunityCommentPatchDto).version)
-        throw new BizException('VERSION_CONFLICT');
-      if (old && !['PUBLISHED', 'PENDING_REVIEW'].includes(old.status))
-        throw new BizException('INVALID_STATE_TRANSITION');
-      if (
-        old &&
-        ['targetType', 'targetId', 'parentId', 'clinicSessionId'].some(
-          (k) =>
-            input[k as keyof typeof input] !== undefined &&
-            input[k as keyof typeof input] !== old[k as keyof Comment],
-        )
-      )
-        throw new BizException('VALIDATION_FAILED');
-      const merged = { ...old, ...input } as CommunityCommentInputDto;
-      const target: Target = merged.clinicSessionId
-        ? await this.clinics.commentTarget(tx, p, merged)
-        : await this.target(tx, p, merged.targetType, merged.targetId, true);
-      if (target.space) await this.access.writeSpace(tx, p, target.space);
-      else {
-        await this.access.unsanctioned(tx, p.id);
-        const choice = (await this.access.policies.forDomain(tx, 'community.publicPost', p.id))
-          .value.choice;
+    const feature =
+      input.targetType === 'QUOTE' ||
+      (id &&
+        (await this.access.access.db.client.comment.findUnique({ where: { id } }))?.targetType ===
+          'QUOTE')
+        ? 'matching'
+        : 'community';
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+        const old = id ? await tx.comment.findUnique({ where: { id } }) : null;
+        if (id && (!old || old.authorUserId !== p.id || !(await this.commentAllowed(tx, p, old))))
+          throw new BizException('NOT_FOUND');
+        if (old && old.version !== (input as CommunityCommentPatchDto).version)
+          throw new BizException('VERSION_CONFLICT');
+        if (old && !['PUBLISHED', 'PENDING_REVIEW'].includes(old.status))
+          throw new BizException('INVALID_STATE_TRANSITION');
         if (
-          choice !== 'ON' &&
-          merged.targetType !== 'HOMEWORK_SUBMISSION' &&
-          !merged.clinicSessionId
+          old &&
+          ['targetType', 'targetId', 'parentId', 'clinicSessionId'].some(
+            (k) =>
+              input[k as keyof typeof input] !== undefined &&
+              input[k as keyof typeof input] !== old[k as keyof Comment],
+          )
         )
-          throw new BizException('POLICY_DENIED');
-      }
-      if (target.authorUserId) await this.access.replyTo(tx, p, target.authorUserId, target.space);
-      if (merged.parentId) {
-        const parent = await tx.comment.findUnique({ where: { id: merged.parentId } });
+          throw new BizException('VALIDATION_FAILED');
+        const merged = { ...old, ...input } as CommunityCommentInputDto;
+        const target: Target = merged.clinicSessionId
+          ? await this.clinics.commentTarget(tx, p, merged)
+          : await this.target(tx, p, merged.targetType, merged.targetId, true);
+        if (target.space) await this.access.writeSpace(tx, p, target.space);
+        else {
+          await this.access.unsanctioned(tx, p.id);
+          const choice = (await this.access.policies.forDomain(tx, 'community.publicPost', p.id))
+            .value.choice;
+          if (
+            choice !== 'ON' &&
+            !['HOMEWORK_SUBMISSION', 'QUOTE'].includes(merged.targetType) &&
+            !merged.clinicSessionId
+          )
+            throw new BizException('POLICY_DENIED');
+        }
+        if (target.authorUserId)
+          await this.access.replyTo(tx, p, target.authorUserId, target.space);
+        if (merged.parentId) {
+          const parent = await tx.comment.findUnique({ where: { id: merged.parentId } });
+          if (
+            !parent ||
+            parent.targetType !== merged.targetType ||
+            parent.targetId !== merged.targetId ||
+            (parent.clinicSessionId ?? null) !== (merged.clinicSessionId ?? null) ||
+            parent.status !== 'PUBLISHED' ||
+            !(await this.commentAllowed(tx, p, parent)) ||
+            parent.visibility !== merged.visibility
+          )
+            throw new BizException('NOT_FOUND');
+          if (parent.authorUserId)
+            await this.access.replyTo(tx, p, parent.authorUserId, target.space);
+        }
         if (
-          !parent ||
-          parent.targetType !== merged.targetType ||
-          parent.targetId !== merged.targetId ||
-          (parent.clinicSessionId ?? null) !== (merged.clinicSessionId ?? null) ||
-          parent.status !== 'PUBLISHED' ||
-          !(await this.commentAllowed(tx, p, parent)) ||
-          parent.visibility !== merged.visibility
+          merged.clinicSessionId ||
+          (merged.visibility === 'PARTIES' &&
+            ['HOMEWORK_SUBMISSION', 'QUOTE'].includes(merged.targetType))
+        ) {
+          /* Same parties as the original homework review. */
+        } else if (
+          merged.visibility === 'PUBLIC'
+            ? target.visibility !== 'PUBLIC'
+            : merged.visibility === 'TEAM'
+              ? merged.targetType !== 'HOMEWORK_SUBMISSION' &&
+                !(target.space
+                  ? await spaceMembership(tx, target.space, p.id)
+                  : await this.teamMember(tx, p, target.teamId))
+              : true
+        )
+          throw new BizException('FORBIDDEN');
+        communityAnchor(merged.anchor);
+        const tags = [...new Set(merged.skillTags ?? [])];
+        if (tags.length !== (await tx.skillNode.count({ where: { code: { in: tags } } })))
+          throw new BizException('VALIDATION_FAILED');
+        let snapshot = (await this.access.snapshot(tx, p)) as unknown as Prisma.InputJsonObject;
+        if (merged.targetType === 'QUOTE') {
+          const previous = old?.personaSnapshot as Prisma.JsonObject | undefined;
+          const { buyer } = await this.matching.quote(tx, p, merged.targetId);
+          snapshot = {
+            ...snapshot,
+            matchingSide: previous?.matchingSide ?? (buyer ? 'BUYER' : 'PROVIDER'),
+          };
+        }
+        const data = {
+          targetType: merged.targetType,
+          targetId: merged.targetId,
+          parentId: merged.parentId ?? null,
+          body: communityText(merged.body),
+          anchor: merged.anchor
+            ? (merged.anchor as unknown as Prisma.InputJsonObject)
+            : Prisma.DbNull,
+          skillTags: tags,
+          visibility: merged.visibility,
+          clinicSessionId: merged.clinicSessionId ?? null,
+          personaSnapshot: snapshot,
+          status: 'PENDING_REVIEW',
+        };
+        let row = old
+          ? await tx.comment.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
+          : await tx.comment.create({ data: { ...data, id: ulid(), authorUserId: p.id } });
+        await this.moderation.prepare(tx, commentSubject(row, target.space?.id), actor);
+        row = await tx.comment.findUniqueOrThrow({ where: { id: row.id } });
+        await recordActivity(tx, {
+          type: 'comment_created',
+          userId: p.id,
+          targetType: 'COMMENT',
+          targetId: row.id,
+          dedupeKey: row.id,
+        });
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'community.comment_save',
+          'comments',
+          row.id,
+          old ? { version: old.version } : null,
+          { version: row.version, status: row.status },
+        );
+        return this.view(tx, p, row);
+      },
+      false,
+      feature,
+    );
+  }
+  async removeComment(p: Principal, id: string, actor: AuditActor) {
+    const feature =
+      (await this.access.access.db.client.comment.findUnique({ where: { id } }))?.targetType ===
+      'QUOTE'
+        ? 'matching'
+        : 'community';
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        const row = await tx.comment.findUnique({ where: { id } });
+        if (
+          !row ||
+          p.typ !== 'user' ||
+          row.authorUserId !== p.id ||
+          !(await this.commentAllowed(tx, p, row))
         )
           throw new BizException('NOT_FOUND');
-        if (parent.authorUserId)
-          await this.access.replyTo(tx, p, parent.authorUserId, target.space);
-      }
-      if (
-        merged.clinicSessionId ||
-        (merged.visibility === 'PARTIES' && merged.targetType === 'HOMEWORK_SUBMISSION')
-      ) {
-        /* Same parties as the original homework review. */
-      } else if (
-        merged.visibility === 'PUBLIC'
-          ? target.visibility !== 'PUBLIC'
-          : merged.visibility === 'TEAM'
-            ? merged.targetType !== 'HOMEWORK_SUBMISSION' &&
-              !(target.space
-                ? await spaceMembership(tx, target.space, p.id)
-                : await this.teamMember(tx, p, target.teamId))
-            : true
-      )
-        throw new BizException('FORBIDDEN');
-      communityAnchor(merged.anchor);
-      const tags = [...new Set(merged.skillTags ?? [])];
-      if (tags.length !== (await tx.skillNode.count({ where: { code: { in: tags } } })))
-        throw new BizException('VALIDATION_FAILED');
-      const data = {
-        targetType: merged.targetType,
-        targetId: merged.targetId,
-        parentId: merged.parentId ?? null,
-        body: communityText(merged.body),
-        anchor: merged.anchor
-          ? (merged.anchor as unknown as Prisma.InputJsonObject)
-          : Prisma.DbNull,
-        skillTags: tags,
-        visibility: merged.visibility,
-        clinicSessionId: merged.clinicSessionId ?? null,
-        personaSnapshot: (await this.access.snapshot(tx, p)) as unknown as Prisma.InputJsonObject,
-        status: 'PENDING_REVIEW',
-      };
-      let row = old
-        ? await tx.comment.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
-        : await tx.comment.create({ data: { ...data, id: ulid(), authorUserId: p.id } });
-      await this.moderation.prepare(tx, commentSubject(row, target.space?.id), actor);
-      row = await tx.comment.findUniqueOrThrow({ where: { id: row.id } });
-      await recordActivity(tx, {
-        type: 'comment_created',
-        userId: p.id,
-        targetType: 'COMMENT',
-        targetId: row.id,
-        dedupeKey: row.id,
-      });
-      await this.access.access.log(
-        tx,
-        p,
-        actor,
-        'community.comment_save',
-        'comments',
-        row.id,
-        old ? { version: old.version } : null,
-        { version: row.version, status: row.status },
-      );
-      return this.view(tx, p, row);
-    });
-  }
-  removeComment(p: Principal, id: string, actor: AuditActor) {
-    return this.access.run(p, true, async (tx) => {
-      const row = await tx.comment.findUnique({ where: { id } });
-      if (
-        !row ||
-        p.typ !== 'user' ||
-        row.authorUserId !== p.id ||
-        !(await this.commentAllowed(tx, p, row))
-      )
-        throw new BizException('NOT_FOUND');
-      await this.moderation.discardPending(tx, commentSubject(row), actor);
-      await this.moderation.setStatus(tx, commentSubject(row), 'REMOVED');
-      await this.access.access.log(
-        tx,
-        p,
-        actor,
-        'community.comment_remove',
-        'comments',
-        id,
-        { status: row.status },
-        { status: 'REMOVED' },
-      );
-      return { ok: true };
-    });
+        await this.moderation.discardPending(tx, commentSubject(row), actor);
+        await this.moderation.setStatus(tx, commentSubject(row), 'REMOVED');
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'community.comment_remove',
+          'comments',
+          id,
+          { status: row.status },
+          { status: 'REMOVED' },
+        );
+        return { ok: true };
+      },
+      false,
+      feature,
+    );
   }
   react(p: Principal, input: ReactionInputDto, remove: boolean, actor: AuditActor) {
     return this.access.run(p, true, async (tx) => {
@@ -493,71 +556,88 @@ export class CommunityInteractions {
       };
     });
   }
-  report(p: Principal, input: CommunityReportInputDto, actor: AuditActor) {
-    return this.access.run(p, true, async (tx) => {
-      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
-      const key = { targetType: input.targetType, targetId: input.targetId, reporterUserId: p.id };
-      const old = await tx.communityReport.findUnique({
-        where: { targetType_targetId_reporterUserId: key },
-      });
-      if (old) return this.moderation.reportView(old);
-      const target = await this.target(tx, p, input.targetType, input.targetId, true);
-      if (target.authorUserId === p.id) throw new BizException('FORBIDDEN');
-      await this.access.unsanctioned(tx, p.id, target.space?.id);
-      let c = await tx.moderationCase.findFirst({
-        where: { targetType: input.targetType, targetId: input.targetId, status: 'OPEN' },
-      });
-      const subject = await this.moderation.subject(tx, input.targetType, input.targetId);
-      if (!c) c = await this.moderation.open(tx, subject, 'REPORT', true, actor);
-      const qualified =
-        ((await tx.trustLevel.findUnique({ where: { userId: p.id } }))?.level ?? 0) >= 2;
-      const row = await tx.communityReport.create({
-        data: {
-          ...key,
-          id: ulid(),
-          reason: communityText(input.reason, 200),
-          detail: input.detail ? communityText(input.detail) : null,
-          caseId: c.id,
-          qualified,
-        },
-      });
-      const threshold = (
-        await this.access.policies.forDomain(tx, 'moderation.autoHideReports', p.id)
-      ).value.number!;
-      const rule = await tx.automationRule.findUnique({
-        where: { key: 'moderation.autoHideReports' },
-      });
-      if (
-        rule?.enabled === true &&
-        (await tx.communityReport.count({
-          where: { caseId: c.id, qualified: true, OR: [{ valid: null }, { valid: true }] },
-        })) >= threshold &&
-        subject.status === 'PUBLISHED'
-      ) {
-        const v = await this.moderation.setStatus(tx, subject, 'HIDDEN');
-        await tx.moderationCase.update({
-          where: { id: c.id },
-          data: { targetVersion: v, requiresHuman: true, version: { increment: 1 } },
+  async report(p: Principal, input: CommunityReportInputDto, actor: AuditActor) {
+    const feature =
+      ['REVIEW', 'REVIEW_REPLY'].includes(input.targetType) ||
+      (input.targetType === 'COMMENT' &&
+        (await this.access.access.db.client.comment.findUnique({ where: { id: input.targetId } }))
+          ?.targetType === 'QUOTE')
+        ? 'matching'
+        : 'community';
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+        const key = {
+          targetType: input.targetType,
+          targetId: input.targetId,
+          reporterUserId: p.id,
+        };
+        const old = await tx.communityReport.findUnique({
+          where: { targetType_targetId_reporterUserId: key },
         });
-      }
-      await recordActivity(tx, {
-        type: 'report_created',
-        userId: p.id,
-        targetType: input.targetType,
-        targetId: input.targetId,
-        dedupeKey: row.id,
-      });
-      await this.access.access.log(
-        tx,
-        p,
-        actor,
-        'community.report',
-        'community_reports',
-        row.id,
-        null,
-        { caseId: c.id },
-      );
-      return this.moderation.reportView(row);
-    });
+        if (old) return this.moderation.reportView(old);
+        const target = await this.target(tx, p, input.targetType, input.targetId, true);
+        if (target.authorUserId === p.id) throw new BizException('FORBIDDEN');
+        await this.access.unsanctioned(tx, p.id, target.space?.id);
+        let c = await tx.moderationCase.findFirst({
+          where: { targetType: input.targetType, targetId: input.targetId, status: 'OPEN' },
+        });
+        const subject = await this.moderation.subject(tx, input.targetType, input.targetId);
+        if (!c) c = await this.moderation.open(tx, subject, 'REPORT', true, actor);
+        const qualified =
+          ((await tx.trustLevel.findUnique({ where: { userId: p.id } }))?.level ?? 0) >= 2;
+        const row = await tx.communityReport.create({
+          data: {
+            ...key,
+            id: ulid(),
+            reason: communityText(input.reason, 200),
+            detail: input.detail ? communityText(input.detail) : null,
+            caseId: c.id,
+            qualified,
+          },
+        });
+        const threshold = (
+          await this.access.policies.forDomain(tx, 'moderation.autoHideReports', p.id)
+        ).value.number!;
+        const rule = await tx.automationRule.findUnique({
+          where: { key: 'moderation.autoHideReports' },
+        });
+        if (
+          rule?.enabled === true &&
+          (await tx.communityReport.count({
+            where: { caseId: c.id, qualified: true, OR: [{ valid: null }, { valid: true }] },
+          })) >= threshold &&
+          subject.status === 'PUBLISHED'
+        ) {
+          const v = await this.moderation.setStatus(tx, subject, 'HIDDEN');
+          await tx.moderationCase.update({
+            where: { id: c.id },
+            data: { targetVersion: v, requiresHuman: true, version: { increment: 1 } },
+          });
+        }
+        await recordActivity(tx, {
+          type: 'report_created',
+          userId: p.id,
+          targetType: input.targetType,
+          targetId: input.targetId,
+          dedupeKey: row.id,
+        });
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'community.report',
+          'community_reports',
+          row.id,
+          null,
+          { caseId: c.id },
+        );
+        return this.moderation.reportView(row);
+      },
+      false,
+      feature,
+    );
   }
 }

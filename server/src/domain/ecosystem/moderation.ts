@@ -3,7 +3,13 @@ import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
-import { Comment, CommunityPost, ModerationCase, Prisma } from '../../generated/prisma/client';
+import {
+  Comment,
+  CommunityPost,
+  DealReview,
+  ModerationCase,
+  Prisma,
+} from '../../generated/prisma/client';
 import { CommunityProviders } from '../../infra/community-providers';
 import { Providers } from '../../infra/providers';
 import { Jobs } from '../../jobs/jobs';
@@ -55,6 +61,14 @@ export const commentSubject = (c: Comment, spaceId?: string): ModerationSubject 
   spaceId,
 });
 const systemActor: AuditActor = { adminId: '', ip: 'system', ua: 'community.safety' };
+export const reviewSubject = (r: DealReview, reply = false): ModerationSubject => ({
+  type: reply ? 'REVIEW_REPLY' : 'REVIEW',
+  id: r.id,
+  version: reply ? r.replyVersion : r.version,
+  body: reply ? (r.reply ?? '') : r.text,
+  status: reply ? (r.replyStatus ?? 'PENDING_REVIEW') : r.status,
+  authorUserId: reply ? r.repliedBy : r.reviewerUserId,
+});
 
 @Injectable()
 export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap {
@@ -121,6 +135,12 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     });
   }
   async subject(tx: GraphTx, type: string, id: string): Promise<ModerationSubject> {
+    if (type === 'REVIEW' || type === 'REVIEW_REPLY') {
+      const row = await tx.dealReview.findUnique({ where: { id } });
+      if (row && (type === 'REVIEW' || row.reply))
+        return reviewSubject(row, type === 'REVIEW_REPLY');
+      throw new BizException('NOT_FOUND');
+    }
     if (type === 'POST') {
       const row = await tx.communityPost.findUnique({ where: { id } });
       if (row) return postSubject(row);
@@ -196,7 +216,16 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           p.id,
         );
       }
-    } else if (target.type === 'COMMENT')
+    } else if (target.type === 'REVIEW')
+      version = (await tx.dealReview.update({ where: { id: target.id }, data })).version;
+    else if (target.type === 'REVIEW_REPLY')
+      version = (
+        await tx.dealReview.update({
+          where: { id: target.id },
+          data: { replyStatus: status, replyVersion: { increment: 1 } },
+        })
+      ).replyVersion;
+    else if (target.type === 'COMMENT')
       version = (await tx.comment.update({ where: { id: target.id }, data })).version;
     else if (target.type === 'SHOW')
       version = (await tx.show.update({ where: { id: target.id }, data })).version;
@@ -321,13 +350,41 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
   }
   async scanPending() {
     const db = this.access.access.db.client;
-    if (!(await db.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return;
+    const feature = async (tx: GraphTx, type: string, id: string) =>
+      ['REVIEW', 'REVIEW_REPLY'].includes(type) ||
+      (type === 'COMMENT' &&
+        (await tx.comment.findUnique({ where: { id } }))?.targetType === 'QUOTE')
+        ? 'matching'
+        : 'community';
+    if (
+      !(await db.featureFlag.count({
+        where: { key: { in: ['community', 'matching'] }, enabled: true },
+      }))
+    )
+      return;
+    const matching = !!(await db.featureFlag.findUnique({ where: { key: 'matching' } }))?.enabled;
+    const community = !!(await db.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled;
+    const quoteComments = (
+      await db.comment.findMany({ where: { targetType: 'QUOTE' }, select: { id: true } })
+    ).map((c) => c.id);
+    const matchingCases = {
+      OR: [
+        { targetType: { in: ['REVIEW', 'REVIEW_REPLY'] } },
+        { targetType: 'COMMENT', targetId: { in: quoteComments } },
+      ],
+    };
     const rows = await db.moderationCase.findMany({
-      where: { status: 'OPEN', machineVerdict: null },
+      where: {
+        status: 'OPEN',
+        machineVerdict: null,
+        ...(matching && community ? {} : matching ? matchingCases : { NOT: matchingCases }),
+      },
       orderBy: { createdAt: 'asc' },
       take: 30,
     });
     for (const row of rows) {
+      const key = await feature(db, row.targetType, row.targetId);
+      if (!(await db.featureFlag.findUnique({ where: { key } }))?.enabled) continue;
       const target = await this.subject(db, row.targetType, row.targetId);
       const result = await this.providers.safety.inspect({
         requestId: row.id,
@@ -336,7 +393,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       });
       await db.$transaction(async (tx) => {
         await lockConfiguration(tx);
-        if (!(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return;
+        if (!(await tx.featureFlag.findUnique({ where: { key } }))?.enabled) return;
         const current = await tx.moderationCase.findUniqueOrThrow({ where: { id: row.id } });
         const subject = await this.subject(tx, row.targetType, row.targetId);
         if (
@@ -641,7 +698,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         ownerId: a.userId,
         bucket: 'PRIVATE',
         status: 'READY',
-        purpose: 'COMMUNITY_IMAGE',
+        purpose: { in: ['COMMUNITY_IMAGE', 'MATCHING_ATTACHMENT'] },
       },
     });
     const evidence = await Promise.all(
@@ -663,60 +720,73 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       createdAt: a.createdAt.toISOString(),
     };
   }
-  appeal(p: Principal, id: string, input: AppealInputDto, actor: AuditActor) {
-    return this.access.run(p, true, async (tx) => {
-      const c = await tx.moderationCase.findUnique({ where: { id } });
-      if (!c || c.authorUserId !== p.id || p.typ !== 'user') throw new BizException('NOT_FOUND');
-      if (c.status === 'SUPERSEDED' || c.decision === 'APPROVE')
-        throw new BizException('INVALID_STATE_TRANSITION');
-      const target = await this.subject(tx, c.targetType, c.targetId);
-      if (!['HIDDEN', 'REMOVED'].includes(target.status) && !c.decision)
-        throw new BizException('INVALID_STATE_TRANSITION');
-      for (const fileId of input.evidenceFileIds ?? []) {
-        if (
-          !(await tx.file.count({
-            where: {
-              id: fileId,
-              ownerType: 'USER',
-              ownerId: p.id,
-              bucket: 'PRIVATE',
-              status: 'READY',
-              purpose: 'COMMUNITY_IMAGE',
-            },
-          }))
-        )
-          throw new BizException('FORBIDDEN');
-      }
-      if (await tx.communityAppeal.count({ where: { caseId: id } }))
-        throw new BizException('INVALID_STATE_TRANSITION');
-      const row = await tx.communityAppeal.create({
-        data: {
-          id: ulid(),
-          caseId: id,
-          userId: p.id,
-          text: communityText(input.text),
-          evidenceFileIds: input.evidenceFileIds ?? [],
-        },
-      });
-      await this.ops.enqueue(tx, {
-        source: 'MODERATION',
-        refType: 'COMMUNITY_APPEAL',
-        refId: row.id,
-        title: '社区申诉',
-        priority: 3,
-      });
-      await this.access.access.log(
-        tx,
-        p,
-        actor,
-        'moderation.appeal',
-        'community_appeals',
-        row.id,
-        null,
-        { caseId: id },
-      );
-      return this.appealView(tx, row);
-    });
+  private async selfServiceFeature() {
+    return (
+      await this.access.access.db.client.featureFlag.findUnique({ where: { key: 'community' } })
+    )?.enabled
+      ? 'community'
+      : 'matching';
+  }
+  async appeal(p: Principal, id: string, input: AppealInputDto, actor: AuditActor) {
+    return this.access.run(
+      p,
+      true,
+      async (tx) => {
+        const c = await tx.moderationCase.findUnique({ where: { id } });
+        if (!c || c.authorUserId !== p.id || p.typ !== 'user') throw new BizException('NOT_FOUND');
+        if (c.status === 'SUPERSEDED' || c.decision === 'APPROVE')
+          throw new BizException('INVALID_STATE_TRANSITION');
+        const target = await this.subject(tx, c.targetType, c.targetId);
+        if (!['HIDDEN', 'REMOVED'].includes(target.status) && !c.decision)
+          throw new BizException('INVALID_STATE_TRANSITION');
+        for (const fileId of input.evidenceFileIds ?? []) {
+          if (
+            !(await tx.file.count({
+              where: {
+                id: fileId,
+                ownerType: 'USER',
+                ownerId: p.id,
+                bucket: 'PRIVATE',
+                status: 'READY',
+                purpose: { in: ['COMMUNITY_IMAGE', 'MATCHING_ATTACHMENT'] },
+              },
+            }))
+          )
+            throw new BizException('FORBIDDEN');
+        }
+        if (await tx.communityAppeal.count({ where: { caseId: id } }))
+          throw new BizException('INVALID_STATE_TRANSITION');
+        const row = await tx.communityAppeal.create({
+          data: {
+            id: ulid(),
+            caseId: id,
+            userId: p.id,
+            text: communityText(input.text),
+            evidenceFileIds: input.evidenceFileIds ?? [],
+          },
+        });
+        await this.ops.enqueue(tx, {
+          source: 'MODERATION',
+          refType: 'COMMUNITY_APPEAL',
+          refId: row.id,
+          title: '社区申诉',
+          priority: 3,
+        });
+        await this.access.access.log(
+          tx,
+          p,
+          actor,
+          'moderation.appeal',
+          'community_appeals',
+          row.id,
+          null,
+          { caseId: id },
+        );
+        return this.appealView(tx, row);
+      },
+      false,
+      await this.selfServiceFeature(),
+    );
   }
   async reviewAppealTx(
     tx: GraphTx,
@@ -801,7 +871,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       true,
     );
   }
-  list(
+  async list(
     p: Principal,
     kind: 'cases' | 'reports' | 'sanctions' | 'appeals' | 'keywords',
     q: PlanListQueryDto,
@@ -876,6 +946,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         );
       },
       true,
+      await this.selfServiceFeature(),
     );
   }
   reportView(r: Prisma.CommunityReportGetPayload<object>) {
@@ -889,7 +960,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       ...(r.valid === null ? {} : { valid: r.valid }),
     };
   }
-  detail(
+  async detail(
     p: Principal,
     kind: 'cases' | 'reports' | 'sanctions' | 'appeals' | 'keywords',
     id: string,
@@ -915,6 +986,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         return { ...schoolRecord(r), term: r.term, action: r.action, enabled: r.enabled };
       },
       true,
+      await this.selfServiceFeature(),
     );
   }
   keyword(

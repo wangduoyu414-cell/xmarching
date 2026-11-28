@@ -225,6 +225,61 @@ export function ReferenceSelect({
   );
 }
 
+function MatchingFilesInput({
+  value,
+  onChange,
+}: {
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { can } = useAuth(),
+    { pick } = useI18n(),
+    { message } = App.useApp();
+  const [busy, setBusy] = useState(false),
+    onBusy = useContext(UploadActivity),
+    ids = Array.isArray(value) ? value.map(String) : [];
+  return (
+    <Space direction="vertical">
+      {ids.map((id, i) => (
+        <Space key={id}>
+          <span>
+            {pick(['附件', 'Attachment'])} {i + 1}
+          </span>
+          <Button
+            size="small"
+            disabled={busy}
+            onClick={() => onChange(ids.filter((v) => v !== id))}
+          >
+            {pick(['移除', 'Remove'])}
+          </Button>
+        </Space>
+      ))}
+      <Upload
+        accept=".pdf,.jpg,.jpeg,.png,.webp"
+        showUploadList={false}
+        disabled={busy || !can('file:write')}
+        beforeUpload={async (file) => {
+          setBusy(true);
+          onBusy?.(true);
+          try {
+            const ready = await uploadFile(file, 'MATCHING_ATTACHMENT');
+            onChange([...ids, ready.id]);
+          } catch (e) {
+            message.error((e as Error).message);
+          } finally {
+            setBusy(false);
+            onBusy?.(false);
+          }
+          return false;
+        }}
+      >
+        <Button loading={busy} disabled={!can('file:write')}>
+          {pick(['上传私密附件', 'Upload private attachment'])}
+        </Button>
+      </Upload>
+    </Space>
+  );
+}
 function ModelFileInput({
   value,
   onChange,
@@ -532,13 +587,19 @@ export function Field({
     f = fieldSpec(schema),
     l = labelText
       ? pick(labelText)
-      : name === 'targetId' && context.entityType
-        ? pick(['保留的主档案', 'Canonical record to keep'])
-        : name === 'access' && f.enum?.includes('PAID')
-          ? pick(['开通方式', 'Access type'])
-          : name === 'kind' && f.enum?.includes('AVATAR_3D')
-            ? pick(['课时类型', 'Lesson type'])
-            : label(name, locale),
+      : name === 'required' && f.type === 'boolean'
+        ? pick(['必填', 'Required'])
+        : name === 'options' && Array.isArray(value)
+          ? pick(['选项', 'Options'])
+          : name === 'unit'
+            ? pick(['单位', 'Unit'])
+            : name === 'targetId' && context.entityType
+              ? pick(['保留的主档案', 'Canonical record to keep'])
+              : name === 'access' && f.enum?.includes('PAID')
+                ? pick(['开通方式', 'Access type'])
+                : name === 'kind' && f.enum?.includes('AVATAR_3D')
+                  ? pick(['课时类型', 'Lesson type'])
+                  : label(name, locale),
     id = useId();
   const { can, me } = useAuth();
   const { locales } = useContentLocales();
@@ -757,7 +818,9 @@ export function Field({
         onChange={(v) => onChange({ ...map, [language]: v })}
       />
     );
-  } else if (f.format === 'org-invoice')
+  } else if (f.format === 'matching-file' || f.items?.format === 'matching-file')
+    control = <MatchingFilesInput value={value} onChange={onChange} />;
+  else if (f.format === 'org-invoice')
     control = <ModelFileInput value={value} onChange={onChange} invoice />;
   else if (name === 'model3dFileId') control = <ModelFileInput value={value} onChange={onChange} />;
   else if (name.endsWith('FileId'))

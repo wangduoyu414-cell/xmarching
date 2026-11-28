@@ -1,3 +1,6 @@
+import { MatchingAccess } from './domain/ecosystem/matching-access';
+import { Matching } from './domain/ecosystem/matching';
+import { MatchingDeals } from './domain/ecosystem/matching-deals';
 import { CommunityOverview } from './domain/ecosystem/community-overview';
 import { LearningOrders } from './domain/courses/learning-orders';
 import { LearningCommerce } from './domain/courses/learning-commerce';
@@ -449,6 +452,9 @@ import { CommunityProviders } from './infra/community-providers';
     LearningOrders,
     LearningCommerce,
     OrgBilling,
+    MatchingAccess,
+    Matching,
+    MatchingDeals,
     OrgCenter,
     Enrollments,
     PublicEvents,

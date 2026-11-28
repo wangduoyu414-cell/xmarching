@@ -1,11 +1,46 @@
-import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, HttpCode } from '@nestjs/common';
+import { CommunityInteractions } from '../../domain/ecosystem/community-interactions';
+import {
+  CommunityCommentDto,
+  CommunityCommentQueryDto,
+} from '../../domain/ecosystem/community.dto';
+import { Response } from 'express';
+import { HttpRequest } from '../../common/http';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { Idempotency } from '../../common/redis-tools';
+import { XLSX_MIME } from '../../common/exports';
+import { Matching } from '../../domain/ecosystem/matching';
+import { MatchingDeals } from '../../domain/ecosystem/matching-deals';
+import { MatchingQueryDto, MatchingCloseDto } from '../../domain/ecosystem/matching.dto';
+import { PlanVersionDto, PlanFileDto } from '../../domain/ecosystem/shared.dto';
+import { planWrite, PlanMutation } from '../../common/plan-mutation';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  Patch,
+  HttpCode,
+  Param,
+  Req,
+  Res,
+  Header,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import { ErrorResponseDto } from '../../common/response.dto';
 import { BizException } from '../../common/errors/biz.exception';
 import {
+  MatchingRequestInputDto,
+  MatchingRequestPatchDto,
+  MatchingQuoteDto,
+  MatchingQuoteInputDto,
+  MatchingQuotePatchDto,
+  DealDeliveryInputDto,
+  DealReviewDto,
+  ComparisonQueryDto,
+  AwardQuoteInputDto,
   RfqTemplateInputDto,
   RfqTemplatePatchDto,
   RfqTemplateDto,
@@ -28,6 +63,12 @@ import {
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanMatchingAdminController {
+  constructor(
+    private readonly interactions: CommunityInteractions,
+    private readonly matching: Matching,
+    private readonly deals: MatchingDeals,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('checklist-templates')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getChecklistTemplates',
@@ -75,27 +116,14 @@ export class PlanMatchingAdminController {
   }
 
   @Get('deals')
-  @ApiOperation({
-    operationId: 'PlanMatchingAdminController_getDeals',
-    summary: 'DRAFT · GET /api/admin/v1/deals',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
   @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_getDeals', summary: 'GET /deals' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingDealDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getDeals(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getDeals',
-    });
+  getDeals(@Req() req: HttpRequest, @Query() query: MatchingQueryDto) {
+    return this.deals.deals(req.principal!, query);
   }
-
   @Get('opportunities')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getOpportunities',
@@ -119,73 +147,46 @@ export class PlanMatchingAdminController {
   }
 
   @Get('requests')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getRequests',
-    summary: 'DRAFT · GET /api/admin/v1/requests',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /requests',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:read')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingRequestDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRequests(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getRequests',
-    });
+  getRequests(@Req() req: HttpRequest, @Query() query: MatchingQueryDto) {
+    return this.matching.requests(req.principal!, query);
   }
-
   @Get('rfq-templates')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getRfqTemplates',
-    summary: 'DRAFT · GET /api/admin/v1/rfq-templates',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /rfq-templates',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:read')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(RfqTemplateDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRfqTemplates(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getRfqTemplates',
-    });
+  getRfqTemplates(@Req() req: HttpRequest, @Query() query: MatchingQueryDto) {
+    return this.matching.templates(req.principal!, query);
   }
-
   @Post('rfq-templates')
+  @RequirePermissions('ecosystem_matching:write')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_postRfqTemplates',
-    summary: 'DRAFT · POST /api/admin/v1/rfq-templates',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /rfq-templates',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:write')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(RfqTemplateDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postRfqTemplates(@Body() _input: RfqTemplateInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_postRfqTemplates',
-    });
+  postRfqTemplates(@Req() req: HttpRequest, @Body() input: RfqTemplateInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.matching.saveTemplate(req.principal!, input, auditActor(req)),
+    );
   }
-
   @Get('settlements')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getSettlements',
@@ -256,28 +257,18 @@ export class PlanMatchingAdminController {
   }
 
   @Get('deals/:id')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getDealsId',
-    summary: 'DRAFT · GET /api/admin/v1/deals/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /deals/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:read')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingDealDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getDealsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getDealsId',
-    });
+  getDealsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.deals.deals(req.principal!, new MatchingQueryDto(), id);
   }
-
   @Get('opportunities/:id')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getOpportunitiesId',
@@ -302,75 +293,53 @@ export class PlanMatchingAdminController {
   }
 
   @Get('requests/:id')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getRequestsId',
-    summary: 'DRAFT · GET /api/admin/v1/requests/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /requests/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:read')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingRequestDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRequestsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getRequestsId',
-    });
+  getRequestsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.matching.requests(req.principal!, new MatchingQueryDto(), id);
   }
-
   @Get('rfq-templates/:id')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getRfqTemplatesId',
-    summary: 'DRAFT · GET /api/admin/v1/rfq-templates/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /rfq-templates/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:read')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(RfqTemplateDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRfqTemplatesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getRfqTemplatesId',
-    });
+  getRfqTemplatesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.matching.templates(req.principal!, new MatchingQueryDto(), id);
   }
-
   @Patch('rfq-templates/:id')
+  @RequirePermissions('ecosystem_matching:write')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_patchRfqTemplatesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/rfq-templates/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /rfq-templates/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:write')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(RfqTemplateDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchRfqTemplatesId(@Body() _input: RfqTemplatePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_patchRfqTemplatesId',
-    });
+  patchRfqTemplatesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: RfqTemplatePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.saveTemplate(req.principal!, input, auditActor(req), id),
+    );
   }
-
   @Get('settlements/:id')
   @ApiOperation({
     operationId: 'PlanMatchingAdminController_getSettlementsId',
@@ -466,6 +435,455 @@ export class PlanMatchingAdminController {
     throw new BizException('NOT_IMPLEMENTED', 501, {
       module: 'matching',
       operationId: 'PlanMatchingAdminController_postSettlementsIdRetry',
+    });
+  }
+
+  @Get('quotes')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_getQuotes', summary: 'GET /quotes' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto, { page: true })
+  getQuotes(@Req() req: HttpRequest, @Query() query: MatchingQueryDto) {
+    return this.matching.quotes(req.principal!, query);
+  }
+
+  @Get('reviews')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_getReviews', summary: 'GET /reviews' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(DealReviewDto, { page: true })
+  getReviews(@Req() req: HttpRequest, @Query() query: MatchingQueryDto) {
+    return this.deals.reviews(req.principal!, query);
+  }
+
+  @Get('reviews/:id')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getReviewsId',
+    summary: 'GET /reviews/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(DealReviewDto)
+  getReviewsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.deals.reviews(req.principal!, new MatchingQueryDto(), id);
+  }
+
+  @Post('requests')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postRequests',
+    summary: 'POST /requests',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingRequestDto)
+  postRequests(@Req() req: HttpRequest, @Body() input: MatchingRequestInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.matching.saveRequest(req.principal!, input, auditActor(req)),
+    );
+  }
+
+  @Patch('requests/:id')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_patchRequestsId',
+    summary: 'PATCH /requests/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingRequestDto)
+  patchRequestsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingRequestPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.saveRequest(req.principal!, input, auditActor(req), id),
+    );
+  }
+
+  @Post('requests/:id/quotes')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postRequestsIdQuotes',
+    summary: 'POST /requests/:id/quotes',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto)
+  postRequestsIdQuotes(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingQuoteInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.saveQuote(req.principal!, input, auditActor(req), id),
+    );
+  }
+
+  @Patch('quotes/:id')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_patchQuotesId',
+    summary: 'PATCH /quotes/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto)
+  patchQuotesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingQuotePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.saveQuote(req.principal!, input, auditActor(req), undefined, id),
+    );
+  }
+
+  @Post('requests/:id/award')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postRequestsIdAward',
+    summary: 'POST /requests/:id/award',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingDealDto)
+  postRequestsIdAward(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: AwardQuoteInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.deals.award(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Get('requests/:id/quotes')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getRequestsIdQuotes',
+    summary: 'GET /requests/:id/quotes',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto, { page: true })
+  getRequestsIdQuotes(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: MatchingQueryDto,
+  ) {
+    return this.matching.quotes(req.principal!, query, id);
+  }
+
+  @Get('quotes/:id')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getQuotesId',
+    summary: 'GET /quotes/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto)
+  getQuotesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.matching.quotes(req.principal!, new MatchingQueryDto(), undefined, id);
+  }
+
+  @Get('requests/:id/comparison')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getRequestsIdComparison',
+    summary: 'GET /requests/:id/comparison',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiResponse({
+    status: 200,
+    content: {
+      [XLSX_MIME]: { schema: { type: 'string', format: 'binary' } },
+      'application/pdf': { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  async getRequestsIdComparison(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: ComparisonQueryDto,
+    @Res() res: Response,
+  ) {
+    const data = await this.matching.comparison(req.principal!, id, query.format);
+    res.type(query.format === 'pdf' ? 'application/pdf' : XLSX_MIME);
+    res.setHeader('Content-Disposition', `attachment; filename="comparison-${id}.${query.format}"`);
+    res.send(data);
+  }
+
+  @Post('requests/:id/publish')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postRequestsIdPublish',
+    summary: 'POST /requests/:id/publish',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingRequestDto)
+  postRequestsIdPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.requestAction(req.principal!, id, input.version, 'publish', auditActor(req)),
+    );
+  }
+
+  @Post('requests/:id/close')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postRequestsIdClose',
+    summary: 'POST /requests/:id/close',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingRequestDto)
+  postRequestsIdClose(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingCloseDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.requestAction(
+        req.principal!,
+        id,
+        input.version,
+        'close',
+        auditActor(req),
+        input.reason,
+      ),
+    );
+  }
+
+  @Post('requests/:id/cancel')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postRequestsIdCancel',
+    summary: 'POST /requests/:id/cancel',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingRequestDto)
+  postRequestsIdCancel(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingCloseDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.requestAction(
+        req.principal!,
+        id,
+        input.version,
+        'cancel',
+        auditActor(req),
+        input.reason,
+      ),
+    );
+  }
+
+  @Post('quotes/:id/withdraw')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postQuotesIdWithdraw',
+    summary: 'POST /quotes/:id/withdraw',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto)
+  postQuotesIdWithdraw(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.quoteAction(req.principal!, id, input.version, true, auditActor(req)),
+    );
+  }
+
+  @Post('quotes/:id/shortlist')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postQuotesIdShortlist',
+    summary: 'POST /quotes/:id/shortlist',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingQuoteDto)
+  postQuotesIdShortlist(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.matching.quoteAction(req.principal!, id, input.version, false, auditActor(req)),
+    );
+  }
+
+  @Post('deals/:id/deliver')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postDealsIdDeliver',
+    summary: 'POST /deals/:id/deliver',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingDealDto)
+  postDealsIdDeliver(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: DealDeliveryInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.deals.deliver(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('deals/:id/cancel')
+  @RequirePermissions('ecosystem_matching:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_postDealsIdCancel',
+    summary: 'POST /deals/:id/cancel',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingDealDto)
+  postDealsIdCancel(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingCloseDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.deals.cancel(req.principal!, id, input.version, input.reason, auditActor(req)),
+    );
+  }
+
+  @Get('requests/:id/files/:fileId')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'fileId', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getRequestFile',
+    summary: 'GET /requests/:id/files/:fileId',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanFileDto)
+  getRequestFile(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+  ) {
+    return this.matching.file(req.principal!, 'request', id, fileId);
+  }
+
+  @Get('quotes/:id/files/:fileId')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'fileId', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getQuoteFile',
+    summary: 'GET /quotes/:id/files/:fileId',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanFileDto)
+  getQuoteFile(@Req() req: HttpRequest, @Param('id') id: string, @Param('fileId') fileId: string) {
+    return this.matching.file(req.principal!, 'quote', id, fileId);
+  }
+
+  @Get('deals/:id/files/:fileId')
+  @RequirePermissions('ecosystem_matching:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'fileId', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getDealFile',
+    summary: 'GET /deals/:id/files/:fileId',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanFileDto)
+  getDealFile(@Req() req: HttpRequest, @Param('id') id: string, @Param('fileId') fileId: string) {
+    return this.matching.file(req.principal!, 'deal', id, fileId);
+  }
+
+  @Get('quotes/:id/comments')
+  @RequirePermissions('ecosystem_matching:read')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingAdminController_getQuoteComments',
+    summary: '报价私密沟通记录',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityCommentDto, { page: true })
+  getQuoteComments(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: CommunityCommentQueryDto,
+  ) {
+    return this.interactions.comments(req.principal, {
+      ...query,
+      targetType: 'QUOTE',
+      targetId: id,
     });
   }
 }
