@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.13 历史补录与合并
+
+- 实现 9 项后台草案操作，新增 Excel 模板下载与公开补录提示；557 操作（230 实现、22 沿用、305 草案），OpenAPI 和 api-types 已同步。
+- 新增 BackfillSetting、BackfillBatch 和 Team.mergedIntoId；五类模板先预览再提交，现有内容不覆盖，冲突整笔回滚；档案旧入口通过可见性检查后返回 308。
+- 后台提供补录、合并、资料缺项；装备类型随对应模块完成。验证及交接见 [补录交付](../docs/handoff/backend-backfill-report.md)。
+
 ## 2026-11-28 · WP0.3 历史实体草稿
 
 - 新增本地历史转换脚本，复用 WP1.5 模型/迁移与后台草稿页；HTTP DTO、OpenAPI 和 api-types 均不变。

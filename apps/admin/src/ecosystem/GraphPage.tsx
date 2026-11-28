@@ -1,3 +1,4 @@
+import { GraphTools } from './GraphTools';
 import { PageContainer } from '@ant-design/pro-components';
 import { Alert, Tabs } from 'antd';
 import { useState } from 'react';
@@ -292,6 +293,11 @@ export function GraphPage({ organizations = false }: { organizations?: boolean }
               }}
             />
           ),
+        },
+        {
+          key: 'tools',
+          label: pick(['补录与合并', 'Archive tools']),
+          children: <GraphTools />,
         },
         {
           key: 'follows',

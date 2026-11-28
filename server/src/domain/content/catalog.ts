@@ -306,6 +306,7 @@ export class ContentCatalog {
     // exposes them. Keep the existing administration response shape unchanged.
     if (type === 'WORK') delete result.showId;
     if (type === 'TEAM') {
+      delete result.mergedIntoId;
       delete result.schoolId;
       delete result.regionCode;
     }
@@ -714,6 +715,7 @@ export class ContentCatalog {
     const row = await this.db.client.$transaction(
       async (tx) => {
         const old = await this.row(type, id, tx, true);
+        if (old.mergedIntoId) throw new BizException('INVALID_STATE_TRANSITION');
         if (action === 'restore' ? !old.deletedAt : !!old.deletedAt)
           throw new BizException('INVALID_STATE_TRANSITION');
         if (

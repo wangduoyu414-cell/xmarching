@@ -448,7 +448,10 @@ export function Field({
   context?: Row;
 }) {
   const { locale, pick } = useI18n(),
-    l = label(name, locale),
+    l =
+      name === 'targetId' && context.entityType
+        ? pick(['保留的主档案', 'Canonical record to keep'])
+        : label(name, locale),
     id = useId();
   const { locales } = useContentLocales(),
     f = fieldSpec(schema);
@@ -476,7 +479,26 @@ export function Field({
         onChange={(v) => onChange(v ?? null)}
       />
     );
-  else if (name === 'linkTarget' && context.linkType === 'NONE') return null;
+  else if ((name === 'sourceIds' || name === 'targetId') && context.entityType) {
+    const resource = (
+      { TEAM: 'teams', PERSON: 'people', SHOW: 'shows', ORG: 'orgs', MUSIC: 'music' } as Record<
+        string,
+        string
+      >
+    )[String(context.entityType)];
+    control = resource ? (
+      <ReferenceSelect
+        key={resource}
+        resource={resource}
+        labelText={l}
+        value={value}
+        onChange={onChange}
+        multiple={name === 'sourceIds'}
+      />
+    ) : (
+      <Input disabled placeholder={pick(['随装备模块开放', 'Available with gear records'])} />
+    );
+  } else if (name === 'linkTarget' && context.linkType === 'NONE') return null;
   else if (
     name === 'linkTarget' &&
     ['ARTICLE', 'EVENT', 'PRODUCT', 'WORK', 'PAGE'].includes(String(context.linkType))

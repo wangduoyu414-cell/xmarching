@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -31,8 +31,21 @@ export class ReviewController {
   @Get('teams/:slug')
   @Public()
   @ApiDataResponse(TeamDetailDto)
-  async team(@Param('slug') slug: string, @Query() q: SiteQuery, @Req() req: HttpRequest) {
-    return this.review.team(slug, await this.settings.language(req));
+  @ApiResponse({ status: 308, description: '旧乐团入口重定向到合并后的公开档案' })
+  async team(
+    @Param('slug') slug: string,
+    @Query() q: SiteQuery,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const lang = await this.settings.language(req);
+    const row = await this.review.team(slug, lang);
+    if (row.slug !== slug)
+      res
+        .status(308)
+        .setHeader('Location', '/api/v1/teams/' + row.slug + '?lang=' + encodeURIComponent(lang));
+    res.setHeader('Cache-Control', 'no-store');
+    return row;
   }
   @Get('works')
   @Public()

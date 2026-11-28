@@ -69,10 +69,16 @@ export class PublicReview {
     );
   }
   async team(key: string, lang: string, preview = false) {
-    const row = await this.db.client.team.findFirst({
-      where: { deletedAt: null, ...(preview ? { id: key } : { slug: key, status: 'PUBLISHED' }) },
+    let row = await this.db.client.team.findUnique({
+      where: preview ? { id: key } : { slug: key },
     });
-    if (!row) throw new BizException('NOT_FOUND');
+    const seen = new Set<string>();
+    while (row?.mergedIntoId && !seen.has(row.id)) {
+      seen.add(row.id);
+      row = await this.db.client.team.findUnique({ where: { id: row.mergedIntoId } });
+    }
+    if (!row || row.deletedAt || row.mergedIntoId || (!preview && row.status !== 'PUBLISHED'))
+      throw new BizException('NOT_FOUND');
     const [locales, works, results, items] = await Promise.all([
       this.db.client.locale.findMany(),
       this.db.client.work.findMany({

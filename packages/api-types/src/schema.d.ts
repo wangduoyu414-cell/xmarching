@@ -1714,6 +1714,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backfill-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 历史补录范围与提示 */
+        get: operations["PlanGraphPublicController_getBackfillSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/disclosures": {
         parameters: {
             query?: never;
@@ -2382,6 +2399,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/v1/backfill-templates/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载补录模板 */
+        get: operations["PlanGraphAdminController_getBackfillTemplatesKind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/v1/backfill-batches": {
         parameters: {
             query?: never;
@@ -2390,14 +2424,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/backfill-batches
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/backfill-batches
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         get: operations["PlanGraphAdminController_getBackfillBatches"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/backfill-batches
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/backfill-batches
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         post: operations["PlanGraphAdminController_postBackfillBatches"];
         delete?: never;
@@ -2414,13 +2448,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/backfill-settings
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/backfill-settings
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         get: operations["PlanGraphAdminController_getBackfillSettings"];
         /**
-         * DRAFT · PUT /api/admin/v1/backfill-settings
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PUT /api/admin/v1/backfill-settings
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         put: operations["PlanGraphAdminController_putBackfillSettings"];
         post?: never;
@@ -2438,8 +2472,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/completeness
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/completeness
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         get: operations["PlanGraphAdminController_getCompleteness"];
         put?: never;
@@ -2580,8 +2614,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/entities/merge
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/entities/merge
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         post: operations["PlanGraphAdminController_postEntitiesMerge"];
         delete?: never;
@@ -2598,8 +2632,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/backfill-batches/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/backfill-batches/{id}
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         get: operations["PlanGraphAdminController_getBackfillBatchesId"];
         put?: never;
@@ -2760,8 +2794,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/backfill-batches/{id}/commit
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/backfill-batches/{id}/commit
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         post: operations["PlanGraphAdminController_postBackfillBatchesIdCommit"];
         delete?: never;
@@ -2780,8 +2814,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/backfill-batches/{id}/preview
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/backfill-batches/{id}/preview
+         * @description 补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。
          */
         post: operations["PlanGraphAdminController_postBackfillBatchesIdPreview"];
         delete?: never;
@@ -15257,6 +15291,21 @@ export interface components {
             model3dFileId?: string;
             version: number;
         };
+        BackfillSettingDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            yearFrom: number;
+            yearTo: number;
+            eventSlugs: string[];
+            note?: string;
+        };
+        BackfillSettingDtoResponse: {
+            data: components["schemas"]["BackfillSettingDto"];
+        };
         PlanTargetDto: {
             targetType: string;
             targetId: string;
@@ -15723,21 +15772,6 @@ export interface components {
         };
         BackfillBatchDtoResponse: {
             data: components["schemas"]["BackfillBatchDto"];
-        };
-        BackfillSettingDto: {
-            id: string;
-            version: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            yearFrom: number;
-            yearTo: number;
-            eventSlugs: string[];
-            note?: string;
-        };
-        BackfillSettingDtoResponse: {
-            data: components["schemas"]["BackfillSettingDto"];
         };
         BackfillSettingInputDto: {
             yearFrom: number;
@@ -38408,6 +38442,106 @@ export interface operations {
             };
         };
     };
+    PlanGraphPublicController_getBackfillSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillSettingDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     PlanGraphPublicController_getDisclosures: {
         parameters: {
             query?: {
@@ -39303,6 +39437,13 @@ export interface operations {
                     "application/json": components["schemas"]["MusicPieceDtoResponse"];
                 };
             };
+            /** @description 旧档案合并至 Location 指向的公开档案 */
+            308: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Standard error envelope */
             400: {
                 headers: {
@@ -39405,6 +39546,13 @@ export interface operations {
                     "application/json": components["schemas"]["PersonDtoResponse"];
                 };
             };
+            /** @description 旧档案合并至 Location 指向的公开档案 */
+            308: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Standard error envelope */
             400: {
                 headers: {
@@ -39506,6 +39654,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShowDtoResponse"];
                 };
+            };
+            /** @description 旧档案合并至 Location 指向的公开档案 */
+            308: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Standard error envelope */
             400: {
@@ -42604,6 +42759,109 @@ export interface operations {
             };
         };
     };
+    PlanGraphAdminController_getBackfillTemplatesKind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "TEAMS" | "EVENTS" | "SHOWS" | "RESULTS" | "CREDITS";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel workbook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     PlanGraphAdminController_getBackfillBatches: {
         parameters: {
             query?: {
@@ -42702,15 +42960,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42825,15 +43074,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -42927,15 +43167,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43043,15 +43274,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43168,15 +43390,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44442,15 +44655,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -44546,15 +44750,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46301,15 +46496,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -46408,15 +46594,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74585,6 +74762,13 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationDtoResponse"];
                 };
             };
+            /** @description 旧机构入口重定向到合并后的公开档案 */
+            308: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Standard error envelope */
             400: {
                 headers: {
@@ -93292,6 +93476,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TeamDetailDtoResponse"];
                 };
+            };
+            /** @description 旧乐团入口重定向到合并后的公开档案 */
+            308: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Standard error envelope */
             400: {

@@ -20517,6 +20517,120 @@
         "x-implementation": "draft"
       }
     },
+    "/api/v1/backfill-settings": {
+      "get": {
+        "operationId": "PlanGraphPublicController_getBackfillSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillSettingDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "历史补录范围与提示",
+        "tags": [
+          "Plan · graph · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/disclosures": {
       "get": {
         "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
@@ -21945,6 +22059,9 @@
               }
             }
           },
+          "308": {
+            "description": "旧档案合并至 Location 指向的公开档案"
+          },
           "400": {
             "description": "Standard error envelope",
             "content": {
@@ -22069,6 +22186,9 @@
               }
             }
           },
+          "308": {
+            "description": "旧档案合并至 Location 指向的公开档案"
+          },
           "400": {
             "description": "Standard error envelope",
             "content": {
@@ -22192,6 +22312,9 @@
                 }
               }
             }
+          },
+          "308": {
+            "description": "旧档案合并至 Location 指向的公开档案"
           },
           "400": {
             "description": "Standard error envelope",
@@ -26797,9 +26920,147 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/admin/v1/backfill-templates/{kind}": {
+      "get": {
+        "operationId": "PlanGraphAdminController_getBackfillTemplatesKind",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "TEAMS",
+                "EVENTS",
+                "SHOWS",
+                "RESULTS",
+                "CREDITS"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel workbook",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "下载补录模板",
+        "tags": [
+          "Plan · graph · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/admin/v1/backfill-batches": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_getBackfillBatches",
         "parameters": [
           {
@@ -27033,16 +27294,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -27062,14 +27313,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/backfill-batches",
+        "summary": "GET /api/admin/v1/backfill-batches",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_postBackfillBatches",
         "parameters": [
           {
@@ -27204,16 +27455,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -27233,16 +27474,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/backfill-batches",
+        "summary": "POST /api/admin/v1/backfill-batches",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/backfill-settings": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_getBackfillSettings",
         "parameters": [],
         "responses": {
@@ -27336,16 +27577,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -27365,14 +27596,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/backfill-settings",
+        "summary": "GET /api/admin/v1/backfill-settings",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "put": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_putBackfillSettings",
         "parameters": [
           {
@@ -27507,16 +27738,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -27536,16 +27757,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PUT /api/admin/v1/backfill-settings",
+        "summary": "PUT /api/admin/v1/backfill-settings",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/completeness": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_getCompleteness",
         "parameters": [
           {
@@ -27779,16 +28000,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -27808,11 +28019,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/completeness",
+        "summary": "GET /api/admin/v1/completeness",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/disclosures": {
@@ -29972,7 +30183,7 @@
     },
     "/api/admin/v1/entities/merge": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_postEntitiesMerge",
         "parameters": [
           {
@@ -30107,16 +30318,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -30136,16 +30337,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/entities/merge",
+        "summary": "POST /api/admin/v1/entities/merge",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/backfill-batches/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_getBackfillBatchesId",
         "parameters": [
           {
@@ -30248,16 +30449,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -30277,11 +30468,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/backfill-batches/{id}",
+        "summary": "GET /api/admin/v1/backfill-batches/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/disclosures/{id}": {
@@ -32641,7 +32832,7 @@
     },
     "/api/admin/v1/backfill-batches/{id}/commit": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_postBackfillBatchesIdCommit",
         "parameters": [
           {
@@ -32774,16 +32965,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -32803,16 +32984,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/backfill-batches/{id}/commit",
+        "summary": "POST /api/admin/v1/backfill-batches/{id}/commit",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/backfill-batches/{id}/preview": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。",
         "operationId": "PlanGraphAdminController_postBackfillBatchesIdPreview",
         "parameters": [
           {
@@ -32945,16 +33126,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -32974,11 +33145,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/backfill-batches/{id}/preview",
+        "summary": "POST /api/admin/v1/backfill-batches/{id}/preview",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/music/{id}/offline": {
@@ -77923,6 +78094,9 @@
               }
             }
           },
+          "308": {
+            "description": "旧机构入口重定向到合并后的公开档案"
+          },
           "400": {
             "description": "Standard error envelope",
             "content": {
@@ -107185,6 +107359,9 @@
                 }
               }
             }
+          },
+          "308": {
+            "description": "旧乐团入口重定向到合并后的公开档案"
           },
           "400": {
             "description": "Standard error envelope",
@@ -171241,6 +171418,73 @@
           "version"
         ]
       },
+      "BackfillSettingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "yearFrom": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "yearTo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "eventSlugs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 20000
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "yearFrom",
+          "yearTo",
+          "eventSlugs"
+        ]
+      },
+      "BackfillSettingDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BackfillSettingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "PlanTargetDto": {
         "type": "object",
         "properties": {
@@ -173178,73 +173422,6 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/BackfillBatchDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "BackfillSettingDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "maxLength": 64
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "createdAt": {
-            "type": "string",
-            "maxLength": 200,
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "maxLength": 200,
-            "format": "date-time"
-          },
-          "yearFrom": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "yearTo": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "eventSlugs": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 200
-            }
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 20000
-          }
-        },
-        "required": [
-          "id",
-          "version",
-          "createdAt",
-          "updatedAt",
-          "yearFrom",
-          "yearTo",
-          "eventSlugs"
-        ]
-      },
-      "BackfillSettingDtoResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BackfillSettingDto"
               }
             ]
           }

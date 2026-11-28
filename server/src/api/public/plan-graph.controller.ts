@@ -1,3 +1,6 @@
+import { Backfill } from '../../domain/ecosystem/backfill';
+import { BackfillSettingDto } from '../../domain/ecosystem/graph.dto';
+import { Response } from 'express';
 import { GraphSharing } from '../../domain/ecosystem/graph-sharing';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
 import { GraphRelations } from '../../domain/ecosystem/graph-relations';
@@ -18,6 +21,7 @@ import {
   Body,
   Query,
   Req,
+  Res,
   Param,
   Get,
   Post,
@@ -62,12 +66,26 @@ import { PlanOkDto, PlanReasonDto, PlanListQueryDto } from '../../domain/ecosyst
 @Controller('/api/v1')
 export class PlanGraphPublicController {
   constructor(
+    private readonly backfill: Backfill,
     private readonly sharing: GraphSharing,
     private readonly invites: TeamInvites,
     private readonly catalog: GraphCatalog,
     private readonly relations: GraphRelations,
     private readonly idem: Idempotency,
   ) {}
+  @Get('backfill-settings')
+  @ApiOperation({
+    operationId: 'PlanGraphPublicController_getBackfillSettings',
+    summary: '历史补录范围与提示',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(BackfillSettingDto)
+  getBackfillSettings() {
+    return this.backfill.settings();
+  }
+
   @Get('disclosures')
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getDisclosures',
@@ -186,8 +204,12 @@ export class PlanGraphPublicController {
   @Public()
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(MusicPieceDto)
-  getMusicId(@Param('id') id: string) {
-    return this.catalog.detail('music', id);
+  @ApiResponse({ status: 308, description: '旧档案合并至 Location 指向的公开档案' })
+  @Header('Cache-Control', 'no-store')
+  async getMusicId(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const row = await this.catalog.detail('music', id);
+    if (row.id !== id) res.status(308).setHeader('Location', '/api/v1/music/' + row.id);
+    return row;
   }
 
   @Get('people/:id')
@@ -200,8 +222,12 @@ export class PlanGraphPublicController {
   @Public()
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PersonDto)
-  getPeopleId(@Param('id') id: string) {
-    return this.catalog.detail('people', id);
+  @ApiResponse({ status: 308, description: '旧档案合并至 Location 指向的公开档案' })
+  @Header('Cache-Control', 'no-store')
+  async getPeopleId(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const row = await this.catalog.detail('people', id);
+    if (row.id !== id) res.status(308).setHeader('Location', '/api/v1/people/' + row.id);
+    return row;
   }
 
   @Get('shows/:id')
@@ -214,8 +240,12 @@ export class PlanGraphPublicController {
   @Public()
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ShowDto)
-  getShowsId(@Param('id') id: string) {
-    return this.catalog.detail('shows', id);
+  @ApiResponse({ status: 308, description: '旧档案合并至 Location 指向的公开档案' })
+  @Header('Cache-Control', 'no-store')
+  async getShowsId(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const row = await this.catalog.detail('shows', id);
+    if (row.id !== id) res.status(308).setHeader('Location', '/api/v1/shows/' + row.id);
+    return row;
   }
 
   @Patch('shows/:id')

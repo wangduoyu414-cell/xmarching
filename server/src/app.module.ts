@@ -1,3 +1,5 @@
+import { Backfill } from './domain/ecosystem/backfill';
+import { GraphMaintenance } from './domain/ecosystem/graph-maintenance';
 import { GraphSharing } from './domain/ecosystem/graph-sharing';
 import { GraphAccess } from './domain/ecosystem/graph-access';
 import { GraphCatalog } from './domain/ecosystem/graph-catalog';
@@ -356,6 +358,8 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     EcosystemSchools,
     TeamInvites,
     GraphAccess,
+    Backfill,
+    GraphMaintenance,
     GraphSharing,
     GraphCatalog,
     GraphRelations,

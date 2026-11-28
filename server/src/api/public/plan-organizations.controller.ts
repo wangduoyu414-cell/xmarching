@@ -1,3 +1,4 @@
+import { Response } from 'express';
 import { OrgMemberPatchDto } from '../../domain/ecosystem/organizations.dto';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
 import { GraphOrganizations } from '../../domain/ecosystem/graph-organizations';
@@ -9,6 +10,7 @@ import { PlanMutation } from '../../common/plan-mutation';
 import {
   Controller,
   Req,
+  Res,
   Param,
   Body,
   Query,
@@ -135,8 +137,14 @@ export class PlanOrganizationsPublicController {
   @Public()
   @ApiParam({ name: 'slug', type: String })
   @ApiDataResponse(OrganizationDto)
-  getOrgsSlug(@Param('slug') slug: string) {
-    return this.catalog.detail('orgs', slug);
+  @ApiResponse({ status: 308, description: '旧机构入口重定向到合并后的公开档案' })
+  async getOrgsSlug(@Param('slug') slug: string, @Res({ passthrough: true }) res: Response) {
+    const row = await this.catalog.detail('orgs', slug);
+    const canonicalSlug = String((row as Record<string, unknown>).slug);
+    if (canonicalSlug !== slug)
+      res.status(308).setHeader('Location', '/api/v1/orgs/' + canonicalSlug);
+    res.setHeader('Cache-Control', 'no-store');
+    return row;
   }
 
   @Get('org-center/:orgId/members')

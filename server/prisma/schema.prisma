@@ -1629,6 +1629,7 @@ model OrderItem {
 }
 
 model Team {
+  mergedIntoId    String?    @map("merged_into_id") @db.Char(26)
   schoolId        String?    @map("school_id") @db.Char(26)
   regionCode      String?    @map("region_code") @db.VarChar(32)
   id              String     @id @db.Char(26)
@@ -1753,6 +1754,36 @@ model ShareCard {
 
   @@index([createdBy, createdAt])
   @@map("share_cards")
+}
+
+model BackfillSetting {
+  id         String   @id @db.VarChar(32)
+  yearFrom   Int      @map("year_from")
+  yearTo     Int      @map("year_to")
+  eventSlugs Json     @map("event_slugs")
+  note       String?  @db.LongText
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("backfill_settings")
+}
+
+model BackfillBatch {
+  id          String   @id @db.Char(26)
+  kind        String   @db.VarChar(16)
+  fileId      String   @map("file_id") @db.Char(26)
+  contentHash String   @map("content_hash") @db.Char(64)
+  records     Json
+  preview     Json
+  status      String   @default("UPLOADED") @db.VarChar(16)
+  createdBy   String   @map("created_by") @db.Char(26)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, createdAt])
+  @@map("backfill_batches")
 }
 
 model VoteCampaign {

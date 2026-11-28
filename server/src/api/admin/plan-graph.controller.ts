@@ -1,3 +1,7 @@
+import { Backfill } from '../../domain/ecosystem/backfill';
+import { GraphMaintenance } from '../../domain/ecosystem/graph-maintenance';
+import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
+import { Response } from 'express';
 import { ShareTargetDto, ShareTargetQueryDto } from '../../domain/ecosystem/graph.dto';
 import { GraphSharing } from '../../domain/ecosystem/graph-sharing';
 import {
@@ -28,6 +32,7 @@ import { PlanMutation } from '../../common/plan-mutation';
 import {
   Controller,
   Req,
+  Res,
   Param,
   Body,
   Query,
@@ -73,122 +78,106 @@ import { PlanOkDto, PlanVersionDto, PlanListQueryDto } from '../../domain/ecosys
 @Controller('/api/admin/v1')
 export class PlanGraphAdminController {
   constructor(
+    private readonly backfill: Backfill,
+    private readonly maintenance: GraphMaintenance,
     private readonly sharing: GraphSharing,
     private readonly catalog: GraphCatalog,
     private readonly relations: GraphRelations,
     private readonly idem: Idempotency,
   ) {}
+  @Get('backfill-templates/:kind')
+  @ApiOperation({
+    operationId: 'PlanGraphAdminController_getBackfillTemplatesKind',
+    summary: '下载补录模板',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_graph:read')
+  @ApiParam({ name: 'kind', enum: ['TEAMS', 'EVENTS', 'SHOWS', 'RESULTS', 'CREDITS'] })
+  @ApiXlsxResponse()
+  async getBackfillTemplatesKind(
+    @Req() req: HttpRequest,
+    @Param('kind') kind: string,
+    @Res() res: Response,
+  ) {
+    sendWorkbook(
+      res,
+      'backfill-' + kind.toLowerCase(),
+      await this.backfill.template(req.principal!, kind),
+    );
+  }
+
   @Get('backfill-batches')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillBatches',
-    summary: 'DRAFT · GET /api/admin/v1/backfill-batches',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/backfill-batches',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(BackfillBatchDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getBackfillBatches(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getBackfillBatches',
-    });
+  getBackfillBatches(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.backfill.list(req.principal!, query);
   }
 
   @Post('backfill-batches')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postBackfillBatches',
-    summary: 'DRAFT · POST /api/admin/v1/backfill-batches',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/backfill-batches',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(BackfillBatchDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postBackfillBatches(@Body() _input: BackfillInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postBackfillBatches',
-    });
+  @TransactionalAudit()
+  postBackfillBatches(@Req() req: HttpRequest, @Body() input: BackfillInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.backfill.create(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('backfill-settings')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillSettings',
-    summary: 'DRAFT · GET /api/admin/v1/backfill-settings',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/backfill-settings',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(BackfillSettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getBackfillSettings() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getBackfillSettings',
-    });
+  getBackfillSettings(@Req() req: HttpRequest) {
+    return this.backfill.settings(req.principal!);
   }
 
   @Put('backfill-settings')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_putBackfillSettings',
-    summary: 'DRAFT · PUT /api/admin/v1/backfill-settings',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PUT /api/admin/v1/backfill-settings',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiDataResponse(BackfillSettingDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putBackfillSettings(@Body() _input: BackfillSettingInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_putBackfillSettings',
-    });
+  @TransactionalAudit()
+  putBackfillSettings(@Req() req: HttpRequest, @Body() input: BackfillSettingInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.backfill.saveSettings(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('completeness')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getCompleteness',
-    summary: 'DRAFT · GET /api/admin/v1/completeness',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/completeness',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(CompletenessDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCompleteness(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getCompleteness',
-    });
+  getCompleteness(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.maintenance.list(req.principal!, query);
   }
 
   @Get('disclosures')
@@ -380,47 +369,32 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postEntitiesMerge',
-    summary: 'DRAFT · POST /api/admin/v1/entities/merge',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/entities/merge',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postEntitiesMerge(@Body() _input: EntityMergeInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postEntitiesMerge',
-    });
+  @TransactionalAudit()
+  postEntitiesMerge(@Req() req: HttpRequest, @Body() input: EntityMergeInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.maintenance.merge(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('backfill-batches/:id')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillBatchesId',
-    summary: 'DRAFT · GET /api/admin/v1/backfill-batches/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/backfill-batches/{id}',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(BackfillBatchDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getBackfillBatchesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getBackfillBatchesId',
-    });
+  getBackfillBatchesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.backfill.detail(req.principal!, id);
   }
 
   @Delete('disclosures/:id')
@@ -723,50 +697,38 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postBackfillBatchesIdCommit',
-    summary: 'DRAFT · POST /api/admin/v1/backfill-batches/{id}/commit',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/backfill-batches/{id}/commit',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(BackfillBatchDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postBackfillBatchesIdCommit() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postBackfillBatchesIdCommit',
-    });
+  @TransactionalAudit()
+  postBackfillBatchesIdCommit(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.backfill.review(req.principal!, id, true, auditActor(req)),
+    );
   }
 
   @Post('backfill-batches/:id/preview')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postBackfillBatchesIdPreview',
-    summary: 'DRAFT · POST /api/admin/v1/backfill-batches/{id}/preview',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/backfill-batches/{id}/preview',
+    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(BackfillBatchDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postBackfillBatchesIdPreview() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postBackfillBatchesIdPreview',
-    });
+  @TransactionalAudit()
+  postBackfillBatchesIdPreview(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.backfill.review(req.principal!, id, false, auditActor(req)),
+    );
   }
 
   @Post('music/:id/offline')
