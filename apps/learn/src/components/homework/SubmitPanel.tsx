@@ -276,7 +276,13 @@ function CheckInSubmit({ me, homework }: { me: Me; homework: Homework }) {
                 : '先去练习打卡，再回来交。'}
             </p>
             <Link
-              href={homework.lessonId ? `/lessons/${homework.lessonId}` : '/checkin'}
+              href={
+                homework.lessonId
+                  ? `/lessons/${homework.lessonId}`
+                  : homework.scopeType === 'CAMP'
+                    ? `/checkin?camp=${homework.scopeId}`
+                    : `/checkin?team=${homework.teamId ?? homework.scopeId}`
+              }
               className="btn btn-flag mt-4"
             >
               {homework.lessonId ? '去学这节课' : '去打卡'}

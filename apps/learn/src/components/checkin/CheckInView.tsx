@@ -12,33 +12,45 @@ import {
   type CheckIn,
   checkInErrorText,
   dayLabel,
-  type Membership,
+  inScope,
   METHOD_LABEL,
+  type Scope,
   useCheckIn,
   useDayCheckIns,
   useMemberships,
+  useMyCamps,
 } from '@/lib/checkin';
 import { useMe } from '@/lib/session';
 import { LeaveSection } from './LeaveSection';
 import { Seal } from './Seal';
 import { StampBook } from './StampBook';
 import { StampDrop } from './StampDrop';
-import { TeamWall } from './TeamWall';
+import { ScopeWall } from './ScopeWall';
 import { WeekCard } from './WeekCard';
 
 /**
  * 打卡与印章册（09 §4.2、`/learn/checkin`）。
  * 学完课时、跟练、直播签到都会自动打卡；没用学堂练的，也可以自己打卡（老师能看到是自己打的）。
- * 在乐团里：本周出勤、补卡、本团打卡墙、请假；没有乐团：先入团。
+ * 按乐团、按学习营分开打卡：乐团看本周出勤、补卡、打卡墙、请假；学习营看营里的打卡墙。
+ * 都没有时按自学打卡，并提示入团。
  */
-export function CheckInView() {
+export function CheckInView({ initial }: { initial?: string }) {
   const { me, loading } = useMe();
   const today = beijingToday();
   const memberships = useMemberships(me);
-  const [teamId, setTeamId] = useState<string | null>(null);
+  const camps = useMyCamps(me);
+  const [picked, setPicked] = useState<string | null>(initial ?? null);
   const [dropped, setDropped] = useState<CheckIn | null>(null);
-  const list = memberships.data ?? [];
-  const membership = list.find((m) => m.teamId === teamId) ?? list[0];
+  const scopes: Scope[] = [
+    ...(memberships.data ?? []).map((m): Scope => ({
+      type: 'TEAM',
+      id: m.teamId,
+      name: m.team?.name ?? '乐团',
+      membership: m,
+    })),
+    ...(camps.data ?? []).map((c): Scope => ({ type: 'CAMP', id: c.campId, name: c.campTitle })),
+  ];
+  const scope = scopes.find((s) => `${s.type}:${s.id}` === picked) ?? scopes[0];
 
   return (
     <main className="pb-8">
@@ -47,43 +59,52 @@ export function CheckInView() {
         <Skeleton rows={3} />
       ) : !me ? (
         <LoginCard body="登录后每天练完打卡、收集印章；在乐团里还能看到本团的打卡墙。" />
-      ) : memberships.isPending ? (
+      ) : memberships.isPending || camps.isPending ? (
         <Skeleton rows={3} />
       ) : memberships.isError ? (
         <ErrorState error={memberships.error} retry={() => void memberships.refetch()} />
       ) : (
         <>
-          {list.length > 1 && (
-            <div role="group" aria-label="乐团" className="flex gap-2 overflow-x-auto px-4 pt-3">
-              {list.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={m.teamId === membership?.teamId}
-                  onClick={() => setTeamId(m.teamId)}
-                  className={clsx(
-                    'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
-                    m.teamId === membership?.teamId
-                      ? 'bg-navy text-white'
-                      : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
-                  )}
-                >
-                  {m.team?.name}
-                </button>
-              ))}
+          {scopes.length > 1 && (
+            <div
+              role="group"
+              aria-label="打卡范围"
+              className="flex gap-2 overflow-x-auto px-4 pt-3"
+            >
+              {scopes.map((s) => {
+                const key = `${s.type}:${s.id}`;
+                const active = s === scope;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPicked(key)}
+                    className={clsx(
+                      'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
+                      active
+                        ? 'bg-navy text-white'
+                        : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                    )}
+                  >
+                    {s.type === 'CAMP' ? `学习营 · ${s.name}` : s.name}
+                  </button>
+                );
+              })}
             </div>
           )}
-          <TodayCard me={me} today={today} membership={membership} onCheckedIn={setDropped} />
-          {membership ? (
-            <>
-              <WeekCard me={me} membership={membership} today={today} onCheckedIn={setDropped} />
-              <TeamWall membership={membership} today={today} />
-            </>
-          ) : (
-            <NoTeam />
+          <TodayCard me={me} today={today} scope={scope} onCheckedIn={setDropped} />
+          {scope?.type === 'TEAM' && (
+            <WeekCard
+              me={me}
+              membership={scope.membership}
+              today={today}
+              onCheckedIn={setDropped}
+            />
           )}
+          {scope ? <ScopeWall scope={scope} today={today} /> : <NoTeam />}
           <StampBook me={me} />
-          {membership && <LeaveSection membership={membership} today={today} />}
+          {scope?.type === 'TEAM' && <LeaveSection membership={scope.membership} today={today} />}
         </>
       )}
       {dropped && <StampDrop checkIn={dropped} onClose={() => setDropped(null)} />}
@@ -95,17 +116,17 @@ export function CheckInView() {
 function TodayCard({
   me,
   today,
-  membership,
+  scope,
   onCheckedIn,
 }: {
   me: Me;
   today: string;
-  membership?: Membership;
+  scope?: Scope;
   onCheckedIn: (checkIn: CheckIn) => void;
 }) {
   const day = useDayCheckIns(me, today);
   const checkIn = useCheckIn(onCheckedIn);
-  const done = day.data?.items ?? [];
+  const done = (day.data?.items ?? []).filter((c) => inScope(c, scope));
   const methods = [...new Set(done.map((c) => METHOD_LABEL[c.method] ?? '练习'))];
 
   return (
@@ -139,7 +160,8 @@ function TodayCard({
                   checkIn.mutate({
                     method: 'MANUAL',
                     completion: 100,
-                    ...(membership ? { teamId: membership.teamId } : {}),
+                    ...(scope?.type === 'TEAM' ? { teamId: scope.id } : {}),
+                    ...(scope?.type === 'CAMP' ? { campId: scope.id } : {}),
                   })
                 }
                 className="btn btn-ghost"

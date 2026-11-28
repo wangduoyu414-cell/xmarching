@@ -11,6 +11,7 @@ import {
   checkInErrorText,
   daysBetween,
   dayLabel,
+  joinedDay,
   type Membership,
   useCheckIn,
   useRecentCheckIns,
@@ -67,14 +68,16 @@ export function WeekCard({
       (l) =>
         l.teamId === membership.teamId && l.status === 'APPROVED' && l.from <= day && l.to >= day,
     );
+  const joined = joinedDay(membership);
   const state = (day: string) => {
     if (day > today) return 'future';
+    if (day < joined) return 'before';
     if (checked.has(day)) return 'done';
     if (!training.has(day)) return 'rest';
     if (onLeave(day)) return 'leave';
     return day === today ? 'today' : 'missed';
   };
-  const mine = week.filter((d) => training.has(d) && !onLeave(d));
+  const mine = week.filter((d) => d >= joined && d <= today && training.has(d) && !onLeave(d));
   const attended = mine.filter((d) => checked.has(d)).length;
 
   return (
@@ -104,7 +107,7 @@ export function WeekCard({
                       s === 'today' && 'text-navy shadow-[inset_0_0_0_2px_var(--color-teng)]',
                       s === 'missed' &&
                         'text-navy shadow-[inset_0_0_0_1.5px_var(--color-line-strong)]',
-                      (s === 'rest' || s === 'future') && 'text-faint',
+                      (s === 'rest' || s === 'future' || s === 'before') && 'text-faint',
                       picked === day && 'bg-surface',
                     )}
                   >
@@ -198,4 +201,5 @@ const STATE_LABEL = {
   missed: '没打卡',
   rest: '不是训练日',
   future: '还没到',
+  before: '还没入团',
 } as const;

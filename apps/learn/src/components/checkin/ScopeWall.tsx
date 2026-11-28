@@ -5,23 +5,24 @@ import clsx from 'clsx';
 import { useState } from 'react';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
-import { type Membership, type Wall } from '@/lib/checkin';
+import { type Scope, type Wall } from '@/lib/checkin';
 
 /**
- * 本团打卡墙（WP1.10“打卡墙：本团的点阵，打卡的人点亮”）。
+ * 打卡墙（WP1.10“打卡墙：本团的点阵，打卡的人点亮”）：乐团按全团或我的声部，学习营按营。
  * 每行 8 个点，对应 8 拍；昵称只在成员允许显示时给出，否则只亮点。
  */
-export function TeamWall({ membership, today }: { membership: Membership; today: string }) {
+export function ScopeWall({ scope, today }: { scope: Scope; today: string }) {
   const [section, setSection] = useState<string | null>(null);
+  const sectionCode = scope.type === 'TEAM' ? scope.membership.sectionCode : undefined;
   const wall = useQuery({
-    queryKey: ['wall', membership.teamId, section, today],
+    queryKey: ['wall', scope.type, scope.id, section, today],
     queryFn: () =>
       call(() =>
         api.GET('/api/v1/check-in-walls', {
           params: {
             query: {
-              scopeType: 'TEAM',
-              scopeId: membership.teamId,
+              scopeType: scope.type,
+              scopeId: scope.id,
               date: today,
               ...(section ? { sectionCode: section } : {}),
             },
@@ -32,13 +33,13 @@ export function TeamWall({ membership, today }: { membership: Membership; today:
 
   return (
     <Section
-      title="打卡墙"
+      title={scope.type === 'CAMP' ? '营里的打卡墙' : '打卡墙'}
       more={
-        membership.sectionCode && (
+        sectionCode && (
           <div role="group" aria-label="范围" className="flex gap-1">
             {[
               { value: null, label: '全团' },
-              { value: membership.sectionCode, label: '我的声部' },
+              { value: sectionCode, label: '我的声部' },
             ].map((option) => (
               <button
                 key={option.label}

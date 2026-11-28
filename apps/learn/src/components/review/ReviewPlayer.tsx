@@ -1,7 +1,9 @@
 'use client';
 
 import clsx from 'clsx';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { api, call } from '@/lib/client';
 import { clock, type Review, type SubmissionMedia } from '@/lib/homework';
 import { anchorActive } from '@/lib/shapes';
 import { ShapeLayer } from './ShapeLayer';
@@ -132,6 +134,7 @@ export function ReviewList({
   activeMs?: number;
   onSeek?: (ms: number) => void;
 }) {
+  const skills = useSkillNames(reviews.some((r) => r.skillTags.length > 0));
   if (!reviews.length) return null;
   const sorted = [...reviews].sort(
     (a, b) => (a.anchor?.startMs ?? Infinity) - (b.anchor?.startMs ?? Infinity),
@@ -173,7 +176,7 @@ export function ReviewList({
               <p className="mt-2 flex flex-wrap gap-1.5">
                 {review.skillTags.map((tag) => (
                   <span key={tag} className="tag">
-                    {tag}
+                    {skills.data?.get(tag) ?? tag}
                   </span>
                 ))}
               </p>
@@ -183,4 +186,15 @@ export function ReviewList({
       })}
     </ul>
   );
+}
+
+/** 技能树的名称（点评的技能标签存的是代码） */
+function useSkillNames(enabled: boolean) {
+  return useQuery({
+    queryKey: ['skill-nodes'],
+    queryFn: () => call(() => api.GET('/api/v1/skill-nodes')),
+    select: (nodes) => new Map(nodes.map((node) => [node.code, node.name])),
+    staleTime: 60 * 60_000,
+    enabled,
+  });
 }

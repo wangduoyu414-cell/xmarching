@@ -3,13 +3,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, Skeleton } from '@/components/States';
 import { ReviewList, ReviewPlayer } from '@/components/review/ReviewPlayer';
-import { api, call } from '@/lib/client';
-import { dayLabel } from '@/lib/checkin';
+import { api, call, type Me } from '@/lib/client';
+import { dayLabel, useRecentCheckIns } from '@/lib/checkin';
 import { type Homework, SUBMISSION_STATUS } from '@/lib/homework';
 
 const PROCESSING = ['PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING'];
 const TIME = new Intl.DateTimeFormat('zh-CN', {
-  month: 'numeric',
+  month: 'long',
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
@@ -23,7 +23,8 @@ const DATE = new Intl.DateTimeFormat('zh-CN', {
 });
 
 /** 交了以后：状态、自己的录像或录音、老师的按拍点评和总评 */
-export function SubmissionView({ homework, id }: { homework: Homework; id: string }) {
+export function SubmissionView({ me, homework, id }: { me: Me; homework: Homework; id: string }) {
+  const recent = useRecentCheckIns(me);
   const submission = useQuery({
     queryKey: ['submission', id],
     queryFn: () =>
@@ -54,6 +55,7 @@ export function SubmissionView({ homework, id }: { homework: Homework; id: strin
   if (submission.isError)
     return <ErrorState error={submission.error} retry={() => void submission.refetch()} />;
   const s = submission.data;
+  const checkInDay = recent.data?.items.find((c) => c.id === s.checkInId)?.date;
   const list = reviews.data?.items ?? [];
 
   return (
@@ -81,7 +83,7 @@ export function SubmissionView({ homework, id }: { homework: Homework; id: strin
 
       {homework.kind === 'CHECKIN' ? (
         <p className="mx-4 mt-3 text-sm text-muted">
-          交的是 {dayLabel(s.submittedAt.slice(0, 10))} 前后的一次打卡。
+          {checkInDay ? `交的是 ${dayLabel(checkInDay)} 的打卡。` : '交的是一次打卡记录。'}
         </p>
       ) : PROCESSING.includes(s.mediaStatus) ? (
         <div className="card-flat mx-4 mt-3 px-4 py-4 text-sm text-muted">
@@ -110,7 +112,9 @@ export function SubmissionView({ homework, id }: { homework: Homework; id: strin
       {!(media.data?.url || media.data?.hlsUrl) && <ReviewList reviews={list} />}
       {s.status === 'SUBMITTED' && !list.length && (
         <p className="mx-4 mt-3 text-sm text-muted">
-          老师点评后，点评会按拍子标在你的录像上，消息里也会提醒你。
+          {homework.kind === 'CHECKIN'
+            ? '老师点评后，消息里会提醒你。'
+            : '老师点评后，点评会按拍子标在你的录像上，消息里也会提醒你。'}
         </p>
       )}
     </section>

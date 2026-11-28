@@ -139,3 +139,29 @@ export function useCheckIn(onDone: (checkIn: CheckIn) => void) {
   });
 }
 type CheckInBody = Schemas['CheckInInputDto'];
+
+/** 我报名的学习营（个人学员按学习营打卡，09 §4.2） */
+export function useMyCamps(me: Me | null | undefined) {
+  return useQuery({
+    queryKey: ['my-camps'],
+    queryFn: () => call(() => api.GET('/api/v1/me/camps', { params: { query: { pageSize: 20 } } })),
+    enabled: Boolean(me),
+    select: (data) => data.items.filter((c) => c.status === 'ENROLLED'),
+  });
+}
+
+/** 打卡的范围：乐团（可以看出勤、请假）或学习营 */
+export type Scope =
+  | { type: 'TEAM'; id: string; name: string; membership: Membership }
+  | { type: 'CAMP'; id: string; name: string };
+
+/** 某条打卡是不是这个范围的 */
+export function inScope(checkIn: CheckIn, scope: Scope | undefined): boolean {
+  if (!scope) return !checkIn.teamId && (!checkIn.campId || checkIn.campId === 'SELF_STUDY');
+  return scope.type === 'TEAM' ? checkIn.teamId === scope.id : checkIn.campId === scope.id;
+}
+
+/** 入团那天（北京时间）：之前的训练日不算缺勤，也不能补卡 */
+export function joinedDay(membership: Membership): string {
+  return beijingToday(+new Date(membership.createdAt));
+}

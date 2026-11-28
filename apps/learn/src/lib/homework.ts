@@ -33,7 +33,7 @@ export function localText(value: string | Record<string, string> | null | undefi
 }
 
 const DUE = new Intl.DateTimeFormat('zh-CN', {
-  month: 'numeric',
+  month: 'long',
   day: 'numeric',
   weekday: 'short',
   hour: '2-digit',

@@ -66,7 +66,7 @@ export function HomeworkView({ id }: { id: string }) {
           )}
         </section>
         {h.submissionId ? (
-          <SubmissionView homework={h} id={h.submissionId} />
+          <SubmissionView me={me} homework={h} id={h.submissionId} />
         ) : (
           <SubmitPanel me={me} homework={h} />
         )}
