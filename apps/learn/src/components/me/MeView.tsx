@@ -6,6 +6,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppBar } from '@/components/AppBar';
+import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
@@ -122,6 +123,8 @@ export function MeView() {
         <p className="mt-2 text-xs text-faint">点一下切换主身份，首页和底栏随之变化。</p>
         {switchTo.isError && <p className="mt-2 text-sm text-zhu">{errorText(switchTo.error)}</p>}
       </section>
+
+      {primary?.persona === 'STUDENT' && <GuardianInvite userId={me.id} />}
 
       <section className="mt-6 px-4">
         <h2 className="title mb-2 text-[1.0625rem]">我的学习</h2>

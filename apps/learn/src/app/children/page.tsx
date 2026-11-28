@@ -1,10 +1,8 @@
-import { ComingSoon } from '@/components/ComingSoon';
+import type { Metadata } from 'next';
+import { ChildrenView } from '@/components/children/ChildrenView';
+
+export const metadata: Metadata = { title: '孩子' };
 
 export default function ChildrenPage() {
-  return (
-    <ComingSoon
-      title="孩子"
-      body="绑定孩子、看本周的练习和出勤、一键处理需要家长同意的事，会在这里。"
-    />
-  );
+  return <ChildrenView />;
 }
