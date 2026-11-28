@@ -203,7 +203,7 @@ export class OpsDigestSettingDto {
   version!: number;
 }
 
-export class ActivityInputDto {
+export class ActivityEventInputDto {
   @ApiProperty({ enum: CLIENT_ACTIVITY_EVENTS })
   @IsIn(CLIENT_ACTIVITY_EVENTS)
   type!: (typeof CLIENT_ACTIVITY_EVENTS)[number];

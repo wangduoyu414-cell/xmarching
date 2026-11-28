@@ -13,7 +13,7 @@ import { PersonaInputDto, PersonaPatchDto } from '../src/domain/ecosystem/identi
 import { PolicySettingInputDto } from '../src/domain/ecosystem/identity.dto';
 import { PolicyValueDto } from '../src/domain/ecosystem/shared.dto';
 import { DealReviewInputDto } from '../src/domain/ecosystem/matching.dto';
-import { ActivityInputDto } from '../src/domain/ecosystem/operations.dto';
+import { ActivityEventInputDto } from '../src/domain/ecosystem/operations.dto';
 
 const read = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf8');
 const plan = read('docs/10-开发总计划-v1.md');
@@ -109,7 +109,7 @@ test('input DTOs reject invented identity, missing concurrency version and out-o
   // Clients must not create server-owned events used for trust, money or the north-star metric.
   expect(
     await validate(
-      plainToInstance(ActivityInputDto, { type: 'deal_completed', idempotencyKey: 'test' }),
+      plainToInstance(ActivityEventInputDto, { type: 'deal_completed', idempotencyKey: 'test' }),
     ),
   ).not.toHaveLength(0);
 });
@@ -140,4 +140,16 @@ test('policy values require the correct discriminated payload, clock and unique 
     }
   const region = openapi.components.schemas.RegionDto;
   expect(region.required).toContain('version');
+});
+
+test('article activity configuration remains distinct from client analytics events', () => {
+  const doc = JSON.parse(read('contracts/openapi.json'));
+  expect(doc.components.schemas.ActivityInputDto.properties).toHaveProperty('registrationMode');
+  expect(doc.components.schemas.ActivityInputDto.properties).toHaveProperty('startAt');
+  expect(doc.components.schemas.ActivityInputDto.properties).not.toHaveProperty('targetType');
+  expect(doc.components.schemas.ActivityEventInputDto.properties.type.enum).toEqual([
+    'lesson_started',
+    'digest_opened',
+    'notification_clicked',
+  ]);
 });

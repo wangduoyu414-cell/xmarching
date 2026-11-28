@@ -19,6 +19,16 @@ import './function-guide.css';
 
 const sections = [
   {
+    key: 'ecosystem',
+    title: ['社区生态与职责', 'Ecosystem & responsibilities'],
+    hint: [
+      '指派范围角色与空位，配置身份底栏、地区和赛季阶段。',
+      'Assign scoped responsibilities and configure persona navigation, regions and season phases.',
+    ],
+    icon: <TeamOutlined />,
+    paths: ['/ecosystem'],
+  },
+  {
     key: 'content',
     title: ['官网内容与素材', 'Website content & media'],
     hint: [

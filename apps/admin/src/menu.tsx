@@ -31,6 +31,23 @@ export interface MenuNode {
 /** 菜单顺序按脑图“PC后台”的 9 项排列，补充项见项目规划 §3.4 */
 export const MENU: MenuNode[] = [
   {
+    path: '/ecosystem',
+    name: ['社区生态', 'Ecosystem'],
+    icon: <TeamOutlined />,
+    children: [
+      {
+        path: '/ecosystem/identity',
+        name: ['身份与范围角色', 'Identity & scope roles'],
+        permission: 'ecosystem_foundation:read',
+      },
+      {
+        path: '/ecosystem/settings',
+        name: ['功能与界面配置', 'Features & navigation'],
+        permission: 'ecosystem_foundation:read',
+      },
+    ],
+  },
+  {
     path: '/',
     name: ['工作台', 'Dashboard'],
     icon: <DashboardOutlined />,

@@ -302,6 +302,12 @@ export class ContentCatalog {
         TRANSLATABLE[type].required.map((field) => row[field]),
       )),
     };
+    // Foundation links are internal until the school's team-management contract
+    // exposes them. Keep the existing administration response shape unchanged.
+    if (type === 'TEAM') {
+      delete result.schoolId;
+      delete result.regionCode;
+    }
     for (const field of Object.keys(definitions[type].files))
       result[field] = await this.presentation.fileRef(
         typeof row[field] === 'string' ? (row[field] as string) : null,

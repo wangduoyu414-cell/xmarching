@@ -1,6 +1,6 @@
 import type { Bilingual } from './i18n';
 
-/** 后台权限码，与 03 文档 §3.1 一致（共 63 个） */
+/** 03 文档的原有权限，加已交付生态模块的权限。 */
 export const PERMISSIONS = [
   'dashboard:view',
   'banner:read',
@@ -65,6 +65,8 @@ export const PERMISSIONS = [
   'file:write',
   'admin:manage',
   'audit:read',
+  'ecosystem_foundation:read',
+  'ecosystem_foundation:write',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -100,6 +102,7 @@ const RESOURCE_NAMES: Record<string, Bilingual> = {
   file: ['素材库', 'Media library'],
   admin: ['管理员与角色', 'Admins & roles'],
   audit: ['操作日志', 'Audit log'],
+  ecosystem_foundation: ['生态身份、范围与配置', 'Identity, scopes & configuration'],
 };
 
 const ACTION_NAMES: Record<string, Bilingual> = {

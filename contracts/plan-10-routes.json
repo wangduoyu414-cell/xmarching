@@ -13,7 +13,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getMePersonas"
     },
     {
@@ -27,7 +27,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_postMePersonas"
     },
     {
@@ -41,7 +41,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_patchMePersonasId"
     },
     {
@@ -55,7 +55,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_deleteMePersonasId"
     },
     {
@@ -69,7 +69,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getMeScopes"
     },
     {
@@ -83,7 +83,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getTabConfig"
     },
     {
@@ -195,7 +195,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getFeatures"
     },
     {
@@ -209,7 +209,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getMeIdentitySnapshot"
     },
     {
@@ -2778,7 +2778,7 @@
       "method": "POST",
       "path": "/api/v1/activity-events",
       "response": "ActivityReceiptDto",
-      "body": "ActivityInputDto",
+      "body": "ActivityEventInputDto",
       "group": "operations",
       "audience": "user",
       "shape": null,
@@ -2981,7 +2981,7 @@
       "query": null,
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getFeatures"
     },
     {
@@ -2995,7 +2995,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_putFeaturesKey"
     },
     {
@@ -3009,7 +3009,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getScopeRoles"
     },
     {
@@ -3023,7 +3023,7 @@
       "query": null,
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getScopeRolesId"
     },
     {
@@ -3037,7 +3037,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_postScopeRoles"
     },
     {
@@ -3051,7 +3051,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_patchScopeRolesId"
     },
     {
@@ -3065,7 +3065,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_deleteScopeRolesId"
     },
     {
@@ -3079,7 +3079,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getRegions"
     },
     {
@@ -3093,7 +3093,7 @@
       "query": null,
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getRegionsId"
     },
     {
@@ -3107,7 +3107,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_postRegions"
     },
     {
@@ -3121,7 +3121,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_patchRegionsId"
     },
     {
@@ -3135,7 +3135,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getTabConfigs"
     },
     {
@@ -3149,7 +3149,7 @@
       "query": null,
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getTabConfigsId"
     },
     {
@@ -3163,7 +3163,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_postTabConfigs"
     },
     {
@@ -3177,7 +3177,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_patchTabConfigsId"
     },
     {
@@ -3191,7 +3191,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getSeasonPhases"
     },
     {
@@ -3205,7 +3205,7 @@
       "query": null,
       "permission": "ecosystem_foundation:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_getSeasonPhasesId"
     },
     {
@@ -3219,7 +3219,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_postSeasonPhases"
     },
     {
@@ -3233,7 +3233,7 @@
       "query": null,
       "permission": "ecosystem_foundation:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanFoundationAdminController_patchSeasonPhasesId"
     },
     {
@@ -6707,6 +6707,34 @@
       "description": "Additive course framework, preserving legacy course writes until implementation.",
       "implementation": "draft",
       "operationId": "PlanCourseConfigAdminController_put"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/scope-tree",
+      "response": "ScopeTreeNodeDto",
+      "body": null,
+      "group": "foundation",
+      "audience": "admin",
+      "shape": "array",
+      "query": null,
+      "permission": "ecosystem_foundation:read",
+      "description": "WP1.1 scope hierarchy for administrator assignment",
+      "implementation": "implemented",
+      "operationId": "PlanFoundationAdminController_getScopeTree"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/scope-assignees",
+      "response": "ScopeAssigneeDto",
+      "body": null,
+      "group": "foundation",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_foundation:read",
+      "description": "Minimal candidate identities for assigning scope roles",
+      "implementation": "implemented",
+      "operationId": "PlanFoundationAdminController_getScopeAssignees"
     }
   ]
 }

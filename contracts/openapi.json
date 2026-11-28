@@ -11162,7 +11162,7 @@
     },
     "/api/v1/features": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_getFeatures",
         "parameters": [],
         "responses": {
@@ -11256,16 +11256,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -11278,16 +11268,16 @@
           }
         },
         "security": [],
-        "summary": "DRAFT · GET /api/v1/features",
+        "summary": "GET /api/v1/features",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/tab-config": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_getTabConfig",
         "parameters": [],
         "responses": {
@@ -11381,16 +11371,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -11402,16 +11382,16 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/tab-config",
+        "summary": "GET /api/v1/tab-config",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/identity-snapshot": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_getMeIdentitySnapshot",
         "parameters": [],
         "responses": {
@@ -11505,16 +11485,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -11526,16 +11496,16 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/me/identity-snapshot",
+        "summary": "GET /api/v1/me/identity-snapshot",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/personas": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_getMePersonas",
         "parameters": [],
         "responses": {
@@ -11629,16 +11599,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -11650,14 +11610,14 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/me/personas",
+        "summary": "GET /api/v1/me/personas",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_postMePersonas",
         "parameters": [
           {
@@ -11792,16 +11752,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -11813,16 +11763,16 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/me/personas",
+        "summary": "POST /api/v1/me/personas",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/scopes": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_getMeScopes",
         "parameters": [],
         "responses": {
@@ -11916,16 +11866,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -11937,11 +11877,11 @@
             }
           }
         },
-        "summary": "DRAFT · GET /api/v1/me/scopes",
+        "summary": "GET /api/v1/me/scopes",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/policies/resolve": {
@@ -12089,7 +12029,7 @@
     },
     "/api/v1/me/personas/{id}": {
       "delete": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_deleteMePersonasId",
         "parameters": [
           {
@@ -12222,16 +12162,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12243,14 +12173,14 @@
             }
           }
         },
-        "summary": "DRAFT · DELETE /api/v1/me/personas/{id}",
+        "summary": "DELETE /api/v1/me/personas/{id}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationPublicController_patchMePersonasId",
         "parameters": [
           {
@@ -12393,16 +12323,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -12414,11 +12334,11 @@
             }
           }
         },
-        "summary": "DRAFT · PATCH /api/v1/me/personas/{id}",
+        "summary": "PATCH /api/v1/me/personas/{id}",
         "tags": [
           "Plan · foundation · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/me/policies/{key}": {
@@ -13383,7 +13303,7 @@
     },
     "/api/admin/v1/features": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getFeatures",
         "parameters": [],
         "responses": {
@@ -13477,16 +13397,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -13506,11 +13416,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/features",
+        "summary": "GET /api/admin/v1/features",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/policy-audits": {
@@ -14362,7 +14272,7 @@
     },
     "/api/admin/v1/regions": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getRegions",
         "parameters": [
           {
@@ -14596,16 +14506,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -14625,14 +14525,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/regions",
+        "summary": "GET /api/admin/v1/regions",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_postRegions",
         "parameters": [
           {
@@ -14767,16 +14667,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -14796,16 +14686,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/regions",
+        "summary": "POST /api/admin/v1/regions",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/scope-roles": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getScopeRoles",
         "parameters": [
           {
@@ -15039,16 +14929,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -15068,14 +14948,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/scope-roles",
+        "summary": "GET /api/admin/v1/scope-roles",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_postScopeRoles",
         "parameters": [
           {
@@ -15210,16 +15090,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -15239,16 +15109,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/scope-roles",
+        "summary": "POST /api/admin/v1/scope-roles",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/season-phases": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getSeasonPhases",
         "parameters": [
           {
@@ -15482,16 +15352,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -15511,14 +15371,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/season-phases",
+        "summary": "GET /api/admin/v1/season-phases",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_postSeasonPhases",
         "parameters": [
           {
@@ -15653,16 +15513,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -15682,16 +15532,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/season-phases",
+        "summary": "POST /api/admin/v1/season-phases",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/tab-configs": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getTabConfigs",
         "parameters": [
           {
@@ -15925,16 +15775,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -15954,14 +15794,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/tab-configs",
+        "summary": "GET /api/admin/v1/tab-configs",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_postTabConfigs",
         "parameters": [
           {
@@ -16096,16 +15936,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -16125,16 +15955,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/tab-configs",
+        "summary": "POST /api/admin/v1/tab-configs",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/features/{key}": {
       "put": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_putFeaturesKey",
         "parameters": [
           {
@@ -16277,16 +16107,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -16306,16 +16126,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PUT /api/admin/v1/features/{key}",
+        "summary": "PUT /api/admin/v1/features/{key}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/regions/{code}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getRegionsId",
         "parameters": [
           {
@@ -16418,16 +16238,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -16447,14 +16257,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/regions/{code}",
+        "summary": "GET /api/admin/v1/regions/{code}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_patchRegionsId",
         "parameters": [
           {
@@ -16597,16 +16407,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -16626,16 +16426,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/regions/{code}",
+        "summary": "PATCH /api/admin/v1/regions/{code}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/scope-roles/{id}": {
       "delete": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_deleteScopeRolesId",
         "parameters": [
           {
@@ -16768,16 +16568,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -16797,14 +16587,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · DELETE /api/admin/v1/scope-roles/{id}",
+        "summary": "DELETE /api/admin/v1/scope-roles/{id}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getScopeRolesId",
         "parameters": [
           {
@@ -16907,16 +16697,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -16936,14 +16716,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/scope-roles/{id}",
+        "summary": "GET /api/admin/v1/scope-roles/{id}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_patchScopeRolesId",
         "parameters": [
           {
@@ -17086,16 +16866,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -17115,16 +16885,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/scope-roles/{id}",
+        "summary": "PATCH /api/admin/v1/scope-roles/{id}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/season-phases/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getSeasonPhasesId",
         "parameters": [
           {
@@ -17227,16 +16997,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -17256,14 +17016,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/season-phases/{id}",
+        "summary": "GET /api/admin/v1/season-phases/{id}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_patchSeasonPhasesId",
         "parameters": [
           {
@@ -17406,16 +17166,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -17435,16 +17185,16 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/season-phases/{id}",
+        "summary": "PATCH /api/admin/v1/season-phases/{id}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/tab-configs/{id}": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_getTabConfigsId",
         "parameters": [
           {
@@ -17547,16 +17297,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -17576,14 +17316,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/tab-configs/{id}",
+        "summary": "GET /api/admin/v1/tab-configs/{id}",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Implemented with current authorization, optimistic versions and audit.",
         "operationId": "PlanFoundationAdminController_patchTabConfigsId",
         "parameters": [
           {
@@ -17726,8 +17466,119 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "PATCH /api/admin/v1/tab-configs/{id}",
+        "tags": [
+          "Plan · foundation · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/scope-tree": {
+      "get": {
+        "operationId": "PlanFoundationAdminController_getScopeTree",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopeTreeNodeDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
             "content": {
               "application/json": {
                 "schema": {
@@ -17755,11 +17606,272 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/tab-configs/{id}",
+        "summary": "范围树与管理员空位",
         "tags": [
           "Plan · foundation · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/scope-assignees": {
+      "get": {
+        "operationId": "PlanFoundationAdminController_getScopeAssignees",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopeAssigneeDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "指派候选用户（仅昵称和账号 ID）",
+        "tags": [
+          "Plan · foundation · admin"
+        ],
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/gear": {
@@ -67707,7 +67819,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ActivityInputDto"
+                "$ref": "#/components/schemas/ActivityEventInputDto"
               }
             }
           }
@@ -157616,7 +157728,8 @@
           },
           "parentCode": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 32,
+            "nullable": true
           },
           "name": {
             "type": "string",
@@ -157698,7 +157811,9 @@
         "properties": {
           "userId": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 64,
+            "nullable": true,
+            "description": "null leaves this role awaiting assignment"
           },
           "role": {
             "type": "string",
@@ -157740,12 +157855,14 @@
           "startsAt": {
             "type": "string",
             "maxLength": 200,
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           },
           "endsAt": {
             "type": "string",
             "maxLength": 200,
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -158047,7 +158164,8 @@
           },
           "parentCode": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 32,
+            "nullable": true
           },
           "name": {
             "type": "string",
@@ -158070,7 +158188,9 @@
         "properties": {
           "userId": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 64,
+            "nullable": true,
+            "description": "null leaves this role awaiting assignment"
           },
           "role": {
             "type": "string",
@@ -158112,12 +158232,14 @@
           "startsAt": {
             "type": "string",
             "maxLength": 200,
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           },
           "endsAt": {
             "type": "string",
             "maxLength": 200,
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           },
           "version": {
             "type": "integer",
@@ -158190,6 +158312,123 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "ScopeTreeNodeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "scopeType": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "REGION",
+              "SCHOOL",
+              "TEAM"
+            ]
+          },
+          "scopeId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "assignedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "placeholderCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "scopeType",
+          "scopeId",
+          "label",
+          "assignedCount",
+          "placeholderCount"
+        ]
+      },
+      "ScopeTreeNodeDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeTreeNodeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ScopeAssigneeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ]
+      },
+      "ScopeAssigneeDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeAssigneeDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "ScopeAssigneeDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScopeAssigneeDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "GearModelDto": {
@@ -169781,7 +170020,7 @@
           "at"
         ]
       },
-      "ActivityInputDto": {
+      "ActivityEventInputDto": {
         "type": "object",
         "properties": {
           "type": {
@@ -190766,6 +191005,81 @@
             "type": "boolean"
           }
         }
+      },
+      "ActivityInputDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "priceBase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "priceOverrides": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "nullable": true
+          },
+          "quota": {
+            "type": "integer",
+            "nullable": true
+          },
+          "registrationMode": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "ONLINE"
+            ],
+            "default": "CONTACT",
+            "description": "CONTACT 只提供咨询方式；ONLINE 开放在线报名（培训、研学）"
+          },
+          "registrationClosesAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "报名截止"
+          },
+          "collectParticipants": {
+            "type": "boolean",
+            "default": false,
+            "description": "逐人登记参加者（姓名、出生日期、证件），研学出行时开启"
+          },
+          "maxPerEnrollment": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "timezone",
+          "location",
+          "priceBase",
+          "priceOverrides",
+          "quota"
+        ]
       },
       "AdminArticleDto": {
         "type": "object",

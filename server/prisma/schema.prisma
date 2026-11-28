@@ -1628,6 +1628,8 @@ model OrderItem {
 }
 
 model Team {
+  schoolId        String?    @map("school_id") @db.Char(26)
+  regionCode      String?    @map("region_code") @db.VarChar(32)
   id              String     @id @db.Char(26)
   createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
@@ -1987,4 +1989,292 @@ model LessonProgress {
   @@id([userId, lessonId])
   @@index([userId, courseId, updatedAt])
   @@map("lesson_progress")
+}
+
+// 10 plan foundation. New capabilities remain disabled until explicitly enabled.
+model FeatureFlag {
+  key       String   @id @db.VarChar(40)
+  enabled   Boolean  @default(false)
+  version   Int      @default(1)
+  updatedBy String?  @map("updated_by") @db.Char(26)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("feature_flags")
+}
+
+model UserPersona {
+  id             String   @id @db.Char(26)
+  userId         String   @map("user_id") @db.Char(26)
+  persona        String   @db.VarChar(30)
+  primary        Boolean  @default(false) @map("is_primary")
+  status         String   @default("SELF_DECLARED") @db.VarChar(20)
+  verificationId String?  @map("verification_id") @db.Char(26)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([userId, persona])
+  @@index([userId, status, primary])
+  @@map("user_personas")
+}
+
+model ScopeRole {
+  id         String    @id @db.Char(26)
+  userId     String?   @map("user_id") @db.Char(26)
+  role       String    @db.VarChar(30)
+  scopeType  String    @map("scope_type") @db.VarChar(20)
+  scopeId    String    @map("scope_id") @db.VarChar(64)
+  status     String    @db.VarChar(20)
+  label      String?   @db.VarChar(200)
+  startsAt   DateTime? @map("starts_at") @db.DateTime(3)
+  endsAt     DateTime? @map("ends_at") @db.DateTime(3)
+  assignedBy String    @map("assigned_by") @db.Char(26)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([userId, status])
+  @@index([scopeType, scopeId, status])
+  @@index([status, endsAt])
+  @@map("scope_roles")
+}
+
+model Region {
+  code       String   @id @db.VarChar(32)
+  parentCode String?  @map("parent_code") @db.VarChar(32)
+  name       String   @db.VarChar(100)
+  enabled    Boolean  @default(true)
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([parentCode, enabled])
+  @@map("regions")
+}
+
+model TabConfig {
+  id        String   @id @db.Char(26)
+  persona   String   @unique @db.VarChar(30)
+  tabs      Json
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("tab_configs")
+}
+
+model SeasonPhase {
+  id        String   @id @db.Char(26)
+  year      Int
+  phase     String   @db.VarChar(20)
+  startsAt  DateTime @map("starts_at") @db.DateTime(3)
+  endsAt    DateTime @map("ends_at") @db.DateTime(3)
+  modules   Json
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([year, phase])
+  @@map("season_phases")
+}
+
+model PolicyKey {
+  key            String  @id @db.VarChar(64)
+  label          String  @db.VarChar(100)
+  feature        String  @db.VarChar(40)
+  valueType      String  @map("value_type") @db.VarChar(20)
+  options        Json
+  allowedScopes  Json    @map("allowed_scopes")
+  strictest      String  @db.VarChar(30)
+  minorDefault   Json    @map("minor_default")
+  adultDefault   Json    @map("adult_default")
+  platformLocked Boolean @default(false) @map("platform_locked")
+  description    String  @db.Text
+
+  @@map("policy_keys")
+}
+
+model PolicySetting {
+  id        String   @id @db.Char(26)
+  key       String   @db.VarChar(64)
+  scopeType String   @map("scope_type") @db.VarChar(20)
+  scopeId   String   @map("scope_id") @db.VarChar(64)
+  value     Json
+  locked    Boolean  @default(false)
+  version   Int      @default(1)
+  updatedBy String   @map("updated_by") @db.Char(26)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([key, scopeType, scopeId])
+  @@index([scopeType, scopeId])
+  @@map("policy_settings")
+}
+
+model PolicyAudit {
+  id        String   @id @db.Char(26)
+  key       String   @db.VarChar(64)
+  scopeType String   @map("scope_type") @db.VarChar(20)
+  scopeId   String   @map("scope_id") @db.VarChar(64)
+  before    Json?
+  after     Json
+  actorId   String   @map("actor_id") @db.Char(26)
+  actorType String   @map("actor_type") @db.VarChar(10)
+  reason    String   @db.VarChar(200)
+  at        DateTime @default(now()) @db.DateTime(3)
+
+  @@index([key, scopeType, scopeId, at])
+  @@map("policy_audits")
+}
+
+model OpsTask {
+  id              String   @id @db.Char(26)
+  source          String   @db.VarChar(30)
+  refType         String   @map("ref_type") @db.VarChar(40)
+  refId           String   @map("ref_id") @db.VarChar(64)
+  title           String   @db.VarChar(200)
+  priority        Int      @default(1)
+  slaDueAt        DateTime @map("sla_due_at") @db.DateTime(3)
+  status          String   @default("OPEN") @db.VarChar(20)
+  assigneeAdminId String?  @map("assignee_admin_id") @db.Char(26)
+  ownerScopeType  String   @default("PLATFORM") @map("owner_scope_type") @db.VarChar(20)
+  ownerScopeId    String   @default("PLATFORM") @map("owner_scope_id") @db.VarChar(64)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([source, refType, refId])
+  @@index([status, priority, slaDueAt])
+  @@index([ownerScopeType, ownerScopeId, status])
+  @@map("ops_tasks")
+}
+
+model AutomationRule {
+  id        String   @id @db.Char(26)
+  key       String   @unique @db.VarChar(64)
+  enabled   Boolean  @default(false)
+  params    Json
+  updatedBy String   @map("updated_by") @db.Char(26)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("automation_rules")
+}
+
+model OpsDigestSetting {
+  key               String   @id @db.VarChar(20)
+  enabled           Boolean  @default(false)
+  time              String   @default("08:00") @db.VarChar(5)
+  timezone          String   @default("Asia/Shanghai") @db.VarChar(64)
+  channels          Json
+  recipientAdminIds Json     @map("recipient_admin_ids")
+  version           Int      @default(1)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("ops_digest_settings")
+}
+
+model ActivityEvent {
+  id          String   @id @db.Char(26)
+  userId      String?  @map("user_id") @db.Char(26)
+  anonymousId String?  @map("anonymous_id") @db.VarChar(64)
+  type        String   @db.VarChar(40)
+  targetType  String?  @map("target_type") @db.VarChar(40)
+  targetId    String?  @map("target_id") @db.VarChar(64)
+  teamId      String?  @map("team_id") @db.Char(26)
+  context     Json
+  dedupeKey   String   @unique @map("dedupe_key") @db.VarChar(191)
+  at          DateTime @default(now()) @db.DateTime(3)
+
+  @@index([teamId, at, type])
+  @@index([userId, at])
+  @@index([type, at])
+  @@map("activity_events")
+}
+
+model MetricSnapshot {
+  id         String   @id @db.Char(26)
+  metric     String   @db.VarChar(64)
+  scope      String   @db.VarChar(64)
+  date       DateTime @db.Date
+  seasonYear Int      @map("season_year")
+  value      Decimal  @db.Decimal(20, 4)
+  computedAt DateTime @default(now()) @map("computed_at") @db.DateTime(3)
+
+  @@unique([metric, scope, date, seasonYear])
+  @@map("metric_snapshots")
+}
+
+// Referenced by the foundation hierarchy; school/guardian workflows arrive in the next module.
+model School {
+  id           String   @id @db.Char(26)
+  name         String   @db.VarChar(200)
+  aliases      Json
+  regionCode   String   @map("region_code") @db.VarChar(32)
+  type         String   @db.VarChar(30)
+  status       String   @default("PENDING") @db.VarChar(20)
+  source       String   @db.VarChar(30)
+  mergedIntoId String?  @map("merged_into_id") @db.Char(26)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([regionCode, status, name])
+  @@map("schools")
+}
+
+model SchoolAffiliation {
+  id         String   @id @db.Char(26)
+  userId     String   @map("user_id") @db.Char(26)
+  schoolId   String   @map("school_id") @db.Char(26)
+  enrollYear Int      @map("enroll_year")
+  status     String   @default("PENDING") @db.VarChar(20)
+  via        String   @db.VarChar(20)
+  reviewedBy String?  @map("reviewed_by") @db.Char(26)
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([userId, schoolId])
+  @@index([schoolId, status])
+  @@map("school_affiliations")
+}
+
+model GuardianBinding {
+  id             String    @id @db.Char(26)
+  childUserId    String    @map("child_user_id") @db.Char(26)
+  guardianUserId String    @map("guardian_user_id") @db.Char(26)
+  relationship   String    @db.VarChar(50)
+  status         String    @default("PENDING") @db.VarChar(20)
+  boundAt        DateTime? @map("bound_at") @db.DateTime(3)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([childUserId, guardianUserId])
+  @@index([guardianUserId, status])
+  @@map("guardian_bindings")
+}
+
+model TeamMember {
+  id          String    @id @db.Char(26)
+  teamId      String    @map("team_id") @db.Char(26)
+  personId    String?   @map("person_id") @db.Char(26)
+  userId      String?   @map("user_id") @db.Char(26)
+  role        String    @db.VarChar(30)
+  sectionCode String?   @map("section_code") @db.VarChar(64)
+  fromYear    Int?      @map("from_year")
+  toYear      Int?      @map("to_year")
+  status      String    @db.VarChar(20)
+  joinMethod  String    @map("join_method") @db.VarChar(30)
+  confirmedBy String?   @map("confirmed_by") @db.Char(26)
+  graduatedAt DateTime? @map("graduated_at") @db.DateTime(3)
+  lastShowId  String?   @map("last_show_id") @db.Char(26)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([teamId, status])
+  @@index([userId, status])
+  @@map("team_members")
 }

@@ -4,7 +4,7 @@ import { ApiTags, ApiOperation, ApiExtension, ApiResponse } from '@nestjs/swagge
 import { ApiDataResponse } from '../../common/openapi';
 import { ErrorResponseDto } from '../../common/response.dto';
 import { BizException } from '../../common/errors/biz.exception';
-import { ActivityInputDto, ActivityReceiptDto } from '../../domain/ecosystem/operations.dto';
+import { ActivityEventInputDto, ActivityReceiptDto } from '../../domain/ecosystem/operations.dto';
 
 @ApiTags('Plan · operations · public')
 @Controller('/api/v1')
@@ -25,7 +25,7 @@ export class PlanOperationsPublicController {
     type: ErrorResponseDto,
     description: 'NOT_IMPLEMENTED; contract published before business implementation',
   })
-  postActivityEvents(@Body() _input: ActivityInputDto) {
+  postActivityEvents(@Body() _input: ActivityEventInputDto) {
     throw new BizException('NOT_IMPLEMENTED', 501, {
       module: 'operations',
       operationId: 'PlanOperationsPublicController_postActivityEvents',

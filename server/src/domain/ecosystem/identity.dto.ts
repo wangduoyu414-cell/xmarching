@@ -8,10 +8,12 @@ import {
   Min,
   IsString,
   MaxLength,
+  MinLength,
   IsDateString,
   ValidateNested,
   IsArray,
   ArrayMaxSize,
+  ArrayMinSize,
   IsOptional,
 } from 'class-validator';
 import { PlanRecordDto, PolicyValueDto } from './shared.dto';
@@ -103,11 +105,17 @@ export class PersonaDto extends PlanRecordDto {
 }
 
 export class ScopeRoleInputDto {
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @ApiPropertyOptional({
+    type: 'string',
+    maxLength: 64,
+    nullable: true,
+    description: 'null leaves this role awaiting assignment',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(64)
-  userId?: string;
+  @MinLength(1)
+  userId?: string | null;
   @ApiProperty({
     enum: [
       'REGION_ADMIN',
@@ -160,14 +168,14 @@ export class ScopeRoleInputDto {
   @IsString()
   @MaxLength(200)
   label?: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time', nullable: true })
   @IsOptional()
   @IsDateString()
-  startsAt?: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  startsAt?: string | null;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time', nullable: true })
   @IsOptional()
   @IsDateString()
-  endsAt?: string;
+  endsAt?: string | null;
 }
 
 export class ScopeRolePatchDto extends PartialType(ScopeRoleInputDto) {
@@ -226,11 +234,11 @@ export class RegionInputDto {
   @IsString()
   @MaxLength(200)
   code!: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  @ApiPropertyOptional({ type: 'string', maxLength: 32, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  parentCode?: string;
+  parentCode?: string | null;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -282,7 +290,8 @@ export class TabConfigInputDto {
   persona!: string;
   @ApiProperty({ type: () => TabItemDto, isArray: true })
   @IsArray()
-  @ArrayMaxSize(200)
+  @ArrayMaxSize(5)
+  @ArrayMinSize(5)
   @IsDefined()
   @ValidateNested({ each: true })
   @Type(() => TabItemDto)
@@ -493,4 +502,20 @@ export class IdentitySnapshotDto {
   scopeRoles!: ScopeRoleDto[];
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   capturedAt!: string;
+}
+
+export class ScopeTreeNodeDto {
+  @ApiProperty() id!: string;
+  @ApiPropertyOptional() parentId?: string;
+  @ApiProperty({ enum: ['PLATFORM', 'REGION', 'SCHOOL', 'TEAM'] }) scopeType!:
+    'PLATFORM' | 'REGION' | 'SCHOOL' | 'TEAM';
+  @ApiProperty() scopeId!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 }) assignedCount!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) placeholderCount!: number;
+}
+
+export class ScopeAssigneeDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() displayName!: string;
 }

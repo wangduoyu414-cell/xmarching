@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { PERMISSION_GROUPS, PERMISSIONS } from './permissions';
 
 describe('permissions', () => {
-  it('与 03 文档 §3.1 一致：63 个权限码，没有重复', () => {
-    expect(PERMISSIONS).toHaveLength(63);
-    expect(new Set(PERMISSIONS).size).toBe(63);
+  it('保留原 63 个权限并加入生态基础模块的读写权限，没有重复', () => {
+    expect(PERMISSIONS).toHaveLength(65);
+    expect(new Set(PERMISSIONS).size).toBe(65);
+    expect(PERMISSIONS).toContain('ecosystem_foundation:read');
+    expect(PERMISSIONS).toContain('ecosystem_foundation:write');
   });
 
   it('分组覆盖全部权限码，每个资源和动作都有中英文名称', () => {

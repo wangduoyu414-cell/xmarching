@@ -1,3 +1,6 @@
+import { EcosystemFeatures } from './domain/ecosystem/features';
+import { EcosystemIdentity } from './domain/ecosystem/identity';
+import { IdentityAdministration } from './domain/ecosystem/identity-administration';
 import { PlanCourseConfigAdminController } from './api/admin/plan-course-config.controller';
 import { PlanSeasonAdminController } from './api/admin/plan-season.controller';
 import { PlanSeasonPublicController } from './api/public/plan-season.controller';
@@ -332,6 +335,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
     AdminNewsletterController,
   ],
   providers: [
+    EcosystemFeatures,
+    EcosystemIdentity,
+    IdentityAdministration,
     Editorial,
     Sources,
     SourceReports,

@@ -1,3 +1,5 @@
+import { ScopeRolesPage } from './ecosystem/ScopeRolesPage';
+import { FoundationSettingsPage } from './ecosystem/FoundationSettingsPage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { App as AntdApp, ConfigProvider } from 'antd';
@@ -33,6 +35,8 @@ import { MarketingDesk } from './management/Marketing';
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/': () => <DashboardPage />,
+  '/ecosystem/identity': () => <ScopeRolesPage />,
+  '/ecosystem/settings': () => <FoundationSettingsPage />,
   '/events/seasons': () => <SeasonsPage />,
   '/events/list': () => <EventsPage />,
   '/events/registrations': () => <RegistrationsPage />,

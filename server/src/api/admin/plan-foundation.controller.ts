@@ -1,5 +1,24 @@
-import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Put, Patch, Delete, HttpCode } from '@nestjs/common';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { IdentityAdministration } from '../../domain/ecosystem/identity-administration';
+import { ScopeTreeNodeDto, ScopeAssigneeDto } from '../../domain/ecosystem/identity.dto';
+import { HttpRequest } from '../../common/http';
+import { Idempotency } from '../../common/redis-tools';
+import { EcosystemFeatures } from '../../domain/ecosystem/features';
+import { EcosystemIdentity } from '../../domain/ecosystem/identity';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import {
+  Controller,
+  Body,
+  Query,
+  Req,
+  Param,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Delete,
+  HttpCode,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -29,28 +48,26 @@ import { PlanOkDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 
 @ApiTags('Plan · foundation · admin')
 @AdminAudience()
+@TransactionalAudit()
 @Controller('/api/admin/v1')
 export class PlanFoundationAdminController {
+  constructor(
+    private readonly features: EcosystemFeatures,
+    private readonly identity: EcosystemIdentity,
+    private readonly idem: Idempotency,
+    private readonly management: IdentityAdministration,
+  ) {}
   @Get('features')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getFeatures',
-    summary: 'DRAFT · GET /api/admin/v1/features',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/features',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(FeatureFlagDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getFeatures() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getFeatures',
-    });
+  async getFeatures() {
+    return this.features.list();
   }
 
   @Get('policy-audits')
@@ -145,420 +162,304 @@ export class PlanFoundationAdminController {
   @Get('regions')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getRegions',
-    summary: 'DRAFT · GET /api/admin/v1/regions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/regions',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(RegionDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRegions(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getRegions',
-    });
+  async getRegions(@Query() query: PlanListQueryDto) {
+    return this.management.regions(query);
   }
 
   @Post('regions')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_postRegions',
-    summary: 'DRAFT · POST /api/admin/v1/regions',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/regions',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @HttpCode(200)
   @ApiDataResponse(RegionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postRegions(@Body() _input: RegionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_postRegions',
-    });
+  async postRegions(@Body() input: RegionInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () => this.management.saveRegion(input, auditActor(req)));
   }
 
   @Get('scope-roles')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getScopeRoles',
-    summary: 'DRAFT · GET /api/admin/v1/scope-roles',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/scope-roles',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(ScopeRoleDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getScopeRoles(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getScopeRoles',
-    });
+  async getScopeRoles(@Query() query: PlanListQueryDto) {
+    return this.identity.roles(query);
   }
 
   @Post('scope-roles')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_postScopeRoles',
-    summary: 'DRAFT · POST /api/admin/v1/scope-roles',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/scope-roles',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @HttpCode(200)
   @ApiDataResponse(ScopeRoleDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postScopeRoles(@Body() _input: ScopeRoleInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_postScopeRoles',
-    });
+  async postScopeRoles(@Body() input: ScopeRoleInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () => this.identity.saveRole(input, auditActor(req)));
   }
 
   @Get('season-phases')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getSeasonPhases',
-    summary: 'DRAFT · GET /api/admin/v1/season-phases',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/season-phases',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(SeasonPhaseDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSeasonPhases(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getSeasonPhases',
-    });
+  async getSeasonPhases(@Query() query: PlanListQueryDto) {
+    return this.management.phases(query);
   }
 
   @Post('season-phases')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_postSeasonPhases',
-    summary: 'DRAFT · POST /api/admin/v1/season-phases',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/season-phases',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @HttpCode(200)
   @ApiDataResponse(SeasonPhaseDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSeasonPhases(@Body() _input: SeasonPhaseInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_postSeasonPhases',
-    });
+  async postSeasonPhases(@Body() input: SeasonPhaseInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () => this.management.savePhase(input, auditActor(req)));
   }
 
   @Get('tab-configs')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getTabConfigs',
-    summary: 'DRAFT · GET /api/admin/v1/tab-configs',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/tab-configs',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiDataResponse(TabConfigDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getTabConfigs(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getTabConfigs',
-    });
+  async getTabConfigs(@Query() query: PlanListQueryDto) {
+    return this.management.tabs(query);
   }
 
   @Post('tab-configs')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_postTabConfigs',
-    summary: 'DRAFT · POST /api/admin/v1/tab-configs',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/tab-configs',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @HttpCode(200)
   @ApiDataResponse(TabConfigDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postTabConfigs(@Body() _input: TabConfigInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_postTabConfigs',
-    });
+  async postTabConfigs(@Body() input: TabConfigInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () => this.management.saveTab(input, auditActor(req)));
   }
 
   @Put('features/:key')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_putFeaturesKey',
-    summary: 'DRAFT · PUT /api/admin/v1/features/{key}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PUT /api/admin/v1/features/{key}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiParam({ name: 'key', type: String })
   @ApiDataResponse(FeatureFlagDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putFeaturesKey(@Body() _input: FeatureFlagInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_putFeaturesKey',
-    });
+  async putFeaturesKey(
+    @Param('key') key: string,
+    @Body() input: FeatureFlagInputDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () => this.features.save(key, input, auditActor(req)));
   }
 
   @Get('regions/:code')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getRegionsId',
-    summary: 'DRAFT · GET /api/admin/v1/regions/{code}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/regions/{code}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiParam({ name: 'code', type: String })
   @ApiDataResponse(RegionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRegionsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getRegionsId',
-    });
+  async getRegionsId(@Param('code') code: string) {
+    return this.management.region(code);
   }
 
   @Patch('regions/:code')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_patchRegionsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/regions/{code}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/regions/{code}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiParam({ name: 'code', type: String })
   @ApiDataResponse(RegionDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchRegionsId(@Body() _input: RegionPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_patchRegionsId',
-    });
+  async patchRegionsId(
+    @Param('code') code: string,
+    @Body() input: RegionPatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.management.saveRegion(input, auditActor(req), code),
+    );
   }
 
   @Delete('scope-roles/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_deleteScopeRolesId',
-    summary: 'DRAFT · DELETE /api/admin/v1/scope-roles/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/scope-roles/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteScopeRolesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_deleteScopeRolesId',
-    });
+  async deleteScopeRolesId(@Param('id') id: string, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () => this.identity.revokeRole(id, auditActor(req)));
   }
 
   @Get('scope-roles/:id')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getScopeRolesId',
-    summary: 'DRAFT · GET /api/admin/v1/scope-roles/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/scope-roles/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ScopeRoleDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getScopeRolesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getScopeRolesId',
-    });
+  async getScopeRolesId(@Param('id') id: string) {
+    return this.identity.role(id);
   }
 
   @Patch('scope-roles/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_patchScopeRolesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/scope-roles/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/scope-roles/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(ScopeRoleDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchScopeRolesId(@Body() _input: ScopeRolePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_patchScopeRolesId',
-    });
+  async patchScopeRolesId(
+    @Param('id') id: string,
+    @Body() input: ScopeRolePatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () => this.identity.saveRole(input, auditActor(req), id));
   }
 
   @Get('season-phases/:id')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getSeasonPhasesId',
-    summary: 'DRAFT · GET /api/admin/v1/season-phases/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/season-phases/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SeasonPhaseDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSeasonPhasesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getSeasonPhasesId',
-    });
+  async getSeasonPhasesId(@Param('id') id: string) {
+    return this.management.phase(id);
   }
 
   @Patch('season-phases/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_patchSeasonPhasesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/season-phases/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/season-phases/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SeasonPhaseDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchSeasonPhasesId(@Body() _input: SeasonPhasePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_patchSeasonPhasesId',
-    });
+  async patchSeasonPhasesId(
+    @Param('id') id: string,
+    @Body() input: SeasonPhasePatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () => this.management.savePhase(input, auditActor(req), id));
   }
 
   @Get('tab-configs/:id')
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_getTabConfigsId',
-    summary: 'DRAFT · GET /api/admin/v1/tab-configs/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/tab-configs/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(TabConfigDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getTabConfigsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_getTabConfigsId',
-    });
+  async getTabConfigsId(@Param('id') id: string) {
+    return this.management.tab(id);
   }
 
   @Patch('tab-configs/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanFoundationAdminController_patchTabConfigsId',
-    summary: 'DRAFT · PATCH /api/admin/v1/tab-configs/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/tab-configs/{id}',
+    description: 'Implemented with current authorization, optimistic versions and audit.',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_foundation:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(TabConfigDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  async patchTabConfigsId(
+    @Param('id') id: string,
+    @Body() input: TabConfigPatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return planWrite(this.idem, req, () => this.management.saveTab(input, auditActor(req), id));
+  }
+
+  @Get('scope-tree')
+  @ApiOperation({
+    operationId: 'PlanFoundationAdminController_getScopeTree',
+    summary: '范围树与管理员空位',
   })
-  patchTabConfigsId(@Body() _input: TabConfigPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'foundation',
-      operationId: 'PlanFoundationAdminController_patchTabConfigsId',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_foundation:read')
+  @ApiDataResponse(ScopeTreeNodeDto, { array: true })
+  getScopeTree() {
+    return this.management.scopeTree();
+  }
+
+  @Get('scope-assignees')
+  @ApiOperation({
+    operationId: 'PlanFoundationAdminController_getScopeAssignees',
+    summary: '指派候选用户（仅昵称和账号 ID）',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_foundation:read')
+  @ApiDataResponse(ScopeAssigneeDto, { page: true })
+  getScopeAssignees(@Query() query: PlanListQueryDto) {
+    return this.management.assignees(query);
   }
 }

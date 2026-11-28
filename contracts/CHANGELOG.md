@@ -1,6 +1,16 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.1 身份与范围角色
+
+- 身份、主身份切换/撤销、当前范围、快照、底栏、功能标志，以及后台范围角色/地区/底栏/赛季阶段已实现，`x-implementation` 从 draft 更新为 implemented；其余操作仍为 501。
+- 新增后台 GET `/scope-tree`、`/scope-assignees`，后者仅返回账号 ID/昵称。范围角色输入支持显式 null 清除负责人和任期，地区父节点也可显式 null 清除。
+- 底栏输入固定五格，末三格 events/messages/me；已撤销角色不能 PATCH 恢复，重叠任期拒绝。迁移及默认值见 backend-identity-report。
+- 行为事件 DTO 改名 `ActivityEventInputDto`，避免覆盖旧文章活动 `ActivityInputDto` 的 OpenAPI schema；旧文章字段保持原契约。
+
+
 ## 草案：2026-11-28 · 10 号计划全量接口、策略与事件
+
+以下是首次发布基线；后续交付见上方条目与 plan-10-routes.json。
 
 - 附录 B 展开为 479 个操作：22 个沿用已有实现，457 个新增操作处于 `x-implementation: draft`。完整清单见 `plan-10-routes.json`，精确字段见 `openapi.json`。草案接口仍执行登录、后台权限、CSRF 和 DTO 校验；合法授权请求返回 `501 NOT_IMPLEMENTED`，错误体含 `module` 和 `operationId`，不能把草案计为业务完成。
 - 新写操作统一使用 `Idempotency-Key: UUID v4` 请求头，服务端校验格式；DTO 不另带同名业务字段。新增 POLICY_DENIED、MINOR_RESTRICTED、GUARDIAN_CONSENT_REQUIRED、PENDING_REVIEW 错误码。
