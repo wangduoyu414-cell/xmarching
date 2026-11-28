@@ -141,6 +141,15 @@ export class SecurityGuard implements CanActivate {
       )
         throw new BizException('CONSENT_REQUIRED');
     }
+    if (
+      this.reflector.get<boolean>('planMutation', context.getHandler()) &&
+      !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(
+        req.get('idempotency-key') ?? '',
+      )
+    )
+      throw new BizException('VALIDATION_FAILED', 400, [
+        { field: 'Idempotency-Key', message: 'UUID v4 required' },
+      ]);
     if (!admin && req.path !== '/api/v1/health')
       await this.rate.check(`public:${req.ip}`, 300, 60000);
     res.setHeader(

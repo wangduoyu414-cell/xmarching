@@ -2,6 +2,18 @@ import 'reflect-metadata';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import {
+  FEATURE_DEFAULTS,
+  POLICY_CATALOG,
+  POLICY_CHAINS,
+} from '../src/domain/ecosystem/policy.catalog';
+import {
+  ACTIVITY_EVENTS,
+  CLIENT_ACTIVITY_EVENTS,
+  NORTH_STAR_DEFINITION,
+  NOTIFICATION_CATALOG,
+  NOTIFICATION_RULES,
+} from '../src/domain/ecosystem/activity.catalog';
 // Documentation generation requires no running dependencies and starts no workers.
 process.env.OPENAPI_EXPORT = 'true';
 const local = {
@@ -39,6 +51,24 @@ async function run() {
     const path = resolve(process.cwd(), '../contracts/openapi.json');
     await mkdir(resolve(path, '..'), { recursive: true });
     await writeFile(path, JSON.stringify(document(app), null, 2) + '\n');
+    await writeFile(
+      resolve(path, '../ecosystem-catalog.json'),
+      JSON.stringify(
+        {
+          version: 1,
+          featureDefaults: FEATURE_DEFAULTS,
+          policyChains: POLICY_CHAINS,
+          policies: POLICY_CATALOG,
+          activityEvents: ACTIVITY_EVENTS,
+          clientActivityEvents: CLIENT_ACTIVITY_EVENTS,
+          northStar: NORTH_STAR_DEFINITION,
+          notifications: NOTIFICATION_CATALOG,
+          notificationRules: NOTIFICATION_RULES,
+        },
+        null,
+        2,
+      ) + '\n',
+    );
     process.stdout.write(`Exported ${path}\n`);
   } finally {
     await app.close();

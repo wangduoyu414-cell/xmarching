@@ -1,6 +1,7 @@
 // 从 contracts/openapi.json 生成前端类型 src/schema.d.ts。
 import { readFile, writeFile } from 'node:fs/promises';
 import openapiTS, { astToString } from 'openapi-typescript';
+import { format, resolveConfig } from 'prettier'; // Pinned workspace-root build tool.
 
 const source = new URL('../../../contracts/openapi.json', import.meta.url);
 const target = new URL('../src/schema.d.ts', import.meta.url);
@@ -24,3 +25,21 @@ const banner =
   '// 更新：pnpm api:types\n\n';
 await writeFile(target, banner + astToString(await openapiTS(doc)));
 console.log('已生成 src/schema.d.ts');
+const ecosystem = await readFile(
+  new URL('../../../contracts/ecosystem-catalog.json', import.meta.url),
+  'utf8',
+);
+const ecosystemTarget = new URL('../src/ecosystem.ts', import.meta.url);
+await writeFile(
+  ecosystemTarget,
+  await format(
+    '// 由 contracts/ecosystem-catalog.json 生成。不要手改。\n' +
+      'export const ecosystemCatalog = ' +
+      ecosystem.trim() +
+      ' as const;\n' +
+      'export type EcosystemFeature = keyof typeof ecosystemCatalog.featureDefaults;\n' +
+      "export type EcosystemPolicyKey = (typeof ecosystemCatalog.policies)[number]['key'];\n" +
+      "export type EcosystemNotification = (typeof ecosystemCatalog.notifications)[number]['key'];\n",
+    { ...(await resolveConfig(ecosystemTarget)), parser: 'typescript' },
+  ),
+);

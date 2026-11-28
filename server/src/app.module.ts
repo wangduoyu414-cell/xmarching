@@ -1,3 +1,34 @@
+import { PlanCourseConfigAdminController } from './api/admin/plan-course-config.controller';
+import { PlanSeasonAdminController } from './api/admin/plan-season.controller';
+import { PlanSeasonPublicController } from './api/public/plan-season.controller';
+import { PlanSchoolsAdminController } from './api/admin/plan-schools.controller';
+import { PlanSchoolsPublicController } from './api/public/plan-schools.controller';
+import { PlanOrganizationsAdminController } from './api/admin/plan-organizations.controller';
+import { PlanOrganizationsPublicController } from './api/public/plan-organizations.controller';
+import { PlanOperationsAdminController } from './api/admin/plan-operations.controller';
+import { PlanOperationsPublicController } from './api/public/plan-operations.controller';
+import { PlanModerationAdminController } from './api/admin/plan-moderation.controller';
+import { PlanModerationPublicController } from './api/public/plan-moderation.controller';
+import { PlanMatchingAdminController } from './api/admin/plan-matching.controller';
+import { PlanMatchingPublicController } from './api/public/plan-matching.controller';
+import { PlanMarketAdminController } from './api/admin/plan-market.controller';
+import { PlanMarketPublicController } from './api/public/plan-market.controller';
+import { PlanLiveAdminController } from './api/admin/plan-live.controller';
+import { PlanLivePublicController } from './api/public/plan-live.controller';
+import { PlanLearningAdminController } from './api/admin/plan-learning.controller';
+import { PlanLearningPublicController } from './api/public/plan-learning.controller';
+import { PlanKnowledgeAdminController } from './api/admin/plan-knowledge.controller';
+import { PlanKnowledgePublicController } from './api/public/plan-knowledge.controller';
+import { PlanGraphAdminController } from './api/admin/plan-graph.controller';
+import { PlanGraphPublicController } from './api/public/plan-graph.controller';
+import { PlanGearAdminController } from './api/admin/plan-gear.controller';
+import { PlanGearPublicController } from './api/public/plan-gear.controller';
+import { PlanFoundationAdminController } from './api/admin/plan-foundation.controller';
+import { PlanFoundationPublicController } from './api/public/plan-foundation.controller';
+import { PlanCommunityAdminController } from './api/admin/plan-community.controller';
+import { PlanCommunityPublicController } from './api/public/plan-community.controller';
+import { PlanClaimsAdminController } from './api/admin/plan-claims.controller';
+import { PlanClaimsPublicController } from './api/public/plan-claims.controller';
 import { Editorial } from './domain/marketing/editorial';
 import { Sources } from './domain/marketing/sources';
 import { SourceReports } from './domain/marketing/report';
@@ -182,6 +213,38 @@ import { MembershipsController } from './api/public/memberships.controller';
 import { AdminMembershipsController } from './api/admin/memberships.controller';
 @Module({
   controllers: [
+    PlanCourseConfigAdminController,
+    PlanClaimsPublicController,
+    PlanClaimsAdminController,
+    PlanCommunityPublicController,
+    PlanCommunityAdminController,
+    PlanFoundationPublicController,
+    PlanFoundationAdminController,
+    PlanGearPublicController,
+    PlanGearAdminController,
+    PlanGraphPublicController,
+    PlanGraphAdminController,
+    PlanKnowledgePublicController,
+    PlanKnowledgeAdminController,
+    PlanLearningPublicController,
+    PlanLearningAdminController,
+    PlanLivePublicController,
+    PlanLiveAdminController,
+    PlanMarketPublicController,
+    PlanMarketAdminController,
+    PlanMatchingPublicController,
+    PlanMatchingAdminController,
+    PlanModerationPublicController,
+    PlanModerationAdminController,
+    PlanOperationsPublicController,
+    PlanOperationsAdminController,
+    PlanOrganizationsPublicController,
+    PlanOrganizationsAdminController,
+    PlanSchoolsPublicController,
+    PlanSchoolsAdminController,
+    PlanSeasonPublicController,
+    PlanSeasonAdminController,
+
     MarketingAdminController,
     MarketingPublicController,
     VoteModerationController,

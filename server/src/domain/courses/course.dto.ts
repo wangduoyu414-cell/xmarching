@@ -22,6 +22,7 @@ import {
   PublicContentQueryDto,
 } from '../content/shared.dto';
 import { VIDEO_STATES, VideoInfoDto } from '../review/review.dto';
+import { LearnCourseConfigDto } from '../ecosystem/course-config.dto';
 
 export const COURSE_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
 /** LOGIN 登录即可观看；MEMBER 需要有效的联盟会员 */
@@ -63,6 +64,11 @@ export class CoursePatchDto extends PartialType(CourseInputDto, { skipNullProper
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
 export class AdminCourseDto extends AdminContentDto {
+  @ApiPropertyOptional({
+    type: LearnCourseConfigDto,
+    description: '10 号计划学堂扩展；模块交付前省略。',
+  })
+  learning?: LearnCourseConfigDto;
   @ApiProperty() slug!: string;
   @ApiProperty() track!: string;
   @ApiProperty({ enum: COURSE_LEVELS }) level!: string;
@@ -146,6 +152,11 @@ export class CourseTrackDto {
   @ApiProperty() name!: string;
 }
 export class CourseCardDto extends I18nInfoDto {
+  @ApiPropertyOptional({
+    type: LearnCourseConfigDto,
+    description: '10 号计划学堂扩展；模块交付前省略。',
+  })
+  learning?: LearnCourseConfigDto;
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
   @ApiProperty({ type: CourseTrackDto }) track!: CourseTrackDto;

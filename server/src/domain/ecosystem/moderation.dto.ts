@@ -1,0 +1,195 @@
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  IsIn,
+  IsBoolean,
+  IsInt,
+  Min,
+  IsString,
+  MaxLength,
+  IsDateString,
+  IsArray,
+  ArrayMaxSize,
+  IsOptional,
+} from 'class-validator';
+import { PlanRecordDto } from './shared.dto';
+
+export class CommunityReportInputDto {
+  @ApiProperty({ enum: ['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'] })
+  @IsIn(['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'])
+  targetType!: 'POST' | 'COMMENT' | 'SHOW' | 'WORK' | 'USER' | 'ORG' | 'OPPORTUNITY';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  targetId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  reason!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  detail?: string;
+}
+
+export class CommunityReportPatchDto extends PartialType(CommunityReportInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class CommunityReportDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['POST', 'COMMENT', 'SHOW', 'WORK', 'USER', 'ORG', 'OPPORTUNITY'] })
+  targetType!: 'POST' | 'COMMENT' | 'SHOW' | 'WORK' | 'USER' | 'ORG' | 'OPPORTUNITY';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  targetId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  reason!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
+  detail?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  caseId?: string;
+  @ApiPropertyOptional({ type: 'boolean' })
+  valid?: boolean;
+}
+
+export class SanctionDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ enum: ['WARN', 'LIMIT', 'MUTE', 'BAN'] })
+  level!: 'WARN' | 'LIMIT' | 'MUTE' | 'BAN';
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  scopeType!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  scopeId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  until?: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  reason!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  caseId!: string;
+}
+
+export class AppealInputDto {
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  text!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  evidenceFileIds?: string[];
+}
+
+export class AppealDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  caseId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  text!: string;
+  @ApiProperty({ enum: ['PENDING', 'UPHELD', 'OVERTURNED'] })
+  status!: 'PENDING' | 'UPHELD' | 'OVERTURNED';
+  @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
+  decisionReason?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  createdAt!: string;
+}
+
+export class ModerationCaseDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  targetType!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  targetId!: string;
+  @ApiProperty({
+    enum: [
+      'MACHINE',
+      'REPORT',
+      'RULE',
+      'KEYWORD',
+      'RESULTS_COOLDOWN',
+      'NEW_USER',
+      'MINOR_AUDIENCE',
+    ],
+  })
+  trigger!:
+    'MACHINE' | 'REPORT' | 'RULE' | 'KEYWORD' | 'RESULTS_COOLDOWN' | 'NEW_USER' | 'MINOR_AUDIENCE';
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  machineVerdict?: string;
+  @ApiPropertyOptional({ enum: ['APPROVE', 'HIDE', 'REMOVE', 'WARN', 'MUTE', 'BAN', 'ESCALATE'] })
+  decision?: 'APPROVE' | 'HIDE' | 'REMOVE' | 'WARN' | 'MUTE' | 'BAN' | 'ESCALATE';
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  decidedBy?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  decidedAt?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  slaDueAt!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  appealStatus?: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  version!: number;
+}
+
+export class ModerationDecisionInputDto {
+  @ApiProperty({ enum: ['APPROVE', 'HIDE', 'REMOVE', 'WARN', 'MUTE', 'BAN', 'ESCALATE'] })
+  @IsIn(['APPROVE', 'HIDE', 'REMOVE', 'WARN', 'MUTE', 'BAN', 'ESCALATE'])
+  decision!: 'APPROVE' | 'HIDE' | 'REMOVE' | 'WARN' | 'MUTE' | 'BAN' | 'ESCALATE';
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  reason!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsOptional()
+  @IsDateString()
+  until?: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  version!: number;
+}
+
+export class ModerationKeywordInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  term!: string;
+  @ApiProperty({ enum: ['REVIEW', 'HIDE'] })
+  @IsIn(['REVIEW', 'HIDE'])
+  action!: 'REVIEW' | 'HIDE';
+  @ApiProperty({ type: 'boolean' })
+  @IsBoolean()
+  enabled!: boolean;
+}
+
+export class ModerationKeywordPatchDto extends PartialType(ModerationKeywordInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class ModerationKeywordDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  term!: string;
+  @ApiProperty({ enum: ['REVIEW', 'HIDE'] })
+  action!: 'REVIEW' | 'HIDE';
+  @ApiProperty({ type: 'boolean' })
+  enabled!: boolean;
+}
+
+export class GovernanceStatsDto {
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  openCases!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  overdueCases!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  reports!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  upheldAppeals!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  activeSanctions!: number;
+}

@@ -47,5 +47,10 @@ export default {
   TOO_MANY_LOGIN_ATTEMPTS: 'Too many login attempts',
   RATE_LIMITED: 'Rate limited',
   INTERNAL_ERROR: 'Internal error',
+  NOT_IMPLEMENTED: 'This operation is published as a contract draft and is not implemented yet',
+  POLICY_DENIED: 'This operation is restricted by the effective policy',
+  MINOR_RESTRICTED: 'This operation is restricted for minors',
+  GUARDIAN_CONSENT_REQUIRED: 'Guardian consent is required',
+  PENDING_REVIEW: 'This content is awaiting review',
   UPSTREAM_UNAVAILABLE: 'Upstream unavailable',
 };

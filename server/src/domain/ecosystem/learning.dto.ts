@@ -1,0 +1,860 @@
+import { IsDefined } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsIn,
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  Min,
+  Max,
+  IsString,
+  MaxLength,
+  IsDateString,
+  ValidateNested,
+  IsArray,
+  ArrayMaxSize,
+  IsOptional,
+} from 'class-validator';
+import { PlanRecordDto, PolicyObjectFieldDto } from './shared.dto';
+
+export class LearnLessonDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  courseId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  stageId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  title!: string;
+  @ApiProperty({ enum: ['VIDEO', 'AVATAR_3D', 'DRILL_3D', 'LIVE_REPLAY', 'QUIZ'] })
+  kind!: 'VIDEO' | 'AVATAR_3D' | 'DRILL_3D' | 'LIVE_REPLAY' | 'QUIZ';
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  durationSec!: number;
+  @ApiProperty({ type: 'boolean' })
+  freePreview!: boolean;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  timelineId?: string;
+  @ApiProperty({ type: 'boolean' })
+  accessAllowed!: boolean;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  accessReason?: string;
+}
+
+export class TimelineCueDto {
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  atMs!: number;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  durationMs?: number;
+  @ApiProperty({ enum: ['VIDEO', 'POSE', 'DRILL', 'AUDIO', 'TEXT', 'QUIZ'] })
+  @IsIn(['VIDEO', 'POSE', 'DRILL', 'AUDIO', 'TEXT', 'QUIZ'])
+  kind!: 'VIDEO' | 'POSE' | 'DRILL' | 'AUDIO' | 'TEXT' | 'QUIZ';
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  label?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  fileId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  set?: string;
+  @ApiPropertyOptional({ type: 'number', minimum: 0 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  count?: number;
+  @ApiPropertyOptional({ type: () => PolicyObjectFieldDto, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => PolicyObjectFieldDto)
+  payload?: PolicyObjectFieldDto[];
+}
+
+export class LessonTimelineInputDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  lessonId!: string;
+  @ApiProperty({ enum: ['XM_TIMELINE_V1'] })
+  @IsIn(['XM_TIMELINE_V1'])
+  format!: 'XM_TIMELINE_V1';
+  @ApiProperty({ type: () => TimelineCueDto, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsDefined()
+  @ValidateNested({ each: true })
+  @Type(() => TimelineCueDto)
+  cues!: TimelineCueDto[];
+}
+
+export class LessonTimelinePatchDto extends PartialType(LessonTimelineInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class LessonTimelineDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  lessonId!: string;
+  @ApiProperty({ enum: ['XM_TIMELINE_V1'] })
+  format!: 'XM_TIMELINE_V1';
+  @ApiProperty({ type: () => TimelineCueDto, isArray: true })
+  cues!: TimelineCueDto[];
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  checksum!: string;
+  @ApiProperty({ enum: ['DRAFT', 'PUBLISHED'] })
+  status!: 'DRAFT' | 'PUBLISHED';
+}
+
+export class CheckInInputDto {
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  lessonId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  challengeId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  teamId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  sectionCode?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  campId?: string;
+  @ApiProperty({ enum: ['FOLLOW_ALONG', 'VIDEO', 'AUDIO', 'LIVE', 'MANUAL'] })
+  @IsIn(['FOLLOW_ALONG', 'VIDEO', 'AUDIO', 'LIVE', 'MANUAL'])
+  method!: 'FOLLOW_ALONG' | 'VIDEO' | 'AUDIO' | 'LIVE' | 'MANUAL';
+  @ApiProperty({ type: 'number', minimum: 0, maximum: 100 })
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  completion!: number;
+}
+
+export class CheckInDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  date!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  lessonId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  teamId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  method!: string;
+  @ApiProperty({ type: 'number', minimum: 0 })
+  completion!: number;
+  @ApiProperty({ type: 'string', maxLength: 200, isArray: true })
+  stampCodes!: string[];
+}
+
+export class CheckInWallDto {
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  date!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  scopeType!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  scopeId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  expected!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  checkedIn!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  leaveCount!: number;
+  @ApiProperty({ type: () => CheckInDto, isArray: true })
+  entries!: CheckInDto[];
+}
+
+export class StampDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  name!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  artFileId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  awardedAt!: string;
+}
+
+export class LeaveRequestInputDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  teamId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  @IsDateString()
+  from!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  @IsDateString()
+  to!: string;
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  reason!: string;
+}
+
+export class LeaveRequestPatchDto extends PartialType(LeaveRequestInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class LeaveRequestDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  teamId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  from!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  to!: string;
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  reason!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  approvedBy?: string;
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'] })
+  status!: 'PENDING' | 'APPROVED' | 'REJECTED';
+}
+
+export class HomeworkInputDto {
+  @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
+  @IsIn(['TEAM', 'SECTION', 'CAMP'])
+  scopeType!: 'TEAM' | 'SECTION' | 'CAMP';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  scopeId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  lessonId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  title!: string;
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  instructions!: string;
+  @ApiProperty({ enum: ['VIDEO', 'AUDIO', 'CHECKIN'] })
+  @IsIn(['VIDEO', 'AUDIO', 'CHECKIN'])
+  kind!: 'VIDEO' | 'AUDIO' | 'CHECKIN';
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  dueAt!: string;
+}
+
+export class HomeworkPatchDto extends PartialType(HomeworkInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class HomeworkDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
+  scopeType!: 'TEAM' | 'SECTION' | 'CAMP';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  scopeId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  lessonId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  title!: string;
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  instructions!: string;
+  @ApiProperty({ enum: ['VIDEO', 'AUDIO', 'CHECKIN'] })
+  kind!: 'VIDEO' | 'AUDIO' | 'CHECKIN';
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  dueAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  createdBy!: string;
+  @ApiProperty({ enum: ['OPEN', 'CLOSED'] })
+  status!: 'OPEN' | 'CLOSED';
+}
+
+export class HomeworkSubmissionInputDto {
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  fileId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  checkInId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  note?: string;
+}
+
+export class HomeworkSubmissionDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  homeworkId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  fileId?: string;
+  @ApiProperty({ enum: ['SUBMITTED', 'GRADED', 'RETURNED'] })
+  status!: 'SUBMITTED' | 'GRADED' | 'RETURNED';
+  @ApiPropertyOptional({ type: 'number', minimum: 0, maximum: 100 })
+  grade?: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 20000 })
+  feedback?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  retainUntil!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  submittedAt!: string;
+}
+
+export class HomeworkGradeInputDto {
+  @ApiProperty({ type: 'number', minimum: 0, maximum: 100 })
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  grade!: number;
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  feedback!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  version!: number;
+}
+
+export class CampInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  title!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  sectionCode!: string;
+  @ApiProperty({ enum: ['L1', 'L2', 'L3', 'L4'] })
+  @IsIn(['L1', 'L2', 'L3', 'L4'])
+  level!: 'L1' | 'L2' | 'L3' | 'L4';
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  term!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  headTeacherId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  capacity!: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  spaceId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  startAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  endAt!: string;
+}
+
+export class CampPatchDto extends PartialType(CampInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class CampDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  title!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  sectionCode!: string;
+  @ApiProperty({ enum: ['L1', 'L2', 'L3', 'L4'] })
+  level!: 'L1' | 'L2' | 'L3' | 'L4';
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  term!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  headTeacherId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  capacity!: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  spaceId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  startAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  endAt!: string;
+  @ApiProperty({ enum: ['DRAFT', 'OPEN', 'FULL', 'CLOSED'] })
+  status!: 'DRAFT' | 'OPEN' | 'FULL' | 'CLOSED';
+}
+
+export class CampEnrollmentDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  campId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ enum: ['ENROLLED', 'CANCELLED', 'COMPLETED'] })
+  status!: 'ENROLLED' | 'CANCELLED' | 'COMPLETED';
+}
+
+export class ChallengeInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  title!: string;
+  @ApiProperty({ enum: ['SECTION', 'FESTIVAL', 'CLOUD_BAND'] })
+  @IsIn(['SECTION', 'FESTIVAL', 'CLOUD_BAND'])
+  kind!: 'SECTION' | 'FESTIVAL' | 'CLOUD_BAND';
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  rules!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  startAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  endAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  scopeType!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  scopeId!: string;
+}
+
+export class ChallengePatchDto extends PartialType(ChallengeInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class ChallengeDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  title!: string;
+  @ApiProperty({ enum: ['SECTION', 'FESTIVAL', 'CLOUD_BAND'] })
+  kind!: 'SECTION' | 'FESTIVAL' | 'CLOUD_BAND';
+  @ApiProperty({ type: 'string', maxLength: 20000 })
+  rules!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  startAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  endAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  scopeType!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  scopeId!: string;
+  @ApiProperty({ enum: ['DRAFT', 'OPEN', 'CLOSED'] })
+  status!: 'DRAFT' | 'OPEN' | 'CLOSED';
+}
+
+export class AssessmentInputDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  lessonId!: string;
+  @ApiProperty({ enum: ['POSE', 'RHYTHM', 'PITCH'] })
+  @IsIn(['POSE', 'RHYTHM', 'PITCH'])
+  kind!: 'POSE' | 'RHYTHM' | 'PITCH';
+  @ApiProperty({ type: 'number', minimum: 0, maximum: 100 })
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  score!: number;
+  @ApiProperty({ type: () => PolicyObjectFieldDto, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsDefined()
+  @ValidateNested({ each: true })
+  @Type(() => PolicyObjectFieldDto)
+  metrics!: PolicyObjectFieldDto[];
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  rawFileId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  consentId?: string;
+}
+
+export class AssessmentDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  lessonId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  kind!: string;
+  @ApiProperty({ type: 'number', minimum: 0 })
+  score!: number;
+  @ApiProperty({ type: () => PolicyObjectFieldDto, isArray: true })
+  metrics!: PolicyObjectFieldDto[];
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  rawFileId?: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  createdAt!: string;
+}
+
+export class EntitlementDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ enum: ['COURSE', 'STAGE', 'PACKAGE'] })
+  resourceType!: 'COURSE' | 'STAGE' | 'PACKAGE';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  resourceId!: string;
+  @ApiProperty({ enum: ['GROUP', 'REDEEM', 'PURCHASE', 'TRIAL'] })
+  source!: 'GROUP' | 'REDEEM' | 'PURCHASE' | 'TRIAL';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  sourceId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  validFrom!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  validTo!: string;
+}
+
+export class RedeemInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  code!: string;
+}
+
+export class RedeemResultDto {
+  @ApiProperty({ type: () => EntitlementDto, isArray: true })
+  entitlements!: EntitlementDto[];
+  @ApiProperty({ type: 'boolean' })
+  alreadyRedeemed!: boolean;
+}
+
+export class LearnOrderInputDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  packageId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  months!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  expectedAmount!: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  guardianConsentId?: string;
+}
+
+export class LearnOrderDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  id!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  packageId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  months!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  amount!: number;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  currency!: string;
+  @ApiProperty({ enum: ['PENDING_PAYMENT', 'PAID', 'CANCELLED', 'REFUNDED'] })
+  status!: 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'REFUNDED';
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  paymentId?: string;
+  @ApiProperty({ type: () => EntitlementDto, isArray: true })
+  entitlements!: EntitlementDto[];
+}
+
+export class GroupActivationInputDto {
+  @ApiProperty({ enum: ['SCHOOL', 'TEAM'] })
+  @IsIn(['SCHOOL', 'TEAM'])
+  buyerType!: 'SCHOOL' | 'TEAM';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  buyerId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  packageId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  seats!: number;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  validFrom!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  validTo!: string;
+}
+
+export class GroupActivationPatchDto extends PartialType(GroupActivationInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class GroupActivationDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['SCHOOL', 'TEAM'] })
+  buyerType!: 'SCHOOL' | 'TEAM';
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  buyerId!: string;
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  packageId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  seats!: number;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  validFrom!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  validTo!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  usedSeats!: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  paymentId?: string;
+  @ApiProperty({ enum: ['PENDING_PAYMENT', 'ACTIVE', 'EXPIRED', 'CANCELLED'] })
+  status!: 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+}
+
+export class RedeemCodeBatchInputDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  packageId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  count!: number;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  @IsDateString()
+  validTo!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  channel!: string;
+}
+
+export class RedeemCodeBatchPatchDto extends PartialType(RedeemCodeBatchInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class RedeemCodeBatchDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  packageId!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  count!: number;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  validTo!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  channel!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  usedCount!: number;
+  @ApiProperty({ enum: ['ACTIVE', 'REVOKED', 'EXPIRED'] })
+  status!: 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+}
+
+export class RedeemCodeDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  code!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'USED', 'REVOKED', 'EXPIRED'] })
+  status!: 'ACTIVE' | 'USED' | 'REVOKED' | 'EXPIRED';
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  usedBy?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  usedAt?: string;
+}
+
+export class LearnPackageInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  name!: string;
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  resourceIds!: string[];
+  @ApiProperty({ enum: ['COURSE', 'STAGE'] })
+  @IsIn(['COURSE', 'STAGE'])
+  resourceType!: 'COURSE' | 'STAGE';
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  monthlyPrice!: number;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  currency!: string;
+  @ApiProperty({ type: 'boolean' })
+  @IsBoolean()
+  enabled!: boolean;
+}
+
+export class LearnPackagePatchDto extends PartialType(LearnPackageInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class LearnPackageDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  name!: string;
+  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  resourceIds!: string[];
+  @ApiProperty({ enum: ['COURSE', 'STAGE'] })
+  resourceType!: 'COURSE' | 'STAGE';
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  monthlyPrice!: number;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  currency!: string;
+  @ApiProperty({ type: 'boolean' })
+  enabled!: boolean;
+}
+
+export class CourseStageInputDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  @IsString()
+  @MaxLength(64)
+  courseId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  title!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  sort!: number;
+  @ApiProperty({ enum: ['OPEN', 'PREVIOUS_COMPLETED'] })
+  @IsIn(['OPEN', 'PREVIOUS_COMPLETED'])
+  unlockRule!: 'OPEN' | 'PREVIOUS_COMPLETED';
+}
+
+export class CourseStagePatchDto extends PartialType(CourseStageInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class CourseStageDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  courseId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  title!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  sort!: number;
+  @ApiProperty({ enum: ['OPEN', 'PREVIOUS_COMPLETED'] })
+  unlockRule!: 'OPEN' | 'PREVIOUS_COMPLETED';
+}
+
+export class SkillNodeInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  name!: string;
+  @ApiProperty({ enum: ['L1', 'L2', 'L3', 'L4'] })
+  @IsIn(['L1', 'L2', 'L3', 'L4'])
+  level!: 'L1' | 'L2' | 'L3' | 'L4';
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  sectionCode!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  prerequisites!: string[];
+}
+
+export class SkillNodePatchDto extends PartialType(SkillNodeInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class SkillNodeDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  name!: string;
+  @ApiProperty({ enum: ['L1', 'L2', 'L3', 'L4'] })
+  level!: 'L1' | 'L2' | 'L3' | 'L4';
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  sectionCode!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, isArray: true })
+  prerequisites!: string[];
+}
+
+export class StampDefinitionInputDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  name!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  artFileId?: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  checkInDays!: number;
+  @ApiProperty({ type: 'boolean' })
+  @IsBoolean()
+  enabled!: boolean;
+}
+
+export class StampDefinitionPatchDto extends PartialType(StampDefinitionInputDto) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+
+export class StampDefinitionDto extends PlanRecordDto {
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  code!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  name!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  artFileId?: string;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  checkInDays!: number;
+  @ApiProperty({ type: 'boolean' })
+  enabled!: boolean;
+}

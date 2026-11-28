@@ -1,4 +1,5 @@
 import { documentTransport } from './common/openapi';
+import { documentPolicyValues } from './domain/ecosystem/policy-value';
 import { ErrorResponseDto } from './common/response.dto';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
@@ -16,19 +17,21 @@ import { Response, NextFunction } from 'express';
 import { logger } from './common/logging';
 export function document(app: INestApplication) {
   return documentTransport(
-    SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder()
-        .setTitle('xmarching backend')
-        .setVersion('0.1.0')
-        .setDescription('xmarching backend API')
-        .addCookieAuth('xm_admin_at', { type: 'apiKey', in: 'cookie' }, 'xm_admin_at')
-        .addCookieAuth('xm_at', { type: 'apiKey', in: 'cookie' }, 'xm_at')
-        .addCookieAuth('xm_admin_rt', { type: 'apiKey', in: 'cookie' }, 'xm_admin_rt')
-        .addCookieAuth('xm_rt', { type: 'apiKey', in: 'cookie' }, 'xm_rt')
-        .addBearerAuth()
-        .build(),
-      { extraModels: [ErrorResponseDto] },
+    documentPolicyValues(
+      SwaggerModule.createDocument(
+        app,
+        new DocumentBuilder()
+          .setTitle('xmarching backend')
+          .setVersion('0.1.0')
+          .setDescription('xmarching backend API')
+          .addCookieAuth('xm_admin_at', { type: 'apiKey', in: 'cookie' }, 'xm_admin_at')
+          .addCookieAuth('xm_at', { type: 'apiKey', in: 'cookie' }, 'xm_at')
+          .addCookieAuth('xm_admin_rt', { type: 'apiKey', in: 'cookie' }, 'xm_admin_rt')
+          .addCookieAuth('xm_rt', { type: 'apiKey', in: 'cookie' }, 'xm_rt')
+          .addBearerAuth()
+          .build(),
+        { extraModels: [ErrorResponseDto] },
+      ),
     ),
   );
 }

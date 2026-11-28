@@ -47,5 +47,10 @@ export default {
   TOO_MANY_LOGIN_ATTEMPTS: '登录失败次数过多，已临时锁定',
   RATE_LIMITED: '请求过于频繁',
   INTERNAL_ERROR: '服务器内部错误',
+  NOT_IMPLEMENTED: '接口契约已发布，业务功能尚未实现',
+  POLICY_DENIED: '当前生效的范围设置限制了这项操作',
+  MINOR_RESTRICTED: '未成年人暂不能进行这项操作',
+  GUARDIAN_CONSENT_REQUIRED: '需要监护人同意后继续',
+  PENDING_REVIEW: '内容已提交，正在等待审核',
   UPSTREAM_UNAVAILABLE: '第三方服务不可用',
 };

@@ -1,5 +1,16 @@
 # 接口与数据规格变更记录
 
+## 草案：2026-11-28 · 10 号计划全量接口、策略与事件
+
+- 附录 B 展开为 479 个操作：22 个沿用已有实现，457 个新增操作处于 `x-implementation: draft`。完整清单见 `plan-10-routes.json`，精确字段见 `openapi.json`。草案接口仍执行登录、后台权限、CSRF 和 DTO 校验；合法授权请求返回 `501 NOT_IMPLEMENTED`，错误体含 `module` 和 `operationId`，不能把草案计为业务完成。
+- 新写操作统一使用 `Idempotency-Key: UUID v4` 请求头，服务端校验格式；DTO 不另带同名业务字段。新增 POLICY_DENIED、MINOR_RESTRICTED、GUARDIAN_CONSENT_REQUIRED、PENDING_REVIEW 错误码。
+- 身份、学校、认领、图谱、机构、社区治理、对接、学堂、直播 IM AI、创作者、赛季内容、运营及指标均已出具 DTO 和明确路由。后台按 `ecosystem_<领域>:read/write` 授权，原有权限不变。集合上的 PATCH/DELETE 使用 `/{id}`；邀请码的 GET/DELETE 共用 `/{idOrCode}`，GET 传邀请码，DELETE 传内部 ID。
+- 旧课程与学习进度接口继续工作。课程响应新增可省略的 `learning` 扩展；后台新增 `/courses/{id}/learn-config` 草案，涵盖 FREE/LOGIN/MEMBER/PAID/GROUP、课程体系、价格引用、技能、示范员及阶段。旧课程写接口的 access 验证暂不扩宽，避免把尚未实现的付费权限写入现有数据库。
+- `companion/messages` 成功协议为 SSE：START、DELTA、CITATIONS、HANDOFF、DONE、ERROR；载荷见 `CompanionEventDto` 和 `x-sse-payload`。尚未实现时返回标准 501 JSON。比价及其他导出返回有有效期的文件引用；文件下载继续鉴权。
+- `ecosystem-catalog.json` 固定附录 C 的 53 个策略键、默认值、可设置层级与合并策略；另设 19 个模块开关且全部默认 false。模块启用后才使用业务默认值；年龄未确认按未成年人约束。未成年人商演、机构越事项联系个人为平台锁定边界。
+- 同一目录固定附录 D 的全部行为事件和 15 类通知，夜间免打扰、分类退订及通知接收人范围统一适用。浏览器只可报 lesson_started、digest_opened、notification_clicked；其余业务事件由服务端在成功事务后产生，不能伪造贡献、成交或北极星指标。
+- `packages/api-types` 已支持由 OpenAPI 生成接口类型及由目录生成 `@xmarching/api-types/ecosystem` 常量和键类型。全部新接口当前只发布契约，不代表数据表、业务流程、后台页面或供应商已经完成。
+
 ## 官方社媒账号展示
 
 - `site.social` 沿用原设置、权限和版本冲突机制。最多 48 个账号；旧记录按平台识别，新记录可使用不同的稳定 ID 管理同平台的多个账号。列表顺序就是展示顺序。
