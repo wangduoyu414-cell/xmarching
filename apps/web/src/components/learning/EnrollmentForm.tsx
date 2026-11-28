@@ -205,7 +205,7 @@ export function EnrollmentForm({ articleId, activity }: { articleId: string; act
       const saved = await call(() =>
         api.POST('/api/v1/enrollments', {
           params: { header: { 'Idempotency-Key': idempotencyKey } },
-          body: body as never,
+          body,
         }),
       );
       void queryClient.invalidateQueries({ queryKey: ['my-enrollments'] });

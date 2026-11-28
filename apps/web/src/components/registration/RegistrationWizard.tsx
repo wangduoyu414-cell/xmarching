@@ -398,24 +398,22 @@ function WizardForm({
       needInvitationLetter: event.allowInvitationLetter && values.needInvitationLetter,
       attachments: files.map((file) => file.id),
       ...(values.remark ? { remark: values.remark } : {}),
-    };
-    // 契约里这两个字段暂时导出成 object（FR-16），先按 object 合进请求体，类型检查只看其余字段
-    const extras: object = {
-      ...(teamPhoto ? { teamPhotoFileId: teamPhoto.id } : {}),
-      ...(values.teamIntro ? { teamIntro: values.teamIntro } : {}),
+      // 队伍照片和简介可以清空：修改时传 null
+      teamPhotoFileId: teamPhoto?.id ?? null,
+      teamIntro: values.teamIntro || null,
     };
     try {
       const saved = entry
         ? await call(() =>
             api.PUT('/api/v1/registrations/{no}', {
               params: { path: { no: entry.no }, header: { 'Idempotency-Key': idempotencyKey } },
-              body: { ...body, ...extras },
+              body,
             }),
           )
         : await call(() =>
             api.POST('/api/v1/registrations', {
               params: { header: { 'Idempotency-Key': idempotencyKey } },
-              body: { eventId: event.id, ...body, ...extras },
+              body: { eventId: event.id, ...body },
             }),
           );
       queryClient.setQueryData(['registration', saved.no], saved);
