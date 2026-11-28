@@ -1,0 +1,168 @@
+@import 'tailwindcss';
+
+/*
+ * 学堂沿用官网的日场（docs/09-附-日场视觉样张.html）：白底，字标蓝作墨；
+ * 藤黄只做滚边和“正在进行”，朱红只做状态。四个声部各有一色：朱红打击乐、藤黄铜管、石青旗舞、石绿指挥。
+ * 手机优先：正文 16px，点击区域不小于 44px（10 号计划 §3.9）。
+ */
+@theme {
+  --color-navy: #1a3a5c;
+  --color-navy-deep: #122b45;
+  --color-paper: #f4f7fb;
+  --color-card: #ffffff;
+  --color-ink: #1a3a5c;
+  --color-muted: #4a5f75;
+  --color-faint: #5e7184;
+  --color-line: #dce3ec;
+  --color-line-strong: #c3cdd9;
+  --color-surface: #edf2f7;
+  --color-zhu: #d6402e;
+  --color-zhu-soft: #fde3de;
+  --color-teng: #f5b731;
+  --color-teng-deep: #c48a16;
+  --color-teng-soft: #fff1cc;
+  --color-qing: #2f64b5;
+  --color-qing-soft: #dfeafb;
+  --color-lv: #2e8b57;
+  --color-lv-deep: #23744a;
+  --color-lv-soft: #ddf3e4;
+  --radius-card: 0.25rem;
+  --radius-btn: 0.1875rem;
+  --shadow-card: 0 0 0 1px var(--color-line);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans SC', 'Segoe UI', Roboto, sans-serif;
+  --font-title: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-num: Barlow, 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif;
+  --ease-march: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-qing);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    border-radius: var(--radius-btn);
+    transition:
+      transform 0.25s var(--ease-march),
+      background-color 0.2s,
+      color 0.2s;
+  }
+  /* 队旗主按钮：字标蓝、右端燕尾、底部一道细金线（制服滚边）；每屏最多一个 */
+  .btn-flag {
+    position: relative;
+    padding-right: 2.25rem;
+    background: var(--color-navy);
+    color: #fff;
+    border-radius: var(--radius-btn) 0 0 var(--radius-btn);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%);
+  }
+  .btn-flag::after {
+    content: '';
+    position: absolute;
+    left: 0.75rem;
+    right: 1.75rem;
+    bottom: 6px;
+    height: 1.5px;
+    background: var(--color-teng);
+  }
+  .btn-flag:active {
+    transform: translateX(2px);
+  }
+  .btn-flag:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--color-teng);
+  }
+  .btn-ghost {
+    background: var(--color-card);
+    color: var(--color-navy);
+    box-shadow: inset 0 0 0 1px var(--color-navy);
+  }
+  .btn-ghost:active {
+    background: var(--color-surface);
+  }
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 卡片：白底、圆角 4px、细线分层，顶部一道字标蓝细线 */
+  .card {
+    border-radius: var(--radius-card);
+    border-top: 2px solid var(--color-navy);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
+  }
+  /* 平卡：列表里的行，不要顶线 */
+  .card-flat {
+    border-radius: var(--radius-card);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .title {
+    font-family: var(--font-title);
+    font-weight: 700;
+  }
+
+  /* 小标签：细边框，颜色由 --tag 决定 */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1.375rem;
+    padding: 0 0.4375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--tag, var(--color-navy));
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag, var(--color-navy)) 45%, transparent);
+  }
+
+  /* 码线：节拍条和进度条下面的刻度 */
+  .yard-ticks {
+    background: repeating-linear-gradient(90deg, rgb(26 58 92 / 30%) 0 1px, transparent 1px 12.5%);
+  }
+}
+
+@keyframes beat-pop {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

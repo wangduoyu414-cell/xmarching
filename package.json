@@ -8,6 +8,7 @@
   "scripts": {
     "dev:web": "pnpm --filter @xmarching/web dev",
     "dev:admin": "pnpm --filter @xmarching/admin dev",
+    "dev:learn": "pnpm --filter @xmarching/learn dev",
     "api:types": "pnpm --filter @xmarching/api-types generate",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",

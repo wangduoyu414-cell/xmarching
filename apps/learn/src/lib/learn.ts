@@ -1,0 +1,148 @@
+import { useQuery } from '@tanstack/react-query';
+import {
+  api,
+  call,
+  type CourseCard,
+  type Me,
+  type Persona,
+  type PersonaKind,
+  type TabItem,
+} from './client';
+
+export const PERSONAS: { kind: PersonaKind; label: string; hint: string }[] = [
+  { kind: 'STUDENT', label: '学员', hint: '在乐团里练习，或一个人跟课' },
+  { kind: 'PARENT', label: '家长', hint: '看孩子的练习，处理同意和付款' },
+  { kind: 'TEACHER', label: '老师', hint: '带乐团、布置作业、批改' },
+  { kind: 'COACH', label: '教练', hint: '带声部或分组排练' },
+  { kind: 'CHOREOGRAPHER', label: '编导', hint: '队形与动作设计' },
+  { kind: 'ARRANGER', label: '编曲', hint: '行进版曲目编配' },
+  { kind: 'PERFORMER', label: '表演者', hint: '成年人，找演出和社会团' },
+  { kind: 'ORG_MEMBER', label: '机构成员', hint: '为乐团提供服装、器材、编创等服务' },
+  { kind: 'ENTHUSIAST', label: '爱好者', hint: '看比赛、看节目、聊行进' },
+];
+
+/** 专家、评委由联盟邀请认证，不在自选列表里 */
+export const PERSONA_LABEL: Record<PersonaKind, string> = {
+  STUDENT: '学员',
+  PARENT: '家长',
+  TEACHER: '老师',
+  COACH: '教练',
+  CHOREOGRAPHER: '编导',
+  ARRANGER: '编曲',
+  PERFORMER: '表演者',
+  EXPERT: '专家',
+  JUDGE: '评委',
+  ORG_MEMBER: '机构成员',
+  ENTHUSIAST: '爱好者',
+};
+
+export function usePersonas(me: Me | null) {
+  return useQuery({
+    queryKey: ['personas', me?.id],
+    queryFn: () => call(() => api.GET('/api/v1/me/personas')),
+    enabled: Boolean(me),
+  });
+}
+
+export function primaryPersona(personas: Persona[] | undefined): Persona | null {
+  const active = personas?.filter((p) => p.status !== 'REVOKED') ?? [];
+  return active.find((p) => p.primary) ?? active[0] ?? null;
+}
+
+/** 没登录时的底栏：和学员一样 */
+export const DEFAULT_TABS: TabItem[] = [
+  { key: 'study', label: '学习', icon: 'book', path: '/learn' },
+  { key: 'teams', label: '乐团', icon: 'team', path: '/learn/teams' },
+  { key: 'events', label: '赛事', icon: 'flag', path: '/learn/events' },
+  { key: 'messages', label: '消息', icon: 'message', path: '/learn/messages' },
+  { key: 'me', label: '我的', icon: 'user', path: '/learn/me' },
+];
+
+/** 底栏按主身份由后台配置（09 §2.3）；身份变了就重新取 */
+export function useTabs(me: Me | null, persona: PersonaKind | null | undefined) {
+  return useQuery({
+    queryKey: ['tabs', me?.id, persona],
+    queryFn: async () => (await call(() => api.GET('/api/v1/tab-config'))).tabs,
+    enabled: Boolean(me),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** 后台配置的路径带 /learn 前缀，本应用的链接不带（basePath 自动加） */
+export function appPath(path: string): string {
+  const rest = path.replace(/^\/learn(?=\/|$)/, '');
+  return rest === '' ? '/' : rest;
+}
+
+export function useCourses() {
+  return useQuery({
+    queryKey: ['courses'],
+    queryFn: async () =>
+      (await call(() => api.GET('/api/v1/courses', { params: { query: { pageSize: 100 } } })))
+        .items,
+  });
+}
+
+export function useMyLearning(me: Me | null) {
+  return useQuery({
+    queryKey: ['my-learning', me?.id],
+    queryFn: () => call(() => api.GET('/api/v1/me/learning')),
+    enabled: Boolean(me),
+  });
+}
+
+/** 课程封面没上传时，按方向用日场插画 */
+const TRACK_ART: Record<string, string> = {
+  MARCHING: '/art/courses/brass.webp',
+  PERCUSSION: '/art/courses/percussion.webp',
+  COLOR_GUARD: '/art/courses/guard.webp',
+  DRILL_DESIGN: '/art/courses/conducting.webp',
+};
+
+export function courseArt(course: Pick<CourseCard, 'cover' | 'track'>): string {
+  return course.cover?.url ?? TRACK_ART[course.track.code] ?? TRACK_ART.MARCHING!;
+}
+
+/** 方向的声部色：打击乐朱红、铜管藤黄、旗舞石青、编导石绿 */
+export const TRACK_TONE: Record<string, string> = {
+  MARCHING: 'var(--color-teng-deep)',
+  PERCUSSION: 'var(--color-zhu)',
+  COLOR_GUARD: 'var(--color-qing)',
+  DRILL_DESIGN: 'var(--color-lv)',
+};
+
+export const LEVEL_LABEL: Record<CourseCard['level'], string> = {
+  BEGINNER: '初级',
+  INTERMEDIATE: '中级',
+  ADVANCED: '高级',
+};
+
+type Access = NonNullable<CourseCard['learning']>['access'];
+export const ACCESS_LABEL: Record<Access, string> = {
+  FREE: '免费',
+  LOGIN: '登录后免费',
+  MEMBER: '会员',
+  PAID: '付费',
+  GROUP: '团体开通',
+};
+
+export function courseAccess(course: CourseCard): Access {
+  return course.learning?.access ?? course.access;
+}
+
+export function minutes(sec: number | null | undefined): string {
+  if (!sec) return '';
+  const m = Math.max(1, Math.round(sec / 60));
+  return m >= 60
+    ? `${Math.floor(m / 60)} 小时 ${m % 60 ? `${m % 60} 分` : ''}`.trim()
+    : `${m} 分钟`;
+}
+
+export function greeting(now = new Date()): string {
+  const h = now.getHours();
+  if (h < 5) return '夜深了';
+  if (h < 11) return '早上好';
+  if (h < 13) return '中午好';
+  if (h < 18) return '下午好';
+  return '晚上好';
+}

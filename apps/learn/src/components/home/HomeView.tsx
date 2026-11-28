@@ -1,0 +1,325 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { Bell, ChevronRight, KeyRound, PlayCircle } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { Wordmark } from '@/components/AppBar';
+import { CourseTile } from '@/components/CourseTile';
+import { ErrorState, Section, Skeleton } from '@/components/States';
+import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/client';
+import {
+  greeting,
+  PERSONA_LABEL,
+  primaryPersona,
+  useCourses,
+  useMyLearning,
+  usePersonas,
+} from '@/lib/learn';
+import { loginHref, useMe } from '@/lib/session';
+
+const TEACHING: PersonaKind[] = [
+  'TEACHER',
+  'COACH',
+  'CHOREOGRAPHER',
+  'ARRANGER',
+  'EXPERT',
+  'JUDGE',
+];
+
+/**
+ * 学堂首页（09 §4.1）：按主身份换第一屏。
+ * 学员先看“接着学”和今天的练习；家长先看孩子；老师先看工作台；其余身份先看推荐课程。
+ */
+export function HomeView() {
+  const { me, loading, error } = useMe();
+  const personas = usePersonas(me);
+  const router = useRouter();
+  const noPersona = Boolean(me) && personas.isSuccess && personas.data.length === 0;
+  // 第一次进入：先选身份（09 §2.5）
+  useEffect(() => {
+    if (noPersona) router.replace('/start');
+  }, [noPersona, router]);
+
+  return (
+    <main>
+      <header className="flex h-14 items-center justify-between px-4">
+        <Wordmark />
+        {me && <UnreadBell />}
+      </header>
+      {error ? (
+        <ErrorState error={error} />
+      ) : loading || (me && (personas.isPending || noPersona)) ? (
+        <Skeleton rows={4} />
+      ) : me ? (
+        <MemberHome me={me} persona={primaryPersona(personas.data)?.persona ?? 'ENTHUSIAST'} />
+      ) : (
+        <Welcome />
+      )}
+    </main>
+  );
+}
+
+function UnreadBell() {
+  const unread = useQuery({
+    queryKey: ['unread'],
+    queryFn: () => call(() => api.GET('/api/v1/me/notifications/unread-count')),
+    staleTime: 60_000,
+  });
+  const count = unread.data?.count ?? 0;
+  return (
+    <Link
+      href="/messages"
+      aria-label={count ? `通知，${count} 条未读` : '通知'}
+      className="relative grid size-11 place-items-center text-navy"
+    >
+      <Bell aria-hidden="true" className="size-[1.375rem]" />
+      {count > 0 && (
+        <span className="absolute right-2 top-2 grid min-w-4 place-items-center rounded-full bg-zhu px-1 font-num text-[0.625rem] leading-4 text-white">
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** 没登录：一句话说明学堂是什么，登录；也可以先看课程 */
+function Welcome() {
+  const courses = useCourses();
+  return (
+    <>
+      <section className="px-4 pt-2">
+        <div className="card overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 官网的日场插画 */}
+          <img
+            src="/art/scenes/practice-hall.webp"
+            alt="排练厅里，几名队员拿着鼓和号对着镜子练习"
+            className="aspect-[16/9] w-full object-cover"
+          />
+          <div className="px-5 pb-6 pt-5">
+            <p className="title text-[1.375rem] leading-snug">行进乐团的课程、练习和乐团生活</p>
+            <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">
+              跟着拍点学基本功，在乐团里打卡、交作业，老师按拍点评。和官网用同一个账号。
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <a href={loginHref('/')} className="btn btn-flag">
+                登录进入学堂
+              </a>
+              <Link
+                href="/courses"
+                className="text-sm font-semibold text-navy underline underline-offset-4"
+              >
+                先看看课程
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+      <Recommended courses={courses.data} loading={courses.isPending} />
+    </>
+  );
+}
+
+function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
+  const learning = useMyLearning(me);
+  const courses = useCourses();
+  const latest = [...(learning.data ?? [])].sort((a, b) =>
+    b.lastWatchedAt.localeCompare(a.lastWatchedAt),
+  )[0];
+  const started = new Set(learning.data?.map((item) => item.course.id));
+
+  return (
+    <>
+      <section className="px-4 pt-1">
+        <p className="text-sm text-muted">{greeting()}</p>
+        <div className="mt-0.5 flex items-center gap-2">
+          <p className="title truncate text-[1.5rem]">{me.nickname}</p>
+          <Link
+            href="/me"
+            className="tag shrink-0"
+            aria-label={`主身份：${PERSONA_LABEL[persona]}，去切换`}
+          >
+            {PERSONA_LABEL[persona]}
+          </Link>
+        </div>
+      </section>
+
+      {latest?.lastLessonId && <ContinueCard item={latest} />}
+
+      {persona === 'STUDENT' && <StudentToday />}
+      {persona === 'PARENT' && <ParentToday />}
+      {TEACHING.includes(persona) && <TeacherToday />}
+
+      <Recommended
+        courses={courses.data?.filter((course) => !started.has(course.id))}
+        loading={courses.isPending}
+      />
+    </>
+  );
+}
+
+/** 接着学：上次看到的课时，一键继续 */
+function ContinueCard({ item }: { item: MyCourse }) {
+  const total = item.course.lessonCount || 1;
+  return (
+    <section className="mt-5 px-4">
+      <Link
+        href={`/lessons/${item.lastLessonId}`}
+        className="card flex items-center gap-4 px-4 py-4"
+      >
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-navy text-white">
+          <PlayCircle aria-hidden="true" className="size-6" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-semibold text-faint">
+            接着学 · {item.course.title}
+          </span>
+          <span className="title mt-0.5 block truncate text-[1.0625rem]">
+            {item.lastLessonTitle}
+          </span>
+          <span className="mt-2 flex items-center gap-2 text-xs text-muted">
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface">
+              <span
+                className="block h-full bg-navy"
+                style={{ width: `${Math.round((item.completedLessons / total) * 100)}%` }}
+              />
+            </span>
+            <span className="font-num">
+              {item.completedLessons}/{item.course.lessonCount}
+            </span>
+          </span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+      </Link>
+    </section>
+  );
+}
+
+/** 学员：今天的练习（老师布置的、学习营的）。练习和打卡墙随打卡、作业模块接入（WP1.10、2.11）。 */
+function StudentToday() {
+  const teams = useQuery({
+    queryKey: ['my-teams'],
+    queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
+  });
+  const joined = teams.data?.items.some((m) => m.status === 'CONFIRMED');
+  return (
+    <Section title="今天的练习">
+      <div className="card-flat px-4 py-5">
+        <p className="text-[0.9375rem] font-semibold">今天还没有布置练习</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          老师布置的练习、学习营的任务会出现在这里。先从下面的课程里挑一节跟着练。
+        </p>
+      </div>
+      {teams.isSuccess && !joined && (
+        <Link href="/teams" className="card-flat mt-3 flex items-center gap-3 px-4 py-4">
+          <KeyRound aria-hidden="true" className="size-5 shrink-0 text-navy" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.9375rem] font-semibold">还没有加入乐团</span>
+            <span className="block text-sm text-muted">输入老师给的邀请码，或者扫码入团</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+        </Link>
+      )}
+    </Section>
+  );
+}
+
+/** 家长：孩子和待处理的同意（09 §4.9） */
+function ParentToday() {
+  const children = useQuery({
+    queryKey: ['children'],
+    queryFn: () => call(() => api.GET('/api/v1/me/children')),
+  });
+  const requests = useQuery({
+    queryKey: ['guardian-requests'],
+    queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
+  });
+  const list = children.data ?? [];
+  const pending = requests.data?.filter((r) => r.status === 'PENDING').length ?? 0;
+  return (
+    <Section title="孩子">
+      {pending > 0 && (
+        <Link href="/children" className="card-flat mb-3 flex items-center gap-3 px-4 py-3">
+          <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
+          <span className="flex-1 text-[0.9375rem] font-semibold">{pending} 件事等你同意</span>
+          <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+        </Link>
+      )}
+      {children.isPending ? (
+        <Skeleton rows={1} />
+      ) : list.length ? (
+        <ul className="space-y-2">
+          {list.map((child) => (
+            <li key={child.id}>
+              <Link
+                href={`/children#${child.id}`}
+                className="card-flat flex items-center gap-3 px-4 py-3"
+              >
+                <span className="grid size-10 place-items-center rounded-full bg-surface font-semibold text-navy">
+                  {[...child.nickname][0]}
+                </span>
+                <span className="flex-1 text-[0.9375rem] font-semibold">{child.nickname}</span>
+                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="card-flat px-4 py-5">
+          <p className="text-[0.9375rem] font-semibold">还没有绑定孩子</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            让孩子在自己的学堂“我的”里出示二维码，你扫码确认就能绑定。
+          </p>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** 老师、教练、专家：工作台待办（WP2.14 接入后换成真实待办） */
+function TeacherToday() {
+  return (
+    <Section title="工作台">
+      <div className="card-flat px-4 py-5">
+        <p className="text-[0.9375rem] font-semibold">待批改的作业、本声部的新问题会出现在这里</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          邀请码、成员和声部可以在“学校与乐团管理”里处理。
+        </p>
+      </div>
+    </Section>
+  );
+}
+
+function Recommended({
+  courses,
+  loading,
+}: {
+  courses: ReturnType<typeof useCourses>['data'];
+  loading: boolean;
+}) {
+  return (
+    <Section
+      title="推荐课程"
+      more={
+        <Link href="/courses" className="text-sm font-semibold text-navy">
+          全部课程
+        </Link>
+      }
+    >
+      {loading ? (
+        <Skeleton rows={2} />
+      ) : courses?.length ? (
+        <ul className="space-y-3">
+          {courses.slice(0, 4).map((course) => (
+            <li key={course.id}>
+              <CourseTile course={course} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="card-flat px-4 py-5 text-sm text-muted">课程正在准备中。</p>
+      )}
+    </Section>
+  );
+}
