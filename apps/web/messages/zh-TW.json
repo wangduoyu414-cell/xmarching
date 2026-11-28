@@ -150,7 +150,9 @@
     "seasonIllustration": "2026 賽季插畫 · 寶坻體育館",
     "heroCaption": "選擇鏡頭，近看場上的不同聲部。",
     "heroPlate": "{year} 賽季 · X 隊形 · 插畫",
-    "jinbaoRole": "當屆章程列津寶公司和亞洲行進鼓樂聯盟為承辦單位，Xmarching 國際行進藝術聯盟為協辦單位。"
+    "jinbaoRole": "當屆章程列津寶公司和亞洲行進鼓樂聯盟為承辦單位，Xmarching 國際行進藝術聯盟為協辦單位。",
+    "entryAcademy": "線上課程、培訓與研學",
+    "entryCommunity": "節目、投票、榜單與獲獎"
   },
   "status": {
     "NOT_OPEN": "報名未開放",
@@ -1028,7 +1030,16 @@
     "cancelTitle": "取消這筆報名？",
     "cancelConfirm": "取消後名額會釋放，如還想參賽需要重新報名。",
     "cancelReason": "取消原因（選填）",
-    "keep": "先不取消"
+    "keep": "先不取消",
+    "teamPhoto": "隊伍照片",
+    "teamPhotoNone": "未上傳",
+    "teamPhotoUpload": "上傳隊伍照片",
+    "teamPhotoReplace": "更換照片",
+    "teamPhotoRemove": "移除照片",
+    "teamPhotoHint": "公開展示在投票頁和成績頁，審核通過後成為隊伍檔案照片。建議用橫圖。",
+    "teamPhotoDone": "已上傳",
+    "teamIntro": "隊伍簡介",
+    "teamIntroHint": "公開展示，最多 1000 字。"
   },
   "search": {
     "placeholder": "輸入關鍵字",

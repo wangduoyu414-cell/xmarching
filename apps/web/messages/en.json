@@ -150,7 +150,9 @@
     "seasonIllustration": "2026 season illustration · Baodi Gymnasium",
     "heroCaption": "Choose a camera view to see a section up close.",
     "heroPlate": "{year} season · X formation · illustration",
-    "jinbaoRole": "The event regulations list Jinbao and Drum Corps Asia among the organizers, with Xmarching Arts International as a co-organizer."
+    "jinbaoRole": "The event regulations list Jinbao and Drum Corps Asia among the organizers, with Xmarching Arts International as a co-organizer.",
+    "entryAcademy": "Online courses, training and study tours",
+    "entryCommunity": "Shows, voting, rankings and winners"
   },
   "status": {
     "NOT_OPEN": "Registration not open",
@@ -1028,7 +1030,16 @@
     "cancelTitle": "Cancel this registration?",
     "cancelConfirm": "Your place will be released. To take part, you’d need to register again.",
     "cancelReason": "Reason (optional)",
-    "keep": "Keep registration"
+    "keep": "Keep registration",
+    "teamPhoto": "Team photo",
+    "teamPhotoNone": "Not uploaded",
+    "teamPhotoUpload": "Upload team photo",
+    "teamPhotoReplace": "Replace photo",
+    "teamPhotoRemove": "Remove photo",
+    "teamPhotoHint": "Shown publicly on voting and results pages. Once approved, it becomes the team's profile photo. Landscape works best.",
+    "teamPhotoDone": "Uploaded",
+    "teamIntro": "Team introduction",
+    "teamIntroHint": "Shown publicly, up to 1,000 characters."
   },
   "search": {
     "placeholder": "Enter a keyword",

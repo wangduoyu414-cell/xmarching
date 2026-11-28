@@ -150,7 +150,9 @@
     "seasonIllustration": "Saisonillustration 2026 · Sporthalle Baodi",
     "heroCaption": "Wähle eine Ansicht, um ein Register aus der Nähe zu sehen.",
     "heroPlate": "Saison {year} · X-Formation · Illustration",
-    "jinbaoRole": "Die Ausschreibung nennt Jinbao und Drum Corps Asia unter den Veranstaltern sowie Xmarching Arts International als Mitorganisator."
+    "jinbaoRole": "Die Ausschreibung nennt Jinbao und Drum Corps Asia unter den Veranstaltern sowie Xmarching Arts International als Mitorganisator.",
+    "entryAcademy": "Onlinekurse, Fortbildungen und Studienreisen",
+    "entryCommunity": "Shows, Abstimmungen, Ranglisten und Preisträger"
   },
   "status": {
     "NOT_OPEN": "Anmeldung noch nicht geöffnet",
@@ -1028,7 +1030,16 @@
     "cancelTitle": "Diese Anmeldung stornieren?",
     "cancelConfirm": "Ihr Platz wird freigegeben; für eine Teilnahme müssten Sie sich neu anmelden.",
     "cancelReason": "Grund (optional)",
-    "keep": "Behalten"
+    "keep": "Behalten",
+    "teamPhoto": "Teamfoto",
+    "teamPhotoNone": "Nicht hochgeladen",
+    "teamPhotoUpload": "Teamfoto hochladen",
+    "teamPhotoReplace": "Foto ersetzen",
+    "teamPhotoRemove": "Foto entfernen",
+    "teamPhotoHint": "Wird auf den Abstimmungs- und Ergebnisseiten öffentlich gezeigt. Nach der Freigabe wird es zum Profilfoto des Teams. Querformat eignet sich am besten.",
+    "teamPhotoDone": "Hochgeladen",
+    "teamIntro": "Teamvorstellung",
+    "teamIntroHint": "Öffentlich sichtbar, höchstens 1.000 Zeichen."
   },
   "search": {
     "placeholder": "Suchbegriff eingeben",

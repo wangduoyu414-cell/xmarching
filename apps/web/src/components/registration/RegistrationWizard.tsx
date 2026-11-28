@@ -47,9 +47,11 @@ interface Values {
   leaderEmail: string;
   programTitle: string;
   needInvitationLetter: boolean;
+  teamIntro: string;
   remark: string;
 }
 type Attachment = { id: string; name: string; size: number };
+type TeamPhoto = { id: string; url: string };
 
 /** 每一步要校验的字段；第 4 步只核对，不再有输入 */
 const STEP_FIELDS: (keyof Values)[][] = [
@@ -64,6 +66,7 @@ const STEP_FIELDS: (keyof Values)[][] = [
     'leaderEmail',
     'programTitle',
     'needInvitationLetter',
+    'teamIntro',
   ],
   ['remark'],
 ];
@@ -159,6 +162,11 @@ function WizardForm({
     () => entry?.attachments.map(({ id, name, size }) => ({ id, name, size })) ?? [],
   );
   const [uploading, setUploading] = useState(false);
+  // 队伍照片：公开图片（AVATAR 用途），审核通过后成为队伍档案照片，用在投票页和成绩页
+  const [teamPhoto, setTeamPhoto] = useState<TeamPhoto | null>(() =>
+    entry?.teamPhoto ? { id: entry.teamPhoto.id, url: entry.teamPhoto.url } : null,
+  );
+  const [photoUploading, setPhotoUploading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<RegistrationView | null>(null);
   // 失败时后端会释放这个键，原样重试是安全的；成功后整个表单换成结果页
@@ -202,6 +210,7 @@ function WizardForm({
       leaderEmail: z.string().trim().refine(isValidEmail, tf('invalidEmail')),
       programTitle: optional(100),
       needInvitationLetter: z.boolean(),
+      teamIntro: optional(1000),
       remark: optional(500),
     });
   }, [event.divisions.length, t, tf]);
@@ -223,6 +232,7 @@ function WizardForm({
           leaderEmail: entry.leaderEmail,
           programTitle: entry.programTitle ?? '',
           needInvitationLetter: entry.needInvitationLetter,
+          teamIntro: entry.teamIntro ?? '',
           remark: entry.remark ?? '',
         }
       : {
@@ -241,6 +251,7 @@ function WizardForm({
           leaderEmail: me.email?.address ?? '',
           programTitle: '',
           needInvitationLetter: false,
+          teamIntro: '',
           remark: '',
         },
   });
@@ -351,6 +362,23 @@ function WizardForm({
     }
   };
 
+  const pickTeamPhoto = async (list: FileList | null) => {
+    const source = list?.[0];
+    if (!source || !isImageFile(source)) return;
+    setFormError(null);
+    setPhotoUploading(true);
+    try {
+      const file = await crop.editFile(source);
+      if (!file) return;
+      const uploaded = await uploadFile(file, 'AVATAR');
+      setTeamPhoto({ id: uploaded.id, url: uploaded.url ?? URL.createObjectURL(file) });
+    } catch (error) {
+      setFormError(errorText(error));
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     // 表单值已经过 schema 去除首尾空格；可选项留空就不传，后端存为空
@@ -371,18 +399,23 @@ function WizardForm({
       attachments: files.map((file) => file.id),
       ...(values.remark ? { remark: values.remark } : {}),
     };
+    // 契约里这两个字段暂时导出成 object（FR-16），先按 object 合进请求体，类型检查只看其余字段
+    const extras: object = {
+      ...(teamPhoto ? { teamPhotoFileId: teamPhoto.id } : {}),
+      ...(values.teamIntro ? { teamIntro: values.teamIntro } : {}),
+    };
     try {
       const saved = entry
         ? await call(() =>
             api.PUT('/api/v1/registrations/{no}', {
               params: { path: { no: entry.no }, header: { 'Idempotency-Key': idempotencyKey } },
-              body,
+              body: { ...body, ...extras },
             }),
           )
         : await call(() =>
             api.POST('/api/v1/registrations', {
               params: { header: { 'Idempotency-Key': idempotencyKey } },
-              body: { eventId: event.id, ...body },
+              body: { eventId: event.id, ...body, ...extras },
             }),
           );
       queryClient.setQueryData(['registration', saved.no], saved);
@@ -496,6 +529,62 @@ function WizardForm({
               autoComplete="email"
             />
             <TextField name="programTitle" label={t('programTitle')} optional />
+            <Field label={t('teamPhoto')} htmlFor="registration-team-photo" optional>
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="grid aspect-video w-40 place-items-center overflow-hidden rounded-card bg-surface ring-1 ring-line">
+                  {teamPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- 刚上传的图片
+                    <img src={teamPhoto.url} alt="" className="size-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-faint">{t('teamPhotoNone')}</span>
+                  )}
+                </span>
+                <span className="flex flex-col items-start gap-2">
+                  <label className="btn btn-sm btn-ghost cursor-pointer">
+                    {photoUploading ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    {teamPhoto ? t('teamPhotoReplace') : t('teamPhotoUpload')}
+                    <input
+                      id="registration-team-photo"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={photoUploading}
+                      onChange={(event) => {
+                        void pickTeamPhoto(event.target.files);
+                        event.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {teamPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => setTeamPhoto(null)}
+                      className="text-xs text-muted underline underline-offset-4 hover:text-accent"
+                    >
+                      {t('teamPhotoRemove')}
+                    </button>
+                  )}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted">{t('teamPhotoHint')}</p>
+            </Field>
+            <Field
+              label={t('teamIntro')}
+              htmlFor="registration-team-intro"
+              optional
+              error={errors.teamIntro?.message}
+            >
+              <textarea
+                id="registration-team-intro"
+                rows={4}
+                maxLength={1000}
+                {...form.register('teamIntro')}
+                className={inputClass(Boolean(errors.teamIntro))}
+              />
+              <p className="mt-1 text-xs text-muted">{t('teamIntroHint')}</p>
+            </Field>
             {event.allowInvitationLetter && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" {...form.register('needInvitationLetter')} />
@@ -604,6 +693,10 @@ function WizardForm({
                 <dd>
                   {values.leaderName} · {values.leaderPhone.countryCode} {values.leaderPhone.number}
                 </dd>
+              </div>
+              <div>
+                <dt className="text-muted">{t('teamPhoto')}</dt>
+                <dd>{teamPhoto ? t('teamPhotoDone') : t('teamPhotoNone')}</dd>
               </div>
               <div>
                 <dt className="text-muted">{t('attachments')}</dt>

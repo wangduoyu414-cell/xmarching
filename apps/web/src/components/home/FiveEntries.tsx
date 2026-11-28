@@ -1,11 +1,11 @@
-import { ArrowRight, Award, BookOpen, CalendarDays, Flag, GraduationCap } from 'lucide-react';
+import { ArrowRight, Award, CalendarDays, Flag, GraduationCap, UsersRound } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { Reveal } from '../brand/Reveal';
 
 /**
- * 五项服务入口（基础文案“五大服务入口卡片”）：用图标标出各入口，下面以球场刻度收尾。
- * 移入时整项向前一步，图标变红（docs/04 §5.1 ③）。
+ * 五个入口（基础文案“五大服务入口卡片”，按新导航）：赛事、学堂、社区、名人堂、关于我们。
+ * 用图标标出各入口，下面以球场刻度收尾；移入时整项向前一步（齐步走），不上跳、不变色。
  */
 export function FiveEntries({ year }: { year: number }) {
   const t = useTranslations();
@@ -14,9 +14,23 @@ export function FiveEntries({ year }: { year: number }) {
     {
       href: '/season',
       icon: CalendarDays,
-      title: t('nav.season', { year }),
+      title: t('nav.events'),
       en: `Season ${year}`,
       desc: t('home.entrySeason'),
+    },
+    {
+      href: '/learning',
+      icon: GraduationCap,
+      title: t('nav.academy'),
+      en: 'Academy',
+      desc: t('home.entryAcademy'),
+    },
+    {
+      href: '/review',
+      icon: UsersRound,
+      title: t('nav.community'),
+      en: 'Community',
+      desc: t('home.entryCommunity'),
     },
     {
       href: '/experts',
@@ -24,20 +38,6 @@ export function FiveEntries({ year }: { year: number }) {
       title: t('nav.experts'),
       en: 'Hall of Fame',
       desc: t('home.entryExperts'),
-    },
-    {
-      href: '/learning',
-      icon: BookOpen,
-      title: t('nav.learning'),
-      en: 'Learning and Communication',
-      desc: t('home.entryLearning'),
-    },
-    {
-      href: '/education',
-      icon: GraduationCap,
-      title: t('nav.education'),
-      en: 'Education',
-      desc: t('home.entryEducation'),
     },
     {
       href: '/about',
@@ -61,20 +61,14 @@ export function FiveEntries({ year }: { year: number }) {
           >
             <Link
               href={href}
-              className="group block transition-transform duration-200 ease-march hover:-translate-y-1"
+              className="group block transition-transform duration-200 ease-march hover:translate-x-1"
             >
-              <Icon
-                className="size-9 text-navy transition-colors group-hover:text-brass"
-                aria-hidden="true"
-              />
+              <Icon className="size-9 text-navy" aria-hidden="true" />
               <span className="mt-4 flex items-center gap-2 text-navy">
                 <span className="font-serif text-lg font-bold">{title}</span>
               </span>
               {showEnglish && (
-                <span
-                  lang="en"
-                  className="mt-0.5 block font-num font-semibold uppercase tracking-[0.18em] text-[11px] text-muted"
-                >
+                <span lang="en" className="mt-0.5 block text-xs text-faint">
                   {en}
                 </span>
               )}

@@ -58,8 +58,9 @@ export function SiteFooter({
   const qr = services.find((item) => item.wechatQr)?.wechatQr ?? null;
   const links = [
     { href: '/season', label: t('seasonRegistration', { year }) },
+    { href: '/learning', label: nav('academy') },
+    { href: '/review', label: nav('community') },
     { href: '/experts', label: nav('experts') },
-    { href: '/learning', label: nav('learning') },
     { href: '/education', label: nav('education') },
     { href: '/shop', label: t('shop') },
     { href: '/about/join', label: t('join') },
@@ -72,11 +73,8 @@ export function SiteFooter({
       <div className="container-content grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div>
           <Logo tone="light" className="h-9" />
-          <p
-            lang="en"
-            className="mt-3 font-num font-semibold uppercase tracking-[0.18em] text-xs text-brass-light"
-          >
-            Xmarching Arts International
+          <p lang="en" className="mt-3 font-num text-xs font-semibold tracking-[0.18em] text-teng">
+            XMARCHING ARTS INTERNATIONAL
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed">{t('intro')}</p>
           <SocialAccounts accounts={site.social} dark />
@@ -88,7 +86,7 @@ export function SiteFooter({
               <li key={link.href} className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-2.5 bg-brass [clip-path:polygon(0_0,100%_50%,0_100%)]"
+                  className="h-1.5 w-2.5 bg-teng [clip-path:polygon(0_0,100%_50%,0_100%)]"
                 />
                 <Link href={link.href} className="hover:text-white">
                   {link.label}

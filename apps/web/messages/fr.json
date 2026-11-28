@@ -150,7 +150,9 @@
     "seasonIllustration": "Illustration de la saison 2026 · Gymnase de Baodi",
     "heroCaption": "Choisissez une vue pour observer un pupitre de près.",
     "heroPlate": "Saison {year} · formation en X · illustration",
-    "jinbaoRole": "Le règlement cite Jinbao et Drum Corps Asia parmi les organisateurs, et Xmarching Arts International comme coorganisateur."
+    "jinbaoRole": "Le règlement cite Jinbao et Drum Corps Asia parmi les organisateurs, et Xmarching Arts International comme coorganisateur.",
+    "entryAcademy": "Cours en ligne, formations et voyages d’études",
+    "entryCommunity": "Spectacles, votes, classements et palmarès"
   },
   "status": {
     "NOT_OPEN": "Inscriptions non ouvertes",
@@ -1028,7 +1030,16 @@
     "cancelTitle": "Annuler cette inscription ?",
     "cancelConfirm": "Votre place sera libérée ; pour participer, il faudra vous réinscrire.",
     "cancelReason": "Motif (facultatif)",
-    "keep": "Conserver"
+    "keep": "Conserver",
+    "teamPhoto": "Photo de l’équipe",
+    "teamPhotoNone": "Non envoyée",
+    "teamPhotoUpload": "Envoyer une photo d’équipe",
+    "teamPhotoReplace": "Remplacer la photo",
+    "teamPhotoRemove": "Retirer la photo",
+    "teamPhotoHint": "Affichée publiquement sur les pages de vote et de résultats. Une fois validée, elle devient la photo de profil de l’équipe. Le format paysage convient le mieux.",
+    "teamPhotoDone": "Envoyée",
+    "teamIntro": "Présentation de l’équipe",
+    "teamIntroHint": "Affichée publiquement, 1 000 caractères au maximum."
   },
   "search": {
     "placeholder": "Saisissez un mot-clé",

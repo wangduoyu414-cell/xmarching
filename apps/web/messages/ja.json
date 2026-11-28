@@ -150,7 +150,9 @@
     "seasonIllustration": "2026 シーズンのイラスト · 宝坻体育館",
     "heroCaption": "視点を選ぶと各パートを拡大できます。",
     "heroPlate": "{year}シーズン · X隊形 · イラスト",
-    "jinbaoRole": "大会規程では津宝と Drum Corps Asia が運営団体に名を連ね、Xmarching は協力団体として記載されています。"
+    "jinbaoRole": "大会規程では津宝と Drum Corps Asia が運営団体に名を連ね、Xmarching は協力団体として記載されています。",
+    "entryAcademy": "オンライン講座、研修と研学",
+    "entryCommunity": "演目、投票、ランキング、受賞"
   },
   "status": {
     "NOT_OPEN": "申込受付前",
@@ -1028,7 +1030,16 @@
     "cancelTitle": "この申込を取り消しますか？",
     "cancelConfirm": "取り消すと枠は解放され、参加するには再度申し込む必要があります。",
     "cancelReason": "理由（任意）",
-    "keep": "取り消さない"
+    "keep": "取り消さない",
+    "teamPhoto": "チーム写真",
+    "teamPhotoNone": "未アップロード",
+    "teamPhotoUpload": "チーム写真をアップロード",
+    "teamPhotoReplace": "写真を変更",
+    "teamPhotoRemove": "写真を削除",
+    "teamPhotoHint": "投票ページと成績ページで公開されます。承認後はチームのプロフィール写真になります。横長の写真がおすすめです。",
+    "teamPhotoDone": "アップロード済み",
+    "teamIntro": "チーム紹介",
+    "teamIntroHint": "公開されます。1000 字まで。"
   },
   "search": {
     "placeholder": "キーワードを入力",
