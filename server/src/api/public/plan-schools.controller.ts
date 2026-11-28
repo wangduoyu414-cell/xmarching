@@ -1,3 +1,4 @@
+import { Settings } from '../../domain/site/settings';
 import { Controller, Body, Query, Req, Param, Get, Post, Delete, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { Public } from '../../common/security';
@@ -11,6 +12,8 @@ import { TeamInvites } from '../../domain/ecosystem/team-invites';
 import { Guardians } from '../../domain/ecosystem/guardians';
 import {
   ChildWeeklyDto,
+  SchoolAffiliationQueryDto,
+  ManagedTeamMemberQueryDto,
   GuardianBindInputDto,
   GuardianBindingDto,
   GuardianChildDto,
@@ -35,6 +38,7 @@ import { PlanListQueryDto, PlanReasonDto, PlanOkDto } from '../../domain/ecosyst
 @Controller('/api/v1')
 export class PlanSchoolsPublicController {
   constructor(
+    private readonly settings: Settings,
     private readonly schools: EcosystemSchools,
     private readonly invites: TeamInvites,
     private readonly guardians: Guardians,
@@ -164,7 +168,7 @@ export class PlanSchoolsPublicController {
   @ApiDataResponse(SchoolAffiliationDto, { page: true })
   async getManageSchoolsIdAffiliations(
     @Param('id') id: string,
-    @Query() query: PlanListQueryDto,
+    @Query() query: SchoolAffiliationQueryDto,
     @Req() req: HttpRequest,
   ) {
     return this.schools.affiliations(req.principal!, query, id);
@@ -344,10 +348,10 @@ export class PlanSchoolsPublicController {
   @ApiDataResponse(TeamMemberDto, { page: true })
   async getManageTeamsIdMembers(
     @Param('id') id: string,
-    @Query() query: PlanListQueryDto,
+    @Query() query: ManagedTeamMemberQueryDto,
     @Req() req: HttpRequest,
   ) {
-    return this.invites.members(req.principal!, id, query);
+    return this.invites.members(req.principal!, id, query, await this.settings.language(req));
   }
   @Post('me/guardian-invitations')
   @PlanMutation()

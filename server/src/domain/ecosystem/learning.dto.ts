@@ -1,3 +1,4 @@
+import { ImageDto } from '../auth/user-response.dto';
 import { IsObject } from 'class-validator';
 import { TIMELINE_SCHEMA } from '../courses/timeline';
 import { IsDefined } from 'class-validator';
@@ -237,8 +238,7 @@ export class StampDto {
   code!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   name!: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
-  artFileId?: string;
+  @ApiProperty({ type: ImageDto, nullable: true }) art!: ImageDto | null;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   awardedAt!: string;
 }
@@ -265,8 +265,7 @@ export class LeaveRequestPatchDto extends PartialType(LeaveRequestInputDto) {
 }
 
 export class LeaveRequestDto extends PlanRecordDto {
-  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' } })
-  teamName?: Record<string, string>;
+  @ApiPropertyOptional({ type: String }) teamName?: string;
   @ApiPropertyOptional({ type: String }) userName?: string;
   @ApiPropertyOptional({ maxLength: 500 }) reviewReason?: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -329,13 +328,18 @@ export class HomeworkPatchDto extends PartialType(HomeworkInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
+export class HomeworkLessonDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() courseSlug!: string;
+}
 export class HomeworkDto extends PlanRecordDto {
   @ApiPropertyOptional() campId?: string;
   @ApiPropertyOptional() campTitle?: string;
   @ApiPropertyOptional() sectionCode?: string;
   @ApiPropertyOptional() teamId?: string;
-  @ApiPropertyOptional({ type: Object, additionalProperties: { type: 'string' } })
-  teamName?: Record<string, string>;
+  @ApiPropertyOptional({ type: String }) teamName?: string;
+  @ApiProperty({ type: HomeworkLessonDto, nullable: true }) lesson!: HomeworkLessonDto | null;
   @ApiPropertyOptional() submissionId?: string;
   @ApiPropertyOptional({ enum: ['SUBMITTED', 'GRADED', 'RETURNED'] }) submissionStatus?: string;
   @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
@@ -377,6 +381,9 @@ export class HomeworkSubmissionInputDto {
 }
 
 export class HomeworkSubmissionDto {
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 2 }) attempt!: number;
+  @ApiPropertyOptional() previousSubmissionId?: string;
+  @ApiPropertyOptional() returnReason?: string;
   @ApiPropertyOptional() homeworkTitle?: string;
   @ApiProperty({ type: 'integer', minimum: 1 }) version!: number;
   @ApiPropertyOptional() userName?: string;

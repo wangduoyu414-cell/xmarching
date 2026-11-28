@@ -183,6 +183,7 @@ export class ScopeRolePatchDto extends PartialType(ScopeRoleInputDto) {
 }
 
 export class ScopeRoleDto extends PlanRecordDto {
+  @ApiPropertyOptional() name?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   userId?: string;
   @ApiProperty({

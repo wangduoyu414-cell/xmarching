@@ -236,13 +236,26 @@ describe('homework, private recordings and anchored reviews', () => {
 
   async function recording(actor: string, mime = 'video/mp4', purpose = 'HOMEWORK_MEDIA') {
     const data =
-      mime === 'video/mp4'
-        ? Buffer.from('00000018667479706d703432000000006d70343269736f6d', 'hex')
-        : Buffer.from('ID3fixture');
+      mime === 'video/quicktime'
+        ? Buffer.from('0000001466747970717420200000000071742020', 'hex')
+        : mime === 'audio/aac'
+          ? Buffer.from('fff1508000fffc', 'hex')
+          : ['video/mp4', 'audio/x-m4a'].includes(mime)
+            ? Buffer.from('00000018667479706d703432000000006d70343269736f6d', 'hex')
+            : Buffer.from('ID3fixture');
     const p = (
       await http(actor, 'post', 'uploads/policy', {
         purpose,
-        fileName: mime === 'video/mp4' ? 'fixture.mp4' : 'fixture.mp3',
+        fileName:
+          mime === 'video/quicktime'
+            ? 'fixture.mov'
+            : mime === 'audio/x-m4a'
+              ? 'fixture.m4a'
+              : mime === 'audio/aac'
+                ? 'fixture.aac'
+                : mime === 'video/mp4'
+                  ? 'fixture.mp4'
+                  : 'fixture.mp3',
         contentType: mime,
         size: data.length,
       }).expect(200)
@@ -281,7 +294,8 @@ describe('homework, private recordings and anchored reviews', () => {
     expect(mine.items[0]).toMatchObject({
       dueAt: input.dueAt,
       teamId: team,
-      teamName: { 'zh-CN': '出勤测试乐团' },
+      teamName: '出勤测试乐团',
+      lesson: null,
     });
     expect((await http(users[1], 'get', 'me/homework').expect(200)).body.data.total).toBe(1);
     expect((await http(users[3], 'get', 'manage/homework').expect(200)).body.data.total).toBe(0);
@@ -431,7 +445,103 @@ describe('homework, private recordings and anchored reviews', () => {
     await http(admin, 'get', path + '/media').expect(200);
     await db.client.policySetting.deleteMany({ where: { key: 'homework.video', scopeId: team } });
   });
+  test('accepts mobile recordings and allows one teacher-returned resubmission with history', async () => {
+    for (const mime of ['audio/x-m4a', 'audio/aac']) await recording(users[1], mime);
+    const h = (
+      await http(users[2], 'post', 'homework', {
+        scopeType: 'TEAM',
+        scopeId: team,
+        title: '重录一次',
+        instructions: '按反馈重录',
+        kind: 'VIDEO',
+        dueAt: new Date(Date.now() + 3600000).toISOString(),
+      }).expect(200)
+    ).body.data.id;
+    const firstFile = await recording(users[1], 'video/quicktime');
+    const first = (
+      await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: firstFile }).expect(
+        200,
+      )
+    ).body.data;
+    await http(users[2], 'post', 'homework-submissions/' + first.id + '/comments', {
+      body: '原片的第三拍',
+      anchor: { startMs: 200 },
+    }).expect(200);
+    const path = 'homework-submissions/' + first.id;
+    await http(users[3], 'post', path + '/return', { version: 1, reason: '越权' }).expect(404);
+    await http(users[1], 'post', path + '/return', { version: 1, reason: '自己退回' }).expect(404);
+    const returned = (
+      await http(admin, 'post', path + '/return', { version: 1, reason: '请重录第三拍' }).expect(
+        200,
+      )
+    ).body.data;
+    expect(returned).toMatchObject({
+      status: 'RETURNED',
+      attempt: 1,
+      returnReason: '请重录第三拍',
+      version: 2,
+    });
+    await http(users[2], 'post', path + '/return', { version: 1, reason: '旧版本' }).expect(409);
+    const newFile = await recording(users[1], 'video/quicktime');
+    const second = (
+      await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: newFile }).expect(
+        200,
+      )
+    ).body.data;
+    expect(second).toMatchObject({
+      attempt: 2,
+      previousSubmissionId: first.id,
+      status: 'SUBMITTED',
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(
+      (
+        await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: newFile }).expect(
+          200,
+        )
+      ).body.data.id,
+    ).toBe(second.id);
+    expect(
+      (await http(users[1], 'get', 'homework/' + h + '?lang=en').expect(200)).body.data,
+    ).toMatchObject({ submissionId: second.id, teamName: 'Attendance test team' });
+    expect(
+      (await http(users[1], 'get', path + '/comments').expect(200)).body.data.items[0].body,
+    ).toBe('原片的第三拍');
+    expect((await http(users[1], 'get', path).expect(200)).body.data.fileId).toBe(firstFile);
+    await http(users[2], 'post', path + '/grade', {
+      version: 2,
+      grade: 90,
+      feedback: '旧稿',
+    }).expect(422);
+    await http(users[2], 'post', 'homework-submissions/' + second.id + '/return', {
+      version: 1,
+      reason: '第三次',
+    }).expect(422);
+    await http(users[2], 'post', 'homework-submissions/' + second.id + '/grade', {
+      version: 1,
+      grade: 90,
+      feedback: '已改进',
+    }).expect(200);
+    await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: firstFile }).expect(
+      409,
+    );
+    await db.client.homework.update({
+      where: { id: h },
+      data: { dueAt: new Date(Date.now() - 1000) },
+    });
+    await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: newFile }).expect(422);
+  });
   test('rejects expired assignments, sends a single reminder and deletes expired media/reviews', async () => {
+    const expiredSubmission = await db.client.homeworkSubmission.findUniqueOrThrow({
+      where: { id: submission },
+    });
+    const expiredComments = await db.client.comment.findMany({
+      where: { targetType: 'HOMEWORK_SUBMISSION', targetId: submission },
+    });
+    const expiredFiles = [
+      expiredSubmission.fileId,
+      ...expiredComments.map((c) => c.audioFileId),
+    ].filter((id): id is string => !!id);
     await runMaintenance();
     await runMaintenance();
     expect(
@@ -459,7 +569,10 @@ describe('homework, private recordings and anchored reviews', () => {
       }),
     ).toBe(0);
     await app.get(Files).cleanup();
-    expect(await db.client.file.count({ where: { id: { in: files } } })).toBe(0);
+    expect(await db.client.file.count({ where: { id: { in: expiredFiles } } })).toBe(0);
+    expect(
+      await db.client.file.count({ where: { id: { in: files, notIn: expiredFiles } } }),
+    ).toBeGreaterThan(0);
   });
   test('keeps uncertain imports reconcilable after expiry and never blindly submits them again', async () => {
     const h = (

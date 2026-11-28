@@ -56,3 +56,14 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 后台“设置→客服”增加链接与来源模板；演示记录保持禁用。前端使用服务端完整链接，不自行拼编码；商城提示仅在 `softPromptAllowed` 为 true 时按浏览器显示一次。
 
 迁移 39 已在 DEV/TEST 应用；catalog-e2e 8 通过、customer-service-links 单元 2 通过；OpenAPI/类型生成、typecheck、ESLint、后台构建通过（仍有原大包警告）。后台保存后重读模板正确、演示仍禁用、控制台零错误。日志：`server/.local/full-plan/customer-service-{e2e,unit,export,types,typecheck,lint,admin-build,ui-cleanup}.log` 与 `customer-service-browser.txt`；初次页面登录遇到 Prisma 生成期间开发进程停机，重启 watcher 后正常，临时账号已清理。
+
+## FR-25、26、28 与作业重交（2026-11-28）
+
+代码完成、本地流程完成；外部平台实测未完成（iPhone/微信真机、真实点播），北京待更新。
+
+- 管理学校归属加 displayName，乐团成员加 nickname/sectionName，me/scopes 加 name。未成年人及年龄未知昵称为首字加 **。学校归属、团员和打卡墙使用专用查询 DTO。
+- 印章返回 art（ImageDto/null）；作业、请假 teamName 与公开说明 statement 按 lang 返回字符串。作业带 lesson（id/title/courseSlug 或 null）；前端移除原多语言对象读取。乐团出勤榜按日期/语言缓存 180 秒，分页共用，开关和乐团公开状态每次复核。
+- 上传支持 MOV、M4A、AAC；迁移 40 给已有作业/语音点评配置追加对应格式，不改尺寸/存储桶，部署北京时同步生效。文件头校验和本地对象存储上传完成。
+- 教师/后台 POST homework-submissions/{id}/return，body 为 version/reason。仅首次提交可退回；学生在 OPEN 且截止前沿原 submissions 接口重交一次。响应新增 attempt、previousSubmissionId、returnReason；旧文件、评分、点评保留在旧提交 ID 下，按原留存期清理。我的作业指向最新提交；后台提供“退回重交”。迁移 41 保留旧行并添加次数唯一键。产生重交后不能直接回切不识别次数的旧 API。
+
+验证：26 项相关端到端中首轮 25 通过；旧清理断言误含新建未过期文件，修正为指定到期文件并确认其他文件保留后，作业 6 项通过；其余 20 项无需重跑。2 单元、6 契约、类型与后台构建通过；后台实际退回后显示“已退回”且不再提供重复退回/评分，零控制台错误。临时账号和作业已清理。证据：server/.local/full-plan/learning-fixes-{e2e,homework-final,unit,contract,export,types,typecheck,admin-build,lint,ui-cleanup}.log，learning-fixes-browser.txt。

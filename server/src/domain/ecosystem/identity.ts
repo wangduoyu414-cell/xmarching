@@ -1,3 +1,4 @@
+import { resolveText } from '../../common/i18n';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -234,14 +235,51 @@ export class EcosystemIdentity {
     });
     return { ok: true };
   }
-  async myScopes(p: Principal) {
+  async myScopes(p: Principal, lang = 'zh-CN') {
     await this.features.require('identity');
-    return (
-      await this.db.client.scopeRole.findMany({
-        where: { userId: p.id, ...activeRoles() },
-        orderBy: [{ scopeType: 'asc' }, { scopeId: 'asc' }],
-      })
-    ).map((r) => scopeRoleView(r));
+    const tx = this.db.client;
+    const roles = await tx.scopeRole.findMany({
+      where: { userId: p.id, ...activeRoles() },
+      orderBy: [{ scopeType: 'asc' }, { scopeId: 'asc' }],
+    });
+    const ids = (type: string) => roles.filter((r) => r.scopeType === type).map((r) => r.scopeId);
+    const [schools, teams, orgs, camps, regions, locales] = await Promise.all([
+      tx.school.findMany({
+        where: { id: { in: ids('SCHOOL') } },
+        select: { id: true, name: true },
+      }),
+      tx.team.findMany({
+        where: { id: { in: ids('TEAM') }, deletedAt: null },
+        select: { id: true, name: true },
+      }),
+      tx.organization.findMany({
+        where: { id: { in: ids('ORG') }, deletedAt: null },
+        select: { id: true, name: true },
+      }),
+      tx.camp.findMany({ where: { id: { in: ids('CAMP') } }, select: { id: true, title: true } }),
+      tx.region.findMany({
+        where: { code: { in: ids('REGION') } },
+        select: { code: true, name: true },
+      }),
+      tx.locale.findMany(),
+    ]);
+    return roles.map((r) => ({
+      ...scopeRoleView(r),
+      name:
+        (r.scopeType === 'SCHOOL'
+          ? schools.find((v) => v.id === r.scopeId)?.name
+          : r.scopeType === 'TEAM'
+            ? resolveText(teams.find((v) => v.id === r.scopeId)?.name, lang, locales).value
+            : r.scopeType === 'ORG'
+              ? resolveText(orgs.find((v) => v.id === r.scopeId)?.name, lang, locales).value
+              : r.scopeType === 'CAMP'
+                ? camps.find((v) => v.id === r.scopeId)?.title
+                : r.scopeType === 'REGION'
+                  ? regions.find((v) => v.code === r.scopeId)?.name
+                  : null) ||
+        r.label ||
+        r.scopeType,
+    }));
   }
   async snapshot(p: Principal, tx: Prisma.TransactionClient = this.db.client) {
     const [user, persona, roles] = await Promise.all([

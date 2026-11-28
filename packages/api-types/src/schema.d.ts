@@ -4210,6 +4210,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/homework-submissions/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /api/v1/homework-submissions/{id}/return */
+        post: operations["PlanLearningPublicController_postHomeworkSubmissionsIdReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/homework-submissions/{id}/comments": {
         parameters: {
             query?: never;
@@ -4941,6 +4958,23 @@ export interface paths {
         put?: never;
         /** POST /api/admin/v1/homework-submissions/{id}/grade */
         post: operations["PlanLearningAdminController_postHomeworkSubmissionsIdGrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/homework-submissions/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /api/admin/v1/homework-submissions/{id}/return */
+        post: operations["PlanLearningAdminController_postHomeworkSubmissionsIdReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15207,6 +15241,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            name?: string;
             userId?: string;
             /** @enum {string} */
             role: "REGION_ADMIN" | "SCHOOL_ADMIN" | "TEAM_ADMIN" | "TEAM_COACH" | "SECTION_LEADER" | "CHANNEL_ADMIN" | "MODERATOR" | "ORG_ADMIN" | "ORG_STAFF" | "CAMP_HEAD";
@@ -16116,7 +16151,7 @@ export interface components {
             targetType: "ORG" | "GEAR" | "EVENT" | "PRODUCT";
             targetId: string;
         };
-        DisclosureDto: {
+        DisclosurePublicDto: {
             id: string;
             version: number;
             /** Format: date-time */
@@ -16125,18 +16160,16 @@ export interface components {
             updatedAt: string;
             /** @enum {string} */
             relationType: "AGENT" | "DISTRIBUTOR" | "CO_ORGANIZER" | "SPONSOR" | "SELF_OPERATED" | "INVESTMENT" | "EMPLOYMENT" | "OTHER";
-            statement: {
-                [key: string]: string;
-            };
             targets: components["schemas"]["DisclosureTargetDto"][];
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */
             endsAt?: string;
             public: boolean;
+            statement: string;
         };
-        DisclosureDtoListResponse: {
-            data: components["schemas"]["DisclosureDto"][];
+        DisclosurePublicDtoListResponse: {
+            data: components["schemas"]["DisclosurePublicDto"][];
         };
         FollowDeleteInputDto: {
             /** @enum {string} */
@@ -16494,6 +16527,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            nickname?: string;
+            sectionName?: string;
             personId?: string;
             userId?: string;
             /** @enum {string} */
@@ -16673,6 +16708,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            nickname?: string;
+            sectionName?: string;
             personId?: string;
             userId?: string;
             /** @enum {string} */
@@ -16799,6 +16836,25 @@ export interface components {
         };
         CompletenessDtoPageResponse: {
             data: components["schemas"]["CompletenessDtoPageDto"];
+        };
+        DisclosureDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @enum {string} */
+            relationType: "AGENT" | "DISTRIBUTOR" | "CO_ORGANIZER" | "SPONSOR" | "SELF_OPERATED" | "INVESTMENT" | "EMPLOYMENT" | "OTHER";
+            statement: {
+                [key: string]: string;
+            };
+            targets: components["schemas"]["DisclosureTargetDto"][];
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            public: boolean;
         };
         DisclosureDtoPageDto: {
             total: number;
@@ -17337,6 +17393,11 @@ export interface components {
         GroupActivationDtoResponse: {
             data: components["schemas"]["GroupActivationDto"];
         };
+        HomeworkLessonDto: {
+            id: string;
+            title: string;
+            courseSlug: string;
+        };
         HomeworkDto: {
             id: string;
             version: number;
@@ -17348,9 +17409,8 @@ export interface components {
             campTitle?: string;
             sectionCode?: string;
             teamId?: string;
-            teamName?: {
-                [key: string]: string;
-            };
+            teamName?: string;
+            lesson: components["schemas"]["HomeworkLessonDto"] | null;
             submissionId?: string;
             /** @enum {string} */
             submissionStatus?: "SUBMITTED" | "GRADED" | "RETURNED";
@@ -17434,9 +17494,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            teamName?: {
-                [key: string]: string;
-            };
+            teamName?: string;
             userName?: string;
             reviewReason?: string;
             teamId: string;
@@ -17477,7 +17535,7 @@ export interface components {
         StampDto: {
             code: string;
             name: string;
-            artFileId?: string;
+            art: components["schemas"]["ImageDto"] | null;
             /** Format: date-time */
             awardedAt: string;
         };
@@ -17509,6 +17567,9 @@ export interface components {
             data: components["schemas"]["ChallengeDto"];
         };
         HomeworkSubmissionDto: {
+            attempt: number;
+            previousSubmissionId?: string;
+            returnReason?: string;
             homeworkTitle?: string;
             version: number;
             userName?: string;
@@ -17888,6 +17949,10 @@ export interface components {
             grade: number;
             feedback: string;
             version: number;
+        };
+        HomeworkReturnInputDto: {
+            version: number;
+            reason: string;
         };
         HomeworkReviewDto: {
             id: string;
@@ -20537,6 +20602,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            displayName?: string;
             schoolId: string;
             enrollYear: number;
             userId: string;
@@ -41729,7 +41795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DisclosureDtoListResponse"];
+                    "application/json": components["schemas"]["DisclosurePublicDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -54385,23 +54451,10 @@ export interface operations {
     PlanLearningPublicController_getCheckInWalls: {
         parameters: {
             query?: {
-                page?: number;
-                pageSize?: number;
-                sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
+                scopeType?: "TEAM" | "SELF" | "CAMP";
                 scopeId?: string;
-                year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
-                from?: string;
-                to?: string;
-                date?: string;
                 sectionCode?: string;
+                date?: string;
             };
             header?: never;
             path?: never;
@@ -57266,20 +57319,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
-                scopeId?: string;
-                year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
-                from?: string;
-                to?: string;
                 date?: string;
-                sectionCode?: string;
             };
             header?: never;
             path?: never;
@@ -57713,6 +57753,115 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["HomeworkGradeInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkSubmissionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_postHomeworkSubmissionsIdReturn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkReturnInputDto"];
             };
         };
         responses: {
@@ -64340,6 +64489,115 @@ export interface operations {
             };
         };
     };
+    PlanLearningAdminController_postHomeworkSubmissionsIdReturn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkReturnInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkSubmissionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     PlanLearningAdminController_postLearnOrdersIdConfirmOffline: {
         parameters: {
             query?: never;
@@ -65216,23 +65474,10 @@ export interface operations {
     PlanLearningAdminController_getCheckInWalls: {
         parameters: {
             query?: {
-                page?: number;
-                pageSize?: number;
-                sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
+                scopeType?: "TEAM" | "SELF" | "CAMP";
                 scopeId?: string;
-                year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
-                from?: string;
-                to?: string;
-                date?: string;
                 sectionCode?: string;
+                date?: string;
             };
             header?: never;
             path?: never;
@@ -87758,18 +88003,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
-                scopeId?: string;
-                year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
-                from?: string;
-                to?: string;
+                status?: "PENDING" | "APPROVED" | "REJECTED" | "LEFT";
             };
             header?: never;
             path: {
@@ -88739,18 +88973,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
-                scopeId?: string;
-                year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
-                from?: string;
-                to?: string;
+                status?: "PENDING" | "INVITED" | "CONFIRMED" | "LEFT" | "REJECTED";
             };
             header?: never;
             path: {

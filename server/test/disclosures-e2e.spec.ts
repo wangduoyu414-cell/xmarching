@@ -160,7 +160,7 @@ describe('disclosures and seed programs', () => {
       version: active.version,
       statement: { 'zh-CN': '已更新代理范围' },
     }).expect(200);
-    expect((await http('get', path, undefined, true)).body.data[0].statement['zh-CN']).toBe(
+    expect((await http('get', path, undefined, true)).body.data[0].statement).toBe(
       '已更新代理范围',
     );
     await db.client.organization.update({ where: { id: orgId }, data: { status: 'HIDDEN' } });

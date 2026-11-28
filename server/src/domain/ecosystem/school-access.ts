@@ -1,3 +1,5 @@
+import { policyMinor } from './policies';
+import type { User } from '../../generated/prisma/client';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -257,4 +259,11 @@ export class SchoolAccess {
       tx,
     );
   }
+}
+
+export function memberDisplayName(
+  user: Pick<User, 'nickname' | 'birthDate' | 'isMinor'> | null | undefined,
+) {
+  if (!user) return '未关联账号';
+  return policyMinor(user) ? (Array.from(user.nickname)[0] ?? '学') + '**' : user.nickname;
 }

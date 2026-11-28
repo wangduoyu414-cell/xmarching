@@ -10,7 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
-import { PlanAnchorDto, PlanRecordDto } from '../ecosystem/shared.dto';
+import { PlanAnchorDto, PlanRecordDto, PlanVersionDto } from '../ecosystem/shared.dto';
 
 export class HomeworkQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) campId?: string;
@@ -59,4 +59,8 @@ export class HomeworkMediaDto {
   @ApiPropertyOptional() hlsUrl?: string;
   @ApiPropertyOptional() mime?: string;
   @ApiPropertyOptional({ format: 'date-time' }) expiresAt?: string;
+}
+
+export class HomeworkReturnInputDto extends PlanVersionDto {
+  @ApiProperty({ maxLength: 2000 }) @IsString() @MaxLength(2000) reason!: string;
 }

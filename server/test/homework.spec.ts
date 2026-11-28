@@ -10,6 +10,12 @@ test('rejects reversed/out-of-video anchors and expires at the configured bounda
 test('recognizes recorder containers and rejects HTML disguised as homework media', () => {
   const mp4 = Buffer.from('00000018667479706d703432000000006d70343269736f6d', 'hex');
   expect(sniffFile(mp4, 'video/mp4')).not.toBeNull();
+  expect(sniffFile(mp4, 'audio/x-m4a')).not.toBeNull();
+  const mov = Buffer.from('0000001466747970717420200000000071742020', 'hex');
+  expect(sniffFile(mov, 'video/quicktime')).not.toBeNull();
+  expect(sniffFile(mp4, 'video/quicktime')).toBeNull();
+  expect(sniffFile(Buffer.from('fff1508000fffc', 'hex'), 'audio/aac')).not.toBeNull();
+  expect(sniffFile(Buffer.from('fffb9064000000', 'hex'), 'audio/aac')).toBeNull();
   expect(sniffFile(Buffer.from('<html>not a recording</html>'), 'video/mp4')).toBeNull();
   expect(sniffFile(Buffer.from('1a45dfa3807765626d', 'hex'), 'video/webm')).not.toBeNull();
   expect(sniffFile(Buffer.from('1a45dfa380', 'hex'), 'video/webm')).toBeNull();

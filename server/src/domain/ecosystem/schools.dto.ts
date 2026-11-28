@@ -1,3 +1,4 @@
+import { PaginationDto } from '../../common/pagination';
 import { Type } from 'class-transformer';
 import { ValidateNested } from 'class-validator';
 import {
@@ -137,6 +138,7 @@ export class SchoolAffiliationPatchDto extends PartialType(SchoolAffiliationInpu
 }
 
 export class SchoolAffiliationDto extends PlanRecordDto {
+  @ApiPropertyOptional() displayName?: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   schoolId!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
@@ -358,4 +360,17 @@ export class SchoolTeamDto {
   @ApiProperty({ type: String }) name!: string;
   @ApiProperty({ type: String }) status!: string;
   @ApiProperty({ type: Number }) version!: number;
+}
+
+export class SchoolAffiliationQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: ['PENDING', 'APPROVED', 'REJECTED', 'LEFT'] })
+  @IsOptional()
+  @IsIn(['PENDING', 'APPROVED', 'REJECTED', 'LEFT'])
+  status?: string;
+}
+export class ManagedTeamMemberQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: ['PENDING', 'INVITED', 'CONFIRMED', 'LEFT', 'REJECTED'] })
+  @IsOptional()
+  @IsIn(['PENDING', 'INVITED', 'CONFIRMED', 'LEFT', 'REJECTED'])
+  status?: string;
 }

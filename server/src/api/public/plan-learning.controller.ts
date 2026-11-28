@@ -1,3 +1,4 @@
+import { CheckInWallQueryDto, TeamRankingQueryDto } from '../../domain/courses/checkins.dto';
 import { PlanVersionDto } from '../../domain/ecosystem/shared.dto';
 import { LearningOrders } from '../../domain/courses/learning-orders';
 import { LearningCommerce } from '../../domain/courses/learning-commerce';
@@ -19,6 +20,7 @@ import { HomeworkPatchDto, HomeworkGradeInputDto } from '../../domain/ecosystem/
 import { HomeworkService } from '../../domain/courses/homework';
 import {
   HomeworkQueryDto,
+  HomeworkReturnInputDto,
   HomeworkSubmissionQueryDto,
   HomeworkReviewInputDto,
   HomeworkReviewDto,
@@ -140,7 +142,7 @@ export class PlanLearningPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(CheckInWallDto)
-  getCheckInWalls(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+  getCheckInWalls(@Req() req: HttpRequest, @Query() query: CheckInWallQueryDto) {
     return this.checkins.wall(req.principal!, query);
   }
 
@@ -270,8 +272,8 @@ export class PlanLearningPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(StampDto, { array: true })
-  getMeStamps(@Req() req: HttpRequest) {
-    return this.checkins.stamps(req.principal!);
+  async getMeStamps(@Req() req: HttpRequest) {
+    return this.checkins.stamps(req.principal!, await this.settings.language(req));
   }
 
   @Get('challenges/:id')
@@ -297,7 +299,7 @@ export class PlanLearningPublicController {
   @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(HomeworkSubmissionDto)
-  getHomeworkSubmissionsId(@Req() req: HttpRequest, @Param('id') id: string) {
+  async getHomeworkSubmissionsId(@Req() req: HttpRequest, @Param('id') id: string) {
     return this.homework.getSubmission(req.principal!, id);
   }
 
@@ -310,8 +312,8 @@ export class PlanLearningPublicController {
   @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(HomeworkDto)
-  getHomeworkId(@Req() req: HttpRequest, @Param('id') id: string) {
-    return this.homework.get(req.principal!, id);
+  async getHomeworkId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.homework.get(req.principal!, id, await this.settings.language(req));
   }
 
   @Get('learn-orders/:id')
@@ -492,8 +494,13 @@ export class PlanLearningPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(LeaveRequestDto, { page: true })
-  getMeLeaveRequests(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
-    return this.checkins.leaves(req.principal!, query);
+  async getMeLeaveRequests(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.checkins.leaves(
+      req.principal!,
+      query,
+      undefined,
+      await this.settings.language(req),
+    );
   }
 
   @Get('teams/:id/attendance')
@@ -543,7 +550,7 @@ export class PlanLearningPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(TeamAttendanceRankDto, { page: true })
-  async getTeamRankings(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+  async getTeamRankings(@Req() req: HttpRequest, @Query() query: TeamRankingQueryDto) {
     return this.checkins.teamRanking(query, await this.settings.language(req));
   }
 
@@ -555,8 +562,8 @@ export class PlanLearningPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(HomeworkDto, { page: true })
-  getMeHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
-    return this.homework.list(req.principal!, query);
+  async getMeHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
+    return this.homework.list(req.principal!, query, false, await this.settings.language(req));
   }
 
   @Get('manage/homework')
@@ -567,8 +574,8 @@ export class PlanLearningPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(HomeworkDto, { page: true })
-  getManageHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
-    return this.homework.list(req.principal!, query, true);
+  async getManageHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
+    return this.homework.list(req.principal!, query, true, await this.settings.language(req));
   }
 
   @Get('manage/homework-submissions')
@@ -627,6 +634,28 @@ export class PlanLearningPublicController {
   ) {
     return planWrite(this.idem, req, () =>
       this.homework.grade(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('homework-submissions/:id/return')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkSubmissionsIdReturn',
+    summary: 'POST /api/v1/homework-submissions/{id}/return',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkSubmissionDto)
+  postHomeworkSubmissionsIdReturn(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkReturnInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.returnSubmission(req.principal!, id, input, auditActor(req)),
     );
   }
 

@@ -157,11 +157,26 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
     [
       [
         'HOMEWORK_MEDIA',
-        ['video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/wav'],
+        [
+          'video/mp4',
+          'video/quicktime',
+          'video/webm',
+          'audio/mpeg',
+          'audio/mp4',
+          'audio/x-m4a',
+          'audio/aac',
+          'audio/webm',
+          'audio/wav',
+        ],
         200,
         'PRIVATE',
       ],
-      ['HOMEWORK_FEEDBACK', ['audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/wav'], 20, 'PRIVATE'],
+      [
+        'HOMEWORK_FEEDBACK',
+        ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm', 'audio/wav'],
+        20,
+        'PRIVATE',
+      ],
       ['AVATAR', jpeg, 5, 'PUBLIC'],
       ['VERIFICATION_EVIDENCE', ['application/pdf', ...jpeg.slice(0, 2)], 10, 'PRIVATE'],
       ['YEARBOOK_COVER', jpeg, 10, 'PUBLIC'],

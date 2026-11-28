@@ -140,6 +140,8 @@ export class TeamMemberPatchDto extends PartialType(TeamMemberInputDto) {
 }
 
 export class TeamMemberDto extends PlanRecordDto {
+  @ApiPropertyOptional() nickname?: string;
+  @ApiPropertyOptional() sectionName?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   personId?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
@@ -1062,4 +1064,8 @@ export class ShareTargetQueryDto extends PaginationDto {
   @IsOptional()
   @IsIn(['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD'])
   targetType?: string;
+}
+
+export class DisclosurePublicDto extends OmitType(DisclosureDto, ['statement'] as const) {
+  @ApiProperty() statement!: string;
 }

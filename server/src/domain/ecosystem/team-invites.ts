@@ -10,7 +10,14 @@ import { pageResult } from '../../common/pagination';
 import { Principal } from '../auth/sessions';
 import { lockAccount } from '../auth/account-state';
 import { TeamInvite, Prisma } from '../../generated/prisma/client';
-import { SchoolAccess, SchoolTx, schoolRecord, memberView, schoolNotice } from './school-access';
+import {
+  SchoolAccess,
+  SchoolTx,
+  schoolRecord,
+  memberView,
+  schoolNotice,
+  memberDisplayName,
+} from './school-access';
 import { EcosystemPolicies } from './policies';
 import { EcosystemFeatures } from './features';
 import { EcosystemOperations } from './operations';
@@ -353,7 +360,7 @@ export class TeamInvites {
         dedupeKey: String(version),
       });
   }
-  async members(p: Principal, teamId: string, q: PlanListQueryDto) {
+  async members(p: Principal, teamId: string, q: PlanListQueryDto, lang = 'zh-CN') {
     return this.access.run(
       p,
       async (tx) => {
@@ -364,15 +371,34 @@ export class TeamInvites {
           teamId,
           ...(q.status ? { status: q.status } : {}),
         };
+        const rows = await tx.teamMember.findMany({
+          where,
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+          orderBy: { createdAt: 'desc' },
+        });
+        const [users, sections, locales] = await Promise.all([
+          tx.user.findMany({
+            where: { id: { in: rows.flatMap((r) => (r.userId ? [r.userId] : [])) } },
+            select: { id: true, nickname: true, birthDate: true, isMinor: true },
+          }),
+          tx.expertSpecialty.findMany({
+            where: { code: { in: rows.flatMap((r) => (r.sectionCode ? [r.sectionCode] : [])) } },
+          }),
+          tx.locale.findMany(),
+        ]);
         return pageResult(
-          (
-            await tx.teamMember.findMany({
-              where,
-              skip: (q.page - 1) * q.pageSize,
-              take: q.pageSize,
-              orderBy: { createdAt: 'desc' },
-            })
-          ).map(memberView),
+          rows.map((r) => ({
+            ...memberView(r),
+            nickname: memberDisplayName(users.find((u) => u.id === r.userId)),
+            ...(r.sectionCode
+              ? {
+                  sectionName:
+                    resolveText(sections.find((s) => s.code === r.sectionCode)?.name, lang, locales)
+                      .value || r.sectionCode,
+                }
+              : {}),
+          })),
           await tx.teamMember.count({ where }),
           q,
         );

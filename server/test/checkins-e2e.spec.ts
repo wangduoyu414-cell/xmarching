@@ -262,6 +262,7 @@ describe('check-ins, stamps and team attendance', () => {
       date: second,
     }).expect(200);
     const awards = (await http(users[0], 'get', 'me/stamps').expect(200)).body.data;
+    expect(awards[0]).toHaveProperty('art', null);
     expect(awards.filter((a: { code: string }) => a.code.startsWith('TEST_' + run))).toHaveLength(
       2,
     );
@@ -342,7 +343,7 @@ describe('check-ins, stamps and team attendance', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       userName: 'Check-in learner 1',
-      teamName: expect.any(Object),
+      teamName: expect.any(String),
     });
     const ranking = (await http(null, 'get', 'learning/team-rankings').expect(200)).body.data;
     expect(ranking.items.some((r: { teamId: string }) => r.teamId === team)).toBe(true);

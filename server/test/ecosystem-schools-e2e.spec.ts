@@ -321,6 +321,16 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
       decision: 'APPROVE',
       reason: '旧版本',
     }).expect(409);
+    const list = (
+      await http(
+        'get',
+        '/api/v1/manage/schools/' + schoolId + '/affiliations?status=PENDING',
+        'teacher',
+      ).expect(200)
+    ).body.data.items;
+    expect(list.find((r: { id: string }) => r.id === affiliation.id)).toMatchObject({
+      displayName: 'S**',
+    });
     await http('post', '/api/v1/manage/affiliations/' + affiliation.id + '/approve', 'teacher', {
       reason: '核实在校',
     }).expect(200);

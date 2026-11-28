@@ -1,5 +1,6 @@
+import { PaginationDto } from '../../common/pagination';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PlanListQueryDto } from '../ecosystem/shared.dto';
 export class CheckInQueryDto extends PlanListQueryDto {
   @ApiPropertyOptional({ format: 'date' }) @IsOptional() @IsDateString() date?: string;
@@ -47,4 +48,18 @@ export class TeamAttendanceRankDto extends AttendanceRankDto {
   @ApiProperty() teamId!: string;
   @ApiProperty({ format: 'date' }) weekStart!: string;
   @ApiProperty({ format: 'date' }) weekEnd!: string;
+}
+
+export class CheckInWallQueryDto {
+  @ApiPropertyOptional({ enum: ['TEAM', 'SELF', 'CAMP'], default: 'SELF' })
+  @IsOptional()
+  @IsIn(['TEAM', 'SELF', 'CAMP'])
+  scopeType?: 'TEAM' | 'SELF' | 'CAMP';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) scopeId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
+  @ApiPropertyOptional({ format: 'date' }) @IsOptional() @IsDateString() date?: string;
+}
+
+export class TeamRankingQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ format: 'date' }) @IsOptional() @IsDateString() date?: string;
 }

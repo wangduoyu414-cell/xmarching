@@ -24139,7 +24139,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DisclosureDtoListResponse"
+                  "$ref": "#/components/schemas/DisclosurePublicDtoListResponse"
                 }
               }
             }
@@ -44098,68 +44098,17 @@
         "operationId": "PlanLearningPublicController_getCheckInWalls",
         "parameters": [
           {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "sort",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
             "name": "scopeType",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
+              "default": "SELF",
+              "type": "string",
+              "enum": [
+                "TEAM",
+                "SELF",
+                "CAMP"
+              ]
             }
           },
           {
@@ -44167,72 +44116,14 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           },
           {
-            "name": "year",
+            "name": "sectionCode",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
               "type": "string"
             }
           },
@@ -44242,15 +44133,6 @@
             "in": "query",
             "schema": {
               "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sectionCode",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           }
@@ -48394,130 +48276,11 @@
             }
           },
           {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
             "name": "date",
             "required": false,
             "in": "query",
             "schema": {
               "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sectionCode",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           }
@@ -49294,6 +49057,168 @@
           }
         },
         "summary": "POST /api/v1/homework-submissions/{id}/grade",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/homework-submissions/{id}/return": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postHomeworkSubmissionsIdReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeworkReturnInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkSubmissionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/homework-submissions/{id}/return",
         "tags": [
           "Plan · learning · public"
         ],
@@ -59518,6 +59443,176 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/admin/v1/homework-submissions/{id}/return": {
+      "post": {
+        "operationId": "PlanLearningAdminController_postHomeworkSubmissionsIdReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeworkReturnInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkSubmissionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "POST /api/admin/v1/homework-submissions/{id}/return",
+        "tags": [
+          "Plan · learning · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/admin/v1/learn-orders/{id}/confirm-offline": {
       "post": {
         "operationId": "PlanLearningAdminController_postLearnOrdersIdConfirmOffline",
@@ -60945,68 +61040,17 @@
         "operationId": "PlanLearningAdminController_getCheckInWalls",
         "parameters": [
           {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "sort",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
             "name": "scopeType",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
+              "default": "SELF",
+              "type": "string",
+              "enum": [
+                "TEAM",
+                "SELF",
+                "CAMP"
+              ]
             }
           },
           {
@@ -61014,72 +61058,14 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           },
           {
-            "name": "year",
+            "name": "sectionCode",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
               "type": "string"
             }
           },
@@ -61089,15 +61075,6 @@
             "in": "query",
             "schema": {
               "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sectionCode",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           }
@@ -97234,113 +97211,17 @@
             }
           },
           {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "LEFT"
+              ]
             }
           }
         ],
@@ -98806,113 +98687,18 @@
             }
           },
           {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "format": "date-time",
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "INVITED",
+                "CONFIRMED",
+                "LEFT",
+                "REJECTED"
+              ]
             }
           }
         ],
@@ -177168,6 +176954,9 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "name": {
+            "type": "string"
+          },
           "userId": {
             "type": "string",
             "maxLength": 64
@@ -181305,7 +181094,7 @@
           "targetId"
         ]
       },
-      "DisclosureDto": {
+      "DisclosurePublicDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -181339,12 +181128,6 @@
               "OTHER"
             ]
           },
-          "statement": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
           "targets": {
             "type": "array",
             "items": {
@@ -181363,6 +181146,9 @@
           },
           "public": {
             "type": "boolean"
+          },
+          "statement": {
+            "type": "string"
           }
         },
         "required": [
@@ -181371,19 +181157,19 @@
           "createdAt",
           "updatedAt",
           "relationType",
-          "statement",
           "targets",
-          "public"
+          "public",
+          "statement"
         ]
       },
-      "DisclosureDtoListResponse": {
+      "DisclosurePublicDtoListResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DisclosureDto"
+              "$ref": "#/components/schemas/DisclosurePublicDto"
             }
           }
         },
@@ -182855,6 +182641,12 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "nickname": {
+            "type": "string"
+          },
+          "sectionName": {
+            "type": "string"
+          },
           "personId": {
             "type": "string",
             "maxLength": 64
@@ -183629,6 +183421,12 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "nickname": {
+            "type": "string"
+          },
+          "sectionName": {
+            "type": "string"
+          },
           "personId": {
             "type": "string",
             "maxLength": 64
@@ -184235,6 +184033,77 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "DisclosureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "relationType": {
+            "type": "string",
+            "enum": [
+              "AGENT",
+              "DISTRIBUTOR",
+              "CO_ORGANIZER",
+              "SPONSOR",
+              "SELF_OPERATED",
+              "INVESTMENT",
+              "EMPLOYMENT",
+              "OTHER"
+            ]
+          },
+          "statement": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisclosureTargetDto"
+            }
+          },
+          "startsAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "public": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "relationType",
+          "statement",
+          "targets",
+          "public"
         ]
       },
       "DisclosureDtoPageDto": {
@@ -186505,6 +186374,25 @@
           "data"
         ]
       },
+      "HomeworkLessonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "courseSlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "courseSlug"
+        ]
+      },
       "HomeworkDto": {
         "type": "object",
         "properties": {
@@ -186539,10 +186427,16 @@
             "type": "string"
           },
           "teamName": {
+            "type": "string"
+          },
+          "lesson": {
+            "nullable": true,
             "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeworkLessonDto"
+              }
+            ]
           },
           "submissionId": {
             "type": "string"
@@ -186609,6 +186503,7 @@
           "version",
           "createdAt",
           "updatedAt",
+          "lesson",
           "scopeType",
           "scopeId",
           "title",
@@ -186889,10 +186784,7 @@
             "format": "date-time"
           },
           "teamName": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
+            "type": "string"
           },
           "userName": {
             "type": "string"
@@ -187066,9 +186958,14 @@
             "type": "string",
             "maxLength": 200
           },
-          "artFileId": {
-            "type": "string",
-            "maxLength": 64
+          "art": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
           },
           "awardedAt": {
             "type": "string",
@@ -187079,6 +186976,7 @@
         "required": [
           "code",
           "name",
+          "art",
           "awardedAt"
         ]
       },
@@ -187198,6 +187096,17 @@
       "HomeworkSubmissionDto": {
         "type": "object",
         "properties": {
+          "attempt": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "previousSubmissionId": {
+            "type": "string"
+          },
+          "returnReason": {
+            "type": "string"
+          },
           "homeworkTitle": {
             "type": "string"
           },
@@ -187272,6 +187181,7 @@
           }
         },
         "required": [
+          "attempt",
           "version",
           "mediaStatus",
           "id",
@@ -188882,6 +188792,23 @@
           "grade",
           "feedback",
           "version"
+        ]
+      },
+      "HomeworkReturnInputDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "version",
+          "reason"
         ]
       },
       "HomeworkReviewDto": {
@@ -200683,6 +200610,9 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "displayName": {
+            "type": "string"
           },
           "schoolId": {
             "type": "string",

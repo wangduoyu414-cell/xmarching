@@ -1,3 +1,4 @@
+import { resolveText } from '../../common/i18n';
 import { encrypt, decrypt } from '../../common/crypto';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -23,6 +24,7 @@ import { schoolNotice, schoolRecord } from '../ecosystem/school-access';
 import { Files } from '../files/files';
 import {
   HomeworkQueryDto,
+  HomeworkReturnInputDto,
   HomeworkReviewInputDto,
   HomeworkSubmissionQueryDto,
 } from './homework.dto';
@@ -32,6 +34,9 @@ import { homeworkAnchor, homeworkExpiry } from './homework-rules';
 const submissionView = (s: HomeworkSubmission, userName?: string, homeworkTitle?: string) => ({
   id: s.id,
   homeworkId: s.homeworkId,
+  attempt: s.attempt,
+  ...(s.previousSubmissionId ? { previousSubmissionId: s.previousSubmissionId } : {}),
+  ...(s.returnReason ? { returnReason: s.returnReason } : {}),
   userId: s.userId,
   userName,
   homeworkTitle,
@@ -114,13 +119,28 @@ export class HomeworkService implements OnApplicationBootstrap {
     if (!h) throw new BizException('NOT_FOUND');
     return h;
   }
-  private async view(tx: GraphTx, h: Homework, userId?: string) {
+  private async view(tx: GraphTx, h: Homework, userId?: string, lang = 'zh-CN') {
     const team =
       h.scopeType === 'CAMP' ? null : await tx.team.findUnique({ where: { id: h.scopeId } });
     const camp = h.scopeType === 'CAMP' ? await this.access.camp(tx, h.scopeId) : null;
+    const locales = await tx.locale.findMany();
+    const lesson = h.lessonId
+      ? await tx.lesson.findFirst({ where: { id: h.lessonId, deletedAt: null } })
+      : null;
+    const course = lesson
+      ? await tx.course.findFirst({
+          where: {
+            id: lesson.courseId,
+            deletedAt: null,
+            status: 'PUBLISHED',
+            publishedAt: { lte: new Date() },
+          },
+        })
+      : null;
     const s = userId
-      ? await tx.homeworkSubmission.findUnique({
-          where: { homeworkId_userId: { homeworkId: h.id, userId } },
+      ? await tx.homeworkSubmission.findFirst({
+          where: { homeworkId: h.id, userId },
+          orderBy: { attempt: 'desc' },
         })
       : null;
     return {
@@ -135,7 +155,15 @@ export class HomeworkService implements OnApplicationBootstrap {
       dueAt: h.dueAt.toISOString(),
       createdBy: h.createdBy,
       status: h.status,
-      ...(team ? { teamId: team.id, teamName: team.name } : {}),
+      ...(team ? { teamId: team.id, teamName: resolveText(team.name, lang, locales).value } : {}),
+      lesson:
+        lesson && course
+          ? {
+              id: lesson.id,
+              title: resolveText(lesson.title, lang, locales).value,
+              courseSlug: course.slug,
+            }
+          : null,
       ...(camp ? { campId: camp.id, campTitle: camp.title } : {}),
       ...(s && s.retainUntil > new Date()
         ? { submissionId: s.id, submissionStatus: s.status }
@@ -201,7 +229,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         scopes.push({ scopeType: 'CAMP', scopeId: e.campId });
     return { OR: scopes };
   }
-  async list(p: Principal, q: HomeworkQueryDto, managed = false) {
+  async list(p: Principal, q: HomeworkQueryDto, managed = false, lang = 'zh-CN') {
     return this.run(p, false, async (tx) => {
       if (q.teamId && q.campId) throw new BizException('VALIDATION_FAILED');
       const where: Prisma.HomeworkWhereInput = {
@@ -221,14 +249,14 @@ export class HomeworkService implements OnApplicationBootstrap {
       ]);
       return pageResult(
         await Promise.all(
-          rows.map((h) => this.view(tx, h, !managed && p.typ === 'user' ? p.id : undefined)),
+          rows.map((h) => this.view(tx, h, !managed && p.typ === 'user' ? p.id : undefined, lang)),
         ),
         total,
         q,
       );
     });
   }
-  async get(p: Principal, id: string) {
+  async get(p: Principal, id: string, lang = 'zh-CN') {
     return this.run(p, false, async (tx) => {
       const h = await this.row(tx, id);
       if (
@@ -236,7 +264,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         !(p.typ === 'user' && (await this.member(tx, p.id, h)))
       )
         throw new BizException('NOT_FOUND');
-      return this.view(tx, h, p.typ === 'user' ? p.id : undefined);
+      return this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang);
     });
   }
   private async validate(tx: GraphTx, input: HomeworkInputDto, requireFuture = true) {
@@ -349,8 +377,10 @@ export class HomeworkService implements OnApplicationBootstrap {
         throw new BizException('INVALID_STATE_TRANSITION');
       const rules = await this.rules(tx, h);
       if (!rules.enabled) throw new BizException('FORBIDDEN');
-      const prior = await tx.homeworkSubmission.findUnique({
-        where: { homeworkId_userId: { homeworkId: id, userId: p.id } },
+      await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
+      const prior = await tx.homeworkSubmission.findFirst({
+        where: { homeworkId: id, userId: p.id },
+        orderBy: { attempt: 'desc' },
       });
       if (prior) {
         if (
@@ -359,7 +389,8 @@ export class HomeworkService implements OnApplicationBootstrap {
           (prior.note ?? '') === (input.note?.trim() ?? '')
         )
           return submissionView(prior, undefined, h.title);
-        throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
+        if (prior.status !== 'RETURNED' || prior.attempt >= 2)
+          throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
       }
       if (h.kind === 'CHECKIN') {
         if (input.fileId || !input.checkInId) throw new BizException('VALIDATION_FAILED');
@@ -392,6 +423,8 @@ export class HomeworkService implements OnApplicationBootstrap {
           id: ulid(),
           homeworkId: id,
           userId: p.id,
+          attempt: (prior?.attempt ?? 0) + 1,
+          previousSubmissionId: prior?.id,
           fileId: input.fileId,
           checkInId: input.checkInId,
           note: input.note?.trim(),
@@ -501,6 +534,7 @@ export class HomeworkService implements OnApplicationBootstrap {
     return this.run(p, true, async (tx) => {
       const { s, h } = await this.submission(tx, p, id, true);
       if (s.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (s.status === 'RETURNED') throw new BizException('INVALID_STATE_TRANSITION');
       const row = await tx.homeworkSubmission.update({
         where: { id },
         data: {
@@ -533,6 +567,52 @@ export class HomeworkService implements OnApplicationBootstrap {
         p,
         actor,
         'homework.grade',
+        'homework_submissions',
+        id,
+        { version: s.version },
+        { version: row.version },
+      );
+      return submissionView(row, undefined, h.title);
+    });
+  }
+  async returnSubmission(
+    p: Principal,
+    id: string,
+    input: HomeworkReturnInputDto,
+    actor: AuditActor,
+  ) {
+    return this.run(p, true, async (tx) => {
+      const { s, h } = await this.submission(tx, p, id, true);
+      if (s.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (
+        s.attempt !== 1 ||
+        s.status === 'RETURNED' ||
+        h.status !== 'OPEN' ||
+        h.dueAt <= new Date()
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      if (!input.reason.trim()) throw new BizException('VALIDATION_FAILED');
+      const row = await tx.homeworkSubmission.update({
+        where: { id },
+        data: {
+          status: 'RETURNED',
+          returnReason: input.reason.trim(),
+          version: { increment: 1 },
+        },
+      });
+      await schoolNotice(
+        tx,
+        s.userId,
+        'homework_feedback',
+        '作业需要重交',
+        '老师已退回作业，请在截止前查看反馈并重交一次。',
+        '/learn/homework/' + h.id,
+      );
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'homework.return',
         'homework_submissions',
         id,
         { version: s.version },

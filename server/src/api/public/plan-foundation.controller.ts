@@ -1,3 +1,4 @@
+import { Settings } from '../../domain/site/settings';
 import { auditActor } from '../../common/audit';
 import { EcosystemPolicies } from '../../domain/ecosystem/policies';
 import { HttpRequest } from '../../common/http';
@@ -42,6 +43,7 @@ import {
 @Controller('/api/v1')
 export class PlanFoundationPublicController {
   constructor(
+    private readonly settings: Settings,
     private readonly features: EcosystemFeatures,
     private readonly identity: EcosystemIdentity,
     private readonly idem: Idempotency,
@@ -120,7 +122,7 @@ export class PlanFoundationPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ScopeRoleDto, { array: true })
   async getMeScopes(@Req() req: HttpRequest) {
-    return this.identity.myScopes(req.principal!);
+    return this.identity.myScopes(req.principal!, await this.settings.language(req));
   }
 
   @Get('policies/resolve')

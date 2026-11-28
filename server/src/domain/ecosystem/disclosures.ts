@@ -1,3 +1,4 @@
+import { resolveText } from '../../common/i18n';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Disclosure, Prisma, SeedProgramEntry } from '../../generated/prisma/client';
@@ -98,7 +99,7 @@ export class Disclosures {
     }
     return { targetType: input.targetType, targetId: id };
   }
-  async publicList(q: PlanListQueryDto) {
+  async publicList(q: PlanListQueryDto, lang = 'zh-CN') {
     return this.access.db.client.$transaction(async (tx) => {
       await this.access.feature(tx);
       if (!!q.targetType !== !!q.targetId) throw new BizException('VALIDATION_FAILED');
@@ -126,6 +127,7 @@ export class Disclosures {
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
       });
+      const locales = await tx.locale.findMany();
       const result = [];
       for (const row of rows) {
         const targets: PlanTargetDto[] = [];
@@ -141,7 +143,11 @@ export class Disclosures {
           }
         }
         if (disclosureActive(row) && (!(row.targets as unknown[]).length || targets.length))
-          result.push({ ...disclosureView(row), targets });
+          result.push({
+            ...disclosureView(row),
+            statement: resolveText(row.statement, lang, locales).value,
+            targets,
+          });
       }
       return result;
     });

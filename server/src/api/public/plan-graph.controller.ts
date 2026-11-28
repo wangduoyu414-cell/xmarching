@@ -74,7 +74,7 @@ import {
   VerifyResultDto,
   ShareCardInputDto,
   ShareCardDto,
-  DisclosureDto,
+  DisclosurePublicDto,
 } from '../../domain/ecosystem/graph.dto';
 import { PlanOkDto, PlanReasonDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 
@@ -113,10 +113,10 @@ export class PlanGraphPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @Public()
-  @ApiDataResponse(DisclosureDto, { array: true })
+  @ApiDataResponse(DisclosurePublicDto, { array: true })
   @Header('Cache-Control', 'no-store')
-  getDisclosures(@Query() query: PlanListQueryDto) {
-    return this.disclosures.publicList(query);
+  async getDisclosures(@Query() query: PlanListQueryDto, @Req() req: HttpRequest) {
+    return this.disclosures.publicList(query, await this.settings.language(req));
   }
 
   @Delete('follows')

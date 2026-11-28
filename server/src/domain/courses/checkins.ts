@@ -1,3 +1,5 @@
+import { ContentPresentation } from '../content/presentation';
+import { TaggedCache } from '../../common/redis-tools';
 import { Camps } from './camps';
 import type { Lesson } from '../../generated/prisma/client';
 import type { StoredVideo } from '../review/review.dto';
@@ -22,7 +24,7 @@ import {
   StampDefinitionInputDto,
   StampDefinitionPatchDto,
 } from '../ecosystem/learning.dto';
-import { CheckInQueryDto, TeamAttendanceDto } from './checkins.dto';
+import { CheckInWallQueryDto, CheckInQueryDto, TeamAttendanceDto } from './checkins.dto';
 import {
   attendanceDays,
   attendanceRate,
@@ -74,6 +76,8 @@ const stampView = (r: StampDef) => ({
 export class CheckIns implements OnModuleInit {
   constructor(
     private readonly access: GraphAccess,
+    private readonly presentation: ContentPresentation,
+    private readonly cache: TaggedCache,
     private readonly camps: Camps,
     private readonly policies: EcosystemPolicies,
     private readonly ops: EcosystemOperations,
@@ -327,7 +331,7 @@ export class CheckIns implements OnModuleInit {
       return pageResult(rows.map(checkView), total, q);
     });
   }
-  async stamps(p: Principal) {
+  async stamps(p: Principal, lang = 'zh-CN') {
     return this.run(p, false, async (tx) => {
       const awards = await tx.stampAward.findMany({
         where: { userId: p.id },
@@ -336,22 +340,27 @@ export class CheckIns implements OnModuleInit {
       const defs = await tx.stampDef.findMany({
         where: { code: { in: awards.map((a) => a.stampCode) } },
       });
-      return awards.flatMap((a) => {
-        const d = defs.find((d) => d.code === a.stampCode);
-        return d
-          ? [
-              {
-                code: d.code,
-                name: d.name,
-                ...(d.artFileId ? { artFileId: d.artFileId } : {}),
-                awardedAt: a.awardedAt.toISOString(),
-              },
-            ]
-          : [];
-      });
+      const locales = await tx.locale.findMany();
+      return (
+        await Promise.all(
+          awards.map(async (a) => {
+            const d = defs.find((d) => d.code === a.stampCode);
+            return d
+              ? [
+                  {
+                    code: d.code,
+                    name: d.name,
+                    art: await this.presentation.image(d.artFileId, lang, locales, tx),
+                    awardedAt: a.awardedAt.toISOString(),
+                  },
+                ]
+              : [];
+          }),
+        )
+      ).flat();
     });
   }
-  async wall(p: Principal, q: CheckInQueryDto) {
+  async wall(p: Principal, q: CheckInWallQueryDto) {
     return this.run(p, false, async (tx) => {
       const date = checkInDate(q.date ?? beijingDay(), 36500),
         teamId = q.scopeType === 'TEAM' ? q.scopeId : undefined;
@@ -578,30 +587,52 @@ export class CheckIns implements OnModuleInit {
     const tx = this.access.db.client;
     await this.access.feature(tx, 'learning');
     await this.access.feature(tx, 'graph');
-    const teams = await tx.team.findMany({
-      where: { status: 'PUBLISHED', deletedAt: null },
-      select: { id: true, name: true },
-    });
-    const locales = await tx.locale.findMany({ where: { enabled: true } });
-    const rows = [];
-    for (const team of teams) {
-      let summary;
-      try {
-        summary = await this.summary(tx, team.id, q);
-      } catch (error) {
-        if (error instanceof BizException && error.code === 'NOT_FOUND') continue;
-        throw error;
-      }
-      if (summary.required > 0)
-        rows.push({
-          teamId: team.id,
-          name: resolveText(team.name, lang, locales).value,
-          weekStart: summary.weekStart,
-          weekEnd: summary.weekEnd,
-          attendanceRate: summary.attendanceRate,
+    const date = checkInDate(q.date ?? beijingDay(), 36500);
+    const cached = await this.cache.remember(
+      'learning/team-rankings',
+      { date },
+      lang,
+      ['teams', 'policies'],
+      180,
+      async () => {
+        const teams = await tx.team.findMany({
+          where: { status: 'PUBLISHED', deletedAt: null },
+          select: { id: true, name: true },
         });
-    }
-    rows.sort((a, b) => b.attendanceRate - a.attendanceRate || a.teamId.localeCompare(b.teamId));
+        const locales = await tx.locale.findMany({ where: { enabled: true } });
+        const rows = [];
+        for (const team of teams) {
+          let summary;
+          try {
+            summary = await this.summary(tx, team.id, { ...q, date });
+          } catch (error) {
+            if (error instanceof BizException && error.code === 'NOT_FOUND') continue;
+            throw error;
+          }
+          if (summary.required > 0)
+            rows.push({
+              teamId: team.id,
+              name: resolveText(team.name, lang, locales).value,
+              weekStart: summary.weekStart,
+              weekEnd: summary.weekEnd,
+              attendanceRate: summary.attendanceRate,
+            });
+        }
+        rows.sort(
+          (a, b) => b.attendanceRate - a.attendanceRate || a.teamId.localeCompare(b.teamId),
+        );
+        return rows;
+      },
+    );
+    const visible = new Set(
+      (
+        await tx.team.findMany({
+          where: { id: { in: cached.map((r) => r.teamId) }, status: 'PUBLISHED', deletedAt: null },
+          select: { id: true },
+        })
+      ).map((r) => r.id),
+    );
+    const rows = cached.filter((r) => visible.has(r.teamId));
     return pageResult(
       rows
         .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
@@ -662,7 +693,7 @@ export class CheckIns implements OnModuleInit {
       return leaveView(row);
     });
   }
-  async leaves(p: Principal, q: PlanListQueryDto, id?: string) {
+  async leaves(p: Principal, q: PlanListQueryDto, id?: string, lang = 'zh-CN') {
     return this.run(p, false, async (tx) => {
       if (p.typ === 'user' && q.scopeId) await this.access.manageTeam(tx, p, q.scopeId);
       const where: Prisma.LeaveRequestWhereInput = {
@@ -691,7 +722,8 @@ export class CheckIns implements OnModuleInit {
           select: { id: true, nickname: true },
         }),
       ]);
-      const names = new Map(teams.map((r) => [r.id, r.name])),
+      const locales = await tx.locale.findMany();
+      const names = new Map(teams.map((r) => [r.id, resolveText(r.name, lang, locales).value])),
         applicants = new Map(users.map((r) => [r.id, r.nickname]));
       const views = rows.map((r) => ({
         ...leaveView(r),

@@ -9,7 +9,10 @@ export const MIME_EXT: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/aac': 'aac',
   'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
   'video/webm': 'webm',
   'audio/webm': 'webm',
   'audio/wav': 'wav',
@@ -57,7 +60,21 @@ export function sniffFile(
       (data.length > 1 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0))
   )
     return { width: null, height: null };
-  if (['audio/mp4', 'video/mp4'].includes(mime) && data.subarray(4, 8).toString('ascii') === 'ftyp')
+  if (
+    ['audio/mp4', 'audio/x-m4a', 'video/mp4'].includes(mime) &&
+    data.subarray(4, 8).toString('ascii') === 'ftyp'
+  )
+    return { width: null, height: null };
+  if (mime === 'video/quicktime' && data.subarray(4, 12).toString('ascii') === 'ftypqt  ')
+    return { width: null, height: null };
+  // ADTS: 12-bit sync, zero layer bits and a valid sample-rate index.
+  if (
+    mime === 'audio/aac' &&
+    data.length >= 7 &&
+    data[0] === 0xff &&
+    (data[1] & 0xf6) === 0xf0 &&
+    ((data[2] >> 2) & 0x0f) < 13
+  )
     return { width: null, height: null };
   if (
     ['video/webm', 'audio/webm'].includes(mime) &&

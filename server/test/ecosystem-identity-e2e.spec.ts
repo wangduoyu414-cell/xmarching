@@ -304,7 +304,11 @@ describe('identity and scope assignment: actual HTTP / MySQL / Redis', () => {
       assignedCount: 1,
       placeholderCount: 0,
     });
-    expect((await http('get', '/api/v1/me/scopes', 'user1').expect(200)).body.data).toHaveLength(1);
+    const scopes = (await http('get', '/api/v1/me/scopes', 'user1').expect(200)).body.data;
+    expect(scopes).toHaveLength(1);
+    expect(scopes[0].name).toBe(
+      (await db.client.school.findUniqueOrThrow({ where: { id: schoolId } })).name,
+    );
     await db.client.scopeRole.update({
       where: { id: assigned.id },
       data: { endsAt: new Date(Date.now() - 1000) },

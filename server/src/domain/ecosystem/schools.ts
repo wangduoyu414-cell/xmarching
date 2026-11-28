@@ -20,6 +20,7 @@ import {
   schoolView,
   requestView,
   affiliationView,
+  memberDisplayName,
   schoolNotice,
 } from './school-access';
 import {
@@ -483,9 +484,15 @@ export class EcosystemSchools implements OnModuleInit {
           orderBy: { createdAt: 'desc' },
           ...(q ? { skip: (q.page - 1) * q.pageSize, take: q.pageSize } : {}),
         });
-        return q
-          ? pageResult(rows.map(affiliationView), await tx.schoolAffiliation.count({ where }), q)
-          : rows.map(affiliationView);
+        const users = await tx.user.findMany({
+          where: { id: { in: rows.map((r) => r.userId) } },
+          select: { id: true, nickname: true, birthDate: true, isMinor: true },
+        });
+        const items = rows.map((r) => ({
+          ...affiliationView(r),
+          displayName: memberDisplayName(users.find((u) => u.id === r.userId)),
+        }));
+        return q ? pageResult(items, await tx.schoolAffiliation.count({ where }), q) : items;
       },
       false,
     );

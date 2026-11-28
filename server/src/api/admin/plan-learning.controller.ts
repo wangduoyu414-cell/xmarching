@@ -1,3 +1,4 @@
+import { CheckInWallQueryDto } from '../../domain/courses/checkins.dto';
 import { Res } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
@@ -26,6 +27,7 @@ import {
 import { HomeworkService } from '../../domain/courses/homework';
 import {
   HomeworkQueryDto,
+  HomeworkReturnInputDto,
   HomeworkSubmissionQueryDto,
   HomeworkReviewInputDto,
   HomeworkReviewDto,
@@ -899,6 +901,29 @@ export class PlanLearningAdminController {
     );
   }
 
+  @Post('homework-submissions/:id/return')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_postHomeworkSubmissionsIdReturn',
+    summary: 'POST /api/admin/v1/homework-submissions/{id}/return',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_learning:write')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkSubmissionDto)
+  postHomeworkSubmissionsIdReturn(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkReturnInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.returnSubmission(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
   @Post('learn-orders/:id/confirm-offline')
   @ApiOperation({
     operationId: 'PlanLearningAdminController_postLearnOrdersIdConfirmOffline',
@@ -1049,7 +1074,7 @@ export class PlanLearningAdminController {
   @RequirePermissions('ecosystem_learning:read')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(CheckInWallDto)
-  getCheckInWalls(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+  getCheckInWalls(@Req() req: HttpRequest, @Query() query: CheckInWallQueryDto) {
     return this.checkins.wall(req.principal!, query);
   }
 

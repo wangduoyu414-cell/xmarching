@@ -57,6 +57,9 @@ model Homework {
 }
 
 model HomeworkSubmission {
+  attempt              Int     @default(1)
+  previousSubmissionId String? @map("previous_submission_id") @db.Char(26)
+  returnReason         String? @map("return_reason") @db.Text
   id              String   @id @db.Char(26)
   homeworkId      String   @map("homework_id") @db.Char(26)
   userId          String   @map("user_id") @db.Char(26)
@@ -78,7 +81,7 @@ model HomeworkSubmission {
   version         Int      @default(1)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
-  @@unique([homeworkId, userId])
+  @@unique([homeworkId, userId, attempt])
   @@index([userId, submittedAt])
   @@index([retainUntil])
   @@map("homework_submissions")
