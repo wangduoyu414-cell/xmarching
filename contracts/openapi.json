@@ -20633,7 +20633,7 @@
     },
     "/api/v1/disclosures": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphPublicController_getDisclosures",
         "parameters": [
           {
@@ -20867,16 +20867,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -20889,11 +20879,11 @@
           }
         },
         "security": [],
-        "summary": "DRAFT · GET /api/v1/disclosures",
+        "summary": "GET /api/v1/disclosures",
         "tags": [
           "Plan · graph · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/v1/follows": {
@@ -28028,7 +28018,7 @@
     },
     "/api/admin/v1/disclosures": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_getDisclosures",
         "parameters": [
           {
@@ -28262,16 +28252,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -28291,14 +28271,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/disclosures",
+        "summary": "GET /api/admin/v1/disclosures",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_postDisclosures",
         "parameters": [
           {
@@ -28433,16 +28413,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -28462,11 +28432,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/disclosures",
+        "summary": "POST /api/admin/v1/disclosures",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/music": {
@@ -29317,7 +29287,7 @@
     },
     "/api/admin/v1/seed-entries": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_getSeedEntries",
         "parameters": [
           {
@@ -29551,16 +29521,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -29580,14 +29540,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/seed-entries",
+        "summary": "GET /api/admin/v1/seed-entries",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_postSeedEntries",
         "parameters": [
           {
@@ -29722,16 +29682,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -29751,11 +29701,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · POST /api/admin/v1/seed-entries",
+        "summary": "POST /api/admin/v1/seed-entries",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/shows": {
@@ -30477,7 +30427,7 @@
     },
     "/api/admin/v1/disclosures/{id}": {
       "delete": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_deleteDisclosuresId",
         "parameters": [
           {
@@ -30610,16 +30560,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -30639,14 +30579,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · DELETE /api/admin/v1/disclosures/{id}",
+        "summary": "DELETE /api/admin/v1/disclosures/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_getDisclosuresId",
         "parameters": [
           {
@@ -30749,16 +30689,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -30778,14 +30708,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/disclosures/{id}",
+        "summary": "GET /api/admin/v1/disclosures/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_patchDisclosuresId",
         "parameters": [
           {
@@ -30928,16 +30858,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -30957,11 +30877,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/disclosures/{id}",
+        "summary": "PATCH /api/admin/v1/disclosures/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/music/{id}": {
@@ -31884,7 +31804,7 @@
     },
     "/api/admin/v1/seed-entries/{id}": {
       "delete": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_deleteSeedEntriesId",
         "parameters": [
           {
@@ -32017,16 +31937,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -32046,14 +31956,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · DELETE /api/admin/v1/seed-entries/{id}",
+        "summary": "DELETE /api/admin/v1/seed-entries/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_getSeedEntriesId",
         "parameters": [
           {
@@ -32156,16 +32066,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -32185,14 +32085,14 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/seed-entries/{id}",
+        "summary": "GET /api/admin/v1/seed-entries/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       },
       "patch": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。",
         "operationId": "PlanGraphAdminController_patchSeedEntriesId",
         "parameters": [
           {
@@ -32335,16 +32235,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -32364,11 +32254,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · PATCH /api/admin/v1/seed-entries/{id}",
+        "summary": "PATCH /api/admin/v1/seed-entries/{id}",
         "tags": [
           "Plan · graph · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/shows/{id}": {
@@ -84672,7 +84562,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrganizationPatchDto"
+                "$ref": "#/components/schemas/OrganizationAdminPatchDto"
               }
             }
           }
@@ -171485,12 +171375,18 @@
           "data"
         ]
       },
-      "PlanTargetDto": {
+      "DisclosureTargetDto": {
         "type": "object",
         "properties": {
           "targetType": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "enum": [
+              "ORG",
+              "GEAR",
+              "EVENT",
+              "PRODUCT"
+            ]
           },
           "targetId": {
             "type": "string",
@@ -171545,7 +171441,7 @@
           "targets": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PlanTargetDto"
+              "$ref": "#/components/schemas/DisclosureTargetDto"
             }
           },
           "startsAt": {
@@ -173604,7 +173500,7 @@
           "targets": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PlanTargetDto"
+              "$ref": "#/components/schemas/DisclosureTargetDto"
             }
           },
           "startsAt": {
@@ -173957,6 +173853,17 @@
       "SeedEntryInputDto": {
         "type": "object",
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "CANDIDATE",
+              "INVITED",
+              "JOINED",
+              "DECLINED",
+              "PAUSED"
+            ],
+            "default": "CANDIDATE"
+          },
           "program": {
             "type": "string",
             "enum": [
@@ -173968,7 +173875,12 @@
           },
           "targetType": {
             "type": "string",
-            "maxLength": 200
+            "enum": [
+              "EXPERT",
+              "PERSON",
+              "ORG",
+              "TEAM"
+            ]
           },
           "targetId": {
             "type": "string",
@@ -174125,7 +174037,7 @@
           "targets": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PlanTargetDto"
+              "$ref": "#/components/schemas/DisclosureTargetDto"
             }
           },
           "startsAt": {
@@ -174252,6 +174164,17 @@
       "SeedEntryPatchDto": {
         "type": "object",
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "CANDIDATE",
+              "INVITED",
+              "JOINED",
+              "DECLINED",
+              "PAUSED"
+            ],
+            "default": "CANDIDATE"
+          },
           "program": {
             "type": "string",
             "enum": [
@@ -174263,7 +174186,12 @@
           },
           "targetType": {
             "type": "string",
-            "maxLength": 200
+            "enum": [
+              "EXPERT",
+              "PERSON",
+              "ORG",
+              "TEAM"
+            ]
           },
           "targetId": {
             "type": "string",
@@ -184850,6 +184778,12 @@
           "foundingPartner": {
             "type": "boolean"
           },
+          "foundingBenefits": {
+            "type": "string"
+          },
+          "foundingObligations": {
+            "type": "string"
+          },
           "foundingPartnerUntil": {
             "type": "string",
             "maxLength": 200,
@@ -186372,6 +186306,91 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "OrganizationAdminPatchDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "FACTORY",
+              "BRAND",
+              "DEALER",
+              "REPAIR_RENTAL",
+              "STUDIO",
+              "SERVICE",
+              "PERFORMANCE_TROUPE",
+              "AGENCY",
+              "ASSOCIATION",
+              "TRAINING",
+              "BASE",
+              "OTHER"
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "regionCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "logoFileId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "intro": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "foundingPartner": {
+            "type": "boolean"
+          },
+          "foundingPartnerUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "foundingBenefits": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "foundingObligations": {
+            "type": "string",
+            "maxLength": 20000
           }
         },
         "required": [

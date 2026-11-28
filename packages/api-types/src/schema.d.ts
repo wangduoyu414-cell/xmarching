@@ -1739,8 +1739,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/v1/disclosures
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/v1/disclosures
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         get: operations["PlanGraphPublicController_getDisclosures"];
         put?: never;
@@ -2492,14 +2492,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/disclosures
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/disclosures
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         get: operations["PlanGraphAdminController_getDisclosures"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/disclosures
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/disclosures
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         post: operations["PlanGraphAdminController_postDisclosures"];
         delete?: never;
@@ -2564,14 +2564,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/seed-entries
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/seed-entries
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         get: operations["PlanGraphAdminController_getSeedEntries"];
         put?: never;
         /**
-         * DRAFT · POST /api/admin/v1/seed-entries
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/admin/v1/seed-entries
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         post: operations["PlanGraphAdminController_postSeedEntries"];
         delete?: never;
@@ -2652,22 +2652,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/disclosures/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/disclosures/{id}
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         get: operations["PlanGraphAdminController_getDisclosuresId"];
         put?: never;
         post?: never;
         /**
-         * DRAFT · DELETE /api/admin/v1/disclosures/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * DELETE /api/admin/v1/disclosures/{id}
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         delete: operations["PlanGraphAdminController_deleteDisclosuresId"];
         options?: never;
         head?: never;
         /**
-         * DRAFT · PATCH /api/admin/v1/disclosures/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PATCH /api/admin/v1/disclosures/{id}
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         patch: operations["PlanGraphAdminController_patchDisclosuresId"];
         trace?: never;
@@ -2736,22 +2736,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DRAFT · GET /api/admin/v1/seed-entries/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * GET /api/admin/v1/seed-entries/{id}
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         get: operations["PlanGraphAdminController_getSeedEntriesId"];
         put?: never;
         post?: never;
         /**
-         * DRAFT · DELETE /api/admin/v1/seed-entries/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * DELETE /api/admin/v1/seed-entries/{id}
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         delete: operations["PlanGraphAdminController_deleteSeedEntriesId"];
         options?: never;
         head?: never;
         /**
-         * DRAFT · PATCH /api/admin/v1/seed-entries/{id}
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * PATCH /api/admin/v1/seed-entries/{id}
+         * @description 公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。
          */
         patch: operations["PlanGraphAdminController_patchSeedEntriesId"];
         trace?: never;
@@ -15306,8 +15306,9 @@ export interface components {
         BackfillSettingDtoResponse: {
             data: components["schemas"]["BackfillSettingDto"];
         };
-        PlanTargetDto: {
-            targetType: string;
+        DisclosureTargetDto: {
+            /** @enum {string} */
+            targetType: "ORG" | "GEAR" | "EVENT" | "PRODUCT";
             targetId: string;
         };
         DisclosureDto: {
@@ -15322,7 +15323,7 @@ export interface components {
             statement: {
                 [key: string]: string;
             };
-            targets: components["schemas"]["PlanTargetDto"][];
+            targets: components["schemas"]["DisclosureTargetDto"][];
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */
@@ -15809,7 +15810,7 @@ export interface components {
             statement: {
                 [key: string]: string;
             };
-            targets: components["schemas"]["PlanTargetDto"][];
+            targets: components["schemas"]["DisclosureTargetDto"][];
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */
@@ -15899,9 +15900,15 @@ export interface components {
             data: components["schemas"]["SeedEntryDtoPageDto"];
         };
         SeedEntryInputDto: {
+            /**
+             * @default CANDIDATE
+             * @enum {string}
+             */
+            status: "CANDIDATE" | "INVITED" | "JOINED" | "DECLINED" | "PAUSED";
             /** @enum {string} */
             program: "EXPERT" | "TEACHER" | "ORG" | "TEAM";
-            targetType: string;
+            /** @enum {string} */
+            targetType: "EXPERT" | "PERSON" | "ORG" | "TEAM";
             targetId: string;
             contactNote?: string;
             owner?: string;
@@ -15935,7 +15942,7 @@ export interface components {
             statement?: {
                 [key: string]: string;
             };
-            targets?: components["schemas"]["PlanTargetDto"][];
+            targets?: components["schemas"]["DisclosureTargetDto"][];
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */
@@ -15978,9 +15985,15 @@ export interface components {
             version: number;
         };
         SeedEntryPatchDto: {
+            /**
+             * @default CANDIDATE
+             * @enum {string}
+             */
+            status: "CANDIDATE" | "INVITED" | "JOINED" | "DECLINED" | "PAUSED";
             /** @enum {string} */
             program?: "EXPERT" | "TEACHER" | "ORG" | "TEAM";
-            targetType?: string;
+            /** @enum {string} */
+            targetType?: "EXPERT" | "PERSON" | "ORG" | "TEAM";
             targetId?: string;
             contactNote?: string;
             owner?: string;
@@ -18356,6 +18369,8 @@ export interface components {
             /** @enum {string} */
             membershipStatus: "NONE" | "ACTIVE" | "GRACE" | "EXPIRED";
             foundingPartner: boolean;
+            foundingBenefits?: string;
+            foundingObligations?: string;
             /** Format: date-time */
             foundingPartnerUntil?: string;
             partnerId?: string;
@@ -18709,6 +18724,29 @@ export interface components {
             priority?: number;
             enabled?: boolean;
             version: number;
+        };
+        OrganizationAdminPatchDto: {
+            slug?: string;
+            name?: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            type?: "FACTORY" | "BRAND" | "DEALER" | "REPAIR_RENTAL" | "STUDIO" | "SERVICE" | "PERFORMANCE_TROUPE" | "AGENCY" | "ASSOCIATION" | "TRAINING" | "BASE" | "OTHER";
+            categories?: string[];
+            regionCode?: string;
+            city?: string;
+            logoFileId?: string;
+            intro?: {
+                [key: string]: string;
+            };
+            /** Format: uri */
+            website?: string;
+            version: number;
+            foundingPartner?: boolean;
+            /** Format: date-time */
+            foundingPartnerUntil?: string | null;
+            foundingBenefits?: string;
+            foundingObligations?: string;
         };
         InvoiceIssueInputDto: {
             fileId: string;
@@ -38647,15 +38685,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -43513,15 +43542,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -43622,15 +43642,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44200,15 +44211,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -44309,15 +44311,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44859,15 +44852,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -44966,15 +44950,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45084,15 +45059,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45834,15 +45800,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -45941,15 +45898,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46059,15 +46007,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78769,7 +78708,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrganizationPatchDto"];
+                "application/json": components["schemas"]["OrganizationAdminPatchDto"];
             };
         };
         responses: {

@@ -130,6 +130,31 @@ export async function seedGraphDemo(db: PrismaClient, adminId: string, seasonId:
         categories: ['DEMO_ARRANGEMENT'],
       },
     });
+    await tx.disclosure.upsert({
+      where: { id: demoId('graph:disclosure') },
+      update: {},
+      create: {
+        id: demoId('graph:disclosure'),
+        relationType: 'AGENT',
+        statement: { 'zh-CN': '演示：联盟为该机构的代理；不代表真实商业关系。' },
+        targets: [{ targetType: 'ORG', targetId: orgId }],
+        public: false,
+      },
+    });
+    await tx.seedProgramEntry.upsert({
+      where: { id: demoId('graph:seed') },
+      update: {},
+      create: {
+        id: demoId('graph:seed'),
+        program: 'ORG',
+        targetType: 'ORG',
+        targetId: orgId,
+        owner: adminId,
+        status: 'CANDIDATE',
+        benefits: '待商定（演示）',
+        obligations: '提供真实服务资料（演示）',
+      },
+    });
     await tx.orgMember.upsert({
       where: { orgId_userId: { orgId, userId } },
       update: {},

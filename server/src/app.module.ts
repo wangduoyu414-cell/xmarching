@@ -1,3 +1,4 @@
+import { Disclosures } from './domain/ecosystem/disclosures';
 import { Backfill } from './domain/ecosystem/backfill';
 import { GraphMaintenance } from './domain/ecosystem/graph-maintenance';
 import { GraphSharing } from './domain/ecosystem/graph-sharing';
@@ -358,6 +359,7 @@ import { EcosystemMetrics } from './domain/ecosystem/metrics';
     EcosystemSchools,
     TeamInvites,
     GraphAccess,
+    Disclosures,
     Backfill,
     GraphMaintenance,
     GraphSharing,

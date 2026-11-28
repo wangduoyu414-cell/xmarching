@@ -105,6 +105,24 @@ export class OrganizationPatchDto extends PartialType(OrganizationInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
+export class OrganizationAdminPatchDto extends OrganizationPatchDto {
+  @ApiPropertyOptional({ type: Boolean }) @IsOptional() @IsBoolean() foundingPartner?: boolean;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional()
+  @IsDateString()
+  foundingPartnerUntil?: string | null;
+  @ApiPropertyOptional({ type: String, maxLength: 20000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  foundingBenefits?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 20000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  foundingObligations?: string;
+}
+
 export class OrganizationDto extends PlanRecordDto {
   @ApiPropertyOptional({ type: String }) mergedIntoId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -160,6 +178,8 @@ export class OrganizationDto extends PlanRecordDto {
   membershipStatus!: 'NONE' | 'ACTIVE' | 'GRACE' | 'EXPIRED';
   @ApiProperty({ type: 'boolean' })
   foundingPartner!: boolean;
+  @ApiPropertyOptional({ type: String }) foundingBenefits?: string;
+  @ApiPropertyOptional({ type: String }) foundingObligations?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   foundingPartnerUntil?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })

@@ -80,6 +80,8 @@ const readonlyFields: Record<GraphKind, string[]> = {
     'membershipStatus',
     'foundingPartner',
     'foundingPartnerUntil',
+    'foundingBenefits',
+    'foundingObligations',
     'partnerId',
     'baseId',
     'payoutStatus',
@@ -105,6 +107,14 @@ export class GraphCatalog {
           .filter((k) => row[k] !== null && row[k] !== undefined && !(publicView && k === 'userId'))
           .map((k) => [k, row[k] instanceof Date ? row[k].toISOString() : row[k]]),
       ),
+      ...(publicView && kind === 'orgs'
+        ? {
+            foundingPartner:
+              row.foundingPartner === true &&
+              row.foundingPartnerUntil instanceof Date &&
+              row.foundingPartnerUntil > new Date(),
+          }
+        : {}),
     };
   }
   async row(tx: GraphTx, kind: GraphKind, id: string, follow = true): Promise<Row> {
@@ -206,6 +216,32 @@ export class GraphCatalog {
     const data = Object.fromEntries(
       fields[kind].filter((k) => input[k] !== undefined).map((k) => [k, input[k]]),
     );
+    if (kind === 'orgs' && p.typ === 'admin') {
+      for (const key of [
+        'foundingPartner',
+        'foundingPartnerUntil',
+        'foundingBenefits',
+        'foundingObligations',
+      ])
+        if (input[key] !== undefined)
+          data[key] =
+            key === 'foundingPartnerUntil'
+              ? input[key]
+                ? new Date(String(input[key]))
+                : null
+              : input[key];
+      const effective = { ...old, ...data };
+      if (
+        effective.foundingPartner &&
+        (!(effective.foundingPartnerUntil instanceof Date) ||
+          !Number.isFinite(+effective.foundingPartnerUntil) ||
+          !String(effective.foundingBenefits ?? '').trim() ||
+          !String(effective.foundingObligations ?? '').trim())
+      )
+        throw new BizException('VALIDATION_FAILED', 400, {
+          message: '请填写合作标识到期日、权益和义务',
+        });
+    }
     for (const k of [
       'displayName',
       'slug',

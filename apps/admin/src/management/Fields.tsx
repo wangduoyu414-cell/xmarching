@@ -453,6 +453,7 @@ export function Field({
         ? pick(['保留的主档案', 'Canonical record to keep'])
         : label(name, locale),
     id = useId();
+  const { can, me } = useAuth();
   const { locales } = useContentLocales(),
     f = fieldSpec(schema);
   let control;
@@ -498,7 +499,24 @@ export function Field({
     ) : (
       <Input disabled placeholder={pick(['随装备模块开放', 'Available with gear records'])} />
     );
-  } else if (name === 'linkTarget' && context.linkType === 'NONE') return null;
+  } else if (name === 'owner' && context.program)
+    control = can('admin:manage') ? (
+      <ReferenceSelect resource="admins" labelText={l} value={value} onChange={onChange} />
+    ) : (
+      <Select
+        aria-label={l}
+        allowClear
+        value={typeof value === 'string' ? value : undefined}
+        onChange={(v) => onChange(v ?? '')}
+        options={[
+          ...(me ? [{ value: me.id, label: me.displayName }] : []),
+          ...(value && value !== me?.id
+            ? [{ value: String(value), label: pick(['当前负责人', 'Current owner']) }]
+            : []),
+        ]}
+      />
+    );
+  else if (name === 'linkTarget' && context.linkType === 'NONE') return null;
   else if (
     name === 'linkTarget' &&
     ['ARTICLE', 'EVENT', 'PRODUCT', 'WORK', 'PAGE'].includes(String(context.linkType))
@@ -530,6 +548,9 @@ export function Field({
       BASE: 'bases',
       ARTICLE: 'articles',
       PRODUCT: 'products',
+      PERSON: 'people',
+      TEAM: 'teams',
+      ORG: 'orgs',
     };
     control =
       name === 'targetId' && context.template ? (

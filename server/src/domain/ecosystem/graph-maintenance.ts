@@ -166,6 +166,34 @@ export class GraphMaintenance {
               });
 
             if (kind === 'TEAM' || kind === 'ORG') await this.scope(tx, kind, source, target);
+            await tx.seedProgramEntry.updateMany({
+              where: { targetType: kind, targetId: source },
+              data: { targetId: target, version: { increment: 1 } },
+            });
+            if (kind === 'ORG')
+              for (const disclosure of await tx.disclosure.findMany({
+                where: { targets: { array_contains: [{ targetType: kind, targetId: source }] } },
+              })) {
+                const targets = (
+                  disclosure.targets as { targetType: string; targetId: string }[]
+                ).map((t) =>
+                  t.targetType === kind && t.targetId === source ? { ...t, targetId: target } : t,
+                );
+                await tx.disclosure.update({
+                  where: { id: disclosure.id },
+                  data: {
+                    targets: targets.filter(
+                      (t, i) =>
+                        targets.findIndex(
+                          (other) =>
+                            other.targetType === t.targetType && other.targetId === t.targetId,
+                        ) === i,
+                    ),
+                    version: { increment: 1 },
+                  },
+                });
+              }
+
             // Preserve the user's existing choice if they already follow the canonical record.
             const followers = await tx.follow.findMany({
               where: { targetType: kind, targetId: target },
@@ -206,12 +234,10 @@ export class GraphMaintenance {
               });
               await tx.team.update({ where: { id: target }, data: { version: { increment: 1 } } });
             } else {
-              await this.catalog
-                .store(tx, kinds[kind])
-                .update({
-                  where: { id: source },
-                  data: { mergedIntoId: target, status: 'MERGED', version: { increment: 1 } },
-                });
+              await this.catalog.store(tx, kinds[kind]).update({
+                where: { id: source },
+                data: { mergedIntoId: target, status: 'MERGED', version: { increment: 1 } },
+              });
               await this.catalog
                 .store(tx, kinds[kind])
                 .update({ where: { id: target }, data: { version: { increment: 1 } } });

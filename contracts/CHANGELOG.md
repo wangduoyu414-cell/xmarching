@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.14 利益关系与种子名单
+
+- 实现 11 项草案操作；公开说明按目标可见性与有效期过滤，种子记录只在后台管理。新增 DisclosureTargetDto 限定对象类型，SeedEntryInputDto 增加可选 status。
+- 机构后台 PATCH 改用 OrganizationAdminPatchDto，可编辑合作标识/期限/权益/义务；公开 OrganizationDto 新增权益和义务，到期标识自动失效，普通机构编辑无此权限。
+- 档案合并迁移两类引用；新增迁移和默认不公开的演示数据。OpenAPI/api-types 同步；证据见 [利益关系交付](../docs/handoff/backend-disclosures-report.md)。
+
 ## 2026-11-28 · WP1.13 历史补录与合并
 
 - 实现 9 项后台草案操作，新增 Excel 模板下载与公开补录提示；557 操作（230 实现、22 沿用、305 草案），OpenAPI 和 api-types 已同步。

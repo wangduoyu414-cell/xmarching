@@ -2661,6 +2661,8 @@ model Organization {
   claimStatus          String    @default("UNCLAIMED") @map("claim_status") @db.VarChar(20)
   membershipStatus     String    @default("NONE") @map("membership_status") @db.VarChar(20)
   foundingPartner      Boolean   @default(false) @map("founding_partner")
+  foundingBenefits     String?   @map("founding_benefits") @db.Text
+  foundingObligations  String?   @map("founding_obligations") @db.Text
   foundingPartnerUntil DateTime? @map("founding_partner_until") @db.DateTime(3)
   partnerId            String?   @unique @map("partner_id") @db.Char(26)
   baseId               String?   @unique @map("base_id") @db.Char(26)
@@ -2703,4 +2705,42 @@ model OrgCategory {
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("org_categories")
+}
+
+model Disclosure {
+  id           String    @id @db.Char(26)
+  relationType String    @map("relation_type") @db.VarChar(30)
+  statement    Json
+  targets      Json
+  startsAt     DateTime? @map("starts_at") @db.DateTime(3)
+  endsAt       DateTime? @map("ends_at") @db.DateTime(3)
+  public       Boolean   @default(false)
+  deletedAt    DateTime? @map("deleted_at") @db.DateTime(3)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([public, startsAt, endsAt])
+  @@map("disclosures")
+}
+
+model SeedProgramEntry {
+  id          String    @id @db.Char(26)
+  program     String    @db.VarChar(16)
+  targetType  String    @map("target_type") @db.VarChar(20)
+  targetId    String    @map("target_id") @db.Char(26)
+  contactNote String?   @map("contact_note") @db.Text
+  status      String    @default("CANDIDATE") @db.VarChar(16)
+  owner       String?   @db.Char(26)
+  benefits    String?   @db.Text
+  obligations String?   @db.Text
+  followUpAt  DateTime? @map("follow_up_at") @db.DateTime(3)
+  deletedAt   DateTime? @map("deleted_at") @db.DateTime(3)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([program, targetType, targetId])
+  @@index([status, followUpAt])
+  @@map("seed_program_entries")
 }

@@ -784,6 +784,12 @@ export class BackfillBatchDto {
   createdAt!: string;
 }
 
+export class DisclosureTargetDto extends PlanTargetDto {
+  @ApiProperty({ enum: ['ORG', 'GEAR', 'EVENT', 'PRODUCT'] })
+  @IsIn(['ORG', 'GEAR', 'EVENT', 'PRODUCT'])
+  declare targetType: string;
+}
+
 export class DisclosureInputDto {
   @ApiProperty({
     enum: [
@@ -819,13 +825,13 @@ export class DisclosureInputDto {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   @IsObject()
   statement!: Record<string, string>;
-  @ApiProperty({ type: () => PlanTargetDto, isArray: true })
+  @ApiProperty({ type: () => DisclosureTargetDto, isArray: true })
   @IsArray()
   @ArrayMaxSize(200)
   @IsDefined()
   @ValidateNested({ each: true })
-  @Type(() => PlanTargetDto)
-  targets!: PlanTargetDto[];
+  @Type(() => DisclosureTargetDto)
+  targets!: DisclosureTargetDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   @IsOptional()
   @IsDateString()
@@ -867,8 +873,8 @@ export class DisclosureDto extends PlanRecordDto {
     | 'OTHER';
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   statement!: Record<string, string>;
-  @ApiProperty({ type: () => PlanTargetDto, isArray: true })
-  targets!: PlanTargetDto[];
+  @ApiProperty({ type: () => DisclosureTargetDto, isArray: true })
+  targets!: DisclosureTargetDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   startsAt?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
@@ -878,12 +884,18 @@ export class DisclosureDto extends PlanRecordDto {
 }
 
 export class SeedEntryInputDto {
+  @ApiPropertyOptional({
+    enum: ['CANDIDATE', 'INVITED', 'JOINED', 'DECLINED', 'PAUSED'],
+    default: 'CANDIDATE',
+  })
+  @IsOptional()
+  @IsIn(['CANDIDATE', 'INVITED', 'JOINED', 'DECLINED', 'PAUSED'])
+  status?: 'CANDIDATE' | 'INVITED' | 'JOINED' | 'DECLINED' | 'PAUSED';
   @ApiProperty({ enum: ['EXPERT', 'TEACHER', 'ORG', 'TEAM'] })
   @IsIn(['EXPERT', 'TEACHER', 'ORG', 'TEAM'])
   program!: 'EXPERT' | 'TEACHER' | 'ORG' | 'TEAM';
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  @IsString()
-  @MaxLength(200)
+  @ApiProperty({ enum: ['EXPERT', 'PERSON', 'ORG', 'TEAM'] })
+  @IsIn(['EXPERT', 'PERSON', 'ORG', 'TEAM'])
   targetType!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()

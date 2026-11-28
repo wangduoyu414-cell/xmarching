@@ -184,7 +184,7 @@ function OrgMembers({ row }: { row: Row }) {
 }
 export function GraphPage({ organizations = false }: { organizations?: boolean }) {
   const { pick } = useI18n(),
-    { can } = useAuth();
+    { can, me } = useAuth();
   const tabs = organizations
     ? [
         {
@@ -290,6 +290,45 @@ export function GraphPage({ organizations = false }: { organizations?: boolean }
                     allowed: (r) => r.status === 'ACTIVE',
                   },
                 ],
+              }}
+            />
+          ),
+        },
+        {
+          key: 'disclosures',
+          label: pick(['利益关系说明', 'Disclosures']),
+          children: (
+            <ResourceTable
+              resource={{
+                list: 'disclosures',
+                detail: 'disclosures/{id}',
+                columns: ['relationType', 'statement', 'public', 'startsAt', 'endsAt'],
+                write: graphWrite,
+                idempotent: true,
+                filters: ['targetType', 'targetId'],
+                createPreset: () => ({ public: false, targets: [] }),
+              }}
+            />
+          ),
+        },
+        {
+          key: 'seeds',
+          label: pick(['种子名单', 'Seed programs']),
+          children: (
+            <ResourceTable
+              resource={{
+                list: 'seed-entries',
+                detail: 'seed-entries/{id}',
+                columns: ['program', 'targetType', 'targetId', 'status', 'owner', 'followUpAt'],
+                write: graphWrite,
+                idempotent: true,
+                filters: ['status', 'category'],
+                createPreset: () => ({
+                  status: 'CANDIDATE',
+                  program: 'ORG',
+                  targetType: 'ORG',
+                  owner: me?.id,
+                }),
               }}
             />
           ),

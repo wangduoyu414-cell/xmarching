@@ -1,3 +1,4 @@
+import { Disclosures } from '../../domain/ecosystem/disclosures';
 import { Backfill } from '../../domain/ecosystem/backfill';
 import { BackfillSettingDto } from '../../domain/ecosystem/graph.dto';
 import { Response } from 'express';
@@ -33,8 +34,6 @@ import {
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   PersonDto,
   TeamMemberInputDto,
@@ -66,6 +65,7 @@ import { PlanOkDto, PlanReasonDto, PlanListQueryDto } from '../../domain/ecosyst
 @Controller('/api/v1')
 export class PlanGraphPublicController {
   constructor(
+    private readonly disclosures: Disclosures,
     private readonly backfill: Backfill,
     private readonly sharing: GraphSharing,
     private readonly invites: TeamInvites,
@@ -89,23 +89,15 @@ export class PlanGraphPublicController {
   @Get('disclosures')
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getDisclosures',
-    summary: 'DRAFT · GET /api/v1/disclosures',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/v1/disclosures',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiDataResponse(DisclosureDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getDisclosures(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphPublicController_getDisclosures',
-    });
+  @Header('Cache-Control', 'no-store')
+  getDisclosures(@Query() query: PlanListQueryDto) {
+    return this.disclosures.publicList(query);
   }
 
   @Delete('follows')

@@ -1,3 +1,4 @@
+import { OrganizationAdminPatchDto } from '../../domain/ecosystem/organizations.dto';
 import { GraphCatalog } from '../../domain/ecosystem/graph-catalog';
 import { GraphOrganizations } from '../../domain/ecosystem/graph-organizations';
 import { HttpRequest } from '../../common/http';
@@ -29,7 +30,6 @@ import { ErrorResponseDto } from '../../common/response.dto';
 import { BizException } from '../../common/errors/biz.exception';
 import {
   OrganizationInputDto,
-  OrganizationPatchDto,
   OrganizationDto,
   OrgCategoryInputDto,
   OrgCategoryPatchDto,
@@ -481,7 +481,7 @@ export class PlanOrganizationsAdminController {
   patchOrgsId(
     @Req() req: HttpRequest,
     @Param('id') id: string,
-    @Body() input: OrganizationPatchDto,
+    @Body() input: OrganizationAdminPatchDto,
   ) {
     return planWrite(this.idem, req, () =>
       this.catalog.save('orgs', req.principal!, input, auditActor(req), id),

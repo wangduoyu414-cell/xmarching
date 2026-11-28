@@ -1,3 +1,4 @@
+import { Disclosures } from '../../domain/ecosystem/disclosures';
 import { Backfill } from '../../domain/ecosystem/backfill';
 import { GraphMaintenance } from '../../domain/ecosystem/graph-maintenance';
 import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
@@ -43,11 +44,9 @@ import {
   Delete,
   HttpCode,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   PersonInputDto,
   PersonPatchDto,
@@ -78,6 +77,7 @@ import { PlanOkDto, PlanVersionDto, PlanListQueryDto } from '../../domain/ecosys
 @Controller('/api/admin/v1')
 export class PlanGraphAdminController {
   constructor(
+    private readonly disclosures: Disclosures,
     private readonly backfill: Backfill,
     private readonly maintenance: GraphMaintenance,
     private readonly sharing: GraphSharing,
@@ -183,47 +183,32 @@ export class PlanGraphAdminController {
   @Get('disclosures')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getDisclosures',
-    summary: 'DRAFT · GET /api/admin/v1/disclosures',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/disclosures',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(DisclosureDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getDisclosures(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getDisclosures',
-    });
+  getDisclosures(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.disclosures.list(req.principal!, 'disclosures', query);
   }
 
   @Post('disclosures')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postDisclosures',
-    summary: 'DRAFT · POST /api/admin/v1/disclosures',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/disclosures',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(DisclosureDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postDisclosures(@Body() _input: DisclosureInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postDisclosures',
-    });
+  @TransactionalAudit()
+  postDisclosures(@Req() req: HttpRequest, @Body() input: DisclosureInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.disclosures.saveDisclosure(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('music')
@@ -291,47 +276,32 @@ export class PlanGraphAdminController {
   @Get('seed-entries')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getSeedEntries',
-    summary: 'DRAFT · GET /api/admin/v1/seed-entries',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/seed-entries',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiDataResponse(SeedEntryDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSeedEntries(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getSeedEntries',
-    });
+  getSeedEntries(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.disclosures.list(req.principal!, 'seeds', query);
   }
 
   @Post('seed-entries')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postSeedEntries',
-    summary: 'DRAFT · POST /api/admin/v1/seed-entries',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /api/admin/v1/seed-entries',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @HttpCode(200)
   @ApiDataResponse(SeedEntryDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSeedEntries(@Body() _input: SeedEntryInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_postSeedEntries',
-    });
+  @TransactionalAudit()
+  postSeedEntries(@Req() req: HttpRequest, @Body() input: SeedEntryInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.disclosures.saveSeed(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('shows')
@@ -401,71 +371,54 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_deleteDisclosuresId',
-    summary: 'DRAFT · DELETE /api/admin/v1/disclosures/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/disclosures/{id}',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteDisclosuresId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_deleteDisclosuresId',
-    });
+  @TransactionalAudit()
+  deleteDisclosuresId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.disclosures.remove(req.principal!, 'disclosures', id, auditActor(req)),
+    );
   }
 
   @Get('disclosures/:id')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getDisclosuresId',
-    summary: 'DRAFT · GET /api/admin/v1/disclosures/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/disclosures/{id}',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(DisclosureDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getDisclosuresId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getDisclosuresId',
-    });
+  getDisclosuresId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.disclosures.list(req.principal!, 'disclosures', new PlanListQueryDto(), id);
   }
 
   @Patch('disclosures/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_patchDisclosuresId',
-    summary: 'DRAFT · PATCH /api/admin/v1/disclosures/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/disclosures/{id}',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(DisclosureDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchDisclosuresId(@Body() _input: DisclosurePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_patchDisclosuresId',
-    });
+  @TransactionalAudit()
+  patchDisclosuresId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: DisclosurePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.disclosures.saveDisclosure(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Delete('music/:id')
@@ -576,71 +529,54 @@ export class PlanGraphAdminController {
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_deleteSeedEntriesId',
-    summary: 'DRAFT · DELETE /api/admin/v1/seed-entries/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'DELETE /api/admin/v1/seed-entries/{id}',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(PlanOkDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  deleteSeedEntriesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_deleteSeedEntriesId',
-    });
+  @TransactionalAudit()
+  deleteSeedEntriesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.disclosures.remove(req.principal!, 'seeds', id, auditActor(req)),
+    );
   }
 
   @Get('seed-entries/:id')
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getSeedEntriesId',
-    summary: 'DRAFT · GET /api/admin/v1/seed-entries/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/seed-entries/{id}',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SeedEntryDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSeedEntriesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_getSeedEntriesId',
-    });
+  getSeedEntriesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.disclosures.list(req.principal!, 'seeds', new PlanListQueryDto(), id);
   }
 
   @Patch('seed-entries/:id')
   @PlanMutation()
   @ApiOperation({
     operationId: 'PlanGraphAdminController_patchSeedEntriesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/seed-entries/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /api/admin/v1/seed-entries/{id}',
+    description: '公开说明按有效期和关联档案可见性过滤；种子跟进记录仅后台可见。',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(SeedEntryDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchSeedEntriesId(@Body() _input: SeedEntryPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'graph',
-      operationId: 'PlanGraphAdminController_patchSeedEntriesId',
-    });
+  @TransactionalAudit()
+  patchSeedEntriesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: SeedEntryPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.disclosures.saveSeed(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Delete('shows/:id')
