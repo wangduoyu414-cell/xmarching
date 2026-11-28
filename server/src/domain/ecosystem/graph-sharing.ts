@@ -13,6 +13,7 @@ import { Principal } from '../auth/sessions';
 import { analyticsEnabled, recordActivity } from './activity-facts';
 import { CommunityAccess } from './community-access';
 import { GraphAccess, GraphTx } from './graph-access';
+import { publicGearWhere } from './gear';
 import {
   FollowDeleteInputDto,
   FollowDto,
@@ -55,6 +56,11 @@ export class GraphSharing {
     if (!(await tx.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled) return null;
     const base = { id, deletedAt: null, status: 'PUBLISHED' };
     switch (type) {
+      case 'GEAR': {
+        if (!(await tx.featureFlag.findUnique({ where: { key: 'gear' } }))?.enabled) return null;
+        const r = await tx.gearModel.findFirst({ where: { ...publicGearWhere(), id } });
+        return r ? { title: label(r.name), path: '/gear/' + r.slug, source: '装备公开档案' } : null;
+      }
       case 'TEAM': {
         const r = await tx.team.findFirst({ where: { ...base, status: 'PUBLISHED' } });
         return r
@@ -133,7 +139,6 @@ export class GraphSharing {
           await tx.follow.deleteMany({ where: key });
           return { ok: true };
         }
-        if (input.targetType === 'GEAR') throw new BizException('NOT_IMPLEMENTED', 501);
         if (['SPACE', 'POST'].includes(input.targetType)) {
           await this.access.feature(tx, 'community');
           if (input.targetType === 'SPACE') await this.community.space(tx, p, input.targetId);

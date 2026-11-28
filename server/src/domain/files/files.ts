@@ -191,7 +191,13 @@ export class Files implements OnApplicationBootstrap {
           ) {
             try {
               dimensions = sniffFile(
-                await this.providers.storage.readRange(file.bucket, pending, 0, 65535, head.etag),
+                await this.providers.storage.readRange(
+                  file.bucket,
+                  pending,
+                  0,
+                  file.purpose === 'GEAR_MODEL_3D' ? head.size - 1 : 65535,
+                  head.etag,
+                ),
                 file.mime,
               );
             } catch (e) {

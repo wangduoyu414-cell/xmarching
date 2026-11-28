@@ -418,6 +418,12 @@ export class UploadLimitsSettingDto {
   @IsObject()
   @ValidateNested()
   @Type(() => UploadLimitSettingDto)
+  GEAR_MODEL_3D!: UploadLimitSettingDto;
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
   COMMUNITY_IMAGE!: UploadLimitSettingDto;
   @ApiProperty({ type: UploadLimitSettingDto })
   @IsDefined()

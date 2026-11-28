@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  GEAR_MODEL_3D
   COMMUNITY_IMAGE
   HOMEWORK_MEDIA
   HOMEWORK_FEEDBACK
@@ -2037,6 +2038,7 @@ model OrderItem {
 }
 
 model Team {
+  gear            TeamGear[]
   mergedIntoId    String?    @map("merged_into_id") @db.Char(26)
   schoolId        String?    @map("school_id") @db.Char(26)
   regionCode      String?    @map("region_code") @db.VarChar(32)
@@ -3069,6 +3071,7 @@ model Mentorship {
 }
 
 model Organization {
+  gear                 GearOrganization[]
   id                   String    @id @db.Char(26)
   slug                 String    @unique @db.VarChar(200)
   name                 Json
@@ -3097,6 +3100,83 @@ model Organization {
 
   @@index([regionCode, status])
   @@map("organizations")
+}
+
+model GearCategory {
+  id          String   @id @db.Char(26)
+  code        String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(200)
+  parentCode  String?  @map("parent_code") @db.VarChar(64)
+  sectionCode String?  @map("section_code") @db.VarChar(64)
+  enabled     Boolean  @default(true)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  models      GearModel[]
+
+  @@map("gear_categories")
+}
+
+model GearModel {
+  id            String   @id @db.Char(26)
+  slug          String   @unique @db.VarChar(200)
+  name          Json
+  brandOrgId    String?  @map("brand_org_id") @db.Char(26)
+  categoryCode  String   @map("category_code") @db.VarChar(64)
+  sectionCode   String?  @map("section_code") @db.VarChar(64)
+  specs         Json
+  imageFileIds  Json     @map("image_file_ids")
+  model3dFileId String?  @map("model3d_file_id") @db.Char(26)
+  status        String   @default("DRAFT") @db.VarChar(20)
+  mergedIntoId  String?  @map("merged_into_id") @db.Char(26)
+  deletedAt     DateTime? @map("deleted_at") @db.DateTime(3)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  category      GearCategory @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  teams         TeamGear[]
+  organizations GearOrganization[]
+
+  @@index([categoryCode, status])
+  @@index([brandOrgId, status])
+  @@map("gear_models")
+}
+
+model TeamGear {
+  id          String   @id @db.Char(26)
+  teamId      String   @map("team_id") @db.Char(26)
+  gearModelId String   @map("gear_model_id") @db.Char(26)
+  sectionCode String   @default("") @map("section_code") @db.VarChar(64)
+  sinceYear   Int?     @map("since_year")
+  status      String   @default("IN_USE") @db.VarChar(20)
+  source      String   @db.VarChar(10)
+  dealId      String?  @map("deal_id") @db.Char(26)
+  verified    Boolean  @default(false)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  team        Team @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  gear        GearModel @relation(fields: [gearModelId], references: [id], onDelete: Restrict)
+
+  @@unique([teamId, gearModelId, sectionCode])
+  @@index([gearModelId, status])
+  @@map("team_gear")
+}
+
+model GearOrganization {
+  id          String   @id @db.Char(26)
+  gearModelId String   @map("gear_model_id") @db.Char(26)
+  orgId       String   @map("org_id") @db.Char(26)
+  role        String   @db.VarChar(16)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  gear        GearModel @relation(fields: [gearModelId], references: [id], onDelete: Restrict)
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+
+  @@unique([gearModelId, orgId, role])
+  @@index([orgId])
+  @@map("gear_organizations")
 }
 
 model OrgMember {

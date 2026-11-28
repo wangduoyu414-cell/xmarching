@@ -8,6 +8,7 @@ import { pageResult } from '../../common/pagination';
 import { Principal } from '../auth/sessions';
 import { GraphAccess, GraphTx } from './graph-access';
 import { GraphCatalog } from './graph-catalog';
+import { Gear } from './gear';
 import { EntityMergeInputDto } from './graph.dto';
 import { PlanListQueryDto } from './shared.dto';
 
@@ -51,10 +52,12 @@ export class GraphMaintenance {
     private readonly access: GraphAccess,
     private readonly catalog: GraphCatalog,
     private readonly changes: TranslationStore,
+    private readonly gear: Gear,
   ) {}
 
   async list(p: Principal, q: PlanListQueryDto) {
     const kind = q.targetType ?? 'TEAM';
+    if (kind === 'GEAR') return this.gear.completeness(p, q);
     if (!Object.hasOwn(tables, kind)) throw new BizException('VALIDATION_FAILED');
     return this.access.run(
       p,
@@ -83,7 +86,7 @@ export class GraphMaintenance {
   }
 
   async merge(p: Principal, input: EntityMergeInputDto, actor: AuditActor) {
-    if (input.entityType === 'GEAR') throw new BizException('NOT_IMPLEMENTED');
+    if (input.entityType === 'GEAR') return this.gear.merge(p, input, actor);
     const kind = input.entityType,
       target = input.targetId,
       sources = input.sourceIds;
@@ -146,6 +149,10 @@ export class GraphMaintenance {
             else if (kind === 'SHOW') {
               if (from.teamId !== to.teamId || from.seasonId !== to.seasonId)
                 conflict('节目必须属于同一乐团和赛季');
+              await tx.clinicSubmission.updateMany({
+                where: { showId: source },
+                data: { showId: target, version: { increment: 1 } },
+              });
               await tx.registration.updateMany({
                 where: { showId: source },
                 data: { showId: target },
@@ -178,6 +185,29 @@ export class GraphMaintenance {
                 from.payoutStatus !== to.payoutStatus
               )
                 conflict('机构地区、认领、会员或结算状态不同，请先核对');
+              await tx.gearModel.updateMany({
+                where: { brandOrgId: source },
+                data: { brandOrgId: target, version: { increment: 1 } },
+              });
+              for (const relation of await tx.gearOrganization.findMany({
+                where: { orgId: source },
+              })) {
+                if (
+                  await tx.gearOrganization.count({
+                    where: {
+                      gearModelId: relation.gearModelId,
+                      orgId: target,
+                      role: relation.role,
+                    },
+                  })
+                )
+                  await tx.gearOrganization.delete({ where: { id: relation.id } });
+                else
+                  await tx.gearOrganization.update({
+                    where: { id: relation.id },
+                    data: { orgId: target, version: { increment: 1 } },
+                  });
+              }
               await tx.orgMember.updateMany({
                 where: { orgId: source },
                 data: { orgId: target, version: { increment: 1 } },
@@ -356,6 +386,14 @@ export class GraphMaintenance {
       to = await tx.team.findUniqueOrThrow({ where: { id: target } });
     if (from.schoolId !== to.schoolId || from.regionCode !== to.regionCode)
       conflict('乐团学校或地区不同，请先核对');
+    await tx.teamGear.updateMany({
+      where: { teamId: source },
+      data: { teamId: target, version: { increment: 1 } },
+    });
+    await tx.clinicSubmission.updateMany({
+      where: { teamId: source },
+      data: { teamId: target, version: { increment: 1 } },
+    });
     const members = await tx.teamMember.findMany({
       where: {
         teamId: { in: [source, target] },
@@ -404,6 +442,19 @@ export class GraphMaintenance {
       to = await tx.person.findUniqueOrThrow({ where: { id: target } });
     if (from.userId && to.userId && from.userId !== to.userId)
       conflict('两个档案属于不同账号，不能合并');
+    for (const s of await tx.clinicSession.findMany({
+      where: { expertPersonIds: { array_contains: [source] } },
+    })) {
+      await tx.clinicSession.update({
+        where: { id: s.id },
+        data: {
+          expertPersonIds: [
+            ...new Set((s.expertPersonIds as string[]).map((id) => (id === source ? target : id))),
+          ],
+          version: { increment: 1 },
+        },
+      });
+    }
     if (
       await tx.mentorship.count({
         where: {

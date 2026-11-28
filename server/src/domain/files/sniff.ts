@@ -1,5 +1,6 @@
 import { imageSize } from 'image-size';
 export const MIME_EXT: Record<string, string> = {
+  'model/gltf-binary': 'glb',
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
@@ -21,6 +22,43 @@ export function sniffFile(
   data: Buffer,
   mime: string,
 ): { width: number | null; height: number | null } | null {
+  if (mime === 'model/gltf-binary') {
+    // GLB 2.0 container: https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#glb-file-format-specification
+    // Equipment previews must be self-contained: no external buffers, images or extension URLs.
+    try {
+      if (
+        data.length < 20 ||
+        data.readUInt32LE(0) !== 0x46546c67 ||
+        data.readUInt32LE(4) !== 2 ||
+        data.readUInt32LE(8) !== data.length ||
+        data.readUInt32LE(16) !== 0x4e4f534a
+      )
+        return null;
+      let offset = 12;
+      while (offset < data.length) {
+        if (offset + 8 > data.length) return null;
+        const length = data.readUInt32LE(offset);
+        if (length % 4 || offset + 8 + length > data.length) return null;
+        offset += 8 + length;
+      }
+      const value = JSON.parse(
+        data.subarray(20, 20 + data.readUInt32LE(12)).toString('utf8'),
+      ) as Record<string, unknown>;
+      if ((value.asset as { version?: string })?.version !== '2.0') return null;
+      const pending: unknown[] = [value];
+      while (pending.length) {
+        const item = pending.pop();
+        if (item && typeof item === 'object')
+          for (const [key, entry] of Object.entries(item)) {
+            if (/^(uri|url)$/i.test(key) && typeof entry === 'string') return null;
+            if (entry && typeof entry === 'object') pending.push(entry);
+          }
+      }
+      return { width: null, height: null };
+    } catch {
+      return null;
+    }
+  }
   if (mime.startsWith('image/')) {
     // Restrict the parser to the four allowed formats before invoking any decoder.
     const type = data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))

@@ -1,7 +1,7 @@
 import { translationTargets } from './translationTargets';
 import { createContext, useContext, useId, useState } from 'react';
 import { type CropOptions, useImageCrop } from '@xmarching/image-editor';
-import { App, Button, Checkbox, Form, Input, InputNumber, Select, Space } from 'antd';
+import { App, Button, Checkbox, Form, Input, InputNumber, Select, Space, Upload } from 'antd';
 import type { FieldSchema } from './contract';
 import { useQuery } from '@tanstack/react-query';
 import { call, client } from '../api';
@@ -30,6 +30,9 @@ export const optionSources: Record<string, string> = {
   seasonId: 'seasons',
   eventId: 'events',
   teamId: 'teams',
+  orgId: 'orgs',
+  brandOrgId: 'orgs',
+  gearModelId: 'gear-models',
   workId: 'works',
   showId: 'shows',
   musicId: 'music',
@@ -55,6 +58,7 @@ export const optionSources: Record<string, string> = {
 };
 const fileField = (name: string) =>
   /FileId$/.test(name) ||
+  name === 'imageFileIds' ||
   name === 'images' ||
   name === 'gallery' ||
   name === 'imagePc' ||
@@ -217,6 +221,56 @@ export function ReferenceSelect({
         </>
       )}
     />
+  );
+}
+
+function ModelFileInput({
+  value,
+  onChange,
+}: {
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { can } = useAuth(),
+    { pick } = useI18n(),
+    { message } = App.useApp();
+  const [busy, setBusy] = useState(false),
+    onBusy = useContext(UploadActivity);
+  return (
+    <Space direction="vertical">
+      {value ? <span>{pick(['已选择模型', 'Model selected'])}</span> : null}
+      <Upload
+        accept=".glb,model/gltf-binary"
+        showUploadList={false}
+        disabled={!can('file:write') || busy}
+        beforeUpload={async (file) => {
+          setBusy(true);
+          onBusy?.(true);
+          try {
+            const ready = await uploadFile(
+              new File([file], file.name, { type: 'model/gltf-binary' }),
+              'GEAR_MODEL_3D',
+            );
+            onChange(ready.id);
+          } catch (error) {
+            message.error((error as Error).message);
+          } finally {
+            setBusy(false);
+            onBusy?.(false);
+          }
+          return false;
+        }}
+      >
+        <Button loading={busy} disabled={!can('file:write')}>
+          {pick(['上传 GLB 模型', 'Upload GLB model'])}
+        </Button>
+      </Upload>
+      {value ? (
+        <Button disabled={busy} onClick={() => onChange(null)}>
+          {pick(['清除', 'Clear'])}
+        </Button>
+      ) : null}
+    </Space>
   );
 }
 
@@ -696,7 +750,9 @@ export function Field({
         onChange={(v) => onChange({ ...map, [language]: v })}
       />
     );
-  } else if (name.endsWith('FileId'))
+  } else if (name === 'model3dFileId')
+    control = <ModelFileInput value={value} onChange={onChange} />;
+  else if (name.endsWith('FileId'))
     control = <FileInput name={name} value={value} onChange={onChange} />;
   else if (f.type === 'boolean')
     control = (

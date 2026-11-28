@@ -245,6 +245,7 @@ import { EcosystemActivity } from './domain/ecosystem/activity';
 import { EcosystemMetrics } from './domain/ecosystem/metrics';
 import { Community } from './domain/ecosystem/community';
 import { Clinics } from './domain/ecosystem/clinics';
+import { Gear } from './domain/ecosystem/gear';
 import { CommunityAccess } from './domain/ecosystem/community-access';
 import { CommunityInteractions } from './domain/ecosystem/community-interactions';
 import { CommunityProgress } from './domain/ecosystem/community-progress';
@@ -375,6 +376,7 @@ import { CommunityProviders } from './infra/community-providers';
     CommunityProviders,
     Community,
     Clinics,
+    Gear,
     CommunityAccess,
     CommunityInteractions,
     CommunityModeration,

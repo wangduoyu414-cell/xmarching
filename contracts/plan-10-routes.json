@@ -808,10 +808,10 @@
       "group": "gear",
       "audience": "public",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "GearQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearPublicController_getGear"
     },
     {
@@ -822,10 +822,10 @@
       "group": "gear",
       "audience": "public",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "GearQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearPublicController_getGearRankings"
     },
     {
@@ -836,10 +836,10 @@
       "group": "gear",
       "audience": "public",
       "shape": null,
-      "query": null,
+      "query": "GearQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearPublicController_getGearSlug"
     },
     {
@@ -853,7 +853,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearPublicController_postTeamsIdGear"
     },
     {
@@ -867,7 +867,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearPublicController_patchTeamGearId"
     },
     {
@@ -881,7 +881,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearPublicController_deleteTeamGearId"
     },
     {
@@ -3874,10 +3874,10 @@
       "group": "gear",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "GearQueryDto",
       "permission": "ecosystem_gear:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_getGearModels"
     },
     {
@@ -3891,7 +3891,7 @@
       "query": null,
       "permission": "ecosystem_gear:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_getGearModelsId"
     },
     {
@@ -3905,7 +3905,7 @@
       "query": null,
       "permission": "ecosystem_gear:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_postGearModels"
     },
     {
@@ -3919,7 +3919,7 @@
       "query": null,
       "permission": "ecosystem_gear:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_patchGearModelsId"
     },
     {
@@ -3933,7 +3933,7 @@
       "query": null,
       "permission": "ecosystem_gear:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_deleteGearModelsId"
     },
     {
@@ -3947,7 +3947,7 @@
       "query": null,
       "permission": "ecosystem_gear:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_postGearModelsIdPublish"
     },
     {
@@ -3961,7 +3961,7 @@
       "query": null,
       "permission": "ecosystem_gear:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanGearAdminController_postGearModelsIdOffline"
     },
     {
@@ -9059,6 +9059,272 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanCommunityAdminController_reviewClinicSubmission"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gear/{id}/teams",
+      "response": "TeamGearDto",
+      "body": null,
+      "group": "gear",
+      "audience": "public",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearPublicController_getGearTeams"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/{id}/gear",
+      "response": "TeamGearDto",
+      "body": null,
+      "group": "gear",
+      "audience": "public",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearPublicController_getTeamsGear"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/orgs/{id}/gear",
+      "response": "GearModelDto",
+      "body": null,
+      "group": "gear",
+      "audience": "public",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearPublicController_getOrgGear"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/orgs/{id}/gear",
+      "response": "GearOrganizationDto",
+      "body": "OrgGearInputDto",
+      "group": "gear",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearPublicController_postOrgGear"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/org-gear/{id}",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "gear",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearPublicController_deleteOrgGear"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gear-categories",
+      "response": "GearCategoryDto",
+      "body": null,
+      "group": "gear",
+      "audience": "public",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearPublicController_getGearCategories"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/teams/{id}/gear",
+      "response": "TeamGearDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": "ecosystem_gear:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_getTeamsIdGear"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/teams/{id}/gear",
+      "response": "TeamGearDto",
+      "body": "TeamGearInputDto",
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_postTeamsIdGear"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/gear-models/{id}/merge",
+      "response": "PlanOkDto",
+      "body": "EntityMergeInputDto",
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_mergeGearModel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/gear-models/{id}/organizations",
+      "response": "GearOrganizationDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": "ecosystem_gear:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_getGearOrganizations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/gear-models/{id}/organizations",
+      "response": "GearOrganizationDto",
+      "body": "GearOrganizationInputDto",
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_linkGearOrganization"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/team-gear",
+      "response": "TeamGearDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": "ecosystem_gear:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_getTeamGear"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/v1/org-gear/{id}",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_deleteOrgGear"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/gear-categories",
+      "response": "GearCategoryDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": "page",
+      "query": "GearQueryDto",
+      "permission": "ecosystem_gear:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_getGearCategories"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/gear-categories",
+      "response": "GearCategoryDto",
+      "body": "GearCategoryInputDto",
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_postGearCategories"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/gear-categories/{id}",
+      "response": "GearCategoryDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": "GearQueryDto",
+      "permission": "ecosystem_gear:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_getGearCategoriesId"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/gear-categories/{id}",
+      "response": "GearCategoryDto",
+      "body": "GearCategoryPatchDto",
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_patchGearCategoriesId"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/team-gear/{id}",
+      "response": "TeamGearDto",
+      "body": "TeamGearPatchDto",
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_patchTeamGearId"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/v1/team-gear/{id}",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "gear",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_gear:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanGearAdminController_deleteTeamGearId"
     }
   ]
 }

@@ -21,6 +21,7 @@ export const USER_PURPOSES = [
   'YEARBOOK_COVER',
 ] as const;
 export const ADMIN_PURPOSES = [
+  'GEAR_MODEL_3D',
   'HOMEWORK_FEEDBACK',
   'YEARBOOK_COVER',
   'CONTENT_IMAGE',

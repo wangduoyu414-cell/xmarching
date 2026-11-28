@@ -111,3 +111,11 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 代码完成、本地流程完成；北京四应用已部署 `54e5ddd`，覆盖上文已提交后端改动。`/learn` 与 `/learn/` 接学堂，`/learning` 接官网；迁移累计 43 项，上传网关 210 MiB。19 项开关保持关闭、未 seed；本机七项演示开关不影响北京。官网首页主图尚待 Claude 接 hero，新增业务前台逐项联调状态以上文和 tracker 为准。
 
 数据库备份经隔离恢复及升级验证，原数据保留。38 项 HTTPS/登录检查通过，浏览器学堂/课程空状态、官网介绍、后台登录表单通过；临时库、账号和隧道已清理。外部平台实测未完成。发布与恢复限制见 [验收站维护](../../deploy/beijing-acceptance/README.md)，证据 `server/.local/full-plan/beijing-54-{probe-migrate,cutover,http,finalize,cleanup}.log`、`beijing-54-browser.txt`。registry 停止后自动删除，随后显式删除收到“已在删除”；已核对容器消失及端口关闭。
+
+## WP2.5 装备库与装备墙（2026-11-28）
+
+**代码完成、本地流程完成；外部平台实测未完成（真实对象存储），北京未更新。** `GET /gear`、`/gear/rankings`、`/gear/{slug}`、`/gear/{id}/teams`、`/teams/{id}/gear` 和 `/orgs/{id}/gear` 已接真实数据；排名按不同公开乐团的 IN_USE 记录计数，同团多声部只算一次。旧 slug 合并后 308 到目标型号。机构中心可直接使用 `/orgs/{id}/gear` 的 teamCount 与 organizations（MAKER/SELLER/REPAIRER）；制造品牌的公开利益关系随 `GET /disclosures?targetType=GEAR&targetId=` 返回。
+
+乐团管理员使用 `POST /teams/{id}/gear` 与 `PATCH/DELETE /team-gear/{id}`；机构 OWNER/ADMIN 可管理自身 SELLER/REPAIRER 关联。当前权限每次复核；公开墙省略 dealId。后台“装备库与装备墙”维护型号、分类、关联与墙记录；合并只收真实 ID，同类同品牌，保留目标资料并原子迁移关联。model3d 返回 id/url；文件先走管理员上传 GEAR_MODEL_3D（20 MiB、自包含 GLB 2），imageFileIds 走 CONTENT_IMAGE。迁移 46 已应用 DEV/TEST，演示草稿重跑不覆盖人工记录/开关。gear、community 均保持关，DEV 七项原联调开关保留。
+
+验证：装备 2 项端到端通过（含真实本机 MinIO 上传、版本冲突、私有成交号、分类隐藏和别名自合并拒绝）；既有图谱补录/分享/披露 3 套共 10 项通过；装备单元与契约 8 项通过；后端类型/ESLint、后台构建、api-types 检查通过（原 Vite 大包警告保留）。浏览器编辑分类成功且持久化，console errors=[]，临时账号/数据已清理。定向独立静态复核修正自合并风险，最终范围内无确定阻断；不代表部署验收。日志为 `server/.local/full-plan/gear-{e2e-accepted,unit-contract,lint-final,typecheck-final,admin-build-final,types-check,seed-ui,ui-cleanup}.log` 和 gear-browser.txt。首轮 12 项端到端中 11 通过、1 因测试误读数组响应失败；后续 GLB 样本及返回字段断言修正后，两项装备测试完整通过，原失败日志保留，未改变生产行为迎合断言。

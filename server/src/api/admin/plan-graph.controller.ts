@@ -110,7 +110,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillBatches',
     summary: 'GET /api/admin/v1/backfill-batches',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
@@ -124,7 +125,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postBackfillBatches',
     summary: 'POST /api/admin/v1/backfill-batches',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
@@ -141,7 +143,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillSettings',
     summary: 'GET /api/admin/v1/backfill-settings',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
@@ -155,7 +158,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_putBackfillSettings',
     summary: 'PUT /api/admin/v1/backfill-settings',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
@@ -171,7 +175,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getCompleteness',
     summary: 'GET /api/admin/v1/completeness',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
@@ -340,7 +345,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postEntitiesMerge',
     summary: 'POST /api/admin/v1/entities/merge',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
@@ -357,7 +363,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_getBackfillBatchesId',
     summary: 'GET /api/admin/v1/backfill-batches/{id}',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:read')
@@ -634,7 +641,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postBackfillBatchesIdCommit',
     summary: 'POST /api/admin/v1/backfill-batches/{id}/commit',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')
@@ -653,7 +661,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_postBackfillBatchesIdPreview',
     summary: 'POST /api/admin/v1/backfill-batches/{id}/preview',
-    description: '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并随装备模块接入。',
+    description:
+      '补录只新建草稿，提交前核对预览；合并冲突整笔回滚。装备合并同步迁移装备墙和机构关联。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')

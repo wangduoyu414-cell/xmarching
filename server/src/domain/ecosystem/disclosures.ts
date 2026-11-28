@@ -8,6 +8,7 @@ import { pageResult } from '../../common/pagination';
 import { Principal } from '../auth/sessions';
 import { GraphAccess, GraphTx, graphText } from './graph-access';
 import { GraphCatalog } from './graph-catalog';
+import { Gear } from './gear';
 import {
   DisclosureInputDto,
   DisclosurePatchDto,
@@ -56,6 +57,7 @@ export class Disclosures {
   constructor(
     private readonly access: GraphAccess,
     private readonly catalog: GraphCatalog,
+    private readonly gear: Gear,
   ) {}
   private async target(
     tx: GraphTx,
@@ -63,7 +65,10 @@ export class Disclosures {
     publicOnly = false,
   ): Promise<PlanTargetDto> {
     let id = input.targetId;
-    if (input.targetType === 'GEAR') throw new BizException('NOT_IMPLEMENTED');
+    if (input.targetType === 'GEAR') {
+      if (publicOnly) await this.access.feature(tx, 'gear');
+      return { targetType: 'GEAR', targetId: (await this.gear.row(tx, id, publicOnly)).id };
+    }
     if (input.targetType === 'ORG' || input.targetType === 'PERSON') {
       const kind = input.targetType === 'ORG' ? 'orgs' : 'people';
       const row = publicOnly
@@ -107,6 +112,10 @@ export class Disclosures {
         ? await this.target(tx, { targetType: q.targetType, targetId: q.targetId! }, true)
         : null;
       const now = new Date();
+      const brand =
+        target?.targetType === 'GEAR'
+          ? (await this.gear.row(tx, target.targetId, true)).brandOrgId
+          : null;
       const rows = await tx.disclosure.findMany({
         where: {
           public: true,
@@ -117,9 +126,18 @@ export class Disclosures {
           ],
           ...(target
             ? {
-                targets: {
-                  array_contains: [{ targetType: target.targetType, targetId: target.targetId }],
-                },
+                OR: [
+                  {
+                    targets: {
+                      array_contains: [
+                        { targetType: target.targetType, targetId: target.targetId },
+                      ],
+                    },
+                  },
+                  ...(brand
+                    ? [{ targets: { array_contains: [{ targetType: 'ORG', targetId: brand }] } }]
+                    : []),
+                ],
               }
             : {}),
         },

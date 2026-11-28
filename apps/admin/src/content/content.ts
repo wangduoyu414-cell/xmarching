@@ -42,6 +42,7 @@ export function useContentLocales() {
 
 export type UploadedFile = ResponseData<'/api/admin/v1/uploads/{fileId}/complete', 'post'>;
 type UploadPurpose =
+  | 'GEAR_MODEL_3D'
   | 'HOMEWORK_FEEDBACK'
   | 'CONTENT_IMAGE'
   | 'BANNER_IMAGE'
