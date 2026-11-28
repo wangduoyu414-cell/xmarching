@@ -4,15 +4,19 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
 COPY apps/admin/package.json apps/admin/package.json
+COPY apps/learn/package.json apps/learn/package.json
 COPY packages/api-types/package.json packages/api-types/package.json
 COPY packages/image-editor/package.json packages/image-editor/package.json
+COPY packages/timeline/package.json packages/timeline/package.json
 RUN --mount=type=cache,id=xmarching-ui-pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir /pnpm/store --network-concurrency 4 --fetch-timeout 300000
 COPY tsconfig.base.json ./
 COPY apps/web apps/web
 COPY apps/admin apps/admin
+COPY apps/learn apps/learn
 COPY packages/api-types packages/api-types
 COPY packages/image-editor packages/image-editor
+COPY packages/timeline packages/timeline
 
 FROM dependencies AS web-build
 ARG API_ORIGIN=http://server:3000
@@ -37,6 +41,23 @@ COPY --from=web-build --chown=node:node /app/apps/web/public ./apps/web/public
 USER node
 EXPOSE 3001
 CMD ["node", "apps/web/server.js"]
+
+FROM dependencies AS learn-build
+ARG API_ORIGIN=http://server:3000
+ARG SITE_ORIGIN
+ENV NEXT_TELEMETRY_DISABLED=1 API_ORIGIN=$API_ORIGIN SITE_ORIGIN=$SITE_ORIGIN
+RUN test -n "$SITE_ORIGIN" && pnpm --filter @xmarching/learn build
+
+FROM node:24.22.1-bookworm-slim AS learn
+ARG SOURCE_REVISION
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3081 HOSTNAME=0.0.0.0
+WORKDIR /app
+COPY --from=learn-build --chown=node:node /app/apps/learn/.next/standalone ./
+COPY --from=learn-build --chown=node:node /app/apps/learn/.next/static ./apps/learn/.next/static
+USER node
+EXPOSE 3081
+CMD ["node", "apps/learn/server.js"]
 
 FROM dependencies AS admin-build
 COPY contracts/openapi.json contracts/openapi.json

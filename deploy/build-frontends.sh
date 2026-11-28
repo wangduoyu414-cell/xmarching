@@ -28,4 +28,10 @@ docker build --file "$build_dir/deploy/frontend.Dockerfile" --target admin \
   --build-arg VITE_WEB_ORIGIN=http://localhost:3001 \
   --build-arg VITE_CAPTCHA_PROVIDER=mock \
   --tag "xmarching-admin:$image_suffix" "$build_dir"
-printf 'WEB_IMAGE=xmarching-web:%s\nADMIN_IMAGE=xmarching-admin:%s\n' "$image_suffix" "$image_suffix"
+docker build --file "$build_dir/deploy/frontend.Dockerfile" --target learn \
+  --add-host server:host-gateway \
+  --build-arg "SOURCE_REVISION=$source_revision" \
+  --build-arg API_ORIGIN=http://server:3000 \
+  --build-arg SITE_ORIGIN=http://localhost:3001 \
+  --tag "xmarching-learn:$image_suffix" "$build_dir"
+printf 'WEB_IMAGE=xmarching-web:%s\nADMIN_IMAGE=xmarching-admin:%s\nLEARN_IMAGE=xmarching-learn:%s\n' "$image_suffix" "$image_suffix" "$image_suffix"

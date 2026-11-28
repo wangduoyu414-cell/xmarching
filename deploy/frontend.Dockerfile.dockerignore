@@ -8,11 +8,15 @@
 !apps/web/**
 !apps/admin/
 !apps/admin/**
+!apps/learn/
+!apps/learn/**
 !packages/
 !packages/api-types/
 !packages/api-types/**
 !packages/image-editor/
 !packages/image-editor/**
+!packages/timeline/
+!packages/timeline/**
 !contracts/
 !contracts/openapi.json
 !deploy/
