@@ -5860,8 +5860,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * DRAFT · POST /api/v1/activity-events
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
+         * POST /api/v1/activity-events
+         * @description Authenticated browsing events only; lesson starts require an authorized active playback. Business facts cannot be supplied by clients.
          */
         post: operations["PlanOperationsPublicController_postActivityEvents"];
         delete?: never;
@@ -5895,10 +5895,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/admin/v1/metrics/cohorts
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** GET /api/admin/v1/metrics/cohorts */
         get: operations["PlanOperationsAdminController_getMetricsCohorts"];
         put?: never;
         post?: never;
@@ -5915,10 +5912,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/admin/v1/metrics/north-star
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** GET /api/admin/v1/metrics/north-star */
         get: operations["PlanOperationsAdminController_getMetricsNorthStar"];
         put?: never;
         post?: never;
@@ -5935,10 +5929,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * DRAFT · GET /api/admin/v1/metrics/roles
-         * @description Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.
-         */
+        /** GET /api/admin/v1/metrics/roles */
         get: operations["PlanOperationsAdminController_getMetricsRoles"];
         put?: never;
         post?: never;
@@ -6172,6 +6163,23 @@ export interface paths {
         head?: never;
         /** PATCH /api/admin/v1/ops/reply-templates/{id} */
         patch: operations["PlanOperationsAdminController_patchOpsReplyTemplatesId"];
+        trace?: never;
+    };
+    "/api/admin/v1/metrics/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recompute one completed Beijing business day */
+        post: operations["PlanOperationsAdminController_postMetricsRecompute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/org-categories": {
@@ -16829,14 +16837,22 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        ActivityContextInputDto: {
+            /** @enum {string} */
+            key: "surface" | "entry";
+            /** @enum {string} */
+            value: "WEB" | "LEARN" | "DIRECT" | "NOTICE" | "COURSE" | "DIGEST";
+        };
         ActivityEventInputDto: {
             /** @enum {string} */
             type: "lesson_started" | "digest_opened" | "notification_clicked";
-            targetType?: string;
-            targetId?: string;
+            /** @enum {string} */
+            targetType: "LESSON" | "NOTIFICATION";
+            targetId: string;
+            /** @description If supplied, must be a current confirmed membership. Does not override server attribution. */
             teamId?: string;
-            anonymousId?: string;
-            context?: components["schemas"]["PolicyObjectFieldDto"][];
+            /** @description Allowlisted navigation enums only. No free text, personal data, URLs or anonymous IDs. */
+            context?: components["schemas"]["ActivityContextInputDto"][];
         };
         ActivityReceiptDtoResponse: {
             data: components["schemas"]["ActivityReceiptDto"];
@@ -16870,7 +16886,14 @@ export interface components {
         AutomationRuleDtoResponse: {
             data: components["schemas"]["AutomationRuleDto"];
         };
+        MetricSeriesPointDto: {
+            /** Format: date */
+            date: string;
+            metrics: components["schemas"]["PlanMetricValueDto"][];
+        };
         MetricReportDto: {
+            available: boolean;
+            featureEnabled: boolean;
             /** Format: date */
             from: string;
             /** Format: date */
@@ -16878,7 +16901,10 @@ export interface components {
             seasonYear: number;
             metrics: components["schemas"]["PlanMetricValueDto"][];
             /** Format: date-time */
-            computedAt: string;
+            computedAt?: string;
+            /** Format: date */
+            snapshotDate?: string;
+            series: components["schemas"]["MetricSeriesPointDto"][];
         };
         MetricReportDtoResponse: {
             data: components["schemas"]["MetricReportDto"];
@@ -17075,6 +17101,19 @@ export interface components {
             body?: string;
             enabled?: boolean;
             version: number;
+        };
+        MetricComputeResultDto: {
+            /** Format: date */
+            date: string;
+            seasonYear: number;
+            snapshots: number;
+        };
+        MetricComputeInputDto: {
+            /** Format: date */
+            date: string;
+        };
+        MetricComputeResultDtoResponse: {
+            data: components["schemas"]["MetricComputeResultDto"];
         };
         OrgCategoryDto: {
             id: string;
@@ -67464,15 +67503,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
             /** @description Standard error envelope */
             503: {
                 headers: {
@@ -67710,19 +67740,7 @@ export interface operations {
     PlanOperationsAdminController_getMetricsCohorts: {
         parameters: {
             query?: {
-                page?: number;
-                pageSize?: number;
-                sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
-                scopeId?: string;
                 year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
                 from?: string;
                 to?: string;
             };
@@ -67805,15 +67823,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67835,19 +67844,7 @@ export interface operations {
     PlanOperationsAdminController_getMetricsNorthStar: {
         parameters: {
             query?: {
-                page?: number;
-                pageSize?: number;
-                sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
-                scopeId?: string;
                 year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
                 from?: string;
                 to?: string;
             };
@@ -67930,15 +67927,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67960,19 +67948,7 @@ export interface operations {
     PlanOperationsAdminController_getMetricsRoles: {
         parameters: {
             query?: {
-                page?: number;
-                pageSize?: number;
-                sort?: string;
-                q?: string;
-                status?: string;
-                region?: string;
-                scopeType?: string;
-                scopeId?: string;
                 year?: number;
-                targetType?: string;
-                targetId?: string;
-                category?: string;
-                cursor?: string;
                 from?: string;
                 to?: string;
             };
@@ -68055,15 +68031,6 @@ export interface operations {
             };
             /** @description Standard error envelope */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_IMPLEMENTED; contract published before business implementation */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -69915,6 +69882,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsReplyTemplateDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanOperationsAdminController_postMetricsRecompute: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricComputeInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricComputeResultDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

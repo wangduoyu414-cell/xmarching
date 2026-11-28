@@ -218,6 +218,9 @@ import { AdminMembershipsController } from './api/admin/memberships.controller';
 import { EcosystemOperations } from './domain/ecosystem/operations';
 import { OpsDigests, OpsDigestAdapter } from './domain/ecosystem/ops-digests';
 
+import { EcosystemActivity } from './domain/ecosystem/activity';
+import { EcosystemMetrics } from './domain/ecosystem/metrics';
+
 @Module({
   controllers: [
     PlanCourseConfigAdminController,
@@ -339,6 +342,8 @@ import { OpsDigests, OpsDigestAdapter } from './domain/ecosystem/ops-digests';
     AdminNewsletterController,
   ],
   providers: [
+    EcosystemActivity,
+    EcosystemMetrics,
     EcosystemOperations,
     OpsDigestAdapter,
     OpsDigests,

@@ -453,7 +453,22 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
       .expect(400);
   });
   test('A1-12 pending allowlist, cancellation and due anonymization', async () => {
-    const a = await register();
+    const oldFlag = await db.client.featureFlag.findUnique({ where: { key: 'analytics' } });
+    await db.client.featureFlag.upsert({
+      where: { key: 'analytics' },
+      create: { key: 'analytics', enabled: true },
+      update: { enabled: true },
+    });
+    const a = await register().finally(async () => {
+      if (oldFlag)
+        await db.client.featureFlag.update({ where: { key: 'analytics' }, data: oldFlag });
+      else await db.client.featureFlag.deleteMany({ where: { key: 'analytics' } });
+    });
+    expect(
+      await db.client.activityEvent.count({
+        where: { userId: a.id, type: 'signup', origin: 'SERVER' },
+      }),
+    ).toBe(1);
     await redis.client.del('code-limit:EMAIL:target:' + sha256(a.input.email) + ':interval');
     await send({ email: a.input.email }, 'DELETE_ACCOUNT', a.cookies).expect(200);
     await api
@@ -541,6 +556,7 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
       activeKey: null,
       activeIdHash: null,
     });
+    expect(await db.client.activityEvent.count({ where: { userId: a.id } })).toBe(0);
     const deleted = await db.client.user.findUniqueOrThrow({ where: { id: a.id } });
     expect(deleted).toMatchObject({
       status: 'DELETED',

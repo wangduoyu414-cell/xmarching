@@ -1,3 +1,9 @@
+import { EcosystemMetrics } from '../../domain/ecosystem/metrics';
+import {
+  MetricsQueryDto,
+  MetricComputeInputDto,
+  MetricComputeResultDto,
+} from '../../domain/ecosystem/operations.dto';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import {
   Controller,
@@ -11,14 +17,12 @@ import {
   Req,
   Param,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
 import { Idempotency } from '../../common/redis-tools';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import { EcosystemOperations, AUTOMATION_RULES } from '../../domain/ecosystem/operations';
 import { OpsDigests } from '../../domain/ecosystem/ops-digests';
 import { PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
@@ -50,6 +54,7 @@ import {
 export class PlanOperationsAdminController {
   constructor(
     private readonly ops: EcosystemOperations,
+    private readonly metrics: EcosystemMetrics,
     private readonly digests: OpsDigests,
     private readonly idem: Idempotency,
   ) {}
@@ -83,66 +88,39 @@ export class PlanOperationsAdminController {
   @Get('metrics/cohorts')
   @ApiOperation({
     operationId: 'PlanOperationsAdminController_getMetricsCohorts',
-    summary: 'DRAFT · GET /api/admin/v1/metrics/cohorts',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/metrics/cohorts',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_operations:read')
   @ApiDataResponse(MetricReportDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMetricsCohorts(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'operations',
-      operationId: 'PlanOperationsAdminController_getMetricsCohorts',
-    });
+  getMetricsCohorts(@Query() query: MetricsQueryDto) {
+    return this.metrics.report('cohorts', query);
   }
+
   @Get('metrics/north-star')
   @ApiOperation({
     operationId: 'PlanOperationsAdminController_getMetricsNorthStar',
-    summary: 'DRAFT · GET /api/admin/v1/metrics/north-star',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/metrics/north-star',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_operations:read')
   @ApiDataResponse(MetricReportDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMetricsNorthStar(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'operations',
-      operationId: 'PlanOperationsAdminController_getMetricsNorthStar',
-    });
+  getMetricsNorthStar(@Query() query: MetricsQueryDto) {
+    return this.metrics.report('north-star', query);
   }
+
   @Get('metrics/roles')
   @ApiOperation({
     operationId: 'PlanOperationsAdminController_getMetricsRoles',
-    summary: 'DRAFT · GET /api/admin/v1/metrics/roles',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /api/admin/v1/metrics/roles',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_operations:read')
   @ApiDataResponse(MetricReportDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMetricsRoles(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'operations',
-      operationId: 'PlanOperationsAdminController_getMetricsRoles',
-    });
+  getMetricsRoles(@Query() query: MetricsQueryDto) {
+    return this.metrics.report('roles', query);
   }
+
   @Get('ops/digest-settings')
   @ApiOperation({
     operationId: 'PlanOperationsAdminController_getOpsDigestSettings',
@@ -386,5 +364,18 @@ export class PlanOperationsAdminController {
     @Req() req: HttpRequest,
   ) {
     return planWrite(this.idem, req, () => this.ops.saveTemplate(id, input, auditActor(req)));
+  }
+  @Post('metrics/recompute')
+  @PlanMutation()
+  @ApiOperation({
+    operationId: 'PlanOperationsAdminController_postMetricsRecompute',
+    summary: 'Recompute one completed Beijing business day',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_operations:write')
+  @HttpCode(200)
+  @ApiDataResponse(MetricComputeResultDto)
+  postMetricsRecompute(@Body() input: MetricComputeInputDto, @Req() req: HttpRequest) {
+    return planWrite(this.idem, req, () => this.metrics.compute(input.date, auditActor(req)));
   }
 }

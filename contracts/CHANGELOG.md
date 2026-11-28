@@ -1,5 +1,13 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP1.15 行为事件与每日指标
+
+- 公开 POST `/activity-events` 和后台 GET `/metrics/north-star`、`/metrics/roles`、`/metrics/cohorts` 从草案转为实现；新增 POST `/metrics/recompute`，要求运营写权限、UUID v4 幂等头和已结束的北京日期。
+- ActivityEventInputDto 的 targetType/targetId 改为必填的 LESSON/NOTIFICATION + ULID；context 限 surface/entry 枚举，移除不支持的 anonymousId。客户端不能写业务结果、账号或时间；通知验本人，开始课程验真实播放并与服务端发放事件去重。
+- MetricReportDto 增加 available、featureEnabled、series、可选 snapshotDate；无快照时返回空 metrics/series 且省略 computedAt。查询 DTO 支持 year/from/to；优先配置赛季，已配置日历的空档返回 422，重算按修正日历重新归属同日快照。
+- 新增事件 origin、事件成员归属表、真实乐团更新事实表及快照索引；每日 46 个聚合值，默认 analytics=false。注册、开始/完成课节及注销清除已接通，其他领域生产者随所属模块补齐。旧课程响应格式不变，内部播放令牌状态绑定课节，升级前播放会话需重新播放。
+- 当前计划 495 操作：67 implemented、22 existing、406 draft；OpenAPI 710 路径、940 操作、1369 schema。后台页面、演示数据、验证和保留事项见 [后端报告](../docs/handoff/backend-analytics-report.md)。搜索扩展仍在步骤 4，不视为本批已完成。
+
 ## 2026-11-28 · WP1.12 运营台、规则与摘要
 
 - 原 9 个运营操作已实现；新增后台 GET `/automation-rules/catalog`、`/ops/assignees`、`/ops/summary`、`/ops/digests`，POST `/ops/tasks`（仅 SYSTEM/MANUAL）、`/ops/tasks/batch`，GET/POST/PATCH 回复模板及 GET/PUT `/ops/digest-preference`。均使用生态运营权限，个人偏好仅限本人，读权限账号可自行退订。

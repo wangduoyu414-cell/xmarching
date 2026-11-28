@@ -2785,7 +2785,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsPublicController_postActivityEvents"
     },
     {
@@ -6646,10 +6646,10 @@
       "group": "operations",
       "audience": "admin",
       "shape": null,
-      "query": "PlanListQueryDto",
+      "query": "MetricsQueryDto",
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getMetricsNorthStar"
     },
     {
@@ -6660,10 +6660,10 @@
       "group": "operations",
       "audience": "admin",
       "shape": null,
-      "query": "PlanListQueryDto",
+      "query": "MetricsQueryDto",
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getMetricsCohorts"
     },
     {
@@ -6674,10 +6674,10 @@
       "group": "operations",
       "audience": "admin",
       "shape": null,
-      "query": "PlanListQueryDto",
+      "query": "MetricsQueryDto",
       "permission": "ecosystem_operations:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_getMetricsRoles"
     },
     {
@@ -6917,6 +6917,20 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_patchOpsReplyTemplatesId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/metrics/recompute",
+      "response": "MetricComputeResultDto",
+      "body": "MetricComputeInputDto",
+      "group": "operations",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanOperationsAdminController_postMetricsRecompute"
     }
   ]
 }

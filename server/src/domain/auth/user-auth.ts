@@ -1,3 +1,4 @@
+import { analyticsEnabled, recordActivity } from '../ecosystem/activity-facts';
 import { Injectable } from '@nestjs/common';
 import { assertOAuthProof, attachOAuth, lockOAuth, OAuthProof } from './oauth-identity';
 import argon2 from 'argon2';
@@ -305,6 +306,14 @@ export class UserAuth {
             lastLoginIp: (req.ip ?? '').slice(0, 45),
           },
         });
+        if (await analyticsEnabled(tx))
+          await recordActivity(tx, {
+            type: 'signup',
+            userId: id,
+            targetType: 'USER',
+            targetId: id,
+            dedupeKey: 'signup:' + id,
+          });
         const accepted: ConsentInputDto[] = input.consents.filter((c) =>
           REGISTRATION_CONSENTS.includes(c.key),
         );

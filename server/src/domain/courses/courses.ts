@@ -1,3 +1,6 @@
+import { PLAY_KEY, PLAY_TTL_SEC, playbackState } from './playback-state';
+import { analyticsEnabled, recordActivity } from '../ecosystem/activity-facts';
+import { lockAccount } from '../auth/account-state';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -14,8 +17,6 @@ import { StoredVideo } from '../review/review.dto';
 import { COURSE_LEVELS, CourseQueryDto, LessonProgressInputDto } from './course.dto';
 
 /** One live playback per account: a new play credential replaces the previous device's. */
-const PLAY_KEY = (userId: string) => 'course-play:' + userId;
-const PLAY_TTL_SEC = 6 * 3600;
 const COMPLETE_RATIO = 0.9;
 
 const publishedCourse = (): Prisma.CourseWhereInput => ({
@@ -131,11 +132,15 @@ export class Courses {
     };
   }
   /** OK, LOGIN_REQUIRED or MEMBERSHIP_REQUIRED for the course's non-preview lessons. */
-  private async accessState(course: Course, userId?: string) {
+  private async accessState(
+    course: Course,
+    userId?: string,
+    tx: Prisma.TransactionClient = this.db.client,
+  ) {
     if (!userId) return 'LOGIN_REQUIRED';
     if (course.access === 'LOGIN') return 'OK';
     const now = new Date();
-    const member = await this.db.client.membership.findFirst({
+    const member = await tx.membership.findFirst({
       where: {
         userId,
         status: 'APPROVED',
@@ -191,21 +196,29 @@ export class Courses {
         : user.id.slice(-6);
     return `${user.nickname} ${contact}`;
   }
-  async play(lessonId: string, req: HttpRequest) {
-    const userId = req.principal!.id;
-    await this.rate.check('course-play:' + userId, 30, 60000);
-    const lesson = await this.db.client.lesson.findFirst({
+  private async authorizedLesson(
+    lessonId: string,
+    userId: string,
+    tx: Prisma.TransactionClient = this.db.client,
+  ) {
+    const lesson = await tx.lesson.findFirst({
       where: { id: lessonId, deletedAt: null },
     });
     if (!lesson) throw new BizException('NOT_FOUND');
-    const course = await this.db.client.course.findFirst({
+    const course = await tx.course.findFirst({
       where: { id: lesson.courseId, ...publishedCourse() },
     });
     if (!course || !this.ready(lesson)) throw new BizException('NOT_FOUND');
     if (!lesson.freePreview) {
-      const state = await this.accessState(course, userId);
+      const state = await this.accessState(course, userId, tx);
       if (state !== 'OK') throw new BizException('MEMBERSHIP_REQUIRED');
     }
+    return { lesson, course };
+  }
+  async play(lessonId: string, req: HttpRequest) {
+    const userId = req.principal!.id;
+    await this.rate.check('course-play:' + userId, 30, 60000);
+    const { lesson, course } = await this.authorizedLesson(lessonId, userId);
     const user = await this.db.client.user.findUniqueOrThrow({ where: { id: userId } });
     const video = lesson.video as unknown as StoredVideo,
       ttl = 1800,
@@ -215,7 +228,30 @@ export class Courses {
     const credential = encrypted
       ? await this.providers.vod.playAuth!(video.videoId, ttl)
       : await this.providers.vod.signPlayUrl(video.videoId, ttl);
-    await this.redis.client.set(PLAY_KEY(userId), playToken, 'EX', PLAY_TTL_SEC);
+    await this.db.client.$transaction(async (tx) => {
+      await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
+      const fresh = await this.authorizedLesson(lessonId, userId, tx);
+      if (
+        fresh.course.id !== course.id ||
+        JSON.stringify(fresh.lesson.video) !== JSON.stringify(lesson.video)
+      )
+        throw new BizException('VERSION_CONFLICT');
+      await this.redis.client.set(
+        PLAY_KEY(userId),
+        JSON.stringify({ token: playToken, lessonId, issuedAt: new Date().toISOString() }),
+        'EX',
+        PLAY_TTL_SEC,
+      );
+      if (await analyticsEnabled(tx))
+        await recordActivity(tx, {
+          type: 'lesson_started',
+          userId,
+          targetType: 'LESSON',
+          targetId: lessonId,
+          context: { courseId: course.id },
+          dedupeKey: 'play:' + playToken,
+        });
+    });
     const progress = await this.db.client.lessonProgress.findUnique({
       where: { userId_lessonId: { userId, lessonId: lesson.id } },
     });
@@ -230,34 +266,57 @@ export class Courses {
       resumeAt: progress && !progress.completed ? progress.positionSec : 0,
     };
   }
+  async currentPlayback(
+    lessonId: string,
+    userId: string,
+    token?: string,
+    tx: Prisma.TransactionClient = this.db.client,
+  ) {
+    const state = playbackState(await this.redis.client.get(PLAY_KEY(userId)));
+    if (!state || state.lessonId !== lessonId || (token !== undefined && state.token !== token))
+      throw new BizException('PLAYBACK_TAKEN_OVER');
+    const { lesson, course } = await this.authorizedLesson(lessonId, userId, tx);
+    return { state, lesson, course };
+  }
   async progress(lessonId: string, input: LessonProgressInputDto, req: HttpRequest) {
     const userId = req.principal!.id;
     await this.rate.check('course-progress:' + userId, 120, 60000);
-    const current = await this.redis.client.get(PLAY_KEY(userId));
-    if (current !== input.playToken) throw new BizException('PLAYBACK_TAKEN_OVER');
-    const lesson = await this.db.client.lesson.findFirst({
-      where: { id: lessonId, deletedAt: null },
+    return this.db.client.$transaction(async (tx) => {
+      await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
+      const { lesson } = await this.currentPlayback(lessonId, userId, input.playToken, tx);
+      const stored = (lesson.video as unknown as StoredVideo)?.durationSec;
+      const duration = stored ?? input.durationSec ?? null;
+      const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
+      const done = !!duration && position >= duration * COMPLETE_RATIO;
+      const key = { userId_lessonId: { userId, lessonId: lesson.id } };
+      const old = await tx.lessonProgress.findUnique({ where: key });
+      const saved = await tx.lessonProgress.upsert({
+        where: key,
+        create: {
+          userId,
+          lessonId: lesson.id,
+          courseId: lesson.courseId,
+          positionSec: position,
+          durationSec: duration,
+          completed: done,
+        },
+        update: {
+          positionSec: position,
+          durationSec: duration,
+          completed: done || !!old?.completed,
+        },
+      });
+      if (saved.completed && !old?.completed && stored && (await analyticsEnabled(tx)))
+        await recordActivity(tx, {
+          type: 'lesson_completed',
+          userId,
+          targetType: 'LESSON',
+          targetId: lessonId,
+          context: { courseId: lesson.courseId },
+          dedupeKey: 'completed:' + userId + ':' + lessonId,
+        });
+      return { positionSec: saved.positionSec, completed: saved.completed };
     });
-    if (!lesson) throw new BizException('NOT_FOUND');
-    const stored = (lesson.video as unknown as StoredVideo)?.durationSec;
-    const duration = stored ?? input.durationSec ?? null;
-    const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
-    const done = !!duration && position >= duration * COMPLETE_RATIO;
-    const key = { userId_lessonId: { userId, lessonId: lesson.id } };
-    const old = await this.db.client.lessonProgress.findUnique({ where: key });
-    const saved = await this.db.client.lessonProgress.upsert({
-      where: key,
-      create: {
-        userId,
-        lessonId: lesson.id,
-        courseId: lesson.courseId,
-        positionSec: position,
-        durationSec: duration,
-        completed: done,
-      },
-      update: { positionSec: position, durationSec: duration, completed: done || !!old?.completed },
-    });
-    return { positionSec: saved.positionSec, completed: saved.completed };
   }
   async mine(userId: string, lang: string) {
     const rows = await this.db.client.lessonProgress.findMany({

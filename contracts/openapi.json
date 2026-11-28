@@ -67958,7 +67958,7 @@
     },
     "/api/v1/activity-events": {
       "post": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
+        "description": "Authenticated browsing events only; lesson starts require an authorized active playback. Business facts cannot be supplied by clients.",
         "operationId": "PlanOperationsPublicController_postActivityEvents",
         "parameters": [
           {
@@ -68093,16 +68093,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -68114,11 +68104,11 @@
             }
           }
         },
-        "summary": "DRAFT · POST /api/v1/activity-events",
+        "summary": "POST /api/v1/activity-events",
         "tags": [
           "Plan · operations · public"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/automation-rules": {
@@ -68544,126 +68534,16 @@
     },
     "/api/admin/v1/metrics/cohorts": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOperationsAdminController_getMetricsCohorts",
         "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "sort",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
           {
             "name": "year",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 0,
+              "minimum": 2000,
+              "maximum": 2200,
               "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
             }
           },
           {
@@ -68671,8 +68551,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "format": "date-time",
+              "format": "date",
               "type": "string"
             }
           },
@@ -68681,8 +68560,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "format": "date-time",
+              "format": "date",
               "type": "string"
             }
           }
@@ -68778,16 +68656,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -68807,135 +68675,25 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/metrics/cohorts",
+        "summary": "GET /api/admin/v1/metrics/cohorts",
         "tags": [
           "Plan · operations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/metrics/north-star": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOperationsAdminController_getMetricsNorthStar",
         "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "sort",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
           {
             "name": "year",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 0,
+              "minimum": 2000,
+              "maximum": 2200,
               "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
             }
           },
           {
@@ -68943,8 +68701,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "format": "date-time",
+              "format": "date",
               "type": "string"
             }
           },
@@ -68953,8 +68710,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "format": "date-time",
+              "format": "date",
               "type": "string"
             }
           }
@@ -69050,16 +68806,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -69079,135 +68825,25 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/metrics/north-star",
+        "summary": "GET /api/admin/v1/metrics/north-star",
         "tags": [
           "Plan · operations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/metrics/roles": {
       "get": {
-        "description": "Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.",
         "operationId": "PlanOperationsAdminController_getMetricsRoles",
         "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "integer"
-            }
-          },
-          {
-            "name": "sort",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "region",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "scopeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
           {
             "name": "year",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 0,
+              "minimum": 2000,
+              "maximum": 2200,
               "type": "integer"
-            }
-          },
-          {
-            "name": "targetType",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
             }
           },
           {
@@ -69215,8 +68851,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "format": "date-time",
+              "format": "date",
               "type": "string"
             }
           },
@@ -69225,8 +68860,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "maxLength": 200,
-              "format": "date-time",
+              "format": "date",
               "type": "string"
             }
           }
@@ -69322,16 +68956,6 @@
               }
             }
           },
-          "501": {
-            "description": "NOT_IMPLEMENTED; contract published before business implementation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Standard error envelope",
             "content": {
@@ -69351,11 +68975,11 @@
             "bearer": []
           }
         ],
-        "summary": "DRAFT · GET /api/admin/v1/metrics/roles",
+        "summary": "GET /api/admin/v1/metrics/roles",
         "tags": [
           "Plan · operations · admin"
         ],
-        "x-implementation": "draft"
+        "x-implementation": "implemented"
       }
     },
     "/api/admin/v1/ops/digest-settings": {
@@ -72366,6 +71990,168 @@
           }
         ],
         "summary": "PATCH /api/admin/v1/ops/reply-templates/{id}",
+        "tags": [
+          "Plan · operations · admin"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/admin/v1/metrics/recompute": {
+      "post": {
+        "operationId": "PlanOperationsAdminController_postMetricsRecompute",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricComputeInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricComputeResultDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Recompute one completed Beijing business day",
         "tags": [
           "Plan · operations · admin"
         ],
@@ -172103,6 +171889,33 @@
           "at"
         ]
       },
+      "ActivityContextInputDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "surface",
+              "entry"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "LEARN",
+              "DIRECT",
+              "NOTICE",
+              "COURSE",
+              "DIGEST"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
       "ActivityEventInputDto": {
         "type": "object",
         "properties": {
@@ -172116,29 +171929,33 @@
           },
           "targetType": {
             "type": "string",
-            "maxLength": 200
+            "enum": [
+              "LESSON",
+              "NOTIFICATION"
+            ]
           },
           "targetId": {
             "type": "string",
-            "maxLength": 64
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
           },
           "teamId": {
             "type": "string",
-            "maxLength": 64
-          },
-          "anonymousId": {
-            "type": "string",
-            "maxLength": 200
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "If supplied, must be a current confirmed membership. Does not override server attribution."
           },
           "context": {
+            "maxItems": 2,
+            "description": "Allowlisted navigation enums only. No free text, personal data, URLs or anonymous IDs.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PolicyObjectFieldDto"
+              "$ref": "#/components/schemas/ActivityContextInputDto"
             }
           }
         },
         "required": [
-          "type"
+          "type",
+          "targetType",
+          "targetId"
         ]
       },
       "ActivityReceiptDtoResponse": {
@@ -172291,9 +172108,34 @@
           "data"
         ]
       },
+      "MetricSeriesPointDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanMetricValueDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "metrics"
+        ]
+      },
       "MetricReportDto": {
         "type": "object",
         "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "featureEnabled": {
+            "type": "boolean"
+          },
           "from": {
             "type": "string",
             "maxLength": 200,
@@ -172316,16 +172158,27 @@
           },
           "computedAt": {
             "type": "string",
-            "maxLength": 200,
             "format": "date-time"
+          },
+          "snapshotDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricSeriesPointDto"
+            }
           }
         },
         "required": [
+          "available",
+          "featureEnabled",
           "from",
           "to",
           "seasonYear",
           "metrics",
-          "computedAt"
+          "series"
         ]
       },
       "MetricReportDtoResponse": {
@@ -173201,6 +173054,54 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "MetricComputeResultDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "seasonYear": {
+            "type": "integer"
+          },
+          "snapshots": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "seasonYear",
+          "snapshots"
+        ]
+      },
+      "MetricComputeInputDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "MetricComputeResultDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComputeResultDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "OrgCategoryDto": {

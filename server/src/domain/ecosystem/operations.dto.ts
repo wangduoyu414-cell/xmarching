@@ -339,37 +339,46 @@ export class OpsRuleDefinitionDto {
   @ApiProperty({ type: () => PolicyObjectFieldDto, isArray: true }) params!: PolicyObjectFieldDto[];
 }
 
+export class ActivityContextInputDto {
+  @ApiProperty({ enum: ['surface', 'entry'] })
+  @IsIn(['surface', 'entry'])
+  key!: 'surface' | 'entry';
+  @ApiProperty({ enum: ['WEB', 'LEARN', 'DIRECT', 'NOTICE', 'COURSE', 'DIGEST'] })
+  @IsIn(['WEB', 'LEARN', 'DIRECT', 'NOTICE', 'COURSE', 'DIGEST'])
+  value!: string;
+}
 export class ActivityEventInputDto {
   @ApiProperty({ enum: CLIENT_ACTIVITY_EVENTS })
   @IsIn(CLIENT_ACTIVITY_EVENTS)
   type!: (typeof CLIENT_ACTIVITY_EVENTS)[number];
-  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  targetType?: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  targetId?: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
+  @ApiProperty({ enum: ['LESSON', 'NOTIFICATION'] })
+  @IsIn(['LESSON', 'NOTIFICATION'])
+  targetType!: 'LESSON' | 'NOTIFICATION';
+  @ApiProperty({ type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' })
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  targetId!: string;
+  @ApiPropertyOptional({
+    type: 'string',
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$',
+    description:
+      'If supplied, must be a current confirmed membership. Does not override server attribution.',
+  })
+  @ValidateIf((_o, value) => value !== undefined)
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
   teamId?: string;
-  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  anonymousId?: string;
-  @ApiPropertyOptional({ type: () => PolicyObjectFieldDto, isArray: true })
-  @IsOptional()
+  @ApiPropertyOptional({
+    type: () => ActivityContextInputDto,
+    isArray: true,
+    maxItems: 2,
+    description:
+      'Allowlisted navigation enums only. No free text, personal data, URLs or anonymous IDs.',
+  })
+  @ValidateIf((_o, value) => value !== undefined)
   @IsArray()
-  @ArrayMaxSize(200)
+  @ArrayMaxSize(2)
   @ValidateNested({ each: true })
-  @Type(() => PolicyObjectFieldDto)
-  context?: PolicyObjectFieldDto[];
+  @Type(() => ActivityContextInputDto)
+  context?: ActivityContextInputDto[];
 }
 
 export class ActivityReceiptDto {
@@ -382,6 +391,8 @@ export class ActivityReceiptDto {
 }
 
 export class MetricReportDto {
+  @ApiProperty({ type: 'boolean' }) available!: boolean;
+  @ApiProperty({ type: 'boolean' }) featureEnabled!: boolean;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
   from!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
@@ -390,6 +401,38 @@ export class MetricReportDto {
   seasonYear!: number;
   @ApiProperty({ type: () => PlanMetricValueDto, isArray: true })
   metrics!: PlanMetricValueDto[];
-  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
-  computedAt!: string;
+  @ApiPropertyOptional({ type: 'string', format: 'date-time' })
+  computedAt?: string;
+  @ApiPropertyOptional({ type: 'string', format: 'date' }) snapshotDate?: string;
+  @ApiProperty({ type: () => MetricSeriesPointDto, isArray: true }) series!: MetricSeriesPointDto[];
+}
+
+export class MetricsQueryDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: 2000, maximum: 2200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2000)
+  @Max(2200)
+  year?: number;
+  @ApiPropertyOptional({ type: 'string', format: 'date' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from?: string;
+  @ApiPropertyOptional({ type: 'string', format: 'date' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to?: string;
+}
+export class MetricComputeInputDto {
+  @ApiProperty({ type: 'string', format: 'date' }) @Matches(/^\d{4}-\d{2}-\d{2}$/) date!: string;
+}
+export class MetricComputeResultDto {
+  @ApiProperty({ type: 'string', format: 'date' }) date!: string;
+  @ApiProperty({ type: 'integer' }) seasonYear!: number;
+  @ApiProperty({ type: 'integer' }) snapshots!: number;
+}
+export class MetricSeriesPointDto {
+  @ApiProperty({ type: 'string', format: 'date' }) date!: string;
+  @ApiProperty({ type: () => PlanMetricValueDto, isArray: true }) metrics!: PlanMetricValueDto[];
 }
