@@ -1,4 +1,4 @@
-import { PaginationDto } from '../../common/pagination';
+import { PublicContentQueryDto } from '../content/shared.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDateString, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PlanListQueryDto } from '../ecosystem/shared.dto';
@@ -60,6 +60,6 @@ export class CheckInWallQueryDto {
   @ApiPropertyOptional({ format: 'date' }) @IsOptional() @IsDateString() date?: string;
 }
 
-export class TeamRankingQueryDto extends PaginationDto {
+export class TeamRankingQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ format: 'date' }) @IsOptional() @IsDateString() date?: string;
 }

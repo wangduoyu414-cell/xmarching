@@ -42,7 +42,7 @@ export class GearQueryDto extends PlanListQueryDto {
   @IsOptional()
   @IsString()
   @MaxLength(35)
-  lang?: string;
+  declare lang?: string;
 }
 
 export class GearCategoryInputDto {

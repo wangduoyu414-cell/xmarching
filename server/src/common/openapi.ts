@@ -60,6 +60,22 @@ export function documentTransport(doc: OpenAPIObject) {
       if (!operation) continue;
       if (operation.security?.some((requirement) => Object.keys(requirement).length === 0))
         operation.security = [];
+      if (
+        method === 'get' &&
+        path.startsWith('/api/v1/') &&
+        operation.security?.length === 0 &&
+        !operation.parameters?.some((p) => 'name' in p && p.in === 'query' && p.name === 'lang')
+      )
+        operation.parameters = [
+          ...(operation.parameters ?? []),
+          {
+            in: 'query',
+            name: 'lang',
+            required: false,
+            description: '请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。',
+            schema: { type: 'string', maxLength: 35 },
+          },
+        ];
       for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 503]) {
         operation.responses[status] ??= {
           description: 'Standard error envelope',

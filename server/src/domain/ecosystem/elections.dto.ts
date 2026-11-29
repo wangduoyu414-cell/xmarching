@@ -130,5 +130,5 @@ export class ElectionResultDto {
   @ApiProperty() citation!: string;
 }
 export class ElectionQueryDto extends PlanListQueryDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) lang?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) declare lang?: string;
 }

@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   Length,
+  MaxLength,
   Matches,
   Max,
   Min,
@@ -32,6 +33,7 @@ export class PayDto {
   expectedAmountBase?: number;
 }
 export class PaymentOptionsQuery {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(35) lang?: string;
   @ApiProperty({
     enum: [
       'MARKET_ORDER',

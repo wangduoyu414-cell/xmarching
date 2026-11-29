@@ -36,6 +36,16 @@ const manifest = JSON.parse(read('contracts/plan-10-routes.json')) as {
 };
 const openapi = JSON.parse(read('contracts/openapi.json'));
 
+test('FR-34 every anonymous public GET documents the shared lang parameter', () => {
+  for (const [path, item] of Object.entries(openapi.paths)) {
+    const op = (item as { get?: OperationObject }).get;
+    if (path.startsWith('/api/v1/') && op?.security?.length === 0)
+      expect(op.parameters).toContainEqual(
+        expect.objectContaining({ in: 'query', name: 'lang', required: false }),
+      );
+  }
+});
+
 test('every planned operation has an exact OpenAPI method, DTO and implementation status', () => {
   const routes = new Set<string>();
   for (const operation of manifest.operations) {

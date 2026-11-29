@@ -36044,6 +36044,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36160,6 +36161,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36276,6 +36278,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36288,7 +36291,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -36395,6 +36397,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36407,7 +36410,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -36514,6 +36516,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36526,7 +36529,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -36853,6 +36855,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36865,7 +36868,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -36972,6 +36974,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -36984,7 +36987,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -37091,6 +37093,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -37103,7 +37106,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -37210,6 +37212,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -37327,6 +37330,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -37443,6 +37447,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -37559,6 +37564,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -37675,6 +37681,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -38204,6 +38211,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -38216,7 +38224,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -38977,6 +38984,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -39297,6 +39305,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -39309,7 +39318,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -39842,6 +39850,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -39958,6 +39967,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -40078,6 +40088,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -40196,6 +40207,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -40421,6 +40433,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -40646,7 +40659,10 @@ export interface operations {
     };
     PlanCommunityPublicController_getPostsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -40966,6 +40982,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -41082,6 +41099,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -41198,6 +41216,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -42055,6 +42074,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -42167,7 +42187,10 @@ export interface operations {
     };
     PlanCommunityPublicController_getClinicsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -42382,6 +42405,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -42496,7 +42520,10 @@ export interface operations {
     };
     PlanCommunityPublicController_getClinicSubmissionsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -42598,7 +42625,10 @@ export interface operations {
     };
     PlanCommunityPublicController_playClinicSubmission: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -43129,6 +43159,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -43352,6 +43383,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -43470,6 +43502,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -43697,6 +43730,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -43813,6 +43847,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -44774,6 +44809,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -44997,6 +45033,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -45852,6 +45889,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -46177,7 +46215,10 @@ export interface operations {
     };
     PlanFoundationPublicController_getFeatures: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -47845,6 +47886,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -48061,6 +48103,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -48284,6 +48327,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -48507,6 +48551,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -48730,6 +48775,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -48953,6 +48999,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -50334,6 +50381,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -50658,6 +50706,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -50674,7 +50723,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -50779,6 +50827,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -50795,7 +50844,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -50900,6 +50948,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -50916,7 +50965,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -51030,6 +51078,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -51046,7 +51095,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -51153,6 +51201,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -51169,7 +51218,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -51385,6 +51433,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -51401,7 +51450,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -51722,6 +51770,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -51738,7 +51787,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -52057,6 +52105,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -52073,7 +52122,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -52289,6 +52337,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -52305,7 +52354,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -53160,6 +53208,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -53176,7 +53225,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -53392,6 +53440,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -53408,7 +53457,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -53618,6 +53666,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -53634,7 +53683,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -53846,6 +53894,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -53862,7 +53911,6 @@ export interface operations {
                 teamId?: string;
                 gearModelId?: string;
                 sectionCode?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -54288,7 +54336,10 @@ export interface operations {
     };
     PlanGraphPublicController_getBackfillSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -54392,6 +54443,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -54404,7 +54456,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -54937,6 +54988,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -55256,7 +55308,10 @@ export interface operations {
     };
     PlanGraphPublicController_getMusicId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -55805,7 +55860,10 @@ export interface operations {
     };
     PlanGraphPublicController_getVerifyCode: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 code: string;
@@ -57423,7 +57481,10 @@ export interface operations {
     };
     PlanGraphPublicController_getTeamsIdRoster: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -57742,6 +57803,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -57858,6 +57920,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -57974,6 +58037,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -57986,7 +58050,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -58087,7 +58150,10 @@ export interface operations {
     };
     PlanGraphPublicController_getlinks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -58715,6 +58781,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -59145,6 +59212,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -59261,6 +59329,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -59484,6 +59553,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -59707,6 +59777,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -59930,6 +60001,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -60153,6 +60225,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -63029,6 +63102,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -63252,6 +63326,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -64558,6 +64633,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -64781,6 +64857,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -65006,6 +65083,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -65227,6 +65305,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -65239,7 +65318,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -65344,6 +65422,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -65356,7 +65435,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -65463,6 +65541,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -65475,7 +65554,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -65687,6 +65765,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -65699,7 +65778,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -66024,6 +66102,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -66036,7 +66115,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -66137,7 +66215,10 @@ export interface operations {
     };
     PlanElectionsPublicController_detail: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -66243,6 +66324,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -66255,7 +66337,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -66362,6 +66443,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -66374,7 +66456,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -66699,6 +66780,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -66711,7 +66793,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -67243,6 +67324,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -67255,7 +67337,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -67567,7 +67648,10 @@ export interface operations {
     };
     PlanKnowledgePublicController_getCardsSlug: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -67669,7 +67753,10 @@ export interface operations {
     };
     PlanKnowledgePublicController_getTopicsSlug: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -67775,6 +67862,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -68102,6 +68190,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -68218,6 +68307,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -68979,6 +69069,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -70063,6 +70154,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 sectionCode?: string;
                 level?: "L1" | "L2" | "L3" | "L4";
                 status?: "DRAFT" | "OPEN" | "CLOSED";
@@ -71113,7 +71205,10 @@ export interface operations {
     };
     PlanLearningPublicController_getChallengesId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -71630,7 +71725,10 @@ export interface operations {
     };
     PlanLearningPublicController_getLessonsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -72055,7 +72153,10 @@ export interface operations {
     };
     PlanLearningPublicController_getLessonsIdTimeline: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -72157,7 +72258,10 @@ export interface operations {
     };
     PlanLearningPublicController_stages: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -72572,6 +72676,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -72690,6 +72795,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -72806,6 +72912,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -73035,6 +73142,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 date?: string;
             };
             header?: never;
@@ -73991,7 +74099,10 @@ export interface operations {
     };
     PlanLearningPublicController_getCampsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -74201,6 +74312,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 kind?: "SECTION" | "FESTIVAL" | "CLOUD_BAND";
                 status?: "DRAFT" | "OPEN" | "CLOSED";
                 scopeType?: "PLATFORM" | "TEAM" | "SECTION" | "CAMP";
@@ -74524,6 +74636,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 resourceId?: string;
                 enabled?: boolean;
@@ -75153,6 +75266,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 sectionCode?: string;
                 level?: "L1" | "L2" | "L3" | "L4";
                 status?: "DRAFT" | "OPEN" | "CLOSED";
@@ -75367,6 +75481,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 kind?: "SECTION" | "FESTIVAL" | "CLOUD_BAND";
                 status?: "DRAFT" | "OPEN" | "CLOSED";
                 scopeType?: "PLATFORM" | "TEAM" | "SECTION" | "CAMP";
@@ -75582,6 +75697,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -76442,6 +76558,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 resourceId?: string;
                 enabled?: boolean;
@@ -76656,6 +76773,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -76985,6 +77103,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -77208,6 +77327,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -77431,6 +77551,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -79124,6 +79245,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -79664,6 +79786,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -81073,6 +81196,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -82573,6 +82697,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -83335,6 +83460,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -83672,6 +83798,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -87210,6 +87337,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -87326,6 +87454,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -88088,6 +88217,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -88425,6 +88555,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -88654,6 +88785,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -88766,7 +88898,10 @@ export interface operations {
     };
     PlanMarketPublicController_getMarketItemsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -88868,7 +89003,10 @@ export interface operations {
     };
     PlanMarketPublicController_preview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -88974,6 +89112,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -89620,6 +89759,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -89843,6 +89983,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -89959,6 +90100,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -90184,6 +90326,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -90933,6 +91076,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -91260,6 +91404,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -91690,6 +91835,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -91915,6 +92061,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -92344,6 +92491,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -92778,6 +92926,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -93430,6 +93579,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -93657,6 +93807,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -93886,6 +94037,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -94008,6 +94160,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -94546,7 +94699,10 @@ export interface operations {
     };
     PlanMatchingPublicController_getOpportunitiesId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -96132,6 +96288,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -96365,6 +96522,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -96596,6 +96754,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -97370,6 +97529,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -97712,6 +97872,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -98045,6 +98206,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -98167,6 +98329,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -98289,6 +98452,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -98413,6 +98577,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -98537,6 +98702,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -98655,7 +98821,10 @@ export interface operations {
     };
     PlanMatchingPublicController_getReviewsId: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -99500,6 +99669,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -99829,6 +99999,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -99951,6 +100122,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -100174,6 +100346,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -100296,6 +100469,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -100523,6 +100697,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -100752,6 +100927,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -100981,6 +101157,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -102472,6 +102649,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -102594,6 +102772,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -102818,6 +102997,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -104548,6 +104728,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -105091,6 +105272,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -105211,6 +105393,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -105752,6 +105935,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -105871,6 +106055,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -105990,6 +106175,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -106951,6 +107137,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -107067,6 +107254,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -107285,6 +107473,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -107513,6 +107702,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -107731,6 +107921,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -107949,6 +108140,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -108167,6 +108359,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -108385,6 +108578,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -108924,6 +109118,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -109786,6 +109981,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -110528,6 +110724,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -111483,6 +111680,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -111906,6 +112104,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -112765,6 +112964,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -112777,7 +112977,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -112882,6 +113081,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -112895,7 +113095,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -113000,6 +113199,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -113012,7 +113212,6 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -113330,6 +113529,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -113557,6 +113757,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -113570,7 +113771,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -113997,6 +114197,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -114010,7 +114211,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -114880,6 +115080,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -114893,7 +115094,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -115000,6 +115200,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -115013,7 +115214,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -115121,6 +115321,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -115134,7 +115335,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path: {
@@ -115659,6 +115859,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -115882,6 +116083,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -115895,7 +116097,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -116000,6 +116201,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -116013,7 +116215,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -116225,6 +116426,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -116238,7 +116440,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -116450,6 +116651,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -116463,7 +116665,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -116568,6 +116769,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -118380,6 +118582,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -118827,6 +119030,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -118840,7 +119044,6 @@ export interface operations {
                 from?: string;
                 to?: string;
                 orgId?: string;
-                lang?: string;
             };
             header?: never;
             path?: never;
@@ -120114,6 +120317,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -120337,6 +120541,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -120453,6 +120658,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -121312,6 +121518,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -121535,7 +121742,10 @@ export interface operations {
     };
     PlanSchoolsPublicController_getInvitesCode: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 idOrCode: string;
@@ -122276,6 +122486,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -123028,6 +123239,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -123676,6 +123888,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -124003,6 +124216,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -124332,6 +124546,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -124664,6 +124879,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -125218,6 +125434,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lang?: string;
                 q?: string;
                 status?: string;
                 region?: string;
@@ -125968,7 +126185,10 @@ export interface operations {
     };
     PlanSeasonPublicController_getEventsIdInquirySummary: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -138302,7 +138522,10 @@ export interface operations {
     };
     SiteAggregatesController_sitemap: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -141850,7 +142073,10 @@ export interface operations {
     };
     ExchangeRatesController_current: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -148706,7 +148932,10 @@ export interface operations {
     };
     EventFollowsController_status: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -149327,7 +149556,10 @@ export interface operations {
     };
     CoursesController_detail: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -163984,7 +164216,10 @@ export interface operations {
     };
     SiteController_health: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -167275,6 +167510,7 @@ export interface operations {
     OAuthController_authorize: {
         parameters: {
             query: {
+                lang?: string;
                 env: "PC" | "WECHAT" | "MOBILE";
                 /** @description Website callback URL. In LIVE mode it must exactly match the configured provider redirect URI. */
                 redirect: string;
@@ -167792,6 +168028,7 @@ export interface operations {
     OAuthController_jssdk: {
         parameters: {
             query: {
+                lang?: string;
                 url: string;
             };
             header?: never;
@@ -167998,6 +168235,7 @@ export interface operations {
     PaymentsController_options: {
         parameters: {
             query: {
+                lang?: string;
                 businessType: "MARKET_ORDER" | "ORDER" | "REGISTRATION" | "LEARN_ORDER" | "ORG_SUBSCRIPTION" | "MATCHING_DEAL";
             };
             header?: never;
@@ -171281,7 +171519,10 @@ export interface operations {
     };
     MembershipsController_levels: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                lang?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

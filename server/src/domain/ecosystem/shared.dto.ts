@@ -17,7 +17,7 @@ import {
   IsOptional,
   IsEmpty,
 } from 'class-validator';
-import { PaginationDto } from '../../common/pagination';
+import { PublicContentQueryDto } from '../content/shared.dto';
 
 export class PlanRecordDto {
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -95,7 +95,7 @@ export class PlanTargetDto {
   targetId!: string;
 }
 
-export class PlanListQueryDto extends PaginationDto {
+export class PlanListQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   @IsOptional()
   @IsString()

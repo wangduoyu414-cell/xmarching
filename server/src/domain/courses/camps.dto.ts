@@ -1,8 +1,9 @@
+import { PublicContentQueryDto } from '../content/shared.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 
-export class CampQueryDto extends PaginationDto {
+export class CampQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
   @ApiPropertyOptional({ enum: ['L1', 'L2', 'L3', 'L4'] })
   @IsOptional()
@@ -13,7 +14,7 @@ export class CampQueryDto extends PaginationDto {
   @IsIn(['DRAFT', 'OPEN', 'CLOSED'])
   status?: string;
 }
-export class ChallengeQueryDto extends PaginationDto {
+export class ChallengeQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ enum: ['SECTION', 'FESTIVAL', 'CLOUD_BAND'] })
   @IsOptional()
   @IsIn(['SECTION', 'FESTIVAL', 'CLOUD_BAND'])

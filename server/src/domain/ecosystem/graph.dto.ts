@@ -677,7 +677,11 @@ export class AnnualReviewDto {
 }
 
 export class AnnualReadQueryDto extends PlanListQueryDto {
-  @ApiPropertyOptional({ maxLength: 30 }) @IsOptional() @IsString() @MaxLength(30) lang?: string;
+  @ApiPropertyOptional({ maxLength: 30 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  declare lang?: string;
 }
 
 export class YearbookEntryDto {

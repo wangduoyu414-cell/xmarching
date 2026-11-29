@@ -78,6 +78,10 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 显式开发预览命令仅允许本机开发库，启用 identity、schools、learning、graph、claims、yearbook、organizations；普通 seed 不改变开关。
 
+## FR-34 公开 GET 的 lang（2026-11-29）
+
+公开 GET 统一接受 `?lang=`，匿名 GET 均在契约声明；无关参数仍返回 400。现有多语言 DTO 沿用解析与 locale/isFallback；Space.name、Opportunity.title、ClinicSession.title 在当前模型中都是单语字符串，按 FR 要求忽略 lang，没有新增翻译功能。16 项定向读取/非法参数检查及 7 契约通过，见 `fr34-{e2e,contract}.log`。
+
 ## FR-33 全模块本机联调（2026-11-29）
 
 `NODE_ENV=development pnpm --dir server exec tsx scripts/dev-ecosystem-preview.ts`：要求已有开发种子、本机数据库与 MinIO/S3、MOCK 点播，含 FR-31 并显式打开本机全部 19 开关。输出可用记录的 ID/slug；approved 老师可读直播、频道、帖子问答、需求报价与赛季清单，creator@demo.example.test（沿用演示密码 DemoPass1234!）可进入创作者中心、查看报价。该账号的专家/实名为本机模拟认证，绝不导入北京。装备、机会、市场作品、知识卡和专题均有可读样例。

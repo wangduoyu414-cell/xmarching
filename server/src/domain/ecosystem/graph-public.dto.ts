@@ -8,7 +8,7 @@ import { CreditDto, ResumeItemDto, ShowMusicDto, TeamMemberDto } from './graph.d
 import { PlanListQueryDto } from './shared.dto';
 
 export class GraphReadQueryDto extends PlanListQueryDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(35) lang?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(35) declare lang?: string;
 }
 export class MemberTeamDto {
   @ApiProperty() id!: string;

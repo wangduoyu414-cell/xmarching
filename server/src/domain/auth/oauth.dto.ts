@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsIn, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { TargetDto } from './user.dto';
 export const OAUTH_PROVIDERS = [
   'WECHAT_OPEN',
@@ -10,6 +10,7 @@ export const OAUTH_PROVIDERS = [
   'APPLE',
 ] as const;
 export class OAuthQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(35) lang?: string;
   @ApiProperty({ enum: ['PC', 'WECHAT', 'MOBILE'] }) @IsIn(['PC', 'WECHAT', 'MOBILE']) env!: string;
   @ApiProperty({
     description:
@@ -46,6 +47,7 @@ export class IdentityDto {
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 }
 export class WechatConfigQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(35) lang?: string;
   @ApiProperty() @IsString() @MaxLength(2000) url!: string;
 }
 export class WechatConfigDto {

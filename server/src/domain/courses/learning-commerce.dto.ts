@@ -1,3 +1,4 @@
+import { PublicContentQueryDto } from '../content/shared.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
@@ -14,7 +15,7 @@ import { PaginationDto } from '../../common/pagination';
 import { LearnPackageDto } from '../ecosystem/learning.dto';
 import { OmitType, PickType } from '@nestjs/swagger';
 import { LearnOrderInputDto } from '../ecosystem/learning.dto';
-export class LearnPackageQueryDto extends PaginationDto {
+export class LearnPackageQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) resourceId?: string;
   @ApiPropertyOptional()

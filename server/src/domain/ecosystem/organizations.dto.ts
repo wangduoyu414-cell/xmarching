@@ -38,7 +38,7 @@ export class OrgQueryDto extends PlanListQueryDto {
   @IsOptional()
   @IsString()
   @MaxLength(35)
-  lang?: string;
+  declare lang?: string;
 }
 
 export class OrganizationInputDto {

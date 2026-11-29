@@ -38,5 +38,5 @@ export class IndustryReportDto extends PlanRecordDto {
   @ApiProperty({ type: () => IndustryGroupDto, isArray: true }) requests!: IndustryGroupDto[];
 }
 export class IndustryReportQueryDto extends PlanListQueryDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) lang?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) declare lang?: string;
 }
