@@ -1365,5 +1365,32 @@
     "teamShows": "ショーの記録",
     "prev": "前へ",
     "next": "次へ"
+  },
+  "community": {
+    "title": "コミュニティ",
+    "sub": "マーチングの全体像：シーズン、バンド、ショー、人物、団体・企業、機材",
+    "clock": "シーズン時計",
+    "phaseNow": "現在：{phase}",
+    "daysTo": "{label}まであと {days} 日",
+    "today": "今日",
+    "counts": "今シーズン",
+    "activeTeams": "活動中のバンド",
+    "shows": "公開ショー",
+    "answeredQuestions": "回答済みの質問",
+    "newOrgs": "新規加盟団体",
+    "noData": "データなし",
+    "explore": "アーカイブを見る",
+    "teams": "バンド一覧",
+    "teamsSub": "全国のマーチングバンドとショーの記録",
+    "orgs": "団体・企業一覧",
+    "orgsSub": "楽器、フラッグ、衣装、編曲などのサービス",
+    "yearbook": "{year} 年鑑",
+    "yearbookSub": "この一年の大会、ショー、受賞",
+    "experts": "殿堂",
+    "expertsSub": "専門家、優秀な行進人、師弟関係",
+    "review": "シーズン振り返り",
+    "reviewSub": "ショー動画、投票、ランキング",
+    "join": "学堂で議論に参加",
+    "joinSub": "質問、回答、映像講評、認証は学堂で行います"
   }
 }

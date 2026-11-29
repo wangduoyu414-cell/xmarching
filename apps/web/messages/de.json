@@ -1365,5 +1365,32 @@
     "teamShows": "Show-Archiv",
     "prev": "Zurück",
     "next": "Weiter"
+  },
+  "community": {
+    "title": "Community",
+    "sub": "Die ganze Marching-Szene: Saisons, Bands, Shows, Personen, Organisationen und Ausrüstung",
+    "clock": "Saisonuhr",
+    "phaseNow": "Aktuell: {phase}",
+    "daysTo": "Noch {days} Tage bis {label}",
+    "today": "Heute",
+    "counts": "Diese Saison",
+    "activeTeams": "Aktive Bands",
+    "shows": "Öffentliche Shows",
+    "answeredQuestions": "Beantwortete Fragen",
+    "newOrgs": "Neue Organisationen",
+    "noData": "Noch keine Daten",
+    "explore": "Archiv erkunden",
+    "teams": "Bands",
+    "teamsSub": "Marching-Bands und ihre Show-Historie",
+    "orgs": "Organisationen",
+    "orgsSub": "Instrumente, Flaggen, Kostüme, Arrangements und mehr",
+    "yearbook": "Jahrbuch {year}",
+    "yearbookSub": "Events, Shows und Auszeichnungen des Jahres",
+    "experts": "Ruhmeshalle",
+    "expertsSub": "Expertinnen und Experten, herausragende Mitglieder, Lehrlinien",
+    "review": "Saisonrückblick",
+    "reviewSub": "Show-Videos, Abstimmungen und Ranglisten",
+    "join": "In der Akademie mitdiskutieren",
+    "joinSub": "Fragen, Antworten, Clinics und Ansprüche laufen in der Akademie"
   }
 }

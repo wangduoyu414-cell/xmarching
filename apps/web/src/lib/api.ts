@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
+  CommunityOverview,
   Disclosure,
   OrgCategory,
   OrgList,
@@ -559,5 +560,15 @@ export async function getDisclosures(
         },
       ),
     )) ?? []
+  );
+}
+
+/** 社区首页（09 §3.5、FR-23）：赛季阶段、关键日期、本季真实计数、年鉴是否发布 */
+export function getCommunityOverview(locale: string): Promise<CommunityOverview | null> {
+  return archive(
+    apiGet<CommunityOverview>('/community/overview', locale, {
+      tags: ['community'],
+      revalidate: 600,
+    }),
   );
 }

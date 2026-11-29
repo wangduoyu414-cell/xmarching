@@ -1365,5 +1365,32 @@
     "teamShows": "쇼 기록",
     "prev": "이전",
     "next": "다음"
+  },
+  "community": {
+    "title": "커뮤니티",
+    "sub": "마칭의 전체 모습: 시즌, 밴드, 쇼, 인물, 기관, 장비",
+    "clock": "시즌 시계",
+    "phaseNow": "지금: {phase}",
+    "daysTo": "{label}까지 {days}일",
+    "today": "오늘",
+    "counts": "이번 시즌",
+    "activeTeams": "활동 밴드",
+    "shows": "공개 쇼",
+    "answeredQuestions": "답변된 질문",
+    "newOrgs": "새 입점 기관",
+    "noData": "데이터 없음",
+    "explore": "아카이브 둘러보기",
+    "teams": "밴드 목록",
+    "teamsSub": "전국 마칭 밴드와 쇼 이력",
+    "orgs": "기관 목록",
+    "orgsSub": "악기, 플래그, 의상, 편곡 등 서비스 기관",
+    "yearbook": "{year} 연감",
+    "yearbookSub": "한 해의 대회, 쇼, 수상",
+    "experts": "명예의 전당",
+    "expertsSub": "전문가, 우수 마칭인, 사제 관계",
+    "review": "시즌 리뷰",
+    "reviewSub": "쇼 영상, 투표, 순위",
+    "join": "학당에서 토론 참여",
+    "joinSub": "질문, 답변, 영상 리뷰, 인증은 학당에서 진행합니다"
   }
 }

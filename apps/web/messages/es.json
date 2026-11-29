@@ -1365,5 +1365,32 @@
     "teamShows": "Archivo de espectáculos",
     "prev": "Anterior",
     "next": "Siguiente"
+  },
+  "community": {
+    "title": "Comunidad",
+    "sub": "El panorama de las artes de marcha: temporadas, bandas, espectáculos, personas, organizaciones y equipo",
+    "clock": "Reloj de temporada",
+    "phaseNow": "Ahora: {phase}",
+    "daysTo": "Faltan {days} días para {label}",
+    "today": "Hoy",
+    "counts": "Esta temporada",
+    "activeTeams": "Bandas activas",
+    "shows": "Espectáculos públicos",
+    "answeredQuestions": "Preguntas respondidas",
+    "newOrgs": "Nuevas organizaciones",
+    "noData": "Sin datos",
+    "explore": "Explorar el archivo",
+    "teams": "Bandas",
+    "teamsSub": "Bandas de marcha y su historial de espectáculos",
+    "orgs": "Organizaciones",
+    "orgsSub": "Instrumentos, banderas, vestuario, arreglos y más",
+    "yearbook": "Anuario {year}",
+    "yearbookSub": "Eventos, espectáculos y premios del año",
+    "experts": "Salón de la Fama",
+    "expertsSub": "Expertos, miembros destacados y linajes",
+    "review": "Resumen de temporada",
+    "reviewSub": "Vídeos, votaciones y clasificaciones",
+    "join": "Participa en la Academia",
+    "joinSub": "Preguntas, respuestas, clínicas y reclamaciones se hacen en la Academia"
   }
 }

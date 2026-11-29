@@ -59,7 +59,7 @@ export function SiteFooter({
   const links = [
     { href: '/season', label: t('seasonRegistration', { year }) },
     { href: '/learning', label: nav('academy') },
-    { href: '/review', label: nav('community') },
+    { href: '/community', label: nav('community') },
     { href: '/experts', label: nav('experts') },
     { href: '/education', label: nav('education') },
     { href: '/shop', label: t('shop') },

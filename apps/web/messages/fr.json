@@ -1365,5 +1365,32 @@
     "teamShows": "Archives des spectacles",
     "prev": "Précédent",
     "next": "Suivant"
+  },
+  "community": {
+    "title": "Communauté",
+    "sub": "Tout l’univers des arts de la marche : saisons, formations, spectacles, personnes, organisations et matériel",
+    "clock": "Horloge de saison",
+    "phaseNow": "En ce moment : {phase}",
+    "daysTo": "{label} dans {days} jours",
+    "today": "Aujourd’hui",
+    "counts": "Cette saison",
+    "activeTeams": "Formations actives",
+    "shows": "Spectacles publics",
+    "answeredQuestions": "Questions résolues",
+    "newOrgs": "Nouvelles organisations",
+    "noData": "Pas encore de données",
+    "explore": "Explorer les archives",
+    "teams": "Formations",
+    "teamsSub": "Formations de marche et historique des spectacles",
+    "orgs": "Organisations",
+    "orgsSub": "Instruments, drapeaux, costumes, arrangements et plus",
+    "yearbook": "Annuaire {year}",
+    "yearbookSub": "Événements, spectacles et prix de l’année",
+    "experts": "Panthéon",
+    "expertsSub": "Experts, membres remarquables et transmissions",
+    "review": "Bilan de saison",
+    "reviewSub": "Vidéos, votes et classements",
+    "join": "Participer à l’Académie",
+    "joinSub": "Questions, réponses, cliniques et revendications se font dans l’Académie"
   }
 }

@@ -1365,5 +1365,32 @@
     "teamShows": "Show archive",
     "prev": "Previous",
     "next": "Next"
+  },
+  "community": {
+    "title": "Community",
+    "sub": "The whole marching arts scene: seasons, bands, shows, people, organizations and gear",
+    "clock": "Season clock",
+    "phaseNow": "Now: {phase}",
+    "daysTo": "{days} days to {label}",
+    "today": "Today",
+    "counts": "This season",
+    "activeTeams": "Active bands",
+    "shows": "Public shows",
+    "answeredQuestions": "Answered questions",
+    "newOrgs": "New organizations",
+    "noData": "No data yet",
+    "explore": "Explore the archive",
+    "teams": "Bands",
+    "teamsSub": "Marching bands and their show history",
+    "orgs": "Organizations",
+    "orgsSub": "Instruments, flags, costumes, arranging and more",
+    "yearbook": "{year} Yearbook",
+    "yearbookSub": "The year’s events, shows and awards",
+    "experts": "Hall of Fame",
+    "expertsSub": "Experts, outstanding members and lineages",
+    "review": "Season review",
+    "reviewSub": "Show videos, votes and rankings",
+    "join": "Join the discussion in the Academy",
+    "joinSub": "Questions, answers, clinics and claims happen in the Academy"
   }
 }

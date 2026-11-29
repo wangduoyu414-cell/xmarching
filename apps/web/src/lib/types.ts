@@ -49,6 +49,7 @@ export type OrgPublic = ResponseData<'/api/v1/orgs/{slug}', 'get'>;
 export type OrgList = ResponseData<'/api/v1/orgs', 'get'>;
 export type OrgCategory = ResponseData<'/api/v1/org-categories', 'get'>[number];
 export type Disclosure = ResponseData<'/api/v1/disclosures', 'get'>[number];
+export type CommunityOverview = ResponseData<'/api/v1/community/overview', 'get'>;
 
 export type ProductCategory = ResponseData<'/api/v1/product-categories', 'get'>[number];
 export type ProductList = ResponseData<'/api/v1/products', 'get'>;

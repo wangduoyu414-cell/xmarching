@@ -1365,5 +1365,32 @@
     "teamShows": "节目档案",
     "prev": "上一页",
     "next": "下一页"
+  },
+  "community": {
+    "title": "社区",
+    "sub": "行进圈的全貌：赛季、乐团、节目、人物、机构与装备",
+    "clock": "赛季时钟",
+    "phaseNow": "现在是{phase}",
+    "daysTo": "距{label}还有 {days} 天",
+    "today": "今天",
+    "counts": "本季概况",
+    "activeTeams": "活跃乐团",
+    "shows": "公开节目",
+    "answeredQuestions": "已回答的问题",
+    "newOrgs": "新入驻机构",
+    "noData": "暂无数据",
+    "explore": "逛档案馆",
+    "teams": "乐团名录",
+    "teamsSub": "全国行进乐团与节目履历",
+    "orgs": "机构名录",
+    "orgsSub": "乐器、旗面、服装、编创等服务机构",
+    "yearbook": "{year} 年鉴",
+    "yearbookSub": "这一年的赛事、节目与获奖",
+    "experts": "名人堂",
+    "expertsSub": "专家、优秀行进人与师承",
+    "review": "赛季回顾",
+    "reviewSub": "节目视频、投票与榜单",
+    "join": "在学堂参与讨论",
+    "joinSub": "提问、回答、看片会和认领都在学堂完成"
   }
 }

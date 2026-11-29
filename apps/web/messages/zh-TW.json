@@ -1365,5 +1365,32 @@
     "teamShows": "節目檔案",
     "prev": "上一頁",
     "next": "下一頁"
+  },
+  "community": {
+    "title": "社群",
+    "sub": "行進圈的全貌：賽季、樂團、節目、人物、機構與裝備",
+    "clock": "賽季時鐘",
+    "phaseNow": "現在是{phase}",
+    "daysTo": "距{label}還有 {days} 天",
+    "today": "今天",
+    "counts": "本季概況",
+    "activeTeams": "活躍樂團",
+    "shows": "公開節目",
+    "answeredQuestions": "已回答的問題",
+    "newOrgs": "新進駐機構",
+    "noData": "暫無資料",
+    "explore": "逛檔案館",
+    "teams": "樂團名錄",
+    "teamsSub": "全國行進樂團與節目履歷",
+    "orgs": "機構名錄",
+    "orgsSub": "樂器、旗面、服裝、編創等服務機構",
+    "yearbook": "{year} 年鑑",
+    "yearbookSub": "這一年的賽事、節目與獲獎",
+    "experts": "名人堂",
+    "expertsSub": "專家、優秀行進人與師承",
+    "review": "賽季回顧",
+    "reviewSub": "節目影片、投票與榜單",
+    "join": "在學堂參與討論",
+    "joinSub": "提問、回答、看片會和認領都在學堂完成"
   }
 }
