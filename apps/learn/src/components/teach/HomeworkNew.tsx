@@ -40,7 +40,7 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
     queryFn: () =>
       call(() =>
         api.GET('/api/v1/manage/teams/{id}/members', {
-          params: { path: { id: teamId! }, query: { status: 'CONFIRMED', pageSize: 200 } },
+          params: { path: { id: teamId! }, query: { status: 'CONFIRMED', pageSize: 100 } },
         }),
       ),
     enabled: Boolean(teamId && me),

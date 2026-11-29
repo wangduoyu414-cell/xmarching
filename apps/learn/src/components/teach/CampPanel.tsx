@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
+import { sectionLabel } from '@/lib/learn';
 
 const DATE = new Intl.DateTimeFormat('zh-CN', {
   month: 'long',
@@ -41,7 +42,7 @@ export function CampPanel({ campId }: { campId: string }) {
       ) : (
         <div className="card px-4 py-4">
           <p className="text-sm text-muted">
-            {camp.data.term} · {camp.data.level} · {camp.data.sectionCode} 声部
+            {camp.data.term} · 水平 {camp.data.level} · {sectionLabel(camp.data.sectionCode)}
           </p>
           <p className="mt-1 text-sm text-muted">
             {DATE.format(new Date(camp.data.startAt))} 至 {DATE.format(new Date(camp.data.endAt))}

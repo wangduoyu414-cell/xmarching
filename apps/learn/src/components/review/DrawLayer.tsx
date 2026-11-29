@@ -81,7 +81,11 @@ export function DrawLayer({
       ref={box}
       className="absolute inset-0 cursor-crosshair touch-none"
       onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // 个别浏览器在合成事件上会拒绝捕获，不影响画
+        }
         const p = at(event);
         start.current = p;
         setDraft(make(p, p, null));

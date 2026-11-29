@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
+import { sectionLabel } from '@/lib/learn';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import { useMe } from '@/lib/session';
@@ -37,7 +38,7 @@ export function HomeworkDetail({ id }: { id: string }) {
     queryFn: () =>
       call(() =>
         api.GET('/api/v1/manage/homework-submissions', {
-          params: { query: { homeworkId: id, pageSize: 200 } },
+          params: { query: { homeworkId: id, pageSize: 100 } },
         }),
       ),
     enabled: Boolean(me),
@@ -76,7 +77,7 @@ export function HomeworkDetail({ id }: { id: string }) {
             <section className="px-4 pt-4">
               <p className="text-xs font-semibold text-faint">
                 {HOMEWORK_KIND[h.kind]}作业 · {h.campTitle ?? localText(h.teamName) ?? ''}
-                {h.sectionCode ? ` · ${h.sectionCode} 声部` : ''}
+                {h.sectionCode ? ` · ${sectionLabel(h.sectionCode)}声部` : ''}
               </p>
               <h1 className="title mt-1 text-[1.375rem] leading-snug">{h.title}</h1>
               <p className="mt-1 text-sm text-muted">
@@ -110,6 +111,8 @@ export function HomeworkDetail({ id }: { id: string }) {
             >
               {submissions.isPending ? (
                 <Skeleton rows={2} />
+              ) : submissions.isError ? (
+                <ErrorState error={submissions.error} retry={() => void submissions.refetch()} />
               ) : items.length ? (
                 <ul className="grid gap-2 lg:grid-cols-2">
                   {items.map((s) => (

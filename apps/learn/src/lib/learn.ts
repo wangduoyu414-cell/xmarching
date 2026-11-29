@@ -146,3 +146,22 @@ export function greeting(now = new Date()): string {
   if (h < 18) return '下午好';
   return '晚上好';
 }
+
+/** 声部代码给人看（四个声部：打击乐、铜管、旗舞、指挥；学习营按行进、打击乐等方向开班） */
+const SECTION_NAME: Record<string, string> = {
+  MARCHING: '行进',
+  PERCUSSION: '打击乐',
+  DRUM: '打击乐',
+  DRUMLINE: '打击乐',
+  BRASS: '铜管',
+  GUARD: '旗舞',
+  COLOR_GUARD: '旗舞',
+  CONDUCTOR: '指挥',
+  DRUM_MAJOR: '指挥',
+  PIT: '前场打击乐',
+};
+
+export function sectionLabel(code: string | null | undefined): string {
+  if (!code) return '';
+  return SECTION_NAME[code.toUpperCase()] ?? code;
+}

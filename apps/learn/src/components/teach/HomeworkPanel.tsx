@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { type CSSProperties } from 'react';
 import { Section, Skeleton } from '@/components/States';
+import { sectionLabel } from '@/lib/learn';
 import { api, call } from '@/lib/client';
 import { dueText, HOMEWORK_KIND } from '@/lib/homework';
 import type { WorkScope } from '@/lib/teach';
@@ -52,7 +53,7 @@ export function HomeworkPanel({ scope }: { scope: WorkScope }) {
               <RowLink
                 href={`/teach/homework/${h.id}`}
                 title={h.title}
-                meta={`${HOMEWORK_KIND[h.kind]}${h.sectionCode ? ` · ${h.sectionCode} 声部` : ''} · ${dueText(h.dueAt)}`}
+                meta={`${HOMEWORK_KIND[h.kind]}${h.sectionCode ? ` · ${sectionLabel(h.sectionCode)}声部` : ''} · ${dueText(h.dueAt)}`}
                 tag={
                   <span
                     className="tag shrink-0"

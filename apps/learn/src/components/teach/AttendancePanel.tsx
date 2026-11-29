@@ -5,6 +5,7 @@ import { clsx } from 'clsx';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { beijingToday, dayLabel } from '@/lib/checkin';
 import { api, call } from '@/lib/client';
+import { sectionLabel } from '@/lib/learn';
 
 /**
  * 本周出勤（WP1.10 验收“老师看到本团本周的出勤率”）：全团出勤率，下面逐人列出。
@@ -66,7 +67,9 @@ export function AttendancePanel({ teamId }: { teamId: string }) {
                   .map((m) => (
                     <tr key={m.userId}>
                       <td className="py-2 font-semibold">{m.nickname}</td>
-                      <td className="py-2 text-muted">{m.sectionCode ?? '—'}</td>
+                      <td className="py-2 text-muted">
+                        {m.sectionCode ? sectionLabel(m.sectionCode) : '—'}
+                      </td>
                       <td className="py-2 text-right font-num">
                         {m.checkedIn}/{m.expected}
                       </td>
