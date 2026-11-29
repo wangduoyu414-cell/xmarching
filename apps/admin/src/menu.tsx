@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/opportunities',
+        name: ['机会与投递', 'Opportunities and applications'],
+        permission: 'ecosystem_matching:read',
+      },
+      {
         path: '/ecosystem/matching',
         name: ['需求对接与评价', 'Requests and reviews'],
         permission: 'ecosystem_matching:read',

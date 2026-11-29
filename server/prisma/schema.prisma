@@ -20,6 +20,7 @@ enum FileBucket {
 
 enum FilePurpose {
   MATCHING_ATTACHMENT
+  OPPORTUNITY_ATTACHMENT
   ORG_PRODUCT_IMAGE
   ORG_INVOICE
   GEAR_MODEL_3D
@@ -2936,6 +2937,7 @@ model GuardianRequest {
   responderUserId String    @map("responder_user_id") @db.Char(26)
   kind            String    @db.VarChar(20)
   targetId        String?   @map("target_id") @db.Char(26)
+  targetVersion   Int?      @map("target_version")
   purchase        Json?
   summary         String    @db.VarChar(200)
   status          String    @default("PENDING") @db.VarChar(20)
@@ -3892,4 +3894,54 @@ model DealReview {
 
   @@index([providerType, providerId, status, createdAt])
   @@map("deal_reviews")
+}
+
+model Opportunity {
+  id                   String                   @id @db.Char(26)
+  posterType           String                   @map("poster_type") @db.VarChar(20)
+  posterId             String                   @map("poster_id") @db.VarChar(26)
+  createdBy            String?                  @map("created_by") @db.Char(26)
+  type                 String                   @db.VarChar(32)
+  title                String                   @db.VarChar(200)
+  description          String                   @db.Text
+  requirements         String                   @db.Text
+  regionCode           String                   @map("region_code") @db.VarChar(32)
+  startsAt             DateTime                 @map("starts_at") @db.DateTime(3)
+  endsAt               DateTime                 @map("ends_at") @db.DateTime(3)
+  compensation         String?                  @db.Text
+  deadline             DateTime                 @db.DateTime(3)
+  acceptsMinors        Boolean                  @default(false) @map("accepts_minors")
+  needsGuardianConsent Boolean                  @default(true) @map("needs_guardian_consent")
+  status               String                   @default("PENDING_REVIEW") @db.VarChar(20)
+  version              Int                      @default(1)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime                 @updatedAt @map("updated_at") @db.DateTime(3)
+  applications         OpportunityApplication[]
+
+  @@index([status, deadline])
+  @@index([posterType, posterId, createdAt])
+  @@map("opportunities")
+}
+
+model OpportunityApplication {
+  id                 String      @id @db.Char(26)
+  opportunityId      String      @map("opportunity_id") @db.Char(26)
+  opportunity        Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  opportunityVersion Int         @map("opportunity_version")
+  applicantUserId    String      @map("applicant_user_id") @db.Char(26)
+  resumeSnapshot     Json        @map("resume_snapshot")
+  message            String      @db.Text
+  attachments        Json
+  guardianConsentId  String?     @unique @map("guardian_consent_id") @db.Char(26)
+  status             String      @default("SUBMITTED") @db.VarChar(20)
+  reason             String?     @db.Text
+  resumeConfirmedAt  DateTime?   @map("resume_confirmed_at") @db.DateTime(3)
+  resumeVisibility   String      @default("PRIVATE") @map("resume_visibility") @db.VarChar(20)
+  version            Int         @default(1)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([opportunityId, applicantUserId])
+  @@index([applicantUserId, status])
+  @@map("opportunity_applications")
 }

@@ -74,4 +74,22 @@ export async function mergeMatchingParty(
         });
     }
   }
+  if (['TEAM', 'ORG'].includes(type)) {
+    const rows = await tx.opportunity.findMany({ where: { posterType: type, posterId: source } });
+    for (const old of rows) {
+      const row = await tx.opportunity.update({
+        where: { id: old.id },
+        data: { posterId: target, version: { increment: 1 } },
+      });
+      await tx.moderationCase.updateMany({
+        where: {
+          targetType: 'OPPORTUNITY',
+          targetId: row.id,
+          status: 'OPEN',
+          targetVersion: old.version,
+        },
+        data: { targetVersion: row.version, version: { increment: 1 } },
+      });
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import { recordActivity } from './activity-facts';
 import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -5,6 +6,7 @@ import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import {
   Comment,
+  Opportunity,
   CommunityPost,
   DealReview,
   ModerationCase,
@@ -68,6 +70,20 @@ export const reviewSubject = (r: DealReview, reply = false): ModerationSubject =
   body: reply ? (r.reply ?? '') : r.text,
   status: reply ? (r.replyStatus ?? 'PENDING_REVIEW') : r.status,
   authorUserId: reply ? r.repliedBy : r.reviewerUserId,
+});
+
+export const opportunitySubject = (o: Opportunity): ModerationSubject => ({
+  type: 'OPPORTUNITY',
+  id: o.id,
+  version: o.version,
+  body: [o.title, o.description, o.requirements, o.compensation].filter(Boolean).join('\n'),
+  status:
+    o.status === 'OPEN'
+      ? 'PUBLISHED'
+      : ['CLOSED', 'EXPIRED'].includes(o.status)
+        ? 'REMOVED'
+        : o.status,
+  authorUserId: o.createdBy,
 });
 
 @Injectable()
@@ -135,6 +151,11 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     });
   }
   async subject(tx: GraphTx, type: string, id: string): Promise<ModerationSubject> {
+    if (type === 'OPPORTUNITY') {
+      const o = await tx.opportunity.findUnique({ where: { id } });
+      if (!o) throw new BizException('NOT_FOUND');
+      return opportunitySubject(o);
+    }
     if (type === 'REVIEW' || type === 'REVIEW_REPLY') {
       const row = await tx.dealReview.findUnique({ where: { id } });
       if (row && (type === 'REVIEW' || row.reply))
@@ -180,6 +201,31 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     if (target.type === 'USER') return target.version;
     const data = { status, version: { increment: 1 } };
     let version: number;
+    if (target.type === 'OPPORTUNITY') {
+      const old = await tx.opportunity.findUniqueOrThrow({ where: { id: target.id } });
+      if (
+        status === 'PUBLISHED' &&
+        (old.deadline <= new Date() || ['CLOSED', 'EXPIRED', 'REMOVED'].includes(old.status))
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const o = await tx.opportunity.update({
+        where: { id: target.id },
+        data: {
+          status:
+            status === 'PUBLISHED' ? 'OPEN' : status === 'REMOVED' ? 'REMOVED' : 'PENDING_REVIEW',
+          version: { increment: 1 },
+        },
+      });
+      if (status === 'PUBLISHED')
+        await recordActivity(tx, {
+          type: 'opportunity_published',
+          userId: o.createdBy ?? undefined,
+          targetType: 'OPPORTUNITY',
+          targetId: o.id,
+          dedupeKey: String(o.version),
+        });
+      return o.version;
+    }
     if (target.type === 'POST') {
       const p = await tx.communityPost.update({ where: { id: target.id }, data });
       version = p.version;
@@ -285,7 +331,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       source: 'MODERATION',
       refType: 'MODERATION_CASE',
       refId: row.id,
-      title: '社区内容审核',
+      title: target.type === 'OPPORTUNITY' ? '机会审核' : '社区内容审核',
       priority: requiresHuman ? 2 : 1,
       ownerScopeType: target.spaceId ? 'SPACE' : 'PLATFORM',
       ownerScopeId: target.spaceId ?? 'PLATFORM',
@@ -351,9 +397,11 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
   async scanPending() {
     const db = this.access.access.db.client;
     const feature = async (tx: GraphTx, type: string, id: string) =>
-      ['REVIEW', 'REVIEW_REPLY'].includes(type) ||
+      ['REVIEW', 'REVIEW_REPLY', 'OPPORTUNITY'].includes(type) ||
       (type === 'COMMENT' &&
-        (await tx.comment.findUnique({ where: { id } }))?.targetType === 'QUOTE')
+        ['QUOTE', 'APPLICATION'].includes(
+          (await tx.comment.findUnique({ where: { id } }))?.targetType ?? '',
+        ))
         ? 'matching'
         : 'community';
     if (
@@ -365,11 +413,14 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     const matching = !!(await db.featureFlag.findUnique({ where: { key: 'matching' } }))?.enabled;
     const community = !!(await db.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled;
     const quoteComments = (
-      await db.comment.findMany({ where: { targetType: 'QUOTE' }, select: { id: true } })
+      await db.comment.findMany({
+        where: { targetType: { in: ['QUOTE', 'APPLICATION'] } },
+        select: { id: true },
+      })
     ).map((c) => c.id);
     const matchingCases = {
       OR: [
-        { targetType: { in: ['REVIEW', 'REVIEW_REPLY'] } },
+        { targetType: { in: ['REVIEW', 'REVIEW_REPLY', 'OPPORTUNITY'] } },
         { targetType: 'COMMENT', targetId: { in: quoteComments } },
       ],
     };
@@ -698,7 +749,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         ownerId: a.userId,
         bucket: 'PRIVATE',
         status: 'READY',
-        purpose: { in: ['COMMUNITY_IMAGE', 'MATCHING_ATTACHMENT'] },
+        purpose: { in: ['COMMUNITY_IMAGE', 'MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'] },
       },
     });
     const evidence = await Promise.all(
@@ -748,7 +799,9 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
                 ownerId: p.id,
                 bucket: 'PRIVATE',
                 status: 'READY',
-                purpose: { in: ['COMMUNITY_IMAGE', 'MATCHING_ATTACHMENT'] },
+                purpose: {
+                  in: ['COMMUNITY_IMAGE', 'MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'],
+                },
               },
             }))
           )

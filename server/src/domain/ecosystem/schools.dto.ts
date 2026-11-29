@@ -266,6 +266,7 @@ export class GuardianRequestDto {
   kind!: 'BIND' | 'ONBOARDING' | 'PURCHASE' | 'CAMERA' | 'OPPORTUNITY' | 'RAW_AUDIO';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   targetId?: string;
+  @ApiPropertyOptional({ type: Number }) targetVersion?: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
   summary!: string;
   @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'REVOKED'] })
@@ -341,9 +342,18 @@ export class GuardianConsentInputDto {
   @ValidateNested()
   @Type(() => LearnPurchaseApprovalInputDto)
   purchase?: LearnPurchaseApprovalInputDto;
-  @ApiProperty({ enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE'] })
-  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE'])
-  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO' | 'PURCHASE';
+  @ApiProperty({ enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE', 'OPPORTUNITY'] })
+  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE', 'OPPORTUNITY'])
+  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO' | 'PURCHASE' | 'OPPORTUNITY';
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  targetId?: string;
+  @ApiPropertyOptional({ type: Number, minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  targetVersion?: number;
   @ApiProperty({ type: String }) @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) guardianUserId!: string;
 }
 export class GuardianBindingDto extends PlanRecordDto {

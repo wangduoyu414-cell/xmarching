@@ -683,6 +683,7 @@ export class OpportunityPatchDto extends PartialType(OpportunityInputDto) {
 }
 
 export class OpportunityDto extends PlanRecordDto {
+  @ApiProperty({ type: Boolean }) commercial!: boolean;
   @ApiProperty({ enum: ['TEAM', 'ORG', 'ALLIANCE'] })
   posterType!: 'TEAM' | 'ORG' | 'ALLIANCE';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -751,6 +752,14 @@ export class OpportunityApplicationInputDto {
 }
 
 export class OpportunityApplicationDto {
+  @ApiProperty({ type: Number }) opportunityVersion!: number;
+  @ApiPropertyOptional({ type: String }) reason?: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) resumeConfirmedAt?: string;
+  @ApiProperty({ enum: ['PRIVATE', 'TEAM', 'PUBLIC'] }) resumeVisibility!:
+    'PRIVATE' | 'TEAM' | 'PUBLIC';
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -910,4 +919,43 @@ export class SeasonChecklistDto {
   eventId!: string;
   @ApiProperty({ type: () => ChecklistItemDto, isArray: true })
   items!: ChecklistItemDto[];
+}
+
+export class OpportunityQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) opportunityId?: string;
+  @ApiPropertyOptional({ enum: ['TEAM', 'ORG', 'ALLIANCE'] })
+  @IsOptional()
+  @IsIn(['TEAM', 'ORG', 'ALLIANCE'])
+  posterType?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) posterId?: string;
+  @ApiPropertyOptional({
+    enum: [
+      'BAND_RECRUIT',
+      'COMMERCIAL_GIG',
+      'PARADE',
+      'RESIDENCY',
+      'PRO_MUSICIAN',
+      'COACH_JOB',
+      'CHOREO_PROJECT',
+      'AUDITION_CAMP',
+    ],
+  })
+  @IsOptional()
+  @IsIn([
+    'BAND_RECRUIT',
+    'COMMERCIAL_GIG',
+    'PARADE',
+    'RESIDENCY',
+    'PRO_MUSICIAN',
+    'COACH_JOB',
+    'CHOREO_PROJECT',
+    'AUDITION_CAMP',
+  ])
+  type?: string;
+}
+export class OpportunityResumeInputDto {
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ enum: ['PRIVATE', 'TEAM', 'PUBLIC'] })
+  @IsIn(['PRIVATE', 'TEAM', 'PUBLIC'])
+  visibility!: 'PRIVATE' | 'TEAM' | 'PUBLIC';
 }

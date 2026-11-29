@@ -54,7 +54,7 @@
 | WP2.13 频道与聊天 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 即时通讯：待账号 |
 | WP2.14 教师工作台 v1 `/learn/teach` | P0 | 6 | 请假/周出勤、乐团/声部/营作业列表、评分、按拍点评及营内名单接口代码与本地完成；教师前端待接。见 WP1.10 / WP2.11 / [学习营](backend-camps-report.md)。 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP3.1 赛季清单 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
-| WP3.2 机会与招募 | P0 | 8 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | — |
+| WP3.2 机会与招募 | P0 | 8 | 代码完成、本地流程完成：审核/私密投递/家长同意/本人确认履历与后台，迁移 49；2 关键端到端、8 单元/契约和后台保存通过（`server/.local/full-plan/opportunities-e2e.log`、`opportunities-unit-contract.log`）。外部平台实测未完成，待前台联通后部署 | 未开始 | — |
 | WP3.3 履历与证书导出 | P0 | 10 | 未开始 | 未开始 | — |
 | WP3.4 评价 | P1 | 8 | 代码完成、本地流程完成：完成成交才可评价、机构回复/争议审核、响应率与响应时长；对接+社区 6 项端到端通过。见 [联调证据](backend-frontend-requests-report.md) | 未开始 | — |
 | WP3.5 平台收款模式 | P1 | 10 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 支付分账：待开通 |

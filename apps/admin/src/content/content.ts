@@ -42,6 +42,7 @@ export function useContentLocales() {
 
 export type UploadedFile = ResponseData<'/api/admin/v1/uploads/{fileId}/complete', 'post'>;
 type UploadPurpose =
+  | 'OPPORTUNITY_ATTACHMENT'
   | 'MATCHING_ATTACHMENT'
   | 'ORG_INVOICE'
   | 'ORG_PRODUCT_IMAGE'

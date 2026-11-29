@@ -1,3 +1,4 @@
+import { Opportunities } from './opportunities';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -41,6 +42,7 @@ export class CommunityInteractions {
     private readonly clinics: Clinics,
     private readonly matching: MatchingAccess,
     private readonly deals: MatchingDeals,
+    private readonly opportunities: Opportunities,
   ) {}
   private get access() {
     return this.community.access;
@@ -52,6 +54,16 @@ export class CommunityInteractions {
     id: string,
     write = false,
   ): Promise<Target> {
+    if (type === 'APPLICATION') return this.opportunities.context(tx, p, id, write);
+    if (type === 'OPPORTUNITY') {
+      const o = await this.opportunities.row(tx, p, id);
+      return {
+        authorUserId: o.createdBy,
+        visibility: 'PUBLIC',
+        status: o.status === 'OPEN' ? 'PUBLISHED' : o.status,
+        version: o.version,
+      };
+    }
     if (type === 'QUOTE') return this.matching.quoteContext(tx, p, id, write);
     if (type === 'REVIEW' || type === 'REVIEW_REPLY')
       return this.deals.reviewContext(tx, p, id, type === 'REVIEW_REPLY');
@@ -153,7 +165,7 @@ export class CommunityInteractions {
       return !!submission && (await this.clinics.allowed(tx, p, submission));
     }
     const target = await this.target(tx, p, c.targetType, c.targetId);
-    if (c.targetType === 'HOMEWORK_SUBMISSION' || c.targetType === 'QUOTE') return !!p;
+    if (['HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION'].includes(c.targetType)) return !!p;
     if (p?.typ === 'admin' || c.authorUserId === p?.id) return true;
     if (c.visibility === 'PUBLIC') return target.visibility === 'PUBLIC';
     if (c.visibility === 'TEAM')
@@ -244,7 +256,7 @@ export class CommunityInteractions {
         }
         const target = await this.target(tx, p, q.targetType, q.targetId);
         const canTeam =
-          ['HOMEWORK_SUBMISSION', 'QUOTE'].includes(q.targetType) ||
+          ['HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION'].includes(q.targetType) ||
           (target.space
             ? !!p && (await spaceMembership(tx, target.space, p.id))
             : await this.teamMember(tx, p, target.teamId));
@@ -269,7 +281,9 @@ export class CommunityInteractions {
                         ? [
                             {
                               visibility: {
-                                in: ['HOMEWORK_SUBMISSION', 'QUOTE'].includes(q.targetType)
+                                in: ['HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION'].includes(
+                                  q.targetType,
+                                )
                                   ? ['TEAM', 'PARTIES']
                                   : ['TEAM'],
                               },
@@ -297,7 +311,7 @@ export class CommunityInteractions {
         );
       },
       false,
-      q.targetType === 'QUOTE' ? 'matching' : 'community',
+      ['QUOTE', 'APPLICATION'].includes(q.targetType ?? '') ? 'matching' : 'community',
     );
   }
   async comment(
@@ -307,10 +321,12 @@ export class CommunityInteractions {
     id?: string,
   ) {
     const feature =
-      input.targetType === 'QUOTE' ||
+      ['QUOTE', 'APPLICATION'].includes(input.targetType ?? '') ||
       (id &&
-        (await this.access.access.db.client.comment.findUnique({ where: { id } }))?.targetType ===
-          'QUOTE')
+        ['QUOTE', 'APPLICATION'].includes(
+          (await this.access.access.db.client.comment.findUnique({ where: { id } }))?.targetType ??
+            '',
+        ))
         ? 'matching'
         : 'community';
     return this.access.run(
@@ -345,7 +361,7 @@ export class CommunityInteractions {
             .value.choice;
           if (
             choice !== 'ON' &&
-            !['HOMEWORK_SUBMISSION', 'QUOTE'].includes(merged.targetType) &&
+            !['HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION'].includes(merged.targetType) &&
             !merged.clinicSessionId
           )
             throw new BizException('POLICY_DENIED');
@@ -370,7 +386,7 @@ export class CommunityInteractions {
         if (
           merged.clinicSessionId ||
           (merged.visibility === 'PARTIES' &&
-            ['HOMEWORK_SUBMISSION', 'QUOTE'].includes(merged.targetType))
+            ['HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION'].includes(merged.targetType))
         ) {
           /* Same parties as the original homework review. */
         } else if (
@@ -440,11 +456,11 @@ export class CommunityInteractions {
     );
   }
   async removeComment(p: Principal, id: string, actor: AuditActor) {
-    const feature =
-      (await this.access.access.db.client.comment.findUnique({ where: { id } }))?.targetType ===
-      'QUOTE'
-        ? 'matching'
-        : 'community';
+    const feature = ['QUOTE', 'APPLICATION'].includes(
+      (await this.access.access.db.client.comment.findUnique({ where: { id } }))?.targetType ?? '',
+    )
+      ? 'matching'
+      : 'community';
     return this.access.run(
       p,
       true,
@@ -558,10 +574,12 @@ export class CommunityInteractions {
   }
   async report(p: Principal, input: CommunityReportInputDto, actor: AuditActor) {
     const feature =
-      ['REVIEW', 'REVIEW_REPLY'].includes(input.targetType) ||
+      ['REVIEW', 'REVIEW_REPLY', 'OPPORTUNITY'].includes(input.targetType) ||
       (input.targetType === 'COMMENT' &&
-        (await this.access.access.db.client.comment.findUnique({ where: { id: input.targetId } }))
-          ?.targetType === 'QUOTE')
+        ['QUOTE', 'APPLICATION'].includes(
+          (await this.access.access.db.client.comment.findUnique({ where: { id: input.targetId } }))
+            ?.targetType ?? '',
+        ))
         ? 'matching'
         : 'community';
     return this.access.run(

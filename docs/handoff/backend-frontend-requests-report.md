@@ -142,3 +142,10 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 公开评价 `/reviews?providerType=ORG&providerId=`；双方私密查看 `/deals/{id}/reviews`，机构回复原路径。评价与回复审核通过后公开，争议用 reports（REVIEW/REVIEW_REPLY）；本人审核记录/申诉在任一相关模块开启时可使用。机构中心统计已接入需求、报价、成交、responseRate、averageResponseHours。
 
 验证：2 项对接端到端（同单 3 报价、匿名旁路、私有附件/撤权、双确认、个人提供方、评价、额度/过期/取消）和 4 项社区回归通过；2 单元与 6 契约通过。后台模板浏览器保存持久化、console errors=[]、临时数据清理；中文 PDF 检视、演示重跑、后端 ESLint/类型、后台构建/类型、api-types 通过。静态定向复核发现的两项匿名泄漏已修正并纳入主流程，不作为发布门禁。首次执行中的编译/测试准备、品类策略与 DTO 空字段问题均已修正，失败日志保留。证据为 `server/.local/full-plan/matching-{final-e2e,unit-contract,final-lint,admin-build-third,admin-types-final,api-types,ui-fixture,ui-cleanup}.log` 及 matching-comparison.pdf。内容安全/存储只做本机和 MOCK；等待 Claude 页面联通后再按备份流程联合更新验收站。
+
+## 机会与投递接法（WP3.2）
+
+- `GET /opportunities` 为可见公开列表；`/me/opportunities`、`/org-center/{id}/opportunities` 为当前管理范围。POST/PATCH 后待审核，关闭用 `/opportunities/{id}/close`（version、reason）。`commercial` 直接用于商业标识。
+- 投递前用 `/me/application-resume` 预览快照。未成年人通过 `/me/guardian-requests` 创建 kind=OPPORTUNITY、targetId、targetVersion、guardianUserId 的请求；批准后以 guardianConsentId 投递。附件用 OPPORTUNITY_ATTACHMENT，下载走 `/applications/{id}/files/{fileId}`。
+- `/me/applications` 是本人记录，发布方从 `/opportunities/{id}/applications` 读取；PATCH `/applications/{id}` 支持 VIEW/SHORTLIST/ACCEPT/DECLINE/WITHDRAW（version）。共用评论 targetType=APPLICATION、visibility=PARTIES，适用当前家长同意和成人回复规则。
+- 录用后 POST `/applications/{id}/resume`（version、visibility=PRIVATE/TEAM/PUBLIC）才计入履历；公开成人档案只展示已确认且本人选为 PUBLIC 的机会项。未成年人禁止 PUBLIC。

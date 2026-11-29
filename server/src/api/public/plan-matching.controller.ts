@@ -1,3 +1,9 @@
+import { ResumeItemDto } from '../../domain/ecosystem/graph.dto';
+import { Opportunities } from '../../domain/ecosystem/opportunities';
+import {
+  OpportunityQueryDto,
+  OpportunityResumeInputDto,
+} from '../../domain/ecosystem/matching.dto';
 import { Response } from 'express';
 import { HttpRequest } from '../../common/http';
 import { auditActor, TransactionalAudit } from '../../common/audit';
@@ -52,64 +58,45 @@ import {
   ChecklistItemDto,
   SeasonChecklistDto,
 } from '../../domain/ecosystem/matching.dto';
-import {
-  PlanReasonDto,
-  PlanListQueryDto,
-  PlanPayInputDto,
-  PlanPaymentDto,
-} from '../../domain/ecosystem/shared.dto';
+import { PlanReasonDto, PlanPayInputDto, PlanPaymentDto } from '../../domain/ecosystem/shared.dto';
 
 @ApiTags('Plan · matching · public')
 @Controller('/api/v1')
 export class PlanMatchingPublicController {
   constructor(
     private readonly matching: Matching,
+    private readonly opportunities: Opportunities,
     private readonly deals: MatchingDeals,
     private readonly idem: Idempotency,
   ) {}
   @Get('opportunities')
+  @Public()
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_getOpportunities',
-    summary: 'DRAFT · GET /api/v1/opportunities',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /opportunities',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(OpportunityDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOpportunities(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_getOpportunities',
-    });
+  getOpportunities(@Req() req: HttpRequest, @Query() query: OpportunityQueryDto) {
+    return this.opportunities.list(req.principal, query);
   }
 
   @Post('opportunities')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_postOpportunities',
-    summary: 'DRAFT · POST /api/v1/opportunities',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /opportunities',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(OpportunityDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOpportunities(@Body() _input: OpportunityInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_postOpportunities',
-    });
+  postOpportunities(@Req() req: HttpRequest, @Body() input: OpportunityInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.opportunities.save(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Post('requests')
@@ -141,47 +128,37 @@ export class PlanMatchingPublicController {
     return this.matching.templates(req.principal, query);
   }
   @Get('me/applications')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_getMeApplications',
-    summary: 'DRAFT · GET /api/v1/me/applications',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /me/applications',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(OpportunityApplicationDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeApplications(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_getMeApplications',
-    });
+  getMeApplications(@Req() req: HttpRequest, @Query() query: OpportunityQueryDto) {
+    return this.opportunities.applications(req.principal!, query);
   }
 
   @Patch('applications/:id')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_patchApplicationsId',
-    summary: 'DRAFT · PATCH /api/v1/applications/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /applications/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpportunityApplicationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchApplicationsId(@Body() _input: ApplicationPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_patchApplicationsId',
-    });
+  patchApplicationsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ApplicationPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.opportunities.changeApplication(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Patch('checklist-items/:id')
@@ -220,49 +197,39 @@ export class PlanMatchingPublicController {
     return this.deals.deals(req.principal!, new MatchingQueryDto(), id);
   }
   @Get('opportunities/:id')
+  @Public()
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_getOpportunitiesId',
-    summary: 'DRAFT · GET /api/v1/opportunities/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /opportunities/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @Public()
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpportunityDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOpportunitiesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_getOpportunitiesId',
-    });
+  getOpportunitiesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.opportunities.get(req.principal, id);
   }
 
   @Patch('opportunities/:id')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_patchOpportunitiesId',
-    summary: 'DRAFT · PATCH /api/v1/opportunities/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /opportunities/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpportunityDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchOpportunitiesId(@Body() _input: OpportunityPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_patchOpportunitiesId',
-    });
+  patchOpportunitiesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: OpportunityPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.opportunities.save(req.principal!, input, auditActor(req), id),
+    );
   }
 
   @Patch('quotes/:id')
@@ -431,49 +398,42 @@ export class PlanMatchingPublicController {
     );
   }
   @Get('opportunities/:id/applications')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_getOpportunitiesIdApplications',
-    summary: 'DRAFT · GET /api/v1/opportunities/{id}/applications',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'GET /opportunities/:id/applications',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpportunityApplicationDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getOpportunitiesIdApplications(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_getOpportunitiesIdApplications',
-    });
+  getOpportunitiesIdApplications(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: OpportunityQueryDto,
+  ) {
+    return this.opportunities.applications(req.principal!, query, id);
   }
 
   @Post('opportunities/:id/applications')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_postOpportunitiesIdApplications',
-    summary: 'DRAFT · POST /api/v1/opportunities/{id}/applications',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'POST /opportunities/:id/applications',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpportunityApplicationDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postOpportunitiesIdApplications(@Body() _input: OpportunityApplicationInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_postOpportunitiesIdApplications',
-    });
+  postOpportunitiesIdApplications(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: OpportunityApplicationInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.opportunities.apply(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Get('org-center/:orgId/requests')
@@ -954,5 +914,120 @@ export class PlanMatchingPublicController {
   @ApiDataResponse(PlanFileDto)
   getDealFile(@Req() req: HttpRequest, @Param('id') id: string, @Param('fileId') fileId: string) {
     return this.matching.file(req.principal!, 'deal', id, fileId);
+  }
+  @Post('opportunities/:id/close')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_postOpportunitiesIdClose',
+    summary: 'POST /opportunities/:id/close',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(OpportunityDto)
+  postOpportunitiesIdClose(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: MatchingCloseDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.opportunities.close(req.principal!, id, input.version, input.reason, auditActor(req)),
+    );
+  }
+  @Get('applications/:id')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getApplicationsId',
+    summary: 'GET /applications/:id',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(OpportunityApplicationDto)
+  getApplicationsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.opportunities.getApplication(req.principal!, id);
+  }
+  @Get('applications/:id/files/:fileId')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getApplicationsIdFilesFileId',
+    summary: 'GET /applications/:id/files/:fileId',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'fileId', type: String })
+  @ApiDataResponse(PlanFileDto)
+  getApplicationsIdFilesFileId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+  ) {
+    return this.opportunities.file(req.principal!, id, fileId);
+  }
+  @Get('me/opportunities')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getMeOpportunities',
+    summary: 'GET /me/opportunities',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(OpportunityDto, { page: true })
+  getMeOpportunities(@Req() req: HttpRequest, @Query() query: OpportunityQueryDto) {
+    return this.opportunities.list(req.principal!, query, true);
+  }
+  @Post('applications/:id/resume')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_postApplicationsIdResume',
+    summary: 'POST /applications/:id/resume',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(OpportunityApplicationDto)
+  postApplicationsIdResume(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: OpportunityResumeInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.opportunities.confirmResume(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Get('me/application-resume')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getMeApplicationResume',
+    summary: 'GET /me/application-resume',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ResumeItemDto, { array: true })
+  getMeApplicationResume(@Req() req: HttpRequest) {
+    return this.opportunities.run(req.principal!, false, (tx) =>
+      this.opportunities.snapshot(tx, req.principal!.id),
+    );
+  }
+  @Get('org-center/:id/opportunities')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getOrgCenterIdOpportunities',
+    summary: 'GET /org-center/:id/opportunities',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(OpportunityDto, { page: true })
+  getOrgCenterIdOpportunities(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: OpportunityQueryDto,
+  ) {
+    return this.opportunities.list(
+      req.principal!,
+      { ...query, posterType: 'ORG', posterId: id },
+      true,
+    );
   }
 }

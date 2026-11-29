@@ -205,6 +205,12 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
         20,
         'PRIVATE',
       ],
+      [
+        'OPPORTUNITY_ATTACHMENT',
+        ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+        20,
+        'PRIVATE',
+      ],
       ['ORG_INVOICE', ['application/pdf'], 10, 'PRIVATE'],
       ['AVATAR', jpeg, 5, 'PUBLIC'],
       ['VERIFICATION_EVIDENCE', ['application/pdf', ...jpeg.slice(0, 2)], 10, 'PRIVATE'],

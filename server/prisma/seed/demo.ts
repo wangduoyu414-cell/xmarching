@@ -1,3 +1,4 @@
+import { seedOpportunitiesDemo } from './demo-opportunities';
 import { seedMatchingDemo } from './demo-matching';
 import argon2 from 'argon2';
 import { nextNumber } from '../../src/common/concurrency';
@@ -645,6 +646,7 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
     await seedGearDemo(db);
     await seedOrgBillingDemo(db);
     await seedMatchingDemo(db);
+    await seedOpportunitiesDemo(db);
     await seedAnalyticsDemo(db, adminId);
     await seedDemoTransactions(db, now);
     await seedDemoReview(db, adminId, season.id, stage, now);

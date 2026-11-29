@@ -1956,10 +1956,10 @@
       "group": "matching",
       "audience": "public",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OpportunityQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_getOpportunities"
     },
     {
@@ -1973,7 +1973,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_postOpportunities"
     },
     {
@@ -1987,7 +1987,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_getOpportunitiesId"
     },
     {
@@ -2001,7 +2001,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_patchOpportunitiesId"
     },
     {
@@ -2015,7 +2015,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_postOpportunitiesIdApplications"
     },
     {
@@ -2026,10 +2026,10 @@
       "group": "matching",
       "audience": "user",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OpportunityQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_getOpportunitiesIdApplications"
     },
     {
@@ -2043,7 +2043,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_patchApplicationsId"
     },
     {
@@ -2054,10 +2054,10 @@
       "group": "matching",
       "audience": "user",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OpportunityQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_getMeApplications"
     },
     {
@@ -5176,10 +5176,10 @@
       "group": "matching",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "OpportunityQueryDto",
       "permission": "ecosystem_matching:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getOpportunities"
     },
     {
@@ -5193,7 +5193,7 @@
       "query": null,
       "permission": "ecosystem_matching:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getOpportunitiesId"
     },
     {
@@ -5207,7 +5207,7 @@
       "query": null,
       "permission": "ecosystem_matching:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_postOpportunitiesIdReview"
     },
     {
@@ -10095,6 +10095,202 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getQuoteComments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{id}",
+      "response": "OpportunityApplicationDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_getApplicationsId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/opportunities/{id}/close",
+      "response": "OpportunityDto",
+      "body": "MatchingCloseDto",
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_postOpportunitiesIdClose"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{id}/files/{fileId}",
+      "response": "PlanFileDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_getApplicationsIdFilesFileId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/opportunities",
+      "response": "OpportunityDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": "page",
+      "query": "OpportunityQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_getMeOpportunities"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{id}/resume",
+      "response": "OpportunityApplicationDto",
+      "body": "OpportunityResumeInputDto",
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_postApplicationsIdResume"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/application-resume",
+      "response": "ResumeItemDtoList",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_getMeApplicationResume"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/org-center/{id}/opportunities",
+      "response": "OpportunityDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": "page",
+      "query": "OpportunityQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_getOrgCenterIdOpportunities"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/opportunities",
+      "response": "OpportunityDto",
+      "body": "OpportunityInputDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_postOpportunities"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/opportunities/{id}",
+      "response": "OpportunityDto",
+      "body": "OpportunityPatchDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_patchOpportunitiesId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/opportunities/{id}/close",
+      "response": "OpportunityDto",
+      "body": "MatchingCloseDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_postOpportunitiesIdClose"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/applications/{id}",
+      "response": "OpportunityApplicationDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getApplicationsId"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/applications/{id}",
+      "response": "OpportunityApplicationDto",
+      "body": "ApplicationPatchDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_patchApplicationsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/applications/{id}/files/{fileId}",
+      "response": "PlanFileDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getApplicationsIdFilesFileId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/applications",
+      "response": "OpportunityApplicationDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": "page",
+      "query": "OpportunityQueryDto",
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getApplications"
     }
   ]
 }

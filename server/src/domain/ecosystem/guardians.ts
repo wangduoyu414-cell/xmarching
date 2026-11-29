@@ -1,3 +1,4 @@
+import { opportunityConsentTarget } from './opportunity-rules';
 import { LearningOrders, PurchaseConsent } from '../courses/learning-orders';
 import { Prisma } from '../../generated/prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -34,6 +35,7 @@ export const guardianRequestView = (r: GuardianRequest): GuardianRequestDto => (
   guardianUserId: r.guardianUserId,
   kind: r.kind as GuardianRequestDto['kind'],
   ...(r.targetId ? { targetId: r.targetId } : {}),
+  ...(r.targetVersion ? { targetVersion: r.targetVersion } : {}),
   summary: r.summary,
   ...(r.purchase ? { purchase: r.purchase as unknown as PurchaseConsent } : {}),
   status: (r.status === 'PENDING' && r.expiresAt <= new Date()
@@ -51,6 +53,7 @@ export const guardianBindingView = (r: GuardianBinding): GuardianBindingDto => (
 });
 const consentSummaries = {
   PURCHASE: '确认本次学堂套餐开通',
+  OPPORTUNITY: '同意孩子投递此机会，并向发布方提供本次投递资料',
   ONBOARDING: '同意孩子使用学堂并处理必要的学习信息',
   CAMERA: '同意孩子使用摄像头跟练功能',
   RAW_AUDIO: '同意孩子上传原始练习录音',
@@ -306,6 +309,17 @@ export class Guardians {
       await this.consentPolicy(tx, p.id, input.kind);
       if ((input.kind === 'PURCHASE') !== !!input.purchase)
         throw new BizException('VALIDATION_FAILED');
+      if (input.kind !== 'OPPORTUNITY' && (input.targetId || input.targetVersion))
+        throw new BizException('VALIDATION_FAILED');
+      const opportunity =
+        input.kind === 'OPPORTUNITY'
+          ? await opportunityConsentTarget(tx, p.id, input.targetId, input.targetVersion)
+          : null;
+      if (
+        opportunity &&
+        (await this.policies.forDomain(tx, 'opportunity.apply', p.id)).value.choice === 'OFF'
+      )
+        throw new BizException('POLICY_DENIED');
       const purchase = input.purchase
         ? await this.learning.purchaseContext(tx, input.purchase)
         : undefined;
@@ -314,6 +328,7 @@ export class Guardians {
         where: {
           bindingId: binding.id,
           kind: input.kind,
+          ...(opportunity ? { targetId: opportunity.id, targetVersion: opportunity.version } : {}),
           ...(purchase
             ? {
                 targetId: purchase.packageId,
@@ -337,11 +352,14 @@ export class Guardians {
           guardianUserId: input.guardianUserId,
           responderUserId: input.guardianUserId,
           kind: input.kind,
-          targetId: purchase?.packageId,
+          targetId: opportunity?.id ?? purchase?.packageId,
+          targetVersion: opportunity?.version,
           purchase: purchase as unknown as Prisma.InputJsonValue | undefined,
           summary: purchase
             ? `确认开通「${purchase.packageName.slice(0, 60)}」${purchase.months} 个月，${purchase.currency} ${(purchase.amount / 10 ** currency!.exponent).toFixed(currency!.exponent)}`
-            : consentSummaries[input.kind],
+            : opportunity
+              ? `同意投递「${opportunity.title.slice(0, 65)}」，向发布方提供本次履历、留言和附件`
+              : consentSummaries[input.kind],
           expiresAt: new Date(Date.now() + config.requestHours * 3600000),
         },
       });
@@ -376,6 +394,19 @@ export class Guardians {
         throw new BizException('INVALID_STATE_TRANSITION');
       if (!approve && !reason.trim()) throw new BizException('VALIDATION_FAILED');
       if (approve) {
+        if (old.kind === 'OPPORTUNITY') {
+          await opportunityConsentTarget(
+            tx,
+            old.childUserId,
+            old.targetId ?? undefined,
+            old.targetVersion ?? undefined,
+          );
+          if (
+            (await this.policies.forDomain(tx, 'opportunity.apply', old.childUserId)).value
+              .choice === 'OFF'
+          )
+            throw new BizException('POLICY_DENIED');
+        }
         if (old.kind === 'BIND') {
           const config = await this.config(tx);
           if (
