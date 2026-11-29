@@ -220,8 +220,12 @@ export class PlanMatchingPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpportunityDto)
-  getOpportunitiesId(@Req() req: HttpRequest, @Param('id') id: string) {
-    return this.opportunities.get(req.principal, id);
+  getOpportunitiesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: OpportunityQueryDto,
+  ) {
+    return this.opportunities.get(req.principal, id, query.lang);
   }
 
   @Patch('opportunities/:id')

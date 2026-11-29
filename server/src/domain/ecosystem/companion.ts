@@ -536,10 +536,10 @@ export class Companion implements OnApplicationBootstrap {
       return this.taskView(tx, row);
     });
   }
-  async publicCard(slug: string) {
+  async publicCard(slug: string, lang?: string) {
     return this.graph.db.client.$transaction(async (tx) => {
       await this.graph.feature(tx, 'knowledge');
-      return this.sources.card(tx, slug);
+      return this.sources.card(tx, slug, lang);
     });
   }
   async expire() {

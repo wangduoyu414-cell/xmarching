@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-36 社区引用显示与链接
+
+- 机会读取补 poster，知识卡补 authors/courses/gear/reviewer，帖子 entityTags 补 name/slug；专题公开 DTO 的 items 补 title/slug。多语言名称按 lang 和现有回退链解析，单语正文保留原文；后台原始字段继续保留。
+- 引用沿用公开状态、功能开关与成年人物隐私判断；知识卡作者撤回公开授权后，原卡片与引用同步不可公开。审核人仅显示实际复核人的昵称。卡片/课程/乐团/人物/机构/赛事使用原 slug；节目、作品、机会、营地、直播、曲目用原 ID，平台联盟链接标识为 about，名称取 site.basic。无新增表、接口或功能开关，OpenAPI/api-types 同步。
+- 3 条定向流程、7 项契约与类型检查通过，见 `fr36-{e2e,contract,api-types}.log`；其他 5 条流程未重跑，真实外部服务未验。
+
 ## 2026-11-29 · FR-35 装备公开视图
 
 - 装备列表、榜单、详情和机构装备统一使用 GearModelPublicDto：名称和规格按 lang 解析，带 locale/isFallback；图片为 ImageDto，三维模型仅 URL，品牌及机构仅显示名、slug 和角色，不再返回内部文件/机构编号。未公开或关闭的机构继续隐藏。

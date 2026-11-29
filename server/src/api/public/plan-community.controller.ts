@@ -156,8 +156,8 @@ export class PlanCommunityPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(CommunityPostDetailDto)
-  getPostsId(@Req() req: HttpRequest, @Param('id') id: string) {
-    return this.community.detail(req.principal, id);
+  getPostsId(@Req() req: HttpRequest, @Param('id') id: string, @Query() query: CommunityQueryDto) {
+    return this.community.detail(req.principal, id, query.lang);
   }
   @Get('feed')
   @ApiOperation({ operationId: 'PlanCommunityPublicController_getFeed', summary: 'GET /feed' })

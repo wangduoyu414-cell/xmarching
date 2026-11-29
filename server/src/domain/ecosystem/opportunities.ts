@@ -4,6 +4,7 @@ import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
+import { requestLocale, resolveText } from '../../common/i18n';
 import { Opportunity, OpportunityApplication, Prisma } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
 import { Jobs } from '../../jobs/jobs';
@@ -172,6 +173,44 @@ export class Opportunities implements OnApplicationBootstrap {
         }
       : base;
   }
+  private async view(tx: GraphTx, row: Opportunity, lang?: string) {
+    const locales = await tx.locale.findMany();
+    lang = requestLocale(locales, lang);
+    let poster: { type: string; slug: string; name: string } | null = null;
+    if (row.posterType === 'ALLIANCE' && row.posterId === 'PLATFORM') {
+      const site = await tx.siteSetting.findUnique({ where: { key: 'site.basic' } });
+      const name = resolveText(
+        (site?.value as { name?: unknown } | null)?.name,
+        lang,
+        locales,
+      ).value;
+      if (name) poster = { type: 'ALLIANCE', slug: 'about', name };
+    } else if (row.posterType === 'TEAM' || row.posterType === 'ORG') {
+      const enabled = (
+        await tx.featureFlag.findUnique({
+          where: { key: row.posterType === 'TEAM' ? 'graph' : 'organizations' },
+        })
+      )?.enabled;
+      const where = {
+        id: row.posterId,
+        status: 'PUBLISHED',
+        deletedAt: null,
+        mergedIntoId: null,
+      } as const;
+      const source = enabled
+        ? row.posterType === 'TEAM'
+          ? await tx.team.findFirst({ where, select: { slug: true, name: true } })
+          : await tx.organization.findFirst({ where, select: { slug: true, name: true } })
+        : null;
+      if (source)
+        poster = {
+          type: row.posterType,
+          slug: source.slug,
+          name: resolveText(source.name, lang, locales).value,
+        };
+    }
+    return { ...opportunityView(row), poster };
+  }
   list(p: Principal | undefined, q: OpportunityQueryDto, managed = false) {
     const read = async (tx: GraphTx) => {
       if (!p) await this.access.graph.feature(tx, 'matching');
@@ -197,7 +236,11 @@ export class Opportunities implements OnApplicationBootstrap {
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
       });
-      return pageResult(rows.map(opportunityView), await tx.opportunity.count({ where }), q);
+      return pageResult(
+        await Promise.all(rows.map((r) => this.view(tx, r, q.lang))),
+        await tx.opportunity.count({ where }),
+        q,
+      );
     };
     return p ? this.run(p, false, read) : this.access.graph.db.client.$transaction(read);
   }
@@ -215,10 +258,10 @@ export class Opportunities implements OnApplicationBootstrap {
       throw new BizException('NOT_FOUND');
     return o;
   }
-  get(p: Principal | undefined, id: string) {
+  get(p: Principal | undefined, id: string, lang?: string) {
     const read = async (tx: GraphTx) => {
       if (!p) await this.access.graph.feature(tx, 'matching');
-      return opportunityView(await this.row(tx, p, id));
+      return this.view(tx, await this.row(tx, p, id), lang);
     };
     return p ? this.run(p, false, read) : this.access.graph.db.client.$transaction(read);
   }

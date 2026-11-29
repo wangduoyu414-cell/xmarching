@@ -157,7 +157,7 @@ describe('opportunities, private applications and confirmed resumes', () => {
       data: {
         id: team,
         slug: ua.toLowerCase(),
-        name: { 'zh-CN': '招募演示团' },
+        name: { 'zh-CN': '招募演示团', en: 'Recruitment team' },
         country: 'CN',
         city: { 'zh-CN': '北京' },
         type: 'SCHOOL',
@@ -290,6 +290,10 @@ describe('opportunities, private applications and confirmed resumes', () => {
       for (const type of ['USED_EQUIPMENT', 'RENTAL_EQUIPMENT']) {
         const o = await offer(type);
         expect(o.commercial).toBe(true);
+        expect(
+          (await http(adult, 'get', 'opportunities/' + o.id + '?lang=en').expect(200)).body.data
+            .poster,
+        ).toEqual({ type: 'TEAM', slug: ua.toLowerCase(), name: 'Recruitment team' });
         await http(child, 'get', 'opportunities/' + o.id).expect(404);
         expect(
           (await http(adult, 'get', 'opportunities?type=' + type).expect(200)).body.data.items.map(

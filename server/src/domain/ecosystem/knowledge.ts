@@ -3,6 +3,7 @@ import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
+import { requestLocale, resolveText } from '../../common/i18n';
 import { KnowledgeCard, KnowledgeTopic, Prisma } from '../../generated/prisma/client';
 import { CompanionProviders } from '../../infra/companion-provider';
 import { Jobs } from '../../jobs/jobs';
@@ -22,6 +23,7 @@ import {
   KnowledgeTopicInputDto,
   KnowledgeTopicPatchDto,
   TopicItemDto,
+  TopicPublicItemDto,
 } from './knowledge.dto';
 import { EcosystemOperations } from './operations';
 import { EcosystemPolicies } from './policies';
@@ -616,7 +618,7 @@ export class Knowledge implements OnApplicationBootstrap {
       return topicView(row);
     });
   }
-  publicTopic(slug: string) {
+  publicTopic(slug: string, lang?: string) {
     return this.graph.db.client.$transaction(async (tx) => {
       await this.graph.feature(tx, 'knowledge');
       const row = await tx.knowledgeTopic.findFirst({
@@ -628,9 +630,39 @@ export class Knowledge implements OnApplicationBootstrap {
       });
       if (!row) throw new BizException('NOT_FOUND');
       if (row.eventId) await this.event(tx, row.eventId);
-      const items: TopicItemDto[] = [];
-      for (const item of row.items as unknown as TopicItemDto[])
-        if (await this.visibleItem(tx, item)) items.push(item);
+      const locales = await tx.locale.findMany();
+      lang = requestLocale(locales, lang);
+      const items: TopicPublicItemDto[] = [];
+      for (const item of row.items as unknown as TopicItemDto[]) {
+        if (!(await this.visibleItem(tx, item))) continue;
+        const where = { id: item.targetId };
+        const select = { id: true, title: true } as const;
+        const ref =
+          item.targetType === 'CARD'
+            ? await tx.knowledgeCard.findUnique({ where, select: { ...select, slug: true } })
+            : item.targetType === 'COURSE'
+              ? await tx.course.findUnique({ where, select: { ...select, slug: true } })
+              : item.targetType === 'SHOW'
+                ? await tx.show.findUnique({ where, select })
+                : item.targetType === 'WORK'
+                  ? await tx.work.findUnique({ where, select })
+                  : item.targetType === 'POST'
+                    ? await tx.communityPost.findUnique({ where, select })
+                    : item.targetType === 'OPPORTUNITY'
+                      ? await tx.opportunity.findUnique({ where, select })
+                      : item.targetType === 'CAMP'
+                        ? await tx.camp.findUnique({ where, select })
+                        : await tx.liveSession.findUnique({ where, select });
+        if (ref)
+          items.push({
+            ...item,
+            slug: 'slug' in ref && typeof ref.slug === 'string' ? ref.slug : ref.id,
+            title:
+              typeof ref.title === 'string'
+                ? ref.title
+                : resolveText(ref.title, lang, locales).value,
+          });
+      }
       return topicView(row, items as unknown as Prisma.JsonValue);
     });
   }

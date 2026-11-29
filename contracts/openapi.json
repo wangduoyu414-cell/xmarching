@@ -13823,13 +13823,175 @@
             }
           },
           {
+            "name": "page",
+            "required": false,
             "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "lang",
             "required": false,
-            "description": "请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "spaceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
             "schema": {
               "type": "string",
-              "maxLength": 35
+              "enum": [
+                "QUESTION",
+                "ANSWER",
+                "ARTICLE",
+                "UPDATE",
+                "NOTICE",
+                "CLINIC"
+              ]
             }
           }
         ],
@@ -58934,13 +59096,150 @@
             }
           },
           {
+            "name": "page",
+            "required": false,
             "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "lang",
             "required": false,
-            "description": "请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。",
+            "in": "query",
             "schema": {
-              "type": "string",
-              "maxLength": 35
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
             }
           }
         ],
@@ -59067,13 +59366,150 @@
             }
           },
           {
+            "name": "page",
+            "required": false,
             "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "lang",
             "required": false,
-            "description": "请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。",
+            "in": "query",
             "schema": {
-              "type": "string",
-              "maxLength": 35
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
             }
           }
         ],
@@ -59083,7 +59519,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeTopicDtoResponse"
+                  "$ref": "#/components/schemas/KnowledgeTopicPublicDtoResponse"
                 }
               }
             }
@@ -102015,13 +102451,199 @@
             }
           },
           {
+            "name": "page",
+            "required": false,
             "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "lang",
             "required": false,
-            "description": "请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "opportunityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "posterType",
+            "required": false,
+            "in": "query",
             "schema": {
               "type": "string",
-              "maxLength": 35
+              "enum": [
+                "TEAM",
+                "ORG",
+                "ALLIANCE"
+              ]
+            }
+          },
+          {
+            "name": "posterId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BAND_RECRUIT",
+                "COMMERCIAL_GIG",
+                "PARADE",
+                "RESIDENCY",
+                "PRO_MUSICIAN",
+                "COACH_JOB",
+                "CHOREO_PROJECT",
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
+              ]
             }
           }
         ],
@@ -229950,6 +230572,31 @@
           "version"
         ]
       },
+      "OpportunityPosterDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEAM",
+              "ORG",
+              "ALLIANCE"
+            ]
+          },
+          "slug": {
+            "type": "string",
+            "description": "TEAM/ORG 的 slug；平台联盟为 about"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "slug",
+          "name"
+        ]
+      },
       "OpportunityDto": {
         "type": "object",
         "properties": {
@@ -229970,6 +230617,15 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "poster": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpportunityPosterDto"
+              }
+            ]
           },
           "commercial": {
             "type": "boolean"
@@ -232085,6 +232741,15 @@
             "type": "string",
             "maxLength": 64
           },
+          "slug": {
+            "type": "string",
+            "nullable": true,
+            "description": "详情路由标识；节目和曲目使用 entityId。后台失效引用为 null"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
           "source": {
             "type": "string",
             "enum": [
@@ -232100,6 +232765,8 @@
         "required": [
           "entityType",
           "entityId",
+          "slug",
+          "name",
           "source",
           "confirmed"
         ]
@@ -243009,6 +243676,47 @@
           "data"
         ]
       },
+      "KnowledgeNameRefDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "KnowledgeCourseRefDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ]
+      },
+      "KnowledgeReviewerNameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "KnowledgeCardDto": {
         "type": "object",
         "properties": {
@@ -243029,6 +243737,33 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeNameRefDto"
+            }
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeCourseRefDto"
+            }
+          },
+          "gear": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeNameRefDto"
+            }
+          },
+          "reviewer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeReviewerNameDto"
+              }
+            ]
           },
           "reviewerUserId": {
             "type": "string"
@@ -243161,7 +243896,7 @@
           "data"
         ]
       },
-      "TopicItemDto": {
+      "TopicPublicItemDto": {
         "type": "object",
         "properties": {
           "targetType": {
@@ -243184,15 +243919,24 @@
           "sort": {
             "type": "integer",
             "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "卡片/课程为 slug，其余类型为现有详情路由使用的 targetId"
           }
         },
         "required": [
           "targetType",
           "targetId",
-          "sort"
+          "sort",
+          "title",
+          "slug"
         ]
       },
-      "KnowledgeTopicDto": {
+      "KnowledgeTopicPublicDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -243239,12 +243983,6 @@
             "type": "string",
             "maxLength": 20000
           },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TopicItemDto"
-            }
-          },
           "status": {
             "type": "string",
             "enum": [
@@ -243252,6 +243990,12 @@
               "PUBLISHED",
               "OFFLINE"
             ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicPublicItemDto"
+            }
           }
         },
         "required": [
@@ -243263,18 +244007,18 @@
           "slug",
           "title",
           "intro",
-          "items",
-          "status"
+          "status",
+          "items"
         ]
       },
-      "KnowledgeTopicDtoResponse": {
+      "KnowledgeTopicPublicDtoResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/KnowledgeTopicDto"
+                "$ref": "#/components/schemas/KnowledgeTopicPublicDto"
               }
             ]
           }
@@ -243532,6 +244276,112 @@
           "version"
         ]
       },
+      "TopicItemDto": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "CARD",
+              "COURSE",
+              "SHOW",
+              "POST",
+              "WORK",
+              "OPPORTUNITY",
+              "LIVE",
+              "CAMP"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "sort": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId",
+          "sort"
+        ]
+      },
+      "KnowledgeTopicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COLLECTION",
+              "PRESEASON"
+            ]
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "publishAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "intro": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicItemDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "OFFLINE"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "kind",
+          "slug",
+          "title",
+          "intro",
+          "items",
+          "status"
+        ]
+      },
       "KnowledgeTopicDtoPageDto": {
         "type": "object",
         "properties": {
@@ -243569,6 +244419,22 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/KnowledgeTopicDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "KnowledgeTopicDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeTopicDto"
               }
             ]
           }

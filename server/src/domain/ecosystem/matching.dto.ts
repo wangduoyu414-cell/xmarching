@@ -696,7 +696,14 @@ export class OpportunityPatchDto extends PartialType(OpportunityInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
+export class OpportunityPosterDto {
+  @ApiProperty({ enum: ['TEAM', 'ORG', 'ALLIANCE'] }) type!: string;
+  @ApiProperty({ description: 'TEAM/ORG 的 slug；平台联盟为 about' }) slug!: string;
+  @ApiProperty() name!: string;
+}
 export class OpportunityDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: OpportunityPosterDto, nullable: true })
+  poster?: OpportunityPosterDto | null;
   @ApiProperty({ type: Boolean }) commercial!: boolean;
   @ApiProperty({ enum: ['TEAM', 'ORG', 'ALLIANCE'] })
   posterType!: 'TEAM' | 'ORG' | 'ALLIANCE';

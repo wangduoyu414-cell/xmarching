@@ -334,6 +334,10 @@ describe('community publishing and governance', () => {
     }
   });
   test('pre-reviews new authors, ranks three personas and records acceptance exactly once', async () => {
+    await db.client.team.update({
+      where: { id: team },
+      data: { status: 'PUBLISHED', name: { 'zh-CN': '社区测试团', en: 'Community team' } },
+    });
     await db.client.featureFlag.update({ where: { key: 'community' }, data: { enabled: false } });
     await http(null, 'get', 'spaces').expect(403);
     await http(admin, 'get', 'spaces').expect(200);
@@ -346,6 +350,7 @@ describe('community publishing and governance', () => {
         body: '室外排练容易抢拍',
         visibility: 'PUBLIC',
         structured: { sectionCode: 'brass', scene: '室外排练' },
+        entityTags: [{ entityType: 'TEAM', entityId: team }],
       }).expect(200)
     ).body.data;
     question = post.id;
@@ -356,6 +361,18 @@ describe('community publishing and governance', () => {
       (await http(admin, 'get', 'moderation/cases/' + post.moderationCaseId).expect(200)).body.data,
     ).toMatchObject({ machineVerdict: 'MOCK:PASS', status: 'OPEN' });
     await decide(post.moderationCaseId);
+    expect(
+      (await http(null, 'get', 'posts/' + question + '?lang=en').expect(200)).body.data
+        .entityTags[0],
+    ).toMatchObject({
+      entityType: 'TEAM',
+      slug: 'community-' + run.toLowerCase(),
+      name: 'Community team',
+    });
+    await db.client.team.update({ where: { id: team }, data: { status: 'DRAFT' } });
+    expect(
+      (await http(null, 'get', 'posts/' + question + '?lang=en').expect(200)).body.data.entityTags,
+    ).toEqual([]);
     for (const user of [users[1], users[2], users[3]])
       answers.push(
         (

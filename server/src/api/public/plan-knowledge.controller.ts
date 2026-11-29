@@ -8,7 +8,7 @@ import { Idempotency } from '../../common/redis-tools';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { Knowledge } from '../../domain/ecosystem/knowledge';
 import { Companion } from '../../domain/ecosystem/companion';
-import { KnowledgeCardDto, KnowledgeTopicDto } from '../../domain/ecosystem/knowledge.dto';
+import { KnowledgeCardDto, KnowledgeTopicPublicDto } from '../../domain/ecosystem/knowledge.dto';
 import { PlanDecisionDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 @ApiTags('Knowledge')
 @Controller('/api/v1')
@@ -24,17 +24,17 @@ export class PlanKnowledgePublicController {
   @ApiOperation({ operationId: 'PlanKnowledgePublicController_getCardsSlug' })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(KnowledgeCardDto)
-  async getCardsSlug(@Param('slug') slug: string) {
-    return this.companion.publicCard(slug);
+  async getCardsSlug(@Param('slug') slug: string, @Query() q: PlanListQueryDto) {
+    return this.companion.publicCard(slug, q.lang);
   }
   @Get('topics/:slug')
   @Header('Cache-Control', 'no-store')
   @Public()
   @ApiOperation({ operationId: 'PlanKnowledgePublicController_getTopicsSlug' })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(KnowledgeTopicDto)
-  async getTopicsSlug(@Param('slug') slug: string) {
-    return this.knowledge.publicTopic(slug);
+  @ApiDataResponse(KnowledgeTopicPublicDto)
+  async getTopicsSlug(@Param('slug') slug: string, @Query() q: PlanListQueryDto) {
+    return this.knowledge.publicTopic(slug, q.lang);
   }
   @Get('me/card-reviews')
   @Header('Cache-Control', 'no-store')

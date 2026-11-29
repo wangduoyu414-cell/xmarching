@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { requestLocale, resolveText } from '../../common/i18n';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
@@ -268,7 +269,7 @@ export class Community {
       };
     });
   }
-  async postView(tx: GraphTx, p: Principal | undefined, r: CommunityPost) {
+  async postView(tx: GraphTx, p: Principal | undefined, r: CommunityPost, lang?: string) {
     const own = p?.typ === 'user' && p.id === r.authorUserId;
     const isAdmin = p?.typ === 'admin';
     const files = await tx.file.findMany({
@@ -291,8 +292,48 @@ export class Community {
       orderBy: { id: 'asc' },
     });
     const tags = [];
-    for (const tag of allTags)
-      if (isAdmin || (await this.targetExists(tx, tag.entityType, tag.entityId))) tags.push(tag);
+    const locales = allTags.length ? await tx.locale.findMany() : [];
+    lang = requestLocale(locales, lang);
+    for (const tag of allTags) {
+      if (!isAdmin && !(await this.targetExists(tx, tag.entityType, tag.entityId))) continue;
+      const where = { id: tag.entityId };
+      let ref: { slug: string; name: unknown } | null = null;
+      if (tag.entityType === 'TEAM')
+        ref = await tx.team.findUnique({ where, select: { slug: true, name: true } });
+      else if (tag.entityType === 'ORG')
+        ref = await tx.organization.findUnique({ where, select: { slug: true, name: true } });
+      else if (tag.entityType === 'EVENT')
+        ref = await tx.event.findUnique({ where, select: { slug: true, name: true } });
+      else if (tag.entityType === 'PERSON') {
+        const person = await tx.person.findUnique({
+          where,
+          select: { slug: true, displayName: true, names: true },
+        });
+        if (person)
+          ref = {
+            slug: person.slug,
+            name: {
+              'zh-CN': person.displayName,
+              ...(person.names as Record<string, string> | null),
+            },
+          };
+      } else if (tag.entityType === 'SHOW' || tag.entityType === 'MUSIC') {
+        const entity =
+          tag.entityType === 'SHOW'
+            ? await tx.show.findUnique({ where, select: { id: true, title: true } })
+            : await tx.musicPiece.findUnique({ where, select: { id: true, title: true } });
+        if (entity) ref = { slug: entity.id, name: entity.title };
+      }
+      tags.push({
+        ...tag,
+        slug: ref?.slug ?? null,
+        name: ref
+          ? typeof ref.name === 'string'
+            ? ref.name
+            : resolveText(ref.name, lang, locales).value
+          : null,
+      });
+    }
     const structured = { ...(r.structured as Record<string, unknown>) };
     for (const [key, type] of [
       ['workId', 'WORK'],
@@ -349,6 +390,8 @@ export class Community {
       entityTags: tags.map((t) => ({
         entityType: t.entityType,
         entityId: t.entityId,
+        slug: t.slug,
+        name: t.name,
         source: t.source,
         confirmed: t.confirmed,
       })),
@@ -382,7 +425,7 @@ export class Community {
       await Promise.all(
         rows
           .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-          .map((r) => this.postView(tx, p, r)),
+          .map((r) => this.postView(tx, p, r, q.lang)),
       ),
       rows.length,
       q,
@@ -393,14 +436,14 @@ export class Community {
       this.answersTx(tx, p, await this.access.post(tx, p, id), q),
     );
   }
-  detail(p: Principal | undefined, id: string) {
+  detail(p: Principal | undefined, id: string, lang?: string) {
     return this.access.run(p, false, async (tx) => {
       const row = await this.access.post(tx, p, id);
       const answers =
         row.type === 'QUESTION'
-          ? await this.answersTx(tx, p, row, { page: 1, pageSize: 20 })
+          ? await this.answersTx(tx, p, row, { page: 1, pageSize: 20, lang })
           : null;
-      return { ...(await this.postView(tx, p, row)), answers: answers?.items ?? [] };
+      return { ...(await this.postView(tx, p, row, lang)), answers: answers?.items ?? [] };
     });
   }
   list(p: Principal | undefined, q: CommunityQueryDto, code?: string) {
@@ -427,7 +470,11 @@ export class Community {
         }),
         tx.communityPost.count({ where }),
       ]);
-      return pageResult(await Promise.all(rows.map((r) => this.postView(tx, p, r))), total, q);
+      return pageResult(
+        await Promise.all(rows.map((r) => this.postView(tx, p, r, q.lang))),
+        total,
+        q,
+      );
     });
   }
   async targetExists(tx: GraphTx, type: string, id: string): Promise<boolean> {
@@ -822,7 +869,7 @@ export class Community {
     const hasMore = rows.length > q.pageSize,
       items = rows.slice(0, q.pageSize);
     return {
-      items: await Promise.all(items.map((r) => this.postView(tx, p, r))),
+      items: await Promise.all(items.map((r) => this.postView(tx, p, r, q.lang))),
       hasMore,
       end: !hasMore,
       ...(hasMore ? { nextCursor: items[items.length - 1].id } : {}),

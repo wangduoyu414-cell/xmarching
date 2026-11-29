@@ -18441,6 +18441,13 @@ export interface components {
             opportunityDigest: boolean;
             version: number;
         };
+        OpportunityPosterDto: {
+            /** @enum {string} */
+            type: "TEAM" | "ORG" | "ALLIANCE";
+            /** @description TEAM/ORG 的 slug；平台联盟为 about */
+            slug: string;
+            name: string;
+        };
         OpportunityDto: {
             id: string;
             version: number;
@@ -18448,6 +18455,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            poster?: components["schemas"]["OpportunityPosterDto"] | null;
             commercial: boolean;
             /** @enum {string} */
             posterType: "TEAM" | "ORG" | "ALLIANCE";
@@ -18929,6 +18937,9 @@ export interface components {
             /** @enum {string} */
             entityType: "TEAM" | "SHOW" | "PERSON" | "ORG" | "EVENT" | "MUSIC";
             entityId: string;
+            /** @description 详情路由标识；节目和曲目使用 entityId。后台失效引用为 null */
+            slug: string | null;
+            name: string | null;
             /** @enum {string} */
             source: "AUTHOR" | "SYSTEM" | "EDITOR";
             confirmed: boolean;
@@ -21459,6 +21470,17 @@ export interface components {
         ElectionReviewDtoListResponse: {
             data: components["schemas"]["ElectionReviewDto"][];
         };
+        KnowledgeNameRefDto: {
+            slug: string;
+            name: string;
+        };
+        KnowledgeCourseRefDto: {
+            slug: string;
+            title: string;
+        };
+        KnowledgeReviewerNameDto: {
+            name: string;
+        };
         KnowledgeCardDto: {
             id: string;
             version: number;
@@ -21466,6 +21488,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            authors?: components["schemas"]["KnowledgeNameRefDto"][];
+            courses?: components["schemas"]["KnowledgeCourseRefDto"][];
+            gear?: components["schemas"]["KnowledgeNameRefDto"][];
+            reviewer?: components["schemas"]["KnowledgeReviewerNameDto"] | null;
             reviewerUserId?: string;
             aiProvider?: string;
             slug: string;
@@ -21490,13 +21516,16 @@ export interface components {
         KnowledgeCardDtoResponse: {
             data: components["schemas"]["KnowledgeCardDto"];
         };
-        TopicItemDto: {
+        TopicPublicItemDto: {
             /** @enum {string} */
             targetType: "CARD" | "COURSE" | "SHOW" | "POST" | "WORK" | "OPPORTUNITY" | "LIVE" | "CAMP";
             targetId: string;
             sort: number;
+            title: string;
+            /** @description 卡片/课程为 slug，其余类型为现有详情路由使用的 targetId */
+            slug: string;
         };
-        KnowledgeTopicDto: {
+        KnowledgeTopicPublicDto: {
             id: string;
             version: number;
             /** Format: date-time */
@@ -21511,12 +21540,12 @@ export interface components {
             slug: string;
             title: string;
             intro: string;
-            items: components["schemas"]["TopicItemDto"][];
             /** @enum {string} */
             status: "DRAFT" | "PUBLISHED" | "OFFLINE";
+            items: components["schemas"]["TopicPublicItemDto"][];
         };
-        KnowledgeTopicDtoResponse: {
-            data: components["schemas"]["KnowledgeTopicDto"];
+        KnowledgeTopicPublicDtoResponse: {
+            data: components["schemas"]["KnowledgeTopicPublicDto"];
         };
         KnowledgeCardDtoPageDto: {
             total: number;
@@ -21565,6 +21594,31 @@ export interface components {
             nextReviewAt?: string;
             version: number;
         };
+        TopicItemDto: {
+            /** @enum {string} */
+            targetType: "CARD" | "COURSE" | "SHOW" | "POST" | "WORK" | "OPPORTUNITY" | "LIVE" | "CAMP";
+            targetId: string;
+            sort: number;
+        };
+        KnowledgeTopicDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @enum {string} */
+            kind: "COLLECTION" | "PRESEASON";
+            eventId?: string;
+            /** Format: date-time */
+            publishAt?: string;
+            slug: string;
+            title: string;
+            intro: string;
+            items: components["schemas"]["TopicItemDto"][];
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "OFFLINE";
+        };
         KnowledgeTopicDtoPageDto: {
             total: number;
             page: number;
@@ -21573,6 +21627,9 @@ export interface components {
         };
         KnowledgeTopicDtoPageResponse: {
             data: components["schemas"]["KnowledgeTopicDtoPageDto"];
+        };
+        KnowledgeTopicDtoResponse: {
+            data: components["schemas"]["KnowledgeTopicDto"];
         };
         KnowledgeTopicInputDto: {
             /** @enum {string} */
@@ -40746,8 +40803,24 @@ export interface operations {
     PlanCommunityPublicController_getPostsId: {
         parameters: {
             query?: {
-                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
                 lang?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
+                spaceId?: string;
+                type?: "QUESTION" | "ANSWER" | "ARTICLE" | "UPDATE" | "NOTICE" | "CLINIC";
             };
             header?: never;
             path: {
@@ -67735,8 +67808,22 @@ export interface operations {
     PlanKnowledgePublicController_getCardsSlug: {
         parameters: {
             query?: {
-                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
                 lang?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path: {
@@ -67840,8 +67927,22 @@ export interface operations {
     PlanKnowledgePublicController_getTopicsSlug: {
         parameters: {
             query?: {
-                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
                 lang?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path: {
@@ -67856,7 +67957,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeTopicDtoResponse"];
+                    "application/json": components["schemas"]["KnowledgeTopicPublicDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -94786,8 +94887,26 @@ export interface operations {
     PlanMatchingPublicController_getOpportunitiesId: {
         parameters: {
             query?: {
-                /** @description 请求语言；无多语言内容时忽略，多语言字段沿用站点回退规则。 */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
                 lang?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
+                opportunityId?: string;
+                posterType?: "TEAM" | "ORG" | "ALLIANCE";
+                posterId?: string;
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path: {

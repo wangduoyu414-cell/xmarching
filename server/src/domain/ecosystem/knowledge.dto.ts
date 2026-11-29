@@ -1,5 +1,5 @@
 import { IsDefined } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -87,7 +87,25 @@ export class KnowledgeCardPatchDto extends PartialType(KnowledgeCardInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
+export class KnowledgeNameRefDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty() name!: string;
+}
+export class KnowledgeCourseRefDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty() title!: string;
+}
+export class KnowledgeReviewerNameDto {
+  @ApiProperty() name!: string;
+}
 export class KnowledgeCardDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: KnowledgeNameRefDto, isArray: true })
+  authors?: KnowledgeNameRefDto[];
+  @ApiPropertyOptional({ type: KnowledgeCourseRefDto, isArray: true })
+  courses?: KnowledgeCourseRefDto[];
+  @ApiPropertyOptional({ type: KnowledgeNameRefDto, isArray: true }) gear?: KnowledgeNameRefDto[];
+  @ApiPropertyOptional({ type: KnowledgeReviewerNameDto, nullable: true })
+  reviewer?: KnowledgeReviewerNameDto | null;
   @ApiPropertyOptional() reviewerUserId?: string;
   @ApiPropertyOptional() aiProvider?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -184,6 +202,14 @@ export class KnowledgeTopicDto extends PlanRecordDto {
   items!: TopicItemDto[];
   @ApiProperty({ enum: ['DRAFT', 'PUBLISHED', 'OFFLINE'] })
   status!: 'DRAFT' | 'PUBLISHED' | 'OFFLINE';
+}
+export class TopicPublicItemDto extends TopicItemDto {
+  @ApiProperty() title!: string;
+  @ApiProperty({ description: '卡片/课程为 slug，其余类型为现有详情路由使用的 targetId' })
+  slug!: string;
+}
+export class KnowledgeTopicPublicDto extends OmitType(KnowledgeTopicDto, ['items'] as const) {
+  @ApiProperty({ type: TopicPublicItemDto, isArray: true }) items!: TopicPublicItemDto[];
 }
 
 export class KnowledgeReviewAssignDto {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { resolveText } from '../../common/i18n';
+import { requestLocale, resolveText } from '../../common/i18n';
 import { BizException } from '../../common/errors/biz.exception';
 import { AiSource } from '../../infra/companion-provider';
 import { Env } from '../../config/env';
@@ -10,6 +10,7 @@ import { CommunityAccess } from './community-access';
 import { certifiedCommunityUser } from './community-scope';
 import { companionPlain, companionTerms, companionScore } from './companion-rules';
 import { schoolRecord } from './school-access';
+import { publicGearWhere } from './gear';
 @Injectable()
 export class CompanionSources {
   constructor(
@@ -78,9 +79,10 @@ export class CompanionSources {
           deletedAt: null,
           mergedIntoId: null,
         },
-        select: { displayName: true },
       });
     if (!ids.length || people.length !== new Set(ids).size) return null;
+    for (const person of people)
+      if (!(await this.community.access.personPublic(tx, person))) return null;
     if ((r.sourcePostIds as string[]).length) {
       if (!(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return null;
       for (const id of r.sourcePostIds as string[]) {
@@ -209,9 +211,40 @@ export class CompanionSources {
     }
     return !!now && now.sourceVersion === source.sourceVersion;
   }
-  async card(tx: GraphTx, slug: string) {
+  async card(tx: GraphTx, slug: string, lang?: string) {
     const r = await tx.knowledgeCard.findUnique({ where: { slug } });
     if (!r || !(await this.cardSource(tx, r))) throw new BizException('NOT_FOUND');
+    const locales = await tx.locale.findMany();
+    lang = requestLocale(locales, lang);
+    const enabled = new Set(
+      (
+        await tx.featureFlag.findMany({
+          where: { key: { in: ['graph', 'learning', 'gear'] }, enabled: true },
+        })
+      ).map((f) => f.key),
+    );
+    const people = enabled.has('graph')
+      ? await tx.person.findMany({ where: { id: { in: r.authorPersonIds as string[] } } })
+      : [];
+    const courses = enabled.has('learning')
+      ? await tx.course.findMany({
+          where: {
+            id: { in: r.courseIds as string[] },
+            status: 'PUBLISHED',
+            deletedAt: null,
+            publishedAt: { lte: new Date() },
+          },
+        })
+      : [];
+    const gear = enabled.has('gear')
+      ? await tx.gearModel.findMany({
+          where: { id: { in: r.gearIds as string[] }, ...publicGearWhere() },
+        })
+      : [];
+    const reviewer = await tx.user.findFirst({
+      where: { id: r.expertCheckedBy!, status: 'ACTIVE', isMinor: false },
+      select: { nickname: true },
+    });
     return {
       ...schoolRecord(r),
       slug: r.slug,
@@ -225,6 +258,20 @@ export class CompanionSources {
       skillTags: r.skillTags,
       gearIds: r.gearIds,
       courseIds: r.courseIds,
+      authors: people.map((p) => ({
+        slug: p.slug,
+        name: resolveText(
+          { 'zh-CN': p.displayName, ...(p.names as Record<string, string> | null) },
+          lang,
+          locales,
+        ).value,
+      })),
+      courses: courses.map((c) => ({
+        slug: c.slug,
+        title: resolveText(c.title, lang, locales).value,
+      })),
+      gear: gear.map((g) => ({ slug: g.slug, name: resolveText(g.name, lang, locales).value })),
+      reviewer: reviewer ? { name: reviewer.nickname } : null,
       status: r.status,
       expertCheckedBy: r.expertCheckedBy!,
       lastCheckedAt: r.lastCheckedAt!.toISOString(),

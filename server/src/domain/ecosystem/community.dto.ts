@@ -178,6 +178,13 @@ export class EntityTagInputDto {
   @ApiProperty({ type: String, maxLength: 64 }) @IsString() @MaxLength(64) entityId!: string;
 }
 export class EntityTagDto extends EntityTagInputDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '详情路由标识；节目和曲目使用 entityId。后台失效引用为 null',
+  })
+  slug!: string | null;
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
   @ApiProperty({ enum: ['AUTHOR', 'SYSTEM', 'EDITOR'] }) source!: string;
   @ApiProperty({ type: Boolean }) confirmed!: boolean;
 }

@@ -28,8 +28,10 @@ describe('knowledge review, current citations and preseason topics', () => {
     course = ulid(),
     season = ulid(),
     event = ulid(),
+    gear = ulid(),
+    gearCategory = 'knowledge-' + ulid(),
     users = [expert, other],
-    keys = ['knowledge', 'community', 'learning'],
+    keys = ['knowledge', 'community', 'learning', 'graph', 'gear'],
     cookies: Record<string, string[]> = {},
     ua = 'knowledge-' + admin,
     cardIds: string[] = [],
@@ -152,6 +154,7 @@ describe('knowledge review, current citations and preseason topics', () => {
         id: person,
         slug: ua.toLowerCase(),
         displayName: 'Knowledge author',
+        names: { en: 'English author' },
         userId: expert,
         isMinor: false,
         visibility: 'PUBLIC',
@@ -190,13 +193,27 @@ describe('knowledge review, current citations and preseason topics', () => {
           acceptedAnswerId: type === 'QUESTION' ? answer : null,
         },
       });
+    await db.client.gearCategory.create({
+      data: { id: ulid(), code: gearCategory, name: { 'zh-CN': '测试装备' } },
+    });
+    await db.client.gearModel.create({
+      data: {
+        id: gear,
+        slug: ua.toLowerCase(),
+        name: { 'zh-CN': '测试鼓', en: 'Test drum' },
+        categoryCode: gearCategory,
+        status: 'PUBLISHED',
+        specs: [],
+        imageFileIds: [],
+      },
+    });
     await db.client.course.create({
       data: {
         id: course,
         slug: ua.toLowerCase(),
         track: 'PERCUSSION',
         level: 'BEGINNER',
-        title: { 'zh-CN': 'Knowledge fixture' },
+        title: { 'zh-CN': 'Knowledge fixture', en: 'English course' },
         learnAccess: 'FREE',
         status: 'PUBLISHED',
         publishedAt: new Date(),
@@ -285,6 +302,8 @@ describe('knowledge review, current citations and preseason topics', () => {
       await db.client.person.deleteMany({ where: { id: person } });
       await db.client.verification.deleteMany({ where: { id: proof } });
       await db.client.course.deleteMany({ where: { id: course } });
+      await db.client.gearModel.deleteMany({ where: { id: gear } });
+      await db.client.gearCategory.deleteMany({ where: { code: gearCategory } });
       await db.client.event.deleteMany({ where: { id: event } });
       await db.client.season.deleteMany({ where: { id: season } });
       await db.client.userPersona.deleteMany({ where: { userId: { in: users } } });
@@ -314,6 +333,13 @@ describe('knowledge review, current citations and preseason topics', () => {
     ).body.data;
     cardIds.push(card.id);
     expect(card).toMatchObject({ aiProvider: 'MOCK', status: 'DRAFT', authorPersonIds: [person] });
+    card = (
+      await http(admin, 'patch', `cards/${card.id}`, {
+        version: card.version,
+        courseIds: [course],
+        gearIds: [gear],
+      }).expect(200)
+    ).body.data;
     await http('', 'get', 'cards/' + card.slug).expect(404);
     await http(admin, 'post', `cards/${card.id}/publish`, { version: card.version }).expect(422);
     expect(
@@ -336,7 +362,19 @@ describe('knowledge review, current citations and preseason topics', () => {
     card = (
       await http(admin, 'post', `cards/${card.id}/publish`, { version: card.version }).expect(200)
     ).body.data;
-    await http('', 'get', 'cards/' + card.slug).expect(200);
+    expect(
+      (await http('', 'get', 'cards/' + card.slug + '?lang=en').expect(200)).body.data,
+    ).toMatchObject({
+      authors: [{ slug: ua.toLowerCase(), name: 'English author' }],
+      courses: [{ slug: ua.toLowerCase(), title: 'English course' }],
+      gear: [{ slug: ua.toLowerCase(), name: 'Test drum' }],
+      reviewer: { name: 'Knowledge fixture' },
+    });
+    await db.client.gearModel.update({ where: { id: gear }, data: { status: 'HIDDEN' } });
+    expect(
+      (await http('', 'get', 'cards/' + card.slug + '?lang=en').expect(200)).body.data.gear,
+    ).toEqual([]);
+    await db.client.gearModel.update({ where: { id: gear }, data: { status: 'PUBLISHED' } });
     await http(other, 'post', 'reactions', {
       targetType: 'CARD',
       targetId: card.id,
@@ -443,7 +481,13 @@ describe('knowledge review, current citations and preseason topics', () => {
     });
     await http('', 'get', 'cards/' + card.slug).expect(404);
     expect((await http('', 'get', 'topics/' + topic.slug).expect(200)).body.data.items).toEqual([
-      { targetType: 'COURSE', targetId: course, sort: 1 },
+      {
+        targetType: 'COURSE',
+        targetId: course,
+        sort: 1,
+        slug: ua.toLowerCase(),
+        title: 'Knowledge fixture',
+      },
     ]);
     await http(admin, 'post', 'checklist-templates', {
       itemKey: 'invalid-' + admin,
