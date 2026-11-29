@@ -1,5 +1,11 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
   IsInt,
   Min,
@@ -16,6 +22,22 @@ import {
 } from 'class-validator';
 import { PlanFileDto, PlanListQueryDto, PlanRecordDto, PolicyObjectFieldDto } from './shared.dto';
 import { ImageDto } from '../auth/user-response.dto';
+import { I18nInfoDto } from '../content/shared.dto';
+
+// Keep existing single-language specification writes readable while the admin edits translations.
+export const gearText = (value: unknown): Record<string, string> =>
+  (typeof value === 'string' ? { 'zh-CN': value } : value) as Record<string, string>;
+
+export class GearSpecDto {
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string', maxLength: 200 } })
+  @Transform(({ value }) => gearText(value))
+  @IsObject()
+  key!: Record<string, string>;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string', maxLength: 200 } })
+  @Transform(({ value }) => gearText(value))
+  @IsObject()
+  value!: Record<string, string>;
+}
 
 export class GearQueryDto extends PlanListQueryDto {
   @ApiPropertyOptional({ type: String, maxLength: 64 })
@@ -47,7 +69,10 @@ export class GearQueryDto extends PlanListQueryDto {
 
 export class GearCategoryInputDto {
   @ApiProperty({ type: String, maxLength: 64 }) @IsString() @MaxLength(64) code!: string;
-  @ApiProperty({ type: String, maxLength: 200 }) @IsString() @MaxLength(200) name!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string', maxLength: 200 } })
+  @Transform(({ value }) => gearText(value))
+  @IsObject()
+  name!: Record<string, string>;
   @ApiPropertyOptional({ type: String, maxLength: 64, nullable: true })
   @IsOptional()
   @IsString()
@@ -68,7 +93,8 @@ export class GearCategoryPatchDto extends PartialType(GearCategoryInputDto) {
 }
 export class GearCategoryDto extends PlanRecordDto {
   @ApiProperty() code!: string;
-  @ApiProperty() name!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string', maxLength: 200 } })
+  name!: Record<string, string>;
   @ApiPropertyOptional({ type: String }) parentCode?: string;
   @ApiPropertyOptional({ type: String }) sectionCode?: string;
   @ApiProperty() enabled!: boolean;
@@ -78,6 +104,22 @@ export class GearOrgRefDto {
   @ApiProperty() name!: string;
   @ApiProperty() slug!: string;
   @ApiProperty({ enum: ['MAKER', 'SELLER', 'REPAIRER'] }) role!: string;
+}
+export class GearCategoryPublicDto extends IntersectionType(
+  OmitType(GearCategoryDto, ['name'] as const),
+  I18nInfoDto,
+) {
+  @ApiProperty() name!: string;
+}
+export class GearBrandDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty() name!: string;
+}
+export class GearOrgPublicRefDto extends GearBrandDto {
+  @ApiProperty({ enum: ['MAKER', 'SELLER', 'REPAIRER'] }) role!: string;
+}
+export class GearModelFileDto {
+  @ApiProperty() url!: string;
 }
 export class GearOrganizationInputDto {
   @ApiProperty({ type: String, maxLength: 64 }) @IsString() @MaxLength(64) orgId!: string;
@@ -117,13 +159,13 @@ export class GearModelInputDto {
   @IsString()
   @MaxLength(200)
   sectionCode?: string;
-  @ApiPropertyOptional({ type: () => PolicyObjectFieldDto, isArray: true })
+  @ApiPropertyOptional({ type: () => GearSpecDto, isArray: true })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })
-  @Type(() => PolicyObjectFieldDto)
-  specs?: PolicyObjectFieldDto[];
+  @Type(() => GearSpecDto)
+  specs?: GearSpecDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 64, isArray: true })
   @IsOptional()
   @IsArray()
@@ -157,8 +199,8 @@ export class GearModelDto extends PlanRecordDto {
   categoryCode!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   sectionCode?: string;
-  @ApiPropertyOptional({ type: () => PolicyObjectFieldDto, isArray: true })
-  specs?: PolicyObjectFieldDto[];
+  @ApiPropertyOptional({ type: () => GearSpecDto, isArray: true })
+  specs?: GearSpecDto[];
   @ApiPropertyOptional({ type: 'string', maxLength: 64, isArray: true })
   imageFileIds?: string[];
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
@@ -167,6 +209,25 @@ export class GearModelDto extends PlanRecordDto {
   status!: 'DRAFT' | 'PUBLISHED' | 'HIDDEN' | 'MERGED';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   mergedIntoId?: string;
+}
+
+export class GearModelPublicDto extends IntersectionType(
+  OmitType(GearModelDto, [
+    'name',
+    'brandOrgId',
+    'imageFileIds',
+    'model3dFileId',
+    'model3d',
+    'organizations',
+    'specs',
+  ] as const),
+  I18nInfoDto,
+) {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: GearBrandDto, nullable: true }) brand!: GearBrandDto | null;
+  @ApiProperty({ type: GearModelFileDto, nullable: true }) model3d!: GearModelFileDto | null;
+  @ApiProperty({ type: GearOrgPublicRefDto, isArray: true }) organizations!: GearOrgPublicRefDto[];
+  @ApiProperty({ type: PolicyObjectFieldDto, isArray: true }) specs!: PolicyObjectFieldDto[];
 }
 
 export class TeamGearInputDto {
@@ -219,8 +280,8 @@ export class TeamGearDto extends PlanRecordDto {
 }
 
 export class GearRankingDto {
-  @ApiProperty({ type: () => GearModelDto })
-  gear!: GearModelDto;
+  @ApiProperty({ type: () => GearModelPublicDto })
+  gear!: GearModelPublicDto;
   @ApiProperty({ type: 'integer', minimum: 0 })
   teamCount!: number;
   @ApiProperty({ type: 'integer', minimum: 0 })

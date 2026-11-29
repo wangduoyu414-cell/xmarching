@@ -19952,14 +19952,20 @@ export interface components {
             height: number | null;
             alt: string;
         };
-        GearOrgRefDto: {
-            orgId: string;
-            name: string;
+        GearBrandDto: {
             slug: string;
+            name: string;
+        };
+        GearModelFileDto: {
+            url: string;
+        };
+        GearOrgPublicRefDto: {
+            slug: string;
+            name: string;
             /** @enum {string} */
             role: "MAKER" | "SELLER" | "REPAIRER";
         };
-        GearModelDto: {
+        GearModelPublicDto: {
             id: string;
             version: number;
             /** Format: date-time */
@@ -19967,34 +19973,32 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             images: components["schemas"]["ImageDto"][];
-            model3d?: components["schemas"]["PlanFileDto"];
             teamCount: number;
-            organizations: components["schemas"]["GearOrgRefDto"][];
             slug: string;
-            name: {
-                [key: string]: string;
-            };
-            brandOrgId?: string;
             categoryCode: string;
             sectionCode?: string;
-            specs?: components["schemas"]["PolicyObjectFieldDto"][];
-            imageFileIds?: string[];
-            model3dFileId?: string;
             /** @enum {string} */
             status: "DRAFT" | "PUBLISHED" | "HIDDEN" | "MERGED";
             mergedIntoId?: string;
+            locale: string | null;
+            isFallback: boolean;
+            name: string;
+            brand: components["schemas"]["GearBrandDto"] | null;
+            model3d: components["schemas"]["GearModelFileDto"] | null;
+            organizations: components["schemas"]["GearOrgPublicRefDto"][];
+            specs: components["schemas"]["PolicyObjectFieldDto"][];
         };
-        GearModelDtoPageDto: {
+        GearModelPublicDtoPageDto: {
             total: number;
             page: number;
             pageSize: number;
-            items: components["schemas"]["GearModelDto"][];
+            items: components["schemas"]["GearModelPublicDto"][];
         };
-        GearModelDtoPageResponse: {
-            data: components["schemas"]["GearModelDtoPageDto"];
+        GearModelPublicDtoPageResponse: {
+            data: components["schemas"]["GearModelPublicDtoPageDto"];
         };
         GearRankingDto: {
-            gear: components["schemas"]["GearModelDto"];
+            gear: components["schemas"]["GearModelPublicDto"];
             teamCount: number;
             rank: number;
         };
@@ -20007,8 +20011,8 @@ export interface components {
         GearRankingDtoPageResponse: {
             data: components["schemas"]["GearRankingDtoPageDto"];
         };
-        GearModelDtoResponse: {
-            data: components["schemas"]["GearModelDto"];
+        GearModelPublicDtoResponse: {
+            data: components["schemas"]["GearModelPublicDto"];
         };
         TeamGearDto: {
             id: string;
@@ -20061,7 +20065,7 @@ export interface components {
         GearOrganizationDtoResponse: {
             data: components["schemas"]["GearOrganizationDto"];
         };
-        GearCategoryDto: {
+        GearCategoryPublicDto: {
             id: string;
             version: number;
             /** Format: date-time */
@@ -20069,19 +20073,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             code: string;
-            name: string;
             parentCode?: string;
             sectionCode?: string;
             enabled: boolean;
+            locale: string | null;
+            isFallback: boolean;
+            name: string;
         };
-        GearCategoryDtoPageDto: {
+        GearCategoryPublicDtoPageDto: {
             total: number;
             page: number;
             pageSize: number;
-            items: components["schemas"]["GearCategoryDto"][];
+            items: components["schemas"]["GearCategoryPublicDto"][];
         };
-        GearCategoryDtoPageResponse: {
-            data: components["schemas"]["GearCategoryDtoPageDto"];
+        GearCategoryPublicDtoPageResponse: {
+            data: components["schemas"]["GearCategoryPublicDtoPageDto"];
         };
         TeamGearInputDto: {
             gearModelId: string;
@@ -20099,6 +20105,58 @@ export interface components {
             /** @enum {string} */
             status?: "IN_USE" | "RETIRED";
         };
+        GearOrgRefDto: {
+            orgId: string;
+            name: string;
+            slug: string;
+            /** @enum {string} */
+            role: "MAKER" | "SELLER" | "REPAIRER";
+        };
+        GearSpecDto: {
+            key: {
+                [key: string]: string;
+            };
+            value: {
+                [key: string]: string;
+            };
+        };
+        GearModelDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            images: components["schemas"]["ImageDto"][];
+            model3d?: components["schemas"]["PlanFileDto"];
+            teamCount: number;
+            organizations: components["schemas"]["GearOrgRefDto"][];
+            slug: string;
+            name: {
+                [key: string]: string;
+            };
+            brandOrgId?: string;
+            categoryCode: string;
+            sectionCode?: string;
+            specs?: components["schemas"]["GearSpecDto"][];
+            imageFileIds?: string[];
+            model3dFileId?: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "HIDDEN" | "MERGED";
+            mergedIntoId?: string;
+        };
+        GearModelDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["GearModelDto"][];
+        };
+        GearModelDtoPageResponse: {
+            data: components["schemas"]["GearModelDtoPageDto"];
+        };
+        GearModelDtoResponse: {
+            data: components["schemas"]["GearModelDto"];
+        };
         GearModelInputDto: {
             slug: string;
             name: {
@@ -20107,7 +20165,7 @@ export interface components {
             brandOrgId?: string | null;
             categoryCode: string;
             sectionCode?: string;
-            specs?: components["schemas"]["PolicyObjectFieldDto"][];
+            specs?: components["schemas"]["GearSpecDto"][];
             imageFileIds?: string[];
             model3dFileId?: string | null;
         };
@@ -20119,7 +20177,7 @@ export interface components {
             brandOrgId?: string | null;
             categoryCode?: string;
             sectionCode?: string;
-            specs?: components["schemas"]["PolicyObjectFieldDto"][];
+            specs?: components["schemas"]["GearSpecDto"][];
             imageFileIds?: string[];
             model3dFileId?: string | null;
             version: number;
@@ -20145,12 +20203,38 @@ export interface components {
             /** @enum {string} */
             role: "SELLER" | "REPAIRER";
         };
+        GearCategoryDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            code: string;
+            name: {
+                [key: string]: string;
+            };
+            parentCode?: string;
+            sectionCode?: string;
+            enabled: boolean;
+        };
+        GearCategoryDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["GearCategoryDto"][];
+        };
+        GearCategoryDtoPageResponse: {
+            data: components["schemas"]["GearCategoryDtoPageDto"];
+        };
         GearCategoryDtoResponse: {
             data: components["schemas"]["GearCategoryDto"];
         };
         GearCategoryInputDto: {
             code: string;
-            name: string;
+            name: {
+                [key: string]: string;
+            };
             parentCode?: string | null;
             sectionCode?: string | null;
             /** @default true */
@@ -20158,7 +20242,9 @@ export interface components {
         };
         GearCategoryPatchDto: {
             code?: string;
-            name?: string;
+            name?: {
+                [key: string]: string;
+            };
             parentCode?: string | null;
             sectionCode?: string | null;
             /** @default true */
@@ -50735,7 +50821,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GearModelDtoPageResponse"];
+                    "application/json": components["schemas"]["GearModelPublicDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -50979,7 +51065,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GearModelDtoResponse"];
+                    "application/json": components["schemas"]["GearModelPublicDtoResponse"];
                 };
             };
             /** @description 合并后的型号地址见 Location */
@@ -51464,7 +51550,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GearModelDtoPageResponse"];
+                    "application/json": components["schemas"]["GearModelPublicDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -51799,7 +51885,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GearCategoryDtoPageResponse"];
+                    "application/json": components["schemas"]["GearCategoryPublicDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */

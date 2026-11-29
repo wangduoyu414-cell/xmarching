@@ -203,11 +203,13 @@ describe('equipment library and team walls', () => {
     await db.client.featureFlag.update({ where: { key: 'gear' }, data: { enabled: false } });
     await http(null, 'get', 'gear').expect(403);
     const c = (
-      await http(admin, 'post', 'gear-categories', { code: category, name: '打击乐测试' }).expect(
-        200,
-      )
+      await http(admin, 'post', 'gear-categories', {
+        code: category,
+        name: { 'zh-CN': '打击乐测试', en: 'Percussion test' },
+      }).expect(200)
     ).body.data;
     categoryId = c.id;
+    expect(c.name.en).toBe('Percussion test');
     await db.client.featureFlag.update({ where: { key: 'gear' }, data: { enabled: true } });
     let m = (
       await http(admin, 'post', 'gear-models', {
@@ -216,7 +218,9 @@ describe('equipment library and team walls', () => {
         categoryCode: category,
         brandOrgId: org,
         imageFileIds: [],
-        specs: [{ key: 'size', value: '14' }],
+        specs: [
+          { key: { 'zh-CN': '尺寸', en: 'Size' }, value: { 'zh-CN': '14 英寸', en: '14 inches' } },
+        ],
       }).expect(200)
     ).body.data;
     model = m.id;
@@ -257,9 +261,29 @@ describe('equipment library and team walls', () => {
         model3dFileId: file.id,
       }).expect(200)
     ).body.data;
-    expect((await http(null, 'get', 'gear/' + slug).expect(200)).body.data.model3d.id).toBe(
-      file.id,
-    );
+    const publicModel = (await http(null, 'get', 'gear/' + slug + '?lang=en').expect(200)).body
+      .data;
+    expect(publicModel).toMatchObject({
+      name: 'Test snare',
+      locale: 'en',
+      isFallback: false,
+      images: [],
+      specs: [{ key: 'Size', value: '14 inches' }],
+    });
+    expect(publicModel.model3d).toEqual({ url: expect.any(String) });
+    expect(publicModel.brand).toEqual({ slug: expect.any(String), name: expect.any(String) });
+    for (const field of ['imageFileIds', 'brandOrgId', 'model3dFileId'])
+      expect(publicModel).not.toHaveProperty(field);
+    expect(publicModel.organizations.every((o: object) => !('orgId' in o))).toBe(true);
+    expect(m.model3d.id).toBe(file.id);
+    expect(m.specs[0].key.en).toBe('Size');
+    expect(
+      (await http(null, 'get', 'gear-categories?q=' + category + '&lang=en').expect(200)).body.data
+        .items[0],
+    ).toMatchObject({ name: 'Percussion test', locale: 'en', isFallback: false });
+    expect(
+      (await http(null, 'get', 'gear?q=' + slug + '&lang=fr').expect(200)).body.data.items[0],
+    ).toMatchObject({ name: 'Test snare', locale: 'en', isFallback: true });
     await http(admin, 'patch', 'gear-models/' + model, {
       version: m.version,
       model3dFileId: null,
@@ -386,6 +410,8 @@ describe('equipment library and team walls', () => {
       .items;
     expect(ranking).toHaveLength(1);
     expect(ranking[0].teamCount).toBe(2);
+    expect(typeof ranking[0].gear.name).toBe('string');
+    expect(ranking[0].gear.model3d).toBeNull();
     await http(admin, 'patch', 'gear-categories/' + categoryId, {
       version: 1,
       enabled: false,

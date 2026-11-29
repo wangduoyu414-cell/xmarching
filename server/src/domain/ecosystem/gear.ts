@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
-import { resolveText } from '../../common/i18n';
+import { requestLocale, resolveText, validateLText } from '../../common/i18n';
 import { pageResult } from '../../common/pagination';
 import { GearModel, Prisma, TeamGear } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
@@ -11,7 +11,6 @@ import { Principal } from '../auth/sessions';
 import { ContentPresentation } from '../content/presentation';
 import { Files } from '../files/files';
 import { recordActivity } from './activity-facts';
-import { communityText } from './community-rules';
 import { GraphAccess, GraphTx, graphText, graphYear } from './graph-access';
 import { EntityMergeInputDto } from './graph.dto';
 import {
@@ -21,6 +20,8 @@ import {
   GearModelPatchDto,
   GearOrganizationInputDto,
   GearQueryDto,
+  GearSpecDto,
+  gearText,
   TeamGearInputDto,
   TeamGearPatchDto,
 } from './gear.dto';
@@ -108,19 +109,37 @@ export class Gear {
       const where = {
         ...(p?.typ === 'admin' ? {} : { enabled: true }),
         ...(id ? { id } : {}),
-        ...(q.q ? { name: { contains: q.q } } : {}),
       };
-      const rows = await tx.gearCategory.findMany({
-        where,
-        orderBy: { code: 'asc' },
-        skip: id ? 0 : (q.page - 1) * q.pageSize,
-        take: id ? 1 : q.pageSize,
-      });
+      const rows = (
+        await tx.gearCategory.findMany({
+          where,
+          orderBy: { code: 'asc' },
+        })
+      ).filter((r) => gearMatches({ slug: r.code, name: r.name }, q.q));
+      const locales = await tx.locale.findMany();
+      const lang = requestLocale(locales, q.lang);
+      const view = (r: (typeof rows)[number]) => {
+        const text = resolveText(r.name, lang, locales);
+        return {
+          ...categoryView(r),
+          ...(p?.typ === 'admin'
+            ? {}
+            : {
+                name: text.value,
+                locale: text.locale ?? lang,
+                isFallback: text.locale !== lang,
+              }),
+        };
+      };
       if (id) {
         if (!rows[0]) throw new BizException('NOT_FOUND');
-        return categoryView(rows[0]);
+        return view(rows[0]);
       }
-      return pageResult(rows.map(categoryView), await tx.gearCategory.count({ where }), q);
+      return pageResult(
+        rows.slice((q.page - 1) * q.pageSize, q.page * q.pageSize).map(view),
+        rows.length,
+        q,
+      );
     });
   }
   async saveCategory(
@@ -148,9 +167,13 @@ export class Gear {
         parentCode = parent.parentCode;
       }
       await this.section(tx, v.sectionCode);
+      const name = graphText(v.name);
+      validateLText(name, await tx.locale.findMany(), true, 'name');
+      if (Object.values(name).some((s) => s.length > 200))
+        throw new BizException('VALIDATION_FAILED');
       const data = {
         code: v.code,
-        name: communityText(v.name, 200),
+        name,
         parentCode: v.parentCode,
         sectionCode: v.sectionCode,
         enabled: v.enabled ?? true,
@@ -194,6 +217,8 @@ export class Gear {
   private async view(tx: GraphTx, row: GearModel, p?: Principal, lang = 'zh-CN', count?: number) {
     const admin = p?.typ === 'admin',
       locales = await tx.locale.findMany();
+    lang = requestLocale(locales, lang);
+    const name = resolveText(row.name, lang, locales);
     const orgEnabled =
       admin || (await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled;
     const refs = await tx.gearOrganization.findMany({ where: { gearModelId: row.id } });
@@ -215,7 +240,7 @@ export class Gear {
       return o
         ? [
             {
-              orgId: o.id,
+              ...(admin ? { orgId: o.id } : {}),
               slug: o.slug,
               name: resolveText(o.name, lang, locales).value,
               role: r.role,
@@ -228,6 +253,7 @@ export class Gear {
         (row.imageFileIds as string[]).map((id) => this.presentation.image(id, lang, locales, tx)),
       )
     ).filter((i) => i !== null);
+    const brand = organizations.find((o) => o.role === 'MAKER');
     const model = row.model3dFileId
       ? await tx.file.findFirst({
           where: {
@@ -242,21 +268,34 @@ export class Gear {
     return {
       ...schoolRecord(row),
       slug: row.slug,
-      name: row.name,
-      ...(row.brandOrgId && (admin || orgs.some((o) => o.id === row.brandOrgId))
-        ? { brandOrgId: row.brandOrgId }
-        : {}),
+      ...(admin
+        ? { name: row.name }
+        : {
+            name: name.value,
+            locale: name.locale ?? lang,
+            isFallback: name.locale !== lang,
+            brand: brand ? { slug: brand.slug, name: brand.name } : null,
+          }),
+      ...(row.brandOrgId && admin ? { brandOrgId: row.brandOrgId } : {}),
       categoryCode: row.categoryCode,
       ...(row.sectionCode ? { sectionCode: row.sectionCode } : {}),
-      specs: row.specs,
-      imageFileIds: admin ? row.imageFileIds : images.map((i) => i.id),
+      specs: (row.specs as unknown as GearSpecDto[]).map((s) => ({
+        key: admin ? gearText(s.key) : resolveText(gearText(s.key), lang, locales).value,
+        value: admin ? gearText(s.value) : resolveText(gearText(s.value), lang, locales).value,
+      })),
+      ...(admin ? { imageFileIds: row.imageFileIds } : {}),
       images,
       ...(model
         ? {
-            model3dFileId: model.id,
-            model3d: { id: model.id, url: this.providers.storage.publicUrl(model.objectKey) },
+            ...(admin ? { model3dFileId: model.id } : {}),
+            model3d: {
+              ...(admin ? { id: model.id } : {}),
+              url: this.providers.storage.publicUrl(model.objectKey),
+            },
           }
-        : {}),
+        : admin
+          ? {}
+          : { model3d: null }),
       ...(row.mergedIntoId ? { mergedIntoId: row.mergedIntoId } : {}),
       status: row.status,
       organizations,
@@ -384,8 +423,18 @@ export class Gear {
         if (f.bucket !== 'PUBLIC' || f.mime !== 'model/gltf-binary')
           throw new BizException('FILE_NOT_READY');
       }
-      const specs = v.specs ?? [];
-      if (new Set(specs.map((s) => s.key)).size !== specs.length)
+      const locales = await tx.locale.findMany();
+      const specs = (v.specs ?? []).map((s) => ({
+        key: gearText(s.key),
+        value: gearText(s.value),
+      }));
+      for (const spec of specs)
+        for (const field of ['key', 'value'] as const) {
+          validateLText(spec[field], locales, true, 'specs.' + field);
+          if (Object.values(spec[field]).some((v) => v.length > 200))
+            throw new BizException('VALIDATION_FAILED');
+        }
+      if (new Set(specs.map((s) => s.key['zh-CN'])).size !== specs.length)
         throw new BizException('VALIDATION_FAILED');
       const data = {
         slug: v.slug,

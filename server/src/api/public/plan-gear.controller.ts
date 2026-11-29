@@ -22,8 +22,8 @@ import { Idempotency } from '../../common/redis-tools';
 import { Public } from '../../common/security';
 import { Gear } from '../../domain/ecosystem/gear';
 import {
-  GearCategoryDto,
-  GearModelDto,
+  GearCategoryPublicDto,
+  GearModelPublicDto,
   GearOrganizationDto,
   GearQueryDto,
   GearRankingDto,
@@ -45,7 +45,7 @@ export class PlanGearPublicController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'PlanGearPublicController_getGear', summary: 'GET /gear' })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(GearModelDto, { page: true })
+  @ApiDataResponse(GearModelPublicDto, { page: true })
   getGear(@Req() req: HttpRequest, @Query() query: GearQueryDto) {
     return this.gear.list(req.principal, query);
   }
@@ -67,7 +67,7 @@ export class PlanGearPublicController {
   @ApiParam({ name: 'slug', type: String })
   @ApiOperation({ operationId: 'PlanGearPublicController_getGearSlug', summary: 'GET /gear/:slug' })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(GearModelDto)
+  @ApiDataResponse(GearModelPublicDto)
   @ApiResponse({ status: 308, description: '合并后的型号地址见 Location' })
   async getGearSlug(
     @Req() req: HttpRequest,
@@ -115,7 +115,7 @@ export class PlanGearPublicController {
     summary: 'GET /orgs/:id/gear',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(GearModelDto, { page: true })
+  @ApiDataResponse(GearModelPublicDto, { page: true })
   getOrgGear(@Req() req: HttpRequest, @Param('id') id: string, @Query() query: GearQueryDto) {
     return this.gear.list(req.principal, { ...query, orgId: id });
   }
@@ -166,7 +166,7 @@ export class PlanGearPublicController {
     summary: 'GET /gear-categories',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(GearCategoryDto, { page: true })
+  @ApiDataResponse(GearCategoryPublicDto, { page: true })
   getGearCategories(@Req() req: HttpRequest, @Query() query: GearQueryDto) {
     return this.gear.categories(req.principal, query);
   }

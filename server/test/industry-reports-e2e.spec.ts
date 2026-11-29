@@ -105,7 +105,9 @@ describe('anonymous industry reports', () => {
         status: 'PUBLISHED',
       },
     });
-    await db.client.gearCategory.create({ data: { id: ulid(), code, name: 'Test equipment' } });
+    await db.client.gearCategory.create({
+      data: { id: ulid(), code, name: { 'zh-CN': 'Test equipment' } },
+    });
     await db.client.gearModel.create({
       data: {
         id: gear,
@@ -118,16 +120,14 @@ describe('anonymous industry reports', () => {
       },
     });
     await db.client.teamGear.createMany({
-      data: teams
-        .slice(0, 5)
-        .map((teamId) => ({
-          id: ulid(),
-          teamId,
-          gearModelId: gear,
-          source: 'ADMIN',
-          sinceYear: year,
-          verified: true,
-        })),
+      data: teams.slice(0, 5).map((teamId) => ({
+        id: ulid(),
+        teamId,
+        gearModelId: gear,
+        source: 'ADMIN',
+        sinceYear: year,
+        verified: true,
+      })),
     });
     await db.client.orgCategory.createMany({
       data: [

@@ -30206,7 +30206,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GearModelDtoPageResponse"
+                  "$ref": "#/components/schemas/GearModelPublicDtoPageResponse"
                 }
               }
             }
@@ -30812,7 +30812,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GearModelDtoResponse"
+                  "$ref": "#/components/schemas/GearModelPublicDtoResponse"
                 }
               }
             }
@@ -31896,7 +31896,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GearModelDtoPageResponse"
+                  "$ref": "#/components/schemas/GearModelPublicDtoPageResponse"
                 }
               }
             }
@@ -32507,7 +32507,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GearCategoryDtoPageResponse"
+                  "$ref": "#/components/schemas/GearCategoryPublicDtoPageResponse"
                 }
               }
             }
@@ -236704,16 +236704,39 @@
           "alt"
         ]
       },
-      "GearOrgRefDto": {
+      "GearBrandDto": {
         "type": "object",
         "properties": {
-          "orgId": {
+          "slug": {
             "type": "string"
           },
           "name": {
             "type": "string"
-          },
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "GearModelFileDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "GearOrgPublicRefDto": {
+        "type": "object",
+        "properties": {
           "slug": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "role": {
@@ -236726,13 +236749,12 @@
           }
         },
         "required": [
-          "orgId",
-          "name",
           "slug",
+          "name",
           "role"
         ]
       },
-      "GearModelDto": {
+      "GearModelPublicDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -236759,32 +236781,13 @@
               "$ref": "#/components/schemas/ImageDto"
             }
           },
-          "model3d": {
-            "$ref": "#/components/schemas/PlanFileDto"
-          },
           "teamCount": {
             "type": "integer",
             "minimum": 0
           },
-          "organizations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GearOrgRefDto"
-            }
-          },
           "slug": {
             "type": "string",
             "maxLength": 200
-          },
-          "name": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "brandOrgId": {
-            "type": "string",
-            "maxLength": 64
           },
           "categoryCode": {
             "type": "string",
@@ -236793,23 +236796,6 @@
           "sectionCode": {
             "type": "string",
             "maxLength": 200
-          },
-          "specs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PolicyObjectFieldDto"
-            }
-          },
-          "imageFileIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 64
-            }
-          },
-          "model3dFileId": {
-            "type": "string",
-            "maxLength": 64
           },
           "status": {
             "type": "string",
@@ -236823,6 +236809,46 @@
           "mergedIntoId": {
             "type": "string",
             "maxLength": 64
+          },
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearBrandDto"
+              }
+            ]
+          },
+          "model3d": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearModelFileDto"
+              }
+            ]
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GearOrgPublicRefDto"
+            }
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyObjectFieldDto"
+            }
           }
         },
         "required": [
@@ -236832,14 +236858,19 @@
           "updatedAt",
           "images",
           "teamCount",
-          "organizations",
           "slug",
-          "name",
           "categoryCode",
-          "status"
+          "status",
+          "locale",
+          "isFallback",
+          "name",
+          "brand",
+          "model3d",
+          "organizations",
+          "specs"
         ]
       },
-      "GearModelDtoPageDto": {
+      "GearModelPublicDtoPageDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -236857,7 +236888,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GearModelDto"
+              "$ref": "#/components/schemas/GearModelPublicDto"
             }
           }
         },
@@ -236868,14 +236899,14 @@
           "items"
         ]
       },
-      "GearModelDtoPageResponse": {
+      "GearModelPublicDtoPageResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/GearModelDtoPageDto"
+                "$ref": "#/components/schemas/GearModelPublicDtoPageDto"
               }
             ]
           }
@@ -236888,7 +236919,7 @@
         "type": "object",
         "properties": {
           "gear": {
-            "$ref": "#/components/schemas/GearModelDto"
+            "$ref": "#/components/schemas/GearModelPublicDto"
           },
           "teamCount": {
             "type": "integer",
@@ -236950,14 +236981,14 @@
           "data"
         ]
       },
-      "GearModelDtoResponse": {
+      "GearModelPublicDtoResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/GearModelDto"
+                "$ref": "#/components/schemas/GearModelPublicDto"
               }
             ]
           }
@@ -237180,7 +237211,7 @@
           "data"
         ]
       },
-      "GearCategoryDto": {
+      "GearCategoryPublicDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -237204,9 +237235,6 @@
           "code": {
             "type": "string"
           },
-          "name": {
-            "type": "string"
-          },
           "parentCode": {
             "type": "string"
           },
@@ -237215,6 +237243,16 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "required": [
@@ -237223,11 +237261,13 @@
           "createdAt",
           "updatedAt",
           "code",
-          "name",
-          "enabled"
+          "enabled",
+          "locale",
+          "isFallback",
+          "name"
         ]
       },
-      "GearCategoryDtoPageDto": {
+      "GearCategoryPublicDtoPageDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -237245,7 +237285,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GearCategoryDto"
+              "$ref": "#/components/schemas/GearCategoryPublicDto"
             }
           }
         },
@@ -237256,14 +237296,14 @@
           "items"
         ]
       },
-      "GearCategoryDtoPageResponse": {
+      "GearCategoryPublicDtoPageResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/GearCategoryDtoPageDto"
+                "$ref": "#/components/schemas/GearCategoryPublicDtoPageDto"
               }
             ]
           }
@@ -237341,6 +237381,225 @@
           "version"
         ]
       },
+      "GearOrgRefDto": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "MAKER",
+              "SELLER",
+              "REPAIRER"
+            ]
+          }
+        },
+        "required": [
+          "orgId",
+          "name",
+          "slug",
+          "role"
+        ]
+      },
+      "GearSpecDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "value": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "GearModelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageDto"
+            }
+          },
+          "model3d": {
+            "$ref": "#/components/schemas/PlanFileDto"
+          },
+          "teamCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GearOrgRefDto"
+            }
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "brandOrgId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "categoryCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sectionCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GearSpecDto"
+            }
+          },
+          "imageFileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "model3dFileId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "HIDDEN",
+              "MERGED"
+            ]
+          },
+          "mergedIntoId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "images",
+          "teamCount",
+          "organizations",
+          "slug",
+          "name",
+          "categoryCode",
+          "status"
+        ]
+      },
+      "GearModelDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GearModelDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "GearModelDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearModelDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "GearModelDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearModelDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "GearModelInputDto": {
         "type": "object",
         "properties": {
@@ -237370,7 +237629,7 @@
           "specs": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PolicyObjectFieldDto"
+              "$ref": "#/components/schemas/GearSpecDto"
             }
           },
           "imageFileIds": {
@@ -237421,7 +237680,7 @@
           "specs": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PolicyObjectFieldDto"
+              "$ref": "#/components/schemas/GearSpecDto"
             }
           },
           "imageFileIds": {
@@ -237547,6 +237806,102 @@
           "role"
         ]
       },
+      "GearCategoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "parentCode": {
+            "type": "string"
+          },
+          "sectionCode": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "code",
+          "name",
+          "enabled"
+        ]
+      },
+      "GearCategoryDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GearCategoryDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "GearCategoryDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearCategoryDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "GearCategoryDtoResponse": {
         "type": "object",
         "properties": {
@@ -237571,8 +237926,11 @@
             "maxLength": 64
           },
           "name": {
-            "type": "string",
-            "maxLength": 200
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
           },
           "parentCode": {
             "type": "string",
@@ -237602,8 +237960,11 @@
             "maxLength": 64
           },
           "name": {
-            "type": "string",
-            "maxLength": 200
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
           },
           "parentCode": {
             "type": "string",

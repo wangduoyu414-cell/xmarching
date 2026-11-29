@@ -44,7 +44,7 @@
 | WP2.2 审核与治理 | P0 | 7 | 代码完成、本地流程完成：审核、举报、处罚、申诉与贡献；`community-{governance-final,ui-cleanup}.log`。内容安全仅 MOCK。 | 未开始 | 内容安全：待账号 |
 | WP2.3 广场与问答 | P0 | 7 | 代码完成、本地流程完成：问答、采纳、排序与摘要；`community-e2e-final.log`。服务号仅 MOCK。 | 未开始 | — |
 | WP2.4 看片会 v1：异步 | P1 | 7 | 代码完成、本地流程完成：异步投稿及 LIVE 房间联通、专家主持/认证观众、关闭与撤证拦截；65 迁移，1 关键端到端、8 规则/契约、后台构建及演示通过，`clinic-live-{e2e,rules-contract,admin,seed}.log`。外部平台实测仅 MOCK；旧异步证据 `clinic-e2e-reviewed.log`，未重复跑。 | 未开始 | — |
-| WP2.5 装备库与装备墙 | P0 | 8 | 代码完成、本地流程完成：装备、墙、合并及后台；`gear-{e2e-accepted,unit-contract,ui-cleanup}.log`。 | 未开始 | — |
+| WP2.5 装备库与装备墙 | P0 | 8 | 代码完成、本地流程完成：装备、墙、合并及后台；`gear-{e2e-accepted,unit-contract,ui-cleanup}.log`。FR-35 装备/品类公开视图与迁移 70 完成，2 条流程、2 条规则及类型通过，`fr35-{e2e,rules-contract,api-types}.log`；待下一批部署。 | 未开始 | — |
 | WP2.6 需求单 v1：仅撮合 | P0 | 8 | 代码完成、本地流程完成：需求、私密报价、比价、双确认成交；`matching-{final-e2e,unit-contract}.log`。 | 未开始 | — |
 | WP2.7 机构入驻与会员费 | P0 | 8 | 代码完成、本地流程完成：会员、优惠、产品、发票及品类多语言；`org-{e2e-regression,brand-expiry}.log`、`fr30-{category-final,contract,migration}.log`。支付仅 MOCK。 | 未开始 | 支付：待商户 |
 | WP2.8 机构中心 v1 `/learn/org` | P0 | 8 | 代码完成、本地流程完成：机构成员、产品、会员、收件箱和统计；`org-brand-expiry.log`、`matching-final-e2e.log`。 | 未开始 | — |

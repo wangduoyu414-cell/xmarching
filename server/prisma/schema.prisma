@@ -3134,7 +3134,7 @@ model Organization {
 model GearCategory {
   id          String   @id @db.Char(26)
   code        String   @unique @db.VarChar(64)
-  name        String   @db.VarChar(200)
+  name        Json
   parentCode  String?  @map("parent_code") @db.VarChar(64)
   sectionCode String?  @map("section_code") @db.VarChar(64)
   enabled     Boolean  @default(true)

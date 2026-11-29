@@ -12,7 +12,7 @@ export async function seedGearDemo(db: PrismaClient) {
     create: {
       id: demoId('gear:category'),
       code: 'percussion',
-      name: '打击乐',
+      name: { 'zh-CN': '打击乐', en: 'Percussion' },
       sectionCode: 'PERCUSSION',
     },
   });

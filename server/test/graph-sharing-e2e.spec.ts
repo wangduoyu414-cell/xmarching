@@ -384,7 +384,7 @@ describe('follows, private poster storage, public verification and attribution',
     });
     await db.client.team.update({ where: { id: teamId }, data: { status: 'PUBLISHED' } });
     await db.client.gearCategory.create({
-      data: { id: gearCategory, code: gearCategory, name: '分享装备' },
+      data: { id: gearCategory, code: gearCategory, name: { 'zh-CN': '分享装备' } },
     });
     await db.client.gearModel.create({
       data: {
