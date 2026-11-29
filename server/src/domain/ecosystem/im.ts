@@ -28,6 +28,7 @@ import {
   ImQueryDto,
   ImMessageInputDto,
   ImConversationPatchDto,
+  ImConversationInputDto,
   ImMessageDecisionDto,
   ImCallbackDto,
 } from './im.dto';
@@ -413,10 +414,29 @@ export class Im implements OnApplicationBootstrap {
       );
     });
   }
-  async openConversation(p: Principal, userId: string) {
+  async openConversation(p: Principal, input: ImConversationInputDto) {
     return this.access.run(p, true, async (tx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
-      const shared = await this.access.dm(tx, p.id, userId),
+      if (!!input.userId === !!input.teamMemberId) throw new BizException('VALIDATION_FAILED');
+      let userId = input.userId,
+        teamId: string | undefined;
+      if (input.teamMemberId) {
+        const member = await tx.teamMember.findUnique({
+          where: { id: input.teamMemberId },
+          select: { id: true, userId: true, teamId: true },
+        });
+        if (
+          !member?.userId ||
+          !(await tx.teamMember.count({
+            where: { ...currentMemberWhere(member.userId), id: member.id },
+          }))
+        )
+          throw new BizException('NOT_FOUND');
+        userId = member.userId;
+        teamId = member.teamId;
+      }
+      if (!userId) throw new BizException('VALIDATION_FAILED');
+      const shared = await this.access.dm(tx, p.id, userId, teamId),
         [userA, userB] = [p.id, userId].sort();
       const old = await tx.imConversation.findUnique({ where: { userA_userB: { userA, userB } } });
       if (old) return this.conversationView(tx, p, old);

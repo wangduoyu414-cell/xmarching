@@ -109,10 +109,12 @@ export class ImAccess {
       teamIds: overlap,
     };
   }
-  async dm(tx: GraphTx, a: string, b: string) {
+  async dm(tx: GraphTx, a: string, b: string, requiredTeamId?: string) {
     if (a === b) throw new BizException('VALIDATION_FAILED');
     const [ua, ub] = await Promise.all([this.account(tx, a), this.account(tx, b)]),
       shared = await this.shared(tx, a, b);
+    if (requiredTeamId && !shared.teamIds.includes(requiredTeamId))
+      throw new BizException('NOT_FOUND');
     if (
       (policyMinor(ua) || policyMinor(ub)) &&
       (await tx.userPersona.count({

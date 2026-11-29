@@ -515,4 +515,71 @@ describe('IM policies, current membership and confidential access', () => {
     await db.client.featureFlag.update({ where: { key: 'im' }, data: { enabled: false } });
     await http(adult, 'get', 'im/channels').expect(403);
   });
+  test('FR-42 roster references require a current shared team and obey school restrictions', async () => {
+    await db.client.featureFlag.update({ where: { key: 'im' }, data: { enabled: true } });
+    await db.client.teamMember.updateMany({
+      where: { teamId: team, userId: adult },
+      data: { status: 'REMOVED' },
+    });
+    await db.client.userPersona.updateMany({
+      where: { userId: adult },
+      data: { persona: 'TEACHER', status: 'SELF_DECLARED' },
+    });
+    await db.client.teamMember.updateMany({
+      where: { teamId: team, userId: minor },
+      data: { status: 'CONFIRMED' },
+    });
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: minor },
+    });
+    const foreign = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: otherTeam, userId: peer },
+    });
+    await http(adult, 'post', 'im/conversations', {}).expect(400);
+    await http(adult, 'post', 'im/conversations', {
+      userId: minor,
+      teamMemberId: member.id,
+    }).expect(400);
+    await http(stranger, 'post', 'im/conversations', { teamMemberId: member.id }).expect(404);
+    await http(adult, 'post', 'im/conversations', { teamMemberId: foreign.id }).expect(404);
+    const conversation = (
+      await http(adult, 'post', 'im/conversations', { teamMemberId: member.id }).expect(200)
+    ).body.data;
+    expect(conversation.status).toBe('ACTIVE');
+    expect(
+      (await http(adult, 'post', 'im/conversations', { userId: minor }).expect(200)).body.data.id,
+    ).toBe(conversation.id);
+    await db.client.teamMember.update({
+      where: { id: member.id },
+      data: { toYear: new Date().getUTCFullYear() - 1 },
+    });
+    await http(adult, 'post', 'im/conversations', { teamMemberId: member.id }).expect(404);
+    await db.client.teamMember.update({ where: { id: member.id }, data: { toYear: null } });
+    const policyScope = { key: 'chat.dm.student', scopeType: 'SCHOOL', scopeId: school };
+    await db.client.policySetting.upsert({
+      where: { key_scopeType_scopeId: policyScope },
+      create: {
+        id: ulid(),
+        ...policyScope,
+        value: { kind: 'ENUM', choice: 'OFF' },
+        updatedBy: admin,
+      },
+      update: { value: { kind: 'ENUM', choice: 'OFF' } },
+    });
+    const denied = await http(adult, 'post', 'im/conversations', {
+      teamMemberId: member.id,
+    }).expect(403);
+    expect(JSON.stringify(denied.body)).toContain('chat.dm.student');
+    await http(adult, 'post', 'im/conversations', { userId: minor }).expect(403);
+    await db.client.policySetting.update({
+      where: { key_scopeType_scopeId: policyScope },
+      data: { value: { kind: 'ENUM', choice: 'TEAM' } },
+    });
+    await db.client.scopeRole.updateMany({
+      where: { userId: adult, scopeType: 'TEAM', scopeId: team },
+      data: { endsAt: new Date(Date.now() - 1000) },
+    });
+    await http(adult, 'post', 'im/conversations', { teamMemberId: member.id }).expect(404);
+    await http(adult, 'post', 'im/conversations', { userId: minor }).expect(403);
+  });
 });

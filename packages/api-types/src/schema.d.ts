@@ -23449,7 +23449,10 @@ export interface components {
             data: components["schemas"]["ImConversationDtoPageDto"];
         };
         ImConversationInputDto: {
-            userId: string;
+            /** @description 与 teamMemberId 二选一 */
+            userId?: string;
+            /** @description 当前同团名单条目 id；与 userId 二选一，仍校验双方私聊策略 */
+            teamMemberId?: string;
         };
         ImConversationDtoResponse: {
             data: components["schemas"]["ImConversationDto"];

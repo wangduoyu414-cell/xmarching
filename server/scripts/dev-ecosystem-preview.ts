@@ -22,10 +22,30 @@ import { seedOrgBillingDemo } from '../prisma/seed/demo-org-billing';
 import { assertLocalPreview } from './dev-learning-preview';
 import { enableTeacherPreview } from './dev-teacher-preview';
 
+/** Retire only the untouched demo-only OFF example; preserve subsequent operator settings. */
+export async function enablePreviewTeamDm(db: PrismaClient) {
+  assertLocalPreview();
+  const schoolId = demoId('identity:school');
+  await db.school.findFirstOrThrow({ where: { id: schoolId, source: 'DEMO', status: 'ACTIVE' } });
+  return db.policySetting.updateMany({
+    where: {
+      id: demoId('policy:chat.dm.student'),
+      key: 'chat.dm.student',
+      scopeType: 'SCHOOL',
+      scopeId: schoolId,
+      version: 1,
+      locked: true,
+      value: { path: '$.choice', equals: 'OFF' },
+    },
+    data: { value: { kind: 'ENUM', choice: 'TEAM' }, locked: false, version: { increment: 1 } },
+  });
+}
+
 /** FR-33: explicit local preview; no production defaults or provider modes are changed. */
 export async function enableEcosystemPreview(db: PrismaClient, env: Env) {
   assertLocalPreview();
   const teacher = await enableTeacherPreview(db, env);
+  await enablePreviewTeamDm(db);
   const team = await db.team.findUniqueOrThrow({ where: { id: teacher.teamId } });
   if (!team.createdBy) throw new Error('Run the development demo seed first');
   const adminId = team.createdBy;

@@ -125,7 +125,7 @@ export class PlanImPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ImConversationDto)
   openConversation(@Req() req: HttpRequest, @Body() input: ImConversationInputDto) {
-    return planWrite(this.idem, req, () => this.im.openConversation(req.principal!, input.userId));
+    return planWrite(this.idem, req, () => this.im.openConversation(req.principal!, input));
   }
   @Patch('im/conversations/:id')
   @Header('Cache-Control', 'no-store')

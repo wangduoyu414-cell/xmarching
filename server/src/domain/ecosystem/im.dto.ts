@@ -9,6 +9,7 @@ import {
   IsString,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 import { PlanRecordDto } from './shared.dto';
@@ -45,7 +46,18 @@ export class ImGroupInputDto {
   memberIds!: string[];
 }
 export class ImConversationInputDto {
-  @ApiProperty() @IsString() @MaxLength(26) userId!: string;
+  @ApiPropertyOptional({ description: '与 teamMemberId 二选一' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(26)
+  userId?: string;
+  @ApiPropertyOptional({ description: '当前同团名单条目 id；与 userId 二选一，仍校验双方私聊策略' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(26)
+  teamMemberId?: string;
 }
 export class ImConversationPatchDto {
   @ApiProperty() @IsInt() @Min(1) version!: number;
