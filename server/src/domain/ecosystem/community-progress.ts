@@ -278,7 +278,7 @@ export class CommunityProgress implements OnApplicationBootstrap {
       userId: r.userId,
       week: r.week,
       status: r.status,
-      posts: await Promise.all(rows.map((row) => this.community.postView(tx, p, row))),
+      posts: await this.community.postViews(tx, p, rows),
       ...(r.sentAt ? { sentAt: r.sentAt.toISOString() } : {}),
       ...(r.provider ? { provider: r.provider } : {}),
     };

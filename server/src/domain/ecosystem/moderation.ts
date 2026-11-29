@@ -360,8 +360,9 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       )
     ).value.number!;
     const keywords = await tx.moderationKeyword.findMany({ where: { enabled: true } });
+    const comparisonText = target.body.normalize('NFKC').toLowerCase();
     const keyword = keywords
-      .filter((k) => target.body.toLowerCase().includes(k.term.toLowerCase()))
+      .filter((k) => comparisonText.includes(k.term.normalize('NFKC').toLowerCase()))
       .sort((a) => (a.action === 'HIDE' ? -1 : 1))[0];
     let trigger = keyword
       ? 'KEYWORD'
@@ -474,7 +475,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       const target = await this.subject(db, row.targetType, row.targetId);
       const result = await this.providers.safety.inspect({
         requestId: row.id,
-        text: row.original,
+        text: row.original.normalize('NFKC'),
         imageIds: target.fileIds ?? [],
       });
       await db.$transaction(async (tx) => {

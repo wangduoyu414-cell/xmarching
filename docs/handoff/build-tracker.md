@@ -40,7 +40,7 @@
 | WP1.13 历史补录与实体合并 | P1 | 4 | 代码完成、本地流程完成：补录、查重、合并与完整度；`backfill-e2e-final.log`。 | — | — |
 | WP1.14 利益关系说明与种子名单 | P1 | 4 | 代码完成、本地流程完成：公开说明、种子跟进和合作到期；`disclosures-e2e.log`。FR-30 lang 查询通过（`fr30-e2e.log`）。 | 未开始 | — |
 | WP1.15 行为事件、指标与搜索扩展 | P0 | 2、4 | 代码完成、本地流程完成：行为事件、指标与搜索；`analytics-http-ready.log`、`search-{e2e-pass,privacy-final}.log`。 | 未开始 | — |
-| WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区、帖子、评论、关注流及后台；`community-{e2e-final,unit-contract}.log`。 | 未开始 | — |
+| WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区、帖子、评论、关注流及后台；`community-{e2e-final,unit-contract}.log`。 FR-39～41 原文、分词建议及我的反应代码/本地流程完成；2 条关键流程（修正排序和审核原文用例预期后通过）、13 条规则/契约及类型通过，`fr39-41-{e2e-final,rules-contract,api-types}.log`、`fr39-safety-e2e-final.log`。内容安全仅 MOCK，待第 3 批部署。 | 未开始 | — |
 | WP2.2 审核与治理 | P0 | 7 | 代码完成、本地流程完成：审核、举报、处罚、申诉与贡献；`community-{governance-final,ui-cleanup}.log`。内容安全仅 MOCK。 | 未开始 | 内容安全：待账号 |
 | WP2.3 广场与问答 | P0 | 7 | 代码完成、本地流程完成：问答、采纳、排序与摘要；`community-e2e-final.log`。服务号仅 MOCK。 | 未开始 | — |
 | WP2.4 看片会 v1：异步 | P1 | 7 | 代码完成、本地流程完成：异步投稿及 LIVE 房间联通、专家主持/认证观众、关闭与撤证拦截；65 迁移，1 关键端到端、8 规则/契约、后台构建及演示通过，`clinic-live-{e2e,rules-contract,admin,seed}.log`。外部平台实测仅 MOCK；旧异步证据 `clinic-e2e-reviewed.log`，未重复跑。 | 未开始 | — |

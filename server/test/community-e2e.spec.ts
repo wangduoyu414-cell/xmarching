@@ -21,6 +21,7 @@ describe('community publishing and governance', () => {
   const run = ulid(),
     admin = ulid(),
     role = ulid(),
+    keywordId = ulid(),
     team = ulid(),
     section = 'CM' + run;
   const users = Array.from({ length: 8 }, () => ulid()),
@@ -263,6 +264,7 @@ describe('community publishing and governance', () => {
       await db.client.communityReport.deleteMany({ where: { reporterUserId: { in: users } } });
       await db.client.sanction.deleteMany({ where: { userId: { in: users } } });
       await db.client.moderationCase.deleteMany({ where: { id: { in: cases.map((c) => c.id) } } });
+      await db.client.moderationKeyword.deleteMany({ where: { id: keywordId } });
       await db.client.reaction.deleteMany({ where: { userId: { in: users } } });
       await db.client.comment.deleteMany({ where: { authorUserId: { in: users } } });
       await db.client.entityTag.deleteMany({
@@ -347,13 +349,15 @@ describe('community publishing and governance', () => {
         spaceId: square,
         type: 'QUESTION',
         title: '如何稳定预备拍？',
-        body: '室外排练容易抢拍',
+        body: '室外排练：容易抢拍，怎么练？（练习）',
         visibility: 'PUBLIC',
         structured: { sectionCode: 'brass', scene: '室外排练' },
         entityTags: [{ entityType: 'TEAM', entityId: team }],
       }).expect(200)
     ).body.data;
     question = post.id;
+    expect(post.title).toBe('如何稳定预备拍？');
+    expect(post.body).toBe('室外排练：容易抢拍，怎么练？（练习）');
     expect(post.status).toBe('PENDING_REVIEW');
     await http(null, 'get', 'posts/' + question).expect(404);
     await scan();
@@ -373,14 +377,15 @@ describe('community publishing and governance', () => {
     expect(
       (await http(null, 'get', 'posts/' + question + '?lang=en').expect(200)).body.data.entityTags,
     ).toEqual([]);
-    for (const user of [users[1], users[2], users[3]])
-      answers.push(
-        (
-          await http(user, 'post', 'posts/' + question + '/answers', {
-            body: '建议使用节拍器练习',
-          }).expect(200)
-        ).body.data.id,
-      );
+    for (const user of [users[1], users[2], users[3]]) {
+      const answer = (
+        await http(user, 'post', 'posts/' + question + '/answers', {
+          body: '建议：使用节拍器，先慢练。',
+        }).expect(200)
+      ).body.data;
+      expect(answer.body).toBe('建议：使用节拍器，先慢练。');
+      answers.push(answer.id);
+    }
     await scan();
     const detail = (await http(null, 'get', 'posts/' + question).expect(200)).body.data;
     expect(detail.answers.map((a: { id: string }) => a.id)).toEqual([
@@ -407,20 +412,68 @@ describe('community publishing and governance', () => {
     await http(users[1], 'post', 'reactions', reaction).expect(403);
     await http(users[3], 'post', 'reactions', { ...reaction, kind: 'EXPERT_ENDORSE' }).expect(403);
     await http(users[2], 'post', 'reactions', { ...reaction, kind: 'EXPERT_ENDORSE' }).expect(200);
+    const mine = (await http(users[0], 'get', 'posts/' + question).expect(200)).body.data;
+    expect(mine.viewerReactions).toEqual([]);
+    expect(mine.answers.find((a: { id: string }) => a.id === answers[0]).viewerReactions).toEqual([
+      'USEFUL',
+    ]);
+    const endorsed = (await http(users[2], 'get', 'posts/' + answers[0]).expect(200)).body.data;
+    expect(endorsed.viewerReactions).toEqual(['EXPERT_ENDORSE']);
+    const anonymous = (await http(null, 'get', 'posts/' + question).expect(200)).body.data;
+    expect(anonymous.viewerReactions).toEqual([]);
+    expect(
+      anonymous.answers.every((a: { viewerReactions: string[] }) => a.viewerReactions.length === 0),
+    ).toBe(true);
+    await http(users[3], 'post', 'reactions', {
+      targetType: 'POST',
+      targetId: question,
+      kind: 'LIKE',
+    }).expect(200);
+    const listed = (await http(users[3], 'get', 'spaces/' + square + '/posts').expect(200)).body
+      .data.items;
+    expect(listed.find((r: { id: string }) => r.id === question).viewerReactions).toEqual(['LIKE']);
     expect(
       (await http(null, 'get', 'questions/similar?q=预备拍').expect(200)).body.data.items.some(
         (r: { id: string }) => r.id === question,
       ),
     ).toBe(true);
+    const suggestionIds = Array.from({ length: 4 }, () => ulid());
+    await db.client.communityPost.createMany({
+      data: suggestionIds.map((id, i) => ({
+        id,
+        spaceId: square,
+        type: 'QUESTION',
+        authorUserId: users[0],
+        personaSnapshot: post.personaSnapshot,
+        title: '如何保持行进时的预备拍稳定',
+        body: '一起练习',
+        structured: {},
+        fileIds: [],
+        visibility: i === 3 ? 'PRIVATE' : 'PUBLIC',
+        status: i === 1 ? 'HIDDEN' : i === 2 ? 'REMOVED' : 'PUBLISHED',
+      })),
+    });
+    for (const [q, firstId] of [
+      ['预备拍稳定 怎么练', question],
+      ['行进，预备拍', suggestionIds[0]],
+    ]) {
+      const items = (
+        await http(null, 'get', 'questions/similar?q=' + encodeURIComponent(q)).expect(200)
+      ).body.data.items;
+      expect(items[0].id).toBe(firstId);
+      expect(items.some((r: { id: string }) => r.id === suggestionIds[0])).toBe(true);
+      expect(items.some((r: { id: string }) => suggestionIds.slice(1).includes(r.id))).toBe(false);
+    }
     const comment = (
       await http(users[3], 'post', 'comments', {
         targetType: 'POST',
         targetId: question,
-        body: '第三拍先慢练',
+        body: '第三拍：先慢练，别急。',
         visibility: 'PUBLIC',
         anchor: { startMs: 2000, count: 3 },
       }).expect(200)
     ).body.data;
+    expect(comment.body).toBe('第三拍：先慢练，别急。');
     await scan();
     expect(
       (
@@ -437,6 +490,36 @@ describe('community publishing and governance', () => {
         .data.total,
     ).toBe(0);
   });
+  test('FR-39 preserves original text while matching full-width safety terms', async () => {
+    const term = 'fr39-' + run;
+    await db.client.moderationKeyword.create({
+      data: { id: keywordId, term, action: 'HIDE', enabled: true },
+    });
+    const body =
+      '保留标点：' +
+      term.replace(/[!-~]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)) +
+      '，［ｍｏｃｋ：ｂｌｏｃｋ］';
+    const row = (
+      await http(users[0], 'post', 'posts', {
+        spaceId: square,
+        type: 'QUESTION',
+        title: '全角文字比较',
+        body,
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    expect(row).toMatchObject({ body, status: 'HIDDEN' });
+    await scan();
+    const moderation = await db.client.moderationCase.findUniqueOrThrow({
+      where: { id: row.moderationCaseId },
+    });
+    expect(moderation).toMatchObject({
+      trigger: 'KEYWORD',
+      original: '全角文字比较\n' + body,
+      machineVerdict: 'MOCK:BLOCK',
+    });
+  });
+
   test('keeps private/minor audiences and moderator decisions within current scope', async () => {
     await http(users[4], 'post', 'posts', {
       spaceId: square,

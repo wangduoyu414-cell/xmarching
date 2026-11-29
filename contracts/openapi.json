@@ -233105,6 +233105,18 @@
             "type": "integer",
             "minimum": 0
           },
+          "viewerReactions": {
+            "type": "array",
+            "description": "当前用户已做的反应；匿名读取为空数组",
+            "items": {
+              "type": "string",
+              "enum": [
+                "USEFUL",
+                "LIKE",
+                "EXPERT_ENDORSE"
+              ]
+            }
+          },
           "answerCount": {
             "type": "integer",
             "minimum": 0
@@ -233128,6 +233140,7 @@
           "personaSnapshot",
           "status",
           "usefulCount",
+          "viewerReactions",
           "answerCount"
         ]
       },
@@ -233451,6 +233464,18 @@
             "type": "integer",
             "minimum": 0
           },
+          "viewerReactions": {
+            "type": "array",
+            "description": "当前用户已做的反应；匿名读取为空数组",
+            "items": {
+              "type": "string",
+              "enum": [
+                "USEFUL",
+                "LIKE",
+                "EXPERT_ENDORSE"
+              ]
+            }
+          },
           "answerCount": {
             "type": "integer",
             "minimum": 0
@@ -233480,6 +233505,7 @@
           "personaSnapshot",
           "status",
           "usefulCount",
+          "viewerReactions",
           "answerCount",
           "answers"
         ]

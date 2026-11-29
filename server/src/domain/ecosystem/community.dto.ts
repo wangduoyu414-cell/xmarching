@@ -289,6 +289,12 @@ export class CommunityPostDto extends PlanRecordDto {
   expertCheckedAt?: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   usefulCount!: number;
+  @ApiProperty({
+    enum: ['USEFUL', 'LIKE', 'EXPERT_ENDORSE'],
+    isArray: true,
+    description: '当前用户已做的反应；匿名读取为空数组',
+  })
+  viewerReactions!: ('USEFUL' | 'LIKE' | 'EXPERT_ENDORSE')[];
   @ApiProperty({ type: 'integer', minimum: 0 })
   answerCount!: number;
 }

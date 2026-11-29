@@ -10,7 +10,13 @@ import { Principal } from '../auth/sessions';
 import { Files } from '../files/files';
 import { recordActivity } from './activity-facts';
 import { CommunityAccess } from './community-access';
-import { answerScore, communityAnchor, communityText } from './community-rules';
+import {
+  answerScore,
+  communityAnchor,
+  communityText,
+  questionTerms,
+  questionMatchScore,
+} from './community-rules';
 import { certifiedCommunityUser, spaceMembership, spaceScopeActive } from './community-scope';
 import {
   CommunityAnswerInputDto,
@@ -269,7 +275,52 @@ export class Community {
       };
     });
   }
-  async postView(tx: GraphTx, p: Principal | undefined, r: CommunityPost, lang?: string) {
+  async postViews(tx: GraphTx, p: Principal | undefined, rows: CommunityPost[], lang?: string) {
+    const reactions =
+      p?.typ === 'user' && rows.length
+        ? await tx.reaction.findMany({
+            where: {
+              userId: p.id,
+              targetType: 'POST',
+              targetId: { in: rows.map((r) => r.id) },
+              kind: { in: ['USEFUL', 'LIKE', 'EXPERT_ENDORSE'] },
+            },
+            select: { targetId: true, kind: true },
+          })
+        : [];
+    return Promise.all(
+      rows.map((r) =>
+        this.postView(
+          tx,
+          p,
+          r,
+          lang,
+          reactions.filter((v) => v.targetId === r.id).map((v) => v.kind),
+        ),
+      ),
+    );
+  }
+  async postView(
+    tx: GraphTx,
+    p: Principal | undefined,
+    r: CommunityPost,
+    lang?: string,
+    viewerReactions?: string[],
+  ) {
+    viewerReactions ??=
+      p?.typ === 'user'
+        ? (
+            await tx.reaction.findMany({
+              where: {
+                userId: p.id,
+                targetType: 'POST',
+                targetId: r.id,
+                kind: { in: ['USEFUL', 'LIKE', 'EXPERT_ENDORSE'] },
+              },
+              select: { kind: true },
+            })
+          ).map((v) => v.kind)
+        : [];
     const own = p?.typ === 'user' && p.id === r.authorUserId;
     const isAdmin = p?.typ === 'admin';
     const files = await tx.file.findMany({
@@ -383,6 +434,7 @@ export class Community {
       ...(r.expertCheckedBy ? { expertCheckedBy: r.expertCheckedBy } : {}),
       ...(r.expertCheckedAt ? { expertCheckedAt: r.expertCheckedAt.toISOString() } : {}),
       usefulCount: r.usefulCount,
+      viewerReactions,
       answerCount:
         r.type === 'QUESTION'
           ? await tx.communityPost.count({ where: { AND: [where, { parentId: r.id }] } })
@@ -422,10 +474,11 @@ export class Community {
       );
     rows.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
     return pageResult(
-      await Promise.all(
-        rows
-          .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-          .map((r) => this.postView(tx, p, r, q.lang)),
+      await this.postViews(
+        tx,
+        p,
+        rows.slice((q.page - 1) * q.pageSize, q.page * q.pageSize),
+        q.lang,
       ),
       rows.length,
       q,
@@ -470,9 +523,49 @@ export class Community {
         }),
         tx.communityPost.count({ where }),
       ]);
+      return pageResult(await this.postViews(tx, p, rows, q.lang), total, q);
+    });
+  }
+  similar(p: Principal | undefined, q: CommunityQueryDto) {
+    return this.access.run(p, false, async (tx) => {
+      const terms = questionTerms(q.q ?? '');
+      if (!terms.length) return pageResult([], 0, q);
+      const space = q.spaceId ? await this.access.space(tx, p, q.spaceId) : null;
+      // Suggestions rank the most recent 200 matching visible questions.
+      const rows = await tx.communityPost.findMany({
+        where: {
+          AND: [
+            await this.access.postWhere(tx, p),
+            {
+              type: 'QUESTION',
+              parentId: null,
+              status: 'PUBLISHED',
+              ...(space ? { spaceId: space.id } : {}),
+              OR: terms.flatMap((term) => [
+                { title: { contains: term } },
+                { body: { contains: term } },
+              ]),
+            },
+          ],
+        },
+        take: 200,
+        orderBy: { id: 'desc' },
+      });
+      const ranked = rows
+        .map((row) => ({
+          row,
+          score: questionMatchScore((row.title ?? '') + '\n' + row.body, terms),
+        }))
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score || b.row.id.localeCompare(a.row.id));
       return pageResult(
-        await Promise.all(rows.map((r) => this.postView(tx, p, r, q.lang))),
-        total,
+        await this.postViews(
+          tx,
+          p,
+          ranked.slice((q.page - 1) * q.pageSize, q.page * q.pageSize).map((item) => item.row),
+          q.lang,
+        ),
+        ranked.length,
         q,
       );
     });
@@ -869,7 +962,7 @@ export class Community {
     const hasMore = rows.length > q.pageSize,
       items = rows.slice(0, q.pageSize);
     return {
-      items: await Promise.all(items.map((r) => this.postView(tx, p, r, q.lang))),
+      items: await this.postViews(tx, p, items, q.lang),
       hasMore,
       end: !hasMore,
       ...(hasMore ? { nextCursor: items[items.length - 1].id } : {}),

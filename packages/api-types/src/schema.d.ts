@@ -19026,6 +19026,8 @@ export interface components {
             /** Format: date-time */
             expertCheckedAt?: string;
             usefulCount: number;
+            /** @description 当前用户已做的反应；匿名读取为空数组 */
+            viewerReactions: ("USEFUL" | "LIKE" | "EXPERT_ENDORSE")[];
             answerCount: number;
         };
         CommunityPostDtoPageDto: {
@@ -19103,6 +19105,8 @@ export interface components {
             /** Format: date-time */
             expertCheckedAt?: string;
             usefulCount: number;
+            /** @description 当前用户已做的反应；匿名读取为空数组 */
+            viewerReactions: ("USEFUL" | "LIKE" | "EXPERT_ENDORSE")[];
             answerCount: number;
             answers: components["schemas"]["CommunityPostDto"][];
         };

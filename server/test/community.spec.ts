@@ -4,6 +4,8 @@ import {
   communityText,
   computedTrust,
   cooldownReview,
+  questionTerms,
+  questionMatchScore,
 } from '../src/domain/ecosystem/community-rules';
 const config = {
   level1: 5,
@@ -19,11 +21,30 @@ const config = {
 describe('community rules', () => {
   test('restricted markup and time intervals reject unsafe or invalid values', () => {
     expect(communityText('  **练习**  ')).toBe('**练习**');
-    for (const s of ['<script>alert(1)</script>', '[link](javascript:alert(1))', ' '])
+    expect(communityText('  本机联调：低音号行进时气息不够，怎么练？（练习）  ')).toBe(
+      '本机联调：低音号行进时气息不够，怎么练？（练习）',
+    );
+    for (const s of [
+      '<script>alert(1)</script>',
+      '[link](javascript:alert(1))',
+      '＜ｓｃｒｉｐｔ＞alert(1)',
+      ' ',
+    ])
       expect(() => communityText(s)).toThrow();
     expect(() => communityAnchor({ startMs: 30, endMs: 20 })).toThrow();
     expect(() => communityAnchor({ startMs: 30, endMs: 50 }, 40)).toThrow();
     expect(() => communityAnchor({ startMs: 30, endMs: 50 }, 50)).not.toThrow();
+  });
+  test('similar questions match separated words and Chinese partial phrases', () => {
+    for (const q of ['预备拍稳定 怎么练', '行进，预备拍']) {
+      const terms = questionTerms(q);
+      expect(questionMatchScore('如何保持行进时的预备拍稳定', terms)).toBeGreaterThan(
+        questionMatchScore('预备拍', terms),
+      );
+      expect(questionMatchScore('长笛的保养', terms)).toBe(0);
+    }
+    expect(questionTerms('ＢＰＭ，120？')).toEqual(['bpm', '120']);
+    expect(questionTerms('？ ，')).toEqual([]);
   });
   test('verified identities, usefulness and endorsements influence answer order', () => {
     const score = (
@@ -48,6 +69,7 @@ describe('community rules', () => {
   test('result cooling applies only to judging discussion within the configured interval', () => {
     const start = new Date('2026-11-01T00:00:00Z');
     expect(cooldownReview('评委打分', start, 72, new Date(+start + 71 * 3600000))).toBe(true);
+    expect(cooldownReview('ｊｕｄｇｅ 的意见', start, 72, start)).toBe(true);
     expect(cooldownReview('评委打分', start, 72, new Date(+start + 72 * 3600000))).toBe(false);
     expect(cooldownReview('合奏练习', start, 72, start)).toBe(false);
   });

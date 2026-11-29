@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-39～41 社区联调
+
+- 社区文字仅 trim 后保存，中文全角标点保留；HTML/危险链接、敏感词、机器检查与赛事冷静期使用 NFKC 副本比对，审核原文保留。已有半角存量不推测回填。
+- 相似问题按空格和标点切词，中文补二元词；在最近 200 条匹配、可见且已发布的问题内按标题和正文命中数排序，最多 32 个去重词，空查询返回空列表。权限沿用原读取规则，无新增索引或依赖。
+- CommunityPostDto（含详情的 answers）增加必填 viewerReactions，匿名为空；列表、回答和摘要批量读取当前用户的 USEFUL/LIKE/EXPERT_ENDORSE。给自己点有用仍返回 403。916 操作、70 迁移不变；OpenAPI/api-types 同步。
+
 ## 2026-11-29 · FR-37/38 专题契约与利益关系说明
 
 - FR-37 核验公开专题使用 `KnowledgeTopicPublicDto.items: TopicPublicItemDto[]`，必填 `title`、`slug` 已在契约和生成类型中；补公开路由到字段的契约检查，后台 `TopicItemDto` 继续仅接收引用输入。

@@ -115,7 +115,7 @@ export class PlanCommunityPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(CommunityPostDto, { page: true })
   getQuestionsSimilar(@Req() req: HttpRequest, @Query() query: CommunityQueryDto) {
-    return this.community.list(req.principal, { ...query, type: 'QUESTION' });
+    return this.community.similar(req.principal, query);
   }
   @Get('comments')
   @Public()
