@@ -5,7 +5,7 @@
 ## WP4.2 高峰与降级接入
 
 - 海报成功响应不变。503 且 reason=POSTER_BUSY 时显示稍后重试，遵守 Retry-After:5，不立即循环重发；同一请求可复用幂等键。进程内排队不跨重启持久化。
-- 搜索 503 且 reason=SEARCH_UNAVAILABLE 时展示暂不可用和 details.fallbackPaths 的名录入口，遵守 Retry-After:30，不伪装空结果。CDN/OFF 直播降级继续使用赛事播出设置。
+- 搜索 503 且 reason=SEARCH_UNAVAILABLE 时展示暂不可用和 details.fallbackPaths 的首页入口，遵守 Retry-After:30，不伪装空结果。CDN/OFF 直播降级继续使用赛事播出设置。
 - 本地负载只测 200 个独立客户端地址的 API 突发，未含前台渲染或真实媒体；同一出口每 IP 每分钟 300 次限流仍生效。官网/学堂降级提示与峰值联合验收归 Claude，本次不改前台。
 
 ## WP5.1 / WP3.12 知识卡、专题与清单

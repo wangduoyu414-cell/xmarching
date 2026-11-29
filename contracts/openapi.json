@@ -176724,7 +176724,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "搜索故障返回 503、Retry-After: 30 和 details.fallbackPaths；可回到名录浏览，禁止把失败当作零结果。故障后共享熔断 30 秒。",
+        "description": "搜索故障返回 503、Retry-After: 30 和 details.fallbackPaths；可回到首页导航继续浏览，禁止把失败当作零结果。故障后共享熔断 30 秒。",
         "operationId": "SearchController_query",
         "parameters": [
           {

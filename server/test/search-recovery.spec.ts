@@ -84,7 +84,7 @@ describe('Search initialization and safe highlighting', () => {
       retryAfter: 30,
       details: {
         reason: 'SEARCH_UNAVAILABLE',
-        fallbackPaths: ['/teams', '/shows', '/people', '/orgs'],
+        fallbackPaths: ['/'],
       },
     });
     expect(search).toHaveBeenCalledTimes(1);

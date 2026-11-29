@@ -3,11 +3,12 @@
 ## 2026-11-29 · 年鉴分享落地路径
 
 - ANNUAL_REVIEW 核验的 sourcePath 对齐已交付的 `/community/yearbook/{year}`，公开资格与 DTO 不变；定向端到端通过，见 `yearbook-destination-e2e.log`。
+- 搜索故障的 fallbackPaths 收敛为始终存在的首页 `/`，不开启或假定前台名录可用；3 项恢复规则通过，见 `search-fallback-paths.log`。
 
 ## 2026-11-29 · WP4.2 负载与降级
 
 - 分享/履历/毕业海报复用进程内有界 FIFO：同时 2 个、最多等待 20 个，排队超过 15 秒或队满返回 503、details.reason=POSTER_BUSY、Retry-After:5；成功仍同步返回原 DTO。队列不持久化，不增加任务接口。
-- 搜索故障后共享熔断 30 秒，返回 503、Retry-After:30、SEARCH_UNAVAILABLE 和 fallbackPaths；前台引导名录浏览，不把故障显示成零结果。生态事务连接获取等待增至 10 秒，保留原业务锁及 30 秒事务时限，避免集中入场过早失败。916 操作不变，OpenAPI/api-types 描述同步。
+- 搜索故障后共享熔断 30 秒，返回 503、Retry-After:30、SEARCH_UNAVAILABLE 和 fallbackPaths；前台引导首页导航继续浏览，不把故障显示成零结果。生态事务连接获取等待增至 10 秒，保留原业务锁及 30 秒事务时限，避免集中入场过早失败。916 操作不变，OpenAPI/api-types 描述同步。
 
 ## 2026-11-29 · WP5.7 地区扩展与小程序评估
 

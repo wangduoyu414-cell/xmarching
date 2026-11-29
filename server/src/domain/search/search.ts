@@ -493,7 +493,7 @@ export class Search implements OnApplicationBootstrap {
       503,
       {
         reason: 'SEARCH_UNAVAILABLE',
-        fallbackPaths: ['/teams', '/shows', '/people', '/orgs'],
+        fallbackPaths: ['/'],
       },
       30,
     );
