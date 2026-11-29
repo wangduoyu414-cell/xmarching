@@ -2,9 +2,10 @@
 
 import { clsx } from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { play, setSoundEnabled, useSoundEnabled, useSoundSupported } from '@/lib/stadium-sound';
+import type { HomeHero } from '@/lib/types';
 import styles from './StandHero.module.css';
 
 type Point = [x: number, y: number];
@@ -60,11 +61,13 @@ const PERFORMERS: { at: Point; section: Section }[] = [
   ).map((at) => ({ at, section: 'g' as const })),
 ];
 
-/** SET 1 插画原位；SET 2 一笔圆（按透视压扁，右上留缺口）；SET 3 三排横队（远排窄、近排宽） */
-const SETS: Point[][] = (() => {
-  const s1 = PERFORMERS.map((p) => p.at);
+/** SET 1 插画原位；SET 2 一笔圆（按透视压扁，右上留缺口）；SET 3 三排横队（远排窄、近排宽）。
+ * 几何常数按内置插画的 900×502 参照系写，换图后按新图的宽高等比换算 */
+function formations(s1: Point[], w: number, h: number): Point[][] {
+  const kx = w / W;
+  const ky = h / H;
   const count = s1.length;
-  const [cx, cy, rx, ry, from, to] = [580, 268, 230, 108, -50, 280];
+  const [cx, cy, rx, ry, from, to] = [580 * kx, 268 * ky, 230 * kx, 108 * ky, -50, 280];
   const angle = ([x, y]: Point) => {
     const a = (Math.atan2((y - cy) / ry, (x - cx) / rx) * 180) / Math.PI;
     return (((a - from) % 360) + 360) % 360;
@@ -73,13 +76,13 @@ const SETS: Point[][] = (() => {
   s1.map((point, index) => [angle(point), index] as const)
     .sort((a, b) => a[0] - b[0])
     .forEach(([, index], k) => {
-      const a = ((from + ((to - from) * k) / (count - 1)) * Math.PI) / 180;
+      const a = ((from + ((to - from) * k) / Math.max(1, count - 1)) * Math.PI) / 180;
       s2[index] = [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
     });
   const rows: [y: number, left: number, right: number][] = [
-    [205, 400, 760],
-    [275, 340, 820],
-    [350, 280, 880],
+    [205 * ky, 400 * kx, 760 * kx],
+    [275 * ky, 340 * kx, 820 * kx],
+    [350 * ky, 280 * kx, 880 * kx],
   ];
   const byDepth = s1.map(([x, y], index) => [y, x, index] as const).sort((a, b) => a[0] - b[0]);
   const s3: Point[] = new Array(count);
@@ -92,17 +95,68 @@ const SETS: Point[][] = (() => {
     });
   });
   return [s1, s2, s3];
-})();
+}
 
 const DOT: Record<Section, string> = { d: 'fill-zhu', b: 'fill-teng-deep', g: 'fill-qing' };
 
-const LENSES = {
+type LensSpot = { at: Point; scale: number; mark: Point };
+type Lens = 'all' | 'drums' | 'brass' | 'guard';
+const LENSES: Record<Lens, LensSpot> = {
   all: { at: [450, 251], scale: 1, mark: [578, 245] },
   drums: { at: [576, 248], scale: 2.2, mark: [576, 248] },
   brass: { at: [432, 300], scale: 2, mark: [432, 300] },
   guard: { at: [800, 285], scale: 2, mark: [806, 262] },
-} as const satisfies Record<string, { at: Point; scale: number; mark: Point }>;
-type Lens = keyof typeof LENSES;
+};
+
+/** 一幅主画面：图、坐标系、队员、镜头。后台配置了就用后台的（FR-24），否则用内置的 X 队形插画 */
+type Scene = {
+  src: string;
+  srcSet?: string;
+  imageWidth: number;
+  imageHeight: number;
+  alt?: string;
+  w: number;
+  h: number;
+  performers: { at: Point; section: Section }[];
+  lenses: Record<Lens, LensSpot>;
+  caption?: string;
+};
+
+const BUILT_IN: Scene = {
+  src: '/art/scenes/x-field.webp',
+  srcSet: '/art/scenes/x-field-800.webp 800w, /art/scenes/x-field.webp 1600w',
+  imageWidth: 1600,
+  imageHeight: 893,
+  w: W,
+  h: H,
+  performers: PERFORMERS,
+  lenses: LENSES,
+};
+
+function sceneOf(hero: HomeHero | null | undefined): Scene {
+  if (!hero || !hero.performers.length) return BUILT_IN;
+  const spot = (l: HomeHero['lenses']['all']): LensSpot => ({
+    at: [l.x, l.y],
+    scale: l.scale,
+    mark: [l.markX, l.markY],
+  });
+  return {
+    src: hero.image.url,
+    imageWidth: hero.image.width ?? hero.width,
+    imageHeight: hero.image.height ?? hero.height,
+    alt: hero.image.alt || undefined,
+    w: hero.width,
+    h: hero.height,
+    performers: hero.performers.map((p) => ({ at: [p.x, p.y] as Point, section: p.section })),
+    lenses: {
+      all: spot(hero.lenses.all),
+      drums: spot(hero.lenses.drums),
+      brass: spot(hero.lenses.brass),
+      guard: spot(hero.lenses.guard),
+    },
+    caption: hero.caption || undefined,
+  };
+}
 const LENS_KEYS = {
   all: 'lensAll',
   drums: 'lensDrums',
@@ -113,11 +167,11 @@ const LENS_CUES = { all: 'full', drums: 'drums', brass: 'brass', guard: 'guard' 
 const SET_KEYS = ['set1', 'set2', 'set3'] as const;
 
 /** 把镜头对准的点放到画面中央，且不露出插画以外的空白 */
-function lensTransform(lens: Lens): string {
-  const { at, scale } = LENSES[lens];
+function lensTransform(scene: Scene, lens: Lens): string {
+  const { at, scale } = scene.lenses[lens];
   const floor = (1 - scale) * 100;
-  const x = `clamp(${floor}%, calc(50% - ${(scale * at[0]) / W} * 100%), 0%)`;
-  const y = `clamp(${floor}%, calc(50% - ${(scale * at[1]) / H} * 100%), 0%)`;
+  const x = `clamp(${floor}%, calc(50% - ${(scale * at[0]) / scene.w} * 100%), 0%)`;
+  const y = `clamp(${floor}%, calc(50% - ${(scale * at[1]) / scene.h} * 100%), 0%)`;
   return `translate(${x}, ${y}) scale(${scale})`;
 }
 
@@ -139,7 +193,19 @@ const badge =
  * X 准星跟过去，准星不自转）；打开“标出队员”后插画蒙一层白，圆点按声部着色，再走到一笔圆、三排横队；
  * “模拟音效”默认关闭。切换用方形分段控件，选中项底部一道字标蓝粗线。
  */
-export function StandHero({ year }: { year: number }) {
+export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null }) {
+  const scene = useMemo(() => sceneOf(hero), [hero]);
+  const sets = useMemo(
+    () =>
+      formations(
+        scene.performers.map((p) => p.at),
+        scene.w,
+        scene.h,
+      ),
+    [scene],
+  );
+  /** 圆点和准星的大小按内置插画定，换了坐标系要跟着放大缩小 */
+  const k = scene.w / W;
   const t = useTranslations('home');
   const locale = useLocale();
   const sound = useSoundEnabled();
@@ -147,9 +213,9 @@ export function StandHero({ year }: { year: number }) {
   const [lens, setLens] = useState<Lens>('all');
   const [drill, setDrill] = useState(false);
   const [set, setSet] = useState(0);
-  const { scale, mark } = LENSES[lens];
+  const { scale, mark } = scene.lenses[lens];
   const moved = drill && set !== 0;
-  const points = SETS[drill ? set : 0]!;
+  const points = sets[drill ? set : 0]!;
 
   return (
     <section className="container-content grid items-center gap-8 pb-6 pt-8 md:pt-12 lg:grid-cols-[minmax(0,3.3fr)_minmax(0,6.7fr)] lg:gap-10">
@@ -208,16 +274,16 @@ export function StandHero({ year }: { year: number }) {
         >
           <div
             className="absolute inset-0 origin-top-left transition-transform duration-1000 ease-march"
-            style={{ transform: lensTransform(lens) }}
+            style={{ transform: lensTransform(scene, lens) }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- 静态插画，镜头靠 CSS 变换缩放，不走图片优化 */}
             <img
-              src="/art/scenes/x-field.webp"
-              srcSet="/art/scenes/x-field-800.webp 800w, /art/scenes/x-field.webp 1600w"
+              src={scene.src}
+              srcSet={scene.srcSet}
               sizes="(min-width: 1024px) 67vw, 100vw"
-              alt={t('heroAlt')}
-              width={1600}
-              height={893}
+              alt={scene.alt ?? t('heroAlt')}
+              width={scene.imageWidth}
+              height={scene.imageHeight}
               fetchPriority="high"
               className="size-full object-cover"
             />
@@ -229,7 +295,7 @@ export function StandHero({ year }: { year: number }) {
               )}
             />
             <svg
-              viewBox={`0 0 ${W} ${H}`}
+              viewBox={`0 0 ${scene.w} ${scene.h}`}
               preserveAspectRatio="none"
               aria-hidden="true"
               className="absolute inset-0 size-full overflow-visible"
@@ -238,9 +304,9 @@ export function StandHero({ year }: { year: number }) {
                 {points.map(([x, y], index) => (
                   <circle
                     key={index}
-                    r={5.5}
+                    r={5.5 * k}
                     className={clsx(
-                      DOT[PERFORMERS[index]!.section],
+                      DOT[scene.performers[index]!.section],
                       'stroke-white transition-transform duration-[1200ms] ease-march [stroke-width:1.6]',
                     )}
                     style={{
@@ -254,7 +320,7 @@ export function StandHero({ year }: { year: number }) {
                 <g
                   className="transition-transform duration-1000 ease-march"
                   style={{
-                    transform: `translate(${mark[0]}px, ${mark[1]}px) scale(${1 / scale})`,
+                    transform: `translate(${mark[0]}px, ${mark[1]}px) scale(${k / scale})`,
                   }}
                 >
                   <g>
@@ -279,7 +345,9 @@ export function StandHero({ year }: { year: number }) {
           </span>
         </div>
         <div className="flex items-center justify-between gap-3 border-b border-line py-2 text-xs text-faint">
-          <span className="font-num tracking-wider">{t('heroPlate', { year })}</span>
+          <span className="font-num tracking-wider">
+            {scene.caption ?? t('heroPlate', { year })}
+          </span>
           {audioSupported && (
             <button
               type="button"
@@ -297,7 +365,7 @@ export function StandHero({ year }: { year: number }) {
         </div>
         <div className="mt-3 flex flex-wrap justify-between gap-3">
           <div role="group" aria-label={t('lens')} className={segmented}>
-            {(Object.keys(LENSES) as Lens[]).map((key) => (
+            {(Object.keys(scene.lenses) as Lens[]).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -329,7 +397,7 @@ export function StandHero({ year }: { year: number }) {
               {t('drill')}
             </button>
             <div role="group" aria-label={t('drill')} className={segmented}>
-              {SETS.map((_, index) => (
+              {sets.map((_, index) => (
                 <button
                   key={index}
                   type="button"

@@ -48,7 +48,7 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
 
   return (
     <>
-      <StandHero year={year} />
+      <StandHero year={year} hero={home.hero} />
       <FocusCarousel banners={home.banners} />
       <FiveEntries year={year} />
       <UpcomingEvents

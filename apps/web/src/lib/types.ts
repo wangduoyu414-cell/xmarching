@@ -22,6 +22,8 @@ export type PartnerItem = HomeView['partners'][number];
 export type WorkCard = HomeView['featuredWorks'][number];
 export type RankingEntry = HomeView['topRanking'][number];
 export type ExpertCard = HomeView['featuredExperts'][number];
+/** 首页主画面（FR-24）：后台配置时有值，否则为 null 用内置插画 */
+export type HomeHero = NonNullable<HomeView['hero']>;
 
 export type AboutView = ResponseData<'/api/v1/about', 'get'>;
 export type BaseCard = AboutView['bases'][number];
