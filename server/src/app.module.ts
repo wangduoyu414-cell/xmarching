@@ -1,5 +1,7 @@
 import { Companion } from './domain/ecosystem/companion';
 import { Inquiries } from './domain/ecosystem/inquiries';
+import { ContentPacks } from './domain/ecosystem/content-packs';
+import { ContentPackProviders } from './infra/content-pack-provider';
 import { CompanionSources } from './domain/ecosystem/companion-sources';
 import { CompanionProviders } from './infra/companion-provider';
 import { PlanCompanionPublicController } from './api/public/plan-companion.controller';
@@ -480,6 +482,8 @@ import { CommunityProviders } from './infra/community-providers';
     LiveProviders,
     Companion,
     Inquiries,
+    ContentPacks,
+    ContentPackProviders,
     CompanionSources,
     CompanionProviders,
     Im,

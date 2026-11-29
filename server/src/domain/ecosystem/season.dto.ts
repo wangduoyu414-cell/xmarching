@@ -1,5 +1,6 @@
 import { IsDefined, IsOptional, ArrayUnique } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
+import { ImageDto } from '../auth/user-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -169,9 +170,9 @@ export class ResultsDiscussionQueryDto {
 }
 
 export class ContentPackItemDto {
-  @ApiProperty({ enum: ['NEWS', 'WORK', 'RESULT', 'PARTICIPATION_CARD', 'GALLERY'] })
-  @IsIn(['NEWS', 'WORK', 'RESULT', 'PARTICIPATION_CARD', 'GALLERY'])
-  type!: 'NEWS' | 'WORK' | 'RESULT' | 'PARTICIPATION_CARD' | 'GALLERY';
+  @ApiProperty({ enum: ['NEWS', 'WORK', 'RESULT', 'PARTICIPATION_CARD', 'GALLERY', 'CREDIT'] })
+  @IsIn(['NEWS', 'WORK', 'RESULT', 'PARTICIPATION_CARD', 'GALLERY', 'CREDIT'])
+  type!: 'NEWS' | 'WORK' | 'RESULT' | 'PARTICIPATION_CARD' | 'GALLERY' | 'CREDIT';
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -204,6 +205,12 @@ export class ContentPackInputDto {
 }
 
 export class ContentPackDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() eventName!: string;
+  @ApiProperty() provider!: string;
+  @ApiProperty() aiGenerated!: boolean;
+  @ApiProperty({ format: 'date-time' }) dueAt!: string;
+  @ApiProperty({ type: () => ContentPackItemDto, isArray: true }) candidates!: ContentPackItemDto[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   eventId!: string;
   @ApiProperty({ enum: ['DRAFT', 'PUBLISHED'] })
@@ -218,4 +225,62 @@ export class ContentPackDto {
   publishedBy?: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   version!: number;
+}
+
+export class ContentPackQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: ['DRAFT', 'PUBLISHED'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'PUBLISHED'])
+  status?: string;
+}
+export class ContentPackSummaryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() eventId!: string;
+  @ApiProperty() eventName!: string;
+  @ApiProperty({ enum: ['DRAFT', 'PUBLISHED'] }) status!: string;
+  @ApiProperty({ format: 'date-time' }) dueAt!: string;
+  @ApiProperty() version!: number;
+}
+export class ContentPackPublicItemDto extends ContentPackItemDto {
+  @ApiProperty() href!: string;
+  @ApiPropertyOptional({ type: () => ImageDto }) image?: ImageDto;
+}
+export class ContentPackPublicDto {
+  @ApiProperty() eventId!: string;
+  @ApiProperty() news!: string;
+  @ApiProperty() locale!: string;
+  @ApiProperty() isFallback!: boolean;
+  @ApiProperty() aiGenerated!: boolean;
+  @ApiProperty() provider!: string;
+  @ApiProperty({ format: 'date-time' }) publishedAt!: string;
+  @ApiProperty({ type: () => ContentPackPublicItemDto, isArray: true })
+  items!: ContentPackPublicItemDto[];
+}
+export class ParticipationCardDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() eventId!: string;
+  @ApiProperty() teamId!: string;
+  @ApiProperty() showId!: string;
+  @ApiProperty() creditId!: string;
+  @ApiProperty() eventName!: string;
+  @ApiProperty() teamName!: string;
+  @ApiProperty() showTitle!: string;
+  @ApiProperty() role!: string;
+  @ApiProperty() year!: number;
+  @ApiProperty({ enum: ['PRIVATE', 'TEAM', 'PUBLIC'] }) visibility!: string;
+  @ApiPropertyOptional({
+    description:
+      'Use the existing PARTICIPATION_CARD share target with the PARTICIPATION template; it contains the team record, not personal information.',
+  })
+  resultId?: string;
+  @ApiProperty() version!: number;
+}
+export class ParticipationPrivacyDto {
+  @ApiProperty({ enum: ['PRIVATE', 'TEAM', 'PUBLIC'] })
+  @IsIn(['PRIVATE', 'TEAM', 'PUBLIC'])
+  visibility!: string;
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) version!: number;
+}
+export class ParticipationQueryDto extends PaginationDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(10) lang?: string;
 }

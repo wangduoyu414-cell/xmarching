@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/content-packs',
+        name: ['赛后内容包', 'Content packs'],
+        permission: 'ecosystem_season:read',
+      },
+      {
         path: '/ecosystem/inquiries',
         name: ['成绩问询', 'Results inquiries'],
         permission: 'ecosystem_season:read',

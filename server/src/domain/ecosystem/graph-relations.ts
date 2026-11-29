@@ -1,4 +1,5 @@
 import { opportunityResumeItems } from './opportunity-rules';
+import { participationResumeItems } from './content-pack-sources';
 import { Injectable } from '@nestjs/common';
 import { Locale, resolveText } from '../../common/i18n';
 import { CreditPublicDto } from './graph-public.dto';
@@ -684,6 +685,13 @@ export class GraphRelations {
           subjectId: show.id,
         });
       }
+      if (person.userId)
+        items.push(
+          ...(await participationResumeItems(tx, person.userId, true)).map((item) => ({
+            ...item,
+            slug: item.subjectId,
+          })),
+        );
       if (person.userId)
         items.push(
           ...(await opportunityResumeItems(tx, person.userId, true)).map((item) => ({

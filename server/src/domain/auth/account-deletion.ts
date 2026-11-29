@@ -307,6 +307,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
           await deleteCommunityAccount(tx, user.id);
+          await tx.participationCard.deleteMany({ where: { userId: user.id } });
           const inquiries = await tx.resultsInquiry.findMany({
             where: { submittedBy: user.id },
             select: { id: true },

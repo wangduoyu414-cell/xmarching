@@ -18,6 +18,11 @@
 - 后台范围权限每次按当前账号校验；策略的免打扰 windows 是只读分钟区间，保存仍传 start/end/timezone。
 - 历史草稿命令 `server/scripts/history-drafts.ts` 默认只预览，`--apply` 仅本机开发/测试库；未核实人物和机构保持私有草稿。资料导入示例由 `scripts/backfill-example.ts` 生成。
 
+## WP3.7 48 小时内容包
+
+- `GET events/{id}/content-pack?lang=` 返回人工发布的新闻、AI/provider 标识及当前有效素材（照片为 ImageDto）；内容包与素材撤下立即停止读取。后台 `content-packs` 列表及 `events/{id}/content-pack` 的 generate、PUT、publish、unpublish 已实现。
+- `GET me/participation-cards`、`GET/PATCH participation-cards/{id}` 供本人领取及设置 PRIVATE/TEAM/PUBLIC，修改带 version；只依据已确认个人署名发卡。可用 resultId 接现有 PARTICIPATION_CARD 分享目标和 PARTICIPATION 模板（乐团成绩卡，不暴露个人信息）。公开履历仅含本人选择 PUBLIC 且当前来源有效的卡片。
+
 ## WP2.4 异步看片会（2026-11-28）
 
 - 老师 `POST clinics/{id}/submissions` 传本团 workId、可选 showId、问题和 anchors；后台接收后，专家 `POST comments` 传 `targetType=WORK`、作品 ID、clinicSessionId、`visibility=TEAM`、anchor/skillTags；教师追问带 parentId。点评复用审核队列，专家 `POST clinic-submissions/{id}/complete` 完成，老师 `POST .../publish` 显式公开或收回。

@@ -5333,7 +5333,7 @@
       "query": null,
       "permission": "ecosystem_season:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_getEventsIdContentPack"
     },
     {
@@ -5347,7 +5347,7 @@
       "query": null,
       "permission": "ecosystem_season:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_putEventsIdContentPack"
     },
     {
@@ -5361,7 +5361,7 @@
       "query": null,
       "permission": "ecosystem_season:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_postEventsIdContentPackPublish"
     },
     {
@@ -11271,6 +11271,104 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_updateSettings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/content-packs",
+      "response": "ContentPackSummaryDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": "page",
+      "query": "ContentPackQueryDto",
+      "permission": "ecosystem_season:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_listContentPacks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/events/{id}/content-pack/generate",
+      "response": "ContentPackDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_generateContentPack"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/events/{id}/content-pack/unpublish",
+      "response": "ContentPackDto",
+      "body": "PlanVersionDto",
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_unpublishContentPack"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/{id}/content-pack",
+      "response": "ContentPackPublicDto",
+      "body": null,
+      "group": "season",
+      "audience": "public",
+      "shape": null,
+      "query": "ResultsDiscussionQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_contentPack"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/participation-cards",
+      "response": "ParticipationCardDto",
+      "body": null,
+      "group": "season",
+      "audience": "user",
+      "shape": "page",
+      "query": "ParticipationQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_cards"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/participation-cards/{id}",
+      "response": "ParticipationCardDto",
+      "body": null,
+      "group": "season",
+      "audience": "user",
+      "shape": null,
+      "query": "ParticipationQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_card"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/participation-cards/{id}",
+      "response": "ParticipationCardDto",
+      "body": "ParticipationPrivacyDto",
+      "group": "season",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_cardPrivacy"
     }
   ]
 }

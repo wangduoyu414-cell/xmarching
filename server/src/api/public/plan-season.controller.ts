@@ -1,4 +1,16 @@
-import { Controller, Body, Query, Get, Post, HttpCode, Req, Param, Header } from '@nestjs/common';
+import { ContentPacks } from '../../domain/ecosystem/content-packs';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  Patch,
+  HttpCode,
+  Req,
+  Param,
+  Header,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -11,6 +23,10 @@ import { Settings } from '../../domain/site/settings';
 import { FileUrlDto } from '../../domain/files/dto';
 import {
   ResultsInquiryInputDto,
+  ContentPackPublicDto,
+  ParticipationCardDto,
+  ParticipationQueryDto,
+  ParticipationPrivacyDto,
   ResultsInquiryDto,
   InquirySummaryDto,
   InquiryQueryDto,
@@ -22,6 +38,7 @@ import {
 export class PlanSeasonPublicController {
   constructor(
     private readonly inquiries: Inquiries,
+    private readonly packs: ContentPacks,
     private readonly idem: Idempotency,
     private readonly settings: Settings,
   ) {}
@@ -88,5 +105,56 @@ export class PlanSeasonPublicController {
     @Query() _q: ResultsDiscussionQueryDto,
   ) {
     return this.inquiries.discussion(id, await this.settings.language(req));
+  }
+  @Get('events/:id/content-pack')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonPublicController_contentPack' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ContentPackPublicDto)
+  async contentPack(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() _q: ResultsDiscussionQueryDto,
+  ) {
+    return this.packs.public(id, await this.settings.language(req));
+  }
+  @Get('me/participation-cards')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonPublicController_cards' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ParticipationCardDto, { page: true })
+  async cards(@Req() req: HttpRequest, @Query() q: ParticipationQueryDto) {
+    return this.packs.cards(req.principal!, q, await this.settings.language(req));
+  }
+  @Get('participation-cards/:id')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonPublicController_card' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ParticipationCardDto)
+  async card(@Req() req: HttpRequest, @Param('id') id: string, @Query() q: ParticipationQueryDto) {
+    return this.packs.cards(req.principal!, q, await this.settings.language(req), id);
+  }
+  @Patch('participation-cards/:id')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonPublicController_cardPrivacy' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ParticipationCardDto)
+  async cardPrivacy(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ParticipationPrivacyDto,
+  ) {
+    await planWrite(this.idem, req, () =>
+      this.packs.privacy(req.principal!, id, input, auditActor(req)),
+    );
+    return this.packs.cards(
+      req.principal!,
+      new ParticipationQueryDto(),
+      await this.settings.language(req),
+      id,
+    );
   }
 }

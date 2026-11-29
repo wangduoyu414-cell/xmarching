@@ -1,3 +1,4 @@
+import { ContentPacks } from '../../domain/ecosystem/content-packs';
 import { Inquiries } from '../../domain/ecosystem/inquiries';
 import { HttpRequest } from '../../common/http';
 import { auditActor, TransactionalAudit } from '../../common/audit';
@@ -17,11 +18,9 @@ import {
   Header,
   Patch,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiExtension } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   ResultsInquiryDto,
   InquiryQueryDto,
@@ -32,6 +31,8 @@ import {
   InquiryAnswerInputDto,
   ContentPackInputDto,
   ContentPackDto,
+  ContentPackQueryDto,
+  ContentPackSummaryDto,
 } from '../../domain/ecosystem/season.dto';
 import { PlanVersionDto } from '../../domain/ecosystem/shared.dto';
 
@@ -41,6 +42,7 @@ import { PlanVersionDto } from '../../domain/ecosystem/shared.dto';
 export class PlanSeasonAdminController {
   constructor(
     private readonly inquiries: Inquiries,
+    private readonly packs: ContentPacks,
     private readonly idem: Idempotency,
   ) {}
   @Get('inquiries')
@@ -127,51 +129,69 @@ export class PlanSeasonAdminController {
     );
   }
 
-  @Get('events/:id/content-pack')
-  @ApiOperation({
-    operationId: 'PlanSeasonAdminController_getEventsIdContentPack',
-    summary: 'DRAFT · GET /api/admin/v1/events/{id}/content-pack',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Get('content-packs')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_listContentPacks' })
+  @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_season:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(ContentPackDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getEventsIdContentPack() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'season',
-      operationId: 'PlanSeasonAdminController_getEventsIdContentPack',
-    });
+  @ApiDataResponse(ContentPackSummaryDto, { page: true })
+  listContentPacks(@Req() req: HttpRequest, @Query() q: ContentPackQueryDto) {
+    return this.packs.list(req.principal!, q);
   }
-
-  @Put('events/:id/content-pack')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanSeasonAdminController_putEventsIdContentPack',
-    summary: 'DRAFT · PUT /api/admin/v1/events/{id}/content-pack',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_season:write')
-  @ApiParam({ name: 'id', type: String })
+  @Get('events/:id/content-pack')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_getEventsIdContentPack' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:read')
   @ApiDataResponse(ContentPackDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  putEventsIdContentPack(@Body() _input: ContentPackInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'season',
-      operationId: 'PlanSeasonAdminController_putEventsIdContentPack',
-    });
+  getEventsIdContentPack(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.packs.get(req.principal!, id);
+  }
+  @Post('events/:id/content-pack/generate')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_generateContentPack' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:write')
+  @ApiDataResponse(ContentPackDto)
+  async generateContentPack(@Req() req: HttpRequest, @Param('id') id: string) {
+    await planWrite(this.idem, req, () => this.packs.generate(id, req.principal!, auditActor(req)));
+    return this.packs.get(req.principal!, id);
+  }
+  @Put('events/:id/content-pack')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_putEventsIdContentPack' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:write')
+  @ApiDataResponse(ContentPackDto)
+  putEventsIdContentPack(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ContentPackInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.packs.save(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('events/:id/content-pack/unpublish')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_unpublishContentPack' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:write')
+  @ApiDataResponse(ContentPackDto)
+  unpublishContentPack(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.packs.unpublish(req.principal!, id, input.version, auditActor(req)),
+    );
   }
 
   @Post('inquiries/:id/answer')
@@ -193,27 +213,20 @@ export class PlanSeasonAdminController {
   }
 
   @Post('events/:id/content-pack/publish')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanSeasonAdminController_postEventsIdContentPackPublish',
-    summary: 'DRAFT · POST /api/admin/v1/events/{id}/content-pack/publish',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_season:write')
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_postEventsIdContentPackPublish' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:write')
   @ApiDataResponse(ContentPackDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postEventsIdContentPackPublish(@Body() _input: PlanVersionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'season',
-      operationId: 'PlanSeasonAdminController_postEventsIdContentPackPublish',
-    });
+  postEventsIdContentPackPublish(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.packs.publish(req.principal!, id, input.version, auditActor(req)),
+    );
   }
 }

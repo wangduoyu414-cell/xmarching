@@ -4146,6 +4146,40 @@ model ImAccessLog {
   @@map("im_access_logs")
 }
 
+model ContentPack {
+  eventId       String @id @map("event_id") @db.Char(26)
+  status        String @default("DRAFT") @db.VarChar(20)
+  items         Json
+  newsDrafts    Json @map("news_drafts")
+  provider      String @default("MOCK") @db.VarChar(30)
+  aiGenerated   Boolean @default(true) @map("ai_generated")
+  publishedAt   DateTime? @map("published_at") @db.DateTime(3)
+  publishedBy   String? @map("published_by") @db.Char(26)
+  version       Int @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, createdAt])
+  @@map("content_packs")
+}
+
+model ParticipationCard {
+  id               String @id @db.Char(26)
+  eventId          String @map("event_id") @db.Char(26)
+  teamId           String @map("team_id") @db.Char(26)
+  showId           String @map("show_id") @db.Char(26)
+  creditId         String @map("credit_id") @db.Char(26)
+  userId           String @map("user_id") @db.Char(26)
+  visibility       String @default("PRIVATE") @db.VarChar(20)
+  version          Int @default(1)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([eventId, creditId])
+  @@index([userId, createdAt])
+  @@map("participation_cards")
+}
+
 model ResultsInquiry {
   id                 String @id @db.Char(26)
   eventId            String @map("event_id") @db.Char(26)

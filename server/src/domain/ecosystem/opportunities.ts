@@ -1,4 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { participationResumeItems } from './content-pack-sources';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
@@ -408,7 +409,11 @@ export class Opportunities implements OnApplicationBootstrap {
           });
       }
     }
-    return [...items, ...(await opportunityResumeItems(tx, userId))];
+    return [
+      ...items,
+      ...(await opportunityResumeItems(tx, userId)),
+      ...(await participationResumeItems(tx, userId)),
+    ];
   }
   apply(p: Principal, id: string, input: OpportunityApplicationInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {

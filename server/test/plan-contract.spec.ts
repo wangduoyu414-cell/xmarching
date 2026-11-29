@@ -103,7 +103,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([a-z_]+)`/g),
   ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
-  expect(NOTIFICATION_CATALOG).toHaveLength(24);
+  expect(NOTIFICATION_CATALOG).toHaveLength(25);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(
     expect.arrayContaining([
       'claim_result',
@@ -113,6 +113,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'moderation_result',
       'checklist_due',
       'inquiry_result',
+      'participation_card',
     ]),
   );
   expect(POLICY_CATALOG.find((p) => p.key === 'matching.checklistReminderDays')?.adult.number).toBe(
