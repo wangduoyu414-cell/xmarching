@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { Shell } from '@/components/Shell';
 import { TabBar } from '@/components/TabBar';
 import { Providers } from './providers';
 // 字体自托管：题名用思源黑体粗，数字用 Barlow；正文用系统字体。CJK 字体按 unicode-range 分片。
@@ -25,9 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="zh-CN">
       <body className="min-h-dvh bg-paper font-sans text-ink">
         <Providers>
-          <div className="mx-auto min-h-dvh max-w-[36rem] pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
-            {children}
-          </div>
+          <Shell>{children}</Shell>
           <TabBar />
         </Providers>
       </body>

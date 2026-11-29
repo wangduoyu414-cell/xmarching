@@ -348,16 +348,32 @@ function ParentToday() {
   );
 }
 
-/** 老师、教练、专家：工作台待办（WP2.14 接入后换成真实待办） */
+/** 老师：待点评的作业，一键进工作台（WP2.14） */
 function TeacherToday() {
+  const pending = useQuery({
+    queryKey: ['submissions', 'manage', 'SUBMITTED', 'count'],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/manage/homework-submissions', {
+          params: { query: { status: 'SUBMITTED', pageSize: 1 } },
+        }),
+      ),
+  });
+  const count = pending.data?.total ?? 0;
   return (
     <Section title="工作台">
-      <div className="card-flat px-4 py-5">
-        <p className="text-[0.9375rem] font-semibold">待批改的作业、本声部的新问题会出现在这里</p>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          邀请码、成员和声部可以在“学校与乐团管理”里处理。
-        </p>
-      </div>
+      <Link href="/teach" className="card-flat flex items-center gap-3 px-4 py-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-navy font-num text-white">
+          {pending.isSuccess ? count : '·'}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9375rem] font-semibold">
+            {count ? `${count} 份作业等你点评` : '进入工作台'}
+          </span>
+          <span className="block text-sm text-muted">出勤、请假、布置和点评作业</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+      </Link>
     </Section>
   );
 }

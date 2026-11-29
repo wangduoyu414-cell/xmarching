@@ -1,0 +1,143 @@
+'use client';
+
+import { clsx } from 'clsx';
+import { ChevronRight, Settings2 } from 'lucide-react';
+import Link from 'next/link';
+import { type ReactNode, useState } from 'react';
+import { AppBar } from '@/components/AppBar';
+import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { useMe } from '@/lib/session';
+import { canManage, ROLE_LABEL, useScopes, workScopes, type WorkScope } from '@/lib/teach';
+import { AttendancePanel } from './AttendancePanel';
+import { CampPanel } from './CampPanel';
+import { HomeworkPanel } from './HomeworkPanel';
+import { LeaveInbox } from './LeaveInbox';
+import { ReviewQueue } from './ReviewQueue';
+
+/**
+ * 教师工作台（10 号计划 WP2.14、09 §2.1 `/learn/teach`）：电脑优先，手机也能处理。
+ * 乐团：本周出勤（逐人）、待批请假、本团作业、待点评；学习营：名单、营内作业、待点评。
+ * 成员、声部、邀请码在“学校与乐团管理”。
+ */
+export function TeachHome({ initial }: { initial?: string }) {
+  const { me, loading } = useMe();
+  const scopes = useScopes(me);
+  const [picked, setPicked] = useState<string | null>(initial ?? null);
+  const list = workScopes(scopes.data ?? []);
+  const scope = list.find((s) => `${s.type}:${s.id}` === picked) ?? list[0];
+
+  return (
+    <main className="pb-8">
+      <AppBar title="工作台" />
+      {loading ? (
+        <Skeleton rows={4} />
+      ) : !me ? (
+        <LoginCard body="老师登录后，在这里看出勤、批请假、布置和点评作业。" />
+      ) : scopes.isPending ? (
+        <Skeleton rows={4} />
+      ) : scopes.isError ? (
+        <ErrorState error={scopes.error} retry={() => void scopes.refetch()} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+            {list.length > 1 &&
+              list.map((s) => {
+                const key = `${s.type}:${s.id}`;
+                const active = s === scope;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPicked(key)}
+                    className={clsx(
+                      'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
+                      active
+                        ? 'bg-navy text-white'
+                        : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                    )}
+                  >
+                    {s.type === 'CAMP' ? `学习营 · ${s.name}` : s.name}
+                  </button>
+                );
+              })}
+            {canManage(scopes.data ?? []) && (
+              <Link
+                href="/manage"
+                className="ml-auto inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-navy"
+              >
+                <Settings2 aria-hidden="true" className="size-4" />
+                学校与乐团管理
+              </Link>
+            )}
+          </div>
+          {scope ? (
+            <ScopeBoard scope={scope} />
+          ) : (
+            <Empty
+              title="还没有你带的乐团或学习营"
+              body="学校或乐团的管理员把你设为老师、教练后，这里会出现本团的出勤和作业。"
+              action={
+                canManage(scopes.data ?? []) ? (
+                  <Link href="/manage" className="btn btn-ghost btn-sm">
+                    去学校与乐团管理
+                  </Link>
+                ) : undefined
+              }
+            />
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function ScopeBoard({ scope }: { scope: WorkScope }) {
+  return (
+    <>
+      <p className="px-4 pt-3 text-sm text-muted">
+        {scope.name} · 你是{ROLE_LABEL[scope.role]}
+      </p>
+      <div className="grid gap-x-6 lg:grid-cols-2">
+        <div>
+          {scope.type === 'TEAM' ? (
+            <>
+              <AttendancePanel teamId={scope.id} />
+              <LeaveInbox teamId={scope.id} />
+            </>
+          ) : (
+            <CampPanel campId={scope.id} />
+          )}
+        </div>
+        <div>
+          <ReviewQueue scope={scope} />
+          <HomeworkPanel scope={scope} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** 列表里的一行链接（作业、提交） */
+export function RowLink({
+  href,
+  title,
+  meta,
+  tag,
+}: {
+  href: string;
+  title: string;
+  meta?: string;
+  tag?: ReactNode;
+}) {
+  return (
+    <Link href={href} className="card-flat flex items-center gap-3 px-4 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[0.9375rem] font-semibold">{title}</span>
+        {meta && <span className="mt-0.5 block truncate text-sm text-muted">{meta}</span>}
+      </span>
+      {tag}
+      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+    </Link>
+  );
+}

@@ -2,11 +2,12 @@
 
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, call } from '@/lib/client';
 import { clock, type Review, type SubmissionMedia } from '@/lib/homework';
 import { anchorActive } from '@/lib/shapes';
 import { ShapeLayer } from './ShapeLayer';
+import { useMediaSource } from './useMediaSource';
 
 /**
  * 按拍点评播放器（WP2.11“老师的标注在学生端对位显示”）。
@@ -36,30 +37,7 @@ export function ReviewPlayer({
     .filter((r) => anchorActive(r.anchor, ms))
     .flatMap((r) => r.anchor.shapes ?? []);
 
-  // HLS：Safari 和微信能直接播；其他浏览器按需加载 hls.js
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const src = media.hlsUrl ?? media.url;
-    if (!src) return;
-    if (!media.hlsUrl || element.canPlayType('application/vnd.apple.mpegurl')) {
-      element.src = src;
-      return;
-    }
-    let destroyed = false;
-    let hls: { destroy: () => void } | null = null;
-    void import('hls.js').then(({ default: Hls }) => {
-      if (destroyed || !Hls.isSupported()) return;
-      const instance = new Hls();
-      instance.loadSource(src);
-      instance.attachMedia(element);
-      hls = instance;
-    });
-    return () => {
-      destroyed = true;
-      hls?.destroy();
-    };
-  }, [media.hlsUrl, media.url]);
+  useMediaSource(ref, media);
 
   const seek = (startMs: number) => {
     const element = ref.current;

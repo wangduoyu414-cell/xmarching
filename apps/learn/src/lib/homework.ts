@@ -75,11 +75,13 @@ export async function uploadMedia(
   file: Blob,
   fileName: string,
   onProgress: (ratio: number) => void,
+  /** 学生交的录像录音用 HOMEWORK_MEDIA，老师的语音点评用 HOMEWORK_FEEDBACK */
+  purpose: 'HOMEWORK_MEDIA' | 'HOMEWORK_FEEDBACK' = 'HOMEWORK_MEDIA',
 ): Promise<string> {
   const contentType = baseType(file.type) || 'application/octet-stream';
   const policy = await call(() =>
     api.POST('/api/v1/uploads/policy', {
-      body: { fileName, contentType, size: file.size, purpose: 'HOMEWORK_MEDIA' },
+      body: { fileName, contentType, size: file.size, purpose },
     }),
   );
   const form = new FormData();

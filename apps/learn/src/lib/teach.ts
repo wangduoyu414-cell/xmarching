@@ -1,0 +1,84 @@
+/**
+ * 教师工作台（10 号计划 WP2.14、09 §2.1）：老师按自己管理的范围工作。
+ * 范围来自 GET /me/scopes（范围角色），乐团和学习营分开；学校与乐团的成员管理在 /manage。
+ */
+import { useQuery } from '@tanstack/react-query';
+import type { ResponseData } from '@xmarching/api-types';
+import { api, call, type Me } from './client';
+
+export type ScopeRole = ResponseData<'/api/v1/me/scopes', 'get'>[number];
+export type TeamAttendance = ResponseData<'/api/v1/teams/{id}/attendance', 'get'>;
+export type ManagedMember = ResponseData<
+  '/api/v1/manage/teams/{id}/members',
+  'get'
+>['items'][number];
+export type ManagedHomework = ResponseData<'/api/v1/manage/homework', 'get'>['items'][number];
+export type ManagedSubmission = ResponseData<
+  '/api/v1/manage/homework-submissions',
+  'get'
+>['items'][number];
+
+export const ROLE_LABEL: Record<ScopeRole['role'], string> = {
+  REGION_ADMIN: '区域负责人',
+  SCHOOL_ADMIN: '学校管理员',
+  TEAM_ADMIN: '乐团管理员',
+  TEAM_COACH: '教练',
+  SECTION_LEADER: '声部长',
+  CHANNEL_ADMIN: '频道管理员',
+  MODERATOR: '版主',
+  ORG_ADMIN: '机构管理员',
+  ORG_STAFF: '机构成员',
+  CAMP_HEAD: '营负责人',
+};
+
+/** 工作台里能切换的范围：我带的乐团、我负责的学习营 */
+export type WorkScope = {
+  type: 'TEAM' | 'CAMP';
+  id: string;
+  name: string;
+  role: ScopeRole['role'];
+};
+
+const TEAM_ROLES: ScopeRole['role'][] = ['TEAM_ADMIN', 'TEAM_COACH', 'SECTION_LEADER'];
+
+export function useScopes(me: Me | null | undefined) {
+  return useQuery({
+    queryKey: ['my-scopes'],
+    queryFn: () => call(() => api.GET('/api/v1/me/scopes')),
+    enabled: Boolean(me),
+    select: (rows) => rows.filter((r) => r.status === 'ACTIVE'),
+  });
+}
+
+export function workScopes(roles: ScopeRole[]): WorkScope[] {
+  const seen = new Set<string>();
+  const out: WorkScope[] = [];
+  for (const r of roles) {
+    const type =
+      r.scopeType === 'TEAM' && TEAM_ROLES.includes(r.role)
+        ? 'TEAM'
+        : r.scopeType === 'CAMP' && r.role === 'CAMP_HEAD'
+          ? 'CAMP'
+          : null;
+    if (!type || seen.has(`${type}:${r.scopeId}`)) continue;
+    seen.add(`${type}:${r.scopeId}`);
+    out.push({ type, id: r.scopeId, name: r.name || r.label || '未命名', role: r.role });
+  }
+  return out;
+}
+
+/** 有学校、乐团或区域的管理角色时，工作台给出“学校与乐团管理”的入口 */
+export function canManage(roles: ScopeRole[]): boolean {
+  return roles.some((r) => ['REGION_ADMIN', 'SCHOOL_ADMIN', 'TEAM_ADMIN'].includes(r.role));
+}
+
+/** 北京时间的 datetime-local 值（YYYY-MM-DDTHH:mm）转成带时区的时间 */
+export function beijingInputToIso(value: string): string {
+  return new Date(`${value}:00+08:00`).toISOString();
+}
+
+/** 几天后的同一时刻，按北京时间给 datetime-local 用 */
+export function beijingInputAfter(days: number, hour = 20): string {
+  const d = new Date(Date.now() + 8 * 3_600_000 + days * 86_400_000);
+  return `${d.toISOString().slice(0, 10)}T${String(hour).padStart(2, '0')}:00`;
+}
