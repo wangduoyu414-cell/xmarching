@@ -4,10 +4,10 @@
 
 ## 当前发布与凭据
 
-- 当前 API 为 `fba74e765ebdfb2b30eb954934d9fd8414e76586`；官网、学堂、后台为联合构建 `74b07b136ebd537e7a556941aa9ae19bda8f9beb`。current 指向 `/srv/xmarching/releases/fba74e765ebd`，源码清单 SHA-256 为 `a4112ee08f9d9d6afa4815f695509ec52a5c63153d87f29f44a796565e0381dd`。各组件 Linux amd64 摘要与来源见该目录 `RELEASE.json`，运行核验见 `RECEIPT.json`；使用 compose + upgrade，不叠加 backend-only。
-- 2026-11-29 联合更新已含 Claude 的 `31a67c0` 作业重交与 `3b64cea` 档案页面，以及当前已完成的后端/后台。累计 69 项迁移，0 未完成；未运行 seed，原 5 篇文章、1 个用户保留，课程/课时仍为 0，19 个开关全关。部署不代表尚未接通的前台业务或真实外部服务已验收。
-- 联合更新前备份 `xmarching-20261129T081149Z-4185170.sql.gz` 完成 SHA/gzip、隔离恢复与 43→69 升级演练，随后停旧 API/worker、迁移并更新四应用。最后两处链接修复前另备份 `xmarching-20261129T083125Z-56009.sql.gz` 并核对 SHA/gzip；仅替换 API，未重跑迁移或重建前台。临时库、账号、私有配置及传输隧道均已清理，见 `server/.local/full-plan/beijing-69-*`。
-- 联合更新为分步行为升级（C）；历史迁移和新 worker 已越过旧 API 的回切边界，按前滚修复处理。最终小补丁仅改年鉴跳转、搜索故障回退首页，依赖/schema/前台不变。必要源码、最近 3 份数据库备份与仍需的镜像层保留；11 月 8 日的旧镜像压缩包已在 11 月 29 日支持维护中删除。
+- 当前四应用统一为 `41490f3eb14b02e13499c4874b1af7f6f43e6cbc`，current 指向 `/srv/xmarching/releases/41490f3eb14b`；源码清单 SHA-256 为 `094f165fa80f43ac32a0b89caeb93c0ae9900aef7eafa260ac8d789b5a6055e8`。Linux amd64 镜像摘要见 `RELEASE.json`，运行核验见 `RECEIPT.json`、`HTTP-CHECKS.json`；compose + upgrade 禁用安装 seed。
+- 2026-11-29 已联合更新 Claude 第 1 批（`76f4d3f` 交接）和 FR-32/34：老师/管理员工作台、乐团页、学习营、权益及隐私页面，并含已提交的首页配置与社区入口；不代表第 2 批已交付。仍为 69 项迁移、0 未完成，原 5 篇文章、1 个用户保留，课程/课时 0，19 个新开关全关。只核验入口、资源和 API，不代表关闭功能的业务或真机已验收；FR-35/36 随后续批次部署。
+- 本次更新前备份 `xmarching-20261129T112707Z-613783.sql.gz` 并核对 SHA/gzip；依赖和 schema 未变，未运行迁移或 seed。此前 `xmarching-20261129T081149Z-4185170.sql.gz` 已完成隔离恢复及 43→69 升级演练，另保留 `xmarching-20261129T083125Z-56009.sql.gz`，共最近 3 份数据库快照及唯一媒体备份。
+- 本次为兼容增量（B），新功能保持关闭；从即时前版 `fba74e7` 回退须核对四应用、开关和新会话，优先前滚修复。69 迁移前的旧 API/worker 已越过回切边界，不能盲回切。保留即时前版和必要恢复资料；旧压缩镜像归档已在支持维护中删除。
 - `/srv/xmarching/shared/acceptance.env` 和 `access.txt` 仅 root 可读。前者是运行配置，后者只含验收人员需要的入口与账号。验收时已完成管理员首次改密，交接卡中为可登录的当前密码。前台验收账号使用测试邮箱，与注册协议及真实用户资料分开。交接卡只列官网测试账号和后台管理账号。
 - 宿主 Nginx 的专属站点为 `/etc/nginx/sites-available/xmarching-acceptance`，共用片段为 `/etc/nginx/snippets/xmarching-acceptance.conf`。两个域名都关闭 HTTP Basic 验证。曾通过浏览器验证的访客再次打开页面时，响应会清除旧的 `xm_qa` Cookie。上传由应用发放签名，私有文件由对象存储验证访问权限。
 - `init-credentials.py` 仅用于首次创建全套凭据，拒绝覆盖已有配置。`create-member.cjs` 在明确的北京验收环境内创建一个合成访客，只从标准输入读密码。密码卡、数据库导出和密钥保存在受限目录。
@@ -22,7 +22,7 @@
 以下命令在北京主机的受限管理会话中运行，按实际发布目录设置版本，不要将读取到的密钥输出到终端日志。
 
 ```sh
-release=fba74e765ebd
+release=41490f3eb14b
 base=/srv/xmarching/releases/$release
 dc() {
   sudo -n env RELEASE_ID="$release" docker compose \
@@ -40,15 +40,15 @@ sudo -n env RELEASE_ID="$release" bash "$base/source/deploy/backup-mysql.sh" \
   /srv/xmarching/shared/acceptance.env "$base/ops/compose.yml" /srv/xmarching/backups
 ```
 
-**本轮 API 只支持前滚修复，不支持盲回切。** 除迁移收窄字段外，新增作业、年度回顾、学堂订单定时任务也不兼容旧 worker；旧镜像保留不等于回切验收通过。
+**不能盲回切 69 项迁移之前的旧 API。** 本批 schema 未变；旧版本恢复限制以上方当前发布记录为准，保留镜像不等于完成回切验收。
 
-2026-11-29 支持维护清理了 5 个无引用旧发布、旧应用镜像/压缩包和 5 份被新快照覆盖的数据库备份，释放约 663 MiB；根卷可用约 1.95 GiB（2,089,152,512 字节）。保留最近 3 份数据库备份和唯一媒体备份，SHA/gzip 与健康通过，见 `server/.local/full-plan/beijing-support-cleanup.log`。未动其他项目或数据卷。普通更新预留 0.5–1 GiB，依赖大改预留 1.5–2.5 GiB；建议系统盘扩 40 GiB 至 80 GiB、保持至少 5 GiB 空余，详见[账号与空间清单](../../docs/handoff/backend-accounts-checklist.md)。临时 registry 和回环 SSH 通道均已关闭。
+2026-11-29 支持维护先清理 5 个无引用旧发布、旧应用镜像/压缩包和 5 份被新快照覆盖的数据库备份，释放约 663 MiB。第 1 批发布后再淘汰 1 份旧快照，根卷现余约 1.56 GiB（1,672,830,976 字节）；本批实际使用约 388 MiB。保留最近 3 份数据库备份和唯一媒体备份，SHA/gzip 与健康通过，见 `server/.local/full-plan/beijing-support-cleanup.log`。未动其他项目或数据卷。普通更新预留 0.5–1 GiB，依赖大改预留 1.5–2.5 GiB；建议系统盘扩 40 GiB 至 80 GiB、保持至少 5 GiB 空余，详见[账号与空间清单](../../docs/handoff/backend-accounts-checklist.md)。临时 registry 和回环 SSH 通道均已关闭。
 
 邮件验证流转至隔离 Mailpit，管理员可经 SSH 查看验收收件箱；短信测试不向运营商发信。线上支付关闭，后台打开配置页即可核对当前状态。正式放开前的业务、资质与供应商验收见[甲方清单](../../docs/handoff/client-launch-checklist.md)。
 
 ## 当前访问实测
 
-联合候选 42 项 HTTPS 检查通过，覆盖官网、学堂、后台及 JS/CSS、公开接口、开关和管理员登录后读取/退出；最终 API 补丁再核对 8 项健康、权限和登录读取检查。机构开关关闭时目录页 404、品类 API 403 为预期；不存在的节目/人物列表页未计作通过。浏览器确认官网首页、学堂入口及课程筹备空状态、后台登录表单，三页控制台无错误；后台首次导航超时后读取现有标签确认表单，未重提操作。证据为 `beijing-69-http.json`、`beijing-69-final-http.json` 和 `beijing-69-browser.log`。真实供应商、微信真机、媒体负载及尚未接通的前台业务仍待对应验收。
+当前批次 32 项 HTTPS 检查通过：官网、学堂各入口及 JS/CSS，后台入口与资源，API 健康、19 开关关闭、语言参数、管理员登录读取/退出。未授权读取返回 401、关闭功能返回 403 为预期。证据为 `server/.local/full-plan/beijing-batch1-{http,js,readiness,finalize,cleanup}.log` 与 `beijing-batch1-http.json`。构建首次因临时通道中断失败，恢复后通过；就绪脚本的后台 health 字段、两处探测路径和一个缺失查询参数已修正，失败记录保留，未重复切换应用。真实供应商、微信真机、媒体负载与关闭功能的业务流程仍待验收。
 
 ## 首次部署时的验收记录
 

@@ -6,7 +6,7 @@
 - 状态依次是：未开始 → 契约 → 进行中 → 代码完成 → 本地通过 → 已部署（验收站）→ 真实验收。不涉及的写“—”。
 - “顺序”是 next-steps §4 里 GPT 的步骤号；官网和学堂的页面跟着对应步骤做。
 - 后端证据写在对应格；下列日志路径均相对 `server/.local/full-plan/`。外部平台未实测的保持待账号/设备，不用本地或 MOCK 代替。
-- 北京验收站（2026-11-29）：API `fba74e7`；官网、学堂、后台 `74b07b1`（含 Claude 的 31a67c0、3b64cea）。69 迁移、19 开关全关、未 seed，覆盖当前已完成后端/后台；尚未接前台的模块不计联合业务验收。备份隔离恢复及 42 项联合检查、最终 API 8 项检查见 `beijing-69-{probe-migrate,http,final-cutover,final-http,finalize,browser,cleanup}.log`；版本摘要和恢复限制见 [验收站维护](../../deploy/beijing-acceptance/README.md)。
+- 北京验收站（2026-11-29）：第 1 批四应用统一 `41490f3`（含 Claude 的 `76f4d3f` 交接与 FR-32/34）。更新前备份并校验，69 迁移、19 开关全关、未 seed；32 项入口/资源/API/后台会话检查通过，`beijing-batch1-{http,js,readiness,finalize,cleanup}.log`。关闭功能的业务与真机未验；FR-35/36 待下一批部署。根卷余约 1.56 GiB，版本摘要和恢复限制见 [验收站维护](../../deploy/beijing-acceptance/README.md)。
 
 ## 进行中的两条线
 
