@@ -6,6 +6,21 @@ export async function seedKnowledgeDemo(db: PrismaClient, adminId: string) {
     !['development', 'test'].includes(process.env.NODE_ENV ?? '')
   )
     return;
+  await db.annualElection.upsert({
+    where: { id: demoId('election:annual') },
+    update: {},
+    create: {
+      id: demoId('election:annual'),
+      slug: 'demo-annual-election',
+      year: 2026,
+      title: '年度贡献评选（演示草稿）',
+      rules: '免费提名，由有效认证的专业委员会和同行独立评议；运营核验利益关系后公布结果。',
+      categories: ['年度贡献'],
+      committeePersonIds: [],
+      nominationClosesAt: new Date('2026-12-10T16:00:00Z'),
+      reviewClosesAt: new Date('2026-12-20T16:00:00Z'),
+    },
+  });
   const course = await db.course.findUnique({ where: { slug: 'demo-learning-introduction' } });
   await db.knowledgeTopic.upsert({
     where: { id: demoId('knowledge:topic') },

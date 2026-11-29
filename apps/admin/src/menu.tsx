@@ -35,6 +35,7 @@ export const MENU: MenuNode[] = [
     name: ['社区生态', 'Ecosystem'],
     icon: <TeamOutlined />,
     children: [
+      {path: '/ecosystem/elections', name: ['年度评选', 'Annual elections'], permission: 'ecosystem_knowledge:read'},
       {
         path: '/ecosystem/knowledge',
         name: ['知识卡与专题', 'Knowledge and topics'],

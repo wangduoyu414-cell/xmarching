@@ -1,3 +1,6 @@
+import { Elections } from './domain/ecosystem/elections';
+import { PlanElectionsAdminController } from './api/admin/plan-elections.controller';
+import { PlanElectionsPublicController } from './api/public/plan-elections.controller';
 import { Knowledge } from './domain/ecosystem/knowledge';
 import { MarketAccess } from './domain/ecosystem/market-access';
 import { Market } from './domain/ecosystem/market';
@@ -314,6 +317,8 @@ import { CommunityProviders } from './infra/community-providers';
     PlanGearAdminController,
     PlanGraphPublicController,
     PlanGraphAdminController,
+    PlanElectionsPublicController,
+    PlanElectionsAdminController,
     PlanKnowledgePublicController,
     PlanKnowledgeAdminController,
     PlanLearningPublicController,
@@ -426,6 +431,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    Elections,
     Knowledge,
     CommunityProviders,
     Community,

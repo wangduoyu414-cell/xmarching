@@ -39,6 +39,7 @@ export const optionSources: Record<string, string> = {
   musicId: 'music',
   personId: 'people',
   authorPersonIds: 'people',
+  committeePersonIds: 'people',
   reviewerUserId: 'card-reviewers',
   mentorPersonId: 'people',
   menteePersonId: 'people',

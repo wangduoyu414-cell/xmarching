@@ -4596,3 +4596,58 @@ model KnowledgeTopic {
   @@index([status,publishAt])
   @@map("knowledge_topics")
 }
+
+model AnnualElection {
+  id String @id @db.Char(26)
+  slug String @unique @db.VarChar(200)
+  year Int
+  title String @db.VarChar(200)
+  rules String @db.Text
+  categories Json
+  committeePersonIds Json @map("committee_person_ids")
+  nominationClosesAt DateTime @map("nomination_closes_at") @db.DateTime(3)
+  reviewClosesAt DateTime @map("review_closes_at") @db.DateTime(3)
+  minCommittee Int @default(1) @map("min_committee")
+  minPeers Int @default(1) @map("min_peers")
+  status String @default("DRAFT") @db.VarChar(20)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  nominations ElectionNomination[]
+  @@index([status, year])
+  @@map("annual_elections")
+}
+model ElectionNomination {
+  id String @id @db.Char(26)
+  electionId String @map("election_id") @db.Char(26)
+  category String @db.VarChar(100)
+  targetType String @map("target_type") @db.VarChar(20)
+  targetId String @map("target_id") @db.Char(26)
+  nominatorId String? @map("nominator_id") @db.Char(26)
+  reason String @db.Text
+  citation String @db.Text
+  status String @default("SUBMITTED") @db.VarChar(20)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  election AnnualElection @relation(fields:[electionId], references:[id])
+  reviews ElectionPeerReview[]
+  @@unique([electionId,category,targetType,targetId])
+  @@index([nominatorId,status])
+  @@map("election_nominations")
+}
+model ElectionPeerReview {
+  id String @id @db.Char(26)
+  nominationId String @map("nomination_id") @db.Char(26)
+  reviewerId String? @map("reviewer_id") @db.Char(26)
+  role String @db.VarChar(20)
+  decision String @db.VarChar(20)
+  comment String @db.Text
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  nomination ElectionNomination @relation(fields:[nominationId], references:[id])
+  @@unique([nominationId,reviewerId])
+  @@index([reviewerId])
+  @@map("election_peer_reviews")
+}

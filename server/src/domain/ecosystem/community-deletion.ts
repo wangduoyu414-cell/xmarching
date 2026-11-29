@@ -2,6 +2,14 @@ import { Prisma } from '../../generated/prisma/client';
 
 /** Runs inside the existing account deletion transaction, before comments/files are erased. */
 export async function deleteCommunityAccount(tx: Prisma.TransactionClient, userId: string) {
+  await tx.electionPeerReview.updateMany({
+    where: { reviewerId: userId },
+    data: { reviewerId: null, comment: '已注销用户', version: { increment: 1 } },
+  });
+  await tx.electionNomination.updateMany({
+    where: { nominatorId: userId },
+    data: { nominatorId: null, reason: '已注销用户', version: { increment: 1 } },
+  });
   await tx.clinicSubmission.updateMany({
     where: { submittedBy: userId },
     data: {
