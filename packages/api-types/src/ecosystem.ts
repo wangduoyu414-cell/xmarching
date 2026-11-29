@@ -2028,6 +2028,13 @@ export const ecosystemCatalog = {
       audience: 'USER',
     },
     {
+      key: 'certificate_issued',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
       key: 'verification_result',
       category: 'APPLICATIONS',
       timing: 'IMMEDIATE',

@@ -1,5 +1,4 @@
-import { opportunityResumeItems } from './opportunity-rules';
-import { participationResumeItems } from './content-pack-sources';
+import { resumeSources } from './resume-sources';
 import { Injectable } from '@nestjs/common';
 import { Locale, resolveText } from '../../common/i18n';
 import { CreditPublicDto } from './graph-public.dto';
@@ -618,6 +617,38 @@ export class GraphRelations {
   async resume(id: string, lang = 'zh-CN') {
     return this.access.db.client.$transaction(async (tx) => {
       const person = (await this.catalog.publicRow(tx, 'people', id)) as unknown as Person;
+      if (person.userId) {
+        const resume = await resumeSources(tx, person.userId, this.access, this.policies, lang);
+        const codes = await tx.verifyCode.findMany({
+          where: {
+            targetType: 'CREDIT',
+            targetId: { in: resume.items.filter((i) => i.kind === 'CREDIT').map((i) => i.id) },
+            revokedAt: null,
+          },
+          orderBy: { createdAt: 'asc' },
+        });
+        return {
+          person: this.catalog.view('people', person, true),
+          items: resume.items
+            .filter((i) => i.visibility === 'PUBLIC')
+            .map((i) => {
+              const code =
+                i.kind === 'CREDIT' ? codes.find((c) => c.targetId === i.id)?.code : undefined;
+              return {
+                id: i.id,
+                kind: i.kind,
+                title: i.title,
+                year: i.year,
+                subjectId: i.subjectId,
+                slug: i.source.path.split('/').pop() ?? i.subjectId,
+                source: i.source,
+                ...(code ? { verifyCode: code } : {}),
+                ...(i.role ? { role: i.role } : {}),
+                ...(i.toYear != null ? { toYear: i.toYear } : {}),
+              };
+            }),
+        };
+      }
       const locales = await tx.locale.findMany();
       const credits = await tx.credit.findMany({
         where: { subjectType: 'PERSON', subjectId: person.id, status: 'CONFIRMED' },
@@ -685,20 +716,6 @@ export class GraphRelations {
           subjectId: show.id,
         });
       }
-      if (person.userId)
-        items.push(
-          ...(await participationResumeItems(tx, person.userId, true)).map((item) => ({
-            ...item,
-            slug: item.subjectId,
-          })),
-        );
-      if (person.userId)
-        items.push(
-          ...(await opportunityResumeItems(tx, person.userId, true)).map((item) => ({
-            ...item,
-            slug: item.subjectId,
-          })),
-        );
       const codes = await tx.verifyCode.findMany({
         where: {
           targetType: 'CREDIT',

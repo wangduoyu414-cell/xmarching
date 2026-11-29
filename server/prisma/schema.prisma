@@ -4146,6 +4146,46 @@ model ImAccessLog {
   @@map("im_access_logs")
 }
 
+model ResumePrivacy {
+  userId     String @map("user_id") @db.Char(26)
+  itemKey    String @map("item_key") @db.VarChar(100)
+  visibility String @default("PRIVATE") @db.VarChar(20)
+  version    Int @default(1)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@id([userId, itemKey])
+  @@map("resume_privacy")
+}
+
+model ResumeCertificate {
+  id         String @id @db.Char(26)
+  userId     String @map("user_id") @db.Char(26)
+  sourceKey  String @map("source_key") @db.VarChar(100)
+  sourceFingerprint String @map("source_fingerprint") @db.Char(64)
+  title      String @db.VarChar(200)
+  status     String @default("ACTIVE") @db.VarChar(20)
+  issuedBy   String @map("issued_by") @db.Char(26)
+  issuedAt   DateTime @default(now()) @map("issued_at") @db.DateTime(3)
+  expiresAt  DateTime? @map("expires_at") @db.DateTime(3)
+  reason     String @db.VarChar(500)
+  version    Int @default(1)
+  @@index([userId, status])
+  @@map("resume_certificates")
+}
+
+model ResumeExport {
+  id          String @id @db.Char(26)
+  userId      String @map("user_id") @db.Char(26)
+  itemKeys    Json @map("item_keys")
+  fingerprint String @db.Char(64)
+  format      String @db.VarChar(20)
+  visibility  String @db.VarChar(20)
+  lang        String @db.VarChar(10)
+  verifyCode  String @unique @map("verify_code") @db.VarChar(32)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@index([userId, createdAt])
+  @@map("resume_exports")
+}
+
 model ContentPack {
   eventId       String @id @map("event_id") @db.Char(26)
   status        String @default("DRAFT") @db.VarChar(20)

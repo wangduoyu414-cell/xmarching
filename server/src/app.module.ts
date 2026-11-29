@@ -1,6 +1,9 @@
 import { Companion } from './domain/ecosystem/companion';
 import { Inquiries } from './domain/ecosystem/inquiries';
 import { ContentPacks } from './domain/ecosystem/content-packs';
+import { Resumes } from './domain/ecosystem/resume';
+import { ResumePublicController } from './api/public/resume.controller';
+import { ResumeAdminController } from './api/admin/resume.controller';
 import { ContentPackProviders } from './infra/content-pack-provider';
 import { CompanionSources } from './domain/ecosystem/companion-sources';
 import { CompanionProviders } from './infra/companion-provider';
@@ -310,6 +313,8 @@ import { CommunityProviders } from './infra/community-providers';
     PlanSchoolsPublicController,
     PlanSchoolsAdminController,
     PlanSeasonPublicController,
+    ResumePublicController,
+    ResumeAdminController,
     PlanSeasonAdminController,
 
     MarketingAdminController,
@@ -483,6 +488,7 @@ import { CommunityProviders } from './infra/community-providers';
     Companion,
     Inquiries,
     ContentPacks,
+    Resumes,
     ContentPackProviders,
     CompanionSources,
     CompanionProviders,

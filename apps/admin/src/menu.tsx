@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/resume-certificates',
+        name: ['履历与记录证明', 'Resume certificates'],
+        permission: 'ecosystem_graph:read',
+      },
+      {
         path: '/ecosystem/content-packs',
         name: ['赛后内容包', 'Content packs'],
         permission: 'ecosystem_season:read',

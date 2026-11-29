@@ -19,7 +19,7 @@
 
 | 工作包 | 优先级 | 顺序 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|---|---|
-| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：812 操作（750 实现、22 沿用、40 草案），契约与类型已同步；`content-packs-{openapi,rules-contract,api-types-check}.log`。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
+| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：823 操作（761 实现、22 沿用、40 草案），契约与类型同步；`resume-{openapi,rules-contract,api-types-check}.log`。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
 | WP0.2 技术实测 | P0 | 13 | 海报渲染及共用登录本地流程完成；`server/.local/phase0-poster/results.json`、`server/.local/phase0-learn/http-results.json`。负载与真实平台留在步骤 13。 | 微信内姿态帧率、iOS 录像录音：未开始 | 内容安全、TRTC、服务号：待账号 |
 | WP0.3 数据盘点与实体草稿 | P0 | 4 | 代码完成、本地流程完成：历史档案转换及重放不覆盖人工数据；`history-e2e.log`, `history-{applied,replayed}.json`。北京未执行转换。 | — | — |
 | WP0.4 设计稿 | P0 | 6 | — | 改为直接做真页面；学堂首页和课程页先给你看 | — |
@@ -56,7 +56,7 @@
 | WP2.14 教师工作台 v1 `/learn/teach` | P0 | 6 | 请假/周出勤、乐团/声部/营作业列表、评分、按拍点评及营内名单接口代码与本地完成；教师前端待接。见 WP1.10 / WP2.11 / [学习营](backend-frontend-requests-report.md)。 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP3.1 赛季清单 | P0 | 8 | 代码完成、本地流程完成：报名生成、指派/依赖、需求关联、提醒与后台；51 迁移，1 关键端到端、2 规则单元、6 契约及后台保存通过，见 `checklists-{e2e-accepted,unit-contract,contract,ui-cleanup}.log`。外部平台实测不涉及；知识卡关联待步骤 12。 | 未开始 | — |
 | WP3.2 机会与招募 | P0 | 8 | 代码完成、本地流程完成：机会审核、私密投递、家长同意与履历确认；`opportunities-{e2e,unit-contract,ui-cleanup}.log`。 | 未开始 | — |
-| WP3.3 履历与证书导出 | P0 | 10 | 未开始 | 未开始 | — |
+| WP3.3 履历与证书导出 | P0 | 10 | 代码完成、本地流程完成：57 迁移、逐项隐私、PDF/海报与可撤销核验、后台记录证明；1 端到端、8 规则/契约、后台构建与实际文件生成通过，`resume-{e2e,rules-contract,admin-build,final-seed-render}.log`。外部平台不涉及；北京扫码及 Linux 字体待联合验收。 | 未开始 | — |
 | WP3.4 评价 | P1 | 8 | 代码完成、本地流程完成：成交评价、回复、审核与举报；`matching-final-e2e.log`。 | 未开始 | — |
 | WP3.5 平台收款模式 | P1 | 10 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 支付分账：待开通 |
 | WP3.6 成绩讨论规则与成绩问询 | P0 | 10 | 代码完成、本地流程完成：55 迁移、固定发布时点、冷静期/评委审核、认证领队私密问询、运营答复及人工匿名汇总；1 端到端、12 规则/契约、后台构建通过，`inquiries-{e2e-final,unit-contract-final,admin-first}.log`。复用后台表单未重复浏览器点击；内容安全外部实测仍仅 MOCK。 | 未开始 | — |

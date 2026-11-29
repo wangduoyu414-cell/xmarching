@@ -1,6 +1,7 @@
 import { CompanionPage } from './ecosystem/CompanionPage';
 import { InquiriesPage } from './ecosystem/InquiriesPage';
 import { ContentPacksPage } from './ecosystem/ContentPacksPage';
+import { ResumeCertificatesPage } from './ecosystem/ResumeCertificatesPage';
 import { ImPage } from './ecosystem/ImPage';
 import { LivePage } from './ecosystem/LivePage';
 import { ChecklistsPage } from './ecosystem/ChecklistsPage';
@@ -63,6 +64,7 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/ecosystem/companion': () => <CompanionPage />,
   '/ecosystem/inquiries': () => <InquiriesPage />,
   '/ecosystem/content-packs': () => <ContentPacksPage />,
+  '/ecosystem/resume-certificates': () => <ResumeCertificatesPage />,
   '/ecosystem/im': () => <ImPage />,
   '/ecosystem/live': () => <LivePage />,
   '/ecosystem/checklists': () => <ChecklistsPage />,

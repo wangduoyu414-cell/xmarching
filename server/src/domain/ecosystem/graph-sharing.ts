@@ -26,6 +26,7 @@ import { EcosystemPolicies } from './policies';
 import { schoolRecord } from './school-access';
 import { renderSharePoster } from './share-poster';
 import { PlanListQueryDto } from './shared.dto';
+import { currentResumeExport, resumeSources } from './resume-sources';
 
 const label = (value: unknown): string => {
   if (typeof value === 'string') return value;
@@ -56,6 +57,40 @@ export class GraphSharing {
     if (!(await tx.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled) return null;
     const base = { id, deletedAt: null, status: 'PUBLISHED' };
     switch (type) {
+      case 'RESUME_EXPORT': {
+        const current = await currentResumeExport(tx, id, this.access, this.policies);
+        if (!current) return null;
+        if (current.row.visibility === 'PUBLIC') {
+          const person = await tx.person.findFirst({ where: { userId: current.row.userId } });
+          if (!person || !(await this.access.personPublic(tx, person))) return null;
+          return {
+            title: current.resume.displayName,
+            path: '/people/' + person.slug,
+            source: '联盟核验 · ' + current.items.length + ' 项当前有效来源记录',
+          };
+        }
+        return {
+          title: '联盟核验',
+          path: '/verify/' + current.row.verifyCode,
+          source: current.items.length + ' 项当前有效来源记录；个人信息不公开',
+        };
+      }
+      case 'CERTIFICATE': {
+        const certificate = await tx.resumeCertificate.findUnique({ where: { id } });
+        if (!certificate) return null;
+        const person = await tx.person.findFirst({ where: { userId: certificate.userId } });
+        if (!person || !(await this.access.personPublic(tx, person))) return null;
+        const item = (
+          await resumeSources(tx, certificate.userId, this.access, this.policies)
+        ).items.find((i) => i.key === 'CERTIFICATE:' + id && i.visibility === 'PUBLIC');
+        return item
+          ? {
+              title: person.displayName + ' · ' + item.title,
+              path: '/people/' + person.slug,
+              source: item.source.label,
+            }
+          : null;
+      }
       case 'GEAR': {
         if (!(await tx.featureFlag.findUnique({ where: { key: 'gear' } }))?.enabled) return null;
         const r = await tx.gearModel.findFirst({ where: { ...publicGearWhere(), id } });
@@ -96,6 +131,15 @@ export class GraphSharing {
       case 'CREDIT': {
         const r = await tx.credit.findFirst({ where: { id, status: 'CONFIRMED' } });
         if (!r?.subjectId || !['PERSON', 'ORG'].includes(r.subjectType)) return null;
+        if (r.subjectType === 'PERSON') {
+          const person = await tx.person.findUnique({ where: { id: r.subjectId } });
+          if (person?.userId) {
+            const privacy = await tx.resumePrivacy.findUnique({
+              where: { userId_itemKey: { userId: person.userId, itemKey: 'CREDIT:' + r.id } },
+            });
+            if (privacy && privacy.visibility !== 'PUBLIC') return null;
+          }
+        }
         const [show, subject] = await Promise.all([
           this.target(tx, 'SHOW', r.showId),
           this.target(tx, r.subjectType, r.subjectId),
@@ -292,7 +336,9 @@ export class GraphSharing {
   }
   async create(p: Principal, input: ShareCardInputDto, actor: AuditActor): Promise<ShareCardDto> {
     if (
-      !['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD'].includes(input.targetType)
+      !['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD', 'CERTIFICATE'].includes(
+        input.targetType,
+      )
     )
       throw new BizException('NOT_IMPLEMENTED', 501);
     if ((input.targetType === 'PARTICIPATION_CARD') !== (input.template === 'PARTICIPATION'))

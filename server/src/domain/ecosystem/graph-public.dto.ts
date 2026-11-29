@@ -1,3 +1,4 @@
+import { ResumeSourceDto } from './resume.dto';
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { ImageDto } from '../auth/user-response.dto';
@@ -42,6 +43,7 @@ export class PersonPublicCardDto extends I18nInfoDto {
   @ApiPropertyOptional() city?: string;
 }
 export class PublicResumeItemDto extends ResumeItemDto {
+  @ApiPropertyOptional({ type: () => ResumeSourceDto }) source?: ResumeSourceDto;
   @ApiProperty() slug!: string;
   @ApiPropertyOptional() role?: string;
   @ApiPropertyOptional({ type: 'integer' }) toYear?: number;

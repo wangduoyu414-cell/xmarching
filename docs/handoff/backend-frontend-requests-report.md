@@ -23,6 +23,12 @@
 - `GET events/{id}/content-pack?lang=` 返回人工发布的新闻、AI/provider 标识及当前有效素材（照片为 ImageDto）；内容包与素材撤下立即停止读取。后台 `content-packs` 列表及 `events/{id}/content-pack` 的 generate、PUT、publish、unpublish 已实现。
 - `GET me/participation-cards`、`GET/PATCH participation-cards/{id}` 供本人领取及设置 PRIVATE/TEAM/PUBLIC，修改带 version；只依据已确认个人署名发卡。可用 resultId 接现有 PARTICIPATION_CARD 分享目标和 PARTICIPATION 模板（乐团成绩卡，不暴露个人信息）。公开履历仅含本人选择 PUBLIC 且当前来源有效的卡片。
 
+## WP3.3 履历与证书
+
+- `GET me/resume?lang=` 返回 displayName、maxVisibility 和带 key/source/visibility/version 的条目；`PATCH me/resume/items/{key}` 传 visibility/version，兼容参演卡与录用的原隐私字段。已有公开成员/署名保持原范围，新增加的成绩、课程、认证、证书默认 PRIVATE；未成年人最多 TEAM。
+- `POST me/resume/exports` 传 itemKeys、PDF/POSTER、visibility、可选 lang；PDF 最多 100 项，海报最多 10 项。返回 verifyUrl/downloadPath；带登录与正常请求头获取二进制文件。`GET exports`/`exports/{id}` 查记录，`POST exports/{id}/revoke` 收回核验。现行来源改变后 valid=false，文件下载返回 409，重新导出即可。
+- 沿用 `GET verify/{code}`：私密及本团范围只显示“联盟核验”和有效记录数，公开导出须本人公开成年档案及所有所选项 PUBLIC。后台 `resumes/{userId}` 选有效来源，`resume-certificates` 签发/列表，`/{id}/revoke` 撤销；valid 区分当前可核验与历史签发状态。
+
 ## WP2.4 异步看片会（2026-11-28）
 
 - 老师 `POST clinics/{id}/submissions` 传本团 workId、可选 showId、问题和 anchors；后台接收后，专家 `POST comments` 传 `targetType=WORK`、作品 ID、clinicSessionId、`visibility=TEAM`、anchor/skillTags；教师追问带 parentId。点评复用审核队列，专家 `POST clinic-submissions/{id}/complete` 完成，老师 `POST .../publish` 显式公开或收回。

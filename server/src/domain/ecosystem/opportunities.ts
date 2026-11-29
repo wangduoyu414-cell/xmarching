@@ -1,5 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { participationResumeItems } from './content-pack-sources';
+import { resumeSources } from './resume-sources';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
@@ -32,7 +32,6 @@ import {
   educationalOpportunity,
   minorOpportunity,
   opportunityDates,
-  opportunityResumeItems,
   opportunityTeams,
   validOpportunityConsent,
 } from './opportunity-rules';
@@ -363,57 +362,17 @@ export class Opportunities implements OnApplicationBootstrap {
       return opportunityView(await tx.opportunity.findUniqueOrThrow({ where: { id } }));
     });
   }
-  async snapshot(tx: GraphTx, userId: string) {
-    const rows = await tx.teamMember.findMany({ where: { userId, status: 'CONFIRMED' } });
-    const items: ResumeItemDto[] = [];
-    for (const m of rows) {
-      const t = await tx.team.findFirst({
-        where: { id: m.teamId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
-      });
-      if (t)
-        items.push({
-          id: m.id,
-          kind: m.graduatedAt ? 'ALUMNI' : 'TEAM_MEMBER',
-          title: String((t.name as Record<string, string>)['zh-CN'] ?? t.slug),
-          year: m.fromYear ?? m.createdAt.getUTCFullYear(),
-          subjectId: t.id,
-        });
-    }
-    const person = await tx.person.findFirst({
-      where: { userId, deletedAt: null, mergedIntoId: null },
-    });
-    if (person) {
-      const credits = await tx.credit.findMany({
-        where: { subjectType: 'PERSON', subjectId: person.id, status: 'CONFIRMED' },
-      });
-      for (const c of credits) {
-        const show = await tx.show.findFirst({
-          where: { id: c.showId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
-        });
-        if (!show) continue;
-        const [team, season] = await Promise.all([
-          tx.team.findFirst({
-            where: { id: show.teamId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
-          }),
-          tx.season.findFirst({
-            where: { id: show.seasonId, status: 'PUBLISHED', deletedAt: null },
-          }),
-        ]);
-        if (team && season)
-          items.push({
-            id: c.id,
-            kind: 'CREDIT',
-            title: String((show.title as Record<string, string>)['zh-CN'] ?? ''),
-            year: season.year,
-            subjectId: show.id,
-          });
-      }
-    }
-    return [
-      ...items,
-      ...(await opportunityResumeItems(tx, userId)),
-      ...(await participationResumeItems(tx, userId)),
-    ];
+  async snapshot(tx: GraphTx, userId: string): Promise<ResumeItemDto[]> {
+    const resume = await resumeSources(tx, userId, this.access.graph, this.access.policies);
+    return resume.items
+      .filter((i) => i.visibility !== 'PRIVATE')
+      .map((i) => ({
+        id: i.id,
+        kind: i.kind,
+        title: i.title,
+        year: i.year,
+        subjectId: i.subjectId,
+      }));
   }
   apply(p: Principal, id: string, input: OpportunityApplicationInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
