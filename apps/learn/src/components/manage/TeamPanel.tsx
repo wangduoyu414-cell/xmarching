@@ -236,7 +236,7 @@ function Invites({ teamId }: { teamId: string }) {
             {items.map((invite) => (
               <li key={invite.id} className="card-flat flex flex-wrap items-center gap-2 px-4 py-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-num text-lg tracking-widest text-navy">
+                  <span className="block break-all font-num text-lg tracking-widest text-navy">
                     {invite.code}
                   </span>
                   <span className="text-sm text-muted">

@@ -1,5 +1,6 @@
 'use client';
 
+import { nativeHls } from '@/lib/hls';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -26,7 +27,7 @@ export function VideoPlayer({
     if (!el) return;
     let destroy: (() => void) | undefined;
     let cancelled = false;
-    if (el.canPlayType('application/vnd.apple.mpegurl')) el.src = src;
+    if (nativeHls(el)) el.src = src;
     else
       void import('hls.js').then(({ default: Hls }) => {
         if (cancelled) return;

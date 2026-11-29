@@ -69,10 +69,12 @@ export function ReviewEditor({ id }: { id: string }) {
 
   // 播放
   const ref = useRef<HTMLMediaElement | null>(null);
-  const attach = (element: HTMLMediaElement | null) => {
-    ref.current = element;
+  const [element, setElement] = useState<HTMLMediaElement | null>(null);
+  const attach = (node: HTMLMediaElement | null) => {
+    ref.current = node;
+    setElement(node);
   };
-  useMediaSource(ref, media.data);
+  useMediaSource(element, media.data);
   const [ms, setMs] = useState(0);
   const [duration, setDuration] = useState(0);
   const [aspect, setAspect] = useState(16 / 9);

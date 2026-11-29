@@ -154,11 +154,15 @@ const SECTION_NAME: Record<string, string> = {
   DRUM: '打击乐',
   DRUMLINE: '打击乐',
   BRASS: '铜管',
+  WOODWIND: '木管',
+  BRASS_WOODWIND: '铜管与木管',
   GUARD: '旗舞',
   COLOR_GUARD: '旗舞',
   CONDUCTOR: '指挥',
   DRUM_MAJOR: '指挥',
   PIT: '前场打击乐',
+  FRONT_ENSEMBLE: '前场打击乐',
+  BATTERY: '行进打击乐',
 };
 
 export function sectionLabel(code: string | null | undefined): string {

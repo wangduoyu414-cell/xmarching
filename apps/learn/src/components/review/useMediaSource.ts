@@ -1,31 +1,36 @@
 'use client';
 
-import { type RefObject, useEffect } from 'react';
+import { useEffect } from 'react';
+import { nativeHls } from '@/lib/hls';
 
 /**
- * 给 video/audio 挂上作业录像：有 HLS 地址时，Safari 和微信直接播，其他浏览器按需加载 hls.js；
- * 只有普通地址时直接用。
+ * 给 video/audio 挂上作业录像。element 要用回调 ref 存进 state 传进来：
+ * 元素换了（比如作业类型读到后从 audio 换成 video）会重新挂。
  */
 export function useMediaSource(
-  ref: RefObject<HTMLMediaElement | null>,
+  element: HTMLMediaElement | null,
   media: { url?: string | null; hlsUrl?: string | null } | undefined,
 ) {
   const url = media?.url;
   const hlsUrl = media?.hlsUrl;
   useEffect(() => {
-    const element = ref.current;
     const src = hlsUrl ?? url;
     if (!element || !src) return;
-    if (!hlsUrl || element.canPlayType('application/vnd.apple.mpegurl')) {
-      element.src = src;
+    if (!hlsUrl || nativeHls(element)) {
+      // 用 setAttribute：hook 的参数不直接改属性（React 编译器的规则）
+      element.setAttribute('src', src);
       return;
     }
     let destroyed = false;
     let hls: { destroy: () => void } | null = null;
     void import('hls.js').then(({ default: Hls }) => {
-      if (destroyed || !Hls.isSupported()) return;
+      if (destroyed) return;
+      if (!Hls.isSupported()) {
+        element.setAttribute('src', hlsUrl);
+        return;
+      }
       const instance = new Hls();
-      instance.loadSource(src);
+      instance.loadSource(hlsUrl);
       instance.attachMedia(element);
       hls = instance;
     });
@@ -33,5 +38,5 @@ export function useMediaSource(
       destroyed = true;
       hls?.destroy();
     };
-  }, [ref, url, hlsUrl]);
+  }, [element, url, hlsUrl]);
 }

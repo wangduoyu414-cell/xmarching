@@ -24,8 +24,10 @@ export function ReviewPlayer({
   reviews: Review[];
 }) {
   const ref = useRef<HTMLMediaElement | null>(null);
-  const attach = (element: HTMLMediaElement | null) => {
-    ref.current = element;
+  const [element, setElement] = useState<HTMLMediaElement | null>(null);
+  const attach = (node: HTMLMediaElement | null) => {
+    ref.current = node;
+    setElement(node);
   };
   const [ms, setMs] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -37,7 +39,7 @@ export function ReviewPlayer({
     .filter((r) => anchorActive(r.anchor, ms))
     .flatMap((r) => r.anchor.shapes ?? []);
 
-  useMediaSource(ref, media);
+  useMediaSource(element, media);
 
   const seek = (startMs: number) => {
     const element = ref.current;
