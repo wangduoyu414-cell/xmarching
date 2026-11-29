@@ -101,3 +101,11 @@ export type MyCourse = ResponseData<'/api/v1/me/learning', 'get'>[number];
 export type EnrollmentView = ResponseData<'/api/v1/enrollments/{no}', 'get'>;
 export type ActivityView = NonNullable<ArticleDetail['activity']>;
 export type EventFollow = ResponseData<'/api/v1/events/{id}/follow', 'get'>;
+
+/** 社区问答（09 §3.11）：分区、问题与回答；作者身份是发帖时的身份快照 */
+export type Space = ResponseData<'/api/v1/spaces', 'get'>['items'][number];
+export type PostList = ResponseData<'/api/v1/spaces/{code}/posts', 'get'>;
+export type Post = PostList['items'][number];
+export type PostDetail = ResponseData<'/api/v1/posts/{id}', 'get'>;
+export type Opportunity = ResponseData<'/api/v1/opportunities/{id}', 'get'>;
+export type OpportunityList = ResponseData<'/api/v1/opportunities', 'get'>;

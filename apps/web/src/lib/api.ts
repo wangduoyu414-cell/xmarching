@@ -1,6 +1,11 @@
 import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
+  Opportunity,
+  OpportunityList,
+  PostDetail,
+  PostList,
+  Space,
   CommunityOverview,
   Disclosure,
   OrgCategory,
@@ -64,11 +69,9 @@ async function apiGet<T>(
   locale: string,
   cache: CacheOptions,
   headers?: Record<string, string>,
-  /** 个别接口不收 lang 参数（FR-30），改用 Accept-Language */
-  options: { lang?: boolean } = {},
 ): Promise<T> {
   const url = new URL(`/api/v1${path}`, API_ORIGIN);
-  if (options.lang !== false) url.searchParams.set('lang', locale);
+  url.searchParams.set('lang', locale);
   const response = await fetch(url, {
     headers: { Accept: 'application/json', 'Accept-Language': locale, ...headers },
     ...(cache === 'no-store' ? { cache: 'no-store' } : { next: cache }),
@@ -534,9 +537,7 @@ export function getOrg(locale: string, slug: string): Promise<OrgPublic | null> 
 export async function getOrgCategories(locale: string): Promise<OrgCategory[]> {
   return (
     (await archive(
-      apiGet<OrgCategory[]>('/org-categories', locale, ARCHIVE_CACHE('org-categories'), undefined, {
-        lang: false,
-      }),
+      apiGet<OrgCategory[]>('/org-categories', locale, ARCHIVE_CACHE('org-categories')),
     )) ?? []
   );
 }
@@ -554,10 +555,6 @@ export async function getDisclosures(
         `/disclosures?${search}`,
         locale,
         ARCHIVE_CACHE(`disclosures:${targetId}`),
-        undefined,
-        {
-          lang: false,
-        },
       ),
     )) ?? []
   );
@@ -570,5 +567,53 @@ export function getCommunityOverview(locale: string): Promise<CommunityOverview 
       tags: ['community'],
       revalidate: 600,
     }),
+  );
+}
+
+/** 广场分区（问答按分区筛） */
+export async function getSpaces(locale: string): Promise<Space[]> {
+  const list = await archive(
+    apiGet<{ items: Space[] }>('/spaces?pageSize=50', locale, ARCHIVE_CACHE('spaces')),
+  );
+  return (list?.items ?? []).filter((s) => s.kind === 'SQUARE_SECTION' && s.tier === 'PUBLIC');
+}
+
+/** 一个分区里的问题，新的在前 */
+export function getQuestions(locale: string, space: string, page = 1): Promise<PostList | null> {
+  const search = new URLSearchParams({ type: 'QUESTION', page: String(page), pageSize: '20' });
+  return archive(
+    apiGet<PostList>(
+      `/spaces/${encodeURIComponent(space)}/posts?${search}`,
+      locale,
+      ARCHIVE_CACHE(`questions:${space}`),
+    ),
+  );
+}
+
+/** 问题详情，带前 20 个回答 */
+export function getQuestion(locale: string, id: string): Promise<PostDetail | null> {
+  return archive(
+    apiGet<PostDetail>(`/posts/${encodeURIComponent(id)}`, locale, ARCHIVE_CACHE(`post:${id}`)),
+  );
+}
+
+/** 机会与招募（09 §3.12） */
+export function getOpportunities(locale: string, page = 1): Promise<OpportunityList | null> {
+  return archive(
+    apiGet<OpportunityList>(
+      `/opportunities?page=${page}&pageSize=20`,
+      locale,
+      ARCHIVE_CACHE('opportunities'),
+    ),
+  );
+}
+
+export function getOpportunity(locale: string, id: string): Promise<Opportunity | null> {
+  return archive(
+    apiGet<Opportunity>(
+      `/opportunities/${encodeURIComponent(id)}`,
+      locale,
+      ARCHIVE_CACHE(`opportunity:${id}`),
+    ),
   );
 }

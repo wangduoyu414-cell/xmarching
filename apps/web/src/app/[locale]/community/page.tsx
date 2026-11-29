@@ -1,4 +1,13 @@
-import { ArrowUpRight, BookOpen, Building2, Clapperboard, Trophy, UsersRound } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Building2,
+  Clapperboard,
+  Megaphone,
+  MessagesSquare,
+  Trophy,
+  UsersRound,
+} from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -34,8 +43,10 @@ function beijingToday(): string {
 export default async function CommunityPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, format, overview] = await Promise.all([
+  const [t, tq, to, format, overview] = await Promise.all([
     getTranslations('community'),
+    getTranslations('qa'),
+    getTranslations('opportunity'),
     getFormatter(),
     getCommunityOverview(locale),
   ]);
@@ -60,6 +71,8 @@ export default async function CommunityPage({ params }: Props) {
           },
         ]
       : []),
+    { href: '/community/questions', icon: MessagesSquare, title: tq('title'), sub: tq('sub') },
+    { href: '/community/opportunities', icon: Megaphone, title: to('title'), sub: to('sub') },
     { href: '/experts', icon: Trophy, title: t('experts'), sub: t('expertsSub') },
     { href: '/review', icon: Clapperboard, title: t('review'), sub: t('reviewSub') },
   ];
