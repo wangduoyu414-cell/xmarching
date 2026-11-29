@@ -16,6 +16,10 @@ describe('disclosures and seed programs', () => {
     roleId = ulid(),
     orgId = ulid(),
     aliasId = ulid(),
+    gearId = ulid(),
+    eventId = ulid(),
+    productId = ulid(),
+    categoryId = ulid(),
     suffix = ulid().toLowerCase(),
     region = 'DS-' + suffix.slice(-8);
   const cookies: string[] = [],
@@ -46,7 +50,7 @@ describe('disclosures and seed programs', () => {
   async function create(extra: object = {}) {
     const res = await http('post', 'disclosures', {
       relationType: 'AGENT',
-      statement: { 'zh-CN': '演示：联盟为品牌代理' },
+      statement: { 'zh-CN': '演示：联盟为品牌代理', en: 'Demo agency relationship' },
       targets: [{ targetType: 'ORG', targetId: orgId }],
       public: true,
       ...extra,
@@ -58,7 +62,7 @@ describe('disclosures and seed programs', () => {
     app = await createApp();
     db = app.get(Db);
     flags = await db.client.featureFlag.findMany({
-      where: { key: { in: ['graph', 'organizations'] } },
+      where: { key: { in: ['graph', 'organizations', 'gear'] } },
     });
     await db.client.featureFlag.updateMany({
       where: { key: { in: ['graph', 'organizations'] } },
@@ -96,7 +100,7 @@ describe('disclosures and seed programs', () => {
         data: {
           id,
           slug: 'ds-' + id.toLowerCase(),
-          name: { 'zh-CN': '演示品牌' },
+          name: { 'zh-CN': '演示品牌', en: 'Demo brand' },
           type: 'OTHER',
           regionCode: region,
           categories: [],
@@ -122,6 +126,12 @@ describe('disclosures and seed programs', () => {
     try {
       await db.client.disclosure.deleteMany({ where: { id: { in: disclosureIds } } });
       await db.client.seedProgramEntry.deleteMany({ where: { id: { in: seedIds } } });
+      await db.client.gearModel.deleteMany({ where: { id: gearId } });
+      await db.client.gearCategory.deleteMany({ where: { id: categoryId } });
+      await db.client.event.deleteMany({ where: { id: eventId } });
+      await db.client.season.deleteMany({ where: { id: eventId } });
+      await db.client.product.deleteMany({ where: { id: productId } });
+      await db.client.productCategory.deleteMany({ where: { id: categoryId } });
       await db.client.organization.deleteMany({ where: { id: { in: [orgId, aliasId] } } });
       await db.client.region.delete({ where: { code: region } });
       await db.client.auditLog.deleteMany({ where: { ua: 'disclosures-e2e' } });
@@ -152,6 +162,13 @@ describe('disclosures and seed programs', () => {
         (r: { id: string }) => r.id,
       ),
     ).toEqual([active.id]);
+    const english = (await http('get', path.replace('zh-CN', 'en'), undefined, true).expect(200))
+      .body.data[0];
+    expect(english.statement).toBe('Demo agency relationship');
+    expect(english.targets).toEqual([
+      { targetType: 'ORG', targetId: orgId, name: 'Demo brand', slug: 'ds-' + orgId.toLowerCase() },
+    ]);
+    expect(active.targets).toEqual([{ targetType: 'ORG', targetId: orgId }]);
     await http('patch', 'disclosures/' + active.id, {
       version: active.version + 1,
       public: false,
@@ -179,6 +196,105 @@ describe('disclosures and seed programs', () => {
       startsAt: '2026-12-01',
       endsAt: '2026-01-01',
     }).expect(400);
+  });
+
+  test('FR-38 resolves all four target links and hides the entire disclosure for an unavailable target', async () => {
+    const slug = 'ds-' + suffix;
+    const name = { 'zh-CN': '演示对象', en: 'Demo object' };
+    await db.client.featureFlag.updateMany({
+      where: { key: { in: ['graph', 'organizations', 'gear'] } },
+      data: { enabled: true },
+    });
+    await db.client.gearCategory.create({ data: { id: categoryId, code: slug, name } });
+    await db.client.gearModel.create({
+      data: {
+        id: gearId,
+        slug,
+        name,
+        categoryCode: slug,
+        specs: {},
+        imageFileIds: [],
+        status: 'PUBLISHED',
+      },
+    });
+    const year = (await db.client.season.aggregate({ _max: { year: true } }))._max.year ?? 2026;
+    const season = await db.client.season.create({
+      data: {
+        id: eventId,
+        year: year + 1,
+        name,
+        isCurrent: false,
+        notice: {},
+        scheduleNote: {},
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.event.create({
+      data: {
+        id: eventId,
+        slug,
+        name,
+        seasonId: season.id,
+        summary: {},
+        description: {},
+        startAt: new Date(),
+        endAt: new Date(),
+        timezone: 'Asia/Shanghai',
+        country: 'CN',
+        city: {},
+        venue: {},
+        divisions: [],
+        priceOverrides: {},
+        allowInvitationLetter: false,
+        notes: {},
+        featured: false,
+        status: 'PUBLISHED',
+        seo: {},
+      },
+    });
+    await db.client.productCategory.create({ data: { id: categoryId, slug, name, enabled: true } });
+    await db.client.product.create({
+      data: {
+        id: productId,
+        slug,
+        name,
+        categoryId,
+        images: [],
+        description: {},
+        badges: [],
+        specs: {},
+        status: 'ON_SALE',
+        minPriceBase: 100,
+        seo: {},
+      },
+    });
+    const targets = [
+      { targetType: 'ORG', targetId: orgId },
+      { targetType: 'GEAR', targetId: gearId },
+      { targetType: 'EVENT', targetId: eventId },
+      { targetType: 'PRODUCT', targetId: productId },
+    ];
+    const row = await create({ targets });
+    const read = async () =>
+      (
+        await http('get', 'disclosures?lang=en&pageSize=100', undefined, true).expect(200)
+      ).body.data.find((item: { id: string }) => item.id === row.id);
+    expect((await read()).targets).toEqual(
+      targets.map((target) => ({
+        ...target,
+        name: target.targetType === 'ORG' ? 'Demo brand' : 'Demo object',
+        slug: target.targetType === 'ORG' ? 'ds-' + orgId.toLowerCase() : slug,
+      })),
+    );
+    await db.client.product.update({ where: { id: productId }, data: { status: 'OFF_SALE' } });
+    expect(await read()).toBeUndefined();
+    await db.client.product.update({ where: { id: productId }, data: { status: 'ON_SALE' } });
+    await db.client.featureFlag.update({ where: { key: 'gear' }, data: { enabled: false } });
+    expect(await read()).toBeUndefined();
+    await db.client.featureFlag.update({ where: { key: 'gear' }, data: { enabled: true } });
+    await db.client.event.update({ where: { id: eventId }, data: { status: 'DRAFT' } });
+    expect(await read()).toBeUndefined();
+    await http('delete', 'disclosures/' + row.id).expect(200);
   });
 
   test('seed tracking stays private, transitions do not grant roles, and merge keeps references', async () => {
@@ -222,6 +338,9 @@ describe('disclosures and seed programs', () => {
       true,
     ).expect(200);
     expect(list.body.data.map((r: { id: string }) => r.id)).toContain(disclosure.id);
+    expect(
+      list.body.data.find((r: { id: string }) => r.id === disclosure.id).targets[0],
+    ).toMatchObject({ targetId: orgId, slug: 'ds-' + orgId.toLowerCase(), name: '演示品牌' });
     expect(JSON.stringify(list.body)).not.toContain('测试联系备注');
     await http('delete', 'seed-entries/' + seed.id).expect(200);
     await http('get', 'seed-entries/' + seed.id).expect(404);

@@ -36,6 +36,23 @@ const manifest = JSON.parse(read('contracts/plan-10-routes.json')) as {
 };
 const openapi = JSON.parse(read('contracts/openapi.json'));
 
+test('FR-37 public topic response references items with title and link slug', () => {
+  const schemas = openapi.components.schemas;
+  const deref = (schema: { $ref: string }) => schemas[schema.$ref.split('/').pop()!];
+  const response = deref(
+    openapi.paths['/api/v1/topics/{slug}'].get.responses['200'].content['application/json'].schema,
+  );
+  const topic = deref(response.properties.data.allOf[0]);
+  const item = deref(topic.properties.items.items);
+  for (const key of ['title', 'slug']) {
+    expect(item.properties[key].type).toBe('string');
+    expect(item.required).toContain(key);
+  }
+  // Write inputs keep server-resolved labels out of stored topic items.
+  expect(schemas.TopicItemDto.properties).not.toHaveProperty('title');
+  expect(schemas.TopicItemDto.properties).not.toHaveProperty('slug');
+});
+
 test('FR-34 every anonymous public GET documents the shared lang parameter', () => {
   for (const [path, item] of Object.entries(openapi.paths)) {
     const op = (item as { get?: OperationObject }).get;

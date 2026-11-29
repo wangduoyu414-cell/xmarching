@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-37/38 专题契约与利益关系说明
+
+- FR-37 核验公开专题使用 `KnowledgeTopicPublicDto.items: TopicPublicItemDto[]`，必填 `title`、`slug` 已在契约和生成类型中；补公开路由到字段的契约检查，后台 `TopicItemDto` 继续仅接收引用输入。
+- FR-38 公开说明的 targets 增加按 lang 解析的 name 和当前公开 slug，涵盖机构、装备、赛事、商品；任一关联对象不公开或功能关闭时隐藏整条说明，合并对象使用保留档案链接。管理输入和存储不变，无新增迁移；OpenAPI/api-types 同步。
+
 ## 2026-11-29 · FR-36 社区引用显示与链接
 
 - 机会读取补 poster，知识卡补 authors/courses/gear/reviewer，帖子 entityTags 补 name/slug；专题公开 DTO 的 items 补 title/slug。多语言名称按 lang 和现有回退链解析，单语正文保留原文；后台原始字段继续保留。

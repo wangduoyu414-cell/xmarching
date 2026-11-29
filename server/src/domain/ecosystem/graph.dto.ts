@@ -1070,6 +1070,15 @@ export class ShareTargetQueryDto extends PaginationDto {
   targetType?: string;
 }
 
-export class DisclosurePublicDto extends OmitType(DisclosureDto, ['statement'] as const) {
+export class DisclosurePublicTargetDto extends DisclosureTargetDto {
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: '对象当前公开详情页使用的 slug，合并后指向保留对象' }) slug!: string;
+}
+export class DisclosurePublicDto extends OmitType(DisclosureDto, [
+  'statement',
+  'targets',
+] as const) {
   @ApiProperty() statement!: string;
+  @ApiProperty({ type: DisclosurePublicTargetDto, isArray: true })
+  targets!: DisclosurePublicTargetDto[];
 }

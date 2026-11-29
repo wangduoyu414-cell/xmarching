@@ -19,7 +19,7 @@
 
 | 工作包 | 优先级 | 顺序 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|---|---|
-| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：916 操作（894 实现、22 沿用），契约与类型同步；`industry-{openapi-final,rules-contract,types}.log`。FR-34 公开 GET 的 lang 及严格参数校验通过，`fr34-{e2e,contract}.log`。FR-36 社区引用显示/链接完成，3 条流程、7 契约及类型通过，`fr36-{e2e,contract,api-types}.log`。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
+| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：916 操作（894 实现、22 沿用），契约与类型同步；`industry-{openapi-final,rules-contract,types}.log`。FR-34 公开 GET 的 lang 及严格参数校验通过，`fr34-{e2e,contract}.log`。FR-36 社区引用显示/链接完成，3 条流程、7 契约及类型通过，`fr36-{e2e,contract,api-types}.log`。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 FR-37 公开专题契约核验、FR-38 说明对象名称/链接及整条隐藏完成；4 条流程（首次缺夹具后仅补跑新增用例）、10 条规则/契约和类型通过，`fr38-{e2e,e2e-targets,contract-rules,api-types}.log`，外部平台未实测。 | — |
 | WP0.2 技术实测 | P0 | 13 | 海报渲染及共用登录本地流程完成；`server/.local/phase0-poster/results.json`、`server/.local/phase0-learn/http-results.json`。200 客户端 API 负载、恢复与告警本地完成，见 WP4.2；真实平台及微信真机未验。 | 微信内姿态帧率、iOS 录像录音：未开始 | 内容安全、TRTC、服务号：待账号 |
 | WP0.3 数据盘点与实体草稿 | P0 | 4 | 代码完成、本地流程完成：历史档案转换及重放不覆盖人工数据；`history-e2e.log`, `history-{applied,replayed}.json`。北京未执行转换。 | — | — |
 | WP0.4 设计稿 | P0 | 6 | — | 改为直接做真页面；学堂首页和课程页先给你看 | — |

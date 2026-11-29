@@ -20277,10 +20277,13 @@ export interface components {
         BackfillSettingDtoResponse: {
             data: components["schemas"]["BackfillSettingDto"];
         };
-        DisclosureTargetDto: {
+        DisclosurePublicTargetDto: {
             /** @enum {string} */
             targetType: "ORG" | "GEAR" | "EVENT" | "PRODUCT";
             targetId: string;
+            name: string;
+            /** @description 对象当前公开详情页使用的 slug，合并后指向保留对象 */
+            slug: string;
         };
         DisclosurePublicDto: {
             id: string;
@@ -20291,13 +20294,13 @@ export interface components {
             updatedAt: string;
             /** @enum {string} */
             relationType: "AGENT" | "DISTRIBUTOR" | "CO_ORGANIZER" | "SPONSOR" | "SELF_OPERATED" | "INVESTMENT" | "EMPLOYMENT" | "OTHER";
-            targets: components["schemas"]["DisclosureTargetDto"][];
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */
             endsAt?: string;
             public: boolean;
             statement: string;
+            targets: components["schemas"]["DisclosurePublicTargetDto"][];
         };
         DisclosurePublicDtoListResponse: {
             data: components["schemas"]["DisclosurePublicDto"][];
@@ -20968,6 +20971,11 @@ export interface components {
         };
         CompletenessDtoPageResponse: {
             data: components["schemas"]["CompletenessDtoPageDto"];
+        };
+        DisclosureTargetDto: {
+            /** @enum {string} */
+            targetType: "ORG" | "GEAR" | "EVENT" | "PRODUCT";
+            targetId: string;
         };
         DisclosureDto: {
             id: string;

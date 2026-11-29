@@ -238723,7 +238723,7 @@
           "data"
         ]
       },
-      "DisclosureTargetDto": {
+      "DisclosurePublicTargetDto": {
         "type": "object",
         "properties": {
           "targetType": {
@@ -238739,11 +238739,20 @@
           "targetId": {
             "type": "string",
             "maxLength": 64
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "对象当前公开详情页使用的 slug，合并后指向保留对象"
           }
         },
         "required": [
           "targetType",
-          "targetId"
+          "targetId",
+          "name",
+          "slug"
         ]
       },
       "DisclosurePublicDto": {
@@ -238780,12 +238789,6 @@
               "OTHER"
             ]
           },
-          "targets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DisclosureTargetDto"
-            }
-          },
           "startsAt": {
             "type": "string",
             "maxLength": 200,
@@ -238801,6 +238804,12 @@
           },
           "statement": {
             "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisclosurePublicTargetDto"
+            }
           }
         },
         "required": [
@@ -238809,9 +238818,9 @@
           "createdAt",
           "updatedAt",
           "relationType",
-          "targets",
           "public",
-          "statement"
+          "statement",
+          "targets"
         ]
       },
       "DisclosurePublicDtoListResponse": {
@@ -241685,6 +241694,29 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "DisclosureTargetDto": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string",
+            "maxLength": 200,
+            "enum": [
+              "ORG",
+              "GEAR",
+              "EVENT",
+              "PRODUCT"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId"
         ]
       },
       "DisclosureDto": {

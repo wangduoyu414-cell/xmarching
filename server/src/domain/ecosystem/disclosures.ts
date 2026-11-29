@@ -1,4 +1,4 @@
-import { resolveText } from '../../common/i18n';
+import { Locale, resolveText } from '../../common/i18n';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Disclosure, Prisma, SeedProgramEntry } from '../../generated/prisma/client';
@@ -12,6 +12,7 @@ import { Gear } from './gear';
 import {
   DisclosureInputDto,
   DisclosurePatchDto,
+  DisclosurePublicTargetDto,
   SeedEntryInputDto,
   SeedEntryPatchDto,
 } from './graph.dto';
@@ -104,6 +105,28 @@ export class Disclosures {
     }
     return { targetType: input.targetType, targetId: id };
   }
+  private async publicTarget(
+    tx: GraphTx,
+    input: PlanTargetDto,
+    lang: string,
+    locales: Locale[],
+  ): Promise<DisclosurePublicTargetDto> {
+    const target = await this.target(tx, input, true);
+    const where = { id: target.targetId },
+      select = { slug: true, name: true } as const;
+    const row =
+      target.targetType === 'GEAR'
+        ? await tx.gearModel.findUnique({ where, select })
+        : target.targetType === 'ORG'
+          ? await tx.organization.findUnique({ where, select })
+          : target.targetType === 'EVENT'
+            ? await tx.event.findUnique({ where, select })
+            : target.targetType === 'PRODUCT'
+              ? await tx.product.findUnique({ where, select })
+              : null;
+    if (!row) throw new BizException('NOT_FOUND');
+    return { ...target, name: resolveText(row.name, lang, locales).value, slug: row.slug };
+  }
   async publicList(q: PlanListQueryDto, lang = 'zh-CN') {
     return this.access.db.client.$transaction(async (tx) => {
       await this.access.feature(tx);
@@ -148,10 +171,10 @@ export class Disclosures {
       const locales = await tx.locale.findMany();
       const result = [];
       for (const row of rows) {
-        const targets: PlanTargetDto[] = [];
+        const targets: DisclosurePublicTargetDto[] = [];
         for (const item of row.targets as unknown as PlanTargetDto[]) {
           try {
-            targets.push(await this.target(tx, item, true));
+            targets.push(await this.publicTarget(tx, item, lang, locales));
           } catch (error) {
             if (
               !(error instanceof BizException) ||
@@ -160,7 +183,7 @@ export class Disclosures {
               throw error;
           }
         }
-        if (disclosureActive(row) && (!(row.targets as unknown[]).length || targets.length))
+        if (disclosureActive(row) && targets.length === (row.targets as unknown[]).length)
           result.push({
             ...disclosureView(row),
             statement: resolveText(row.statement, lang, locales).value,
