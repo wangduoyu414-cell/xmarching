@@ -1362,7 +1362,9 @@
       "OTHER": "Autre lien"
     },
     "unclaimed": "Cette fiche a été établie à partir de sources publiques. C’est votre organisation ? Revendiquez-la pour corriger les informations et confirmer les crédits.",
-    "claimOrg": "La revendiquer dans l’Académie",
+    "claimLink": "Revendiquer dans l’Académie",
+    "unclaimedTeam": "Cette page a été générée à partir des compétitions et des résultats. C’est votre ensemble ? Revendiquez-le pour ajouter des membres, du matériel et des spectacles.",
+    "unclaimedPerson": "C’est vous ? Revendiquez cette page pour la relier à votre compte et rassembler votre parcours.",
     "teamShows": "Archives des spectacles",
     "prev": "Précédent",
     "next": "Suivant"

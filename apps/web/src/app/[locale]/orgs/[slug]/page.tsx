@@ -2,7 +2,7 @@ import { ExternalLink, Info } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { ArchiveFace, Badge, Fact } from '@/components/archive/ArchiveBits';
+import { ArchiveFace, Badge, ClaimNote, Fact } from '@/components/archive/ArchiveBits';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import type { AppLocale } from '@/i18n/routing';
@@ -106,15 +106,13 @@ export default async function OrgPage({ params }: Props) {
             </section>
           )}
           {org.claimStatus === 'UNCLAIMED' && (
-            <p className="border-l-2 border-brass pl-4 text-sm leading-relaxed text-muted">
-              {t('unclaimed')} {/* 认领在学堂完成（09 §5.1）；学堂是同域的另一个应用，整页跳转 */}
-              <a
-                href={`/learn/claim?type=ORG&id=${encodeURIComponent(org.id)}&name=${encodeURIComponent(org.name)}`}
-                className="font-semibold text-navy underline underline-offset-4"
-              >
-                {t('claimOrg')}
-              </a>
-            </p>
+            <ClaimNote
+              text={t('unclaimed')}
+              link={t('claimLink')}
+              type="ORG"
+              id={org.id}
+              name={org.name}
+            />
           )}
         </div>
       </div>

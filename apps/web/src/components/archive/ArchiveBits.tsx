@@ -47,3 +47,31 @@ export function Badge({
     </span>
   );
 }
+
+/**
+ * 认领提示（09 §3.6、§5.1）：没认领的乐团、人物、机构页上的“这是你的……吗”，链到学堂认领。
+ * 学堂是同域的另一个应用，用整页链接。
+ */
+export function ClaimNote({
+  text,
+  link,
+  type,
+  id,
+  name,
+}: {
+  text: string;
+  link: string;
+  type: 'TEAM' | 'PERSON' | 'ORG';
+  id: string;
+  name: string;
+}) {
+  const href = `/learn/claim?type=${type}&id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
+  return (
+    <p className="border-l-2 border-brass pl-4 text-sm leading-relaxed text-muted">
+      {text}{' '}
+      <a href={href} className="font-semibold text-navy underline underline-offset-4">
+        {link}
+      </a>
+    </p>
+  );
+}

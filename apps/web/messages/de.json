@@ -1362,7 +1362,9 @@
       "OTHER": "Sonstige Beziehung"
     },
     "unclaimed": "Dieser Eintrag wurde aus öffentlichen Quellen zusammengestellt. Ist das Ihre Organisation? Beanspruchen Sie ihn, um Angaben zu korrigieren und Mitwirkungen zu bestätigen.",
-    "claimOrg": "In der Akademie beanspruchen",
+    "claimLink": "In der Akademie beanspruchen",
+    "unclaimedTeam": "Diese Seite wurde aus Wettbewerben und Ergebnissen erstellt. Ist das Ihr Ensemble? Beanspruchen Sie es, um Mitglieder, Ausrüstung und Shows zu ergänzen.",
+    "unclaimedPerson": "Sind Sie das? Beanspruchen Sie diese Seite, um sie mit Ihrem Konto zu verknüpfen und Ihren Werdegang zu sammeln.",
     "teamShows": "Show-Archiv",
     "prev": "Zurück",
     "next": "Weiter"

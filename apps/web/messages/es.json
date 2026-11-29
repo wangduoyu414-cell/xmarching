@@ -1362,7 +1362,9 @@
       "OTHER": "Otro vínculo"
     },
     "unclaimed": "Esta ficha se elaboró a partir de registros públicos. ¿Es tu organización? Reclámala para corregir datos y confirmar créditos.",
-    "claimOrg": "Reclamarla en la Academia",
+    "claimLink": "Reclamar en la Academia",
+    "unclaimedTeam": "Esta página se generó a partir de competiciones y resultados. ¿Es tu banda? Reclámala para añadir miembros, equipamiento y espectáculos.",
+    "unclaimedPerson": "¿Eres tú? Reclama esta página para vincularla a tu cuenta y empezar a reunir tu trayectoria.",
     "teamShows": "Archivo de espectáculos",
     "prev": "Anterior",
     "next": "Siguiente"

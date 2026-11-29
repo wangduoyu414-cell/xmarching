@@ -1362,7 +1362,9 @@
       "OTHER": "Other relationship"
     },
     "unclaimed": "This listing was compiled from public records. Is this your organization? Claim it to correct details and confirm credits.",
-    "claimOrg": "Claim it in the Academy",
+    "claimLink": "Claim in the Academy",
+    "unclaimedTeam": "This page was generated from competitions and results. Is this your band? Claim it to add members, equipment and shows.",
+    "unclaimedPerson": "Is this you? Claim this page to link it to your account and start collecting your record.",
     "teamShows": "Show archive",
     "prev": "Previous",
     "next": "Next"

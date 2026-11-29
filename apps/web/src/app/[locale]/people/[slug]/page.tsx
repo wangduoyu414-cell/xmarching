@@ -2,7 +2,7 @@ import { ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { ArchiveFace, Fact } from '@/components/archive/ArchiveBits';
+import { ArchiveFace, ClaimNote, Fact } from '@/components/archive/ArchiveBits';
 import { Reveal } from '@/components/brand/Reveal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
@@ -77,6 +77,15 @@ export default async function PersonPage({ params }: Props) {
           )}
         </aside>
         <div className="min-w-0 space-y-14">
+          {!person.claimed && (
+            <ClaimNote
+              text={t('unclaimedPerson')}
+              link={t('claimLink')}
+              type="PERSON"
+              id={person.id}
+              name={person.displayName}
+            />
+          )}
           {person.bio && (
             <p className="whitespace-pre-line leading-relaxed text-ink">{person.bio}</p>
           )}

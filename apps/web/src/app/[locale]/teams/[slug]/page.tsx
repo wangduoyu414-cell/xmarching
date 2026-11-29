@@ -8,6 +8,7 @@ import { RichContent } from '@/components/RichContent';
 import { AwardBadge } from '@/components/review/AwardBadge';
 import { TeamVotes } from '@/components/review/TeamVotes';
 import { WorkTile } from '@/components/review/WorkTile';
+import { ClaimNote } from '@/components/archive/ArchiveBits';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
@@ -131,6 +132,15 @@ export default async function TeamPage({ params }: Props) {
           )}
         </aside>
         <div className="min-w-0 space-y-14">
+          {team.claimStatus === 'UNCLAIMED' && (
+            <ClaimNote
+              text={ta('unclaimedTeam')}
+              link={ta('claimLink')}
+              type="TEAM"
+              id={team.id}
+              name={team.name}
+            />
+          )}
           {team.intro && <RichContent html={team.intro} />}
           {team.votes.length > 0 && (
             <section>
