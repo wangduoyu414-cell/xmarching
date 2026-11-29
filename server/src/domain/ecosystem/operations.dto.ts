@@ -436,3 +436,17 @@ export class MetricSeriesPointDto {
   @ApiProperty({ type: 'string', format: 'date' }) date!: string;
   @ApiProperty({ type: () => PlanMetricValueDto, isArray: true }) metrics!: PlanMetricValueDto[];
 }
+
+export class ScopedMetricsQueryDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: 2000, maximum: 2200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2000)
+  @Max(2200)
+  year?: number;
+}
+export class ScopedMetricReportDto extends MetricReportDto {
+  @ApiProperty({ enum: ['TEAM', 'SCHOOL', 'ORG'] }) scopeType!: 'TEAM' | 'SCHOOL' | 'ORG';
+  @ApiProperty({ type: 'string' }) scopeId!: string;
+}

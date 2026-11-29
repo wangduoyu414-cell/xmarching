@@ -335,7 +335,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
               refId: { in: inquiries.map((r) => r.id) },
               status: 'OPEN',
             },
-            data: { status: 'DONE', version: { increment: 1 } },
+            data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
           });
           const aiSessions = await tx.companionSession.findMany({
             where: { userId: user.id },

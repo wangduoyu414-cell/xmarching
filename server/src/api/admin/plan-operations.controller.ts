@@ -1,3 +1,8 @@
+import { ScopedMetrics } from '../../domain/ecosystem/scoped-metrics';
+import {
+  ScopedMetricsQueryDto,
+  ScopedMetricReportDto,
+} from '../../domain/ecosystem/operations.dto';
 import { EcosystemMetrics } from '../../domain/ecosystem/metrics';
 import {
   MetricsQueryDto,
@@ -55,6 +60,7 @@ export class PlanOperationsAdminController {
   constructor(
     private readonly ops: EcosystemOperations,
     private readonly metrics: EcosystemMetrics,
+    private readonly scopedMetrics: ScopedMetrics,
     private readonly digests: OpsDigests,
     private readonly idem: Idempotency,
   ) {}
@@ -377,5 +383,46 @@ export class PlanOperationsAdminController {
   @ApiDataResponse(MetricComputeResultDto)
   postMetricsRecompute(@Body() input: MetricComputeInputDto, @Req() req: HttpRequest) {
     return planWrite(this.idem, req, () => this.metrics.compute(input.date, auditActor(req)));
+  }
+  @Get('metrics/retention')
+  @ApiOperation({ operationId: 'PlanOperationsAdminController_metricsRetention' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_operations:read')
+  @ApiDataResponse(MetricReportDto)
+  metricsRetention(@Query() q: MetricsQueryDto) {
+    return this.metrics.report('retention', q);
+  }
+
+  @Get('metrics/governance')
+  @ApiOperation({ operationId: 'PlanOperationsAdminController_metricsGovernance' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_operations:read')
+  @ApiDataResponse(MetricReportDto)
+  metricsGovernance(@Query() q: MetricsQueryDto) {
+    return this.metrics.report('governance', q);
+  }
+
+  @Get('metrics/operations')
+  @ApiOperation({ operationId: 'PlanOperationsAdminController_metricsOperations' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_operations:read')
+  @ApiDataResponse(MetricReportDto)
+  metricsOperations(@Query() q: MetricsQueryDto) {
+    return this.metrics.report('operations', q);
+  }
+
+  @Get('metrics/scopes/:scopeType/:id')
+  @ApiOperation({ operationId: 'PlanOperationsAdminController_scopeMetrics' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_operations:read')
+  @ApiParam({ name: 'scopeType', enum: ['TEAM', 'SCHOOL', 'ORG'] })
+  @ApiDataResponse(ScopedMetricReportDto)
+  scopeMetrics(
+    @Req() req: HttpRequest,
+    @Param('scopeType') type: string,
+    @Param('id') id: string,
+    @Query() q: ScopedMetricsQueryDto,
+  ) {
+    return this.scopedMetrics.report(req.principal!, type, id, q);
   }
 }

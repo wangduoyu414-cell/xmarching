@@ -132,4 +132,22 @@ export async function seedAnalyticsDemo(db: PrismaClient, adminId: string) {
             at,
           });
     });
+  const now = new Date();
+  for (const done of [false, true])
+    await db.opsTask.upsert({
+      where: { id: demoId('analytics:v2-task:' + done) },
+      update: {},
+      create: {
+        id: demoId('analytics:v2-task:' + done),
+        source: 'SYSTEM',
+        refType: 'MANUAL',
+        refId: demoId('analytics:v2-task:' + done),
+        title: '[演示] ' + (done ? '已处理的赛季待办' : '待处理的赛季待办'),
+        priority: 1,
+        slaDueAt: new Date(+now - 3600000),
+        status: done ? 'DONE' : 'OPEN',
+        createdAt: new Date(+now - 4 * 3600000),
+        closedAt: done ? new Date(+now - 2 * 3600000) : null,
+      },
+    });
 }

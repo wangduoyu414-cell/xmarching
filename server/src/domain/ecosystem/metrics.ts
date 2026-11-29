@@ -1,3 +1,11 @@
+import {
+  RETENTION_METRICS,
+  GOVERNANCE_METRICS,
+  OPS_METRICS,
+  teamRetention,
+  governanceMetrics,
+  operationsMetrics,
+} from './metrics-v2';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -79,7 +87,7 @@ export class EcosystemMetrics implements OnApplicationBootstrap {
     if (process.env.OPENAPI_EXPORT !== 'true')
       await this.jobs.schedule('analytics.daily', '15 0 * * *');
   }
-  private async seasonFor(day: string, tx: Tx = this.db.client) {
+  async seasonFor(day: string, tx: Tx = this.db.client) {
     const instant = dayStart(day);
     const phase = await tx.seasonPhase.findFirst({
       where: { startsAt: { lte: instant }, endsAt: { gt: instant } },
@@ -94,7 +102,7 @@ export class EcosystemMetrics implements OnApplicationBootstrap {
       });
     return year;
   }
-  private async seasonBounds(year: number, tx: Tx = this.db.client) {
+  async seasonBounds(year: number, tx: Tx = this.db.client) {
     const bounds = await tx.seasonPhase.aggregate({
       where: { year },
       _min: { startsAt: true },
@@ -185,6 +193,12 @@ export class EcosystemMetrics implements OnApplicationBootstrap {
             name === 'current' ? 'cohort_current_active_rate' : 'cohort_previous_return_rate'
           ] = percent(active, total);
         }
+        Object.assign(
+          values,
+          await teamRetention(tx, { start: season.start, end }, previous),
+          await governanceMetrics(tx, season.start, end),
+          await operationsMetrics(tx, season.start, end),
+        );
         const date = new Date(day + 'T00:00:00Z');
         // A calendar correction moves this day's facts to their newly resolved season.
         const reassigned = await tx.metricSnapshot.deleteMany({
@@ -232,7 +246,7 @@ export class EcosystemMetrics implements OnApplicationBootstrap {
     );
   }
   async report(
-    kind: 'north-star' | 'cohorts' | 'roles',
+    kind: 'north-star' | 'cohorts' | 'roles' | 'retention' | 'governance' | 'operations',
     query: MetricsQueryDto,
   ): Promise<MetricReportDto> {
     const year = query.year ?? (await this.seasonFor(yesterday())),
@@ -248,17 +262,23 @@ export class EcosystemMetrics implements OnApplicationBootstrap {
     )
       throw new BizException('VALIDATION_FAILED');
     const labels: Record<string, string> =
-      kind === 'north-star'
-        ? NORTH_METRICS
-        : kind === 'cohorts'
-          ? COHORT_METRICS
-          : Object.fromEntries(
-              Object.entries(PERSONA_METRIC_LABELS).flatMap(([key, label]) => [
-                [`role_${key}_total`, `${label}身份账号`],
-                [`role_${key}_active_7d`, `${label}近 7 天活跃账号`],
-                [`role_${key}_rate`, `${label}周活跃率（%）`],
-              ]),
-            );
+      kind === 'retention'
+        ? RETENTION_METRICS
+        : kind === 'governance'
+          ? GOVERNANCE_METRICS
+          : kind === 'operations'
+            ? OPS_METRICS
+            : kind === 'north-star'
+              ? NORTH_METRICS
+              : kind === 'cohorts'
+                ? COHORT_METRICS
+                : Object.fromEntries(
+                    Object.entries(PERSONA_METRIC_LABELS).flatMap(([key, label]) => [
+                      [`role_${key}_total`, `${label}身份账号`],
+                      [`role_${key}_active_7d`, `${label}近 7 天活跃账号`],
+                      [`role_${key}_rate`, `${label}周活跃率（%）`],
+                    ]),
+                  );
     const rows = await this.db.client.metricSnapshot.findMany({
       where: {
         scope: 'PLATFORM',

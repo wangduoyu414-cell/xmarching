@@ -1,3 +1,4 @@
+import { ScopedMetricsPanel } from './ScopedMetricsPanel';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,7 +29,7 @@ import { useApiErrorHandler } from '../errors';
 import { PERSONA_LABELS, useRetryKey } from './shared';
 
 type Report = components['schemas']['MetricReportDto'];
-type Kind = 'north-star' | 'roles' | 'cohorts';
+type Kind = 'north-star' | 'roles' | 'cohorts' | 'retention' | 'governance' | 'operations';
 const QUERY = ['ecosystem-metrics'];
 const latestDay = () => new Date(Date.now() + 8 * 3600000 - 86400000).toISOString().slice(0, 10);
 function ReportContents({ report, kind }: { report: Report; kind: Kind }) {
@@ -236,14 +237,23 @@ export function MetricsPage() {
             { key: 'north-star', label: '北极星与学习' },
             { key: 'roles', label: '身份周活跃' },
             { key: 'cohorts', label: '赛季同期群' },
+            { key: 'retention', label: '乐团续季率' },
+            { key: 'governance', label: '社区治理' },
+            { key: 'operations', label: '运营时长' },
           ]}
         />
         <Typography.Paragraph type="secondary">
-          {kind === 'north-star'
-            ? '活跃乐团须同时满足：本赛季节目、成员、装备、署名或动态有更新，且成员近 30 天有学习、社区或对接行为。仅统计公开乐团。'
-            : kind === 'roles'
-              ? '按当前有效身份统计近 7 天有真实学习、社区或对接行为的账号。同一账号拥有多个身份时，会分别计入相应行。'
-              : '按账号注册赛季分组，观察新账号本季活跃与上季账号本季回访。赛季默认从上年 12 月开始，可在赛季阶段配置中调整。'}
+          {kind === 'retention'
+            ? '续季率 = 两季均活跃乐团 ÷ 上季活跃乐团；赛季内须同时有档案更新和成员真实行为。当前赛季为累计值，不把赛季中途沉默视为流失。'
+            : kind === 'governance'
+              ? '举报、裁定、处罚与申诉按当前保存的记录重算；处理时长按案件创建至裁定，不公开个案或身份。'
+              : kind === 'operations'
+                ? '已关闭待办从创建至关闭计时；未结与逾期包含以前赛季的积压。旧记录关闭时间以迁移时的最后更新时间近似。'
+                : kind === 'north-star'
+                  ? '活跃乐团须同时满足：本赛季节目、成员、装备、署名或动态有更新，且成员近 30 天有学习、社区或对接行为。仅统计公开乐团。'
+                  : kind === 'roles'
+                    ? '按当前有效身份统计近 7 天有真实学习、社区或对接行为的账号。同一账号拥有多个身份时，会分别计入相应行。'
+                    : '按账号注册赛季分组，观察新账号本季活跃与上季账号本季回访。赛季默认从上年 12 月开始，可在赛季阶段配置中调整。'}
         </Typography.Paragraph>
         {report.isError ? (
           <Alert
@@ -260,6 +270,9 @@ export function MetricsPage() {
         )}
         <Tag>数据按日计算，今天的行为将在明天体现</Tag>
       </Space>
+      <Card title="乐团 / 学校 / 机构赛季数据" style={{ marginTop: 24 }}>
+        <ScopedMetricsPanel />
+      </Card>
       {computing && <ComputeDay onClose={() => setComputing(false)} />}
     </PageContainer>
   );

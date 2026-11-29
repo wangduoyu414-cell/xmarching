@@ -540,7 +540,7 @@ export class OrgBilling implements OnApplicationBootstrap {
         refId: row.id,
         status: { in: ['OPEN', 'IN_PROGRESS'] },
       },
-      data: { status: 'DONE', version: { increment: 1 } },
+      data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
     });
     await this.syncOrg(tx, row.orgId);
     return updated;
@@ -614,7 +614,7 @@ export class OrgBilling implements OnApplicationBootstrap {
       });
       await tx.opsTask.updateMany({
         where: { refType: 'ORG_INVOICE', refId: invoice.id },
-        data: { status: 'DONE', version: { increment: 1 } },
+        data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
       });
     } else if (invoice?.status === 'ISSUED')
       await this.ops.enqueue(tx, {
@@ -686,7 +686,7 @@ export class OrgBilling implements OnApplicationBootstrap {
         refId: row.id,
         status: { in: ['OPEN', 'IN_PROGRESS'] },
       },
-      data: { status: 'DONE', version: { increment: 1 } },
+      data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
     });
   }
   async offlineRefund(p: Principal, id: string, input: OrgOfflineRefundDto, actor: AuditActor) {
@@ -825,7 +825,7 @@ export class OrgBilling implements OnApplicationBootstrap {
       if (old)
         await tx.opsTask.updateMany({
           where: { refType: 'ORG_INVOICE', refId: r.id },
-          data: { status: 'OPEN', version: { increment: 1 } },
+          data: { status: 'OPEN', closedAt: null, version: { increment: 1 } },
         });
       await this.access.log(
         tx,
@@ -901,7 +901,7 @@ export class OrgBilling implements OnApplicationBootstrap {
       });
       await tx.opsTask.updateMany({
         where: { refType: 'ORG_INVOICE', refId: id },
-        data: { status: 'DONE', version: { increment: 1 } },
+        data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
       });
       await this.access.log(
         tx,

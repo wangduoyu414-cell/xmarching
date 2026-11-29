@@ -671,7 +671,7 @@ export class Settlements implements OnModuleInit {
           });
           await tx.opsTask.updateMany({
             where: { source: 'DEAL', refType: 'MATCHING_SETTLEMENT', refId: id },
-            data: { status: 'DONE', version: { increment: 1 } },
+            data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
           });
           await this.matching.notifyParty(
             tx,

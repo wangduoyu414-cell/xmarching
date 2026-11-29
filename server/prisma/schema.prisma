@@ -200,6 +200,7 @@ model ModerationCase {
   createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
+  @@index([createdAt])
   @@index([targetType, targetId, status])
   @@index([status, slaDueAt])
   @@index([authorUserId, createdAt])
@@ -221,6 +222,7 @@ model CommunityReport {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@unique([targetType, targetId, reporterUserId])
+  @@index([createdAt])
   @@index([caseId, qualified, valid])
   @@map("community_reports")
 }
@@ -239,6 +241,7 @@ model Sanction {
   createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
+  @@index([createdAt])
   @@index([userId, revokedAt, until])
   @@map("community_sanctions")
 }
@@ -256,6 +259,7 @@ model CommunityAppeal {
   createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
+  @@index([createdAt])
   @@index([userId, status])
   @@map("community_appeals")
 }
@@ -2656,10 +2660,13 @@ model OpsTask {
   assigneeAdminId String?  @map("assignee_admin_id") @db.Char(26)
   ownerScopeType  String   @default("PLATFORM") @map("owner_scope_type") @db.VarChar(20)
   ownerScopeId    String   @default("PLATFORM") @map("owner_scope_id") @db.VarChar(64)
+  closedAt        DateTime? @map("closed_at") @db.DateTime(3)
   version         Int      @default(1)
   createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
+  @@index([closedAt])
+  @@index([createdAt])
   @@unique([source, refType, refId])
   @@index([status, priority, slaDueAt])
   @@index([ownerScopeType, ownerScopeId, status])

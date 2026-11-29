@@ -383,7 +383,7 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
       });
       await tx.opsTask.updateMany({
         where: { source: 'CONTENT', refType: 'CONTENT_PACK', refId: eventId },
-        data: { status: 'OPEN', version: { increment: 1 } },
+        data: { status: 'OPEN', closedAt: null, version: { increment: 1 } },
       });
       await this.graph.log(
         tx,

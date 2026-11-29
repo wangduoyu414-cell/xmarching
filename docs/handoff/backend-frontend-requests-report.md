@@ -164,3 +164,8 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 报价选定时 mode=PLATFORM_PAY；失败原因会区分策略禁止和账户未就绪。机构通过 GET/POST `/orgs/{id}/payout-account` 查看或申请开户；后台 `/ecosystem/settlements` 负责开通/暂停、分账、争议处理，当前全部 MOCK。
 - 买方 POST `/deals/{id}/pay` 后读取 `/deals/{id}/payment`；服务方在 PAID_HELD 后 deliver，买方确认后 CONFIRMED→SETTLED。佣金、净额和分账状态从 `/deals/{id}/settlement` 获取；以回调及当前状态为准，不把跳转当作付款成功。
 - 买方 POST `/deals/{id}/dispute {version,reason}`，双方可 GET 同路径；DISPUTED 期间停止自动结算。后台裁定 REFUND 后先 REFUNDING，回调后 REFUNDED；迟到收款走后台 payments/refund。写请求均带幂等键，新开关与北京版本不变；FR-20–30 状态无新增变化。
+
+## 数据看板 v2（WP3.11）
+
+- 登录 GET `/teams/{id}/metrics`、`/schools/{id}/metrics`、`/orgs/{id}/metrics`，仅收可选 year；返回 ScopedMetricReportDto，metrics 为带说明的键值数组、series 为空（即时范围汇总）。失去管理角色或 analytics 关闭返回 403，不缓存先前权限下的结果。
+- 后台 metrics 增 retention/governance/operations 日快照和 `/metrics/scopes/{scopeType}/{id}` 即时汇总，沿用重算入口与后台 `/ecosystem/metrics`。赛季边界复用现有配置；涉及未成年人的治理数据只给平台总数。

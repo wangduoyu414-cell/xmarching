@@ -505,7 +505,7 @@ describe('analytics: real HTTP, MySQL and Redis', () => {
     const key = randomUUID(),
       body = { date: day };
     const made = await http('post', metrics + '/recompute', body, admin, key).expect(200);
-    expect(made.body.data).toEqual({ date: day, seasonYear: year, snapshots: 46 });
+    expect(made.body.data).toEqual({ date: day, seasonYear: year, snapshots: 64 });
     expect(
       (await http('post', metrics + '/recompute', body, admin, key).expect(200)).body.data,
     ).toEqual(made.body.data);

@@ -1,3 +1,4 @@
+import { ScopedMetrics } from './domain/ecosystem/scoped-metrics';
 import { Settlements } from './domain/ecosystem/settlements';
 import { SettlementWorker } from './domain/ecosystem/settlement-worker';
 import { SettlementProviders } from './infra/settlement-provider';
@@ -435,6 +436,7 @@ import { CommunityProviders } from './infra/community-providers';
 
     Guardians,
     EcosystemMetrics,
+    ScopedMetrics,
     EcosystemOperations,
     OpsDigestAdapter,
     OpsDigests,

@@ -538,6 +538,7 @@ export class EcosystemSchools implements OnModuleInit {
           where: { id: task.id },
           data: {
             status: 'OPEN',
+            closedAt: null,
             ownerScopeType: owner.scopeType,
             ownerScopeId: owner.scopeId,
             version: { increment: 1 },

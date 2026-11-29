@@ -299,7 +299,7 @@ export class EcosystemOperations {
     if (!task || task.status !== 'OPEN') return;
     const row = await tx.opsTask.update({
       where: { id: task.id },
-      data: { status: 'DONE', version: { increment: 1 } },
+      data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
     });
     await this.audit.write(
       {
@@ -396,6 +396,7 @@ export class EcosystemOperations {
             where: { id: item.id },
             data: {
               status,
+              ...(status !== old.status ? { closedAt: status === 'OPEN' ? null : new Date() } : {}),
               version: { increment: 1 },
               ...(input.command.action === 'ASSIGN'
                 ? { assigneeAdminId: input.command.assigneeAdminId }
