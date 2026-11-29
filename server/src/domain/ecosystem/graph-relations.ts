@@ -14,7 +14,12 @@ import { GraphAccess, GraphTx, graphYear } from './graph-access';
 import { GraphCatalog } from './graph-catalog';
 import { EcosystemPolicies, policyMinor } from './policies';
 import { schoolNotice, schoolRecord } from './school-access';
-import { analyticsEnabled, recordActivity, recordTeamChange } from './activity-facts';
+import {
+  analyticsEnabled,
+  currentMemberWhere,
+  recordActivity,
+  recordTeamChange,
+} from './activity-facts';
 import {
   CreditDto,
   CreditInputDto,
@@ -54,13 +59,20 @@ export class GraphRelations {
     private readonly catalog: GraphCatalog,
     private readonly policies: EcosystemPolicies,
   ) {}
-  async roster(teamId: string) {
+  async roster(teamId: string, p?: Principal) {
     return this.access.db.client.$transaction(async (tx) => {
       await this.access.feature(tx);
       const team = await this.access.team(tx, teamId);
-      if (team.status !== 'PUBLISHED') throw new BizException('NOT_FOUND');
+      if (p) await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
+      const insider =
+        !!p &&
+        ((await this.access.teamAllowed(tx, p, teamId)) ||
+          !!(await tx.teamMember.count({ where: { ...currentMemberWhere(p.id), teamId } })));
+      if (!insider && team.status !== 'PUBLISHED') throw new BizException('NOT_FOUND');
+      const current = currentMemberWhere('');
+      delete current.userId;
       const members = await tx.teamMember.findMany({
-        where: { teamId, status: 'CONFIRMED', graduatedAt: null },
+        where: { ...current, teamId },
         orderBy: { id: 'asc' },
       });
       const rows: TeamRosterMemberDto[] = [];
@@ -72,10 +84,16 @@ export class GraphRelations {
           ? await tx.user.findFirst({ where: { id: member.userId, status: 'ACTIVE' } })
           : null;
         if (member.userId && !user) continue;
-        const visible = person && (await this.access.personPublic(tx, person));
+        const visible =
+          insider &&
+          (!user || !policyMinor(user)) &&
+          person &&
+          (await this.access.personPublic(tx, person));
         let nickname: string | undefined;
         if (
+          insider &&
           user &&
+          !person?.isMinor &&
           !policyMinor(user) &&
           (
             await this.policies.forDomain(tx, 'roster.display', user.id, {
@@ -85,14 +103,24 @@ export class GraphRelations {
           ).value.choice === 'NICKNAME'
         )
           nickname = user.nickname;
-        if (!user && visible) nickname = person.displayName;
+        if (
+          !user &&
+          visible &&
+          (
+            await this.policies.forScope(tx, 'roster.display', {
+              scopeType: 'TEAM',
+              scopeId: teamId,
+            })
+          ).value.choice === 'NICKNAME'
+        )
+          nickname = person.displayName;
         rows.push({
           id: member.id,
           displayMode: nickname ? 'NICKNAME' : 'DOT',
           ...(nickname ? { nickname } : {}),
           ...(member.sectionCode ? { sectionCode: member.sectionCode } : {}),
           role: member.role,
-          ...(visible ? { personId: person.id } : {}),
+          ...(visible && nickname ? { personId: person.id } : {}),
         });
       }
       return rows;

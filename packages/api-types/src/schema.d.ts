@@ -3231,10 +3231,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * GET /api/v1/teams/{id}/roster
-         * @description 范围权限、版本及公开隐私规则由领域服务检查。
-         */
+        /** @description 访客仅可读已发布乐团的点阵与声部；当前团员和本团老师可读未公开乐团，成年昵称遵循 roster.display，未成年人始终为点。 */
         get: operations["PlanGraphPublicController_getTeamsIdRoster"];
         put?: never;
         post?: never;

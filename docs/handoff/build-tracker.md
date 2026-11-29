@@ -29,7 +29,7 @@
 | WP1.2 开关中心 v1 | P0 | 2 | 代码完成、本地流程完成：开关、范围继承/锁定及未成年人策略；`policy-{unit,http}-final.log`。 | 未开始 | — |
 | WP1.3 学校库、学校归属与邀请码入团 | P0 | 3 | 代码完成、本地流程完成：学校、入团、监护与教师管理；`schools-e2e-third.log`、`learning-fixes-e2e.log`。 | 未开始 | — |
 | WP1.4 认证与认领 | P0 | 5 | 代码完成、本地流程完成：认证、认领、注销证据及合并撤销；`claims-{e2e-pass,private-final,list-final}.log`。 | 未开始 | — |
-| WP1.5 图谱 v1 | P0 | 4 | 代码完成、本地流程完成：人物、节目、署名、曲目、师承及公开 DTO；`frontend-views-{e2e,graph-final}.log`。 | 未开始 | — |
+| WP1.5 图谱 v1 | P0 | 4 | 代码完成、本地流程完成：人物、节目、署名、曲目、师承及公开 DTO；`frontend-views-{e2e,graph-final}.log`。 FR-32 团内未公开名册与访客/未成年人隐私通过（`fr32-e2e.log`），待随前台批次部署。 | 未开始 | — |
 | WP1.6 关注、分享与核验 | P0 | 4 | 代码完成、本地流程完成：关注、核验、私有海报及扫码归因；装备/公开帖子/已发布乐团年鉴分享及撤回通过，`content-gaps-share-final2.log`、7 规则/契约 `content-gaps-rules-contract.log`；年鉴链接对齐前台路径通过 `yearbook-destination-e2e.log`；原证据 `share-{e2e-checked,qr-decode}.log`。 | 未开始 | 微信分享：待服务号 |
 | WP1.7 官网导航、首页与社区档案页 | P0 | 4 | 代码完成、本地流程完成：FR-23/27 概览与本机档案、FR-24 首页配置与标定；`overview-e2e.log`、`hero-{e2e,ui-cleanup}.log`。 | 进行中：导航、首页五个入口、学堂介绍页、页头“进入学堂”、搜索八类（`96b3f84`）；乐团名录与核验页（`cec2d2a`）、年鉴页（`690b86c`）；节目、人物、机构名录与机构页，乐团页“节目档案”（`3b64cea`，本机 80 次打开无溢出）。待：社区首页 `/community`（FR-23 已就绪）、首页主画面读后台配置（FR-24 已就绪） | — |
 | WP1.8 学堂骨架 `apps/learn` | P0 | 2 | 共用登录与学堂网关本地流程完成；`server/.local/phase0-learn/http-results.json`。 | 进行中（`6246777`、`d7788a1`）：骨架、底栏读后台配置、按身份首页、首次进入（选身份 → 选学校或邀请码）、入团落地页、我的、消息、乐团、赛事入口、家长视图（待同意事项、孩子本周、扫码绑定）。待：乐团主页、`/learn/manage`（等 FR-25）、隐私设置；本机开关见 FR-21，部署见 FR-20 | — |

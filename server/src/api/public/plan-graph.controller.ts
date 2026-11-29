@@ -610,17 +610,20 @@ export class PlanGraphPublicController {
     );
   }
 
+  @Public()
   @Get('teams/:id/roster')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getTeamsIdRoster',
     summary: 'GET /api/v1/teams/{id}/roster',
-    description: '范围权限、版本及公开隐私规则由领域服务检查。',
+    description:
+      '访客仅可读已发布乐团的点阵与声部；当前团员和本团老师可读未公开乐团，成年昵称遵循 roster.display，未成年人始终为点。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(TeamRosterMemberDto, { array: true })
-  getTeamsIdRoster(@Param('id') id: string) {
-    return this.relations.roster(id);
+  getTeamsIdRoster(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.relations.roster(id, req.principal);
   }
 
   @Post('teams/:id/shows')

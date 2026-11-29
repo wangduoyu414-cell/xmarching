@@ -232,6 +232,126 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       await app?.close();
     }
   });
+  test('FR-32 roster distinguishes visitors, current members and teachers without exposing minors', async () => {
+    const path = '/api/v1/teams/' + teamId + '/roster',
+      adultMember = ulid(),
+      childMember = ulid(),
+      publicPerson = ulid(),
+      policyId = ulid();
+    try {
+      await http('get', path, 'guest').expect(403);
+      await db.client.featureFlag.update({ where: { key: 'graph' }, data: { enabled: true } });
+      await db.client.team.update({ where: { id: teamId }, data: { status: 'DRAFT' } });
+      await db.client.person.create({
+        data: {
+          id: publicPerson,
+          slug: 'roster-' + run.toLowerCase(),
+          displayName: 'Public adult name',
+          isMinor: false,
+          visibility: 'PUBLIC',
+          status: 'PUBLISHED',
+        },
+      });
+      await db.client.teamMember.createMany({
+        data: [
+          {
+            id: adultMember,
+            teamId,
+            userId: ids.artist,
+            personId: publicPerson,
+            role: 'MEMBER',
+            sectionCode: 'BRASS_WOODWIND',
+            status: 'CONFIRMED',
+            joinMethod: 'ADMIN',
+          },
+          {
+            id: childMember,
+            teamId,
+            userId: ids.minor,
+            role: 'MEMBER',
+            sectionCode: 'PERCUSSION',
+            status: 'CONFIRMED',
+            joinMethod: 'ADMIN',
+          },
+        ],
+      });
+      await db.client.policySetting.create({
+        data: {
+          id: policyId,
+          key: 'roster.display',
+          scopeType: 'TEAM',
+          scopeId: teamId,
+          value: { kind: 'ENUM', choice: 'DOT' },
+          updatedBy: adminId,
+        },
+      });
+      await http('get', path, 'guest').expect(404);
+      await http('get', path, 'outsider').expect(404);
+      const dots = (await http('get', path, 'artist').expect(200)).body.data;
+      expect(dots).toHaveLength(2);
+      expect(
+        dots.every(
+          (m: TeamRosterMemberDto) => m.displayMode === 'DOT' && !m.nickname && !m.personId,
+        ),
+      ).toBe(true);
+      await db.client.policySetting.update({
+        where: { id: policyId },
+        data: { value: { kind: 'ENUM', choice: 'NICKNAME' } },
+      });
+      for (const who of ['artist', 'minor', 'manager']) {
+        const response = await http('get', path, who).expect(200);
+        expect(response.headers['cache-control']).toContain('no-store');
+        expect(
+          response.body.data.find((m: TeamRosterMemberDto) => m.id === adultMember),
+        ).toMatchObject({
+          displayMode: 'NICKNAME',
+          nickname: 'Graph artist',
+          personId: publicPerson,
+        });
+        const child = response.body.data.find((m: TeamRosterMemberDto) => m.id === childMember);
+        expect(child).toMatchObject({ displayMode: 'DOT', sectionCode: 'PERCUSSION' });
+        expect(child.nickname).toBeUndefined();
+        expect(child.personId).toBeUndefined();
+      }
+      await db.client.team.update({ where: { id: teamId }, data: { status: 'PUBLISHED' } });
+      for (const who of ['guest', 'outsider']) {
+        const rows = (await http('get', path, who).expect(200)).body.data;
+        expect(rows).toHaveLength(2);
+        expect(
+          rows.every(
+            (m: TeamRosterMemberDto) => m.displayMode === 'DOT' && !m.nickname && !m.personId,
+          ),
+        ).toBe(true);
+      }
+      await db.client.team.update({ where: { id: teamId }, data: { status: 'DRAFT' } });
+      for (const data of [
+        { status: 'PENDING' },
+        { status: 'LEFT' },
+        { status: 'CONFIRMED', graduatedAt: new Date() },
+        { graduatedAt: null, toYear: 2000 },
+        { toYear: null, fromYear: 2200 },
+      ]) {
+        await db.client.teamMember.update({ where: { id: adultMember }, data });
+        await http('get', path, 'artist').expect(404);
+        expect((await http('get', path, 'manager').expect(200)).body.data).toHaveLength(1);
+      }
+      await db.client.scopeRole.updateMany({
+        where: { userId: ids.manager, scopeId: teamId },
+        data: { status: 'REVOKED' },
+      });
+      await http('get', path, 'manager').expect(404);
+    } finally {
+      await db.client.policySetting.deleteMany({ where: { id: policyId } });
+      await db.client.teamMember.deleteMany({ where: { id: { in: [adultMember, childMember] } } });
+      await db.client.person.deleteMany({ where: { id: publicPerson } });
+      await db.client.scopeRole.updateMany({
+        where: { userId: ids.manager, scopeId: teamId },
+        data: { status: 'ACTIVE' },
+      });
+      await db.client.team.update({ where: { id: teamId }, data: { status: 'PUBLISHED' } });
+      await db.client.featureFlag.update({ where: { key: 'graph' }, data: { enabled: false } });
+    }
+  });
   test('default-off public gate, private self profile, age enforcement and stale version', async () => {
     await http('get', '/api/v1/people/' + ulid(), 'outsider').expect(403);
     await http('get', '/api/admin/v1/people', 'outsider').expect(401);

@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-32 团内队形名册
+
+- `GET /teams/{id}/roster` 接受访客及登录用户：访客仅能读已发布乐团的点阵与声部，当前团员和本团老师可读未公开乐团。成年昵称遵循 roster.display；未成年人始终为点，不返回昵称或人物链接。退团、毕业、成员年份到期及老师撤权即时生效，响应不缓存。
+- 916 操作、表结构与 DTO 不变；OpenAPI 与 api-types 描述同步。定向权限/隐私端到端通过，见 `fr32-e2e.log`。
+
 ## 2026-11-29 · 年鉴分享落地路径
 
 - ANNUAL_REVIEW 核验的 sourcePath 对齐已交付的 `/community/yearbook/{year}`，公开资格与 DTO 不变；定向端到端通过，见 `yearbook-destination-e2e.log`。
