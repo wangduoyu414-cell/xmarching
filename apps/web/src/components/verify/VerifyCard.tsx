@@ -23,8 +23,8 @@ const TYPES = [
   'CREDIT',
   'PARTICIPATION_CARD',
 ] as const;
-/** 已经有页面的档案；节目、人物、机构页上线前不给链接 */
-const LINKABLE = /^\/(teams|events)\//;
+/** 有页面的档案才给链接 */
+const LINKABLE = /^\/(teams|events|shows|people|orgs)\//;
 
 /**
  * 核验结果卡：有效、已撤销、暂时无法核验三种状态，写明来源和时间（09 §3.19）。

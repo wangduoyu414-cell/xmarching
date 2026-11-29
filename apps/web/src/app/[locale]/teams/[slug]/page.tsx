@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getTeam } from '@/lib/api';
+import { getTeam, getTeamShows } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -48,6 +48,10 @@ export default async function TeamPage({ params }: Props) {
     getTeam(locale, slug),
   ]);
   if (!team) notFound();
+  const [shows, ta] = await Promise.all([
+    getTeamShows(locale, team.id),
+    getTranslations('archive'),
+  ]);
   const type = TYPES.find((item) => item === team.type);
 
   return (
@@ -162,6 +166,31 @@ export default async function TeamPage({ params }: Props) {
                     <span className="font-num text-xl text-navy">
                       {format.number(result.totalScore, { maximumFractionDigits: 2 })}
                     </span>
+                  </li>
+                ))}
+              </ol>
+            </Reveal>
+          )}
+          {shows.length > 0 && (
+            <Reveal as="section">
+              <SectionTitle title={ta('teamShows')} en="Archive" />
+              <ol className="divide-y divide-line border-y border-line">
+                {shows.map((show) => (
+                  <li key={show.id} className="flex items-center gap-4 py-3">
+                    <span className="w-14 shrink-0 font-num text-sm text-muted">
+                      {show.season.year}
+                    </span>
+                    <Link
+                      href={`/shows/${show.id}`}
+                      className="min-w-0 flex-1 truncate font-serif font-bold text-navy hover:underline"
+                    >
+                      {show.title}
+                    </Link>
+                    {show.theme && (
+                      <span className="hidden truncate text-sm text-muted sm:block">
+                        {show.theme}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ol>

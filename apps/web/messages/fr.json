@@ -1260,5 +1260,110 @@
     "place": "{place}e place",
     "score": "{score} pts",
     "more": "Les annuaires précédents sont en cours de compilation"
+  },
+  "archive": {
+    "show": "Spectacle",
+    "seasonYear": "Saison {year}",
+    "tempo": "Tempo {bpm} BPM",
+    "team": "Formation",
+    "season": "Saison",
+    "theme": "Thème",
+    "videos": "Vidéos du spectacle",
+    "credits": "Générique",
+    "creditsEmpty": "Le générique est en cours de constitution.",
+    "confirmed": "Confirmé",
+    "results": "Résultats",
+    "music": "Musique",
+    "composer": "Composé par {name}",
+    "arranger": "Arrangé par {name}",
+    "rights": {
+      "PUBLIC_DOMAIN": "Domaine public",
+      "ORIGINAL": "Original",
+      "LICENSED": "Sous licence",
+      "UNKNOWN": "Droits non confirmés"
+    },
+    "role": {
+      "CHOREOGRAPHER": "Chorégraphie",
+      "DRILL_DESIGNER": "Conception du drill",
+      "ARRANGER": "Arrangement",
+      "VISUAL_DESIGNER": "Conception visuelle",
+      "COSTUME": "Costumes",
+      "FLAG_DESIGN": "Conception des drapeaux",
+      "FLAG_PRODUCTION": "Fabrication des drapeaux",
+      "PROPS": "Accessoires",
+      "EQUIPMENT": "Équipement",
+      "SECTION_COACH": "Coach de section",
+      "PRODUCER": "Production",
+      "MEDIA": "Photo et diffusion",
+      "OTHER": "Autre"
+    },
+    "person": "Personne",
+    "resume": "Parcours",
+    "resumeEmpty": "Le parcours public est en cours de constitution.",
+    "resumeKind": {
+      "CREDIT": "Œuvres créditées",
+      "TEAM_MEMBER": "Formations",
+      "ALUMNI": "Formations",
+      "MENTORSHIP": "Transmission"
+    },
+    "memberRole": {
+      "LEADER": "Chef de formation",
+      "TEACHER": "Professeur",
+      "COACH": "Entraîneur",
+      "SECTION_LEADER": "Chef de pupitre",
+      "MEMBER": "Membre",
+      "ALUMNI": "Ancien",
+      "STAFF": "Équipe"
+    },
+    "mentorRole": {
+      "MENTOR": "Élève",
+      "MENTEE": "Maître"
+    },
+    "years": "{from}–{to}",
+    "since": "Depuis {from}",
+    "verify": "Vérifier",
+    "orgs": "Organisations",
+    "orgsSub": "Facteurs d’instruments, ateliers de drapeaux et de costumes, arrangeurs, médias et autres services pour les formations",
+    "orgsEmpty": "Aucune organisation publique dans cette catégorie pour le moment.",
+    "allCategories": "Toutes",
+    "orgType": {
+      "FACTORY": "Fabricant",
+      "BRAND": "Marque",
+      "DEALER": "Distributeur",
+      "REPAIR_RENTAL": "Réparation et location",
+      "STUDIO": "Studio",
+      "SERVICE": "Prestataire",
+      "PERFORMANCE_TROUPE": "Troupe",
+      "AGENCY": "Agence",
+      "ASSOCIATION": "Association",
+      "TRAINING": "Formation",
+      "BASE": "Site",
+      "OTHER": "Autre"
+    },
+    "claim": {
+      "UNCLAIMED": "Fiche annuaire",
+      "CLAIMED": "Revendiquée"
+    },
+    "joined": "Membre",
+    "foundingPartner": "Partenaire fondateur",
+    "categories": "Catégories",
+    "region": "Région",
+    "website": "Site web",
+    "about": "Présentation",
+    "disclosure": "Déclaration de liens",
+    "relation": {
+      "AGENT": "Agent",
+      "DISTRIBUTOR": "Distributeur",
+      "CO_ORGANIZER": "Coorganisateur",
+      "SPONSOR": "Sponsor",
+      "SELF_OPERATED": "Géré par l’Alliance",
+      "INVESTMENT": "Investissement",
+      "EMPLOYMENT": "Emploi",
+      "OTHER": "Autre lien"
+    },
+    "unclaimed": "Cette fiche a été établie à partir de sources publiques. C’est votre organisation ? Revendiquez-la pour corriger les informations et confirmer les crédits.",
+    "teamShows": "Archives des spectacles",
+    "prev": "Précédent",
+    "next": "Suivant"
   }
 }

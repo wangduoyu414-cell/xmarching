@@ -39,6 +39,17 @@ export type TeamList = ResponseData<'/api/v1/teams', 'get'>;
 export type Yearbook = ResponseData<'/api/v1/yearbook/{year}', 'get'>;
 export type ResultsView = ResponseData<'/api/v1/events/{slug}/results', 'get'>;
 
+/** 社区档案（WP1.7，09 §3.7–3.9）：公开视图，文字按语言给出 */
+export type ShowPublic = ResponseData<'/api/v1/shows/{id}', 'get'>;
+export type ShowCredit = ShowPublic['credits'][number];
+export type TeamShowCard = ResponseData<'/api/v1/teams/{id}/shows', 'get'>[number];
+export type PersonPublic = ResponseData<'/api/v1/people/{id}', 'get'>;
+export type ResumeItem = PersonPublic['items'][number];
+export type OrgPublic = ResponseData<'/api/v1/orgs/{slug}', 'get'>;
+export type OrgList = ResponseData<'/api/v1/orgs', 'get'>;
+export type OrgCategory = ResponseData<'/api/v1/org-categories', 'get'>[number];
+export type Disclosure = ResponseData<'/api/v1/disclosures', 'get'>[number];
+
 export type ProductCategory = ResponseData<'/api/v1/product-categories', 'get'>[number];
 export type ProductList = ResponseData<'/api/v1/products', 'get'>;
 export type ProductCard = ProductList['items'][number];

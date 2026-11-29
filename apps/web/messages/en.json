@@ -1260,5 +1260,110 @@
     "place": "Place {place}",
     "score": "{score} pts",
     "more": "Earlier yearbooks are being compiled"
+  },
+  "archive": {
+    "show": "Show",
+    "seasonYear": "{year} season",
+    "tempo": "Tempo {bpm} BPM",
+    "team": "Band",
+    "season": "Season",
+    "theme": "Theme",
+    "videos": "Show videos",
+    "credits": "Credits",
+    "creditsEmpty": "Credits are still being compiled.",
+    "confirmed": "Confirmed",
+    "results": "Results",
+    "music": "Music",
+    "composer": "Composed by {name}",
+    "arranger": "Arranged by {name}",
+    "rights": {
+      "PUBLIC_DOMAIN": "Public domain",
+      "ORIGINAL": "Original",
+      "LICENSED": "Licensed",
+      "UNKNOWN": "Rights unconfirmed"
+    },
+    "role": {
+      "CHOREOGRAPHER": "Choreography",
+      "DRILL_DESIGNER": "Drill design",
+      "ARRANGER": "Arrangement",
+      "VISUAL_DESIGNER": "Visual design",
+      "COSTUME": "Costumes",
+      "FLAG_DESIGN": "Flag design",
+      "FLAG_PRODUCTION": "Flag production",
+      "PROPS": "Props",
+      "EQUIPMENT": "Equipment",
+      "SECTION_COACH": "Section coach",
+      "PRODUCER": "Producer",
+      "MEDIA": "Photo & streaming",
+      "OTHER": "Other"
+    },
+    "person": "Person",
+    "resume": "Record",
+    "resumeEmpty": "The public record is still being compiled.",
+    "resumeKind": {
+      "CREDIT": "Credited work",
+      "TEAM_MEMBER": "Bands",
+      "ALUMNI": "Bands",
+      "MENTORSHIP": "Mentorship"
+    },
+    "memberRole": {
+      "LEADER": "Band leader",
+      "TEACHER": "Teacher",
+      "COACH": "Coach",
+      "SECTION_LEADER": "Section leader",
+      "MEMBER": "Member",
+      "ALUMNI": "Alumni",
+      "STAFF": "Staff"
+    },
+    "mentorRole": {
+      "MENTOR": "Student",
+      "MENTEE": "Teacher"
+    },
+    "years": "{from}–{to}",
+    "since": "Since {from}",
+    "verify": "Verify",
+    "orgs": "Organizations",
+    "orgsSub": "Instrument makers, flag and costume studios, arrangers, media and other services for bands",
+    "orgsEmpty": "No public organizations in this category yet.",
+    "allCategories": "All",
+    "orgType": {
+      "FACTORY": "Manufacturer",
+      "BRAND": "Brand",
+      "DEALER": "Dealer",
+      "REPAIR_RENTAL": "Repair & rental",
+      "STUDIO": "Studio",
+      "SERVICE": "Service provider",
+      "PERFORMANCE_TROUPE": "Performing group",
+      "AGENCY": "Agency",
+      "ASSOCIATION": "Association",
+      "TRAINING": "Training",
+      "BASE": "Venue",
+      "OTHER": "Other"
+    },
+    "claim": {
+      "UNCLAIMED": "Directory listing",
+      "CLAIMED": "Claimed"
+    },
+    "joined": "Member",
+    "foundingPartner": "Founding partner",
+    "categories": "Categories",
+    "region": "Region",
+    "website": "Website",
+    "about": "About",
+    "disclosure": "Relationship disclosure",
+    "relation": {
+      "AGENT": "Agent",
+      "DISTRIBUTOR": "Distributor",
+      "CO_ORGANIZER": "Co-organizer",
+      "SPONSOR": "Sponsor",
+      "SELF_OPERATED": "Operated by the Alliance",
+      "INVESTMENT": "Investment",
+      "EMPLOYMENT": "Employment",
+      "OTHER": "Other relationship"
+    },
+    "unclaimed": "This listing was compiled from public records. Is this your organization? Claim it to correct details and confirm credits.",
+    "teamShows": "Show archive",
+    "prev": "Previous",
+    "next": "Next"
   }
 }

@@ -36,14 +36,14 @@ export const TYPE_ICON: Record<SearchType, LucideIcon> = {
   PRODUCT: ShoppingBag,
   EXPERT: UserRound,
 };
-/** 节目、人物、机构的档案页随 WP1.7 上线，在那之前结果只列出、不链接 */
 const HREF: Record<SearchType, ((item: SearchItem) => string) | null> = {
   EXPERT: (item) => `/experts/${item.id}`,
   EVENT: (item) => `/events/${item.slug}`,
   TEAM: (item) => `/teams/${item.slug}`,
-  SHOW: null,
-  PERSON: null,
-  ORG: null,
+  // 节目以 id 作稳定路径；人物、机构用 slug（09 §3.7–3.9）
+  SHOW: (item) => `/shows/${item.id}`,
+  PERSON: (item) => `/people/${item.slug || item.id}`,
+  ORG: (item) => `/orgs/${item.slug}`,
   ARTICLE: (item) => `/learning/${item.slug}`,
   PRODUCT: (item) => `/shop/${item.slug}`,
 };

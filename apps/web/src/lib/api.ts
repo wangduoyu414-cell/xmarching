@@ -1,6 +1,13 @@
 import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
+  Disclosure,
+  OrgCategory,
+  OrgList,
+  OrgPublic,
+  PersonPublic,
+  ShowPublic,
+  TeamShowCard,
   ArticleDetail,
   ArticleList,
   BaseDetail,
@@ -43,6 +50,8 @@ const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:3000';
 type CacheOptions = { tags: string[]; revalidate: number } | 'no-store';
 
 class ApiNotFound extends Error {}
+/** 功能开关关着（FEATURE_DISABLED）或没有权限 */
+class ApiForbidden extends Error {}
 
 /**
  * 前台 GET 接口：带 lang 参数，结果按标签缓存。
@@ -54,14 +63,17 @@ async function apiGet<T>(
   locale: string,
   cache: CacheOptions,
   headers?: Record<string, string>,
+  /** 个别接口不收 lang 参数（FR-30），改用 Accept-Language */
+  options: { lang?: boolean } = {},
 ): Promise<T> {
   const url = new URL(`/api/v1${path}`, API_ORIGIN);
-  url.searchParams.set('lang', locale);
+  if (options.lang !== false) url.searchParams.set('lang', locale);
   const response = await fetch(url, {
-    headers: { Accept: 'application/json', ...headers },
+    headers: { Accept: 'application/json', 'Accept-Language': locale, ...headers },
     ...(cache === 'no-store' ? { cache: 'no-store' } : { next: cache }),
   });
   if (response.status === 404) throw new ApiNotFound(url.pathname);
+  if (response.status === 403) throw new ApiForbidden(url.pathname);
   if (!response.ok) throw new Error(`GET ${url.pathname} → ${response.status}`);
   return ((await response.json()) as { data: T }).data;
 }
@@ -456,5 +468,96 @@ export function getSeasonWinners(locale: string, year: number): Promise<SeasonWi
       tags: ['events', 'rankings', 'teams', `season:${year}`],
       revalidate: 300,
     }),
+  );
+}
+
+/** 社区档案：开关关着或不公开（未成年人、草稿）时为 null，页面显示 404 */
+async function archive<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiNotFound || error instanceof ApiForbidden) return null;
+    throw error;
+  }
+}
+
+const ARCHIVE_CACHE = (tag: string) => ({ tags: ['archive', tag], revalidate: 300 });
+
+/** 节目页（09 §3.7）：乐团、赛季、已确认的演职员表、曲目、作品、成绩一次给出 */
+export function getShow(locale: string, id: string): Promise<ShowPublic | null> {
+  return archive(
+    apiGet<ShowPublic>(`/shows/${encodeURIComponent(id)}`, locale, ARCHIVE_CACHE(`show:${id}`)),
+  );
+}
+
+/** 乐团的公开节目；开关关着时为空 */
+export async function getTeamShows(locale: string, teamId: string): Promise<TeamShowCard[]> {
+  return (
+    (await archive(
+      apiGet<TeamShowCard[]>(
+        `/teams/${encodeURIComponent(teamId)}/shows`,
+        locale,
+        ARCHIVE_CACHE(`team-shows:${teamId}`),
+      ),
+    )) ?? []
+  );
+}
+
+/** 人物页（09 §3.8）：接受 slug；未成年人和未公开的人物没有公开页 */
+export function getPerson(locale: string, slug: string): Promise<PersonPublic | null> {
+  return archive(
+    apiGet<PersonPublic>(
+      `/people/${encodeURIComponent(slug)}`,
+      locale,
+      ARCHIVE_CACHE(`person:${slug}`),
+    ),
+  );
+}
+
+/** 机构名录（09 §3.9）：按品类筛，分页 */
+export function getOrgs(
+  locale: string,
+  query: { page?: number; category?: string } = {},
+): Promise<OrgList | null> {
+  const search = new URLSearchParams({ page: String(query.page ?? 1), pageSize: '24' });
+  if (query.category) search.set('category', query.category);
+  return archive(apiGet<OrgList>(`/orgs?${search}`, locale, ARCHIVE_CACHE('orgs')));
+}
+
+export function getOrg(locale: string, slug: string): Promise<OrgPublic | null> {
+  return archive(
+    apiGet<OrgPublic>(`/orgs/${encodeURIComponent(slug)}`, locale, ARCHIVE_CACHE(`org:${slug}`)),
+  );
+}
+
+export async function getOrgCategories(locale: string): Promise<OrgCategory[]> {
+  return (
+    (await archive(
+      apiGet<OrgCategory[]>('/org-categories', locale, ARCHIVE_CACHE('org-categories'), undefined, {
+        lang: false,
+      }),
+    )) ?? []
+  );
+}
+
+/** 利益关系说明（09 §3.9 第 7 条）：和联盟有代理、协办、赞助等关系时自动显示 */
+export async function getDisclosures(
+  locale: string,
+  targetType: 'ORG' | 'TEAM' | 'GEAR' | 'EVENT',
+  targetId: string,
+): Promise<Disclosure[]> {
+  const search = new URLSearchParams({ targetType, targetId });
+  return (
+    (await archive(
+      apiGet<Disclosure[]>(
+        `/disclosures?${search}`,
+        locale,
+        ARCHIVE_CACHE(`disclosures:${targetId}`),
+        undefined,
+        {
+          lang: false,
+        },
+      ),
+    )) ?? []
   );
 }

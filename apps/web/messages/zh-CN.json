@@ -1260,5 +1260,110 @@
     "place": "第 {place} 名",
     "score": "{score} 分",
     "more": "更早的年鉴在补录中"
+  },
+  "archive": {
+    "show": "节目",
+    "seasonYear": "{year} 赛季",
+    "tempo": "速度 {bpm} BPM",
+    "team": "乐团",
+    "season": "赛季",
+    "theme": "主题",
+    "videos": "节目视频",
+    "credits": "演职员表",
+    "creditsEmpty": "演职员表还在补录中。",
+    "confirmed": "已确认",
+    "results": "成绩",
+    "music": "曲目",
+    "composer": "作曲 {name}",
+    "arranger": "改编 {name}",
+    "rights": {
+      "PUBLIC_DOMAIN": "公版",
+      "ORIGINAL": "原创",
+      "LICENSED": "已获授权",
+      "UNKNOWN": "授权待确认"
+    },
+    "role": {
+      "CHOREOGRAPHER": "编舞",
+      "DRILL_DESIGNER": "队形设计",
+      "ARRANGER": "编曲",
+      "VISUAL_DESIGNER": "视觉设计",
+      "COSTUME": "服装",
+      "FLAG_DESIGN": "旗面设计",
+      "FLAG_PRODUCTION": "旗面制作",
+      "PROPS": "道具",
+      "EQUIPMENT": "器材",
+      "SECTION_COACH": "声部教练",
+      "PRODUCER": "制作",
+      "MEDIA": "摄影与直播",
+      "OTHER": "其他"
+    },
+    "person": "人物",
+    "resume": "履历",
+    "resumeEmpty": "公开的履历还在补录中。",
+    "resumeKind": {
+      "CREDIT": "署名作品",
+      "TEAM_MEMBER": "乐团经历",
+      "ALUMNI": "乐团经历",
+      "MENTORSHIP": "师承"
+    },
+    "memberRole": {
+      "LEADER": "团长",
+      "TEACHER": "老师",
+      "COACH": "教练",
+      "SECTION_LEADER": "声部长",
+      "MEMBER": "队员",
+      "ALUMNI": "校友",
+      "STAFF": "工作人员"
+    },
+    "mentorRole": {
+      "MENTOR": "学生",
+      "MENTEE": "老师"
+    },
+    "years": "{from}–{to}",
+    "since": "{from} 年起",
+    "verify": "核验",
+    "orgs": "机构名录",
+    "orgsSub": "为乐团服务的乐器、旗面、服装、编创、摄影等机构",
+    "orgsEmpty": "这个品类还没有公开的机构。",
+    "allCategories": "全部",
+    "orgType": {
+      "FACTORY": "工厂",
+      "BRAND": "品牌",
+      "DEALER": "经销商",
+      "REPAIR_RENTAL": "维修与租赁",
+      "STUDIO": "工作室",
+      "SERVICE": "服务商",
+      "PERFORMANCE_TROUPE": "演出团体",
+      "AGENCY": "经纪",
+      "ASSOCIATION": "协会",
+      "TRAINING": "培训机构",
+      "BASE": "基地",
+      "OTHER": "其他"
+    },
+    "claim": {
+      "UNCLAIMED": "档案条目",
+      "CLAIMED": "已认领"
+    },
+    "joined": "已入驻",
+    "foundingPartner": "创始合作伙伴",
+    "categories": "品类",
+    "region": "地区",
+    "website": "官网",
+    "about": "简介",
+    "disclosure": "利益关系说明",
+    "relation": {
+      "AGENT": "代理",
+      "DISTRIBUTOR": "经销",
+      "CO_ORGANIZER": "协办",
+      "SPONSOR": "赞助",
+      "SELF_OPERATED": "联盟自营",
+      "INVESTMENT": "投资",
+      "EMPLOYMENT": "任职",
+      "OTHER": "其他关系"
+    },
+    "unclaimed": "这个档案由公开记录整理。是你的机构？认领后可以纠正信息、确认署名。",
+    "teamShows": "节目档案",
+    "prev": "上一页",
+    "next": "下一页"
   }
 }

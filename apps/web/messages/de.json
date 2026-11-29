@@ -1260,5 +1260,110 @@
     "place": "Platz {place}",
     "score": "{score} Pkt.",
     "more": "Frühere Jahrbücher werden ergänzt"
+  },
+  "archive": {
+    "show": "Show",
+    "seasonYear": "Saison {year}",
+    "tempo": "Tempo {bpm} BPM",
+    "team": "Band",
+    "season": "Saison",
+    "theme": "Thema",
+    "videos": "Show-Videos",
+    "credits": "Mitwirkende",
+    "creditsEmpty": "Die Mitwirkenden werden noch erfasst.",
+    "confirmed": "Bestätigt",
+    "results": "Ergebnisse",
+    "music": "Musik",
+    "composer": "Komponiert von {name}",
+    "arranger": "Arrangiert von {name}",
+    "rights": {
+      "PUBLIC_DOMAIN": "Gemeinfrei",
+      "ORIGINAL": "Original",
+      "LICENSED": "Lizenziert",
+      "UNKNOWN": "Rechte ungeklärt"
+    },
+    "role": {
+      "CHOREOGRAPHER": "Choreografie",
+      "DRILL_DESIGNER": "Drill-Design",
+      "ARRANGER": "Arrangement",
+      "VISUAL_DESIGNER": "Visuelles Design",
+      "COSTUME": "Kostüme",
+      "FLAG_DESIGN": "Flaggendesign",
+      "FLAG_PRODUCTION": "Flaggenherstellung",
+      "PROPS": "Requisiten",
+      "EQUIPMENT": "Ausrüstung",
+      "SECTION_COACH": "Registertrainer",
+      "PRODUCER": "Produktion",
+      "MEDIA": "Foto & Streaming",
+      "OTHER": "Sonstiges"
+    },
+    "person": "Person",
+    "resume": "Werdegang",
+    "resumeEmpty": "Der öffentliche Werdegang wird noch erfasst.",
+    "resumeKind": {
+      "CREDIT": "Mitgewirkte Shows",
+      "TEAM_MEMBER": "Bands",
+      "ALUMNI": "Bands",
+      "MENTORSHIP": "Lehrer und Schüler"
+    },
+    "memberRole": {
+      "LEADER": "Bandleitung",
+      "TEACHER": "Lehrkraft",
+      "COACH": "Trainer",
+      "SECTION_LEADER": "Registerführung",
+      "MEMBER": "Mitglied",
+      "ALUMNI": "Ehemalige",
+      "STAFF": "Team"
+    },
+    "mentorRole": {
+      "MENTOR": "Schüler",
+      "MENTEE": "Lehrer"
+    },
+    "years": "{from}–{to}",
+    "since": "Seit {from}",
+    "verify": "Prüfen",
+    "orgs": "Organisationen",
+    "orgsSub": "Instrumentenbauer, Flaggen- und Kostümateliers, Arrangeure, Medien und weitere Dienstleister für Bands",
+    "orgsEmpty": "In dieser Kategorie gibt es noch keine öffentlichen Organisationen.",
+    "allCategories": "Alle",
+    "orgType": {
+      "FACTORY": "Hersteller",
+      "BRAND": "Marke",
+      "DEALER": "Händler",
+      "REPAIR_RENTAL": "Reparatur & Verleih",
+      "STUDIO": "Studio",
+      "SERVICE": "Dienstleister",
+      "PERFORMANCE_TROUPE": "Ensemble",
+      "AGENCY": "Agentur",
+      "ASSOCIATION": "Verband",
+      "TRAINING": "Ausbildung",
+      "BASE": "Standort",
+      "OTHER": "Sonstiges"
+    },
+    "claim": {
+      "UNCLAIMED": "Verzeichniseintrag",
+      "CLAIMED": "Beansprucht"
+    },
+    "joined": "Mitglied",
+    "foundingPartner": "Gründungspartner",
+    "categories": "Kategorien",
+    "region": "Region",
+    "website": "Website",
+    "about": "Über uns",
+    "disclosure": "Offenlegung von Beziehungen",
+    "relation": {
+      "AGENT": "Vertretung",
+      "DISTRIBUTOR": "Vertrieb",
+      "CO_ORGANIZER": "Mitveranstalter",
+      "SPONSOR": "Sponsor",
+      "SELF_OPERATED": "Von der Allianz betrieben",
+      "INVESTMENT": "Beteiligung",
+      "EMPLOYMENT": "Anstellung",
+      "OTHER": "Sonstige Beziehung"
+    },
+    "unclaimed": "Dieser Eintrag wurde aus öffentlichen Quellen zusammengestellt. Ist das Ihre Organisation? Beanspruchen Sie ihn, um Angaben zu korrigieren und Mitwirkungen zu bestätigen.",
+    "teamShows": "Show-Archiv",
+    "prev": "Zurück",
+    "next": "Weiter"
   }
 }

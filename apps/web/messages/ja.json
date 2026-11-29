@@ -1260,5 +1260,110 @@
     "place": "{place} 位",
     "score": "{score} 点",
     "more": "それ以前の年鑑は整理中です"
+  },
+  "archive": {
+    "show": "ショー",
+    "seasonYear": "{year} シーズン",
+    "tempo": "テンポ {bpm} BPM",
+    "team": "バンド",
+    "season": "シーズン",
+    "theme": "テーマ",
+    "videos": "ショー動画",
+    "credits": "クレジット",
+    "creditsEmpty": "クレジットは整理中です。",
+    "confirmed": "確認済み",
+    "results": "成績",
+    "music": "楽曲",
+    "composer": "作曲 {name}",
+    "arranger": "編曲 {name}",
+    "rights": {
+      "PUBLIC_DOMAIN": "パブリックドメイン",
+      "ORIGINAL": "オリジナル",
+      "LICENSED": "許諾済み",
+      "UNKNOWN": "権利未確認"
+    },
+    "role": {
+      "CHOREOGRAPHER": "振付",
+      "DRILL_DESIGNER": "ドリルデザイン",
+      "ARRANGER": "編曲",
+      "VISUAL_DESIGNER": "ビジュアルデザイン",
+      "COSTUME": "衣装",
+      "FLAG_DESIGN": "フラッグデザイン",
+      "FLAG_PRODUCTION": "フラッグ制作",
+      "PROPS": "小道具",
+      "EQUIPMENT": "機材",
+      "SECTION_COACH": "セクションコーチ",
+      "PRODUCER": "プロデュース",
+      "MEDIA": "撮影・配信",
+      "OTHER": "その他"
+    },
+    "person": "人物",
+    "resume": "経歴",
+    "resumeEmpty": "公開の経歴は整理中です。",
+    "resumeKind": {
+      "CREDIT": "クレジット作品",
+      "TEAM_MEMBER": "所属バンド",
+      "ALUMNI": "所属バンド",
+      "MENTORSHIP": "師弟関係"
+    },
+    "memberRole": {
+      "LEADER": "団長",
+      "TEACHER": "指導者",
+      "COACH": "コーチ",
+      "SECTION_LEADER": "セクションリーダー",
+      "MEMBER": "メンバー",
+      "ALUMNI": "OB・OG",
+      "STAFF": "スタッフ"
+    },
+    "mentorRole": {
+      "MENTOR": "教え子",
+      "MENTEE": "師"
+    },
+    "years": "{from}–{to}",
+    "since": "{from} 年から",
+    "verify": "検証",
+    "orgs": "団体・企業一覧",
+    "orgsSub": "楽器、フラッグ、衣装、編曲、撮影などバンドを支える団体・企業",
+    "orgsEmpty": "このカテゴリーに公開中の団体・企業はまだありません。",
+    "allCategories": "すべて",
+    "orgType": {
+      "FACTORY": "メーカー",
+      "BRAND": "ブランド",
+      "DEALER": "販売店",
+      "REPAIR_RENTAL": "修理・レンタル",
+      "STUDIO": "スタジオ",
+      "SERVICE": "サービス",
+      "PERFORMANCE_TROUPE": "演奏団体",
+      "AGENCY": "エージェンシー",
+      "ASSOCIATION": "協会",
+      "TRAINING": "スクール",
+      "BASE": "拠点",
+      "OTHER": "その他"
+    },
+    "claim": {
+      "UNCLAIMED": "掲載情報",
+      "CLAIMED": "認証済み"
+    },
+    "joined": "加盟中",
+    "foundingPartner": "創設パートナー",
+    "categories": "カテゴリー",
+    "region": "地域",
+    "website": "公式サイト",
+    "about": "紹介",
+    "disclosure": "利害関係の開示",
+    "relation": {
+      "AGENT": "代理店",
+      "DISTRIBUTOR": "販売代理",
+      "CO_ORGANIZER": "共催",
+      "SPONSOR": "協賛",
+      "SELF_OPERATED": "連盟直営",
+      "INVESTMENT": "出資",
+      "EMPLOYMENT": "在籍",
+      "OTHER": "その他の関係"
+    },
+    "unclaimed": "この情報は公開記録をもとに整理したものです。あなたの団体ですか？認証すると情報の訂正やクレジットの確認ができます。",
+    "teamShows": "ショーの記録",
+    "prev": "前へ",
+    "next": "次へ"
   }
 }

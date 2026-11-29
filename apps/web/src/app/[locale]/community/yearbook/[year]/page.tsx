@@ -12,8 +12,8 @@ import type { Yearbook } from '@/lib/types';
 type Props = { params: Promise<{ locale: AppLocale; year: string }> };
 type Entry = Yearbook['events'][number];
 
-/** 已经有页面的档案；节目、人物、机构页上线前（FR-22）条目只列不链 */
-const LINKABLE = /^\/(teams|events)\//;
+/** 有页面的档案才链过去 */
+const LINKABLE = /^\/(teams|events|shows|people|orgs)\//;
 
 function parseYear(value: string): number | null {
   const year = Number(value);

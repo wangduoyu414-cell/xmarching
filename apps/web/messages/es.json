@@ -1260,5 +1260,110 @@
     "place": "Puesto {place}",
     "score": "{score} pts",
     "more": "Los anuarios anteriores se están completando"
+  },
+  "archive": {
+    "show": "Espectáculo",
+    "seasonYear": "Temporada {year}",
+    "tempo": "Tempo {bpm} BPM",
+    "team": "Banda",
+    "season": "Temporada",
+    "theme": "Tema",
+    "videos": "Vídeos del espectáculo",
+    "credits": "Créditos",
+    "creditsEmpty": "Los créditos se están recopilando.",
+    "confirmed": "Confirmado",
+    "results": "Resultados",
+    "music": "Música",
+    "composer": "Compuesta por {name}",
+    "arranger": "Arreglo de {name}",
+    "rights": {
+      "PUBLIC_DOMAIN": "Dominio público",
+      "ORIGINAL": "Original",
+      "LICENSED": "Con licencia",
+      "UNKNOWN": "Derechos sin confirmar"
+    },
+    "role": {
+      "CHOREOGRAPHER": "Coreografía",
+      "DRILL_DESIGNER": "Diseño de drill",
+      "ARRANGER": "Arreglos",
+      "VISUAL_DESIGNER": "Diseño visual",
+      "COSTUME": "Vestuario",
+      "FLAG_DESIGN": "Diseño de banderas",
+      "FLAG_PRODUCTION": "Fabricación de banderas",
+      "PROPS": "Atrezo",
+      "EQUIPMENT": "Equipamiento",
+      "SECTION_COACH": "Instructor de sección",
+      "PRODUCER": "Producción",
+      "MEDIA": "Foto y streaming",
+      "OTHER": "Otros"
+    },
+    "person": "Persona",
+    "resume": "Trayectoria",
+    "resumeEmpty": "La trayectoria pública se está recopilando.",
+    "resumeKind": {
+      "CREDIT": "Obras acreditadas",
+      "TEAM_MEMBER": "Bandas",
+      "ALUMNI": "Bandas",
+      "MENTORSHIP": "Mentoría"
+    },
+    "memberRole": {
+      "LEADER": "Director de banda",
+      "TEACHER": "Profesor",
+      "COACH": "Entrenador",
+      "SECTION_LEADER": "Jefe de sección",
+      "MEMBER": "Integrante",
+      "ALUMNI": "Exalumno",
+      "STAFF": "Personal"
+    },
+    "mentorRole": {
+      "MENTOR": "Alumno",
+      "MENTEE": "Maestro"
+    },
+    "years": "{from}–{to}",
+    "since": "Desde {from}",
+    "verify": "Verificar",
+    "orgs": "Organizaciones",
+    "orgsSub": "Fabricantes de instrumentos, talleres de banderas y vestuario, arreglistas, medios y otros servicios para bandas",
+    "orgsEmpty": "Aún no hay organizaciones públicas en esta categoría.",
+    "allCategories": "Todas",
+    "orgType": {
+      "FACTORY": "Fabricante",
+      "BRAND": "Marca",
+      "DEALER": "Distribuidor",
+      "REPAIR_RENTAL": "Reparación y alquiler",
+      "STUDIO": "Estudio",
+      "SERVICE": "Proveedor de servicios",
+      "PERFORMANCE_TROUPE": "Grupo artístico",
+      "AGENCY": "Agencia",
+      "ASSOCIATION": "Asociación",
+      "TRAINING": "Formación",
+      "BASE": "Sede",
+      "OTHER": "Otro"
+    },
+    "claim": {
+      "UNCLAIMED": "Ficha del directorio",
+      "CLAIMED": "Reclamada"
+    },
+    "joined": "Miembro",
+    "foundingPartner": "Socio fundador",
+    "categories": "Categorías",
+    "region": "Región",
+    "website": "Sitio web",
+    "about": "Presentación",
+    "disclosure": "Declaración de vínculos",
+    "relation": {
+      "AGENT": "Agente",
+      "DISTRIBUTOR": "Distribuidor",
+      "CO_ORGANIZER": "Coorganizador",
+      "SPONSOR": "Patrocinador",
+      "SELF_OPERATED": "Gestionado por la Alianza",
+      "INVESTMENT": "Inversión",
+      "EMPLOYMENT": "Empleo",
+      "OTHER": "Otro vínculo"
+    },
+    "unclaimed": "Esta ficha se elaboró a partir de registros públicos. ¿Es tu organización? Reclámala para corregir datos y confirmar créditos.",
+    "teamShows": "Archivo de espectáculos",
+    "prev": "Anterior",
+    "next": "Siguiente"
   }
 }
