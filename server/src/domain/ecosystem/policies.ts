@@ -51,7 +51,7 @@ const contextKeys = [
   'liveId',
   'subjectUserId',
 ];
-const deferredContexts = ['sectionId', 'projectId', 'channelId', 'orgId', 'campId', 'categoryId'];
+const deferredContexts = ['sectionId', 'projectId', 'orgId', 'campId', 'categoryId'];
 const scopeOrder = [
   'PLATFORM',
   'REGION',
@@ -231,6 +231,14 @@ export class EcosystemPolicies {
       if (scope.scopeId !== 'PLATFORM') throw new BizException('VALIDATION_FAILED');
       return [platform];
     }
+    if (scope.scopeType === 'CHANNEL') {
+      const channel = await tx.imChannel.findUnique({ where: { id: scope.scopeId } });
+      if (!channel) throw new BizException('NOT_FOUND');
+      return [
+        ...(await this.scopeChain(tx, { scopeType: 'SPACE', scopeId: channel.spaceId })),
+        scope,
+      ];
+    }
     if (scope.scopeType === 'LIVE') {
       const live = await tx.liveSession.findUnique({ where: { id: scope.scopeId } });
       if (!live) throw new BizException('NOT_FOUND');
@@ -362,6 +370,20 @@ export class EcosystemPolicies {
       // Policy administration stays with platform administrators; moderators cannot relax safety.
       throw new BizException('FORBIDDEN');
     }
+    if (scope.scopeType === 'CHANNEL') {
+      const channel = await tx.imChannel.findUnique({ where: { id: scope.scopeId } });
+      const space = channel && (await tx.space.findUnique({ where: { id: channel.spaceId } }));
+      if (
+        !channel ||
+        !space ||
+        channel.status !== 'ACTIVE' ||
+        (channel.expiresAt && channel.expiresAt <= new Date())
+      )
+        throw new BizException('NOT_FOUND');
+      if (!write && (space.tier === 'PUBLIC' || (await spaceMembership(tx, space, principal.id))))
+        return;
+      throw new BizException('FORBIDDEN');
+    }
     if (scope.scopeType === 'LIVE') {
       const live = await tx.liveSession.findUnique({ where: { id: scope.scopeId } });
       if (!live) throw new BizException('NOT_FOUND');
@@ -428,6 +450,17 @@ export class EcosystemPolicies {
         false,
       );
       const chain = await this.scopeChain(tx, { scopeType: 'SPACE', scopeId: input.spaceId });
+      if (
+        selected &&
+        !chain.some((s) => s.scopeType === selected.scopeType && s.scopeId === selected.scopeId)
+      )
+        throw new BizException('VALIDATION_FAILED');
+      scopes = uniqueScopes([...scopes, ...chain]);
+    }
+    if (input.channelId) {
+      const ref: PolicyScopeRef = { scopeType: 'CHANNEL', scopeId: input.channelId };
+      await this.scopePermission(tx, principal, ref, false);
+      const chain = await this.scopeChain(tx, ref);
       if (
         selected &&
         !chain.some((s) => s.scopeType === selected.scopeType && s.scopeId === selected.scopeId)

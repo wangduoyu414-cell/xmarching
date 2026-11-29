@@ -1,3 +1,5 @@
+import { ImQueryDto } from '../../domain/ecosystem/im.dto';
+import { Im } from '../../domain/ecosystem/im';
 import {
   Controller,
   Body,
@@ -53,6 +55,7 @@ import {
 @Controller('/api/v1')
 export class PlanLivePublicController {
   constructor(
+    private readonly im: Im,
     private readonly live: Live,
     private readonly idem: Idempotency,
   ) {}
@@ -351,44 +354,25 @@ export class PlanLivePublicController {
   }
 
   @Get('im/usersig')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanLivePublicController_getImUsersig',
-    summary: 'DRAFT · GET /api/v1/im/usersig',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'Get short-lived IM account credentials',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ImUserSigDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getImUsersig() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'live',
-      operationId: 'PlanLivePublicController_getImUsersig',
-    });
+  getImUsersig(@Req() req: HttpRequest) {
+    return this.im.credentials(req.principal!);
   }
-
   @Get('me/channels')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanLivePublicController_getMeChannels',
-    summary: 'DRAFT · GET /api/v1/me/channels',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'Current channels and posting capabilities',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ImChannelDto, { array: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMeChannels() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'live',
-      operationId: 'PlanLivePublicController_getMeChannels',
-    });
+  getMeChannels(@Req() req: HttpRequest) {
+    return this.im.channels(req.principal!, new ImQueryDto(), undefined, true);
   }
 }

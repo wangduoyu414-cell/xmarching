@@ -307,6 +307,23 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
           await deleteCommunityAccount(tx, user.id);
+          await tx.imMessage.updateMany({
+            where: { senderId: user.id },
+            data: {
+              text: '',
+              fileId: null,
+              status: 'RECALLED',
+              safety: {},
+              reason: 'ACCOUNT_DELETED',
+              version: { increment: 1 },
+            },
+          });
+          await tx.imConversation.updateMany({
+            where: { OR: [{ userA: user.id }, { userB: user.id }] },
+            data: { status: 'BLOCKED', version: { increment: 1 } },
+          });
+          await tx.imAccount.deleteMany({ where: { userId: user.id } });
+          await tx.imAccessLog.deleteMany({ where: { userId: user.id } });
           await tx.liveAttendance.deleteMany({ where: { userId: user.id } });
           await tx.liveMessage.updateMany({
             where: { userId: user.id },

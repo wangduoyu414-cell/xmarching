@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { POLICY_CATALOG } from '../src/domain/ecosystem/policy.catalog';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import request from 'supertest';
@@ -493,7 +494,7 @@ describe('layered policies: real HTTP / MySQL / Redis', () => {
       '/api/admin/v1/policies/resolve?keys=*&context=' +
         encodeURIComponent(JSON.stringify({ teamId })),
     ).expect(200);
-    expect(preview.body.data).toHaveLength(55);
+    expect(preview.body.data).toHaveLength(POLICY_CATALOG.length);
     await http('get', '/api/admin/v1/policy-settings?scopeType=SCHOOL&scopeId=' + schoolId).expect(
       200,
     );

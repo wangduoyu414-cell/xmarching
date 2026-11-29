@@ -124,7 +124,8 @@ export class Community {
         PROJECT: 'PLATFORM',
       };
       if (
-        types[data.kind] !== data.scopeType ||
+        (types[data.kind] !== data.scopeType &&
+          !(data.kind === 'PROJECT' && data.scopeType === 'TEAM')) ||
         (data.scopeType === 'PLATFORM' && data.scopeId !== 'PLATFORM') ||
         (data.kind !== 'SQUARE_SECTION' && data.tier === 'PUBLIC') ||
         (data.kind === 'SQUARE_SECTION' && data.tier !== 'PUBLIC')

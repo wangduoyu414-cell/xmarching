@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/im',
+        name: ['频道与聊天', 'Channels and chat'],
+        permission: 'ecosystem_im:read',
+      },
+      {
         path: '/ecosystem/live',
         name: ['直播排期与出勤', 'Live sessions and attendance'],
         permission: 'ecosystem_live:read',

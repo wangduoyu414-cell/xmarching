@@ -1,3 +1,4 @@
+import { policyMinor } from './policies';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Audit, AuditActor } from '../../common/audit';
@@ -396,6 +397,11 @@ export class EcosystemIdentity {
         !(await tx.space.count({ where: { id: scopeId, status: 'ACTIVE' } }))
       )
         throw new BizException('NOT_FOUND');
+      if (
+        scopeType === 'CHANNEL' &&
+        !(await tx.imChannel.count({ where: { id: scopeId, status: 'ACTIVE' } }))
+      )
+        throw new BizException('NOT_FOUND');
       if (scopeType === 'CAMP' && !(await tx.camp.count({ where: { id: scopeId } })))
         throw new BizException('NOT_FOUND');
       if (userId) {
@@ -413,7 +419,12 @@ export class EcosystemIdentity {
           (role !== 'MODERATOR' || !(await certifiedCommunityUser(tx, userId)))
         )
           throw new BizException('FORBIDDEN');
-        if (!['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP', 'SPACE'].includes(scopeType))
+        if (scopeType === 'CHANNEL' && policyMinor(user)) throw new BizException('FORBIDDEN');
+        if (
+          !['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'ORG', 'CAMP', 'SPACE', 'CHANNEL'].includes(
+            scopeType,
+          )
+        )
           throw new BizException('INVALID_STATE_TRANSITION', 422, {
             reason: 'Create the target scope before assigning its user',
           });

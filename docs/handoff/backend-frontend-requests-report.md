@@ -126,4 +126,11 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 到排期时间由主讲/助教 `POST /live/{id}/start {version}`；join 获取短期 MOCK/TRTC 凭证，随后每 30 秒 heartbeat，离开调用 leave。check-in 在服务端出勤达标后通过；quizAnswers 改为 `{id,answerIndex}[]`，followAlongCompletion 仅自报。attendance 普通用户只见自己，主讲/助教见全场。
 - `POST /live/{id}/mic {action,userId?}` 支持 REQUEST/INVITE/ACCEPT/STOP，本人接受后重新 join 得 GUEST；默认邀请制。messages 发弹幕并读审核状态，主持 PATCH messages/{messageId} 审核；一般观众仅见通过的弹幕及自己的待审内容。
 - `PATCH /live/{id}/presentation {kind,resourceId?,positionSeconds,playing,version}` 同步 NONE/LESSON/TIMELINE；读详情取 serverAt 与 version 对时。end 后任务挂接课程回放，沿用 lessons/{id}/play 权限；所有写接口带新的幂等键。后台 `/ecosystem/live` 可排期、取消、看出勤/测验、邀麦及审弹幕。
-- live 默认关闭；当前外部适配仅 MOCK，未提供可用的 TRTC 媒体或 CDN 地址，不能据此验收真机音视频。IM、伴学另行交付，证据只放进度表。
+- live 默认关闭；当前外部适配仅 MOCK，未提供可用的 TRTC 媒体或 CDN 地址，不能据此验收真机音视频。伴学另行交付，证据只放进度表。
+
+## 频道与聊天（WP2.13）
+
+- `GET /im/usersig` 返回标明 MOCK 的短期凭证；`/me/channels` 返回数组，`/im/channels` 分页。频道对应同一个 Space，沿用动态/聊天两面；`POST /im/groups {teamId,name,tier,memberIds}` 可返回 PENDING，老师通过 PATCH `/im/channels/{id} {version,status:ACTIVE}` 批准。后台 `/ecosystem/im` 负责映射、审批、内容审核和保密访问记录。
+- POST `/im/conversations {userId}` 返回 ACTIVE/PENDING/BLOCKED；陌生人验证由对方 PATCH `{version,action:ACCEPT}`，任一方可 BLOCK。`POST /im/messages` 只能给 channelId 或 conversationId 之一，先 QUEUED、审核或拦截，任务投递前再算最新策略。GET 同路径分页查询；SENT 才表示适配器已接收，MOCK 不表示真实送达。silent=true 的群消息不要触发离线提醒。
+- 附件上传 purpose=IM_MEDIA；通过 `/im/messages/{id}/file` 获取当前权限允许的预览。保密默认无下载/转发、带 watermark，MOCK 只回 simulation，不展示原附件。转发传 forwardFromId，撤回 POST `/im/messages/{id}/recall {version}`。
+- `/guardians/{childId}/im-contacts` 仅已批准监护人且配置开启后可读，仅含 userId/displayName/lastMessageAt。所有写操作带新幂等键；401/403、QUEUED/PENDING_REVIEW 和 MOCK 应分别呈现，勿把排队或模拟作为真实送达。

@@ -146,6 +146,8 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   } catch {
     errors.push('TRUST_PROXY: invalid explicit proxy allowlist');
   }
+  if (env.IM_CALLBACK_SECRET && env.IM_CALLBACK_SECRET.length < 32)
+    errors.push('IM_CALLBACK_SECRET: minimum 32 characters when supplied');
   if (env.PAYMENT_CALLBACK_SECRET && env.PAYMENT_CALLBACK_SECRET.length < 32)
     errors.push('PAYMENT_CALLBACK_SECRET: minimum 32 characters when supplied');
   env.SMTP_PORT ??= '1025';

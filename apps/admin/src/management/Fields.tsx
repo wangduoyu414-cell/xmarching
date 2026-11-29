@@ -638,6 +638,10 @@ export function Field({
         onChange={(v) => onChange(v ?? null)}
       />
     );
+  else if (f.format === 'im-space-reference')
+    control = (
+      <ReferenceSelect resource="im-spaces" labelText={l} value={value} onChange={onChange} />
+    );
   else if (name === 'audienceScope') {
     const scope = isRow(value) ? value : { scopeType: 'PLATFORM', scopeId: 'PLATFORM' };
     const resources: Record<string, string> = { SCHOOL: 'schools', TEAM: 'teams', CAMP: 'camps' };

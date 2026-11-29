@@ -219,6 +219,66 @@ export const ecosystemCatalog = {
       description: '监护邀请与同意请求期限',
     },
     {
+      key: 'im.operations',
+      label: '聊天保存与群组上限',
+      feature: 'im',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'retentionDays',
+            value: '30',
+          },
+          {
+            key: 'confidentialDays',
+            value: '30',
+          },
+          {
+            key: 'maxGroupMembers',
+            value: '100',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'retentionDays',
+            value: '30',
+          },
+          {
+            key: 'confidentialDays',
+            value: '30',
+          },
+          {
+            key: 'maxGroupMembers',
+            value: '100',
+          },
+        ],
+      },
+      options: [],
+      description: '聊天保存与群组上限',
+    },
+    {
+      key: 'im.channelPosting',
+      label: '频道发言范围',
+      feature: 'im',
+      scopes: ['PLATFORM', 'SCHOOL', 'TEAM', 'CHANNEL', 'PARENT'],
+      merge: 'RANK',
+      minor: {
+        kind: 'ENUM',
+        choice: 'TEAM_ONLY',
+      },
+      adult: {
+        kind: 'ENUM',
+        choice: 'MEMBERS',
+      },
+      options: ['OFF', 'TEAM_ONLY', 'MEMBERS'],
+      description: '频道发言范围',
+    },
+    {
       key: 'chat.dm.student',
       label: '学生之间私聊',
       feature: 'im',

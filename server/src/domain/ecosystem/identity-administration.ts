@@ -62,6 +62,10 @@ export class IdentityAdministration {
         orderBy: { startAt: 'desc' },
       }),
     ]);
+    const channels = await this.db.client.imChannel.findMany({
+      where: { status: { in: ['ACTIVE', 'PENDING'] } },
+      select: { id: true, spaceId: true },
+    });
     const users = new Set(
       (
         await this.db.client.user.findMany({
@@ -87,6 +91,16 @@ export class IdentityAdministration {
       schoolIds = new Set(schools.map((r) => r.id));
     const regionParent = (code: string | null) =>
       code && regionIds.has(code) ? 'REGION:' + code : 'PLATFORM:PLATFORM';
+    for (const c of channels)
+      nodes.push({
+        id: 'CHANNEL:' + c.id,
+        parentId: 'SPACE:' + c.spaceId,
+        scopeType: 'CHANNEL',
+        scopeId: c.id,
+        label: spaces.find((s) => s.id === c.spaceId)?.name ?? c.id,
+        assignedCount: 0,
+        placeholderCount: 0,
+      });
     for (const live of lives)
       nodes.push({
         id: 'LIVE:' + live.id,

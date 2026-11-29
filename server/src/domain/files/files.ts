@@ -71,6 +71,7 @@ export class Files implements OnApplicationBootstrap {
     const limit = await this.limit(purpose);
     if (
       [
+        'IM_MEDIA',
         'ORG_INVOICE',
         'MATCHING_ATTACHMENT',
         'OPPORTUNITY_ATTACHMENT',
@@ -130,6 +131,11 @@ export class Files implements OnApplicationBootstrap {
           )
             throw new BizException('FORBIDDEN');
         }
+        if (
+          purpose === 'IM_MEDIA' &&
+          !(await tx.featureFlag.findUnique({ where: { key: 'im' } }))?.enabled
+        )
+          throw new BizException('FEATURE_DISABLED');
         if (
           purpose === 'COMMUNITY_IMAGE' &&
           !(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled
@@ -426,7 +432,7 @@ export class Files implements OnApplicationBootstrap {
     if (!file) throw new BizException('NOT_FOUND');
     // Homework URLs are issued only after checking submission scope, policy and retention.
     if (
-      ['MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'].includes(file.purpose) ||
+      ['IM_MEDIA', 'MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'].includes(file.purpose) ||
       file.purpose.startsWith('HOMEWORK_')
     )
       throw new BizException('NOT_FOUND');

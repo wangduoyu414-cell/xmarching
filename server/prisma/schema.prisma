@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  IM_MEDIA
   MATCHING_ATTACHMENT
   OPPORTUNITY_ATTACHMENT
   ORG_PRODUCT_IMAGE
@@ -4065,4 +4066,79 @@ model LiveMessage {
 
   @@index([sessionId, status, createdAt])
   @@map("live_messages")
+}
+
+model ImAccount {
+  userId String @id @map("user_id") @db.Char(26)
+  vendorUserId String @unique @map("vendor_user_id") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@map("im_accounts")
+}
+
+model ImChannel {
+  id String @id @db.Char(26)
+  spaceId String @unique @map("space_id") @db.Char(26)
+  vendorGroupId String @unique @map("vendor_group_id") @db.VarChar(64)
+  status String @default("ACTIVE") @db.VarChar(20)
+  expiresAt DateTime? @map("expires_at") @db.DateTime(3)
+  createdBy String @map("created_by") @db.Char(26)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([status,expiresAt])
+  @@map("im_channels")
+}
+
+model ImConversation {
+  id String @id @db.Char(26)
+  userA String @map("user_a") @db.Char(26)
+  userB String @map("user_b") @db.Char(26)
+  requestedBy String @map("requested_by") @db.Char(26)
+  status String @default("PENDING") @db.VarChar(20)
+  lastMessageAt DateTime? @map("last_message_at") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([userA,userB])
+  @@index([userB,status])
+  @@map("im_conversations")
+}
+
+model ImMessage {
+  provider String @default("MOCK") @db.VarChar(20)
+  id String @id @db.Char(26)
+  channelId String? @map("channel_id") @db.Char(26)
+  conversationId String? @map("conversation_id") @db.Char(26)
+  senderId String @map("sender_id") @db.Char(26)
+  receiverId String? @map("receiver_id") @db.Char(26)
+  kind String @db.VarChar(16)
+  text String @db.Text
+  fileId String? @map("file_id") @db.Char(26)
+  status String @default("QUEUED") @db.VarChar(20)
+  reason String? @db.VarChar(100)
+  safety Json
+  vendorMessageId String? @map("vendor_message_id") @db.VarChar(100)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([channelId,createdAt])
+  @@index([fileId])
+  @@index([conversationId,createdAt])
+  @@index([status,createdAt])
+  @@index([expiresAt])
+  @@map("im_messages")
+}
+
+model ImAccessLog {
+  id String @id @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  channelId String @map("channel_id") @db.Char(26)
+  messageId String? @map("message_id") @db.Char(26)
+  action String @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@index([channelId,createdAt])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("im_access_logs")
 }

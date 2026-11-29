@@ -68,6 +68,7 @@ export async function spaceMembership(tx: Tx, s: Space, userId: string) {
       )
     )
       return true;
+    if (s.kind === 'PROJECT' && member?.status !== 'ACTIVE') return false;
     return !!(await tx.teamMember.count({
       where: {
         ...currentMemberWhere(userId),

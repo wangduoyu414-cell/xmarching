@@ -52,7 +52,7 @@
 | WP2.10 AI 伴学 v1 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 大模型：待账号 |
 | WP2.11 录像作业与按拍点评 | P0 | 6 | 代码完成、本地流程完成；支持手机录像、退回后一次重交及历史点评。FR-29 同内容重交返回 409，定向端到端通过（`server/.local/full-plan/fr29-e2e.log`）；外部真机未测 | 学生端完成（`d9d288d`、`f9a3673`、`31a67c0`）：交录像、录音、打卡作业，看按拍点评（标注按千分比对位），退回后重交；本机真实接口走通，录像点评用模拟数据检查。待：老师布置与逐拍点评（教师工作台）、微信真机 | — |
 | WP2.12 开通与付费 | P0 | 6 | 代码完成、本地流程完成：课程开通、兑换、团体、订单与退款；`entitlements-{e2e-fx,e2e-financial,unit-final}.log`。支付仅 MOCK。 | 未开始 | 支付：待商户 |
-| WP2.13 频道与聊天 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 即时通讯：待账号 |
+| WP2.13 频道与聊天 | P1 | 9 | 代码完成、本地流程完成：频道/私聊/发送前策略、保密访问及家长对象名单、后台审批、53 迁移。1 关键端到端、2 规则+6 契约及构建通过；`server/.local/full-plan/im-{e2e-pass,unit-contract,ui-cleanup}.log`。外部平台实测：仅 MOCK，真实 IM/回调/保密预览未测。 | 未开始 | 即时通讯：待账号 |
 | WP2.14 教师工作台 v1 `/learn/teach` | P0 | 6 | 请假/周出勤、乐团/声部/营作业列表、评分、按拍点评及营内名单接口代码与本地完成；教师前端待接。见 WP1.10 / WP2.11 / [学习营](backend-frontend-requests-report.md)。 后端/后台已随 `54e5ddd` 部署（新开关全关）；见 [联合更新](backend-frontend-requests-report.md)。 | 未开始 | — |
 | WP3.1 赛季清单 | P0 | 8 | 代码完成、本地流程完成：报名生成、指派/依赖、需求关联、提醒与后台；51 迁移，1 关键端到端、2 规则单元、6 契约及后台保存通过，见 `checklists-{e2e-accepted,unit-contract,contract,ui-cleanup}.log`。外部平台实测不涉及；知识卡关联待步骤 12。 | 未开始 | — |
 | WP3.2 机会与招募 | P0 | 8 | 代码完成、本地流程完成：机会审核、私密投递、家长同意与履历确认；`opportunities-{e2e,unit-contract,ui-cleanup}.log`。 | 未开始 | — |

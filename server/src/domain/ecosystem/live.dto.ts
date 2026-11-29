@@ -303,9 +303,15 @@ export class ImUserSigDto {
   expiresAt!: string;
 }
 
-export class ImChannelDto {
-  @ApiProperty({ type: 'string', maxLength: 64 })
-  id!: string;
+export class ImChannelDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['PENDING', 'ACTIVE', 'ARCHIVED', 'REJECTED'] }) status!: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) expiresAt?: string;
+  @ApiProperty() kind!: string;
+  @ApiProperty() scopeType!: string;
+  @ApiProperty() scopeId!: string;
+  @ApiPropertyOptional() watermark?: string;
+  @ApiProperty() downloadAllowed!: boolean;
+  @ApiProperty() forwardAllowed!: boolean;
   @ApiProperty({ type: 'string', maxLength: 64 })
   spaceId!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })

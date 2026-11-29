@@ -1,3 +1,8 @@
+import { Im } from './domain/ecosystem/im';
+import { ImAccess } from './domain/ecosystem/im-access';
+import { ImProviders } from './infra/im-provider';
+import { PlanImPublicController } from './api/public/plan-im.controller';
+import { PlanImAdminController } from './api/admin/plan-im.controller';
 import { Live } from './domain/ecosystem/live';
 import { LiveProviders } from './infra/live-provider';
 import { Checklists } from './domain/ecosystem/checklists';
@@ -279,6 +284,8 @@ import { CommunityProviders } from './infra/community-providers';
     PlanLearningPublicController,
     PlanLearningAdminController,
     PlanLivePublicController,
+    PlanImPublicController,
+    PlanImAdminController,
     PlanLiveAdminController,
     PlanMarketPublicController,
     PlanMarketAdminController,
@@ -463,6 +470,9 @@ import { CommunityProviders } from './infra/community-providers';
     Checklists,
     Live,
     LiveProviders,
+    Im,
+    ImAccess,
+    ImProviders,
     OrgCenter,
     Enrollments,
     PublicEvents,

@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 
 export interface ContentSafetyProvider {
-  inspect(input: { requestId: string; text: string; imageIds: string[] }): Promise<{
+  inspect(input: {
+    requestId: string;
+    text: string;
+    imageIds: string[];
+    attachments?: { fileId: string; kind: string }[];
+  }): Promise<{
     provider: string;
     verdict: 'PASS' | 'REVIEW' | 'BLOCK';
     reason: string;

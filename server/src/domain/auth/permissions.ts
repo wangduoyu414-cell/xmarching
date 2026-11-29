@@ -1,4 +1,6 @@
 export const PERMISSIONS = [
+  'ecosystem_im:read',
+  'ecosystem_im:write',
   'ecosystem_claims:read',
   'ecosystem_claims:write',
   'ecosystem_community:read',

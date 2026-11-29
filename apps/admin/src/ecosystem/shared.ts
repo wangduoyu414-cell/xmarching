@@ -29,6 +29,7 @@ export const ROLE_LABELS: Record<string, string> = {
 };
 export const SCOPE_ROLES: Record<string, string[]> = {
   PLATFORM: ['MODERATOR'],
+  CHANNEL: ['CHANNEL_ADMIN'],
   REGION: ['REGION_ADMIN', 'MODERATOR'],
   SCHOOL: ['SCHOOL_ADMIN', 'MODERATOR'],
   TEAM: ['TEAM_ADMIN', 'TEAM_COACH', 'MODERATOR'],
