@@ -2,6 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
+import { ChevronRight, Tent } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
@@ -82,6 +84,20 @@ export function MyTeams() {
           )}
           {current && <TeamHome membership={current} />}
           <JoinByCode first={!current} />
+          {!current && (
+            <section className="mt-4 px-4">
+              <Link href="/camps" className="card-flat flex items-center gap-3 px-4 py-4">
+                <Tent aria-hidden="true" className="size-5 shrink-0 text-navy" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">没有乐团？参加学习营</span>
+                  <span className="block text-sm text-muted">
+                    平台按声部和水平开班，一起打卡、交作业
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+              </Link>
+            </section>
+          )}
           {others.length > 0 && (
             <section className="mt-6 px-4">
               <h2 className="title mb-3 text-[1.0625rem]">申请和记录</h2>
