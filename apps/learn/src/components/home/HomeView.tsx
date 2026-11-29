@@ -73,7 +73,7 @@ function UnreadBell() {
   const count = unread.data?.count ?? 0;
   return (
     <Link
-      href="/messages"
+      href="/messages?tab=notices"
       aria-label={count ? `通知，${count} 条未读` : '通知'}
       className="relative grid size-11 place-items-center text-navy"
     >

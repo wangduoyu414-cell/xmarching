@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
-import { Notifications } from '@/components/messages/Notifications';
+import { MessagesHome } from '@/components/messages/MessagesHome';
 
 export const metadata: Metadata = { title: '消息' };
 
-export default function MessagesPage() {
-  return <Notifications />;
+export default async function MessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
+  return <MessagesHome tab={tab === 'notices' ? 'notices' : 'chat'} />;
 }

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { hidesTabBar } from '@/components/Shell';
 import { appPath, DEFAULT_TABS, primaryPersona, usePersonas, useTabs } from '@/lib/learn';
 import { useMe } from '@/lib/session';
 
@@ -32,8 +33,6 @@ const ICONS: Record<string, LucideIcon> = {
 
 /** 课程、课时归在首页那一格（学员的“学习”） */
 const STUDY_PATHS = ['/courses', '/lessons'];
-/** 播放器和首次进入流程要整屏，不显示底栏 */
-const HIDDEN = ['/lessons/', '/start'];
 
 /**
  * 底栏五格（09 §2.3）：前两格按主身份由后台配置，后三格固定为赛事 · 消息 · 我的。
@@ -44,7 +43,7 @@ export function TabBar() {
   const { me } = useMe();
   const personas = usePersonas(me);
   const tabs = useTabs(me, primaryPersona(personas.data)?.persona).data ?? DEFAULT_TABS;
-  if (HIDDEN.some((prefix) => pathname.startsWith(prefix))) return null;
+  if (hidesTabBar(pathname)) return null;
 
   const paths = tabs.map((tab) => appPath(tab.path));
   let active = paths.findIndex((path) =>

@@ -1,13 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Flag, ShieldCheck, ThumbsUp, Trash2 } from 'lucide-react';
+import { CheckCircle2, Flag, MessageCircle, ShieldCheck, ThumbsUp, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { type Post, REPORT_REASONS, STATUS_TEXT, when } from '@/lib/community';
+import { imErrorText } from '@/lib/im';
 import { PERSONA_LABEL, sectionLabel } from '@/lib/learn';
 import { useMe } from '@/lib/session';
 
@@ -64,7 +65,7 @@ export function QuestionView({ id }: { id: string }) {
       <AppBar title={title} back="/community" />
       <article className="px-4 pt-4">
         {q.title && <h1 className="title text-[1.375rem] leading-snug">{q.title}</h1>}
-        <Author post={q} />
+        <Author post={q} canMessage={!me.isMinor && q.authorUserId !== me.id} />
         {background.length > 0 && (
           <p className="mt-2 flex flex-wrap gap-1.5">
             {background.map((v) => (
@@ -103,7 +104,7 @@ export function QuestionView({ id }: { id: string }) {
                 {answers.map((a) => (
                   <li key={a.id} className="card-flat px-4 py-3">
                     <div className="flex items-start justify-between gap-2">
-                      <Author post={a} />
+                      <Author post={a} canMessage={!me.isMinor && a.authorUserId !== me.id} />
                       {a.id === q.acceptedAnswerId ? (
                         <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-lv-deep">
                           <CheckCircle2 aria-hidden="true" className="size-4" />
@@ -160,7 +161,7 @@ export function QuestionView({ id }: { id: string }) {
   );
 }
 
-function Author({ post }: { post: Post }) {
+function Author({ post, canMessage }: { post: Post; canMessage: boolean }) {
   const s = post.personaSnapshot;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
@@ -172,7 +173,39 @@ function Author({ post }: { post: Post }) {
         <span className="text-xs font-semibold text-lv-deep">已认证</span>
       )}
       <span className="text-xs text-faint">{when(post.createdAt)}</span>
+      {canMessage && <MessageButton userId={post.authorUserId} />}
     </p>
+  );
+}
+
+/** 私信：先开会话（不同校、不同团时可能要对方同意），能不能聊由后端按开关判断 */
+function MessageButton({ userId }: { userId: string }) {
+  const router = useRouter();
+  const open = useMutation({
+    mutationFn: () =>
+      call(() =>
+        api.POST('/api/v1/im/conversations', {
+          params: { header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { userId },
+        }),
+      ),
+    onSuccess: (c) => router.push(`/messages/p/${c.id}`),
+  });
+  return (
+    <>
+      <button
+        type="button"
+        disabled={open.isPending}
+        onClick={() => open.mutate()}
+        className="inline-flex h-7 items-center gap-1 text-xs font-semibold text-navy"
+      >
+        <MessageCircle aria-hidden="true" className="size-3.5" />
+        私信
+      </button>
+      {open.isError && (
+        <span className="basis-full text-xs text-zhu">{imErrorText(open.error)}</span>
+      )}
+    </>
   );
 }
 
