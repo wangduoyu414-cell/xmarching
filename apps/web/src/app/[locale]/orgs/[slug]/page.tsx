@@ -107,7 +107,13 @@ export default async function OrgPage({ params }: Props) {
           )}
           {org.claimStatus === 'UNCLAIMED' && (
             <p className="border-l-2 border-brass pl-4 text-sm leading-relaxed text-muted">
-              {t('unclaimed')}
+              {t('unclaimed')} {/* 认领在学堂完成（09 §5.1）；学堂是同域的另一个应用，整页跳转 */}
+              <a
+                href={`/learn/claim?type=ORG&id=${encodeURIComponent(org.id)}&name=${encodeURIComponent(org.name)}`}
+                className="font-semibold text-navy underline underline-offset-4"
+              >
+                {t('claimOrg')}
+              </a>
             </p>
           )}
         </div>

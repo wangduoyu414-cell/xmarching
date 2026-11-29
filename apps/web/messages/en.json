@@ -1362,6 +1362,7 @@
       "OTHER": "Other relationship"
     },
     "unclaimed": "This listing was compiled from public records. Is this your organization? Claim it to correct details and confirm credits.",
+    "claimOrg": "Claim it in the Academy",
     "teamShows": "Show archive",
     "prev": "Previous",
     "next": "Next"
