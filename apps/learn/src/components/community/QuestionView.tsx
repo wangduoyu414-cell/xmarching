@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Flag, MessageCircle, ShieldCheck, ThumbsUp, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
@@ -76,9 +77,7 @@ export function QuestionView({ id }: { id: string }) {
           </p>
         )}
         <p className="mt-3 whitespace-pre-line leading-relaxed">{q.body}</p>
-        {STATUS_TEXT[q.status] && (
-          <p className="mt-2 text-sm text-teng-deep">{STATUS_TEXT[q.status]}</p>
-        )}
+        <StatusLine post={q} own={q.authorUserId === me.id} className="mt-2 text-sm" />
         {q.expertCheckedAt && (
           <p className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-navy">
             <ShieldCheck aria-hidden="true" className="size-4" />
@@ -125,9 +124,7 @@ export function QuestionView({ id }: { id: string }) {
                       )}
                     </div>
                     <p className="mt-2 whitespace-pre-line leading-relaxed">{a.body}</p>
-                    {STATUS_TEXT[a.status] && (
-                      <p className="mt-1 text-xs text-teng-deep">{STATUS_TEXT[a.status]}</p>
-                    )}
+                    <StatusLine post={a} own={a.authorUserId === me.id} className="mt-1 text-xs" />
                     <Actions
                       post={a}
                       own={a.authorUserId === me.id}
@@ -206,6 +203,24 @@ function MessageButton({ userId }: { userId: string }) {
         <span className="basis-full text-xs text-zhu">{imErrorText(open.error)}</span>
       )}
     </>
+  );
+}
+
+/** 审核中、被隐藏的说明；自己的帖子链到审核记录，可以申诉 */
+function StatusLine({ post, own, className }: { post: Post; own: boolean; className: string }) {
+  if (!STATUS_TEXT[post.status]) return null;
+  return (
+    <p className={`${className} text-teng-deep`}>
+      {STATUS_TEXT[post.status]}
+      {own && post.moderationCaseId && (
+        <Link
+          href={`/me/moderation#${post.moderationCaseId}`}
+          className="ml-2 text-navy underline underline-offset-2"
+        >
+          审核详情
+        </Link>
+      )}
+    </p>
   );
 }
 

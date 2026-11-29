@@ -187,6 +187,7 @@ export function MeView() {
             ['开通与兑换码', '/me/entitlements'],
             ['打卡与印章册', '/checkin'],
             ['隐私设置', '/me/privacy'],
+            ['审核与申诉', '/me/moderation'],
           ].map(([label, href]) => (
             <li key={href}>
               <Link
