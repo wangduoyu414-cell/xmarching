@@ -31,6 +31,10 @@ const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
   max,
 });
 export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'live.limits': [
+    numeric('capacity', 1, 1000),
+    { ...numeric('attendanceSeconds', 1, 86400), merge: 'MAX' },
+  ],
   'org.subscription': [
     numeric('graceDays', 0, 365),
     numeric('paymentHours', 1, 720),

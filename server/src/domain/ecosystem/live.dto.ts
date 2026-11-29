@@ -1,5 +1,5 @@
 import { IsDefined } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -14,10 +14,95 @@ import {
   ArrayMaxSize,
   IsOptional,
   IsInt,
+  IsIn,
+  ArrayMinSize,
 } from 'class-validator';
-import { PlanRecordDto, PlanScopeDto, PolicyObjectFieldDto } from './shared.dto';
+import { PlanRecordDto, PlanListQueryDto } from './shared.dto';
 
+export class LiveAudienceScopeDto {
+  @ApiProperty({ enum: ['PLATFORM', 'SCHOOL', 'TEAM', 'CAMP'] })
+  @IsIn(['PLATFORM', 'SCHOOL', 'TEAM', 'CAMP'])
+  scopeType!: 'PLATFORM' | 'SCHOOL' | 'TEAM' | 'CAMP';
+  @ApiProperty({ maxLength: 26 }) @IsString() @MaxLength(26) scopeId!: string;
+}
+export class LiveQuizInputDto {
+  @ApiProperty() @IsString() @MaxLength(64) id!: string;
+  @ApiProperty() @IsString() @MaxLength(500) question!: string;
+  @ApiProperty({ type: String, isArray: true })
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  options!: string[];
+  @ApiProperty({ minimum: 0, maximum: 5 }) @IsInt() @Min(0) @Max(5) correctIndex!: number;
+}
+export class LiveQuizDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() question!: string;
+  @ApiProperty({ type: String, isArray: true }) options!: string[];
+  @ApiPropertyOptional() correctIndex?: number;
+}
+export class LivePresentationDto {
+  @ApiProperty({ enum: ['NONE', 'TIMELINE', 'LESSON'] })
+  @IsIn(['NONE', 'TIMELINE', 'LESSON'])
+  kind!: 'NONE' | 'TIMELINE' | 'LESSON';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) resourceId?: string;
+  @ApiProperty({ minimum: 0, maximum: 86400 })
+  @IsNumber()
+  @Min(0)
+  @Max(86400)
+  positionSeconds!: number;
+  @ApiProperty() @IsBoolean() playing!: boolean;
+  @ApiPropertyOptional() serverAt?: string;
+}
+export class LivePresentationInputDto extends OmitType(LivePresentationDto, ['serverAt'] as const) {
+  @ApiProperty() @IsInt() @Min(1) version!: number;
+}
+export class LiveQuizAnswerDto {
+  @ApiProperty() @IsString() @MaxLength(64) id!: string;
+  @ApiProperty({ minimum: 0, maximum: 5 }) @IsInt() @Min(0) @Max(5) answerIndex!: number;
+}
+export class LiveQuizResultDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() answerIndex!: number;
+  @ApiProperty() correct!: boolean;
+}
+export class LiveQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sessionId?: string;
+}
+export class LiveMicInputDto {
+  @ApiProperty({ enum: ['REQUEST', 'INVITE', 'ACCEPT', 'STOP'] })
+  @IsIn(['REQUEST', 'INVITE', 'ACCEPT', 'STOP'])
+  action!: 'REQUEST' | 'INVITE' | 'ACCEPT' | 'STOP';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) userId?: string;
+}
+export class LiveMessageInputDto {
+  @ApiProperty({ maxLength: 1000 }) @IsString() @MaxLength(1000) text!: string;
+}
+export class LiveMessageDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() sessionId!: string;
+  @ApiPropertyOptional() userId?: string;
+  @ApiProperty() text!: string;
+  @ApiProperty({ enum: ['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'BLOCKED'] }) status!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty() createdAt!: string;
+}
+export class LiveModerationDto {
+  @ApiProperty() @IsInt() @Min(1) version!: number;
+  @ApiProperty({ enum: ['APPROVED', 'REJECTED'] }) @IsIn(['APPROVED', 'REJECTED']) status!:
+    'APPROVED' | 'REJECTED';
+}
 export class LiveSessionInputDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) courseId?: string;
+  @ApiPropertyOptional({ type: () => LiveQuizInputDto, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => LiveQuizInputDto)
+  quizzes?: LiveQuizInputDto[];
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -32,11 +117,11 @@ export class LiveSessionInputDto {
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   assistantIds!: string[];
-  @ApiProperty({ type: () => PlanScopeDto })
+  @ApiProperty({ type: () => LiveAudienceScopeDto })
   @IsDefined()
   @ValidateNested()
-  @Type(() => PlanScopeDto)
-  audienceScope!: PlanScopeDto;
+  @Type(() => LiveAudienceScopeDto)
+  audienceScope!: LiveAudienceScopeDto;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   @IsDateString()
   startAt!: string;
@@ -59,14 +144,17 @@ export class LiveSessionPatchDto extends PartialType(LiveSessionInputDto) {
 }
 
 export class LiveSessionDto extends PlanRecordDto {
+  @ApiPropertyOptional() courseId?: string;
+  @ApiProperty({ type: () => LiveQuizDto, isArray: true }) quizzes!: LiveQuizDto[];
+  @ApiProperty({ type: () => LivePresentationDto }) presentation!: LivePresentationDto;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   hostUserId!: string;
   @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
   assistantIds!: string[];
-  @ApiProperty({ type: () => PlanScopeDto })
-  audienceScope!: PlanScopeDto;
+  @ApiProperty({ type: () => LiveAudienceScopeDto })
+  audienceScope!: LiveAudienceScopeDto;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   startAt!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
@@ -100,8 +188,9 @@ export class LiveJoinDto {
   roomId!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   expiresAt!: string;
-  @ApiProperty({ enum: ['HOST', 'GUEST', 'VIEWER'] })
-  role!: 'HOST' | 'GUEST' | 'VIEWER';
+  @ApiProperty({ enum: ['HOST', 'ASSISTANT', 'GUEST', 'VIEWER'] })
+  role!: 'HOST' | 'ASSISTANT' | 'GUEST' | 'VIEWER';
+  @ApiPropertyOptional() cdnUrl?: string;
 }
 
 export class LiveAttendanceInputDto {
@@ -111,16 +200,20 @@ export class LiveAttendanceInputDto {
   @Min(0)
   @Max(100)
   followAlongCompletion?: number;
-  @ApiPropertyOptional({ type: () => PolicyObjectFieldDto, isArray: true })
+  @ApiPropertyOptional({ type: () => LiveQuizAnswerDto, isArray: true })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })
-  @Type(() => PolicyObjectFieldDto)
-  quizAnswers?: PolicyObjectFieldDto[];
+  @Type(() => LiveQuizAnswerDto)
+  quizAnswers?: LiveQuizAnswerDto[];
 }
 
 export class LiveAttendanceDto {
+  @ApiProperty() presentSeconds!: number;
+  @ApiProperty() lastSeenAt!: string;
+  @ApiProperty({ enum: ['OFF', 'REQUESTED', 'INVITED', 'ON'] }) micStatus!: string;
+  @ApiProperty({ type: () => LiveQuizResultDto, isArray: true }) quizResults!: LiveQuizResultDto[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })

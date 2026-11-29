@@ -272,6 +272,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     'OBJECT_STRICT',
     object({ bulletComments: true, preReview: true, micInviteOnly: true }),
   ),
+  policy(
+    'live.limits',
+    '直播人数与签到门槛',
+    'live',
+    ['PLATFORM', 'LIVE'],
+    'OBJECT_STRICT',
+    object({ capacity: 1000, attendanceSeconds: 60 }),
+  ),
   policy('live.replayDownload', '直播回放下载', 'live', ['LIVE'], 'AND', bool(false)),
   policy(
     'purchase.virtual',

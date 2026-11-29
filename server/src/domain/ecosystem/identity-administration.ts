@@ -32,7 +32,7 @@ export class IdentityAdministration {
     private readonly audit: Audit,
   ) {}
   async scopeTree(): Promise<ScopeTreeNodeDto[]> {
-    const [regions, schools, teams, roles, orgs, camps, spaces] = await Promise.all([
+    const [regions, schools, teams, roles, orgs, camps, spaces, lives] = await Promise.all([
       this.db.client.region.findMany({ orderBy: { code: 'asc' } }),
       this.db.client.school.findMany({
         where: { mergedIntoId: null, status: { not: 'REJECTED' } },
@@ -57,6 +57,10 @@ export class IdentityAdministration {
         orderBy: { startAt: 'desc' },
       }),
       this.db.client.space.findMany({ where: { status: 'ACTIVE' }, orderBy: { sort: 'asc' } }),
+      this.db.client.liveSession.findMany({
+        select: { id: true, title: true, scopeType: true, scopeId: true },
+        orderBy: { startAt: 'desc' },
+      }),
     ]);
     const users = new Set(
       (
@@ -83,6 +87,16 @@ export class IdentityAdministration {
       schoolIds = new Set(schools.map((r) => r.id));
     const regionParent = (code: string | null) =>
       code && regionIds.has(code) ? 'REGION:' + code : 'PLATFORM:PLATFORM';
+    for (const live of lives)
+      nodes.push({
+        id: 'LIVE:' + live.id,
+        parentId: live.scopeType + ':' + live.scopeId,
+        scopeType: 'LIVE',
+        scopeId: live.id,
+        label: live.title,
+        assignedCount: 0,
+        placeholderCount: 0,
+      });
     for (const c of camps)
       nodes.push({
         id: 'CAMP:' + c.id,

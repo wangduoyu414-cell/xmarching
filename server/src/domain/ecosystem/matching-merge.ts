@@ -9,6 +9,11 @@ export async function mergeMatchingParty(
   target: string,
 ) {
   if (!['TEAM', 'SCHOOL', 'PERSON', 'ORG'].includes(type)) return;
+  if (type === 'TEAM' || type === 'SCHOOL')
+    await tx.liveSession.updateMany({
+      where: { scopeType: type, scopeId: source },
+      data: { scopeId: target, version: { increment: 1 } },
+    });
   if (type === 'TEAM') {
     const rows = await tx.seasonChecklist.findMany({
       where: { teamId: source },

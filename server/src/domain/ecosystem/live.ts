@@ -1,0 +1,768 @@
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { ulid } from 'ulid';
+import { AuditActor } from '../../common/audit';
+import { BizException } from '../../common/errors/biz.exception';
+import { pageResult } from '../../common/pagination';
+import { LiveAttendance, LiveSession, Prisma } from '../../generated/prisma/client';
+import { Jobs } from '../../jobs/jobs';
+import { LiveProviders, LiveRole } from '../../infra/live-provider';
+import { CommunityProviders } from '../../infra/community-providers';
+import { Providers } from '../../infra/providers';
+import { Env } from '../../config/env';
+import { Principal } from '../auth/sessions';
+import { CheckIns } from '../courses/checkins';
+import { curriculumAccess } from '../courses/curriculum-access';
+import { lockConfiguration } from '../site/configuration';
+import { GraphAccess, GraphTx } from './graph-access';
+import { activeRoles, parseInstant } from './identity';
+import { EcosystemPolicies, policyMinor } from './policies';
+import { schoolName, schoolRecord } from './school-access';
+import { analyticsEnabled, recordActivity } from './activity-facts';
+import { liveAudience, liveAudienceWhere, LiveScope } from './live-access';
+import { liveSeconds, liveWindow } from './live-rules';
+import {
+  LiveSessionInputDto,
+  LiveSessionPatchDto,
+  LiveQuizInputDto,
+  LiveQueryDto,
+  LiveAttendanceInputDto,
+  LiveMicInputDto,
+  LivePresentationInputDto,
+  LiveModerationDto,
+} from './live.dto';
+import { PlanVersionDto } from './shared.dto';
+const attendanceView = (r: LiveAttendance) => ({
+  id: r.id,
+  sessionId: r.sessionId,
+  userId: r.userId,
+  joinedAt: r.joinedAt.toISOString(),
+  lastSeenAt: r.lastSeenAt.toISOString(),
+  presentSeconds: r.presentSeconds,
+  checkedIn: r.checkedIn,
+  micStatus: r.micStatus,
+  quizResults: r.quizResults,
+  ...(r.followAlongCompletion != null ? { followAlongCompletion: r.followAlongCompletion } : {}),
+});
+@Injectable()
+export class Live implements OnApplicationBootstrap {
+  constructor(
+    private readonly access: GraphAccess,
+    private readonly policies: EcosystemPolicies,
+    private readonly providers: LiveProviders,
+    private readonly safety: CommunityProviders,
+    private readonly media: Providers,
+    private readonly env: Env,
+    private readonly checkins: CheckIns,
+    private readonly jobs: Jobs,
+  ) {
+    jobs.register('live.reconcile', () => this.reconcile());
+  }
+  async onApplicationBootstrap() {
+    if (process.env.OPENAPI_EXPORT !== 'true') await this.jobs.schedule('live.reconcile', 60000);
+  }
+  private run<T>(p: Principal, write: boolean, fn: (tx: GraphTx) => Promise<T>) {
+    return this.access.run(p, fn, 'ecosystem_live', write, 'live');
+  }
+  private async manager(tx: GraphTx, userId: string, scope: LiveScope) {
+    const u = await tx.user.findFirst({ where: { id: userId, status: 'ACTIVE' } });
+    if (!u || policyMinor(u)) return false;
+    const p: Principal = { typ: 'user', id: userId } as Principal;
+    if (scope.scopeType === 'TEAM') return this.access.teamAllowed(tx, p, scope.scopeId);
+    if (scope.scopeType === 'CAMP') return this.access.campAllowed(tx, p, scope.scopeId);
+    if (scope.scopeType === 'SCHOOL')
+      return !!(await tx.scopeRole.count({
+        where: {
+          ...activeRoles(),
+          userId,
+          scopeType: 'SCHOOL',
+          scopeId: scope.scopeId,
+          role: 'SCHOOL_ADMIN',
+        },
+      }));
+    // Platform-wide sessions can only be created by a backend administrator.
+    return false;
+  }
+  private async staff(tx: GraphTx, p: Principal, r: LiveSession) {
+    if (p.typ === 'admin') return true;
+    if (!(await liveAudience(tx, r, p.id))) return false;
+    if (r.hostUserId === p.id) return r.scopeType === 'PLATFORM' || this.manager(tx, p.id, r);
+    const u = await tx.user.findFirst({ where: { id: p.id, status: 'ACTIVE' } });
+    return !!u && !policyMinor(u) && (r.assistantIds as string[]).includes(p.id);
+  }
+  private async readable(tx: GraphTx, p: Principal, id: string) {
+    const r = await tx.liveSession.findUnique({ where: { id } });
+    if (!r) throw new BizException('NOT_FOUND');
+    if (p.typ !== 'admin') {
+      if (!(await liveAudience(tx, r, p.id))) throw new BizException('FORBIDDEN');
+      if (r.courseId && !(await this.staff(tx, p, r))) {
+        const c = await tx.course.findFirst({
+          where: {
+            id: r.courseId,
+            deletedAt: null,
+            status: 'PUBLISHED',
+            publishedAt: { lte: new Date() },
+          },
+        });
+        if (!c || (await curriculumAccess(tx, c, p.id)) !== 'OK')
+          throw new BizException('FORBIDDEN');
+      }
+    }
+    return r;
+  }
+  private async host(tx: GraphTx, p: Principal, id: string) {
+    const r = await this.readable(tx, p, id);
+    if (!(await this.staff(tx, p, r))) throw new BizException('FORBIDDEN');
+    return r;
+  }
+  private active(r: LiveSession) {
+    if (r.status !== 'LIVE' || r.endAt <= new Date())
+      throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_NOT_ACTIVE' });
+  }
+  private version(r: LiveSession, v: number) {
+    if (r.version !== v) throw new BizException('VERSION_CONFLICT');
+  }
+  private async view(tx: GraphTx, p: Principal, r: LiveSession) {
+    const staff = await this.staff(tx, p, r);
+    const course = r.courseId
+      ? await tx.course.findFirst({
+          where: {
+            id: r.courseId,
+            deletedAt: null,
+            status: 'PUBLISHED',
+            publishedAt: { lte: new Date() },
+          },
+        })
+      : null;
+    const contentAllowed =
+      !r.courseId || staff || (!!course && (await curriculumAccess(tx, course, p.id)) === 'OK');
+    const interaction = await this.policies.forScope(tx, 'live.interaction', {
+      scopeType: 'LIVE',
+      scopeId: r.id,
+    });
+    const values = Object.fromEntries(
+      (interaction.value.fields ?? []).map((f) => [f.key, f.value === 'true']),
+    );
+    return {
+      ...schoolRecord(r),
+      title: r.title,
+      hostUserId: r.hostUserId,
+      assistantIds: r.assistantIds,
+      audienceScope: { scopeType: r.scopeType, scopeId: r.scopeId },
+      startAt: r.startAt.toISOString(),
+      endAt: r.endAt.toISOString(),
+      allowBulletComments: r.allowBulletComments && values.bulletComments !== false,
+      inviteOnlyMic: r.inviteOnlyMic || values.micInviteOnly !== false,
+      replayDownload:
+        r.replayDownload &&
+        (
+          await this.policies.forScope(tx, 'live.replayDownload', {
+            scopeType: 'LIVE',
+            scopeId: r.id,
+          })
+        ).value.boolean === true,
+      trtcRoomId: r.id,
+      status: r.status,
+      ...(r.courseId ? { courseId: r.courseId } : {}),
+      ...(r.replayLessonId && contentAllowed ? { replayLessonId: r.replayLessonId } : {}),
+      presentation: contentAllowed
+        ? r.presentation
+        : { kind: 'NONE', positionSeconds: 0, playing: false },
+      quizzes: (contentAllowed ? (r.quizzes as unknown as LiveQuizInputDto[]) : []).map(
+        ({ correctIndex, ...q }) => ({ ...q, ...(staff ? { correctIndex } : {}) }),
+      ),
+    };
+  }
+  async list(p: Principal, q: LiveQueryDto, id?: string) {
+    return this.run(p, false, async (tx) => {
+      if (id) return this.view(tx, p, await this.readable(tx, p, id));
+      const where: Prisma.LiveSessionWhereInput = {
+        AND: [
+          p.typ === 'admin' ? {} : await liveAudienceWhere(tx, p.id),
+          q.q ? { title: { contains: q.q } } : {},
+          q.status ? { status: q.status } : {},
+        ],
+      };
+      const [rows, total] = await Promise.all([
+        tx.liveSession.findMany({
+          where,
+          orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        }),
+        tx.liveSession.count({ where }),
+      ]);
+      return pageResult(await Promise.all(rows.map((r) => this.view(tx, p, r))), total, q);
+    });
+  }
+  async save(
+    p: Principal,
+    input: LiveSessionInputDto | LiveSessionPatchDto,
+    actor: AuditActor,
+    id?: string,
+  ) {
+    return this.run(p, true, async (tx) => {
+      const old = id ? await this.host(tx, p, id) : null;
+      if (old) {
+        this.version(old, (input as LiveSessionPatchDto).version);
+        if (old.status !== 'SCHEDULED') throw new BizException('INVALID_STATE_TRANSITION');
+      }
+      const v = {
+        ...old,
+        audienceScope: old ? { scopeType: old.scopeType, scopeId: old.scopeId } : undefined,
+        ...input,
+      } as LiveSessionInputDto;
+      const scope = { scopeType: v.audienceScope.scopeType, scopeId: v.audienceScope.scopeId };
+      if (!['PLATFORM', 'SCHOOL', 'TEAM', 'CAMP'].includes(scope.scopeType))
+        throw new BizException('VALIDATION_FAILED');
+      if (scope.scopeType === 'CAMP') {
+        const c = await this.access.camp(tx, scope.scopeId);
+        if (c.status !== 'OPEN') throw new BizException('INVALID_STATE_TRANSITION');
+      } else
+        await this.policies.scopeChain(tx, {
+          scopeType: scope.scopeType,
+          scopeId: scope.scopeId,
+        } as Parameters<EcosystemPolicies['scopeChain']>[1]);
+      if (p.typ !== 'admin' && (v.hostUserId !== p.id || !(await this.manager(tx, p.id, scope))))
+        throw new BizException('FORBIDDEN');
+      const host = await tx.user.findFirst({ where: { id: v.hostUserId, status: 'ACTIVE' } });
+      if (
+        !host ||
+        policyMinor(host) ||
+        (scope.scopeType !== 'PLATFORM' && !(await this.manager(tx, host.id, scope)))
+      )
+        throw new BizException('FORBIDDEN');
+      const assistantIds = [...new Set(v.assistantIds)].filter((u) => u !== v.hostUserId);
+      if (assistantIds.length > 10) throw new BizException('VALIDATION_FAILED');
+      for (const userId of assistantIds) {
+        const u = await tx.user.findFirst({ where: { id: userId, status: 'ACTIVE' } });
+        if (!u || policyMinor(u) || !(await liveAudience(tx, scope, userId)))
+          throw new BizException('FORBIDDEN');
+      }
+      const startAt = input.startAt ? parseInstant(input.startAt) : old!.startAt,
+        endAt = input.endAt ? parseInstant(input.endAt) : old!.endAt;
+      liveWindow(startAt, endAt);
+      if (endAt <= new Date()) throw new BizException('VALIDATION_FAILED');
+      if (v.courseId) {
+        const c = await tx.course.findFirst({ where: { id: v.courseId, deletedAt: null } });
+        if (!c) throw new BizException('NOT_FOUND');
+        if (
+          p.typ !== 'admin' &&
+          (!c.teacherId ||
+            !(await tx.person.count({
+              where: { userId: p.id, expertId: c.teacherId, deletedAt: null, mergedIntoId: null },
+            })))
+        )
+          throw new BizException('FORBIDDEN');
+      }
+      const quizzes = v.quizzes ?? [];
+      if (
+        new Set(quizzes.map((q) => q.id)).size !== quizzes.length ||
+        quizzes.some(
+          (q) => !q.id.trim() || !q.question.trim() || q.correctIndex >= q.options.length,
+        )
+      )
+        throw new BizException('VALIDATION_FAILED');
+      const data = {
+        title: schoolName(v.title),
+        hostUserId: v.hostUserId,
+        assistantIds,
+        ...scope,
+        courseId: v.courseId || null,
+        startAt,
+        endAt,
+        allowBulletComments: v.allowBulletComments,
+        inviteOnlyMic: v.inviteOnlyMic,
+        replayDownload: v.replayDownload,
+        quizzes: quizzes as unknown as Prisma.InputJsonValue,
+      };
+      const r = old
+        ? await tx.liveSession.update({
+            where: { id },
+            data: { ...data, version: { increment: 1 } },
+          })
+        : await tx.liveSession.create({
+            data: {
+              id: ulid(),
+              ...data,
+              createdBy: p.id,
+              presentation: { kind: 'NONE', positionSeconds: 0, playing: false },
+            },
+          });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        old ? 'live.update' : 'live.create',
+        'live_sessions',
+        r.id,
+        old,
+        r,
+      );
+      return this.view(tx, p, r);
+    });
+  }
+  async transition(
+    p: Principal,
+    id: string,
+    action: 'start' | 'end' | 'cancel',
+    input: PlanVersionDto,
+    actor: AuditActor,
+  ) {
+    return this.run(p, true, async (tx) => {
+      const r = await this.host(tx, p, id);
+      this.version(r, input.version);
+      const now = new Date();
+      if (
+        (action === 'start' && (r.status !== 'SCHEDULED' || r.startAt > now || r.endAt <= now)) ||
+        (action === 'end' && r.status !== 'LIVE') ||
+        (action === 'cancel' && r.status !== 'SCHEDULED')
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      const row = await tx.liveSession.update({
+        where: { id },
+        data: {
+          status: action === 'start' ? 'LIVE' : action === 'end' ? 'ENDED' : 'CANCELLED',
+          ...(action === 'start' ? { startedAt: now } : { endedAt: now }),
+          version: { increment: 1 },
+        },
+      });
+      if (action !== 'start')
+        await tx.liveAttendance.updateMany({
+          where: { sessionId: id },
+          data: { micStatus: 'OFF', version: { increment: 1 } },
+        });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'live.' + action,
+        'live_sessions',
+        id,
+        { status: r.status },
+        { status: row.status },
+      );
+      return this.view(tx, p, row);
+    });
+  }
+  async join(p: Principal, id: string) {
+    return this.run(p, true, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const r = await this.readable(tx, p, id);
+      this.active(r);
+      const old = await tx.liveAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId: p.id } },
+      });
+      const limits = await this.limits(tx, id);
+      const staff = await this.staff(tx, p, r);
+      if (
+        (!old || old.leftAt || +old.lastSeenAt < Date.now() - 90000) &&
+        !staff &&
+        (await tx.liveAttendance.count({
+          where: { sessionId: id, leftAt: null, lastSeenAt: { gte: new Date(Date.now() - 90000) } },
+        })) >= limits.capacity
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_CAPACITY' });
+      const a = await tx.liveAttendance.upsert({
+        where: { sessionId_userId: { sessionId: id, userId: p.id } },
+        create: {
+          id: ulid(),
+          sessionId: id,
+          userId: p.id,
+          joinedAt: new Date(),
+          lastSeenAt: new Date(),
+          quizResults: [],
+        },
+        update: { lastSeenAt: new Date(), leftAt: null },
+      });
+      const role: LiveRole = staff
+        ? r.hostUserId === p.id
+          ? 'HOST'
+          : 'ASSISTANT'
+        : a.micStatus === 'ON'
+          ? 'GUEST'
+          : 'VIEWER';
+      return {
+        sessionId: id,
+        userId: p.id,
+        role,
+        ...(await this.providers.rtc.credentials({
+          sessionId: id,
+          userId: p.id,
+          role,
+          ttlSeconds: Math.max(1, Math.min(300, Math.floor((+r.endAt - Date.now()) / 1000))),
+        })),
+      };
+    });
+  }
+  private async limits(tx: GraphTx, id: string) {
+    const r = await this.policies.forScope(tx, 'live.limits', { scopeType: 'LIVE', scopeId: id });
+    return Object.fromEntries((r.value.fields ?? []).map((f) => [f.key, Number(f.value)])) as {
+      capacity: number;
+      attendanceSeconds: number;
+    };
+  }
+  async attendance(
+    p: Principal,
+    id: string,
+    mode: 'heartbeat' | 'check-in' | 'leave',
+    input: LiveAttendanceInputDto = {},
+  ) {
+    return this.run(p, true, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const r = await this.readable(tx, p, id);
+      this.active(r);
+      const old = await tx.liveAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId: p.id } },
+      });
+      if (!old || old.leftAt)
+        throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'JOIN_REQUIRED' });
+      const now = new Date(),
+        seconds = old.presentSeconds + liveSeconds(old.lastSeenAt, now);
+      const results = old.quizResults as unknown as {
+        id: string;
+        answerIndex: number;
+        correct: boolean;
+      }[];
+      for (const answer of input.quizAnswers ?? []) {
+        const quiz = (r.quizzes as unknown as LiveQuizInputDto[]).find((q) => q.id === answer.id);
+        if (!quiz || answer.answerIndex >= quiz.options.length)
+          throw new BizException('VALIDATION_FAILED');
+        if (!results.some((a) => a.id === answer.id))
+          results.push({ ...answer, correct: answer.answerIndex === quiz.correctIndex });
+      }
+      if (mode === 'check-in' && !old.checkedIn) {
+        if (seconds < (await this.limits(tx, id)).attendanceSeconds)
+          throw new BizException('INVALID_STATE_TRANSITION', 409, {
+            reason: 'LIVE_ATTENDANCE_REQUIRED',
+          });
+        await this.checkins.onLiveAttendance(tx, p.id, {
+          ...(r.scopeType === 'TEAM' ? { teamId: r.scopeId } : {}),
+          ...(r.scopeType === 'CAMP' ? { campId: r.scopeId } : {}),
+        });
+        if (await analyticsEnabled(tx))
+          await recordActivity(tx, {
+            type: 'live_attended',
+            userId: p.id,
+            ...(r.scopeType === 'TEAM' ? { teamId: r.scopeId } : {}),
+            targetType: 'LIVE',
+            targetId: id,
+            dedupeKey: id + ':' + p.id,
+            context: { surface: 'LEARN' },
+          });
+      }
+      return attendanceView(
+        await tx.liveAttendance.update({
+          where: { id: old.id },
+          data: {
+            presentSeconds: seconds,
+            lastSeenAt: now,
+            checkedIn: old.checkedIn || mode === 'check-in',
+            followAlongCompletion: input.followAlongCompletion,
+            quizResults: results,
+            ...(mode === 'leave' ? { leftAt: now, micStatus: 'OFF' } : {}),
+            version: { increment: 1 },
+          },
+        }),
+      );
+    });
+  }
+  async attendanceList(p: Principal, id: string, q: LiveQueryDto) {
+    return this.run(p, false, async (tx) => {
+      const r = await this.readable(tx, p, id),
+        staff = await this.staff(tx, p, r);
+      const where = { sessionId: id, ...(staff ? {} : { userId: p.id }) };
+      const [rows, total] = await Promise.all([
+        tx.liveAttendance.findMany({
+          where,
+          orderBy: { joinedAt: 'asc' },
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        }),
+        tx.liveAttendance.count({ where }),
+      ]);
+      return pageResult(rows.map(attendanceView), total, q);
+    });
+  }
+  async mic(p: Principal, id: string, input: LiveMicInputDto, actor: AuditActor) {
+    return this.run(p, true, async (tx) => {
+      const r = await this.readable(tx, p, id);
+      this.active(r);
+      const who = input.userId ?? p.id,
+        staff = await this.staff(tx, p, r);
+      if ((who !== p.id || input.action === 'INVITE') && !staff)
+        throw new BizException('FORBIDDEN');
+      if (input.action === 'ACCEPT' && who !== p.id) throw new BizException('FORBIDDEN');
+      if (!(await liveAudience(tx, r, who))) throw new BizException('FORBIDDEN');
+      const a = await tx.liveAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId: who } },
+      });
+      if (!a || a.leftAt || +a.lastSeenAt < Date.now() - 90000)
+        throw new BizException('INVALID_STATE_TRANSITION');
+      if (
+        input.action === 'ACCEPT' &&
+        a.micStatus !== 'INVITED' &&
+        (await this.view(tx, p, r)).inviteOnlyMic
+      )
+        throw new BizException('FORBIDDEN');
+      const row = await tx.liveAttendance.update({
+        where: { id: a.id },
+        data: {
+          micStatus: { REQUEST: 'REQUESTED', INVITE: 'INVITED', ACCEPT: 'ON', STOP: 'OFF' }[
+            input.action
+          ],
+          version: { increment: 1 },
+        },
+      });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'live.mic',
+        'live_attendance',
+        row.id,
+        { micStatus: a.micStatus },
+        { micStatus: row.micStatus, userId: who },
+      );
+      return attendanceView(row);
+    });
+  }
+  async presentation(p: Principal, id: string, input: LivePresentationInputDto) {
+    return this.run(p, true, async (tx) => {
+      const r = await this.host(tx, p, id);
+      this.active(r);
+      this.version(r, input.version);
+      if (input.kind !== 'NONE') {
+        const timeline =
+          input.kind === 'TIMELINE'
+            ? await tx.lessonTimeline.findFirst({
+                where: { id: input.resourceId, status: 'PUBLISHED' },
+              })
+            : null;
+        const lesson = await tx.lesson.findFirst({
+          where: {
+            id: input.kind === 'LESSON' ? input.resourceId : (timeline?.lessonId ?? ''),
+            deletedAt: null,
+          },
+        });
+        if (!input.resourceId || !lesson || lesson.courseId !== r.courseId)
+          throw new BizException('NOT_FOUND');
+      }
+      const presentation = {
+        kind: input.kind,
+        ...(input.kind !== 'NONE' ? { resourceId: input.resourceId } : {}),
+        positionSeconds: input.positionSeconds,
+        playing: input.playing,
+        serverAt: new Date().toISOString(),
+      };
+      return this.view(
+        tx,
+        p,
+        await tx.liveSession.update({
+          where: { id },
+          data: { presentation, version: { increment: 1 } },
+        }),
+      );
+    });
+  }
+  async messages(p: Principal, id: string, q: LiveQueryDto) {
+    return this.run(p, false, async (tx) => {
+      const r = await this.readable(tx, p, id),
+        staff = await this.staff(tx, p, r);
+      const where: Prisma.LiveMessageWhereInput = {
+        sessionId: id,
+        ...(staff
+          ? q.status
+            ? { status: q.status }
+            : {}
+          : { OR: [{ status: 'APPROVED' }, { userId: p.id }] }),
+      };
+      const [rows, total] = await Promise.all([
+        tx.liveMessage.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        }),
+        tx.liveMessage.count({ where }),
+      ]);
+      return pageResult(
+        rows.map(({ safety: _safety, reviewedBy: _by, userId, ...m }) => ({
+          ...m,
+          ...(staff || userId === p.id ? { userId } : {}),
+          createdAt: m.createdAt.toISOString(),
+        })),
+        total,
+        q,
+      );
+    });
+  }
+  async postMessage(p: Principal, id: string, text: string) {
+    return this.run(p, true, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const r = await this.readable(tx, p, id);
+      this.active(r);
+      const v = await this.view(tx, p, r);
+      if (!v.allowBulletComments || !text.trim()) throw new BizException('FORBIDDEN');
+      const a = await tx.liveAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId: p.id } },
+      });
+      if (!a || a.leftAt || +a.lastSeenAt < Date.now() - 90000) throw new BizException('FORBIDDEN');
+      const messageId = ulid(),
+        safety = await this.safety.safety.inspect({ requestId: messageId, text, imageIds: [] });
+      const policy = await this.policies.forScope(tx, 'live.interaction', {
+        scopeType: 'LIVE',
+        scopeId: id,
+      });
+      const preReview = policy.value.fields?.find((f) => f.key === 'preReview')?.value !== 'false';
+      const rMessage = await tx.liveMessage.create({
+        data: {
+          id: messageId,
+          sessionId: id,
+          userId: p.id,
+          text: text.trim(),
+          safety,
+          status:
+            safety.verdict === 'BLOCK'
+              ? 'BLOCKED'
+              : !preReview && safety.verdict === 'PASS'
+                ? 'APPROVED'
+                : 'PENDING_REVIEW',
+        },
+      });
+      return {
+        id: rMessage.id,
+        sessionId: id,
+        userId: p.id,
+        text: rMessage.text,
+        status: rMessage.status,
+        version: rMessage.version,
+        createdAt: rMessage.createdAt.toISOString(),
+      };
+    });
+  }
+  async moderate(
+    p: Principal,
+    id: string,
+    messageId: string,
+    input: LiveModerationDto,
+    actor: AuditActor,
+  ) {
+    return this.run(p, true, async (tx) => {
+      await this.host(tx, p, id);
+      const m = await tx.liveMessage.findFirst({ where: { id: messageId, sessionId: id } });
+      if (!m) throw new BizException('NOT_FOUND');
+      if (m.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (m.status === 'BLOCKED' && input.status === 'APPROVED')
+        throw new BizException('FORBIDDEN');
+      const row = await tx.liveMessage.update({
+        where: { id: m.id },
+        data: { status: input.status, reviewedBy: p.id, version: { increment: 1 } },
+      });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'live.message.review',
+        'live_messages',
+        m.id,
+        { status: m.status },
+        { status: row.status },
+      );
+      return {
+        id: row.id,
+        sessionId: id,
+        ...(row.userId ? { userId: row.userId } : {}),
+        text: row.text,
+        status: row.status,
+        version: row.version,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+  }
+  async reconcile() {
+    let cursor: string | undefined,
+      inspected = 0;
+    while (true) {
+      const ids = await this.access.db.client.liveSession.findMany({
+        where: {
+          ...(cursor ? { id: { gt: cursor } } : {}),
+          OR: [
+            { status: 'LIVE', endAt: { lte: new Date() } },
+            { status: 'ENDED', courseId: { not: null }, replayLessonId: null },
+          ],
+        },
+        orderBy: { id: 'asc' },
+        take: 100,
+        select: { id: true },
+      });
+      if (!ids.length) break;
+      cursor = ids[ids.length - 1].id;
+      inspected += ids.length;
+      for (const { id } of ids)
+        await this.access.db.client.$transaction(
+          async (tx) => {
+            await lockConfiguration(tx);
+            if (!(await tx.featureFlag.findUnique({ where: { key: 'live' } }))?.enabled) return;
+            let row = await tx.liveSession.findUnique({ where: { id } });
+            if (!row) return;
+            if (row.status === 'LIVE' && row.endAt <= new Date()) {
+              row = await tx.liveSession.update({
+                where: { id },
+                data: { status: 'ENDED', endedAt: row.endAt, version: { increment: 1 } },
+              });
+              await tx.liveAttendance.updateMany({
+                where: { sessionId: id },
+                data: { micStatus: 'OFF', version: { increment: 1 } },
+              });
+            }
+            if (row.status !== 'ENDED' || !row.courseId || row.replayLessonId) return;
+            const course = await tx.course.findFirst({
+              where: { id: row.courseId, deletedAt: null },
+            });
+            if (!course) return;
+            const recording = await this.providers.rtc.recording({
+              sessionId: id,
+              hostsOnly: true,
+            });
+            if (
+              recording.status !== 'READY' ||
+              !recording.videoId ||
+              (recording.provider === 'MOCK' && this.env.get('VOD_PROVIDER') !== 'MOCK')
+            )
+              return;
+            const info = await this.media.vod.getVideoInfo(recording.videoId);
+            if (info.status !== 'READY') return;
+            const lesson = await tx.lesson.create({
+              data: {
+                id: ulid(),
+                courseId: row.courseId,
+                title: { 'zh-CN': row.title + ' · 回放' },
+                kind: 'LIVE_REPLAY',
+                liveSessionId: id,
+                durationSec: info.durationSec,
+                video: {
+                  provider: this.env.get('VOD_PROVIDER'),
+                  videoId: recording.videoId,
+                  uploadStartedAt: new Date().toISOString(),
+                  ...info,
+                },
+                tips: [],
+                mistakes: [],
+              },
+            });
+            await tx.liveSession.update({
+              where: { id },
+              data: {
+                replayLessonId: lesson.id,
+                replayVideoId: recording.videoId,
+                status: 'REPLAY_READY',
+                version: { increment: 1 },
+              },
+            });
+          },
+          { timeout: 30000, isolationLevel: 'ReadCommitted' },
+        );
+    }
+    return { inspected };
+  }
+}

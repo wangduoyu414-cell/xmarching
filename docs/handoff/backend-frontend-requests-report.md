@@ -119,3 +119,11 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 ## WP3.1 赛季清单
 
 `GET /teams/{id}/checklists` 分页列出，`GET /teams/{id}/checklists/{checklistId}` 返回含依赖、品类、日期快照的 items；POST 同一路径创建（eventId，templateIds 可省略，重复返回原清单）。`PATCH /checklist-items/{id}` 带 version；assigneeUserId=null 取消指派。依赖未完成返回 409/CHECKLIST_DEPENDENCIES_PENDING。发需求单时传 checklistItemId，服务端同时绑定 requestId/eventId；当前知识卡关联留到步骤 12。
+
+## 直播（WP2.9）
+
+- `GET /live` 是登录后的范围日历；课程未开通可看排期，测验/演示/回放标识隐藏，详情/入场返回 403。`POST /live`、`PATCH /live/{id}` 保存排期，观看范围使用 `{scopeType,scopeId}`，主讲/助教分别对应 HOST/ASSISTANT。
+- 到排期时间由主讲/助教 `POST /live/{id}/start {version}`；join 获取短期 MOCK/TRTC 凭证，随后每 30 秒 heartbeat，离开调用 leave。check-in 在服务端出勤达标后通过；quizAnswers 改为 `{id,answerIndex}[]`，followAlongCompletion 仅自报。attendance 普通用户只见自己，主讲/助教见全场。
+- `POST /live/{id}/mic {action,userId?}` 支持 REQUEST/INVITE/ACCEPT/STOP，本人接受后重新 join 得 GUEST；默认邀请制。messages 发弹幕并读审核状态，主持 PATCH messages/{messageId} 审核；一般观众仅见通过的弹幕及自己的待审内容。
+- `PATCH /live/{id}/presentation {kind,resourceId?,positionSeconds,playing,version}` 同步 NONE/LESSON/TIMELINE；读详情取 serverAt 与 version 对时。end 后任务挂接课程回放，沿用 lessons/{id}/play 权限；所有写接口带新的幂等键。后台 `/ecosystem/live` 可排期、取消、看出勤/测验、邀麦及审弹幕。
+- live 默认关闭；当前外部适配仅 MOCK，未提供可用的 TRTC 媒体或 CDN 地址，不能据此验收真机音视频。IM、伴学另行交付，证据只放进度表。

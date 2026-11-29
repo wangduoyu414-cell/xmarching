@@ -88,6 +88,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'community.contributions',
       'org.subscription',
       'matching.checklistReminderDays',
+      'live.limits',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);

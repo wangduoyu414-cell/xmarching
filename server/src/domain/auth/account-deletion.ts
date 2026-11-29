@@ -307,6 +307,33 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
           await deleteCommunityAccount(tx, user.id);
+          await tx.liveAttendance.deleteMany({ where: { userId: user.id } });
+          await tx.liveMessage.updateMany({
+            where: { userId: user.id },
+            data: {
+              userId: null,
+              text: '内容已删除',
+              status: 'REJECTED',
+              safety: {},
+              version: { increment: 1 },
+            },
+          });
+          await tx.liveSession.updateMany({
+            where: { hostUserId: user.id, status: { in: ['SCHEDULED', 'LIVE'] } },
+            data: { status: 'CANCELLED', endedAt: new Date(), version: { increment: 1 } },
+          });
+          const assisting = await tx.liveSession.findMany({
+            where: { assistantIds: { array_contains: user.id } },
+            select: { id: true, assistantIds: true },
+          });
+          for (const live of assisting)
+            await tx.liveSession.update({
+              where: { id: live.id },
+              data: {
+                assistantIds: (live.assistantIds as string[]).filter((id) => id !== user.id),
+                version: { increment: 1 },
+              },
+            });
           await tx.comment.deleteMany({ where: { authorUserId: user.id } });
           await tx.homework.updateMany({
             where: { createdBy: user.id, creatorType: 'user' },

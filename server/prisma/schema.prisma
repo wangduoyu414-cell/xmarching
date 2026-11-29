@@ -2460,6 +2460,7 @@ model Course {
 }
 
 model Lesson {
+  liveSessionId   String?   @map("live_session_id") @db.Char(26)
   id              String    @id @db.Char(26)
   createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
@@ -3996,4 +3997,72 @@ model SeasonChecklistItem {
   @@index([status, dueDate, remindedAt])
   @@index([assigneeUserId])
   @@map("season_checklist_items")
+}
+
+model LiveSession {
+  id                  String           @id @db.Char(26)
+  title               String           @db.VarChar(200)
+  hostUserId          String           @map("host_user_id") @db.Char(26)
+  assistantIds        Json             @map("assistant_ids")
+  scopeType           String           @map("scope_type") @db.VarChar(20)
+  scopeId             String           @map("scope_id") @db.VarChar(26)
+  courseId            String?          @map("course_id") @db.Char(26)
+  startAt             DateTime         @map("start_at") @db.DateTime(3)
+  endAt               DateTime         @map("end_at") @db.DateTime(3)
+  status              String           @default("SCHEDULED") @db.VarChar(20)
+  allowBulletComments Boolean          @default(true) @map("allow_bullet_comments")
+  inviteOnlyMic       Boolean          @default(true) @map("invite_only_mic")
+  replayDownload      Boolean          @default(false) @map("replay_download")
+  replayLessonId      String?          @map("replay_lesson_id") @db.Char(26)
+  replayVideoId       String?          @map("replay_video_id") @db.VarChar(200)
+  presentation        Json
+  quizzes             Json
+  startedAt           DateTime?        @map("started_at") @db.DateTime(3)
+  endedAt             DateTime?        @map("ended_at") @db.DateTime(3)
+  createdBy           String           @map("created_by") @db.Char(26)
+  version             Int              @default(1)
+  createdAt           DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  attendance          LiveAttendance[]
+  messages            LiveMessage[]
+
+  @@index([status, startAt])
+  @@index([scopeType, scopeId])
+  @@map("live_sessions")
+}
+
+model LiveAttendance {
+  id                    String      @id @db.Char(26)
+  sessionId             String      @map("session_id") @db.Char(26)
+  session               LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId                String      @map("user_id") @db.Char(26)
+  joinedAt              DateTime    @map("joined_at") @db.DateTime(3)
+  lastSeenAt            DateTime    @map("last_seen_at") @db.DateTime(3)
+  leftAt                DateTime?   @map("left_at") @db.DateTime(3)
+  presentSeconds        Int         @default(0) @map("present_seconds")
+  checkedIn             Boolean     @default(false) @map("checked_in")
+  followAlongCompletion Float?      @map("follow_along_completion")
+  quizResults           Json        @map("quiz_results")
+  micStatus             String      @default("OFF") @map("mic_status") @db.VarChar(16)
+  version               Int         @default(1)
+
+  @@unique([sessionId, userId])
+  @@index([userId])
+  @@map("live_attendance")
+}
+
+model LiveMessage {
+  id         String      @id @db.Char(26)
+  sessionId  String      @map("session_id") @db.Char(26)
+  session    LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId     String?     @map("user_id") @db.Char(26)
+  text       String      @db.VarChar(1000)
+  status     String      @default("PENDING_REVIEW") @db.VarChar(20)
+  safety     Json
+  reviewedBy String?     @map("reviewed_by") @db.Char(26)
+  version    Int         @default(1)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([sessionId, status, createdAt])
+  @@map("live_messages")
 }

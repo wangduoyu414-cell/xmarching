@@ -668,6 +668,41 @@ export const ecosystemCatalog = {
       description: '直播互动',
     },
     {
+      key: 'live.limits',
+      label: '直播人数与签到门槛',
+      feature: 'live',
+      scopes: ['PLATFORM', 'LIVE'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'capacity',
+            value: '1000',
+          },
+          {
+            key: 'attendanceSeconds',
+            value: '60',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'capacity',
+            value: '1000',
+          },
+          {
+            key: 'attendanceSeconds',
+            value: '60',
+          },
+        ],
+      },
+      options: [],
+      description: '直播人数与签到门槛',
+    },
+    {
       key: 'live.replayDownload',
       label: '直播回放下载',
       feature: 'live',

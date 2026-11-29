@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/live',
+        name: ['直播排期与出勤', 'Live sessions and attendance'],
+        permission: 'ecosystem_live:read',
+      },
+      {
         path: '/ecosystem/checklists',
         name: ['赛季清单', 'Season checklists'],
         permission: 'ecosystem_matching:read',

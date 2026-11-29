@@ -1,3 +1,5 @@
+import { Live } from './domain/ecosystem/live';
+import { LiveProviders } from './infra/live-provider';
 import { Checklists } from './domain/ecosystem/checklists';
 import { Opportunities } from './domain/ecosystem/opportunities';
 import { MatchingAccess } from './domain/ecosystem/matching-access';
@@ -459,6 +461,8 @@ import { CommunityProviders } from './infra/community-providers';
     MatchingDeals,
     Opportunities,
     Checklists,
+    Live,
+    LiveProviders,
     OrgCenter,
     Enrollments,
     PublicEvents,

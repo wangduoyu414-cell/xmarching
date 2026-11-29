@@ -1,0 +1,337 @@
+import 'reflect-metadata';
+import { INestApplication } from '@nestjs/common';
+import { Response } from 'express';
+import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { ulid } from 'ulid';
+import { createApp, document } from '../src/bootstrap';
+import { Db } from '../src/infra/prisma';
+import { Sessions } from '../src/domain/auth/sessions';
+import { Live } from '../src/domain/ecosystem/live';
+import { FeatureFlag } from '../src/generated/prisma/client';
+import { ResponseContract } from './support/openapi-contract';
+
+describe('live session attendance, moderation and private replay', () => {
+  let app: INestApplication, db: Db, contract: ResponseContract, flags: FeatureFlag[];
+  const run = ulid(),
+    admin = ulid(),
+    role = ulid(),
+    teacher = ulid(),
+    member = ulid(),
+    stranger = ulid(),
+    team = ulid(),
+    course = ulid(),
+    lesson = ulid();
+  const users = [teacher, member, stranger],
+    cookies: Record<string, string[]> = {},
+    keys = ['live', 'learning'],
+    ua = 'live-' + run;
+  function http(who: string | null, method: 'get' | 'post' | 'patch', path: string, body?: object) {
+    const back = who === admin,
+      url = (back ? '/api/admin/v1/' : '/api/v1/') + path;
+    const r = request(app.getHttpServer())
+      [method](url)
+      .set('Cookie', who ? cookies[who] : [])
+      .set({
+        Origin: back ? 'http://localhost:3002' : 'http://localhost:3001',
+        'X-Requested-With': back ? 'xmarching-admin' : 'xmarching-web',
+        'Idempotency-Key': randomUUID(),
+        'User-Agent': ua,
+      });
+    if (body) r.send(body);
+    return r.expect((res) => {
+      if (res.status < 300) contract.assert(method, url.split('?')[0], res);
+    });
+  }
+  beforeAll(async () => {
+    app = await createApp();
+    db = app.get(Db);
+    flags = await db.client.featureFlag.findMany({ where: { key: { in: keys } } });
+    for (const key of keys)
+      await db.client.featureFlag.upsert({
+        where: { key },
+        create: { key, enabled: true },
+        update: { enabled: true },
+      });
+    await db.client.admin.create({
+      data: {
+        id: admin,
+        username: ua,
+        displayName: 'Live test',
+        passwordHash: 'unused',
+        status: 'ACTIVE',
+        mustChangePassword: false,
+        totpEnabled: false,
+      },
+    });
+    await db.client.role.create({
+      data: {
+        id: role,
+        code: ua,
+        name: 'Live test',
+        permissions: ['ecosystem_live:read', 'ecosystem_live:write'],
+        builtIn: false,
+      },
+    });
+    await db.client.adminRole.create({ data: { adminId: admin, roleId: role } });
+    const pages = await db.client.page.findMany({
+      where: { key: { in: ['USER_AGREEMENT', 'PRIVACY_POLICY'] } },
+    });
+    for (const id of users) {
+      await db.client.user.create({
+        data: {
+          id,
+          nickname: 'Live participant',
+          status: 'ACTIVE',
+          isMinor: id === member,
+          birthDate: new Date(id === member ? '2012-01-01' : '1990-01-01'),
+          locale: 'zh-CN',
+          registerChannel: 'EMAIL',
+          registeredIp: '127.0.0.1',
+        },
+      });
+      await db.client.userPersona.create({
+        data: {
+          id: ulid(),
+          userId: id,
+          persona: 'ENTHUSIAST',
+          primary: true,
+          status: 'SELF_DECLARED',
+        },
+      });
+      await db.client.consent.createMany({
+        data: pages.map((p) => ({
+          id: ulid(),
+          userId: id,
+          docKey: p.key as 'USER_AGREEMENT' | 'PRIVACY_POLICY',
+          version: p.currentVersion,
+          locale: 'zh-CN',
+          acceptedAt: new Date(),
+          ip: '127.0.0.1',
+          ua,
+        })),
+      });
+    }
+    await db.client.team.create({
+      data: {
+        id: team,
+        slug: ua.toLowerCase(),
+        name: { 'zh-CN': 'Live team' },
+        country: 'CN',
+        city: { 'zh-CN': '北京' },
+        type: 'SCHOOL',
+        socials: [],
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.scopeRole.create({
+      data: {
+        id: ulid(),
+        userId: teacher,
+        role: 'TEAM_ADMIN',
+        scopeType: 'TEAM',
+        scopeId: team,
+        status: 'ACTIVE',
+        assignedBy: admin,
+      },
+    });
+    await db.client.teamMember.create({
+      data: {
+        id: ulid(),
+        teamId: team,
+        userId: member,
+        role: 'MEMBER',
+        status: 'CONFIRMED',
+        joinMethod: 'INVITE',
+      },
+    });
+    await db.client.course.create({
+      data: {
+        id: course,
+        slug: ua,
+        track: 'test',
+        title: { 'zh-CN': 'Live course' },
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        level: 'BEGINNER',
+        learnAccess: 'FREE',
+      },
+    });
+    await db.client.lesson.create({
+      data: {
+        id: lesson,
+        courseId: course,
+        title: { 'zh-CN': 'Live material' },
+        video: {
+          provider: 'MOCK',
+          videoId: lesson,
+          status: 'READY',
+          uploadStartedAt: new Date().toISOString(),
+        },
+      },
+    });
+    await app.init();
+    contract = new ResponseContract(document(app));
+    for (const id of [admin, ...users]) {
+      cookies[id] = [];
+      await app.get(Sessions).issue(
+        id === admin ? 'admin' : 'user',
+        id,
+        {
+          cookie(n: string, v: string) {
+            cookies[id].push(n + '=' + v);
+            return this;
+          },
+        } as Response,
+        '127.0.0.1',
+        ua,
+      );
+    }
+  });
+  afterAll(async () => {
+    try {
+      await db.client.lesson.deleteMany({ where: { courseId: course } });
+      await db.client.course.deleteMany({ where: { id: course } });
+      await db.client.liveSession.deleteMany({ where: { createdBy: admin } });
+      await db.client.checkIn.deleteMany({ where: { userId: { in: users } } });
+      await db.client.stampAward.deleteMany({ where: { userId: { in: users } } });
+      await db.client.scopeRole.deleteMany({ where: { scopeId: team } });
+      await db.client.teamMember.deleteMany({ where: { teamId: team } });
+      await db.client.team.deleteMany({ where: { id: team } });
+      await db.client.activityEvent.deleteMany({ where: { userId: { in: users } } });
+      await db.client.auditLog.deleteMany({ where: { OR: [{ adminId: admin }, { ua }] } });
+      await db.client.user.deleteMany({ where: { id: { in: users } } });
+      await db.client.adminRole.deleteMany({ where: { adminId: admin } });
+      await db.client.role.deleteMany({ where: { id: role } });
+      await db.client.admin.deleteMany({ where: { id: admin } });
+      for (const flag of flags)
+        await db.client.featureFlag.update({
+          where: { key: flag.key },
+          data: { enabled: flag.enabled },
+        });
+    } finally {
+      await app?.close();
+    }
+  });
+  test('current audience, server attendance, invitation, review and course replay form one workflow', async () => {
+    const created = await http(admin, 'post', 'live-sessions', {
+      title: 'Live workflow',
+      hostUserId: teacher,
+      assistantIds: [],
+      audienceScope: { scopeType: 'TEAM', scopeId: team },
+      courseId: course,
+      startAt: new Date(Date.now() - 60000).toISOString(),
+      endAt: new Date(Date.now() + 3600000).toISOString(),
+      allowBulletComments: true,
+      inviteOnlyMic: true,
+      replayDownload: false,
+      quizzes: [{ id: 'beat', question: '4/4?', options: ['3', '4'], correctIndex: 1 }],
+    }).expect(200);
+    const id = created.body.data.id;
+    await http(null, 'get', `live/${id}`).expect(401);
+    await http(stranger, 'get', `live/${id}`).expect(403);
+    expect(
+      (await http(stranger, 'get', 'live').expect(200)).body.data.items.some(
+        (r: { id: string }) => r.id === id,
+      ),
+    ).toBe(false);
+    const detail = (await http(member, 'get', `live/${id}`).expect(200)).body.data;
+    expect(detail.quizzes[0]).not.toHaveProperty('correctIndex');
+    await http(member, 'post', `live/${id}/start`, { version: detail.version }).expect(403);
+    await http(teacher, 'post', `live/${id}/start`, { version: detail.version }).expect(200);
+    await http(teacher, 'post', `live/${id}/join`).expect(200);
+    expect((await http(member, 'post', `live/${id}/join`).expect(200)).body.data).toMatchObject({
+      provider: 'MOCK',
+      role: 'VIEWER',
+    });
+    await http(member, 'post', `live/${id}/check-in`, { followAlongCompletion: 100 }).expect(409);
+    await http(member, 'post', `live/${id}/mic`, { action: 'ACCEPT' }).expect(403);
+    await http(member, 'post', `live/${id}/mic`, { action: 'REQUEST' }).expect(200);
+    await http(teacher, 'post', `live/${id}/mic`, { action: 'INVITE', userId: member }).expect(200);
+    await http(member, 'post', `live/${id}/mic`, { action: 'ACCEPT' }).expect(200);
+    expect((await http(member, 'post', `live/${id}/join`).expect(200)).body.data.role).toBe(
+      'GUEST',
+    );
+    await db.client.liveAttendance.update({
+      where: { sessionId_userId: { sessionId: id, userId: member } },
+      data: { lastSeenAt: new Date(Date.now() - 65000) },
+    });
+    const checked = (
+      await http(member, 'post', `live/${id}/check-in`, {
+        followAlongCompletion: 80,
+        quizAnswers: [{ id: 'beat', answerIndex: 1 }],
+      }).expect(200)
+    ).body.data;
+    expect(checked).toMatchObject({
+      checkedIn: true,
+      quizResults: [{ id: 'beat', answerIndex: 1, correct: true }],
+    });
+    expect(checked.presentSeconds).toBeGreaterThanOrEqual(65);
+    await http(member, 'post', `live/${id}/check-in`, {
+      quizAnswers: [{ id: 'beat', answerIndex: 0 }],
+    }).expect(200);
+    expect(
+      await db.client.checkIn.count({
+        where: { userId: member, teamId: team, proof: 'LIVE_ATTENDANCE' },
+      }),
+    ).toBe(1);
+    const own = (await http(member, 'get', `live/${id}/attendance`).expect(200)).body.data.items;
+    expect(own).toHaveLength(1);
+    expect(own[0].quizResults[0].correct).toBe(true);
+    expect(
+      (await http(admin, 'get', `live-sessions/${id}/attendance`).expect(200)).body.data.items,
+    ).toHaveLength(2);
+    const message = (
+      await http(member, 'post', `live/${id}/messages`, { text: '老师好' }).expect(200)
+    ).body.data;
+    expect(message.status).toBe('PENDING_REVIEW');
+    await http(member, 'patch', `live/${id}/messages/${message.id}`, {
+      version: message.version,
+      status: 'APPROVED',
+    }).expect(403);
+    await http(admin, 'patch', `live-sessions/${id}/messages/${message.id}`, {
+      version: message.version,
+      status: 'APPROVED',
+    }).expect(200);
+    const blocked = (
+      await http(member, 'post', `live/${id}/messages`, { text: '[mock:block]' }).expect(200)
+    ).body.data;
+    await http(teacher, 'patch', `live/${id}/messages/${blocked.id}`, {
+      version: blocked.version,
+      status: 'APPROVED',
+    }).expect(403);
+    const live = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
+    await http(teacher, 'patch', `live/${id}/presentation`, {
+      kind: 'LESSON',
+      resourceId: lesson,
+      positionSeconds: 12,
+      playing: true,
+      version: live.version,
+    }).expect(200);
+    await http(teacher, 'post', `live/${id}/end`, { version: live.version }).expect(409);
+    const updated = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
+    await http(teacher, 'post', `live/${id}/end`, { version: updated.version }).expect(200);
+    await app.get(Live).reconcile();
+    const replay = (await http(member, 'get', `live/${id}`).expect(200)).body.data;
+    expect(replay.status).toBe('REPLAY_READY');
+    await http(member, 'post', `lessons/${replay.replayLessonId}/play`).expect(200);
+    await http(stranger, 'post', `lessons/${replay.replayLessonId}/play`).expect(403);
+    await db.client.course.update({ where: { id: course }, data: { learnAccess: 'PAID' } });
+    await http(member, 'post', `live/${id}/join`).expect(403);
+    expect(
+      (await http(member, 'get', 'live').expect(200)).body.data.items.find(
+        (r: { id: string }) => r.id === id,
+      ).quizzes,
+    ).toEqual([]);
+    await db.client.course.update({ where: { id: course }, data: { learnAccess: 'FREE' } });
+    await db.client.teamMember.updateMany({
+      where: { teamId: team, userId: member },
+      data: { status: 'REMOVED' },
+    });
+    await http(member, 'get', `live/${id}`).expect(403);
+    await http(member, 'post', `lessons/${replay.replayLessonId}/play`).expect(403);
+    await db.client.featureFlag.update({ where: { key: 'live' }, data: { enabled: false } });
+    await http(teacher, 'get', `live/${id}`).expect(403);
+    await http(admin, 'get', `live-sessions/${id}`).expect(200);
+  });
+});

@@ -48,7 +48,7 @@
 | WP2.6 需求单 v1：仅撮合 | P0 | 8 | 代码完成、本地流程完成：需求、私密报价、比价、双确认成交；`matching-{final-e2e,unit-contract}.log`。 | 未开始 | — |
 | WP2.7 机构入驻与会员费 | P0 | 8 | 代码完成、本地流程完成：会员、优惠、产品、发票及品类多语言；`org-{e2e-regression,brand-expiry}.log`、`fr30-{category-final,contract,migration}.log`。支付仅 MOCK。 | 未开始 | 支付：待商户 |
 | WP2.8 机构中心 v1 `/learn/org` | P0 | 8 | 代码完成、本地流程完成：机构成员、产品、会员、收件箱和统计；`org-brand-expiry.log`、`matching-final-e2e.log`。 | 未开始 | — |
-| WP2.9 直播 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | TRTC：待账号 |
+| WP2.9 直播 | P1 | 9 | 代码完成、本地流程完成：排期/角色、出勤与测验、预审弹幕、邀请上麦、共享课件状态及受保护回放，52 迁移；1 关键端到端、2 规则单元、6 契约及后台保存通过，见 `live-{e2e-accepted,unit-contract,admin-final,ui-cleanup}.log`。外部平台实测未完成：TRTC/录制 MOCK，真机/降级/负载待验。 | 未开始 | TRTC：待账号 |
 | WP2.10 AI 伴学 v1 | P1 | 9 | 契约：草案 501，见 backend-contract-draft；业务未实现 | 未开始 | 大模型：待账号 |
 | WP2.11 录像作业与按拍点评 | P0 | 6 | 代码完成、本地流程完成；支持手机录像、退回后一次重交及历史点评。FR-29 同内容重交返回 409，定向端到端通过（`server/.local/full-plan/fr29-e2e.log`）；外部真机未测 | 学生端完成（`d9d288d`、`f9a3673`、`31a67c0`）：交录像、录音、打卡作业，看按拍点评（标注按千分比对位），退回后重交；本机真实接口走通，录像点评用模拟数据检查。待：老师布置与逐拍点评（教师工作台）、微信真机 | — |
 | WP2.12 开通与付费 | P0 | 6 | 代码完成、本地流程完成：课程开通、兑换、团体、订单与退款；`entitlements-{e2e-fx,e2e-financial,unit-final}.log`。支付仅 MOCK。 | 未开始 | 支付：待商户 |

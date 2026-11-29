@@ -93,7 +93,7 @@ function RoleEditor({
       return;
     }
     const node = nodes.find((n) => n.id === values.scope);
-    if (!node) return;
+    if (!node || node.scopeType === 'LIVE') return;
     const body: RoleInput = {
       role: values.role,
       scopeType: node.scopeType,
@@ -156,7 +156,7 @@ function RoleEditor({
       >
         <Form.Item name="scope" label={pick(['管理范围', 'Scope'])} rules={[{ required: true }]}>
           <TreeSelect
-            treeData={scopeTree(nodes)}
+            treeData={scopeTree(nodes.filter((n) => n.scopeType !== 'LIVE'))}
             showSearch
             treeNodeFilterProp="title"
             treeDefaultExpandedKeys={['PLATFORM:PLATFORM', 'REGION:CN']}

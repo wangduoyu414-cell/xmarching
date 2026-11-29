@@ -149,6 +149,7 @@ export class CheckIns implements OnModuleInit {
     userId: string,
     input: CheckInInputDto,
     trustedLesson = false,
+    trustedLive = false,
   ) {
     if (input.teamId && input.campId) throw new BizException('VALIDATION_FAILED');
     input = await this.camps.checkInScope(tx, userId, input);
@@ -163,10 +164,14 @@ export class CheckIns implements OnModuleInit {
       throw new BizException('FORBIDDEN');
     let completion = input.completion,
       proof = 'SELF_REPORTED';
-    if (input.method === 'LIVE')
+    if (input.method === 'LIVE' && !trustedLive)
       throw new BizException('INVALID_STATE_TRANSITION', 422, {
         reason: 'LIVE_ATTENDANCE_REQUIRED',
       });
+    if (trustedLive) {
+      completion = 100;
+      proof = 'LIVE_ATTENDANCE';
+    }
     if (input.lessonId) {
       const lesson = await tx.lesson.findFirst({ where: { id: input.lessonId, deletedAt: null } });
       const course =
@@ -266,6 +271,31 @@ export class CheckIns implements OnModuleInit {
         context: { surface: 'LEARN' },
       });
     return checkView({ ...row, stampCodes: newCodes });
+  }
+  async onLiveAttendance(tx: GraphTx, userId: string, scope: { teamId?: string; campId?: string }) {
+    if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled) return;
+    // A scope manager can host without being a student member; award their personal day.
+    const teamId =
+      scope.teamId &&
+      (await tx.teamMember.count({
+        where: { ...currentMemberWhere(userId), teamId: scope.teamId },
+      }))
+        ? scope.teamId
+        : undefined;
+    const campId =
+      scope.campId &&
+      (await tx.campEnrollment.count({
+        where: { campId: scope.campId, userId, status: 'ENROLLED' },
+      }))
+        ? scope.campId
+        : undefined;
+    return this.createTx(
+      tx,
+      userId,
+      { teamId, campId, method: 'LIVE', completion: 100 },
+      false,
+      true,
+    );
   }
   async onLessonCompleted(tx: GraphTx, userId: string, lessonId: string) {
     if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled) return;

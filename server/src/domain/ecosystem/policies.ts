@@ -1,3 +1,4 @@
+import { liveAudience } from './live-access';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Audit, AuditActor } from '../../common/audit';
@@ -50,15 +51,7 @@ const contextKeys = [
   'liveId',
   'subjectUserId',
 ];
-const deferredContexts = [
-  'sectionId',
-  'projectId',
-  'channelId',
-  'orgId',
-  'campId',
-  'categoryId',
-  'liveId',
-];
+const deferredContexts = ['sectionId', 'projectId', 'channelId', 'orgId', 'campId', 'categoryId'];
 const scopeOrder = [
   'PLATFORM',
   'REGION',
@@ -238,6 +231,18 @@ export class EcosystemPolicies {
       if (scope.scopeId !== 'PLATFORM') throw new BizException('VALIDATION_FAILED');
       return [platform];
     }
+    if (scope.scopeType === 'LIVE') {
+      const live = await tx.liveSession.findUnique({ where: { id: scope.scopeId } });
+      if (!live) throw new BizException('NOT_FOUND');
+      const parent =
+        live.scopeType === 'CAMP'
+          ? [platform]
+          : await this.scopeChain(tx, {
+              scopeType: live.scopeType as PolicyScope,
+              scopeId: live.scopeId,
+            });
+      return [...parent, scope];
+    }
     if (scope.scopeType === 'CATEGORY') {
       if (!(await tx.orgCategory.count({ where: { code: scope.scopeId } })))
         throw new BizException('NOT_FOUND');
@@ -357,6 +362,12 @@ export class EcosystemPolicies {
       // Policy administration stays with platform administrators; moderators cannot relax safety.
       throw new BizException('FORBIDDEN');
     }
+    if (scope.scopeType === 'LIVE') {
+      const live = await tx.liveSession.findUnique({ where: { id: scope.scopeId } });
+      if (!live) throw new BizException('NOT_FOUND');
+      if (!write && (await liveAudience(tx, live, principal.id))) return;
+      throw new BizException('FORBIDDEN');
+    }
     const roles = await tx.scopeRole.findMany({
       where: {
         ...activeRoles(),
@@ -417,6 +428,17 @@ export class EcosystemPolicies {
         false,
       );
       const chain = await this.scopeChain(tx, { scopeType: 'SPACE', scopeId: input.spaceId });
+      if (
+        selected &&
+        !chain.some((s) => s.scopeType === selected.scopeType && s.scopeId === selected.scopeId)
+      )
+        throw new BizException('VALIDATION_FAILED');
+      scopes = uniqueScopes([...scopes, ...chain]);
+    }
+    if (input.liveId) {
+      const ref: PolicyScopeRef = { scopeType: 'LIVE', scopeId: input.liveId };
+      await this.scopePermission(tx, principal, ref, false);
+      const chain = await this.scopeChain(tx, ref);
       if (
         selected &&
         !chain.some((s) => s.scopeType === selected.scopeType && s.scopeId === selected.scopeId)

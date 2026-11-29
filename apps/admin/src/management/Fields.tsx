@@ -42,6 +42,8 @@ export const optionSources: Record<string, string> = {
   menteePersonId: 'people',
   arrangedByPersonId: 'people',
   userId: 'scope-assignees',
+  hostUserId: 'live-assignees',
+  assistantIds: 'live-assignees',
   specialties: 'expert-specialties',
   track: 'expert-specialties',
   teacherId: 'experts',
@@ -636,7 +638,31 @@ export function Field({
         onChange={(v) => onChange(v ?? null)}
       />
     );
-  else if (name === 'glossaryTermId')
+  else if (name === 'audienceScope') {
+    const scope = isRow(value) ? value : { scopeType: 'PLATFORM', scopeId: 'PLATFORM' };
+    const resources: Record<string, string> = { SCHOOL: 'schools', TEAM: 'teams', CAMP: 'camps' };
+    control = (
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Select
+          aria-label={l}
+          value={String(scope.scopeType)}
+          options={['PLATFORM', 'SCHOOL', 'TEAM', 'CAMP'].map((v) => ({
+            value: v,
+            label: label(v, locale),
+          }))}
+          onChange={(v) => onChange({ scopeType: v, scopeId: v === 'PLATFORM' ? 'PLATFORM' : '' })}
+        />
+        {scope.scopeType !== 'PLATFORM' && (
+          <ReferenceSelect
+            resource={resources[String(scope.scopeType)]}
+            labelText={pick(['选择范围', 'Select audience'])}
+            value={scope.scopeId}
+            onChange={(scopeId) => onChange({ ...scope, scopeId })}
+          />
+        )}
+      </Space>
+    );
+  } else if (name === 'glossaryTermId')
     control = (
       <ReferenceSelect
         resource="glossary-terms"

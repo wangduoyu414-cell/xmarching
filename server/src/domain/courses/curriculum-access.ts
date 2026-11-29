@@ -1,3 +1,4 @@
+import { liveAudience } from '../ecosystem/live-access';
 import { effectiveLearning } from './learning-grants';
 import { Course, Lesson, Prisma } from '../../generated/prisma/client';
 import { StoredVideo } from '../review/review.dto';
@@ -68,6 +69,17 @@ export async function stageAllowed(tx: CurriculumTx, stageId: string, userId?: s
   );
 }
 export async function curriculumAccess(tx: CurriculumTx, c: Course, userId?: string, l?: Lesson) {
+  if (l?.liveSessionId) {
+    if (!userId) return 'LOGIN_REQUIRED';
+    const live = await tx.liveSession.findUnique({ where: { id: l.liveSessionId } });
+    if (
+      !live ||
+      live.status !== 'REPLAY_READY' ||
+      !(await tx.featureFlag.findUnique({ where: { key: 'live' } }))?.enabled ||
+      !(await liveAudience(tx, live, userId))
+    )
+      return 'ENTITLEMENT_REQUIRED';
+  }
   if (c.learnAccess && !(await learningEnabled(tx))) return 'FEATURE_DISABLED';
   const mode = c.learnAccess ?? c.access;
   if (!userId && mode !== 'FREE') return 'LOGIN_REQUIRED';
