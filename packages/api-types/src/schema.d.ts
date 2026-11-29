@@ -20817,14 +20817,50 @@ export interface components {
             coverFileId?: string;
             bpm?: number;
         };
-        CreditDtoPageDto: {
+        MyCreditShowDto: {
+            id: string;
+            /** @description 节目公开路径标识，当前使用节目 id */
+            slug: string;
+            title: string;
+            teamName: string;
+            seasonYear: number | null;
+            /** @description 节目、乐团与赛季均可公开读取时为 true */
+            public: boolean;
+        };
+        MyCreditDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            showId: string;
+            /** @enum {string} */
+            subjectType: "PERSON" | "ORG" | "NAME_ONLY";
+            subjectId?: string;
+            nameText?: string;
+            /** @enum {string} */
+            role: "CHOREOGRAPHER" | "DRILL_DESIGNER" | "ARRANGER" | "VISUAL_DESIGNER" | "COSTUME" | "FLAG_DESIGN" | "FLAG_PRODUCTION" | "PROPS" | "EQUIPMENT" | "SECTION_COACH" | "PRODUCER" | "MEDIA" | "OTHER";
+            roleNote?: string;
+            sectionCode?: string;
+            /** @enum {string} */
+            status: "INVITED" | "CONFIRMED" | "DISPUTED" | "REJECTED";
+            /** @enum {string} */
+            initiatedBy: "TEAM" | "SUBJECT" | "ADMIN" | "DEAL";
+            dealId?: string;
+            /** Format: date-time */
+            confirmedAt?: string;
+            /** @description 仅关联节目已不存在时为 null */
+            show: components["schemas"]["MyCreditShowDto"] | null;
+        };
+        MyCreditDtoPageDto: {
             total: number;
             page: number;
             pageSize: number;
-            items: components["schemas"]["CreditDto"][];
+            items: components["schemas"]["MyCreditDto"][];
         };
-        CreditDtoPageResponse: {
-            data: components["schemas"]["CreditDtoPageDto"];
+        MyCreditDtoPageResponse: {
+            data: components["schemas"]["MyCreditDtoPageDto"];
         };
         MentorshipDtoPageDto: {
             total: number;
@@ -21200,6 +21236,15 @@ export interface components {
             /** Format: date-time */
             followUpAt?: string;
             version: number;
+        };
+        CreditDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["CreditDto"][];
+        };
+        CreditDtoPageResponse: {
+            data: components["schemas"]["CreditDtoPageDto"];
         };
         ShowMusicRemoveDto: {
             musicId: string;
@@ -58002,7 +58047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreditDtoPageResponse"];
+                    "application/json": components["schemas"]["MyCreditDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */

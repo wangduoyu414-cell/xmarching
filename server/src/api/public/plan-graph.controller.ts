@@ -65,6 +65,7 @@ import {
   ShowWorkInputDto,
   CreditInputDto,
   CreditDto,
+  MyCreditDto,
   MusicPieceDto,
   MentorshipInputDto,
   MentorshipDto,
@@ -660,9 +661,10 @@ export class PlanGraphPublicController {
     summary: 'GET /api/v1/me/credits',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(CreditDto, { page: true })
-  getcreditList(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
-    return this.relations.creditList(req.principal!, query);
+  @ApiDataResponse(MyCreditDto, { page: true })
+  @Header('Cache-Control', 'no-store')
+  async getcreditList(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.relations.creditList(req.principal!, query, await this.settings.language(req));
   }
 
   @Get('me/mentorships')

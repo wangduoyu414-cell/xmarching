@@ -42424,7 +42424,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreditDtoPageResponse"
+                  "$ref": "#/components/schemas/MyCreditDtoPageResponse"
                 }
               }
             }
@@ -240978,7 +240978,159 @@
           "title"
         ]
       },
-      "CreditDtoPageDto": {
+      "MyCreditShowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "节目公开路径标识，当前使用节目 id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          },
+          "seasonYear": {
+            "type": "integer",
+            "nullable": true
+          },
+          "public": {
+            "type": "boolean",
+            "description": "节目、乐团与赛季均可公开读取时为 true"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "teamName",
+          "seasonYear",
+          "public"
+        ]
+      },
+      "MyCreditDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "showId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "PERSON",
+              "ORG",
+              "NAME_ONLY"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "nameText": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CHOREOGRAPHER",
+              "DRILL_DESIGNER",
+              "ARRANGER",
+              "VISUAL_DESIGNER",
+              "COSTUME",
+              "FLAG_DESIGN",
+              "FLAG_PRODUCTION",
+              "PROPS",
+              "EQUIPMENT",
+              "SECTION_COACH",
+              "PRODUCER",
+              "MEDIA",
+              "OTHER"
+            ]
+          },
+          "roleNote": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sectionCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "CONFIRMED",
+              "DISPUTED",
+              "REJECTED"
+            ]
+          },
+          "initiatedBy": {
+            "type": "string",
+            "enum": [
+              "TEAM",
+              "SUBJECT",
+              "ADMIN",
+              "DEAL"
+            ]
+          },
+          "dealId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "confirmedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "show": {
+            "nullable": true,
+            "description": "仅关联节目已不存在时为 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyCreditShowDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "showId",
+          "subjectType",
+          "role",
+          "status",
+          "initiatedBy",
+          "show"
+        ]
+      },
+      "MyCreditDtoPageDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -240996,7 +241148,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CreditDto"
+              "$ref": "#/components/schemas/MyCreditDto"
             }
           }
         },
@@ -241007,14 +241159,14 @@
           "items"
         ]
       },
-      "CreditDtoPageResponse": {
+      "MyCreditDtoPageResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "allOf": [
               {
-                "$ref": "#/components/schemas/CreditDtoPageDto"
+                "$ref": "#/components/schemas/MyCreditDtoPageDto"
               }
             ]
           }
@@ -242574,6 +242726,51 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "CreditDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "CreditDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ShowMusicRemoveDto": {

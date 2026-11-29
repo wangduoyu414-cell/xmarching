@@ -305,6 +305,37 @@ describe('verification, claims and registrations', () => {
       await app?.close();
     }
   });
+  test('FR-43 own claim labels use object names and language without listing another applicant claims', async () => {
+    await db.client.team.update({
+      where: { id: teams[0] },
+      data: { name: { 'zh-CN': '认领测试乐团', en: 'Claim band' } },
+    });
+    const own = await db.client.claim.create({
+      data: {
+        id: ulid(),
+        subjectType: 'TEAM',
+        subjectId: teams[0],
+        claimantId: users[0],
+        evidenceFileIds: [],
+      },
+    });
+    try {
+      const mine = (await http(users[0], 'get', 'me/claims?lang=en').expect(200)).body.data.items;
+      expect(mine.find((r: { id: string }) => r.id === own.id)).toMatchObject({
+        subjectLabel: 'Claim band',
+      });
+      expect(mine.find((r: { id: string }) => r.id === own.id)).not.toHaveProperty('applicantName');
+      const other = (await http(users[1], 'get', 'me/claims?lang=en').expect(200)).body.data.items;
+      expect(other.some((r: { id: string }) => r.id === own.id)).toBe(false);
+    } finally {
+      await db.client.claim.delete({ where: { id: own.id } });
+      await db.client.team.update({
+        where: { id: teams[0] },
+        data: { name: { 'zh-CN': '认领测试乐团' } },
+      });
+    }
+  });
+
   test('manual conflicts, revocation and verified-contact automation preserve prior roles', async () => {
     await db.client.featureFlag.update({ where: { key: 'claims' }, data: { enabled: false } });
     await http(users[0], 'post', 'claims', {

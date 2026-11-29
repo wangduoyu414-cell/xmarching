@@ -398,6 +398,23 @@ export class CreditDto extends PlanRecordDto {
   confirmedAt?: string;
 }
 
+export class MyCreditShowDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: '节目公开路径标识，当前使用节目 id' }) slug!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() teamName!: string;
+  @ApiProperty({ type: 'integer', nullable: true }) seasonYear!: number | null;
+  @ApiProperty({ description: '节目、乐团与赛季均可公开读取时为 true' }) public!: boolean;
+}
+export class MyCreditDto extends CreditDto {
+  @ApiProperty({
+    type: MyCreditShowDto,
+    nullable: true,
+    description: '仅关联节目已不存在时为 null',
+  })
+  show!: MyCreditShowDto | null;
+}
+
 export class MusicPieceInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()

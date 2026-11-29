@@ -6,6 +6,7 @@ import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { encrypt, decrypt } from '../../common/crypto';
 import { pageResult } from '../../common/pagination';
+import { Locale, resolveText } from '../../common/i18n';
 import { workbook, exportTime } from '../../common/exports';
 import { lockConfiguration } from '../site/configuration';
 import { lockAccount } from '../auth/account-state';
@@ -107,18 +108,29 @@ export class EcosystemClaims implements OnModuleInit {
       handled: row.handled,
     };
   }
-  private async labels(tx: GraphTx, type: string, id: string, applicantId: string) {
+  private async labels(
+    tx: GraphTx,
+    type: string,
+    id: string,
+    applicantId: string,
+    lang = 'zh-CN',
+    locales: Locale[] = [],
+  ) {
     const user = await tx.user.findUnique({ where: { id: applicantId } });
     let value: unknown;
     if (type === 'TEAM') value = (await tx.team.findUnique({ where: { id } }))?.name;
     else if (type === 'ORG') value = (await tx.organization.findUnique({ where: { id } }))?.name;
-    else if (type === 'PERSON')
-      value = (await tx.person.findUnique({ where: { id } }))?.displayName;
-    else if (type === 'CREDIT') value = (await tx.credit.findUnique({ where: { id } }))?.nameText;
+    else if (type === 'PERSON') {
+      const person = await tx.person.findUnique({ where: { id } });
+      value = person
+        ? { 'zh-CN': person.displayName, ...(person.names as Record<string, string> | null) }
+        : null;
+    } else if (type === 'CREDIT') value = (await tx.credit.findUnique({ where: { id } }))?.nameText;
     else value = user?.nickname;
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       const names = value as Record<string, string>;
-      value = names['zh-CN'] ?? names.en ?? Object.values(names)[0];
+      value =
+        resolveText(names, lang, locales).value || names.en || Object.values(names).find(Boolean);
     }
     return {
       subjectLabel: typeof value === 'string' ? value : '档案',
@@ -592,7 +604,12 @@ export class EcosystemClaims implements OnModuleInit {
       return this.verificationView(row);
     });
   }
-  async list(p: Principal, kind: 'claims' | 'verifications' | 'intents', q: PlanListQueryDto) {
+  async list(
+    p: Principal,
+    kind: 'claims' | 'verifications' | 'intents',
+    q: PlanListQueryDto,
+    lang = 'zh-CN',
+  ) {
     return this.run(
       p,
       async (tx) => {
@@ -606,18 +623,28 @@ export class EcosystemClaims implements OnModuleInit {
             ...(p.typ === 'user' ? { claimantId: p.id } : {}),
             ...(q.status ? { status: q.status } : {}),
           };
-          const [rows, total] = await Promise.all([
+          const [rows, total, locales] = await Promise.all([
             tx.claim.findMany({ where, ...page }),
             tx.claim.count({ where }),
+            tx.locale.findMany(),
           ]);
           return pageResult(
             await Promise.all(
-              rows.map(async (r) => ({
-                ...this.claimView(r),
-                ...(p.typ === 'admin'
-                  ? await this.labels(tx, r.subjectType, r.subjectId, r.claimantId)
-                  : {}),
-              })),
+              rows.map(async (r) => {
+                const labels = await this.labels(
+                  tx,
+                  r.subjectType,
+                  r.subjectId,
+                  r.claimantId,
+                  lang,
+                  locales,
+                );
+                return {
+                  ...this.claimView(r),
+                  subjectLabel: labels.subjectLabel,
+                  ...(p.typ === 'admin' ? { applicantName: labels.applicantName } : {}),
+                };
+              }),
             ),
             total,
             q,

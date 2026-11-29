@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-43 我的署名与认领名称
+
+- GET /me/credits 使用 MyCreditDto，每页批量读取 show 的 id、slug（沿用节目 id）、按 lang 的 title/teamName、seasonYear 与 public。本人可见草稿名称，public 仅在节目、乐团和赛季均公开时为 true；其他用户的署名不可读。关联节目已不存在时 show=null，赛季已不存在时 seasonYear=null；后台及其他署名 DTO 不变。
+- GET /me/claims 补按 lang 解析的 subjectLabel，仍只列本人申请；两接口 no-store。无新增表或迁移，OpenAPI/api-types 同步。
+
 ## 2026-11-29 · FR-42 名册发起私聊
 
 - POST /im/conversations 接受 userId 或 teamMemberId，必须二选一。名册入口要求对方成员关系当前有效，双方在指定同一乐团（含有效管理角色），仍校验双方原有私聊策略；不公开名册用户 id。OpenAPI/api-types 同步，无迁移。

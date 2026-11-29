@@ -449,6 +449,82 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       role: 'LEADER',
     }).expect(403);
   });
+  test('FR-43 own credits identify private shows in the requested language without exposing them to others', async () => {
+    await db.client.featureFlag.update({ where: { key: 'graph' }, data: { enabled: true } });
+    const person = await db.client.person.upsert({
+      where: { userId: ids.artist },
+      create: {
+        id: ulid(),
+        slug: 'credit-' + run.toLowerCase(),
+        displayName: '作者',
+        userId: ids.artist,
+        isMinor: false,
+      },
+      update: {},
+    });
+    personIds.push(person.id);
+    const originalTeam = await db.client.team.findUniqueOrThrow({ where: { id: teamId } });
+    const season = await db.client.season.findUniqueOrThrow({ where: { id: seasonId } });
+    const draft = await db.client.show.create({
+      data: {
+        id: ulid(),
+        teamId,
+        seasonId,
+        title: { 'zh-CN': '待公开节目', en: 'Private show' },
+        status: 'DRAFT',
+        source: 'TEAM',
+      },
+    });
+    showIds.push(draft.id);
+    const own = await db.client.credit.create({
+      data: {
+        id: ulid(),
+        showId: draft.id,
+        subjectType: 'PERSON',
+        subjectId: person.id,
+        role: 'ARRANGER',
+        status: 'INVITED',
+        initiatedBy: 'TEAM',
+        initiatorUserId: ids.manager,
+      },
+    });
+    await db.client.team.update({
+      where: { id: teamId },
+      data: { name: { 'zh-CN': '测试团', en: 'Test band' }, status: 'PUBLISHED' },
+    });
+    await db.client.season.update({ where: { id: seasonId }, data: { status: 'PUBLISHED' } });
+    const path = '/api/v1/me/credits?scopeId=' + draft.id + '&lang=en';
+    const read = async () => (await http('get', path, 'artist').expect(200)).body.data.items[0];
+    try {
+      expect(await read()).toMatchObject({
+        id: own.id,
+        show: {
+          id: draft.id,
+          slug: draft.id,
+          title: 'Private show',
+          teamName: 'Test band',
+          seasonYear: season.year,
+          public: false,
+        },
+      });
+      expect((await http('get', path, 'outsider').expect(200)).body.data.items).toEqual([]);
+      await http('get', '/api/v1/shows/' + draft.id, 'outsider').expect(404);
+      await db.client.show.update({ where: { id: draft.id }, data: { status: 'PUBLISHED' } });
+      expect((await read()).show.public).toBe(true);
+      await db.client.team.update({ where: { id: teamId }, data: { status: 'DRAFT' } });
+      expect((await read()).show.public).toBe(false);
+      await db.client.team.update({ where: { id: teamId }, data: { status: 'PUBLISHED' } });
+      await db.client.season.update({ where: { id: seasonId }, data: { status: 'DRAFT' } });
+      expect((await read()).show).toMatchObject({ title: 'Private show', public: false });
+    } finally {
+      await db.client.team.update({
+        where: { id: teamId },
+        data: { name: originalTeam.name!, status: originalTeam.status },
+      });
+      await db.client.season.update({ where: { id: seasonId }, data: { status: season.status } });
+    }
+  });
+
   test('show publication, bilateral credit, disputes and public resume use authoritative visibility', async () => {
     show = (
       await http('post', '/api/v1/teams/' + teamId + '/shows', 'manager', {

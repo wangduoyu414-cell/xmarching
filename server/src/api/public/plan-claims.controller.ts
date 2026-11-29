@@ -36,6 +36,7 @@ import {
 } from '../../domain/ecosystem/claims.dto';
 import { AnnualReviewDto, YearbookDto } from '../../domain/ecosystem/graph.dto';
 import { PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
+import { Settings } from '../../domain/site/settings';
 
 @ApiTags('Plan · claims · public')
 @Controller('/api/v1')
@@ -44,6 +45,7 @@ export class PlanClaimsPublicController {
     private readonly claims: EcosystemClaims,
     private readonly annual: AnnualReviews,
     private readonly idem: Idempotency,
+    private readonly settings: Settings,
   ) {}
   @Post('claim-intents')
   @PlanMutation()
@@ -109,8 +111,9 @@ export class PlanClaimsPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ClaimDto, { page: true })
-  getMeClaims(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
-    return this.claims.list(req.principal!, 'claims', query);
+  @Header('Cache-Control', 'no-store')
+  async getMeClaims(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.claims.list(req.principal!, 'claims', query, await this.settings.language(req));
   }
 
   @Get('me/verifications')

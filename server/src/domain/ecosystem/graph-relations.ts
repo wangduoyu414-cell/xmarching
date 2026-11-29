@@ -22,6 +22,7 @@ import {
 } from './activity-facts';
 import {
   CreditDto,
+  MyCreditDto,
   CreditInputDto,
   MentorshipDto,
   MentorshipInputDto,
@@ -284,7 +285,7 @@ export class GraphRelations {
       return { ok: true };
     });
   }
-  async creditList(p: Principal, q: PlanListQueryDto) {
+  async creditList(p: Principal, q: PlanListQueryDto, lang?: string) {
     return this.access.run(
       p,
       async (tx) => {
@@ -315,18 +316,54 @@ export class GraphRelations {
               }
             : {}),
         };
-        return pageResult(
-          (
-            await tx.credit.findMany({
-              where,
-              orderBy: { createdAt: 'desc' },
-              skip: (q.page - 1) * q.pageSize,
-              take: q.pageSize,
-            })
-          ).map(creditView),
-          await tx.credit.count({ where }),
-          q,
-        );
+        const [rows, total] = await Promise.all([
+          tx.credit.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip: (q.page - 1) * q.pageSize,
+            take: q.pageSize,
+          }),
+          tx.credit.count({ where }),
+        ]);
+        if (lang === undefined) return pageResult(rows.map(creditView), total, q);
+        const [shows, locales, graph] = await Promise.all([
+          tx.show.findMany({ where: { id: { in: rows.map((r) => r.showId) } } }),
+          tx.locale.findMany(),
+          tx.featureFlag.findUnique({ where: { key: 'graph' } }),
+        ]);
+        const [teams, seasons] = await Promise.all([
+          tx.team.findMany({ where: { id: { in: shows.map((s) => s.teamId) } } }),
+          tx.season.findMany({ where: { id: { in: shows.map((s) => s.seasonId) } } }),
+        ]);
+        const items: MyCreditDto[] = rows.map((r) => {
+          const show = shows.find((s) => s.id === r.showId),
+            team = teams.find((t) => t.id === show?.teamId),
+            season = seasons.find((s) => s.id === show?.seasonId);
+          return {
+            ...creditView(r),
+            show: show
+              ? {
+                  id: show.id,
+                  slug: show.id,
+                  title: resolveText(show.title, lang, locales).value,
+                  teamName: resolveText(team?.name, lang, locales).value,
+                  seasonYear: season?.year ?? null,
+                  public: !!(
+                    graph?.enabled &&
+                    show.status === 'PUBLISHED' &&
+                    !show.deletedAt &&
+                    !show.mergedIntoId &&
+                    team?.status === 'PUBLISHED' &&
+                    !team.deletedAt &&
+                    !team.mergedIntoId &&
+                    season?.status === 'PUBLISHED' &&
+                    !season.deletedAt
+                  ),
+                }
+              : null,
+          };
+        });
+        return pageResult(items, total, q);
       },
       'ecosystem_graph',
       false,
