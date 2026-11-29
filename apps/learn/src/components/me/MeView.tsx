@@ -159,6 +159,28 @@ export function MeView() {
       </section>
 
       <section className="mt-6 px-4">
+        <h2 className="title mb-2 text-[1.0625rem]">履历与档案</h2>
+        <ul className="card-flat divide-y divide-line">
+          {[
+            ['我的履历', '/me/resume'],
+            ['署名确认', '/me/credits'],
+            ['认领', '/claim'],
+            ['认证与学时', '/me/certs'],
+          ].map(([label, href]) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
+              >
+                {label}
+                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-6 px-4">
         <h2 className="title mb-2 text-[1.0625rem]">学堂设置</h2>
         <ul className="card-flat divide-y divide-line">
           {[
