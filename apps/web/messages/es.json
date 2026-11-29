@@ -1514,5 +1514,40 @@
       "LIVE": "Clase en directo",
       "CAMP": "Campamento"
     }
+  },
+  "eventExtras": {
+    "live": "En directo",
+    "watch": "Ver en directo",
+    "watchInAcademy": "Inicia sesión para verlo en la Academia",
+    "fallback": "Señal alternativa",
+    "mock": "Emisión simulada (demo)",
+    "pack": "Paquete posevento",
+    "aiNews": "Redactado por IA, revisado por el equipo editorial",
+    "discussion": "Debate de resultados y consultas",
+    "published": "Resultados publicados el {date}",
+    "cooldown": "Periodo de calma hasta el {date}",
+    "inquiry": "Las bandas con dudas sobre los resultados pueden enviar una consulta en la Academia hasta el {date}; respuesta en {days} días.",
+    "judges": "Jueces",
+    "scoring": "Cómo se puntúa",
+    "summary": "Resumen de consultas",
+    "summaryCount": "{total} consultas, {answered} respondidas",
+    "itemType": {
+      "NEWS": "Noticia",
+      "WORK": "Vídeo",
+      "RESULT": "Resultado",
+      "PARTICIPATION_CARD": "Tarjeta de participación",
+      "GALLERY": "Galería",
+      "CREDIT": "Crédito"
+    },
+    "phase": {
+      "UPCOMING": "Próximamente",
+      "ONGOING": "En directo",
+      "ENDED": "Finalizado"
+    },
+    "rule": {
+      "OFF": "Durante el periodo de calma se pausan las publicaciones sobre resultados.",
+      "VERIFIED_TRUST_1": "Durante el periodo de calma solo usuarios verificados con nivel de confianza 1+ pueden publicar sobre resultados.",
+      "ADULTS": "Durante el periodo de calma solo los adultos pueden publicar sobre resultados."
+    }
   }
 }

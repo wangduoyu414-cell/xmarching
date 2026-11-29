@@ -1514,5 +1514,40 @@
       "LIVE": "直播",
       "CAMP": "学习营"
     }
+  },
+  "eventExtras": {
+    "live": "直播",
+    "watch": "观看直播",
+    "watchInAcademy": "登录后在学堂观看",
+    "fallback": "备用线路",
+    "mock": "模拟直播（演示）",
+    "pack": "赛后内容包",
+    "aiNews": "AI 生成，已人工审定",
+    "discussion": "成绩讨论与问询",
+    "published": "成绩公布于 {date}",
+    "cooldown": "冷静期到 {date}",
+    "inquiry": "对成绩有疑问的乐团，管理员可在 {date} 前在学堂提交问询，{days} 天内答复。",
+    "judges": "评委",
+    "scoring": "评分说明",
+    "summary": "问询答复摘要",
+    "summaryCount": "共 {total} 件，已答复 {answered} 件",
+    "itemType": {
+      "NEWS": "新闻",
+      "WORK": "作品",
+      "RESULT": "成绩",
+      "PARTICIPATION_CARD": "参演卡",
+      "GALLERY": "图集",
+      "CREDIT": "署名"
+    },
+    "phase": {
+      "UPCOMING": "未开始",
+      "ONGOING": "直播中",
+      "ENDED": "已结束"
+    },
+    "rule": {
+      "OFF": "冷静期内暂停发成绩讨论帖。",
+      "VERIFIED_TRUST_1": "冷静期内只有实名、信任等级 1 以上的用户能发成绩讨论帖。",
+      "ADULTS": "冷静期内只有成年用户能发成绩讨论帖。"
+    }
   }
 }

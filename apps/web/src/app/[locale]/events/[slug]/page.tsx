@@ -4,6 +4,7 @@ import { EditorialLinks } from '@/components/content/EditorialLinks';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { EventContentPack, EventLive } from '@/components/season/EventExtras';
 import { EventView } from '@/components/season/EventView';
 import type { AppLocale } from '@/i18n/routing';
 import { getEvent, getEventResults, getSite } from '@/lib/api';
@@ -46,6 +47,8 @@ export default async function EventPage({ params }: Props) {
         hasResults={results?.divisions.some((d) => d.entries.length > 0)}
         online={site.features.eventOnlineRegistration}
       />
+      <EventLive eventId={event.id} locale={locale} />
+      {event.phase === 'ENDED' && <EventContentPack eventId={event.id} locale={locale} />}
       <AskLink type="EVENT" id={event.id} name={event.name} />
       <ContentSocial accounts={site.social} />
       <EditorialLinks type="EVENT" id={event.id} locale={locale} />

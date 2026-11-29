@@ -1514,5 +1514,40 @@
       "LIVE": "ライブ",
       "CAMP": "キャンプ"
     }
+  },
+  "eventExtras": {
+    "live": "ライブ配信",
+    "watch": "配信を見る",
+    "watchInAcademy": "ログインして学堂で視聴",
+    "fallback": "予備回線",
+    "mock": "模擬配信（デモ）",
+    "pack": "大会後パック",
+    "aiNews": "AI が作成し、編集部が確認",
+    "discussion": "成績の議論と問い合わせ",
+    "published": "{date} 成績発表",
+    "cooldown": "冷却期間は {date} まで",
+    "inquiry": "成績に疑問があるバンドは、{date} まで学堂で問い合わせできます（{days} 日以内に回答）。",
+    "judges": "審査員",
+    "scoring": "採点について",
+    "summary": "問い合わせ回答の要約",
+    "summaryCount": "全 {total} 件、回答済み {answered} 件",
+    "itemType": {
+      "NEWS": "ニュース",
+      "WORK": "動画",
+      "RESULT": "成績",
+      "PARTICIPATION_CARD": "出演カード",
+      "GALLERY": "ギャラリー",
+      "CREDIT": "クレジット"
+    },
+    "phase": {
+      "UPCOMING": "開始前",
+      "ONGOING": "配信中",
+      "ENDED": "終了"
+    },
+    "rule": {
+      "OFF": "冷却期間中は成績に関する投稿を停止しています。",
+      "VERIFIED_TRUST_1": "冷却期間中は実名かつ信頼レベル 1 以上のユーザーのみ投稿できます。",
+      "ADULTS": "冷却期間中は成人ユーザーのみ投稿できます。"
+    }
   }
 }

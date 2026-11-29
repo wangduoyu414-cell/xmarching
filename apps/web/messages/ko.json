@@ -1514,5 +1514,40 @@
       "LIVE": "라이브",
       "CAMP": "캠프"
     }
+  },
+  "eventExtras": {
+    "live": "생중계",
+    "watch": "생중계 보기",
+    "watchInAcademy": "로그인 후 학당에서 시청",
+    "fallback": "예비 회선",
+    "mock": "모의 중계(데모)",
+    "pack": "대회 후 콘텐츠",
+    "aiNews": "AI 작성, 편집자 검토",
+    "discussion": "성적 토론과 문의",
+    "published": "{date} 성적 발표",
+    "cooldown": "냉각 기간 {date}까지",
+    "inquiry": "성적에 의문이 있는 밴드는 {date}까지 학당에서 문의할 수 있으며 {days}일 이내 답변합니다.",
+    "judges": "심사위원",
+    "scoring": "채점 안내",
+    "summary": "문의 답변 요약",
+    "summaryCount": "총 {total}건, 답변 {answered}건",
+    "itemType": {
+      "NEWS": "뉴스",
+      "WORK": "영상",
+      "RESULT": "성적",
+      "PARTICIPATION_CARD": "출연 카드",
+      "GALLERY": "갤러리",
+      "CREDIT": "크레딧"
+    },
+    "phase": {
+      "UPCOMING": "예정",
+      "ONGOING": "중계 중",
+      "ENDED": "종료"
+    },
+    "rule": {
+      "OFF": "냉각 기간에는 성적 토론 글을 쓸 수 없습니다.",
+      "VERIFIED_TRUST_1": "냉각 기간에는 실명 인증 및 신뢰 등급 1 이상 사용자만 글을 쓸 수 있습니다.",
+      "ADULTS": "냉각 기간에는 성인 사용자만 글을 쓸 수 있습니다."
+    }
   }
 }

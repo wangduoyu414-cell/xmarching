@@ -77,6 +77,33 @@ export default async function SearchPage({ params, searchParams }: Props) {
   const total = summary?.total ?? 0;
   const pages = result && type ? Math.ceil(result.total / PAGE_SIZE) : 1;
 
+  const browse = (
+    <section>
+      <h2 className="font-serif text-xl font-bold text-navy">{t('browse')}</h2>
+      <ul className="mt-5 grid gap-4 sm:grid-cols-3">
+        {SEARCH_TYPES.filter((item) => BROWSE[item]).map((item) => {
+          const Icon = TYPE_ICON[item];
+          return (
+            <li key={item}>
+              <Link
+                href={BROWSE[item]!}
+                className="group flex items-center gap-4 card p-5 transition-shadow hover:shadow-lift"
+              >
+                <span className="grid size-10 place-items-center rounded-full bg-navy text-white">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="flex-1 font-serif text-lg font-bold text-ink group-hover:text-navy">
+                  {t(`type.${item}`)}
+                </span>
+                <ArrowRight className="size-4 text-brass" aria-hidden="true" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
   return (
     <>
       <section className="relative overflow-hidden bg-card text-navy">
@@ -110,32 +137,13 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
       <div className="container-content py-10 md:py-14">
         {!q ? (
-          <section>
-            <h2 className="font-serif text-xl font-bold text-navy">{t('browse')}</h2>
-            <ul className="mt-5 grid gap-4 sm:grid-cols-3">
-              {SEARCH_TYPES.filter((item) => BROWSE[item]).map((item) => {
-                const Icon = TYPE_ICON[item];
-                return (
-                  <li key={item}>
-                    <Link
-                      href={BROWSE[item]!}
-                      className="group flex items-center gap-4 card p-5 transition-shadow hover:shadow-lift"
-                    >
-                      <span className="grid size-10 place-items-center rounded-full bg-navy text-white">
-                        <Icon className="size-5" aria-hidden="true" />
-                      </span>
-                      <span className="flex-1 font-serif text-lg font-bold text-ink group-hover:text-navy">
-                        {t(`type.${item}`)}
-                      </span>
-                      <ArrowRight className="size-4 text-brass" aria-hidden="true" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          browse
         ) : !result ? (
-          <EmptyState text={t('failed')} />
+          // 搜索服务不可用（WP4.2）：说明暂不可用，不当成“没有结果”；给出可以直接逛的入口
+          <>
+            <EmptyState text={t('failed')} />
+            <div className="mt-10">{browse}</div>
+          </>
         ) : total === 0 ? (
           <EmptyState illustration="search" text={t('empty', { q })} />
         ) : (

@@ -1514,5 +1514,40 @@
       "LIVE": "Live-Kurs",
       "CAMP": "Camp"
     }
+  },
+  "eventExtras": {
+    "live": "Livestream",
+    "watch": "Live ansehen",
+    "watchInAcademy": "Anmelden und in der Akademie ansehen",
+    "fallback": "Ersatz-Stream",
+    "mock": "Simulierter Stream (Demo)",
+    "pack": "Paket nach dem Event",
+    "aiNews": "Von KI entworfen, von der Redaktion geprüft",
+    "discussion": "Ergebnisdiskussion und Anfragen",
+    "published": "Ergebnisse veröffentlicht am {date}",
+    "cooldown": "Abkühlphase bis {date}",
+    "inquiry": "Bands mit Fragen zu den Ergebnissen können bis {date} in der Akademie eine Anfrage stellen; Antwort innerhalb von {days} Tagen.",
+    "judges": "Jury",
+    "scoring": "So wird bewertet",
+    "summary": "Zusammenfassung der Anfragen",
+    "summaryCount": "{total} Anfragen, {answered} beantwortet",
+    "itemType": {
+      "NEWS": "Nachricht",
+      "WORK": "Video",
+      "RESULT": "Ergebnis",
+      "PARTICIPATION_CARD": "Teilnahmekarte",
+      "GALLERY": "Galerie",
+      "CREDIT": "Mitwirkung"
+    },
+    "phase": {
+      "UPCOMING": "Demnächst",
+      "ONGOING": "Live",
+      "ENDED": "Beendet"
+    },
+    "rule": {
+      "OFF": "Beiträge zu Ergebnissen sind während der Abkühlphase pausiert.",
+      "VERIFIED_TRUST_1": "In der Abkühlphase dürfen nur verifizierte Nutzer ab Vertrauensstufe 1 über Ergebnisse posten.",
+      "ADULTS": "In der Abkühlphase dürfen nur Erwachsene über Ergebnisse posten."
+    }
   }
 }

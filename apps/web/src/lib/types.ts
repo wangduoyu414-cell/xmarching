@@ -119,3 +119,9 @@ export type GearTeam = ResponseData<'/api/v1/gear/{id}/teams', 'get'>['items'][n
 /** 知识卡与专题（09 §3.11） */
 export type KnowledgeCard = ResponseData<'/api/v1/cards/{slug}', 'get'>;
 export type KnowledgeTopic = ResponseData<'/api/v1/topics/{slug}', 'get'>;
+
+/** 赛事期（WP3.6、WP3.7、WP4.1）：直播入口、赛后内容包、成绩讨论规则与问询摘要 */
+export type EventBroadcast = ResponseData<'/api/v1/events/{id}/broadcast', 'get'>;
+export type ContentPack = ResponseData<'/api/v1/events/{id}/content-pack', 'get'>;
+export type ResultsDiscussion = ResponseData<'/api/v1/events/{id}/results-discussion', 'get'>;
+export type InquirySummary = ResponseData<'/api/v1/events/{id}/inquiry-summary', 'get'>;

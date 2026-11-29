@@ -1514,5 +1514,40 @@
       "LIVE": "Live class",
       "CAMP": "Camp"
     }
+  },
+  "eventExtras": {
+    "live": "Live",
+    "watch": "Watch live",
+    "watchInAcademy": "Sign in to watch in the Academy",
+    "fallback": "Backup stream",
+    "mock": "Simulated stream (demo)",
+    "pack": "Post-event pack",
+    "aiNews": "Drafted by AI, reviewed by editors",
+    "discussion": "Results discussion and inquiries",
+    "published": "Results published {date}",
+    "cooldown": "Cooling-off period until {date}",
+    "inquiry": "Bands with questions about the results can file an inquiry in the Academy until {date}; answers within {days} days.",
+    "judges": "Judges",
+    "scoring": "How scoring works",
+    "summary": "Inquiry summary",
+    "summaryCount": "{total} inquiries, {answered} answered",
+    "itemType": {
+      "NEWS": "News",
+      "WORK": "Video",
+      "RESULT": "Result",
+      "PARTICIPATION_CARD": "Participation card",
+      "GALLERY": "Gallery",
+      "CREDIT": "Credit"
+    },
+    "phase": {
+      "UPCOMING": "Upcoming",
+      "ONGOING": "Live now",
+      "ENDED": "Ended"
+    },
+    "rule": {
+      "OFF": "Results discussion posts are paused during the cooling-off period.",
+      "VERIFIED_TRUST_1": "During the cooling-off period only verified users with trust level 1+ can post about results.",
+      "ADULTS": "During the cooling-off period only adults can post about results."
+    }
   }
 }

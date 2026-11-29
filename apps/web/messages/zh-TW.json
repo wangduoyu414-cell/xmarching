@@ -1514,5 +1514,40 @@
       "LIVE": "直播",
       "CAMP": "學習營"
     }
+  },
+  "eventExtras": {
+    "live": "直播",
+    "watch": "觀看直播",
+    "watchInAcademy": "登入後在學堂觀看",
+    "fallback": "備用線路",
+    "mock": "模擬直播（示範）",
+    "pack": "賽後內容包",
+    "aiNews": "AI 生成，已人工審定",
+    "discussion": "成績討論與詢問",
+    "published": "成績公布於 {date}",
+    "cooldown": "冷靜期至 {date}",
+    "inquiry": "對成績有疑問的樂團，管理員可在 {date} 前於學堂提交詢問，{days} 天內答覆。",
+    "judges": "評審",
+    "scoring": "評分說明",
+    "summary": "詢問答覆摘要",
+    "summaryCount": "共 {total} 件，已答覆 {answered} 件",
+    "itemType": {
+      "NEWS": "新聞",
+      "WORK": "作品",
+      "RESULT": "成績",
+      "PARTICIPATION_CARD": "參演卡",
+      "GALLERY": "圖集",
+      "CREDIT": "署名"
+    },
+    "phase": {
+      "UPCOMING": "未開始",
+      "ONGOING": "直播中",
+      "ENDED": "已結束"
+    },
+    "rule": {
+      "OFF": "冷靜期內暫停發成績討論帖。",
+      "VERIFIED_TRUST_1": "冷靜期內只有實名、信任等級 1 以上的使用者能發成績討論帖。",
+      "ADULTS": "冷靜期內只有成年使用者能發成績討論帖。"
+    }
   }
 }

@@ -1,6 +1,10 @@
 import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
+  ContentPack,
+  EventBroadcast,
+  InquirySummary,
+  ResultsDiscussion,
   GearCategory,
   GearList,
   GearModel,
@@ -700,6 +704,49 @@ export function getKnowledgeTopic(locale: string, slug: string): Promise<Knowled
       `/topics/${encodeURIComponent(slug)}`,
       locale,
       ARCHIVE_CACHE(`topic:${slug}`),
+    ),
+  );
+}
+
+/** 赛事直播入口（WP4.1）：不缓存，主备地址和模式随时可能切换 */
+export function getEventBroadcast(locale: string, eventId: string): Promise<EventBroadcast | null> {
+  return archive(
+    apiGet<EventBroadcast>(`/events/${encodeURIComponent(eventId)}/broadcast`, locale, 'no-store'),
+  );
+}
+
+/** 赛后 48 小时内容包（WP3.7）：没发布时为 null */
+export function getContentPack(locale: string, eventId: string): Promise<ContentPack | null> {
+  return archive(
+    apiGet<ContentPack>(
+      `/events/${encodeURIComponent(eventId)}/content-pack`,
+      locale,
+      ARCHIVE_CACHE(`content-pack:${eventId}`),
+    ),
+  );
+}
+
+/** 成绩讨论规则与问询窗口（WP3.6） */
+export function getResultsDiscussion(
+  locale: string,
+  eventId: string,
+): Promise<ResultsDiscussion | null> {
+  return archive(
+    apiGet<ResultsDiscussion>(
+      `/events/${encodeURIComponent(eventId)}/results-discussion`,
+      locale,
+      ARCHIVE_CACHE(`results-discussion:${eventId}`),
+    ),
+  );
+}
+
+/** 问询答复摘要：赛季结束或公开前 published=false，不显示 */
+export function getInquirySummary(locale: string, eventId: string): Promise<InquirySummary | null> {
+  return archive(
+    apiGet<InquirySummary>(
+      `/events/${encodeURIComponent(eventId)}/inquiry-summary`,
+      locale,
+      ARCHIVE_CACHE(`inquiry-summary:${eventId}`),
     ),
   );
 }

@@ -1514,5 +1514,40 @@
       "LIVE": "Cours en direct",
       "CAMP": "Camp"
     }
+  },
+  "eventExtras": {
+    "live": "Direct",
+    "watch": "Regarder le direct",
+    "watchInAcademy": "Connectez-vous pour regarder dans l’Académie",
+    "fallback": "Flux de secours",
+    "mock": "Diffusion simulée (démo)",
+    "pack": "Dossier d’après-événement",
+    "aiNews": "Rédigé par IA, relu par la rédaction",
+    "discussion": "Discussion des résultats et réclamations",
+    "published": "Résultats publiés le {date}",
+    "cooldown": "Période d’apaisement jusqu’au {date}",
+    "inquiry": "Les formations ayant une question sur les résultats peuvent déposer une réclamation dans l’Académie jusqu’au {date} ; réponse sous {days} jours.",
+    "judges": "Juges",
+    "scoring": "Notation",
+    "summary": "Synthèse des réclamations",
+    "summaryCount": "{total} réclamations, {answered} traitées",
+    "itemType": {
+      "NEWS": "Actualité",
+      "WORK": "Vidéo",
+      "RESULT": "Résultat",
+      "PARTICIPATION_CARD": "Carte de participation",
+      "GALLERY": "Galerie",
+      "CREDIT": "Crédit"
+    },
+    "phase": {
+      "UPCOMING": "À venir",
+      "ONGOING": "En direct",
+      "ENDED": "Terminé"
+    },
+    "rule": {
+      "OFF": "Les messages sur les résultats sont suspendus pendant la période d’apaisement.",
+      "VERIFIED_TRUST_1": "Pendant la période d’apaisement, seuls les utilisateurs vérifiés de niveau de confiance 1+ peuvent publier sur les résultats.",
+      "ADULTS": "Pendant la période d’apaisement, seuls les adultes peuvent publier sur les résultats."
+    }
   }
 }

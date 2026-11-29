@@ -8,6 +8,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { CountryFlag } from '@/components/brand/CountryFlag';
 import { AwardBadge } from '@/components/review/AwardBadge';
+import { ResultsDiscussionPanel } from '@/components/season/EventExtras';
 import type { AppLocale } from '@/i18n/routing';
 import { getEventResults } from '@/lib/api';
 
@@ -112,6 +113,7 @@ export default async function EventResultsPage({ params }: Props) {
             </section>
           ))
         )}
+        <ResultsDiscussionPanel eventId={results.event.id} locale={locale} />
       </div>
     </>
   );
