@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScanLine } from 'lucide-react';
+import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
@@ -145,13 +146,6 @@ function Children({ me }: { me: Me }) {
 }
 
 function ChildCard({ id, nickname, status }: { id: string; nickname: string; status: string }) {
-  const weekly = useQuery({
-    queryKey: ['child-weekly', id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/me/children/{id}/weekly', { params: { path: { id } } })),
-    enabled: status === 'APPROVED',
-  });
-  const shown = METRICS.filter((m) => weekly.data?.availableMetrics.includes(m.key));
   return (
     <div className="card px-4 py-4">
       <div className="flex items-center gap-3">
@@ -164,31 +158,48 @@ function ChildCard({ id, nickname, status }: { id: string; nickname: string; sta
             {status === 'APPROVED' ? '已绑定' : status === 'PENDING' ? '等孩子确认' : '已解除'}
           </span>
         </span>
+        {status === 'APPROVED' && (
+          <Link href={`/children/${id}`} className="text-sm font-semibold text-navy">
+            设置与名单
+          </Link>
+        )}
       </div>
-      {weekly.data && (
-        <>
-          {shown.length > 0 && (
-            <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
-              {shown.map((m) => (
-                <div key={m.key} className="rounded-[3px] bg-surface px-1 py-2">
-                  <dt className="text-xs text-muted">{m.label}</dt>
-                  <dd className="mt-0.5 font-num text-lg font-semibold text-navy">
-                    {weekly.data[m.key]}
-                    <span className="ml-0.5 text-xs font-normal text-faint">{m.unit}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {weekly.data.summary && (
-            <p className="mt-3 text-sm leading-relaxed text-muted">{weekly.data.summary}</p>
-          )}
-          <p className="mt-2 text-xs text-faint">
-            本周 {DATE.format(new Date(weekly.data.weekFrom))}–
-            {DATE.format(new Date(weekly.data.weekTo))}
-          </p>
-        </>
-      )}
+      {status === 'APPROVED' && <ChildWeekly id={id} />}
     </div>
+  );
+}
+
+/** 本周：只显示后端有可信来源的计数，加上老师点评等的摘要 */
+export function ChildWeekly({ id }: { id: string }) {
+  const weekly = useQuery({
+    queryKey: ['child-weekly', id],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/me/children/{id}/weekly', { params: { path: { id } } })),
+  });
+  if (!weekly.data) return null;
+  const shown = METRICS.filter((m) => weekly.data.availableMetrics.includes(m.key));
+  return (
+    <>
+      {shown.length > 0 && (
+        <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
+          {shown.map((m) => (
+            <div key={m.key} className="rounded-[3px] bg-surface px-1 py-2">
+              <dt className="text-xs text-muted">{m.label}</dt>
+              <dd className="mt-0.5 font-num text-lg font-semibold text-navy">
+                {weekly.data[m.key]}
+                <span className="ml-0.5 text-xs font-normal text-faint">{m.unit}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {weekly.data.summary && (
+        <p className="mt-3 text-sm leading-relaxed text-muted">{weekly.data.summary}</p>
+      )}
+      <p className="mt-2 text-xs text-faint">
+        本周 {DATE.format(new Date(weekly.data.weekFrom))}–
+        {DATE.format(new Date(weekly.data.weekTo))}
+      </p>
+    </>
   );
 }
