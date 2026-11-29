@@ -1,6 +1,13 @@
 import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
+  GearCategory,
+  GearList,
+  GearModel,
+  GearRanking,
+  GearTeam,
+  KnowledgeCard,
+  KnowledgeTopic,
   Opportunity,
   OpportunityList,
   PostDetail,
@@ -614,6 +621,85 @@ export function getOpportunity(locale: string, id: string): Promise<Opportunity 
       `/opportunities/${encodeURIComponent(id)}`,
       locale,
       ARCHIVE_CACHE(`opportunity:${id}`),
+    ),
+  );
+}
+
+/** 装备库：按品类筛 */
+export function getGearList(
+  locale: string,
+  query: { category?: string; page?: number } = {},
+): Promise<GearList | null> {
+  const search = new URLSearchParams({ page: String(query.page ?? 1), pageSize: '24' });
+  if (query.category) search.set('category', query.category);
+  return archive(apiGet<GearList>(`/gear?${search}`, locale, ARCHIVE_CACHE('gear')));
+}
+
+export async function getGearRankings(locale: string): Promise<GearRanking[]> {
+  return (
+    (
+      await archive(
+        apiGet<{ items: GearRanking[] }>(
+          '/gear/rankings?pageSize=10',
+          locale,
+          ARCHIVE_CACHE('gear-rankings'),
+        ),
+      )
+    )?.items ?? []
+  );
+}
+
+export async function getGearCategories(locale: string): Promise<GearCategory[]> {
+  return (
+    (
+      await archive(
+        apiGet<{ items: GearCategory[] }>(
+          '/gear-categories?pageSize=100',
+          locale,
+          ARCHIVE_CACHE('gear-categories'),
+        ),
+      )
+    )?.items ?? []
+  );
+}
+
+export function getGear(locale: string, slug: string): Promise<GearModel | null> {
+  return archive(
+    apiGet<GearModel>(`/gear/${encodeURIComponent(slug)}`, locale, ARCHIVE_CACHE(`gear:${slug}`)),
+  );
+}
+
+/** 在用这件装备的乐团（公开墙，不含成交编号） */
+export async function getGearTeams(locale: string, id: string): Promise<GearTeam[]> {
+  return (
+    (
+      await archive(
+        apiGet<{ items: GearTeam[] }>(
+          `/gear/${encodeURIComponent(id)}/teams?pageSize=100`,
+          locale,
+          ARCHIVE_CACHE(`gear-teams:${id}`),
+        ),
+      )
+    )?.items ?? []
+  );
+}
+
+export function getKnowledgeCard(locale: string, slug: string): Promise<KnowledgeCard | null> {
+  return archive(
+    apiGet<KnowledgeCard>(
+      `/cards/${encodeURIComponent(slug)}`,
+      locale,
+      ARCHIVE_CACHE(`card:${slug}`),
+    ),
+  );
+}
+
+export function getKnowledgeTopic(locale: string, slug: string): Promise<KnowledgeTopic | null> {
+  return archive(
+    apiGet<KnowledgeTopic>(
+      `/topics/${encodeURIComponent(slug)}`,
+      locale,
+      ARCHIVE_CACHE(`topic:${slug}`),
     ),
   );
 }

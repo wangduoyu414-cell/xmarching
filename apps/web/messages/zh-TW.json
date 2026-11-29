@@ -1458,5 +1458,61 @@
       "USED_EQUIPMENT": "二手裝備",
       "RENTAL_EQUIPMENT": "裝備租賃"
     }
+  },
+  "gear": {
+    "title": "裝備庫",
+    "sub": "樂器、旗面、服裝和配件：誰在用、誰在賣、誰能修",
+    "all": "全部",
+    "ranking": "裝備榜",
+    "rankingSub": "依使用樂團數排序",
+    "inUse": "{count} 支樂團在用",
+    "brand": "品牌",
+    "category": "品類",
+    "specs": "規格",
+    "teams": "使用中的樂團",
+    "teamsEmpty": "還沒有樂團登記使用。",
+    "orgs": "銷售與維修",
+    "since": "{year} 年起",
+    "retired": "已停用",
+    "model3d": "有 3D 模型",
+    "empty": "這個品類還沒有裝備。",
+    "claim": "樂團管理員可以在學堂裡把它加到本團裝備牆。",
+    "spec": {
+      "size": "尺寸",
+      "weight": "重量",
+      "material": "材質",
+      "color": "顏色",
+      "model": "型號"
+    },
+    "role": {
+      "MAKER": "製造",
+      "SELLER": "銷售",
+      "REPAIRER": "維修"
+    }
+  },
+  "knowledge": {
+    "card": "知識卡",
+    "keyPoints": "要點",
+    "mistakes": "常見錯誤",
+    "authors": "原作者",
+    "expertChecked": "專家已核對",
+    "checkedAt": "核對於 {date}",
+    "courses": "相關課程",
+    "gear": "相關裝備",
+    "skills": "技能",
+    "topic": "專題",
+    "items": "專題內容",
+    "itemsEmpty": "專題內容還在整理。",
+    "aiDraft": "AI 起草，人工審定",
+    "itemType": {
+      "CARD": "知識卡",
+      "COURSE": "課程",
+      "SHOW": "節目",
+      "POST": "問答",
+      "WORK": "作品",
+      "OPPORTUNITY": "機會",
+      "LIVE": "直播",
+      "CAMP": "學習營"
+    }
   }
 }

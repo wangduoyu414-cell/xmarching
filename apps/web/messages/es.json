@@ -1397,7 +1397,7 @@
     "title": "Preguntas",
     "sub": "Preguntas sobre práctica, drill, equipo y gestión de bandas, respondidas por profesores, expertos y colegas",
     "all": "Todas",
-    "answers": "{count} respuestas",
+    "answers": "{count, plural, one {# respuesta} other {# respuestas}}",
     "accepted": "Aceptada",
     "expertChecked": "Revisada por experto",
     "empty": "Aún no hay preguntas en esta sección.",
@@ -1409,7 +1409,7 @@
     "answer": "Responder en la Academia",
     "answersTitle": "Respuestas",
     "noAnswers": "Aún no hay respuestas.",
-    "useful": "A {count} les resultó útil",
+    "useful": "{count, plural, one {A # persona le resultó útil} other {A # personas les resultó útil}}",
     "verified": "Verificado",
     "prev": "Anterior",
     "next": "Siguiente",
@@ -1457,6 +1457,62 @@
       "AUDITION_CAMP": "Campamento de audición",
       "USED_EQUIPMENT": "Equipo usado",
       "RENTAL_EQUIPMENT": "Alquiler de equipo"
+    }
+  },
+  "gear": {
+    "title": "Equipo",
+    "sub": "Instrumentos, banderas, vestuario y accesorios: quién los usa, quién los vende y quién los repara",
+    "all": "Todo",
+    "ranking": "Ranking de equipo",
+    "rankingSub": "Por número de bandas que lo usan",
+    "inUse": "Lo {count, plural, one {usa # banda} other {usan # bandas}}",
+    "brand": "Marca",
+    "category": "Categoría",
+    "specs": "Especificaciones",
+    "teams": "Bandas que lo usan",
+    "teamsEmpty": "Ninguna banda lo ha registrado todavía.",
+    "orgs": "Venta y reparación",
+    "since": "desde {year}",
+    "retired": "Retirado",
+    "model3d": "Modelo 3D disponible",
+    "empty": "Aún no hay equipo en esta categoría.",
+    "claim": "Los administradores de banda pueden añadirlo a su muro de equipo en la Academia.",
+    "spec": {
+      "size": "Tamaño",
+      "weight": "Peso",
+      "material": "Material",
+      "color": "Color",
+      "model": "Modelo"
+    },
+    "role": {
+      "MAKER": "Fabricante",
+      "SELLER": "Vendedor",
+      "REPAIRER": "Reparador"
+    }
+  },
+  "knowledge": {
+    "card": "Ficha de conocimiento",
+    "keyPoints": "Puntos clave",
+    "mistakes": "Errores comunes",
+    "authors": "Autores originales",
+    "expertChecked": "Revisada por experto",
+    "checkedAt": "Revisada el {date}",
+    "courses": "Cursos relacionados",
+    "gear": "Equipo relacionado",
+    "skills": "Habilidades",
+    "topic": "Tema",
+    "items": "En este tema",
+    "itemsEmpty": "Este tema aún se está preparando.",
+    "aiDraft": "Borrador de IA revisado por personas",
+    "itemType": {
+      "CARD": "Ficha",
+      "COURSE": "Curso",
+      "SHOW": "Espectáculo",
+      "POST": "Pregunta",
+      "WORK": "Vídeo",
+      "OPPORTUNITY": "Oportunidad",
+      "LIVE": "Clase en directo",
+      "CAMP": "Campamento"
     }
   }
 }

@@ -109,3 +109,13 @@ export type Post = PostList['items'][number];
 export type PostDetail = ResponseData<'/api/v1/posts/{id}', 'get'>;
 export type Opportunity = ResponseData<'/api/v1/opportunities/{id}', 'get'>;
 export type OpportunityList = ResponseData<'/api/v1/opportunities', 'get'>;
+
+/** 装备库（09 §3.10，FR-35 公开视图） */
+export type GearList = ResponseData<'/api/v1/gear', 'get'>;
+export type GearModel = ResponseData<'/api/v1/gear/{slug}', 'get'>;
+export type GearRanking = ResponseData<'/api/v1/gear/rankings', 'get'>['items'][number];
+export type GearCategory = ResponseData<'/api/v1/gear-categories', 'get'>['items'][number];
+export type GearTeam = ResponseData<'/api/v1/gear/{id}/teams', 'get'>['items'][number];
+/** 知识卡与专题（09 §3.11） */
+export type KnowledgeCard = ResponseData<'/api/v1/cards/{slug}', 'get'>;
+export type KnowledgeTopic = ResponseData<'/api/v1/topics/{slug}', 'get'>;

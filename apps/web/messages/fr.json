@@ -1397,7 +1397,7 @@
     "title": "Questions",
     "sub": "Questions sur l’entraînement, le drill, le matériel et la vie de formation, avec les réponses de professeurs, d’experts et de pairs",
     "all": "Toutes",
-    "answers": "{count} réponses",
+    "answers": "{count, plural, one {# réponse} other {# réponses}}",
     "accepted": "Acceptée",
     "expertChecked": "Vérifiée par un expert",
     "empty": "Pas encore de question dans cette section.",
@@ -1409,7 +1409,7 @@
     "answer": "Répondre dans l’Académie",
     "answersTitle": "Réponses",
     "noAnswers": "Pas encore de réponse.",
-    "useful": "{count} personnes l’ont trouvée utile",
+    "useful": "{count, plural, one {# personne l’a trouvée utile} other {# personnes l’ont trouvée utile}}",
     "verified": "Vérifié",
     "prev": "Précédent",
     "next": "Suivant",
@@ -1457,6 +1457,62 @@
       "AUDITION_CAMP": "Camp d’audition",
       "USED_EQUIPMENT": "Matériel d’occasion",
       "RENTAL_EQUIPMENT": "Location de matériel"
+    }
+  },
+  "gear": {
+    "title": "Matériel",
+    "sub": "Instruments, drapeaux, costumes et accessoires : qui les utilise, qui les vend, qui les répare",
+    "all": "Tout",
+    "ranking": "Classement du matériel",
+    "rankingSub": "Selon le nombre de formations qui l’utilisent",
+    "inUse": "Utilisé par {count, plural, one {# formation} other {# formations}}",
+    "brand": "Marque",
+    "category": "Catégorie",
+    "specs": "Caractéristiques",
+    "teams": "Formations qui l’utilisent",
+    "teamsEmpty": "Aucune formation ne l’a encore déclaré.",
+    "orgs": "Vente et réparation",
+    "since": "depuis {year}",
+    "retired": "Retiré",
+    "model3d": "Modèle 3D disponible",
+    "empty": "Pas encore de matériel dans cette catégorie.",
+    "claim": "Les responsables de formation peuvent l’ajouter à leur mur de matériel dans l’Académie.",
+    "spec": {
+      "size": "Taille",
+      "weight": "Poids",
+      "material": "Matière",
+      "color": "Couleur",
+      "model": "Modèle"
+    },
+    "role": {
+      "MAKER": "Fabricant",
+      "SELLER": "Vendeur",
+      "REPAIRER": "Réparateur"
+    }
+  },
+  "knowledge": {
+    "card": "Fiche de connaissance",
+    "keyPoints": "Points clés",
+    "mistakes": "Erreurs fréquentes",
+    "authors": "Auteurs d’origine",
+    "expertChecked": "Vérifiée par un expert",
+    "checkedAt": "Vérifiée le {date}",
+    "courses": "Cours associés",
+    "gear": "Matériel associé",
+    "skills": "Compétences",
+    "topic": "Dossier",
+    "items": "Dans ce dossier",
+    "itemsEmpty": "Ce dossier est en cours de préparation.",
+    "aiDraft": "Rédigée par IA, relue par des personnes",
+    "itemType": {
+      "CARD": "Fiche",
+      "COURSE": "Cours",
+      "SHOW": "Spectacle",
+      "POST": "Question",
+      "WORK": "Vidéo",
+      "OPPORTUNITY": "Opportunité",
+      "LIVE": "Cours en direct",
+      "CAMP": "Camp"
     }
   }
 }

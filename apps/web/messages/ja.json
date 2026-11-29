@@ -1458,5 +1458,61 @@
       "USED_EQUIPMENT": "中古機材",
       "RENTAL_EQUIPMENT": "機材レンタル"
     }
+  },
+  "gear": {
+    "title": "機材ライブラリ",
+    "sub": "楽器、フラッグ、衣装、アクセサリー：使っているバンド、販売店、修理店",
+    "all": "すべて",
+    "ranking": "機材ランキング",
+    "rankingSub": "使用バンド数順",
+    "inUse": "{count} バンドが使用",
+    "brand": "ブランド",
+    "category": "カテゴリー",
+    "specs": "仕様",
+    "teams": "使用中のバンド",
+    "teamsEmpty": "まだ登録しているバンドはありません。",
+    "orgs": "販売・修理",
+    "since": "{year} 年から",
+    "retired": "使用終了",
+    "model3d": "3D モデルあり",
+    "empty": "このカテゴリーにはまだ機材がありません。",
+    "claim": "バンド管理者は学堂で自バンドの機材ウォールに追加できます。",
+    "spec": {
+      "size": "サイズ",
+      "weight": "重量",
+      "material": "素材",
+      "color": "色",
+      "model": "型番"
+    },
+    "role": {
+      "MAKER": "製造",
+      "SELLER": "販売",
+      "REPAIRER": "修理"
+    }
+  },
+  "knowledge": {
+    "card": "ナレッジカード",
+    "keyPoints": "ポイント",
+    "mistakes": "よくある間違い",
+    "authors": "原作者",
+    "expertChecked": "専門家確認済み",
+    "checkedAt": "{date} 確認",
+    "courses": "関連コース",
+    "gear": "関連機材",
+    "skills": "スキル",
+    "topic": "特集",
+    "items": "特集の内容",
+    "itemsEmpty": "特集の内容は準備中です。",
+    "aiDraft": "AI が下書きし、人が確認",
+    "itemType": {
+      "CARD": "カード",
+      "COURSE": "コース",
+      "SHOW": "ショー",
+      "POST": "Q&A",
+      "WORK": "動画",
+      "OPPORTUNITY": "募集",
+      "LIVE": "ライブ",
+      "CAMP": "キャンプ"
+    }
   }
 }

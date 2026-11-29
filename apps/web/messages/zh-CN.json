@@ -1458,5 +1458,61 @@
       "USED_EQUIPMENT": "二手装备",
       "RENTAL_EQUIPMENT": "装备租赁"
     }
+  },
+  "gear": {
+    "title": "装备库",
+    "sub": "乐器、旗面、服装和配件：谁在用、谁在卖、谁能修",
+    "all": "全部",
+    "ranking": "装备榜",
+    "rankingSub": "按在用乐团数排序",
+    "inUse": "{count} 支乐团在用",
+    "brand": "品牌",
+    "category": "品类",
+    "specs": "参数",
+    "teams": "在用的乐团",
+    "teamsEmpty": "还没有乐团登记在用。",
+    "orgs": "销售与维修",
+    "since": "{year} 年起",
+    "retired": "已停用",
+    "model3d": "有 3D 模型",
+    "empty": "这个品类还没有装备。",
+    "claim": "乐团管理员可以在学堂里把它加到本团装备墙。",
+    "spec": {
+      "size": "尺寸",
+      "weight": "重量",
+      "material": "材质",
+      "color": "颜色",
+      "model": "型号"
+    },
+    "role": {
+      "MAKER": "制造",
+      "SELLER": "销售",
+      "REPAIRER": "维修"
+    }
+  },
+  "knowledge": {
+    "card": "知识卡",
+    "keyPoints": "要点",
+    "mistakes": "常见错误",
+    "authors": "原作者",
+    "expertChecked": "专家已核对",
+    "checkedAt": "核对于 {date}",
+    "courses": "相关课程",
+    "gear": "相关装备",
+    "skills": "技能",
+    "topic": "专题",
+    "items": "专题内容",
+    "itemsEmpty": "专题内容还在整理。",
+    "aiDraft": "AI 起草，人工审定",
+    "itemType": {
+      "CARD": "知识卡",
+      "COURSE": "课程",
+      "SHOW": "节目",
+      "POST": "问答",
+      "WORK": "作品",
+      "OPPORTUNITY": "机会",
+      "LIVE": "直播",
+      "CAMP": "学习营"
+    }
   }
 }

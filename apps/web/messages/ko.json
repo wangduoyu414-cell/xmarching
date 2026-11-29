@@ -1458,5 +1458,61 @@
       "USED_EQUIPMENT": "중고 장비",
       "RENTAL_EQUIPMENT": "장비 대여"
     }
+  },
+  "gear": {
+    "title": "장비 라이브러리",
+    "sub": "악기, 플래그, 의상, 액세서리: 누가 쓰고, 누가 팔고, 누가 고치는지",
+    "all": "전체",
+    "ranking": "장비 순위",
+    "rankingSub": "사용 밴드 수 기준",
+    "inUse": "{count}개 밴드 사용",
+    "brand": "브랜드",
+    "category": "분류",
+    "specs": "사양",
+    "teams": "사용 중인 밴드",
+    "teamsEmpty": "아직 등록한 밴드가 없습니다.",
+    "orgs": "판매 및 수리",
+    "since": "{year}년부터",
+    "retired": "사용 중지",
+    "model3d": "3D 모델 있음",
+    "empty": "이 분류에는 아직 장비가 없습니다.",
+    "claim": "밴드 관리자는 학당에서 우리 밴드 장비 벽에 추가할 수 있습니다.",
+    "spec": {
+      "size": "크기",
+      "weight": "무게",
+      "material": "소재",
+      "color": "색상",
+      "model": "모델"
+    },
+    "role": {
+      "MAKER": "제조",
+      "SELLER": "판매",
+      "REPAIRER": "수리"
+    }
+  },
+  "knowledge": {
+    "card": "지식 카드",
+    "keyPoints": "핵심",
+    "mistakes": "흔한 실수",
+    "authors": "원작자",
+    "expertChecked": "전문가 확인",
+    "checkedAt": "{date} 확인",
+    "courses": "관련 강좌",
+    "gear": "관련 장비",
+    "skills": "기술",
+    "topic": "특집",
+    "items": "특집 내용",
+    "itemsEmpty": "특집 내용을 정리하고 있습니다.",
+    "aiDraft": "AI 초안, 사람이 검토",
+    "itemType": {
+      "CARD": "카드",
+      "COURSE": "강좌",
+      "SHOW": "쇼",
+      "POST": "Q&A",
+      "WORK": "영상",
+      "OPPORTUNITY": "기회",
+      "LIVE": "라이브",
+      "CAMP": "캠프"
+    }
   }
 }

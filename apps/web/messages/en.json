@@ -1397,7 +1397,7 @@
     "title": "Q&A",
     "sub": "Questions on practice, drill, gear and running a band, answered by teachers, experts and peers",
     "all": "All",
-    "answers": "{count} answers",
+    "answers": "{count, plural, one {# answer} other {# answers}}",
     "accepted": "Accepted",
     "expertChecked": "Expert-checked",
     "empty": "No questions in this section yet.",
@@ -1409,7 +1409,7 @@
     "answer": "Answer in the Academy",
     "answersTitle": "Answers",
     "noAnswers": "No answers yet.",
-    "useful": "{count} found this useful",
+    "useful": "{count, plural, one {# person found this useful} other {# people found this useful}}",
     "verified": "Verified",
     "prev": "Previous",
     "next": "Next",
@@ -1457,6 +1457,62 @@
       "AUDITION_CAMP": "Audition camp",
       "USED_EQUIPMENT": "Used equipment",
       "RENTAL_EQUIPMENT": "Equipment rental"
+    }
+  },
+  "gear": {
+    "title": "Gear",
+    "sub": "Instruments, flags, costumes and accessories: who uses them, who sells them, who repairs them",
+    "all": "All",
+    "ranking": "Gear ranking",
+    "rankingSub": "By number of bands using it",
+    "inUse": "Used by {count, plural, one {# band} other {# bands}}",
+    "brand": "Brand",
+    "category": "Category",
+    "specs": "Specifications",
+    "teams": "Bands using it",
+    "teamsEmpty": "No band has listed this yet.",
+    "orgs": "Sales and repair",
+    "since": "since {year}",
+    "retired": "Retired",
+    "model3d": "3D model available",
+    "empty": "No gear in this category yet.",
+    "claim": "Band admins can add it to their gear wall in the Academy.",
+    "spec": {
+      "size": "Size",
+      "weight": "Weight",
+      "material": "Material",
+      "color": "Color",
+      "model": "Model"
+    },
+    "role": {
+      "MAKER": "Maker",
+      "SELLER": "Seller",
+      "REPAIRER": "Repairer"
+    }
+  },
+  "knowledge": {
+    "card": "Knowledge card",
+    "keyPoints": "Key points",
+    "mistakes": "Common mistakes",
+    "authors": "Original authors",
+    "expertChecked": "Expert-checked",
+    "checkedAt": "Checked on {date}",
+    "courses": "Related courses",
+    "gear": "Related gear",
+    "skills": "Skills",
+    "topic": "Topic",
+    "items": "In this topic",
+    "itemsEmpty": "This topic is still being curated.",
+    "aiDraft": "Drafted by AI, reviewed by people",
+    "itemType": {
+      "CARD": "Card",
+      "COURSE": "Course",
+      "SHOW": "Show",
+      "POST": "Q&A",
+      "WORK": "Video",
+      "OPPORTUNITY": "Opportunity",
+      "LIVE": "Live class",
+      "CAMP": "Camp"
     }
   }
 }

@@ -1397,7 +1397,7 @@
     "title": "Fragen & Antworten",
     "sub": "Fragen zu Üben, Drill, Ausrüstung und Bandleitung, beantwortet von Lehrkräften, Fachleuten und anderen Mitgliedern",
     "all": "Alle",
-    "answers": "{count} Antworten",
+    "answers": "{count, plural, one {# Antwort} other {# Antworten}}",
     "accepted": "Akzeptiert",
     "expertChecked": "Von Fachleuten geprüft",
     "empty": "In diesem Bereich gibt es noch keine Fragen.",
@@ -1409,7 +1409,7 @@
     "answer": "In der Akademie antworten",
     "answersTitle": "Antworten",
     "noAnswers": "Noch keine Antworten.",
-    "useful": "{count} fanden das hilfreich",
+    "useful": "{count, plural, one {# Person fand das hilfreich} other {# Personen fanden das hilfreich}}",
     "verified": "Verifiziert",
     "prev": "Zurück",
     "next": "Weiter",
@@ -1457,6 +1457,62 @@
       "AUDITION_CAMP": "Auswahlcamp",
       "USED_EQUIPMENT": "Gebrauchte Ausrüstung",
       "RENTAL_EQUIPMENT": "Ausrüstungsverleih"
+    }
+  },
+  "gear": {
+    "title": "Ausrüstung",
+    "sub": "Instrumente, Flaggen, Kostüme und Zubehör: wer sie nutzt, verkauft und repariert",
+    "all": "Alle",
+    "ranking": "Ausrüstungs-Rangliste",
+    "rankingSub": "Nach Zahl der nutzenden Bands",
+    "inUse": "Von {count, plural, one {# Band} other {# Bands}} genutzt",
+    "brand": "Marke",
+    "category": "Kategorie",
+    "specs": "Technische Daten",
+    "teams": "Bands, die es nutzen",
+    "teamsEmpty": "Noch keine Band hat es eingetragen.",
+    "orgs": "Verkauf und Reparatur",
+    "since": "seit {year}",
+    "retired": "Ausgemustert",
+    "model3d": "3D-Modell verfügbar",
+    "empty": "In dieser Kategorie gibt es noch keine Ausrüstung.",
+    "claim": "Band-Admins können es in der Akademie zur Ausrüstungswand ihrer Band hinzufügen.",
+    "spec": {
+      "size": "Größe",
+      "weight": "Gewicht",
+      "material": "Material",
+      "color": "Farbe",
+      "model": "Modell"
+    },
+    "role": {
+      "MAKER": "Hersteller",
+      "SELLER": "Händler",
+      "REPAIRER": "Werkstatt"
+    }
+  },
+  "knowledge": {
+    "card": "Wissenskarte",
+    "keyPoints": "Kernpunkte",
+    "mistakes": "Häufige Fehler",
+    "authors": "Ursprüngliche Autoren",
+    "expertChecked": "Von Fachleuten geprüft",
+    "checkedAt": "Geprüft am {date}",
+    "courses": "Passende Kurse",
+    "gear": "Passende Ausrüstung",
+    "skills": "Fähigkeiten",
+    "topic": "Themenseite",
+    "items": "In diesem Thema",
+    "itemsEmpty": "Dieses Thema wird noch zusammengestellt.",
+    "aiDraft": "Von KI entworfen, von Menschen geprüft",
+    "itemType": {
+      "CARD": "Karte",
+      "COURSE": "Kurs",
+      "SHOW": "Show",
+      "POST": "Frage",
+      "WORK": "Video",
+      "OPPORTUNITY": "Gelegenheit",
+      "LIVE": "Live-Kurs",
+      "CAMP": "Camp"
     }
   }
 }
