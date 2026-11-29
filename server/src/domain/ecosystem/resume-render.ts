@@ -16,11 +16,11 @@ export async function renderResume(
         .slice(0, n)
         .join(''),
     );
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440"><rect width="1080" height="1440" fill="#f5f2e9"/><path d="M70 70H220" stroke="#d54637" stroke-width="12"/><g font-family="Noto Sans CJK SC, Hiragino Sans GB, sans-serif" fill="#17384c"><text x="70" y="155" font-size="32">XMARCHING · 联盟核验</text><text x="70" y="240" font-size="46">${short(name, 20)}</text><text x="70" y="300" font-size="27">履历与记录证明 · ${items.length} 项来源记录</text>${items
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440"><rect width="1080" height="1440" fill="#f5f2e9"/><path d="M70 70H220" stroke="#d54637" stroke-width="12"/><g font-family="Noto Sans CJK SC, Hiragino Sans GB, sans-serif" fill="#17384c"><text x="70" y="155" font-size="32">XMARCHING · 联盟核验</text><text x="70" y="240" font-size="46">${short(name, 20)}</text><text x="70" y="300" font-size="27">${items.length === 1 && items[0].kind === 'ALUMNI' ? '毕业纪念 · 校友记录' : '履历与记录证明 · ' + items.length + ' 项来源记录'}</text>${items
     .slice(0, 10)
     .map(
       (item, i) =>
-        `<text x="70" y="${375 + i * 66}" font-size="27">${item.year} · ${short(item.title, 28)}</text><text x="70" y="${403 + i * 66}" font-size="19">${short(item.source.label, 40)}</text>`,
+        `<text x="70" y="${375 + i * 66}" font-size="27">${item.kind === 'ALUMNI' ? (item.toYear ?? item.year) : item.year} · ${short(item.title, 28)}</text><text x="70" y="${403 + i * 66}" font-size="19">${short(item.source.label, 40)}</text>`,
     )
     .join(
       '',

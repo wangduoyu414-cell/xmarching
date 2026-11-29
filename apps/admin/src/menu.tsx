@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/alumni',
+        name: ['毕业与校友', 'Graduation and alumni'],
+        permission: 'ecosystem_schools:read',
+      },
+      {
         path: '/ecosystem/event-operations',
         name: ['赛期值守与直播', 'Event operations'],
         permission: 'ecosystem_season:read',

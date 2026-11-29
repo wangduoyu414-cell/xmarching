@@ -661,6 +661,7 @@ export class GraphRelations {
         },
       });
       for (const member of memberships) {
+        if (member.graduatedAt) continue; // Unclaimed alumni records are private until the account owner chooses visibility.
         const team = await tx.team.findFirst({
           where: { id: member.teamId, deletedAt: null, status: 'PUBLISHED', mergedIntoId: null },
         });

@@ -1,3 +1,6 @@
+import { AlumniAdminController } from './api/admin/alumni.controller';
+import { AlumniPublicController } from './api/public/alumni.controller';
+import { Alumni } from './domain/ecosystem/alumni';
 import { EventOperations } from './domain/ecosystem/event-operations';
 import { ScopedMetrics } from './domain/ecosystem/scoped-metrics';
 import { Settlements } from './domain/ecosystem/settlements';
@@ -284,6 +287,8 @@ import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
+    AlumniAdminController,
+    AlumniPublicController,
     PlanCompanionPublicController,
     PlanCompanionAdminController,
     PlanCourseConfigAdminController,
@@ -499,6 +504,7 @@ import { CommunityProviders } from './infra/community-providers';
     SettlementWorker,
     SettlementProviders,
     Resumes,
+    Alumni,
     ContentPackProviders,
     CompanionSources,
     CompanionProviders,

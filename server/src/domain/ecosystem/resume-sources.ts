@@ -70,7 +70,14 @@ export async function resumeSources(
       status: 'PUBLISHED',
     },
   });
+  const lastShows = await tx.show.findMany({
+    where: {
+      id: { in: memberships.flatMap((m) => (m.lastShowId ? [m.lastShowId] : [])) },
+      status: 'PUBLISHED',
+    },
+  });
   for (const m of memberships) {
+    const lastShow = lastShows.find((show) => show.id === m.lastShowId && show.teamId === m.teamId);
     const team = teams.find((t) => t.id === m.teamId);
     if (team)
       add(
@@ -80,8 +87,10 @@ export async function resumeSources(
         m.fromYear ?? m.createdAt.getUTCFullYear(),
         team.id,
         '/teams/' + team.slug,
-        '经确认的乐团成员',
-        'PUBLIC',
+        m.graduatedAt
+          ? '毕业记录' + (lastShow ? ' · 最后一场：' + text(lastShow.title) : '')
+          : '经确认的乐团成员',
+        m.graduatedAt ? 'PRIVATE' : 'PUBLIC',
         { role: m.role, ...(m.toYear != null ? { toYear: m.toYear } : {}) },
       );
   }

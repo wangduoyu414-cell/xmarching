@@ -104,7 +104,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([a-z_]+)`/g),
   ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
-  expect(NOTIFICATION_CATALOG).toHaveLength(27);
+  expect(NOTIFICATION_CATALOG).toHaveLength(28);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(
     expect.arrayContaining([
       'claim_result',

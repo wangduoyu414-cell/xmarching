@@ -308,6 +308,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
           });
           await deleteCommunityAccount(tx, user.id);
           await tx.participationCard.deleteMany({ where: { userId: user.id } });
+          await tx.alumniPreference.deleteMany({ where: { userId: user.id } });
           await tx.resumePrivacy.deleteMany({ where: { userId: user.id } });
           await tx.resumeCertificate.deleteMany({ where: { userId: user.id } });
           await tx.resumeExport.deleteMany({ where: { userId: user.id } });

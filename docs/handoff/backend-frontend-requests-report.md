@@ -175,3 +175,9 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 官网/学堂 GET `/events/{id}/broadcast?lang=`，不缓存。mode=RTC 时登录后沿用 `/live/{liveSessionId}/join`；provider=MOCK 必须标模拟。mode=CDN 使用 url，播放器失败或旧设备可使用 fallbackUrl；mode=OFF 不播放。通知只展示返回的 notice，不取管理员配置。
 - 后台 `/ecosystem/event-operations` 读取/保存播出设置、生成清单并沿用运营台分派与处理；清单覆盖直播、现场支持、安全、成绩、48 小时内容包。原内容包、参演卡、成绩问询和投票入口保持现行接口。
 - 值守步骤：活动前由运营填负责人和升级联系人，为五项待办分派具体人员；验证主备地址、合法观看范围和账号后才开播。RTC 故障在同页切 CDN，整体暂停选 OFF 并更新公开提示；恢复前由直播值守确认。赛后关闭播出、处理问询、人工审核内容包并完成待办。实际播出、排班和平台演练待联合验收，不等同本地 MOCK 通过。
+
+## 毕业与校友（WP4.3）
+
+- 老师 GET/POST `/teams/{id}/graduations`，列表 state=CURRENT/ALUMNI/ALL；提交 members[{id,version}]、reason、可选 graduatedAt/lastShowId。POST `/team-members/{id}/graduation/revoke` 带 version/reason。后台同路径及 `/ecosystem/alumni`。
+- 本人 GET `/me/alumni`，POST `/me/alumni/{id}/poster` 返回既有 ResumeExportDto（私有下载）；GET/PATCH `/me/alumni/preferences` 用 opportunityDigest/version 自愿订阅，GET `/me/alumni/opportunities` 分页查看。均不缓存，写请求带幂等键。最后一场不足署名整批拒绝；毕业撤销后停止重放原海报。
+- 本地 1 条关键端到端、8 规则/契约、后台构建、实际海报及演示幂等通过；首次测试因夹具漏必填字段未执行，修复后通过。测试前台未启，缓存刷新任务失败单列，前台与北京联合验收未完成。

@@ -2013,6 +2013,13 @@ export const ecosystemCatalog = {
   },
   notifications: [
     {
+      key: 'graduation_recorded',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
       key: 'participation_card',
       category: 'APPLICATIONS',
       timing: 'IMMEDIATE',

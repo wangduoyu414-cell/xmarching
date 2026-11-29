@@ -2867,6 +2867,10 @@ model TeamMember {
   status                 String    @db.VarChar(20)
   joinMethod             String    @map("join_method") @db.VarChar(30)
   confirmedBy            String?   @map("confirmed_by") @db.Char(26)
+  preGraduationRejoin Boolean? @map("pre_graduation_rejoin")
+  preGraduationRole String? @map("pre_graduation_role") @db.VarChar(30)
+  preGraduationToYear Int? @map("pre_graduation_to_year")
+  graduatedBy String? @map("graduated_by") @db.Char(26)
   graduatedAt            DateTime? @map("graduated_at") @db.DateTime(3)
   lastShowId             String?   @map("last_show_id") @db.Char(26)
   version                Int       @default(1)
@@ -4402,4 +4406,14 @@ model EventBroadcast {
   updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("event_broadcasts")
+}
+
+model AlumniPreference {
+  userId String @id @map("user_id") @db.Char(26)
+  opportunityDigest Boolean @default(false) @map("opportunity_digest")
+  lastDigestWeek String? @map("last_digest_week") @db.Char(10)
+  version Int @default(1)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([opportunityDigest,lastDigestWeek])
+  @@map("alumni_preferences")
 }

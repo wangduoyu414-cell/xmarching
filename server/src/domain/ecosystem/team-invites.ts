@@ -240,6 +240,11 @@ export class TeamInvites {
         fromYear: new Date(Date.now() + 8 * 3600000).getUTCFullYear(),
         toYear: null,
         graduatedAt: null,
+        lastShowId: null,
+        preGraduationRejoin: null,
+        preGraduationRole: null,
+        preGraduationToYear: null,
+        graduatedBy: null,
         confirmedBy: auto ? invite.createdBy : null,
       };
       const member = old
@@ -527,6 +532,10 @@ export class TeamInvites {
       const old = id ? await tx.teamMember.findUnique({ where: { id } }) : null;
       if (id && !old) throw new BizException('NOT_FOUND');
       const target = old?.teamId ?? teamId!;
+      if (old?.graduatedAt && input.role && input.role !== 'ALUMNI')
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'GRADUATION_REVOKE_REQUIRED',
+        });
       await this.access.teamPermission(tx, p, target);
       if (old && (!('version' in input) || old.version !== input.version))
         throw new BizException('VERSION_CONFLICT');
@@ -625,6 +634,11 @@ export class TeamInvites {
         fromYear: new Date(Date.now() + 8 * 3600000).getUTCFullYear(),
         toYear: null,
         graduatedAt: null,
+        lastShowId: null,
+        preGraduationRejoin: null,
+        preGraduationRole: null,
+        preGraduationToYear: null,
+        graduatedBy: null,
         confirmedBy: null,
       };
       const row = old
