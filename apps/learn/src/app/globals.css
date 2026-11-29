@@ -195,6 +195,22 @@
   animation: ink-ring 0.6s 0.28s var(--ease-march) both;
 }
 
+/* 年度回顾一屏一个数字：踩一拍（500ms）从下方升起 */
+@keyframes story-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.story-in {
+  animation: story-in 0.5s var(--ease-march) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

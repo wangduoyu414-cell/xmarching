@@ -173,7 +173,7 @@ function Roster({ teamId }: { teamId: string }) {
                         aria-hidden="true"
                         className={clsx(
                           'grid size-9 place-items-center rounded-full bg-navy text-xs font-semibold text-white',
-                          picked === m.id && 'ring-2 ring-brass ring-offset-2',
+                          picked === m.id && 'ring-2 ring-teng ring-offset-2',
                         )}
                       >
                         {named ? [...m.nickname!][0] : ''}

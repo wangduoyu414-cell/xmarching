@@ -166,6 +166,7 @@ export function MeView() {
             ['署名确认', '/me/credits'],
             ['认领', '/claim'],
             ['认证与学时', '/me/certs'],
+            ['年度回顾', '/me/annual-review'],
           ].map(([label, href]) => (
             <li key={href}>
               <Link
