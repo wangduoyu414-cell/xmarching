@@ -588,7 +588,7 @@ export class ShareCardInputDto {
   @ApiProperty({
     enum: ['ARCHIVE', 'PARTICIPATION'],
     description:
-      'PARTICIPATION_CARD 的 targetId 为已发布 EventResult.id；PARTICIPATION 模板只用于该类型。',
+      'PARTICIPATION_CARD 的 targetId 为已发布 EventResult.id；PARTICIPATION 模板只用于该类型。ANNUAL_REVIEW 仅支持已发布年鉴中的 TEAM 回顾，不公开个人私密回顾。',
   })
   @IsString()
   @IsIn(['ARCHIVE', 'PARTICIPATION'])

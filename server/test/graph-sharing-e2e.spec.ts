@@ -23,7 +23,12 @@ describe('follows, private poster storage, public verification and attribution',
     eventId = ulid(),
     seasonId = ulid(),
     resultId = ulid(),
-    personId = ulid();
+    personId = ulid(),
+    gearId = ulid(),
+    gearCategory = ulid(),
+    postId = ulid(),
+    spaceId = ulid(),
+    annualId = ulid();
   const cookies: Record<string, string[]> = {};
   let flags: FeatureFlag[] = [],
     card: ShareCardDto;
@@ -184,10 +189,10 @@ describe('follows, private poster storage, public verification and attribution',
       },
     });
     flags = await db.client.featureFlag.findMany({
-      where: { key: { in: ['graph', 'analytics'] } },
+      where: { key: { in: ['graph', 'analytics', 'community', 'gear', 'yearbook'] } },
     });
     await db.client.featureFlag.updateMany({
-      where: { key: { in: ['graph', 'analytics'] } },
+      where: { key: { in: ['graph', 'analytics', 'community', 'gear', 'yearbook'] } },
       data: { enabled: false },
     });
     await app.init();
@@ -209,7 +214,7 @@ describe('follows, private poster storage, public verification and attribution',
       await db.client.marketingSignal.deleteMany({ where: { code: { in: codes } } });
       await db.client.marketingSource.deleteMany({ where: { code: { in: codes } } });
       await db.client.verifyCode.deleteMany({
-        where: { targetId: { in: [teamId, resultId, personId] } },
+        where: { targetId: { in: [teamId, resultId, personId, gearId, postId, annualId] } },
       });
       await db.client.shareCard.deleteMany({ where: { id: { in: shares.map((s) => s.id) } } });
       await db.client.file.deleteMany({ where: { id: { in: files.map((f) => f.id) } } });
@@ -217,6 +222,12 @@ describe('follows, private poster storage, public verification and attribution',
       await db.client.activityEvent.deleteMany({
         where: { OR: [{ userId }, { targetId: resultId }] },
       });
+      await db.client.yearbook.deleteMany({ where: { year: 1902, updatedBy: adminId } });
+      await db.client.annualReview.deleteMany({ where: { id: annualId } });
+      await db.client.communityPost.deleteMany({ where: { id: postId } });
+      await db.client.space.deleteMany({ where: { id: spaceId } });
+      await db.client.gearModel.deleteMany({ where: { id: gearId } });
+      await db.client.gearCategory.deleteMany({ where: { id: gearCategory } });
       await db.client.eventResult.deleteMany({ where: { id: resultId } });
       await db.client.event.deleteMany({ where: { id: eventId } });
       await db.client.team.deleteMany({ where: { id: teamId } });
@@ -248,7 +259,7 @@ describe('follows, private poster storage, public verification and attribution',
       await db.client.follow.count({ where: { userId, targetId: eventId, level: 'INSTANT' } }),
     ).toBe(1);
     await db.client.featureFlag.updateMany({
-      where: { key: { in: ['graph', 'analytics'] } },
+      where: { key: { in: ['graph', 'analytics', 'community', 'gear', 'yearbook'] } },
       data: { enabled: true },
     });
     await http('post', '/api/v1/follows', 'user', {
@@ -366,4 +377,105 @@ describe('follows, private poster storage, public verification and attribution',
     });
     await request(app.getHttpServer()).get(new URL(card.shareUrl).pathname).expect(404);
   });
+  test('equipment, public posts and published team annual reviews share and revoke with their sources', async () => {
+    await db.client.featureFlag.updateMany({
+      where: { key: { in: ['graph', 'community', 'gear', 'yearbook'] } },
+      data: { enabled: true },
+    });
+    await db.client.team.update({ where: { id: teamId }, data: { status: 'PUBLISHED' } });
+    await db.client.gearCategory.create({
+      data: { id: gearCategory, code: gearCategory, name: '分享装备' },
+    });
+    await db.client.gearModel.create({
+      data: {
+        id: gearId,
+        slug: 'share-' + gearId.toLowerCase(),
+        name: { 'zh-CN': '公开装备' },
+        categoryCode: gearCategory,
+        specs: [],
+        imageFileIds: [],
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.space.create({
+      data: {
+        id: spaceId,
+        code: spaceId,
+        name: 'Share fixture',
+        kind: 'TEAM',
+        scopeType: 'TEAM',
+        scopeId: teamId,
+        tier: 'PUBLIC',
+      },
+    });
+    await db.client.communityPost.create({
+      data: {
+        id: postId,
+        spaceId,
+        authorUserId: userId,
+        type: 'UPDATE',
+        title: '公开帖子',
+        body: '公开正文',
+        personaSnapshot: {},
+        structured: {},
+        fileIds: [],
+        visibility: 'PUBLIC',
+        status: 'PUBLISHED',
+      },
+    });
+    await db.client.annualReview.create({
+      data: {
+        id: annualId,
+        subjectType: 'TEAM',
+        subjectId: teamId,
+        year: 1902,
+        data: {},
+        generatedAt: new Date(),
+      },
+    });
+    await http('post', '/api/admin/v1/share-cards', 'admin', {
+      targetType: 'ANNUAL_REVIEW',
+      targetId: annualId,
+      template: 'ARCHIVE',
+    }).expect(404);
+    await db.client.yearbook.create({
+      data: {
+        year: 1902,
+        entries: [{ id: annualId }],
+        publishedAt: new Date(),
+        updatedBy: adminId,
+      },
+    });
+    for (const [targetType, targetId] of [
+      ['GEAR', gearId],
+      ['POST', postId],
+      ['ANNUAL_REVIEW', annualId],
+    ]) {
+      const result = (
+        await http('post', '/api/admin/v1/share-cards', 'admin', {
+          targetType,
+          targetId,
+          template: 'ARCHIVE',
+        }).expect(200)
+      ).body.data;
+      expect(
+        (await http('get', '/api/v1/verify/' + result.verifyCode, 'anon').expect(200)).body.data
+          .valid,
+      ).toBe(true);
+      if (targetType === 'GEAR')
+        await db.client.gearModel.update({ where: { id: gearId }, data: { status: 'DRAFT' } });
+      if (targetType === 'POST')
+        await db.client.communityPost.update({
+          where: { id: postId },
+          data: { visibility: 'PRIVATE' },
+        });
+      if (targetType === 'ANNUAL_REVIEW')
+        await db.client.yearbook.update({ where: { year: 1902 }, data: { publishedAt: null } });
+      expect(
+        (await http('get', '/api/v1/verify/' + result.verifyCode, 'anon').expect(200)).body.data
+          .valid,
+      ).toBe(false);
+      await request(app.getHttpServer()).get(new URL(result.shareUrl).pathname).expect(404);
+    }
+  }, 30000);
 });

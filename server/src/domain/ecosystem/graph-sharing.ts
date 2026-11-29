@@ -91,6 +91,38 @@ export class GraphSharing {
             }
           : null;
       }
+      case 'POST': {
+        if (!(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled)
+          return null;
+        try {
+          const r = await this.community.post(tx, undefined, id);
+          return {
+            title: r.title || '社区内容',
+            path: '/api/v1/posts/' + r.id,
+            source: '公开社区内容',
+          };
+        } catch (error) {
+          if (error instanceof BizException && error.code === 'NOT_FOUND') return null;
+          throw error;
+        }
+      }
+      case 'ANNUAL_REVIEW': {
+        if (!(await tx.featureFlag.findUnique({ where: { key: 'yearbook' } }))?.enabled)
+          return null;
+        const r = await tx.annualReview.findUnique({ where: { id } });
+        if (!r || r.subjectType !== 'TEAM') return null;
+        const book = await tx.yearbook.findUnique({ where: { year: r.year } });
+        if (!book?.publishedAt || !(book.entries as { id: string }[]).some((e) => e.id === id))
+          return null;
+        const team = await this.target(tx, 'TEAM', r.subjectId);
+        return team
+          ? {
+              title: team.title + ' · ' + r.year + ' 年度回顾',
+              path: '/yearbook/' + r.year,
+              source: '已发布年鉴中的乐团年度回顾',
+            }
+          : null;
+      }
       case 'GEAR': {
         if (!(await tx.featureFlag.findUnique({ where: { key: 'gear' } }))?.enabled) return null;
         const r = await tx.gearModel.findFirst({ where: { ...publicGearWhere(), id } });
@@ -302,7 +334,40 @@ export class GraphSharing {
                           tx.eventResult.findMany({ ...args, where: { published: true } }),
                           tx.eventResult.count({ where: { published: true } }),
                         ])
-                      : ([[], 0] as const);
+                      : type === 'GEAR'
+                        ? await Promise.all([
+                            tx.gearModel.findMany({ ...args, where: publicGearWhere() }),
+                            tx.gearModel.count({ where: publicGearWhere() }),
+                          ])
+                        : type === 'POST'
+                          ? await Promise.all([
+                              tx.communityPost.findMany({
+                                ...args,
+                                where: {
+                                  AND: [
+                                    await this.community.postWhere(tx),
+                                    { status: 'PUBLISHED' },
+                                  ],
+                                },
+                              }),
+                              tx.communityPost.count({
+                                where: {
+                                  AND: [
+                                    await this.community.postWhere(tx),
+                                    { status: 'PUBLISHED' },
+                                  ],
+                                },
+                              }),
+                            ])
+                          : type === 'ANNUAL_REVIEW'
+                            ? await Promise.all([
+                                tx.annualReview.findMany({
+                                  ...args,
+                                  where: { subjectType: 'TEAM' },
+                                }),
+                                tx.annualReview.count({ where: { subjectType: 'TEAM' } }),
+                              ])
+                            : ([[], 0] as const);
         const items = [];
         for (const row of rows) {
           const record = await this.target(tx, type, row.id);
@@ -336,11 +401,20 @@ export class GraphSharing {
   }
   async create(p: Principal, input: ShareCardInputDto, actor: AuditActor): Promise<ShareCardDto> {
     if (
-      !['TEAM', 'SHOW', 'PERSON', 'ORG', 'CREDIT', 'PARTICIPATION_CARD', 'CERTIFICATE'].includes(
-        input.targetType,
-      )
+      ![
+        'TEAM',
+        'SHOW',
+        'PERSON',
+        'ORG',
+        'CREDIT',
+        'PARTICIPATION_CARD',
+        'CERTIFICATE',
+        'GEAR',
+        'POST',
+        'ANNUAL_REVIEW',
+      ].includes(input.targetType)
     )
-      throw new BizException('NOT_IMPLEMENTED', 501);
+      throw new BizException('VALIDATION_FAILED');
     if ((input.targetType === 'PARTICIPATION_CARD') !== (input.template === 'PARTICIPATION'))
       throw new BizException('VALIDATION_FAILED');
     await this.rate.check('share-card:' + p.typ + ':' + p.id, 10, 60000);

@@ -259,6 +259,20 @@ describe('knowledge review, current citations and preseason topics', () => {
     try {
       await db.client.checklistTemplate.deleteMany({ where: { id: { in: templateIds } } });
       await db.client.knowledgeTopic.deleteMany({ where: { id: { in: topicIds } } });
+      const comments = await db.client.comment.findMany({
+        where: { targetType: 'CARD', targetId: { in: cardIds } },
+        select: { id: true },
+      });
+      const cases = await db.client.moderationCase.findMany({
+        where: { targetId: { in: comments.map((c) => c.id) } },
+        select: { id: true },
+      });
+      await db.client.opsTask.deleteMany({ where: { refId: { in: cases.map((c) => c.id) } } });
+      await db.client.moderationCase.deleteMany({ where: { id: { in: cases.map((c) => c.id) } } });
+      await db.client.comment.deleteMany({ where: { id: { in: comments.map((c) => c.id) } } });
+      await db.client.reaction.deleteMany({
+        where: { targetType: 'CARD', targetId: { in: cardIds } },
+      });
       await db.client.knowledgeCard.deleteMany({ where: { id: { in: cardIds } } });
       for (const id of cardIds)
         await db.client.opsTask.deleteMany({
@@ -323,6 +337,18 @@ describe('knowledge review, current citations and preseason topics', () => {
       await http(admin, 'post', `cards/${card.id}/publish`, { version: card.version }).expect(200)
     ).body.data;
     await http('', 'get', 'cards/' + card.slug).expect(200);
+    await http(other, 'post', 'reactions', {
+      targetType: 'CARD',
+      targetId: card.id,
+      kind: 'LIKE',
+    }).expect(200);
+    await http(other, 'post', 'comments', {
+      targetType: 'CARD',
+      targetId: card.id,
+      body: '希望补充节拍练习',
+      visibility: 'PUBLIC',
+    }).expect(200);
+
     const oldVersion = card.version;
     card = (
       await http(admin, 'patch', `cards/${card.id}`, {
@@ -331,6 +357,11 @@ describe('knowledge review, current citations and preseason topics', () => {
       }).expect(200)
     ).body.data;
     expect(card.lastCheckedAt).toBeUndefined();
+    await http(other, 'post', 'reactions', {
+      targetType: 'CARD',
+      targetId: card.id,
+      kind: 'LIKE',
+    }).expect(404);
     await http('', 'get', 'cards/' + card.slug).expect(404);
     await http(expert, 'post', `card-reviews/${card.id}/decide`, {
       version: oldVersion,

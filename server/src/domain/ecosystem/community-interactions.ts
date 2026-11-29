@@ -1,3 +1,4 @@
+import { CompanionSources } from './companion-sources';
 import { Opportunities } from './opportunities';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -43,6 +44,7 @@ export class CommunityInteractions {
     private readonly matching: MatchingAccess,
     private readonly deals: MatchingDeals,
     private readonly opportunities: Opportunities,
+    private readonly sources: CompanionSources,
   ) {}
   private get access() {
     return this.community.access;
@@ -138,8 +140,17 @@ export class CommunityInteractions {
       if (person && (await this.access.access.personPublic(tx, person)))
         return { authorUserId: id, visibility: 'PUBLIC', status: 'PUBLISHED', version: 0 };
     }
-    if (['APPLICATION', 'CARD', 'OPPORTUNITY'].includes(type))
-      throw new BizException('NOT_IMPLEMENTED', 501);
+    if (type === 'CARD') {
+      await this.access.access.feature(tx, 'knowledge');
+      const card = await tx.knowledgeCard.findUnique({ where: { id } });
+      if (card && (await this.sources.cardSource(tx, card)))
+        return {
+          authorUserId: null,
+          visibility: 'PUBLIC',
+          status: 'PUBLISHED',
+          version: card.version,
+        };
+    }
     throw new BizException('NOT_FOUND');
   }
   private async teamMember(tx: GraphTx, p: Principal | undefined, teamId?: string) {
