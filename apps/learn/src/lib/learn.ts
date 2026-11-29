@@ -149,6 +149,7 @@ export function greeting(now = new Date()): string {
 
 /** 声部代码给人看（四个声部：打击乐、铜管、旗舞、指挥；学习营按行进、打击乐等方向开班） */
 const SECTION_NAME: Record<string, string> = {
+  GENERAL: '综合',
   MARCHING: '行进',
   PERCUSSION: '打击乐',
   DRUM: '打击乐',
