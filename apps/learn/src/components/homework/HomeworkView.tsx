@@ -22,13 +22,6 @@ export function HomeworkView({ id }: { id: string }) {
     queryFn: () => call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } } })),
     enabled: Boolean(me),
   });
-  const lessonId = homework.data?.lessonId;
-  const lesson = useQuery({
-    queryKey: ['lesson', lessonId],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/lessons/{id}', { params: { path: { id: lessonId! } } })),
-    enabled: Boolean(lessonId),
-  });
 
   const body = () => {
     if (loading) return <Skeleton rows={3} />;
@@ -49,26 +42,23 @@ export function HomeworkView({ id }: { id: string }) {
           {h.instructions && (
             <p className="mt-3 whitespace-pre-line leading-relaxed">{h.instructions}</p>
           )}
-          {lessonId && (
+          {h.lesson && (
             <Link
-              href={`/lessons/${lessonId}`}
+              href={`/lessons/${h.lesson.id}?course=${encodeURIComponent(h.lesson.courseSlug)}`}
               className="card-flat mt-4 flex items-center gap-3 px-4 py-3"
             >
               <PlayCircle aria-hidden="true" className="size-6 shrink-0 text-navy" />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-semibold text-faint">先看这节课</span>
-                <span className="block truncate font-semibold">
-                  {lesson.data?.title ?? '对应的课时'}
-                </span>
+                <span className="block truncate font-semibold">{h.lesson.title}</span>
               </span>
               <ChevronRight aria-hidden="true" className="size-5 text-faint" />
             </Link>
           )}
         </section>
-        {h.submissionId ? (
-          <SubmissionView me={me} homework={h} id={h.submissionId} />
-        ) : (
-          <SubmitPanel me={me} homework={h} />
+        {h.submissionId && <SubmissionView me={me} homework={h} id={h.submissionId} />}
+        {(!h.submissionId || h.submissionStatus === 'RETURNED') && (
+          <SubmitPanel me={me} homework={h} again={h.submissionStatus === 'RETURNED'} />
         )}
       </>
     );

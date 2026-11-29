@@ -33,7 +33,7 @@ export function StampBook({ me }: { me: Me }) {
         <ul className="card-flat grid grid-cols-3 gap-x-2 gap-y-5 px-3 py-5">
           {stamps.data.map((stamp) => (
             <li key={stamp.code} className="flex flex-col items-center gap-2 text-center">
-              <Seal text={stamp.name} size={64} />
+              <Seal text={stamp.name} art={stamp.art?.url} size={64} />
               <span className="text-xs leading-snug">{stamp.name}</span>
               <span className="text-[0.6875rem] text-faint">
                 {DATE.format(new Date(stamp.awardedAt))}

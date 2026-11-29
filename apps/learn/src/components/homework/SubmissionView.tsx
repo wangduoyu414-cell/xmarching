@@ -67,6 +67,11 @@ export function SubmissionView({ me, homework, id }: { me: Me; homework: Homewor
           {homework.kind !== 'CHECKIN' &&
             ` · 保存到 ${DATE.format(new Date(s.retainUntil))}，之后自动删除`}
         </p>
+        {s.status === 'RETURNED' && (
+          <p className="mt-2 text-sm">
+            老师说：{s.returnReason || '请重新录一遍。'}截止前可以重交一次。
+          </p>
+        )}
         {s.note && <p className="mt-2 text-sm">我的留言：{s.note}</p>}
         {s.status === 'GRADED' && (s.grade != null || s.feedback) && (
           <div className="mt-4 border-t border-line pt-3">

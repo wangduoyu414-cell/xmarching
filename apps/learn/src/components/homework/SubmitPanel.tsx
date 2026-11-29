@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { Camera, FolderOpen } from 'lucide-react';
 import Link from 'next/link';
@@ -13,8 +13,12 @@ import { AudioRecorder } from './AudioRecorder';
 /** 和后台“上传限制”的默认值一致（作业录像、录音 200 MB） */
 const MAX_BYTES = 200 * 1024 * 1024;
 
+/** 重交的内容和被退回的那份一样（后端按同一请求返回了旧的那份） */
+class SameAsReturned extends Error {}
+
 function submitError(error: unknown): string {
   if (error instanceof UploadError) return '上传断了，网络好一点再交一次。';
+  if (error instanceof SameAsReturned) return '重交要用一次新的练习，和上次一样的交不了。';
   if (error instanceof ApiError) {
     if (error.code === 'FILE_TYPE_NOT_ALLOWED' || error.code === 'VALIDATION_FAILED')
       return '这种文件格式交不了，换一个录像或录音再试。';
@@ -25,7 +29,16 @@ function submitError(error: unknown): string {
 }
 
 /** 交作业：录像、录音交文件，打卡作业交一条打卡 */
-export function SubmitPanel({ me, homework }: { me: Me; homework: Homework }) {
+export function SubmitPanel({
+  me,
+  homework,
+  again = false,
+}: {
+  me: Me;
+  homework: Homework;
+  /** 老师退回后重交（只能重交一次） */
+  again?: boolean;
+}) {
   const closed = homework.status !== 'OPEN' || isPastDue(homework.dueAt);
   if (closed)
     return (
@@ -33,21 +46,25 @@ export function SubmitPanel({ me, homework }: { me: Me; homework: Homework }) {
         作业已经截止，没有交上。有问题可以找老师。
       </div>
     );
-  if (homework.kind === 'CHECKIN') return <CheckInSubmit me={me} homework={homework} />;
-  return <MediaSubmit homework={homework} />;
+  if (homework.kind === 'CHECKIN')
+    return <CheckInSubmit me={me} homework={homework} again={again} />;
+  return <MediaSubmit homework={homework} again={again} />;
 }
 
 function useSubmit(homework: Homework) {
   const queryClient = useQueryClient();
   const key = useRef(idempotencyKey());
   return useMutation({
-    mutationFn: (body: { fileId?: string; checkInId?: string; note?: string }) =>
-      call(() =>
+    mutationFn: async (body: { fileId?: string; checkInId?: string; note?: string }) => {
+      const result = await call(() =>
         api.POST('/api/v1/homework/{id}/submissions', {
           params: { path: { id: homework.id }, header: { 'Idempotency-Key': key.current } },
           body,
         }),
-      ),
+      );
+      if (result.status === 'RETURNED') throw new SameAsReturned();
+      return result;
+    },
     onSuccess: () => {
       for (const k of ['homework', 'my-homework'])
         void queryClient.invalidateQueries({ queryKey: [k] });
@@ -56,7 +73,7 @@ function useSubmit(homework: Homework) {
 }
 
 /** 录像、录音：先拿到文件，自己看一遍或听一遍，再交 */
-function MediaSubmit({ homework }: { homework: Homework }) {
+function MediaSubmit({ homework, again }: { homework: Homework; again: boolean }) {
   const video = homework.kind === 'VIDEO';
   const [media, setMedia] = useState<{ blob: Blob; name: string } | null>(null);
   const [note, setNote] = useState('');
@@ -96,7 +113,7 @@ function MediaSubmit({ homework }: { homework: Homework }) {
   return (
     <section className="mx-4 mt-5">
       <div className="card px-4 py-5">
-        <h2 className="title text-[1.0625rem]">交作业</h2>
+        <h2 className="title text-[1.0625rem]">{again ? '重交作业' : '交作业'}</h2>
         {!media ? (
           video ? (
             <>
@@ -223,7 +240,7 @@ function MediaSubmit({ homework }: { homework: Homework }) {
                 onClick={() => upload.mutate()}
                 className="btn btn-flag disabled:opacity-50"
               >
-                {upload.isPending ? '正在交…' : '交给老师'}
+                {upload.isPending ? '正在交…' : again ? '重交给老师' : '交给老师'}
               </button>
             </div>
           </>
@@ -234,12 +251,25 @@ function MediaSubmit({ homework }: { homework: Homework }) {
 }
 
 /** 打卡作业：用布置之后、符合要求的一条打卡来交 */
-function CheckInSubmit({ me, homework }: { me: Me; homework: Homework }) {
+function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; again: boolean }) {
   const recent = useRecentCheckIns(me);
   const submit = useSubmit(homework);
+  // 重交时，被退回的那次打卡不能再用（和 SubmissionView 共用缓存，不会多发请求）
+  const previous = useQuery({
+    queryKey: ['submission', homework.submissionId],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}', {
+          params: { path: { id: homework.submissionId! } },
+        }),
+      ),
+    enabled: again && Boolean(homework.submissionId),
+  });
+  const used = again ? previous.data?.checkInId : undefined;
   const since = beijingToday(+new Date(homework.createdAt));
   const match = (recent.data?.items ?? []).find(
     (c) =>
+      c.id !== used &&
       c.date >= since &&
       (homework.scopeType === 'CAMP'
         ? c.campId === homework.scopeId
@@ -250,7 +280,7 @@ function CheckInSubmit({ me, homework }: { me: Me; homework: Homework }) {
   return (
     <section className="mx-4 mt-5">
       <div className="card px-4 py-5">
-        <h2 className="title text-[1.0625rem]">交作业</h2>
+        <h2 className="title text-[1.0625rem]">{again ? '重交作业' : '交作业'}</h2>
         {recent.isPending ? (
           <div className="mt-3 h-12 animate-pulse rounded-[4px] bg-surface" />
         ) : match ? (
@@ -271,14 +301,15 @@ function CheckInSubmit({ me, homework }: { me: Me; homework: Homework }) {
         ) : (
           <>
             <p className="mt-1 text-sm leading-relaxed text-muted">
+              {again ? '重交要用一次新的打卡。' : ''}
               {homework.lessonId
                 ? '先学完下面这节课，学完会自动打卡，再回来交。'
                 : '先去练习打卡，再回来交。'}
             </p>
             <Link
               href={
-                homework.lessonId
-                  ? `/lessons/${homework.lessonId}`
+                homework.lesson
+                  ? `/lessons/${homework.lesson.id}?course=${encodeURIComponent(homework.lesson.courseSlug)}`
                   : homework.scopeType === 'CAMP'
                     ? `/checkin?camp=${homework.scopeId}`
                     : `/checkin?team=${homework.teamId ?? homework.scopeId}`

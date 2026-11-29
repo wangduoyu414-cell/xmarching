@@ -15,6 +15,10 @@ export function StampDrop({ checkIn, onClose }: { checkIn: CheckIn; onClose: () 
   const close = useRef<HTMLButtonElement>(null);
   const earned = (stamps.data ?? []).filter((s) => checkIn.stampCodes.includes(s.code));
   const today = checkIn.date === beijingToday();
+  // 印章册还没刷新出来时，先按编号占位
+  const shown = earned.length
+    ? earned.map((s) => ({ code: s.code, name: s.name, art: s.art?.url ?? null }))
+    : checkIn.stampCodes.map((code) => ({ code, name: '新印章', art: null }));
 
   useEffect(() => {
     close.current?.focus();
@@ -59,12 +63,9 @@ export function StampDrop({ checkIn, onClose }: { checkIn: CheckIn; onClose: () 
           <div className="mt-5 border-t border-line pt-4">
             <p className="text-sm font-semibold">得到新印章</p>
             <ul className="mt-3 flex flex-wrap justify-center gap-4">
-              {(earned.length
-                ? earned
-                : checkIn.stampCodes.map((code) => ({ code, name: '新印章' }))
-              ).map((stamp) => (
+              {shown.map((stamp) => (
                 <li key={stamp.code} className="flex w-20 flex-col items-center gap-1.5">
-                  <Seal text={stamp.name} size={56} />
+                  <Seal text={stamp.name} art={stamp.art} size={56} />
                   <span className="text-xs leading-snug text-muted">{stamp.name}</span>
                 </li>
               ))}
