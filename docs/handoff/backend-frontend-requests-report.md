@@ -78,6 +78,14 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 显式开发预览命令仅允许本机开发库，启用 identity、schools、learning、graph、claims、yearbook、organizations；普通 seed 不改变开关。
 
+## FR-31 老师端本机联调（2026-11-29）
+
+```sh
+NODE_ENV=development pnpm --dir server exec tsx scripts/dev-teacher-preview.ts
+```
+
+先有开发演示种子；沿用 FR-21 的本机开关，额外要求 MOCK 点播及本机 MinIO/S3。使用现有 approved 老师与 minor 学员演示账号：老师增加学校/乐团管理权限，乐团有 4 名已确认队员、待批请假、学校归属与入团申请、有效邀请，以及 VIDEO/AUDIO 两份作业；学员录像已提交并可取四秒 MOCK HLS。命令输出各 ID，重复执行保留审批、评分与撤权结果；北京不执行。代码与本地流程完成（`fr31-{http,replay,guards,types,lint}.log`），真实录像仍待微信设备验收。
+
 ## FR-17、18、22（2026-11-28）
 
 - **FR-17**：`GET /me/team-members?lang=` 使用 `MyTeamMemberDto`，新增 `team: { id, slug, name }`；乐团已删除时为 null，成员历史仍保留。
