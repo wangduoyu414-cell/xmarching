@@ -1,3 +1,4 @@
+import { Checklists } from './domain/ecosystem/checklists';
 import { Opportunities } from './domain/ecosystem/opportunities';
 import { MatchingAccess } from './domain/ecosystem/matching-access';
 import { Matching } from './domain/ecosystem/matching';
@@ -457,6 +458,7 @@ import { CommunityProviders } from './infra/community-providers';
     Matching,
     MatchingDeals,
     Opportunities,
+    Checklists,
     OrgCenter,
     Enrollments,
     PublicEvents,

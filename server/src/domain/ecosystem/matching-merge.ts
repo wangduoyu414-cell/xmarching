@@ -9,6 +9,21 @@ export async function mergeMatchingParty(
   target: string,
 ) {
   if (!['TEAM', 'SCHOOL', 'PERSON', 'ORG'].includes(type)) return;
+  if (type === 'TEAM') {
+    const rows = await tx.seasonChecklist.findMany({
+      where: { teamId: source },
+      select: { eventId: true },
+    });
+    if (
+      await tx.seasonChecklist.count({
+        where: { teamId: target, eventId: { in: rows.map((r) => r.eventId) } },
+      })
+    )
+      throw new BizException('INVALID_STATE_TRANSITION', 409, {
+        reason: 'SEASON_CHECKLIST_CONFLICT',
+      });
+    await tx.seasonChecklist.updateMany({ where: { teamId: source }, data: { teamId: target } });
+  }
   if (type === 'ORG' || type === 'PERSON') {
     const requests = (
       await tx.matchingQuote.findMany({

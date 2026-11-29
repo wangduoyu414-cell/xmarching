@@ -1,3 +1,4 @@
+import { generateChecklist } from '../ecosystem/checklists';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Prisma, Registration } from '../../generated/prisma/client';
@@ -217,6 +218,8 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     }
     if (input.action === 'APPROVE' && actor.type === 'ADMIN' && actor.id) {
       const team = await this.ensureTeam(tx, row, actor.id);
+      if ((await tx.featureFlag.findUnique({ where: { key: 'matching' } }))?.enabled)
+        await generateChecklist(tx, team.id, row.targetId);
       data = {
         ...data,
         teamId: team.id,

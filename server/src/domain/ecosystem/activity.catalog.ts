@@ -119,6 +119,13 @@ export const NOTIFICATION_CATALOG = [
     audience: 'USER',
   },
   {
+    key: 'checklist_due',
+    category: 'TEAM',
+    timing: 'IMMEDIATE',
+    channels: ['INBOX'],
+    audience: 'USER',
+  },
+  {
     key: 'team_notice',
     category: 'TEAM',
     timing: 'IMMEDIATE',

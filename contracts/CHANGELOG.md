@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · WP3.1 赛季清单
+
+- 迁移 51 新增模板、清单与事项；7 项草案转实现，新增 8 项列表/后台/成员选择操作，合计 743（658 实现、22 沿用、63 草案）。报名审核生成日期快照，事项支持当前成员指派、依赖检查、同团需求关联与版本保护；新增 checklist_due 站内通知，默认提前 3 天，可在后台配置。
+- 后台、演示、本地核心流程及 OpenAPI/api-types 完成；matching 默认仍关，知识卡引用随步骤 12 接入。外部平台实测不涉及，前端接法见 [联调约定](../docs/handoff/backend-frontend-requests-report.md)。
+
 ## 2026-11-28 · FR-30 公开语言参数与机构品类
 
 - `GET /disclosures`、`GET /org-categories` 接受 `lang`；机构品类后台名称改为多语言对象，公开使用 `OrgCategoryPublicDto` 返回 name 字符串及 locale/isFallback。迁移 50 保留旧名称为 zh-CN，其他语言按站点回退链解析；OpenAPI/api-types 已同步。

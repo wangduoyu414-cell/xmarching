@@ -358,6 +358,10 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { userId: user.id },
             data: { status: 'REVOKED', title: null, version: { increment: 1 } },
           });
+          await tx.seasonChecklistItem.updateMany({
+            where: { assigneeUserId: user.id },
+            data: { assigneeUserId: null, remindedAt: null, version: { increment: 1 } },
+          });
           await tx.teamMember.updateMany({
             where: { userId: user.id },
             data: { userId: null, status: 'LEFT', version: { increment: 1 } },

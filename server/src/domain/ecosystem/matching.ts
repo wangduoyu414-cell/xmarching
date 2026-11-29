@@ -1,3 +1,4 @@
+import { checklistRequest } from './checklists';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -332,9 +333,19 @@ export class Matching implements OnApplicationBootstrap {
         throw new BizException('NOT_FOUND');
       if (v.eventId && !(await tx.event.count({ where: { id: v.eventId, deletedAt: null } })))
         throw new BizException('NOT_FOUND');
-      // Checklist linkage is enabled when checklist ownership can be verified by its module.
-      if (v.checklistItemId)
-        throw new BizException('NOT_IMPLEMENTED', 501, { module: 'checklists' });
+      const checklistItem = v.checklistItemId
+        ? await checklistRequest(
+            tx,
+            v.checklistItemId,
+            v.buyerType,
+            v.buyerId,
+            v.categoryCode,
+            v.eventId,
+            old?.id,
+          )
+        : null;
+      if (old?.checklistItemId && v.checklistItemId !== old.checklistItemId)
+        throw new BizException('INVALID_STATE_TRANSITION');
       await this.filesReady(tx, p, requestFileIds(v), old ? requestFileIds(old) : []);
       const ttl = (
         await this.access.policies.forScope(tx, 'matching.requestTtlDays', {
@@ -363,7 +374,8 @@ export class Matching implements OnApplicationBootstrap {
         selectedOrgIds: selected,
         anonymous: v.anonymous,
         displayName: v.displayName?.trim() ? schoolName(v.displayName) : null,
-        eventId: v.eventId,
+        eventId: checklistItem?.checklist.eventId ?? v.eventId,
+        checklistItemId: v.checklistItemId,
         expiresAt: new Date(Date.now() + ttl * 86400000),
       };
       const row = old
@@ -372,6 +384,11 @@ export class Matching implements OnApplicationBootstrap {
             data: { ...data, version: { increment: 1 } },
           })
         : await tx.matchingRequest.create({ data: { ...data, id: ulid(), createdBy: p.id } });
+      if (checklistItem && !checklistItem.requestId)
+        await tx.seasonChecklistItem.update({
+          where: { id: checklistItem.id },
+          data: { requestId: row.id, version: { increment: 1 } },
+        });
       await this.access.graph.log(
         tx,
         p,

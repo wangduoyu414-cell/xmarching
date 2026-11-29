@@ -3945,3 +3945,55 @@ model OpportunityApplication {
   @@index([applicantUserId, status])
   @@map("opportunity_applications")
 }
+
+model ChecklistTemplate {
+  id           String   @id @db.Char(26)
+  itemKey      String   @unique @map("item_key") @db.VarChar(200)
+  title        String   @db.VarChar(200)
+  categoryCode String?  @map("category_code") @db.VarChar(64)
+  leadDays     Int      @map("lead_days")
+  dependsOn    Json     @map("depends_on")
+  cardIds      Json     @map("card_ids")
+  enabled      Boolean  @default(false)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("checklist_templates")
+}
+
+model SeasonChecklist {
+  id        String                @id @db.Char(26)
+  teamId    String                @map("team_id") @db.Char(26)
+  eventId   String                @map("event_id") @db.Char(26)
+  eventDate DateTime              @map("event_date") @db.Date
+  createdAt DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  items     SeasonChecklistItem[]
+
+  @@unique([teamId, eventId])
+  @@map("season_checklists")
+}
+
+model SeasonChecklistItem {
+  id             String          @id @db.Char(26)
+  checklistId    String          @map("checklist_id") @db.Char(26)
+  checklist      SeasonChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  itemKey        String          @map("item_key") @db.VarChar(200)
+  title          String          @db.VarChar(200)
+  categoryCode   String?         @map("category_code") @db.VarChar(64)
+  dependsOn      Json            @map("depends_on")
+  cardIds        Json            @map("card_ids")
+  dueDate        DateTime        @map("due_date") @db.Date
+  status         String          @default("TODO") @db.VarChar(20)
+  assigneeUserId String?         @map("assignee_user_id") @db.Char(26)
+  requestId      String?         @unique @map("request_id") @db.Char(26)
+  remindedAt     DateTime?       @map("reminded_at") @db.DateTime(3)
+  version        Int             @default(1)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([checklistId, itemKey])
+  @@index([status, dueDate, remindedAt])
+  @@index([assigneeUserId])
+  @@map("season_checklist_items")
+}

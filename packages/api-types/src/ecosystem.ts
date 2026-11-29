@@ -1311,6 +1311,26 @@ export const ecosystemCatalog = {
       integer: true,
     },
     {
+      key: 'matching.checklistReminderDays',
+      label: '赛季清单提前提醒天数',
+      feature: 'matching',
+      scopes: ['PLATFORM', 'TEAM'],
+      merge: 'OVERRIDE',
+      minor: {
+        kind: 'NUMBER',
+        number: 3,
+      },
+      adult: {
+        kind: 'NUMBER',
+        number: 3,
+      },
+      options: [],
+      description: '赛季清单提前提醒天数',
+      min: 0,
+      max: 30,
+      integer: true,
+    },
+    {
       key: 'matching.requestTtlDays',
       label: '需求有效天数',
       feature: 'matching',
@@ -1888,6 +1908,13 @@ export const ecosystemCatalog = {
       category: 'APPLICATIONS',
       timing: 'IMMEDIATE',
       channels: ['INBOX', 'WECHAT_SUBSCRIPTION'],
+      audience: 'USER',
+    },
+    {
+      key: 'checklist_due',
+      category: 'TEAM',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
       audience: 'USER',
     },
     {

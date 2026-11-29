@@ -87,6 +87,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'learning.commerce',
       'community.contributions',
       'org.subscription',
+      'matching.checklistReminderDays',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);
@@ -98,7 +99,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([a-z_]+)`/g),
   ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
-  expect(NOTIFICATION_CATALOG).toHaveLength(22);
+  expect(NOTIFICATION_CATALOG).toHaveLength(23);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(
     expect.arrayContaining([
       'claim_result',
@@ -106,7 +107,11 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'verification_result',
       'learning_entitlement',
       'moderation_result',
+      'checklist_due',
     ]),
+  );
+  expect(POLICY_CATALOG.find((p) => p.key === 'matching.checklistReminderDays')?.adult.number).toBe(
+    3,
   );
   expect(NOTIFICATION_RULES.honorQuietHours).toBe(true);
   expect(NOTIFICATION_RULES.honorCategoryUnsubscribe).toBe(true);

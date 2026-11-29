@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/checklists',
+        name: ['赛季清单', 'Season checklists'],
+        permission: 'ecosystem_matching:read',
+      },
+      {
         path: '/ecosystem/opportunities',
         name: ['机会与投递', 'Opportunities and applications'],
         permission: 'ecosystem_matching:read',

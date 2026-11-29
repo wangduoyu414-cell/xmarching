@@ -477,6 +477,16 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     { min: 1, max: 365, integer: true },
   ),
   policy(
+    'matching.checklistReminderDays',
+    '赛季清单提前提醒天数',
+    'matching',
+    ['PLATFORM', 'TEAM'],
+    'OVERRIDE',
+    number(3),
+    number(3),
+    { min: 0, max: 30, integer: true },
+  ),
+  policy(
     'matching.requestTtlDays',
     '需求有效天数',
     'matching',

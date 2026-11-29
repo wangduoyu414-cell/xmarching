@@ -2071,7 +2071,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_postTeamsIdChecklists"
     },
     {
@@ -2085,7 +2085,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_getTeamsIdChecklistsChecklistid"
     },
     {
@@ -2099,7 +2099,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_patchChecklistItemsId"
     },
     {
@@ -5123,7 +5123,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_matching:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getChecklistTemplates"
     },
     {
@@ -5137,7 +5137,7 @@
       "query": null,
       "permission": "ecosystem_matching:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getChecklistTemplatesId"
     },
     {
@@ -5151,7 +5151,7 @@
       "query": null,
       "permission": "ecosystem_matching:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_postChecklistTemplates"
     },
     {
@@ -5165,7 +5165,7 @@
       "query": null,
       "permission": "ecosystem_matching:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_patchChecklistTemplatesId"
     },
     {
@@ -10291,6 +10291,118 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getApplications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/{id}/checklists",
+      "response": "SeasonChecklistDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": "page",
+      "query": "ChecklistQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_getTeamsIdChecklists"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/season-checklists",
+      "response": "SeasonChecklistDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": "page",
+      "query": "ChecklistQueryDto",
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getSeasonChecklists"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/season-checklists/{id}",
+      "response": "SeasonChecklistDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getSeasonChecklistsId"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/teams/{id}/checklists",
+      "response": "SeasonChecklistDto",
+      "body": "SeasonChecklistInputDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_postTeamsIdChecklists"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/checklist-items/{id}",
+      "response": "ChecklistItemDto",
+      "body": "ChecklistItemPatchDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_patchChecklistItemsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/checklist-items/{id}",
+      "response": "ChecklistItemDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getChecklistItemsId"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/checklist-items",
+      "response": "ChecklistItemDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": "page",
+      "query": "ChecklistQueryDto",
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getChecklistItems"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/checklist-assignees",
+      "response": "ScopeAssigneeDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": "page",
+      "query": "ChecklistQueryDto",
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_getChecklistAssignees"
     }
   ]
 }

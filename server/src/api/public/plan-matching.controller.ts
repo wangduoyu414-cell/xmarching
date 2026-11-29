@@ -1,3 +1,5 @@
+import { Checklists } from '../../domain/ecosystem/checklists';
+import { ChecklistQueryDto } from '../../domain/ecosystem/matching.dto';
 import { ResumeItemDto } from '../../domain/ecosystem/graph.dto';
 import { Opportunities } from '../../domain/ecosystem/opportunities';
 import {
@@ -65,6 +67,7 @@ import { PlanReasonDto, PlanPayInputDto, PlanPaymentDto } from '../../domain/eco
 export class PlanMatchingPublicController {
   constructor(
     private readonly matching: Matching,
+    private readonly checklists: Checklists,
     private readonly opportunities: Opportunities,
     private readonly deals: MatchingDeals,
     private readonly idem: Idempotency,
@@ -162,26 +165,25 @@ export class PlanMatchingPublicController {
   }
 
   @Patch('checklist-items/:id')
+  @Header('Cache-Control', 'no-store')
   @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_patchChecklistItemsId',
-    summary: 'DRAFT · PATCH /api/v1/checklist-items/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'PATCH /checklist-items/:id',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @ApiParam({ name: 'id', type: String })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(ChecklistItemDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchChecklistItemsId(@Body() _input: ChecklistItemPatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_patchChecklistItemsId',
-    });
+  patchChecklistItemsId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: ChecklistItemPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.checklists.updateItem(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Get('deals/:id')
@@ -656,50 +658,43 @@ export class PlanMatchingPublicController {
     );
   }
   @Post('teams/:id/checklists')
+  @Header('Cache-Control', 'no-store')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMatchingPublicController_postTeamsIdChecklists',
-    summary: 'DRAFT · POST /api/v1/teams/{id}/checklists',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @TransactionalAudit()
   @HttpCode(200)
   @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(SeasonChecklistDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_postTeamsIdChecklists',
+    summary: 'POST /teams/:id/checklists',
   })
-  postTeamsIdChecklists(@Body() _input: SeasonChecklistInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_postTeamsIdChecklists',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SeasonChecklistDto)
+  postTeamsIdChecklists(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: SeasonChecklistInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.checklists.create(req.principal!, id, input, auditActor(req)),
+    );
   }
 
   @Get('teams/:id/checklists/:checklistId')
-  @ApiOperation({
-    operationId: 'PlanMatchingPublicController_getTeamsIdChecklistsChecklistid',
-    summary: 'DRAFT · GET /api/v1/teams/{id}/checklists/{checklistId}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Header('Cache-Control', 'no-store')
   @ApiParam({ name: 'id', type: String })
   @ApiParam({ name: 'checklistId', type: String })
-  @ApiDataResponse(SeasonChecklistDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getTeamsIdChecklistsChecklistid',
+    summary: 'GET /teams/:id/checklists/:checklistId',
   })
-  getTeamsIdChecklistsChecklistid() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_getTeamsIdChecklistsChecklistid',
-    });
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SeasonChecklistDto)
+  getTeamsIdChecklistsChecklistid(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Param('checklistId') checklistId: string,
+  ) {
+    return this.checklists.get(req.principal!, checklistId, id);
   }
 
   @Get('me/quotes')
@@ -1029,5 +1024,21 @@ export class PlanMatchingPublicController {
       { ...query, posterType: 'ORG', posterId: id },
       true,
     );
+  }
+  @Get('teams/:id/checklists')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({
+    operationId: 'PlanMatchingPublicController_getTeamsIdChecklists',
+    summary: 'GET /teams/:id/checklists',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SeasonChecklistDto, { page: true })
+  getTeamsIdChecklists(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: ChecklistQueryDto,
+  ) {
+    return this.checklists.list(req.principal!, query, id);
   }
 }

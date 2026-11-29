@@ -858,12 +858,13 @@ export class SeasonChecklistInputDto {
   @IsString()
   @MaxLength(64)
   eventId!: string;
-  @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, isArray: true })
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)
   @IsString({ each: true })
   @MaxLength(64, { each: true })
-  templateIds!: string[];
+  templateIds?: string[];
 }
 
 export class ChecklistItemPatchDto {
@@ -871,11 +872,11 @@ export class ChecklistItemPatchDto {
   @IsOptional()
   @IsIn(['TODO', 'DOING', 'DONE', 'SKIPPED'])
   status?: 'TODO' | 'DOING' | 'DONE' | 'SKIPPED';
-  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @ApiPropertyOptional({ type: 'string', maxLength: 64, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(64)
-  assigneeUserId?: string;
+  assigneeUserId?: string | null;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date' })
   @IsOptional()
   @IsDateString()
@@ -892,6 +893,10 @@ export class ChecklistItemPatchDto {
 }
 
 export class ChecklistItemDto {
+  @ApiProperty() checklistId!: string;
+  @ApiPropertyOptional() categoryCode?: string;
+  @ApiProperty({ type: String, isArray: true }) dependsOn!: string[];
+  @ApiProperty({ type: String, isArray: true }) cardIds!: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -910,7 +915,15 @@ export class ChecklistItemDto {
   version!: number;
 }
 
+export class ChecklistQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) checklistId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) teamId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) eventId?: string;
+}
+
 export class SeasonChecklistDto {
+  @ApiProperty({ format: 'date' }) eventDate!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })

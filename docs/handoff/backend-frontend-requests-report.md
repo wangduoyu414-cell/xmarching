@@ -115,3 +115,7 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 ## FR-30 品类与语言参数
 
 `GET /disclosures`、`GET /org-categories` 可直接带 `lang`；后者的公开 DTO 为 OrgCategoryPublicDto，name 是字符串，附 locale/isFallback。后台品类 name 为语言键对象，缺译遵循站点回退链（例如 ja → en → zh-CN）。
+
+## WP3.1 赛季清单
+
+`GET /teams/{id}/checklists` 分页列出，`GET /teams/{id}/checklists/{checklistId}` 返回含依赖、品类、日期快照的 items；POST 同一路径创建（eventId，templateIds 可省略，重复返回原清单）。`PATCH /checklist-items/{id}` 带 version；assigneeUserId=null 取消指派。依赖未完成返回 409/CHECKLIST_DEPENDENCIES_PENDING。发需求单时传 checklistItemId，服务端同时绑定 requestId/eventId；当前知识卡关联留到步骤 12。
