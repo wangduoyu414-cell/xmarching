@@ -230,7 +230,7 @@ function ManualTask({ onClose }: { onClose: () => void }) {
     </Modal>
   );
 }
-function Inbox() {
+export function Inbox({ eventId }: { eventId?: string } = {}) {
   const { can } = useAuth(),
     [page, setPage] = useState(1),
     [source, setSource] = useState<string>(),
@@ -240,12 +240,19 @@ function Inbox() {
     [command, setCommand] = useState<Task[] | null>(null),
     [creating, setCreating] = useState(false);
   const query = useQuery({
-    queryKey: [...OPS_QUERY, 'tasks', page, source, status, q],
+    queryKey: [...OPS_QUERY, 'tasks', page, source, status, q, eventId],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/ops/tasks', {
           params: {
-            query: { page, pageSize: 20, status, q, source: source as Task['source'] | undefined },
+            query: {
+              page,
+              pageSize: 20,
+              status,
+              q,
+              eventId,
+              source: source as Task['source'] | undefined,
+            },
           },
         }),
       ),

@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/event-operations',
+        name: ['赛期值守与直播', 'Event operations'],
+        permission: 'ecosystem_season:read',
+      },
+      {
         path: '/ecosystem/settlements',
         name: ['平台收款与结算', 'Payments and settlements'],
         permission: 'ecosystem_matching:read',

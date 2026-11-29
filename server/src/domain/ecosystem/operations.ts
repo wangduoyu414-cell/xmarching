@@ -208,6 +208,9 @@ export class EcosystemOperations {
     if (query.status && !['OPEN', 'DONE', 'DISMISSED'].includes(query.status))
       throw new BizException('VALIDATION_FAILED');
     const where: Prisma.OpsTaskWhereInput = {
+      ...(query.eventId
+        ? { refType: 'MANUAL', refId: { startsWith: 'event:' + query.eventId + ':' } }
+        : {}),
       ...(query.source ? { source: query.source } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.assigneeAdminId ? { assigneeAdminId: query.assigneeAdminId } : {}),

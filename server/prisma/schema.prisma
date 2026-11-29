@@ -4387,3 +4387,19 @@ model KnowledgeCard {
   @@index([status, nextReviewAt])
   @@map("knowledge_cards")
 }
+
+model EventBroadcast {
+  eventId       String   @id @map("event_id") @db.Char(26)
+  mode          String   @default("OFF") @db.VarChar(10)
+  liveSessionId String?  @map("live_session_id") @db.Char(26)
+  cdnUrl        String?  @map("cdn_url") @db.VarChar(1000)
+  fallbackUrl   String?  @map("fallback_url") @db.VarChar(1000)
+  notice        Json
+  escalation    String   @db.Text
+  version       Int      @default(1)
+  updatedBy     String   @map("updated_by") @db.Char(26)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("event_broadcasts")
+}

@@ -240,6 +240,11 @@ export const OPS_SOURCES = [
   'SYSTEM',
 ] as const;
 export class OpsListQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ type: 'string', maxLength: 26 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(26)
+  eventId?: string;
   @ApiPropertyOptional({ enum: OPS_SOURCES })
   @IsOptional()
   @IsIn(OPS_SOURCES)

@@ -1,3 +1,5 @@
+import { EventOperations } from '../../domain/ecosystem/event-operations';
+import { EventBroadcastDto } from '../../domain/ecosystem/event-operations.dto';
 import { ContentPacks } from '../../domain/ecosystem/content-packs';
 import {
   Controller,
@@ -39,6 +41,7 @@ export class PlanSeasonPublicController {
   constructor(
     private readonly inquiries: Inquiries,
     private readonly packs: ContentPacks,
+    private readonly eventOps: EventOperations,
     private readonly idem: Idempotency,
     private readonly settings: Settings,
   ) {}
@@ -156,5 +159,18 @@ export class PlanSeasonPublicController {
       await this.settings.language(req),
       id,
     );
+  }
+  @Get('events/:id/broadcast')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonPublicController_eventBroadcast' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(EventBroadcastDto)
+  async eventBroadcast(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() _q: ResultsDiscussionQueryDto,
+  ) {
+    return this.eventOps.broadcast(id, await this.settings.language(req));
   }
 }

@@ -1,3 +1,4 @@
+import { EventOperations } from './domain/ecosystem/event-operations';
 import { ScopedMetrics } from './domain/ecosystem/scoped-metrics';
 import { Settlements } from './domain/ecosystem/settlements';
 import { SettlementWorker } from './domain/ecosystem/settlement-worker';
@@ -493,6 +494,7 @@ import { CommunityProviders } from './infra/community-providers';
     Companion,
     Inquiries,
     ContentPacks,
+    EventOperations,
     Settlements,
     SettlementWorker,
     SettlementProviders,

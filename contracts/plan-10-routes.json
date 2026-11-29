@@ -11789,6 +11789,62 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanOperationsAdminController_scopeMetrics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/{id}/broadcast",
+      "response": "EventBroadcastDto",
+      "body": null,
+      "group": "season",
+      "audience": "public",
+      "shape": null,
+      "query": "ResultsDiscussionQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_eventBroadcast"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/events/{id}/operations",
+      "response": "EventOperationsDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_eventOperations"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/events/{id}/operations",
+      "response": "EventOperationsDto",
+      "body": "EventOperationsInputDto",
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_saveEventOperations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/events/{id}/operations/prepare",
+      "response": "EventDutyPreparationDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_prepareEventOperations"
     }
   ]
 }

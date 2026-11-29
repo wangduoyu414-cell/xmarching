@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 export type LiveRole = 'HOST' | 'ASSISTANT' | 'GUEST' | 'VIEWER';
 export interface LiveProvider {
+  provider: 'MOCK' | 'TRTC';
   credentials(input: {
     sessionId: string;
     userId: string;
@@ -14,10 +15,7 @@ export interface LiveProvider {
     expiresAt: string;
     cdnUrl?: string;
   }>;
-  recording(input: {
-    sessionId: string;
-    hostsOnly: true;
-  }): Promise<{
+  recording(input: { sessionId: string; hostsOnly: true }): Promise<{
     provider: 'MOCK' | 'TRTC';
     status: 'PENDING' | 'READY' | 'FAILED';
     videoId?: string;
@@ -27,6 +25,7 @@ export interface LiveProvider {
 export class LiveProviders {
   // MOCK credentials are intentionally unusable with TRTC. Swap this adapter after account setup.
   readonly rtc: LiveProvider = {
+    provider: 'MOCK',
     credentials: async ({ sessionId, userId, role, ttlSeconds }) => ({
       provider: 'MOCK',
       sdkAppId: 'MOCK',

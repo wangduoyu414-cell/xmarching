@@ -169,3 +169,9 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 
 - 登录 GET `/teams/{id}/metrics`、`/schools/{id}/metrics`、`/orgs/{id}/metrics`，仅收可选 year；返回 ScopedMetricReportDto，metrics 为带说明的键值数组、series 为空（即时范围汇总）。失去管理角色或 analytics 关闭返回 403，不缓存先前权限下的结果。
 - 后台 metrics 增 retention/governance/operations 日快照和 `/metrics/scopes/{scopeType}/{id}` 即时汇总，沿用重算入口与后台 `/ecosystem/metrics`。赛季边界复用现有配置；涉及未成年人的治理数据只给平台总数。
+
+## 赛期值守与直播入口（WP4.1）
+
+- 官网/学堂 GET `/events/{id}/broadcast?lang=`，不缓存。mode=RTC 时登录后沿用 `/live/{liveSessionId}/join`；provider=MOCK 必须标模拟。mode=CDN 使用 url，播放器失败或旧设备可使用 fallbackUrl；mode=OFF 不播放。通知只展示返回的 notice，不取管理员配置。
+- 后台 `/ecosystem/event-operations` 读取/保存播出设置、生成清单并沿用运营台分派与处理；清单覆盖直播、现场支持、安全、成绩、48 小时内容包。原内容包、参演卡、成绩问询和投票入口保持现行接口。
+- 值守步骤：活动前由运营填负责人和升级联系人，为五项待办分派具体人员；验证主备地址、合法观看范围和账号后才开播。RTC 故障在同页切 CDN，整体暂停选 OFF 并更新公开提示；恢复前由直播值守确认。赛后关闭播出、处理问询、人工审核内容包并完成待办。实际播出、排班和平台演练待联合验收，不等同本地 MOCK 通过。

@@ -1,3 +1,9 @@
+import { EventOperations } from '../../domain/ecosystem/event-operations';
+import {
+  EventOperationsDto,
+  EventOperationsInputDto,
+  EventDutyPreparationDto,
+} from '../../domain/ecosystem/event-operations.dto';
 import { ContentPacks } from '../../domain/ecosystem/content-packs';
 import { Inquiries } from '../../domain/ecosystem/inquiries';
 import { HttpRequest } from '../../common/http';
@@ -43,6 +49,7 @@ export class PlanSeasonAdminController {
   constructor(
     private readonly inquiries: Inquiries,
     private readonly packs: ContentPacks,
+    private readonly eventOps: EventOperations,
     private readonly idem: Idempotency,
   ) {}
   @Get('inquiries')
@@ -227,6 +234,44 @@ export class PlanSeasonAdminController {
   ) {
     return planWrite(this.idem, req, () =>
       this.packs.publish(req.principal!, id, input.version, auditActor(req)),
+    );
+  }
+  @Get('events/:id/operations')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_eventOperations' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:read')
+  @ApiDataResponse(EventOperationsDto)
+  eventOperations(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.eventOps.get(req.principal!, id);
+  }
+  @Patch('events/:id/operations')
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_saveEventOperations' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:write')
+  @ApiDataResponse(EventOperationsDto)
+  saveEventOperations(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: EventOperationsInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.eventOps.save(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('events/:id/operations/prepare')
+  @HttpCode(200)
+  @PlanMutation()
+  @TransactionalAudit()
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_prepareEventOperations' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:write', 'ecosystem_operations:write')
+  @ApiDataResponse(EventDutyPreparationDto)
+  prepareEventOperations(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.eventOps.prepare(req.principal!, id, auditActor(req)),
     );
   }
 }
