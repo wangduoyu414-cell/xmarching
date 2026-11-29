@@ -274,13 +274,10 @@ function Remove({ post, onRemoved }: { post: Post; onRemoved: () => void }) {
   );
 }
 
-/**
- * “有用”：点一下加一，再点取消。帖子里没有“我点过没有”的字段，所以只在本次浏览里记住，
- * 计数用后端返回的数。
- */
+/** “有用”：点一下加一，再点取消；进来时按 viewerReactions 显示自己点过没有，计数用后端返回的数 */
 function Useful({ post }: { post: Post }) {
   const [state, setState] = useState<{ active: boolean; count: number } | null>(null);
-  const active = state?.active ?? false;
+  const active = state?.active ?? post.viewerReactions.includes('USEFUL');
   const count = state?.count ?? post.usefulCount;
   const toggle = useMutation({
     mutationFn: (on: boolean) =>
