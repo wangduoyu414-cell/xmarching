@@ -90,7 +90,7 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 ## FR-32 团内队形名册（2026-11-29）
 
-`GET teams/{id}/roster` 带现有登录 Cookie 即可；本团当前成员和有效老师可读未公开乐团。访客仅可读已发布乐团的点阵与声部，成年昵称受 `roster.display` 控制，未成年人始终为点；未公开且无权返回 404，graph 关闭仍 403。接口不缓存，退团/毕业/到期/撤权即时生效。DTO 不变，OpenAPI/api-types 已同步；`fr32-e2e.log` 覆盖关键权限与隐私，待随前台批次部署。
+`GET teams/{id}/roster` 带现有登录 Cookie 即可；本团当前成员和有效老师可读未公开乐团。访客仅可读已发布乐团的点阵与声部，成年昵称受 `roster.display` 控制，未成年人始终为点；未公开且无权返回 404，graph 关闭仍 403。接口不缓存，退团/毕业/到期/撤权即时生效。DTO 不变，OpenAPI/api-types 已同步；`fr32-e2e.log` 覆盖关键权限与隐私；已随第 1 批 `41490f3` 联合部署，北京 19 个开关全关，发布证据见进度表顶部。
 
 ## FR-31 老师端本机联调（2026-11-29）
 
