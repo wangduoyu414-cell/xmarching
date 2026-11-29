@@ -78,6 +78,12 @@ NODE_ENV=development pnpm --dir server exec tsx scripts/dev-learning-preview.ts
 
 显式开发预览命令仅允许本机开发库，启用 identity、schools、learning、graph、claims、yearbook、organizations；普通 seed 不改变开关。
 
+## FR-33 全模块本机联调（2026-11-29）
+
+`NODE_ENV=development pnpm --dir server exec tsx scripts/dev-ecosystem-preview.ts`：要求已有开发种子、本机数据库与 MinIO/S3、MOCK 点播，含 FR-31 并显式打开本机全部 19 开关。输出可用记录的 ID/slug；approved 老师可读直播、频道、帖子问答、需求报价与赛季清单，creator@demo.example.test（沿用演示密码 DemoPass1234!）可进入创作者中心、查看报价。该账号的专家/实名为本机模拟认证，绝不导入北京。装备、机会、市场作品、知识卡和专题均有可读样例。
+
+只发布版本 1 的未编辑演示草稿，重放保留撤下、撤权、审批和内容编辑；显式重跑会重新打开本机开关。首次 HTTP 检查暴露创作者缺 verifiedEmailKey，已补齐并定向复验登录/工作台；其他 14 个读取已通过，不重复跑全套。证据 `fr33-{http,creator,replay,types,lint}.log`，真实平台实测仍待账号。
+
 ## FR-32 团内队形名册（2026-11-29）
 
 `GET teams/{id}/roster` 带现有登录 Cookie 即可；本团当前成员和有效老师可读未公开乐团。访客仅可读已发布乐团的点阵与声部，成年昵称受 `roster.display` 控制，未成年人始终为点；未公开且无权返回 404，graph 关闭仍 403。接口不缓存，退团/毕业/到期/撤权即时生效。DTO 不变，OpenAPI/api-types 已同步；`fr32-e2e.log` 覆盖关键权限与隐私，待随前台批次部署。
