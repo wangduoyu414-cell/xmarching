@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { PurchasePanel } from './PurchasePanel';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, Skeleton } from '@/components/States';
 import { api, call, type CourseDetail, type CourseStage, type LessonItem } from '@/lib/client';
@@ -256,7 +257,7 @@ function AccessAction({ course }: { course: CourseDetail }) {
         </Notice>
       );
     case 'ENTITLEMENT_REQUIRED':
-      return <Notice text="这门课需要开通。学校或乐团统一开通的，请联系老师；可以先看试看课时。" />;
+      return <PurchasePanel course={course} />;
     case 'STAGE_LOCKED':
       return <Notice text="先学完上一阶段，这门课就会解锁。" />;
     case 'FEATURE_DISABLED':
