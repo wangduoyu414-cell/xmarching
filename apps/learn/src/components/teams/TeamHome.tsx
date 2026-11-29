@@ -1,13 +1,18 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, ExternalLink } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ApiError } from '@xmarching/api-types';
+import { clsx } from 'clsx';
+import { ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { ScopeWall } from '@/components/checkin/ScopeWall';
 import { Section } from '@/components/States';
 import { beijingToday, type Membership } from '@/lib/checkin';
-import { api, call, disabledFeature } from '@/lib/client';
+import { api, call, disabledFeature, idempotencyKey } from '@/lib/client';
 import { dueText, HOMEWORK_KIND } from '@/lib/homework';
+import { imErrorText } from '@/lib/im';
 import { sectionLabel } from '@/lib/learn';
 import { siteHref } from '@/lib/session';
 
@@ -114,13 +119,28 @@ function Tasks({ teamId }: { teamId: string }) {
   );
 }
 
-/** 队形名册：按声部排成队形点，开关允许时点下写昵称，未成年人只是一个点 */
+/**
+ * 队形名册：按声部排成队形点，开关允许时点下写昵称，未成年人只是一个点。
+ * 点一个写着昵称的成员可以私信（用名单条目发起，不暴露对方账号；能不能聊仍按私聊开关判断）。
+ */
 function Roster({ teamId }: { teamId: string }) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<string | null>(null);
   const roster = useQuery({
     queryKey: ['team-roster', teamId],
     queryFn: () =>
       call(() => api.GET('/api/v1/teams/{id}/roster', { params: { path: { id: teamId } } })),
     retry: false,
+  });
+  const open = useMutation({
+    mutationFn: (teamMemberId: string) =>
+      call(() =>
+        api.POST('/api/v1/im/conversations', {
+          params: { header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { teamMemberId },
+        }),
+      ),
+    onSuccess: (c) => router.push(`/messages/p/${c.id}`),
   });
   if (roster.isError) return null;
   const members = roster.data ?? [];
@@ -129,6 +149,7 @@ function Roster({ teamId }: { teamId: string }) {
     const key = m.sectionCode ?? '';
     groups.set(key, [...(groups.get(key) ?? []), m]);
   }
+  const chosen = members.find((m) => m.id === picked);
   return (
     <Section
       title="队形名册"
@@ -144,22 +165,73 @@ function Roster({ teamId }: { teamId: string }) {
                 {section ? sectionLabel(section) : '未分声部'} · {people.length}
               </p>
               <ul className="mt-2 grid grid-cols-6 gap-x-2 gap-y-3 sm:grid-cols-8">
-                {people.map((m) => (
-                  <li key={m.id} className="flex flex-col items-center gap-1">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-9 place-items-center rounded-full bg-navy text-xs font-semibold text-white"
-                    >
-                      {m.displayMode === 'NICKNAME' && m.nickname ? [...m.nickname][0] : ''}
-                    </span>
-                    <span className="w-full truncate text-center text-[0.6875rem] text-muted">
-                      {m.displayMode === 'NICKNAME' ? m.nickname : ''}
-                    </span>
-                  </li>
-                ))}
+                {people.map((m) => {
+                  const named = m.displayMode === 'NICKNAME' && Boolean(m.nickname);
+                  const dot = (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={clsx(
+                          'grid size-9 place-items-center rounded-full bg-navy text-xs font-semibold text-white',
+                          picked === m.id && 'ring-2 ring-brass ring-offset-2',
+                        )}
+                      >
+                        {named ? [...m.nickname!][0] : ''}
+                      </span>
+                      <span className="w-full truncate text-center text-[0.6875rem] text-muted">
+                        {named ? m.nickname : ''}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={m.id}>
+                      {named ? (
+                        <button
+                          type="button"
+                          aria-pressed={picked === m.id}
+                          onClick={() => {
+                            open.reset();
+                            setPicked(picked === m.id ? null : m.id);
+                          }}
+                          className="flex w-full flex-col items-center gap-1"
+                        >
+                          {dot}
+                        </button>
+                      ) : (
+                        <span className="flex flex-col items-center gap-1">{dot}</span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
+          {chosen && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+              <span className="text-sm">
+                <b>{chosen.nickname}</b>
+                {chosen.sectionCode && (
+                  <span className="ml-1.5 text-muted">{sectionLabel(chosen.sectionCode)}</span>
+                )}
+              </span>
+              <button
+                type="button"
+                disabled={open.isPending}
+                onClick={() => open.mutate(chosen.id)}
+                className="btn btn-ghost btn-sm"
+              >
+                <MessageCircle aria-hidden="true" className="size-4" />
+                私信
+              </button>
+              {open.isError && (
+                <p className="basis-full text-sm text-zhu">
+                  {open.error instanceof ApiError && open.error.code === 'VALIDATION_FAILED'
+                    ? '不能和自己私聊。'
+                    : imErrorText(open.error)}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted">名册还是空的。</p>

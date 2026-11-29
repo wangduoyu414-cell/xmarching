@@ -1,13 +1,13 @@
 'use client';
 
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { type Credit, CREDIT_ROLE, CREDIT_STATUS, DAY } from '@/lib/records';
 import { sectionLabel } from '@/lib/learn';
-import { useMe } from '@/lib/session';
+import { siteHref, useMe } from '@/lib/session';
 
 /**
  * 署名确认（09 §5.2）：乐团把你写进演职员表后，你选“确认”“不是我”或“有误”。
@@ -21,20 +21,6 @@ export function CreditsView() {
       call(() => api.GET('/api/v1/me/credits', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
   });
-  const showIds = [...new Set((credits.data?.items ?? []).map((c) => c.showId))];
-  const shows = useQueries({
-    queries: showIds.map((id) => ({
-      queryKey: ['show', id],
-      queryFn: () =>
-        call(() =>
-          api.GET('/api/v1/shows/{id}', { params: { path: { id }, query: { lang: 'zh-CN' } } }),
-        ),
-      retry: false,
-      staleTime: 10 * 60_000,
-    })),
-  });
-  const showOf = (id: string) => shows[showIds.indexOf(id)]?.data;
-
   const items = [...(credits.data?.items ?? [])].sort(
     (a, b) => Number(b.status === 'INVITED') - Number(a.status === 'INVITED'),
   );
@@ -57,11 +43,25 @@ export function CreditsView() {
       ) : (
         <ul className="space-y-2 px-4 pt-4">
           {items.map((c) => {
-            const show = showOf(c.showId);
+            const show = c.show;
             return (
               <li key={c.id} className="card-flat px-4 py-3">
                 <p className="font-semibold leading-snug">
-                  {show ? `《${show.title}》` : '节目还没公开'}
+                  {show ? (
+                    show.public ? (
+                      // 节目页在官网，整页跳转
+                      <a
+                        href={siteHref(`/shows/${show.slug}`)}
+                        className="text-navy underline underline-offset-4"
+                      >
+                        《{show.title}》
+                      </a>
+                    ) : (
+                      `《${show.title}》`
+                    )
+                  ) : (
+                    '节目信息暂缺'
+                  )}
                   <span className="ml-2 text-sm font-normal text-muted">
                     {CREDIT_ROLE[c.role]}
                     {c.sectionCode && ` · ${sectionLabel(c.sectionCode)}`}
@@ -70,7 +70,9 @@ export function CreditsView() {
                 </p>
                 {show && (
                   <p className="mt-0.5 text-xs text-muted">
-                    {show.team.name} · {show.season.year} 赛季
+                    {show.teamName}
+                    {show.seasonYear ? ` · ${show.seasonYear} 赛季` : ''}
+                    {!show.public && ' · 节目还没公开'}
                   </p>
                 )}
                 <p className="mt-1 text-xs">
