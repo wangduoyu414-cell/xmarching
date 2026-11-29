@@ -273,6 +273,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     object({ enabled: true, uploadRaw: false }),
   ),
   policy(
+    'ai.usage',
+    'AI 用量与保存期限',
+    'companion',
+    ['PLATFORM', 'SCHOOL', 'PARENT'],
+    'OBJECT_STRICT',
+    object({ dailyMessages: 20, retentionDays: 30, maxInputChars: 2000 }),
+  ),
+  policy(
     'ai.companion',
     'AI 伴学',
     'companion',

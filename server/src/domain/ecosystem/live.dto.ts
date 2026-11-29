@@ -245,6 +245,9 @@ export class CompanionMessageInputDto {
 }
 
 export class CompanionCitationDto {
+  @ApiProperty() sourceVersion!: string;
+  @ApiProperty() authorName!: string;
+  @ApiProperty() href!: string;
   @ApiProperty({ enum: ['COURSE', 'LESSON', 'CARD', 'POST'] })
   type!: 'COURSE' | 'LESSON' | 'CARD' | 'POST';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -256,6 +259,8 @@ export class CompanionCitationDto {
 }
 
 export class CompanionEventDto {
+  @ApiProperty({ enum: ['AI'] }) label!: 'AI';
+  @ApiProperty() provider!: string;
   @ApiProperty({ enum: ['START', 'DELTA', 'CITATIONS', 'HANDOFF', 'DONE', 'ERROR'] })
   event!: 'START' | 'DELTA' | 'CITATIONS' | 'HANDOFF' | 'DONE' | 'ERROR';
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -280,12 +285,13 @@ export class CompanionHandoffInputDto {
 }
 
 export class CompanionHandoffDto {
+  @ApiProperty() version!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   taskId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   sessionId!: string;
-  @ApiProperty({ enum: ['PENDING', 'ASSIGNED'] })
-  status!: 'PENDING' | 'ASSIGNED';
+  @ApiProperty({ enum: ['PENDING', 'ASSIGNED', 'RESOLVED', 'CANCELLED'] })
+  status!: 'PENDING' | 'ASSIGNED' | 'RESOLVED' | 'CANCELLED';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   teacherUserId?: string;
 }

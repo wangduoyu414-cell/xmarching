@@ -307,6 +307,18 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
           await deleteCommunityAccount(tx, user.id);
+          const aiSessions = await tx.companionSession.findMany({
+            where: { userId: user.id },
+            select: { id: true },
+          });
+          const aiIds = aiSessions.map((s) => s.id);
+          await tx.companionHandoff.deleteMany({ where: { sessionId: { in: aiIds } } });
+          await tx.companionTurn.deleteMany({ where: { userId: user.id } });
+          await tx.companionSession.deleteMany({ where: { id: { in: aiIds } } });
+          await tx.companionHandoff.updateMany({
+            where: { teacherUserId: user.id, status: 'ASSIGNED' },
+            data: { teacherUserId: null, status: 'PENDING', version: { increment: 1 } },
+          });
           await tx.imMessage.updateMany({
             where: { senderId: user.id },
             data: {

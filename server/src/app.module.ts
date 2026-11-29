@@ -1,3 +1,8 @@
+import { Companion } from './domain/ecosystem/companion';
+import { CompanionSources } from './domain/ecosystem/companion-sources';
+import { CompanionProviders } from './infra/companion-provider';
+import { PlanCompanionPublicController } from './api/public/plan-companion.controller';
+import { PlanCompanionAdminController } from './api/admin/plan-companion.controller';
 import { Im } from './domain/ecosystem/im';
 import { ImAccess } from './domain/ecosystem/im-access';
 import { ImProviders } from './infra/im-provider';
@@ -268,6 +273,8 @@ import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
+    PlanCompanionPublicController,
+    PlanCompanionAdminController,
     PlanCourseConfigAdminController,
     PlanClaimsPublicController,
     PlanClaimsAdminController,
@@ -470,6 +477,9 @@ import { CommunityProviders } from './infra/community-providers';
     Checklists,
     Live,
     LiveProviders,
+    Companion,
+    CompanionSources,
+    CompanionProviders,
     Im,
     ImAccess,
     ImProviders,

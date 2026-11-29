@@ -369,7 +369,7 @@ describe('IM policies, current membership and confidential access', () => {
         key: 'chat.dm.student',
         scopeType: 'SCHOOL',
         scopeId: school,
-        value: { kind: 'CHOICE', choice: 'TEAM' },
+        value: { kind: 'ENUM', choice: 'TEAM' },
         updatedBy: admin,
       },
     });

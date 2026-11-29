@@ -89,6 +89,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'org.subscription',
       'matching.checklistReminderDays',
       'live.limits',
+      'ai.usage',
       'im.operations',
       'im.channelPosting',
     ].sort(),

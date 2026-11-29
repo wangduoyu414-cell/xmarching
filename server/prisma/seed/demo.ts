@@ -1,3 +1,4 @@
+import { seedCompanionDemo } from './demo-companion';
 import { seedImDemo } from './demo-im';
 import { seedLiveDemo } from './demo-live';
 import { seedChecklistsDemo } from './demo-checklists';
@@ -653,6 +654,7 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
     await seedChecklistsDemo(db);
     await seedLiveDemo(db, adminId);
     await seedImDemo(db, adminId);
+    await seedCompanionDemo(db, adminId);
     await seedAnalyticsDemo(db, adminId);
     await seedDemoTransactions(db, now);
     await seedDemoReview(db, adminId, season.id, stage, now);

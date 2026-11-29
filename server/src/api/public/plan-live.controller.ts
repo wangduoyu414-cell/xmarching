@@ -1,3 +1,7 @@
+import { Companion } from '../../domain/ecosystem/companion';
+import { Response } from 'express';
+import { Res } from '@nestjs/common';
+import { streamCompanion } from './companion-stream';
 import { ImQueryDto } from '../../domain/ecosystem/im.dto';
 import { Im } from '../../domain/ecosystem/im';
 import {
@@ -22,8 +26,7 @@ import {
 } from '@nestjs/swagger';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
+
 import { HttpRequest } from '../../common/http';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { Idempotency } from '../../common/redis-tools';
@@ -56,6 +59,7 @@ import {
 export class PlanLivePublicController {
   constructor(
     private readonly im: Im,
+    private readonly companion: Companion,
     private readonly live: Live,
     private readonly idem: Idempotency,
   ) {}
@@ -303,54 +307,45 @@ export class PlanLivePublicController {
   }
   @Post('companion/handoff')
   @PlanMutation()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @TransactionalAudit()
   @ApiOperation({
     operationId: 'PlanLivePublicController_postCompanionHandoff',
-    summary: 'DRAFT · POST /api/v1/companion/handoff',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'Share the selected session with an eligible teacher',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(CompanionHandoffDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCompanionHandoff(@Body() _input: CompanionHandoffInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'live',
-      operationId: 'PlanLivePublicController_postCompanionHandoff',
-    });
+  postCompanionHandoff(@Req() req: HttpRequest, @Body() input: CompanionHandoffInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.companion.handoff(req.principal!, input, auditActor(req)),
+    );
   }
-
   @Post('companion/messages')
   @PlanMutation()
+  @HttpCode(200)
   @ApiOperation({
     operationId: 'PlanLivePublicController_postCompanionMessages',
-    summary: 'DRAFT · POST /api/v1/companion/messages',
-    description:
-      'SSE event stream: START \u2192 DELTA/CITATIONS \u2192 DONE, or ERROR. All events carry sessionId. Draft returns the standard 501 JSON envelope.',
+    summary: 'Course-grounded AI reply over SSE; MOCK by default',
   })
-  @ApiExtension('x-implementation', 'draft')
-  @HttpCode(200)
+  @ApiExtension('x-implementation', 'implemented')
   @ApiExtraModels(CompanionEventDto)
   @ApiResponse({
     status: 200,
-    description: 'Server-sent events; event payload follows CompanionEventDto.',
+    description:
+      'START, DELTA, CITATIONS, optional HANDOFF, DONE. Errors before streaming use JSON.',
     content: { 'text/event-stream': { schema: { type: 'string' } } },
   })
   @ApiExtension('x-sse-payload', { $ref: getSchemaPath(CompanionEventDto) })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCompanionMessages(@Body() _input: CompanionMessageInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'live',
-      operationId: 'PlanLivePublicController_postCompanionMessages',
-    });
+  async postCompanionMessages(
+    @Req() req: HttpRequest,
+    @Body() input: CompanionMessageInputDto,
+    @Res() res: Response,
+  ) {
+    const turn = await planWrite(this.idem, req, () =>
+      this.companion.answer(req.principal!, input, req.get('Idempotency-Key')!),
+    );
+    streamCompanion(res, await this.companion.replay(req.principal!, turn.sessionId, turn.id));
   }
 
   @Get('im/usersig')

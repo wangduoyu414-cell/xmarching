@@ -668,6 +668,49 @@ export const ecosystemCatalog = {
       description: '录音评测',
     },
     {
+      key: 'ai.usage',
+      label: 'AI 用量与保存期限',
+      feature: 'companion',
+      scopes: ['PLATFORM', 'SCHOOL', 'PARENT'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'dailyMessages',
+            value: '20',
+          },
+          {
+            key: 'retentionDays',
+            value: '30',
+          },
+          {
+            key: 'maxInputChars',
+            value: '2000',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'dailyMessages',
+            value: '20',
+          },
+          {
+            key: 'retentionDays',
+            value: '30',
+          },
+          {
+            key: 'maxInputChars',
+            value: '2000',
+          },
+        ],
+      },
+      options: [],
+      description: 'AI 用量与保存期限',
+    },
+    {
       key: 'ai.companion',
       label: 'AI 伴学',
       feature: 'companion',

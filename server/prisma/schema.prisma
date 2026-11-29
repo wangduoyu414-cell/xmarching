@@ -4142,3 +4142,82 @@ model ImAccessLog {
   @@index([userId])
   @@map("im_access_logs")
 }
+
+model CompanionSession {
+  id        String   @id @db.Char(26)
+  userId    String   @map("user_id") @db.Char(26)
+  lessonId  String?  @map("lesson_id") @db.Char(26)
+  mode      String   @db.VarChar(20)
+  status    String   @default("ACTIVE") @db.VarChar(20)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([userId, updatedAt])
+  @@index([expiresAt])
+  @@map("companion_sessions")
+}
+
+model CompanionTurn {
+  id          String   @id @db.Char(26)
+  sessionId   String   @map("session_id") @db.Char(26)
+  userId      String   @map("user_id") @db.Char(26)
+  requestKey  String   @map("request_key") @db.VarChar(36)
+  requestHash String   @map("request_hash") @db.Char(64)
+  question    String   @db.Text
+  answer      String   @db.Text
+  citations   Json
+  provider    String   @default("MOCK") @db.VarChar(30)
+  status      String   @default("GENERATING") @db.VarChar(30)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([userId, requestKey])
+  @@index([sessionId, createdAt])
+  @@index([userId, createdAt])
+  @@map("companion_turns")
+}
+
+model CompanionHandoff {
+  id            String   @id @db.Char(26)
+  sessionId     String   @unique @map("session_id") @db.Char(26)
+  userId        String   @map("user_id") @db.Char(26)
+  teacherUserId String?  @map("teacher_user_id") @db.Char(26)
+  reason        String   @db.Text
+  reply         String?  @db.Text
+  status        String   @default("PENDING") @db.VarChar(20)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([teacherUserId, status])
+  @@index([userId])
+  @@map("companion_handoffs")
+}
+
+model KnowledgeCard {
+  id              String    @id @db.Char(26)
+  slug            String    @unique @db.VarChar(200)
+  title           String    @db.VarChar(200)
+  summary         String    @db.Text
+  keyPoints       Json      @map("key_points")
+  mistakes        Json
+  demoAnchors     Json      @map("demo_anchors")
+  sourcePostIds   Json      @map("source_post_ids")
+  authorPersonIds Json      @map("author_person_ids")
+  skillTags       Json      @map("skill_tags")
+  gearIds         Json      @map("gear_ids")
+  courseIds       Json      @map("course_ids")
+  status          String    @default("DRAFT") @db.VarChar(20)
+  expertCheckedBy String?   @map("expert_checked_by") @db.Char(26)
+  lastCheckedAt   DateTime? @map("last_checked_at") @db.DateTime(3)
+  nextReviewAt    DateTime? @map("next_review_at") @db.DateTime(3)
+  createdBy       String    @map("created_by") @db.Char(26)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, nextReviewAt])
+  @@map("knowledge_cards")
+}

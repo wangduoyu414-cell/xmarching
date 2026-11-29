@@ -134,3 +134,10 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - POST `/im/conversations {userId}` 返回 ACTIVE/PENDING/BLOCKED；陌生人验证由对方 PATCH `{version,action:ACCEPT}`，任一方可 BLOCK。`POST /im/messages` 只能给 channelId 或 conversationId 之一，先 QUEUED、审核或拦截，任务投递前再算最新策略。GET 同路径分页查询；SENT 才表示适配器已接收，MOCK 不表示真实送达。silent=true 的群消息不要触发离线提醒。
 - 附件上传 purpose=IM_MEDIA；通过 `/im/messages/{id}/file` 获取当前权限允许的预览。保密默认无下载/转发、带 watermark，MOCK 只回 simulation，不展示原附件。转发传 forwardFromId，撤回 POST `/im/messages/{id}/recall {version}`。
 - `/guardians/{childId}/im-contacts` 仅已批准监护人且配置开启后可读，仅含 userId/displayName/lastMessageAt。所有写操作带新幂等键；401/403、QUEUED/PENDING_REVIEW 和 MOCK 应分别呈现，勿把排队或模拟作为真实送达。
+
+## AI 伴学与引用问答（WP2.10 / WP5.2）
+
+- POST `/companion/messages` 沿用消息 DTO，使用 fetch 读取 SSE；带 CSRF 与 Idempotency-Key，同一请求重试复用键。事件依次 START、DELTA、CITATIONS、可选 HANDOFF、DONE，均标 AI/provider；MOCK 不能标成真实模型。引用使用 authorName/href/sourceVersion 展示来源。
+- GET `/companion/usage`、`/companion/sessions`、`/companion/sessions/{id}` 读本人用量与历史；POST `/knowledge/ask` 返回结构化答案，要求登录及 OPEN 策略，COURSE_ONLY 不允许泛知识问答。资料不足、范围外及审核拒答分别展示状态，不能显示为可靠结论。
+- POST `/companion/handoff` 由用户确认分享课程会话；GET `/me/companion-handoffs` 与 `/companion/handoffs/{id}` 查任务，老师 POST `/companion/handoffs/{id}/reply` 带 version 回复。后台 `/ecosystem/companion` 只分派给接口列出的当前合格老师。
+- GET `/knowledge/cards/{slug}` 已接公开核对卡片，knowledge 开关仍默认关闭；完整卡片管理与专题随步骤 12。证据见进度表，真实大模型与内容安全未实测。
