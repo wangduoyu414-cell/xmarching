@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-44 公开认领状态
+
+- TeamDetailDto 增加 claimStatus（UNCLAIMED/CLAIMED），有当前有效的 TEAM_ADMIN 角色才算已认领；撤销、过期及尚未生效的角色不计入。PersonPublicDto 增加 claimed（是否关联账号），仍执行原有公开、成年与隐私检查。
+- 两个字段仅提供认领入口所需状态，不返回认领人 id 或账号信息。无迁移，OpenAPI/api-types 同步。
+
 ## 2026-11-29 · FR-43 我的署名与认领名称
 
 - GET /me/credits 使用 MyCreditDto，每页批量读取 show 的 id、slug（沿用节目 id）、按 lang 的 title/teamName、seasonYear 与 public。本人可见草稿名称，public 仅在节目、乐团和赛季均公开时为 true；其他用户的署名不可读。关联节目已不存在时 show=null，赛季已不存在时 seasonYear=null；后台及其他署名 DTO 不变。

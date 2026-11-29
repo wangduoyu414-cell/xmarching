@@ -274,6 +274,11 @@ export class TeamVoteDto {
   @ApiProperty({ type: 'integer', nullable: true }) rank!: number | null;
 }
 export class TeamDetailDto extends TeamCardDto {
+  @ApiProperty({
+    enum: ['UNCLAIMED', 'CLAIMED'],
+    description: '有当前有效 TEAM_ADMIN 时为 CLAIMED，不包含认领人身份',
+  })
+  claimStatus!: 'UNCLAIMED' | 'CLAIMED';
   @ApiProperty() intro!: string;
   @ApiProperty({ type: 'integer', nullable: true }) foundedYear!: number | null;
   @ApiProperty({ type: String, nullable: true }) website!: string | null;

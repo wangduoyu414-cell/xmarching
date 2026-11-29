@@ -449,6 +449,59 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       role: 'LEADER',
     }).expect(403);
   });
+  test('FR-44 public claim state follows active team admins and linked people without exposing their accounts', async () => {
+    await db.client.featureFlag.update({ where: { key: 'graph' }, data: { enabled: true } });
+    const team = await db.client.team.findUniqueOrThrow({ where: { id: teamId } });
+    const role = await db.client.scopeRole.findFirstOrThrow({
+      where: { scopeType: 'TEAM', scopeId: teamId, role: 'TEAM_ADMIN', userId: ids.manager },
+    });
+    const path = '/api/v1/teams/' + team.slug;
+    const claimed = (await http('get', path, 'anonymous').expect(200)).body.data;
+    expect(claimed.claimStatus).toBe('CLAIMED');
+    expect(JSON.stringify(claimed)).not.toContain(ids.manager);
+    try {
+      await db.client.scopeRole.update({
+        where: { id: role.id },
+        data: { endsAt: new Date(Date.now() - 1000) },
+      });
+      expect((await http('get', path, 'anonymous').expect(200)).body.data.claimStatus).toBe(
+        'UNCLAIMED',
+      );
+      await db.client.scopeRole.update({
+        where: { id: role.id },
+        data: { endsAt: null, startsAt: new Date(Date.now() + 60000) },
+      });
+      expect((await http('get', path, 'anonymous').expect(200)).body.data.claimStatus).toBe(
+        'UNCLAIMED',
+      );
+    } finally {
+      await db.client.scopeRole.update({
+        where: { id: role.id },
+        data: { startsAt: role.startsAt, endsAt: role.endsAt },
+      });
+    }
+    const person = await db.client.person.create({
+      data: {
+        id: ulid(),
+        slug: 'claim-state-' + run.toLowerCase(),
+        displayName: '公开人物',
+        isMinor: false,
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+    });
+    personIds.push(person.id);
+    const personPath = '/api/v1/people/' + person.slug;
+    expect((await http('get', personPath, 'anonymous').expect(200)).body.data.claimed).toBe(false);
+    await db.client.person.update({ where: { id: person.id }, data: { userId: ids.outsider } });
+    const linked = (await http('get', personPath, 'anonymous').expect(200)).body.data;
+    expect(linked.claimed).toBe(true);
+    expect(linked).not.toHaveProperty('userId');
+    expect(JSON.stringify(linked)).not.toContain(ids.outsider);
+    await db.client.person.update({ where: { id: person.id }, data: { visibility: 'PRIVATE' } });
+    await http('get', personPath, 'anonymous').expect(404);
+  });
+
   test('FR-43 own credits identify private shows in the requested language without exposing them to others', async () => {
     await db.client.featureFlag.update({ where: { key: 'graph' }, data: { enabled: true } });
     const person = await db.client.person.upsert({

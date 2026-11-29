@@ -63,7 +63,7 @@ export class GraphPublic {
     return this.orgView(row as Row, lang, locales);
   }
   async person(id: string, lang: string) {
-    const [{ person: r, items }, locales] = await Promise.all([
+    const [{ person: r, items, claimed }, locales] = await Promise.all([
       this.relations.resume(id, lang),
       this.db.locale.findMany(),
     ]);
@@ -76,6 +76,7 @@ export class GraphPublic {
       id: row.id,
       slug: String(row.slug),
       displayName: resolveText(names, lang, locales).value || String(row.displayName),
+      claimed,
       bio: resolveText(row.bio, lang, locales).value,
       avatar: await this.presentation.image(
         row.avatarFileId ? String(row.avatarFileId) : null,

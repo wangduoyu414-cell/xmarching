@@ -8,6 +8,7 @@ import { BizException } from '../../common/errors/biz.exception';
 import { pageResult, parseSort } from '../../common/pagination';
 import { ContentPresentation, availableLocales, localizedInfo } from '../content/presentation';
 import { PublicTeamsQueryDto, PublicWorksQueryDto, StoredVideo } from './review.dto';
+import { activeRoles } from '../ecosystem/identity';
 export const campaignPhase = (row: { startAt: Date; endAt: Date }, now = new Date()) =>
   now < row.startAt ? 'NOT_STARTED' : now < row.endAt ? 'ONGOING' : 'ENDED';
 export const visibleVotes = (row: { rules: unknown; endAt: Date }, now = new Date()) => {
@@ -79,7 +80,7 @@ export class PublicReview {
     }
     if (!row || row.deletedAt || row.mergedIntoId || (!preview && row.status !== 'PUBLISHED'))
       throw new BizException('NOT_FOUND');
-    const [locales, works, results, items] = await Promise.all([
+    const [locales, works, results, items, teamAdmins] = await Promise.all([
       this.db.client.locale.findMany(),
       this.db.client.work.findMany({
         where: { ...publishedWork(), teamId: row.id },
@@ -90,6 +91,9 @@ export class PublicReview {
         orderBy: { place: 'asc' },
       }),
       this.db.client.voteItem.findMany({ where: { teamId: row.id } }),
+      this.db.client.scopeRole.count({
+        where: { ...activeRoles(), scopeType: 'TEAM', scopeId: row.id, role: 'TEAM_ADMIN' },
+      }),
     ]);
     const campaigns = await this.db.client.voteCampaign.findMany({
       where: { id: { in: items.map((i) => i.campaignId) }, status: 'PUBLISHED', deletedAt: null },
@@ -150,6 +154,7 @@ export class PublicReview {
       .sort((a, b) => b.event.startAt.getTime() - a.event.startAt.getTime());
     return {
       ...(await this.teamCard(row, lang, locales)),
+      claimStatus: teamAdmins > 0 ? 'CLAIMED' : 'UNCLAIMED',
       intro: resolveText(row.intro, lang, locales).value,
       foundedYear: row.foundedYear,
       website: row.website,

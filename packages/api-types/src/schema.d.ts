@@ -20490,6 +20490,8 @@ export interface components {
             avatar: components["schemas"]["ImageDto"] | null;
             country?: string;
             city?: string;
+            /** @description 人物已关联账号；不返回账号 id 或身份信息 */
+            claimed: boolean;
             items: components["schemas"]["PublicResumeItemDto"][];
         };
         PersonPublicDtoResponse: {
@@ -27205,6 +27207,11 @@ export interface components {
             country: components["schemas"]["ContentCountryDto"];
             city: string;
             type: string;
+            /**
+             * @description 有当前有效 TEAM_ADMIN 时为 CLAIMED，不包含认领人身份
+             * @enum {string}
+             */
+            claimStatus: "UNCLAIMED" | "CLAIMED";
             intro: string;
             foundedYear: number | null;
             website: string | null;

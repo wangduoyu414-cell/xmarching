@@ -239592,6 +239592,10 @@
           "city": {
             "type": "string"
           },
+          "claimed": {
+            "type": "boolean",
+            "description": "人物已关联账号；不返回账号 id 或身份信息"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -239607,6 +239611,7 @@
           "displayName",
           "bio",
           "avatar",
+          "claimed",
           "items"
         ]
       },
@@ -268372,6 +268377,14 @@
           "type": {
             "type": "string"
           },
+          "claimStatus": {
+            "type": "string",
+            "enum": [
+              "UNCLAIMED",
+              "CLAIMED"
+            ],
+            "description": "有当前有效 TEAM_ADMIN 时为 CLAIMED，不包含认领人身份"
+          },
           "intro": {
             "type": "string"
           },
@@ -268426,6 +268439,7 @@
           "country",
           "city",
           "type",
+          "claimStatus",
           "intro",
           "foundedYear",
           "website",

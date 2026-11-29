@@ -694,6 +694,7 @@ export class GraphRelations {
         });
         return {
           person: this.catalog.view('people', person, true),
+          claimed: true,
           items: resume.items
             .filter((i) => i.visibility === 'PUBLIC')
             .map((i) => {
@@ -792,6 +793,7 @@ export class GraphRelations {
       });
       return {
         person: this.catalog.view('people', person, true),
+        claimed: false,
         items: items
           .sort((a, b) => b.year - a.year)
           .map((item) => {
