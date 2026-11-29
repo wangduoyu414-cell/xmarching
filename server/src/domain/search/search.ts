@@ -436,6 +436,9 @@ export class Search implements OnApplicationBootstrap {
     lang: string,
     categoryId?: string,
   ) {
+    // A short shared circuit breaker avoids waiting on a failed search server for every visitor.
+    if (await this.redis.client.get('search:unavailable').catch(() => null))
+      throw this.unavailable();
     const filter: string[] = [];
     if (q.type) filter.push('type = ' + JSON.stringify(q.type));
     if (q.category)
@@ -479,9 +482,21 @@ export class Search implements OnApplicationBootstrap {
       });
       return { result, open, close };
     } catch {
+      await this.redis.client.set('search:unavailable', '1', 'EX', 30).catch(() => undefined);
       await this.alert().catch(() => undefined);
-      throw new BizException('UPSTREAM_UNAVAILABLE');
+      throw this.unavailable();
     }
+  }
+  private unavailable() {
+    return new BizException(
+      'UPSTREAM_UNAVAILABLE',
+      503,
+      {
+        reason: 'SEARCH_UNAVAILABLE',
+        fallbackPaths: ['/teams', '/shows', '/people', '/orgs'],
+      },
+      30,
+    );
   }
   async productIds(
     q: { q: string; page: number; pageSize: number; category?: string },

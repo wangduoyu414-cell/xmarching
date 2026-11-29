@@ -76,7 +76,8 @@ export class GraphAccess {
         }
         return fn(tx);
       },
-      { isolationLevel: 'ReadCommitted', timeout: 30000 },
+      // Absorb a short event-entry burst without changing the serialized business rules.
+      { isolationLevel: 'ReadCommitted', timeout: 30000, maxWait: 10000 },
     );
   }
   async team(tx: GraphTx, id: string) {

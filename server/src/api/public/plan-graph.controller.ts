@@ -124,7 +124,7 @@ export class PlanGraphPublicController {
   @ApiOperation({
     operationId: 'PlanGraphPublicController_deleteFollows',
     summary: 'DELETE /api/v1/follows',
-    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
+    description: '按当前公开状态及隐私过滤。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(PlanOkDto)
@@ -137,7 +137,7 @@ export class PlanGraphPublicController {
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postFollows',
     summary: 'POST /api/v1/follows',
-    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
+    description: '按当前公开状态及隐私过滤。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
@@ -167,7 +167,8 @@ export class PlanGraphPublicController {
   @ApiOperation({
     operationId: 'PlanGraphPublicController_postShareCards',
     summary: 'POST /api/v1/share-cards',
-    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
+    description:
+      '按当前公开状态及隐私过滤；当前进程同时渲染 2 张、最多等待 20 张，等待超过 15 秒或队满返回 503 POSTER_BUSY、Retry-After: 5。成功仍同步返回文件。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
@@ -182,7 +183,7 @@ export class PlanGraphPublicController {
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getMeFollows',
     summary: 'GET /api/v1/me/follows',
-    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
+    description: '按当前公开状态及隐私过滤。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(FollowDto, { page: true })
@@ -310,7 +311,7 @@ export class PlanGraphPublicController {
   @ApiOperation({
     operationId: 'PlanGraphPublicController_getVerifyCode',
     summary: 'GET /api/v1/verify/{code}',
-    description: '按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。',
+    description: '按当前公开状态及隐私过滤。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @Public()

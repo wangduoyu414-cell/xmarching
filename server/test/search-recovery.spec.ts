@@ -41,19 +41,31 @@ describe('Search initialization and safe highlighting', () => {
     expect(attempts).toBe(2);
   });
   it('returns UPSTREAM_UNAVAILABLE and raises an alert when search is unavailable', async () => {
+    let open = false;
+    const search = jest.fn(async () => {
+      throw new Error('offline');
+    });
     const alert = jest.fn(async () => undefined),
       service = Object.create(Search.prototype) as Search;
     Object.defineProperties(service, {
       client: {
         value: {
           index: () => ({
-            search: async () => {
-              throw new Error('offline');
-            },
+            search,
           }),
         },
       },
-      redis: { value: { client: { set: async () => 'OK' } } },
+      redis: {
+        value: {
+          client: {
+            get: async () => (open ? '1' : null),
+            set: async (key: string) => {
+              if (key === 'search:unavailable') open = true;
+              return 'OK';
+            },
+          },
+        },
+      },
       notifications: { value: { adminAlert: alert } },
       prefix: { value: 'test_content_' },
     });
@@ -64,6 +76,25 @@ describe('Search initialization and safe highlighting', () => {
       status: 503,
     });
     expect(alert).toHaveBeenCalledTimes(1);
+    await expect(
+      service.query({ q: '鼓', page: 1, pageSize: 20, type: 'ARTICLE' }, 'zh-CN'),
+    ).rejects.toMatchObject({
+      code: 'UPSTREAM_UNAVAILABLE',
+      status: 503,
+      retryAfter: 30,
+      details: {
+        reason: 'SEARCH_UNAVAILABLE',
+        fallbackPaths: ['/teams', '/shows', '/people', '/orgs'],
+      },
+    });
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledTimes(1);
+    // Expiration admits a recovery probe rather than leaving search disabled indefinitely.
+    open = false;
+    await expect(
+      service.query({ q: '鼓', page: 1, pageSize: 20, type: 'ARTICLE' }, 'zh-CN'),
+    ).rejects.toThrow();
+    expect(search).toHaveBeenCalledTimes(2);
   });
   it('escapes raw HTML and preserves only the request-specific highlight markers', () => {
     expect(

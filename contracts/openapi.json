@@ -37125,7 +37125,7 @@
     },
     "/api/v1/follows": {
       "delete": {
-        "description": "按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。",
+        "description": "按当前公开状态及隐私过滤。",
         "operationId": "PlanGraphPublicController_deleteFollows",
         "parameters": [
           {
@@ -37278,7 +37278,7 @@
         "x-implementation": "implemented"
       },
       "post": {
-        "description": "按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。",
+        "description": "按当前公开状态及隐私过滤。",
         "operationId": "PlanGraphPublicController_postFollows",
         "parameters": [
           {
@@ -37588,7 +37588,7 @@
     },
     "/api/v1/share-cards": {
       "post": {
-        "description": "按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。",
+        "description": "按当前公开状态及隐私过滤；当前进程同时渲染 2 张、最多等待 20 张，等待超过 15 秒或队满返回 503 POSTER_BUSY、Retry-After: 5。成功仍同步返回文件。",
         "operationId": "PlanGraphPublicController_postShareCards",
         "parameters": [
           {
@@ -37743,7 +37743,7 @@
     },
     "/api/v1/me/follows": {
       "get": {
-        "description": "按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。",
+        "description": "按当前公开状态及隐私过滤。",
         "operationId": "PlanGraphPublicController_getMeFollows",
         "parameters": [
           {
@@ -38984,7 +38984,7 @@
     },
     "/api/v1/verify/{code}": {
       "get": {
-        "description": "按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。",
+        "description": "按当前公开状态及隐私过滤。",
         "operationId": "PlanGraphPublicController_getVerifyCode",
         "parameters": [
           {
@@ -53116,6 +53116,7 @@
         "x-implementation": "implemented"
       },
       "post": {
+        "description": "当前进程同时渲染 2 张、最多等待 20 张；排队超过 15 秒或队满返回 503 POSTER_BUSY、Retry-After: 5。成功仍同步返回文件。",
         "operationId": "PlanGraphAdminController_createShareCard",
         "parameters": [
           {
@@ -176723,6 +176724,7 @@
     },
     "/api/v1/search": {
       "get": {
+        "description": "搜索故障返回 503、Retry-After: 30 和 details.fallbackPaths；可回到名录浏览，禁止把失败当作零结果。故障后共享熔断 30 秒。",
         "operationId": "SearchController_query",
         "parameters": [
           {
@@ -176892,6 +176894,7 @@
           }
         },
         "security": [],
+        "summary": "",
         "tags": [
           "Search"
         ]

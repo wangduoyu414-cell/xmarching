@@ -1,5 +1,5 @@
 import { Controller, Get, Header, HttpCode, Post, Query, Req } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Public, AdminAudience, RequirePermissions } from '../common/security';
 import { ApiDataResponse } from '../common/openapi';
 import { HttpRequest } from '../common/http';
@@ -15,6 +15,10 @@ export class SearchController {
     private readonly settings: Settings,
   ) {}
   @Get()
+  @ApiOperation({
+    description:
+      '搜索故障返回 503、Retry-After: 30 和 details.fallbackPaths；可回到名录浏览，禁止把失败当作零结果。故障后共享熔断 30 秒。',
+  })
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(SearchResultDto)
   async query(@Query() q: SearchQueryDto, @Req() req: HttpRequest) {

@@ -2762,12 +2762,12 @@ export interface paths {
         put?: never;
         /**
          * POST /api/v1/follows
-         * @description 按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。
+         * @description 按当前公开状态及隐私过滤。
          */
         post: operations["PlanGraphPublicController_postFollows"];
         /**
          * DELETE /api/v1/follows
-         * @description 按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。
+         * @description 按当前公开状态及隐私过滤。
          */
         delete: operations["PlanGraphPublicController_deleteFollows"];
         options?: never;
@@ -2806,7 +2806,7 @@ export interface paths {
         put?: never;
         /**
          * POST /api/v1/share-cards
-         * @description 按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。
+         * @description 按当前公开状态及隐私过滤；当前进程同时渲染 2 张、最多等待 20 张，等待超过 15 秒或队满返回 503 POSTER_BUSY、Retry-After: 5。成功仍同步返回文件。
          */
         post: operations["PlanGraphPublicController_postShareCards"];
         delete?: never;
@@ -2824,7 +2824,7 @@ export interface paths {
         };
         /**
          * GET /api/v1/me/follows
-         * @description 按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。
+         * @description 按当前公开状态及隐私过滤。
          */
         get: operations["PlanGraphPublicController_getMeFollows"];
         put?: never;
@@ -2949,7 +2949,7 @@ export interface paths {
         };
         /**
          * GET /api/v1/verify/{code}
-         * @description 按当前公开状态及隐私过滤；未交付的目标类型仍返回 501。
+         * @description 按当前公开状态及隐私过滤。
          */
         get: operations["PlanGraphPublicController_getVerifyCode"];
         put?: never;
@@ -4160,7 +4160,10 @@ export interface paths {
         /** GET /api/admin/v1/share-cards */
         get: operations["PlanGraphAdminController_listShareCards"];
         put?: never;
-        /** POST /api/admin/v1/share-cards */
+        /**
+         * POST /api/admin/v1/share-cards
+         * @description 当前进程同时渲染 2 张、最多等待 20 张；排队超过 15 秒或队满返回 503 POSTER_BUSY、Retry-After: 5。成功仍同步返回文件。
+         */
         post: operations["PlanGraphAdminController_createShareCard"];
         delete?: never;
         options?: never;
@@ -14026,6 +14029,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description 搜索故障返回 503、Retry-After: 30 和 details.fallbackPaths；可回到名录浏览，禁止把失败当作零结果。故障后共享熔断 30 秒。 */
         get: operations["SearchController_query"];
         put?: never;
         post?: never;

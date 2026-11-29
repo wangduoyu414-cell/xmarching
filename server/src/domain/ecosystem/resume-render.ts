@@ -4,12 +4,17 @@ import QRCode from 'qrcode';
 import { comparisonPdf } from './matching-export';
 import { posterText } from './share-poster';
 import { ResumeEntryDto } from './resume.dto';
+import { posterQueue } from './poster-queue';
 export async function renderResume(
   name: string,
   items: ResumeEntryDto[],
   url: string,
   format: string,
 ) {
+  return posterQueue.run(() => render(name, items, url, format));
+}
+
+async function render(name: string, items: ResumeEntryDto[], url: string, format: string) {
   const short = (s: string, n: number) =>
     posterText(
       Array.from(s.replace(/[\x00-\x1f\x7f]/g, ' '))

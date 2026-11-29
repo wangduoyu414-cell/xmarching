@@ -1071,6 +1071,8 @@ export class PlanGraphAdminController {
   @ApiOperation({
     operationId: 'PlanGraphAdminController_createShareCard',
     summary: 'POST /api/admin/v1/share-cards',
+    description:
+      '当前进程同时渲染 2 张、最多等待 20 张；排队超过 15 秒或队满返回 503 POSTER_BUSY、Retry-After: 5。成功仍同步返回文件。',
   })
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_graph:write')

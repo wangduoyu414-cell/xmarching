@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import QRCode from 'qrcode';
+import { posterQueue } from './poster-queue';
 
 export function posterText(text: string) {
   return text.replace(
@@ -10,6 +11,10 @@ export function posterText(text: string) {
 
 /** Only server-resolved public text and an internal URL enter the renderer. */
 export async function renderSharePoster(title: string, subtitle: string, url: string) {
+  return posterQueue.run(() => render(title, subtitle, url));
+}
+
+async function render(title: string, subtitle: string, url: string) {
   const lines = Array.from(title)
     .slice(0, 54)
     .join('')
