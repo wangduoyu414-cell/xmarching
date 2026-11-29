@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/market',
+        name: ['创作者市场', 'Creator market'],
+        permission: 'ecosystem_market:read',
+      },
+      {
         path: '/ecosystem/alumni',
         name: ['毕业与校友', 'Graduation and alumni'],
         permission: 'ecosystem_schools:read',

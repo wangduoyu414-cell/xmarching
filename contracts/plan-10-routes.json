@@ -2561,7 +2561,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_getMarketItems"
     },
     {
@@ -2575,7 +2575,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_getMarketItemsId"
     },
     {
@@ -2589,7 +2589,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_postMarketItemsIdPurchase"
     },
     {
@@ -2603,7 +2603,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_getLicensesIdDownload"
     },
     {
@@ -2617,7 +2617,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_getStudioItems"
     },
     {
@@ -2631,7 +2631,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_postStudioItems"
     },
     {
@@ -2645,21 +2645,21 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_patchStudioItemsId"
     },
     {
       "method": "POST",
       "path": "/api/v1/studio/items/{id}/submit",
       "response": "MarketItemDto",
-      "body": null,
+      "body": "PlanVersionDto",
       "group": "market",
       "audience": "user",
       "shape": null,
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_postStudioItemsIdSubmit"
     },
     {
@@ -2673,7 +2673,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_getStudioSales"
     },
     {
@@ -2687,7 +2687,7 @@
       "query": "PlanListQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketPublicController_getStudioSettlements"
     },
     {
@@ -6285,7 +6285,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_market:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_getMarketItems"
     },
     {
@@ -6299,7 +6299,7 @@
       "query": null,
       "permission": "ecosystem_market:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_getMarketItemsId"
     },
     {
@@ -6313,7 +6313,7 @@
       "query": null,
       "permission": "ecosystem_market:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_postMarketItemsIdReview"
     },
     {
@@ -6327,7 +6327,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_market:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_getRevenueShareRules"
     },
     {
@@ -6341,7 +6341,7 @@
       "query": null,
       "permission": "ecosystem_market:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_getRevenueShareRulesId"
     },
     {
@@ -6355,7 +6355,7 @@
       "query": null,
       "permission": "ecosystem_market:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_postRevenueShareRules"
     },
     {
@@ -6369,7 +6369,7 @@
       "query": null,
       "permission": "ecosystem_market:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_patchRevenueShareRulesId"
     },
     {
@@ -6383,7 +6383,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_market:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_getCreatorSettlements"
     },
     {
@@ -6397,7 +6397,7 @@
       "query": null,
       "permission": "ecosystem_market:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_getCreatorSettlementsId"
     },
     {
@@ -6411,7 +6411,7 @@
       "query": null,
       "permission": "ecosystem_market:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMarketAdminController_postCreatorSettlementsIdApprove"
     },
     {
@@ -12083,6 +12083,342 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "AssessmentsAdminController_list"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/market/items/{id}/preview",
+      "response": "LessonTimelineDto",
+      "body": null,
+      "group": "market",
+      "audience": "public",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_preview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/studio/items/{id}",
+      "response": "MarketItemDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_studioItem"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/studio/items/{id}/files/{fileId}",
+      "response": "PlanFileDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_asset"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/studio/creators",
+      "response": "CreatorProfileDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_creators"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/studio/creators",
+      "response": "CreatorProfileDto",
+      "body": "CreatorProfileInputDto",
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_creatorCreate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/licenses",
+      "response": "MarketLicenseDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_licenses"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/licenses/{id}",
+      "response": "MarketLicenseDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_license"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/licenses/{id}/cancel",
+      "response": "MarketLicenseDto",
+      "body": "PlanVersionDto",
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/licenses/{id}/pay",
+      "response": "PlanPaymentDto",
+      "body": "PlanPayInputDto",
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_pay"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/licenses/{id}/payment",
+      "response": "PlanPaymentDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_payment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/market/items/{id}/consent",
+      "response": "MarketConsentDto",
+      "body": "MarketConsentInputDto",
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_requestConsent"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/market-consents",
+      "response": "MarketConsentDto",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_consents"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/market-consents/{id}/decide",
+      "response": "MarketConsentDto",
+      "body": "PlanDecisionDto",
+      "group": "market",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_decideConsent"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/licenses/{id}/file",
+      "response": "binary",
+      "body": null,
+      "group": "market",
+      "audience": "user",
+      "shape": "binary",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketPublicController_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/market/items/{id}/files/{fileId}",
+      "response": "PlanFileDto",
+      "body": null,
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_asset"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/creator-profiles",
+      "response": "CreatorProfileDto",
+      "body": null,
+      "group": "market",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_market:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_profiles"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/creator-profiles/{id}",
+      "response": "CreatorProfileDto",
+      "body": "CreatorProfilePatchDto",
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_profilePatch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/market/licenses",
+      "response": "MarketLicenseDto",
+      "body": null,
+      "group": "market",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_market:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_licenses"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/market/licenses/{id}",
+      "response": "MarketLicenseDto",
+      "body": null,
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_license"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/market/licenses/{id}/payment",
+      "response": "PaymentViewDto",
+      "body": null,
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_payment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/market/licenses/{id}/refund",
+      "response": "PlanPaymentDto",
+      "body": "OnlineRefundDto",
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_refund"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/creator-settlements/{id}",
+      "response": "CreatorSettlementDto",
+      "body": "CreatorSettlementPatchDto",
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_patch"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/creator-settlements/build",
+      "response": "CreatorSettlementDtoList",
+      "body": "CreatorSettlementBuildDto",
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_build"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/creator-settlements/{id}/pay",
+      "response": "CreatorSettlementDto",
+      "body": "PlanVersionDto",
+      "group": "market",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_market:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMarketAdminController_pay"
     }
   ]
 }

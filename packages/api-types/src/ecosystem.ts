@@ -954,6 +954,41 @@ export const ecosystemCatalog = {
       description: '分享海报',
     },
     {
+      key: 'market.commerce',
+      label: '创作者市场结算',
+      feature: 'market',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'paymentHours',
+            value: '48',
+          },
+          {
+            key: 'paymentFeeBps',
+            value: '0',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'paymentHours',
+            value: '48',
+          },
+          {
+            key: 'paymentFeeBps',
+            value: '0',
+          },
+        ],
+      },
+      options: [],
+      description: '创作者市场结算',
+    },
+    {
       key: 'market.access',
       label: '创作者市场权限',
       feature: 'market',
@@ -2039,6 +2074,20 @@ export const ecosystemCatalog = {
     requireBoth: true,
   },
   notifications: [
+    {
+      key: 'market_purchase',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
+      key: 'creator_settlement',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
     {
       key: 'graduation_recorded',
       category: 'APPLICATIONS',

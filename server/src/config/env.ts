@@ -114,6 +114,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       'LEARN_ORDER',
       'ORG_SUBSCRIPTION',
       'MATCHING_DEAL',
+      'MARKET_ORDER',
     ],
     WX_PAY_BUSINESSES: [
       'ORDER',
@@ -121,6 +122,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       'LEARN_ORDER',
       'ORG_SUBSCRIPTION',
       'MATCHING_DEAL',
+      'MARKET_ORDER',
     ],
   })) {
     if (

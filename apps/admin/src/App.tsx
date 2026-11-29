@@ -1,3 +1,4 @@
+import { MarketPage } from './ecosystem/MarketPage';
 import { AssessmentsPage } from './ecosystem/AssessmentsPage';
 import { AlumniPage } from './ecosystem/AlumniPage';
 import { EventOperationsPage } from './ecosystem/EventOperationsPage';
@@ -65,6 +66,7 @@ import { MarketingDesk } from './management/Marketing';
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+  '/ecosystem/market': () => <MarketPage />,
   '/ecosystem/companion': () => <CompanionPage />,
   '/ecosystem/alumni': () => <AlumniPage />,
   '/ecosystem/event-operations': () => <EventOperationsPage />,

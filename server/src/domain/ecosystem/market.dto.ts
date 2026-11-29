@@ -10,10 +10,14 @@ import {
   IsArray,
   ArrayMaxSize,
   IsOptional,
+  IsBoolean,
+  Matches,
 } from 'class-validator';
 import { PlanRecordDto } from './shared.dto';
 
 export class MarketItemInputDto {
+  @ApiProperty() @IsString() @MaxLength(64) creatorId!: string;
+
   @ApiProperty({
     enum: ['DRILL', 'TIMELINE_3D', 'COORDINATE_SHEET', 'SCORE', 'COURSE_PACK', 'TRAINING_PLAN'],
   })
@@ -53,6 +57,10 @@ export class MarketItemPatchDto extends PartialType(MarketItemInputDto) {
 }
 
 export class MarketItemDto extends PlanRecordDto {
+  @ApiProperty() creatorName!: string;
+  @ApiProperty({ type: 'integer' }) fileCount!: number;
+  @ApiPropertyOptional() reason?: string;
+
   @ApiProperty({
     enum: ['DRILL', 'TIMELINE_3D', 'COORDINATE_SHEET', 'SCORE', 'COURSE_PACK', 'TRAINING_PLAN'],
   })
@@ -76,6 +84,8 @@ export class MarketItemDto extends PlanRecordDto {
 }
 
 export class MarketPurchaseInputDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) itemVersion!: number;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -96,6 +106,12 @@ export class MarketPurchaseInputDto {
 }
 
 export class MarketLicenseDto {
+  @ApiProperty({ type: 'integer' }) version!: number;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: 'integer' }) amount!: number;
+  @ApiProperty() currency!: string;
+  @ApiPropertyOptional({ format: 'date-time' }) paymentDeadlineAt?: string;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -160,6 +176,12 @@ export class RevenueShareRuleDto extends PlanRecordDto {
 }
 
 export class CreatorSettlementDto {
+  @ApiProperty({ type: 'integer' }) version!: number;
+  @ApiProperty() provider!: string;
+  @ApiPropertyOptional() reference?: string;
+  @ApiPropertyOptional() invoiceRef?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) paidAt?: string;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -184,4 +206,74 @@ export class CreatorSettlementDto {
   status!: 'DRAFT' | 'APPROVED' | 'PAID';
   @ApiProperty({ type: 'string', maxLength: 200 })
   currency!: string;
+}
+
+export class CreatorProfileInputDto {
+  @ApiProperty({ enum: ['PERSON', 'ORG'] }) @IsIn(['PERSON', 'ORG']) ownerType!: 'PERSON' | 'ORG';
+  @ApiProperty() @IsString() @MaxLength(64) ownerId!: string;
+  @ApiProperty({ maxLength: 200 }) @IsString() @MaxLength(200) displayName!: string;
+}
+export class CreatorProfileDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['PERSON', 'ORG'] }) ownerType!: string;
+  @ApiProperty() ownerId!: string;
+  @ApiProperty() displayName!: string;
+  @ApiProperty() verified!: boolean;
+  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) status!: string;
+  @ApiProperty() payoutReady!: boolean;
+  @ApiProperty() hasTaxInfo!: boolean;
+  @ApiPropertyOptional() contractRef?: string;
+}
+export class CreatorProfilePatchDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'SUSPENDED'] })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'SUSPENDED'])
+  status?: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() payoutReady?: boolean;
+  @ApiPropertyOptional({ maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  contractRef?: string;
+  @ApiPropertyOptional({
+    maxLength: 1000,
+    description: 'Private administrative tax/invoice reference, stored encrypted.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  taxInfo?: string;
+  @ApiProperty({ maxLength: 500 }) @IsString() @MaxLength(500) reason!: string;
+}
+export class CreatorSettlementBuildDto {
+  @ApiProperty({ pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' })
+  @Matches(/^20[0-9]{2}-(0[1-9]|1[0-2])$/)
+  period!: string;
+}
+export class CreatorSettlementPatchDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) taxWithheld!: number;
+  @ApiProperty({ enum: ['NOT_PROVIDED', 'RECEIVED', 'NOT_REQUIRED'] })
+  @IsIn(['NOT_PROVIDED', 'RECEIVED', 'NOT_REQUIRED'])
+  invoiceStatus!: string;
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  invoiceRef?: string;
+}
+export class MarketConsentInputDto extends MarketPurchaseInputDto {
+  @ApiProperty() @IsString() @MaxLength(64) guardianUserId!: string;
+}
+export class MarketConsentDto extends PlanRecordDto {
+  @ApiProperty() childUserId!: string;
+  @ApiProperty() guardianUserId!: string;
+  @ApiProperty() itemId!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() teamId!: string;
+  @ApiProperty() seasonId!: string;
+  @ApiProperty({ type: 'integer' }) amount!: number;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'] }) status!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
 }

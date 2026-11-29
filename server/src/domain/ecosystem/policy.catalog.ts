@@ -343,6 +343,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     object({ enabled: true, schoolName: false }),
   ),
   policy(
+    'market.commerce',
+    '创作者市场结算',
+    'market',
+    ['PLATFORM'],
+    'OBJECT_STRICT',
+    object({ paymentHours: 48, paymentFeeBps: 0 }),
+  ),
+  policy(
     'market.access',
     '创作者市场权限',
     'market',

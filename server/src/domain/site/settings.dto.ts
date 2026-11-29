@@ -418,6 +418,13 @@ export class UploadLimitsSettingDto {
   @IsObject()
   @ValidateNested()
   @Type(() => UploadLimitSettingDto)
+  MARKET_ASSET!: UploadLimitSettingDto;
+
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
   ASSESSMENT_AUDIO!: UploadLimitSettingDto;
 
   @ApiProperty({ type: UploadLimitSettingDto })

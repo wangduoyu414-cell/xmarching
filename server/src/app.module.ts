@@ -1,3 +1,8 @@
+import { MarketAccess } from './domain/ecosystem/market-access';
+import { Market } from './domain/ecosystem/market';
+import { MarketOrders } from './domain/ecosystem/market-orders';
+import { MarketRoyalties } from './domain/ecosystem/market-royalties';
+import { MarketDownload } from './domain/ecosystem/market-download';
 import { AssessmentsPublicController } from './api/public/assessments.controller';
 import { AssessmentsAdminController } from './api/admin/assessments.controller';
 import { Assessments } from './domain/courses/assessments';
@@ -512,6 +517,11 @@ import { CommunityProviders } from './infra/community-providers';
     Resumes,
     Assessments,
     AssessmentAccess,
+    MarketAccess,
+    Market,
+    MarketOrders,
+    MarketRoyalties,
+    MarketDownload,
     Alumni,
     ContentPackProviders,
     CompanionSources,

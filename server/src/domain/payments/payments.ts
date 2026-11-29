@@ -1,3 +1,4 @@
+import { MarketOrders } from '../ecosystem/market-orders';
 import { Settlements } from '../ecosystem/settlements';
 import { LearningOrders } from '../courses/learning-orders';
 import { OrgBilling } from '../ecosystem/org-billing';
@@ -43,6 +44,7 @@ export class Payments implements OnApplicationBootstrap {
     private readonly learning: LearningOrders,
     private readonly orgBilling: OrgBilling,
     private readonly settlements: Settlements,
+    private readonly market: MarketOrders,
     private readonly orderTransitions: OrderTransitions,
     private readonly registrations: Registrations,
     private readonly registrationTransitions: RegistrationTransitions,
@@ -71,6 +73,16 @@ export class Payments implements OnApplicationBootstrap {
     const actor = req
       ? { type: 'USER' as const, id: req.principal!.id, sessionId: req.principal!.sessionId }
       : { type: 'SYSTEM' as const, id: null };
+    if (type === 'MARKET_ORDER') {
+      const row = await this.market.locked(tx, id, actor);
+      return {
+        type,
+        row,
+        amount: row.amount,
+        currency: row.currency,
+        amountBase: row.amount,
+      } as const;
+    }
     if (type === 'MATCHING_DEAL') {
       const row = await this.settlements.locked(tx, id, actor);
       return {
@@ -127,6 +139,8 @@ export class Payments implements OnApplicationBootstrap {
     } as const;
   }
   private async resolve(type: PaymentBusinessType, no: string, userId?: string, byId = false) {
+    if (type === 'MARKET_ORDER')
+      return this.db.client.$transaction((tx) => this.market.resolve(tx, no, userId));
     if (type === 'MATCHING_DEAL')
       return this.db.client.$transaction((tx) => this.settlements.resolve(tx, no, userId));
     const row =
@@ -523,13 +537,15 @@ export class Payments implements OnApplicationBootstrap {
         if (input.status === 'PAID') {
           const authorized =
             b.row.status !== 'AWAITING_PAYMENT' ||
-            (b.type === 'MATCHING_DEAL'
-              ? await this.settlements.authorizeReceipt(tx, b.row)
-              : b.type === 'ORG_SUBSCRIPTION'
-                ? await this.orgBilling.authorizeReceipt(tx, b.row)
-                : b.type === 'LEARN_ORDER'
-                  ? await this.learning.authorizeReceipt(tx, b.row)
-                  : true);
+            (b.type === 'MARKET_ORDER'
+              ? await this.market.authorizeReceipt(tx, b.row)
+              : b.type === 'MATCHING_DEAL'
+                ? await this.settlements.authorizeReceipt(tx, b.row)
+                : b.type === 'ORG_SUBSCRIPTION'
+                  ? await this.orgBilling.authorizeReceipt(tx, b.row)
+                  : b.type === 'LEARN_ORDER'
+                    ? await this.learning.authorizeReceipt(tx, b.row)
+                    : true);
           const late =
             !authorized ||
             p.status !== 'CREATED' ||
@@ -548,7 +564,9 @@ export class Payments implements OnApplicationBootstrap {
               paidAt: paidAt.toISOString(),
               remark: (gateway?.provider ?? 'MOCK') + ' ' + input.transactionId,
             };
-            if (b.type === 'MATCHING_DEAL') {
+            if (b.type === 'MARKET_ORDER') {
+              await this.market.paid(tx, b.row.id, p.id, p.amount, p.currency);
+            } else if (b.type === 'MATCHING_DEAL') {
               await this.settlements.paid(tx, b.row.id, p.id, p.amount, p.currency, paidAt);
             } else if (b.type === 'ORG_SUBSCRIPTION') {
               if (
@@ -606,7 +624,10 @@ export class Payments implements OnApplicationBootstrap {
           else {
             exception = null;
             const value = { amount: p.refundAmount!, remark: p.refundRemark!, restock: p.restock };
-            if (b.type === 'MATCHING_DEAL') {
+            if (b.type === 'MARKET_ORDER') {
+              if (p.refundAmount !== p.amount) throw new BizException('VALIDATION_FAILED');
+              await this.market.refunded(tx, b.row.id, p.refundAmount);
+            } else if (b.type === 'MATCHING_DEAL') {
               if (p.refundAmount !== p.amount) throw new BizException('VALIDATION_FAILED');
               await this.settlements.refunded(tx, b.row.id, p.refundAmount);
             } else if (b.type === 'ORG_SUBSCRIPTION') {
@@ -715,15 +736,17 @@ export class Payments implements OnApplicationBootstrap {
           !p ||
           (!p.exception?.includes('LATE') &&
             !(
-              type === 'MATCHING_DEAL'
-                ? ['REFUNDING']
-                : type === 'ORG_SUBSCRIPTION'
-                  ? ['ACTIVE', 'GRACE', 'EXPIRED']
-                  : type === 'ORDER'
-                    ? ['PAID', 'SHIPPED', 'COMPLETED']
-                    : type === 'LEARN_ORDER'
-                      ? ['PAID']
-                      : ['CONFIRMED']
+              type === 'MARKET_ORDER'
+                ? ['PAID']
+                : type === 'MATCHING_DEAL'
+                  ? ['REFUNDING']
+                  : type === 'ORG_SUBSCRIPTION'
+                    ? ['ACTIVE', 'GRACE', 'EXPIRED']
+                    : type === 'ORDER'
+                      ? ['PAID', 'SHIPPED', 'COMPLETED']
+                      : type === 'LEARN_ORDER'
+                        ? ['PAID']
+                        : ['CONFIRMED']
             ).includes(b.row.status))
         )
           throw new BizException('INVALID_STATE_TRANSITION');
@@ -735,12 +758,14 @@ export class Payments implements OnApplicationBootstrap {
         )
           throw new BizException('VALIDATION_FAILED');
         if (
-          (['LEARN_ORDER', 'ORG_SUBSCRIPTION', 'MATCHING_DEAL'].includes(type) &&
+          (['MARKET_ORDER', 'LEARN_ORDER', 'ORG_SUBSCRIPTION', 'MATCHING_DEAL'].includes(type) &&
             (input.amount !== p.amount || input.restock)) ||
           input.amount > p.amount ||
           (type === 'REGISTRATION' && input.restock)
         )
           throw new BizException('VALIDATION_FAILED');
+        if (b.type === 'MARKET_ORDER' && !p.exception?.includes('LATE'))
+          await this.market.refundAllowed(tx, b.row);
         if (p.status === 'REFUNDING') {
           if (
             p.refundAmount !== input.amount ||

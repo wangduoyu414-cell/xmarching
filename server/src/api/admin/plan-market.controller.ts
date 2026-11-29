@@ -1,253 +1,306 @@
-import { PlanMutation } from '../../common/plan-mutation';
-import { Controller, Body, Query, Get, Post, Patch, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  Controller,
+  Body,
+  Query,
+  Get,
+  Post,
+  Patch,
+  HttpCode,
+  Param,
+  Req,
+  Header,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiExtension } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { HttpRequest } from '../../common/http';
+import { Idempotency } from '../../common/redis-tools';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { Market } from '../../domain/ecosystem/market';
+import { MarketOrders } from '../../domain/ecosystem/market-orders';
+import { MarketRoyalties } from '../../domain/ecosystem/market-royalties';
+import { MarketDownload } from '../../domain/ecosystem/market-download';
+import { Payments } from '../../domain/payments/payments';
+import { Env } from '../../config/env';
+import { learningPaymentView } from '../../domain/courses/learning-payment';
 import {
+  CreatorProfileDto,
+  CreatorProfilePatchDto,
+  CreatorSettlementBuildDto,
+  CreatorSettlementDto,
+  CreatorSettlementPatchDto,
   MarketItemDto,
+  MarketLicenseDto,
+  RevenueShareRuleDto,
   RevenueShareRuleInputDto,
   RevenueShareRulePatchDto,
-  RevenueShareRuleDto,
-  CreatorSettlementDto,
 } from '../../domain/ecosystem/market.dto';
-import { PlanDecisionDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
-
-@ApiTags('Plan · market · admin')
+import {
+  PlanDecisionDto,
+  PlanFileDto,
+  PlanListQueryDto,
+  PlanPaymentDto,
+  PlanVersionDto,
+} from '../../domain/ecosystem/shared.dto';
+import { OnlineRefundDto, PaymentViewDto } from '../../domain/payments/payment.dto';
+@ApiTags('Creator market admin')
 @AdminAudience()
 @Controller('/api/admin/v1')
 export class PlanMarketAdminController {
-  @Get('creator-settlements')
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_getCreatorSettlements',
-    summary: 'DRAFT · GET /api/admin/v1/creator-settlements',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:read')
-  @ApiDataResponse(CreatorSettlementDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCreatorSettlements(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_getCreatorSettlements',
-    });
-  }
-
-  @Get('revenue-share-rules')
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_getRevenueShareRules',
-    summary: 'DRAFT · GET /api/admin/v1/revenue-share-rules',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:read')
-  @ApiDataResponse(RevenueShareRuleDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRevenueShareRules(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_getRevenueShareRules',
-    });
-  }
-
-  @Post('revenue-share-rules')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_postRevenueShareRules',
-    summary: 'DRAFT · POST /api/admin/v1/revenue-share-rules',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:write')
-  @HttpCode(200)
-  @ApiDataResponse(RevenueShareRuleDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postRevenueShareRules(@Body() _input: RevenueShareRuleInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_postRevenueShareRules',
-    });
-  }
-
+  constructor(
+    private readonly market: Market,
+    private readonly orders: MarketOrders,
+    private readonly royalties: MarketRoyalties,
+    private readonly downloads: MarketDownload,
+    private readonly payments: Payments,
+    private readonly env: Env,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('market/items')
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_getMarketItems',
-    summary: 'DRAFT · GET /api/admin/v1/market/items',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_getMarketItems' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MarketItemDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMarketItems(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_getMarketItems',
-    });
+  async getMarketItems(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.market.list(req.principal!, q, true);
   }
-
   @Get('market/items/:id')
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_getMarketItemsId',
-    summary: 'DRAFT · GET /api/admin/v1/market/items/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_market:read')
-  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({ operationId: 'PlanMarketAdminController_getMarketItemsId' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MarketItemDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getMarketItemsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_getMarketItemsId',
-    });
+  async getMarketItemsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.market.detail(req.principal!, id, true);
   }
-
+  @Get('market/items/:id/files/:fileId')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_asset' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanFileDto)
+  async asset(@Req() req: HttpRequest, @Param('id') id: string, @Param('fileId') fileId: string) {
+    return this.market.asset(req.principal!, id, fileId);
+  }
   @Post('market/items/:id/review')
+  @Header('Cache-Control', 'no-store')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_postMarketItemsIdReview',
-    summary: 'DRAFT · POST /api/admin/v1/market/items/{id}/review',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:write')
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_postMarketItemsIdReview' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MarketItemDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postMarketItemsIdReview(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_postMarketItemsIdReview',
-    });
+  async postMarketItemsIdReview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.market.review(req.principal!, id, input, auditActor(req)),
+    );
   }
-
-  @Get('creator-settlements/:id')
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_getCreatorSettlementsId',
-    summary: 'DRAFT · GET /api/admin/v1/creator-settlements/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Get('creator-profiles')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_market:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(CreatorSettlementDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getCreatorSettlementsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_getCreatorSettlementsId',
-    });
+  @ApiOperation({ operationId: 'PlanMarketAdminController_profiles' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorProfileDto, { page: true })
+  async profiles(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.market.profiles(req.principal!, q);
   }
-
-  @Get('revenue-share-rules/:id')
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_getRevenueShareRulesId',
-    summary: 'DRAFT · GET /api/admin/v1/revenue-share-rules/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:read')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(RevenueShareRuleDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getRevenueShareRulesId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_getRevenueShareRulesId',
-    });
-  }
-
-  @Patch('revenue-share-rules/:id')
+  @Patch('creator-profiles/:id')
+  @Header('Cache-Control', 'no-store')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_patchRevenueShareRulesId',
-    summary: 'DRAFT · PATCH /api/admin/v1/revenue-share-rules/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:write')
-  @ApiParam({ name: 'id', type: String })
-  @ApiDataResponse(RevenueShareRuleDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  patchRevenueShareRulesId(@Body() _input: RevenueShareRulePatchDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_patchRevenueShareRulesId',
-    });
-  }
-
-  @Post('creator-settlements/:id/approve')
-  @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMarketAdminController_postCreatorSettlementsIdApprove',
-    summary: 'DRAFT · POST /api/admin/v1/creator-settlements/{id}/approve',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_market:write')
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_profilePatch' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorProfileDto)
+  async profilePatch(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CreatorProfilePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.market.profilePatch(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Get('market/licenses')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_licenses' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MarketLicenseDto, { page: true })
+  async licenses(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.orders.list(req.principal!, q);
+  }
+  @Get('market/licenses/:id')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_license' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MarketLicenseDto)
+  async license(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.orders.get(req.principal!, id);
+  }
+  @Get('market/licenses/:id/payment')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_payment' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PaymentViewDto, { nullable: true })
+  async payment(@Req() req: HttpRequest, @Param('id') id: string) {
+    await this.orders.get(req.principal!, id);
+    return this.payments.status('MARKET_ORDER', id);
+  }
+  @Post('market/licenses/:id/refund')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_refund' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanPaymentDto, { nullable: true })
+  async refund(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: OnlineRefundDto) {
+    return planWrite(this.idem, req, async () =>
+      learningPaymentView(await this.payments.refund('MARKET_ORDER', id, input, auditActor(req))),
+    );
+  }
+  @Get('revenue-share-rules')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_getRevenueShareRules' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(RevenueShareRuleDto, { page: true })
+  async getRevenueShareRules(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.royalties.rules(req.principal!, q);
+  }
+  @Get('revenue-share-rules/:id')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_getRevenueShareRulesId' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(RevenueShareRuleDto)
+  async getRevenueShareRulesId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.royalties.rules(req.principal!, new PlanListQueryDto(), id);
+  }
+  @Post('revenue-share-rules')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_postRevenueShareRules' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(RevenueShareRuleDto)
+  async postRevenueShareRules(@Req() req: HttpRequest, @Body() input: RevenueShareRuleInputDto) {
+    return planWrite(this.idem, req, () =>
+      this.royalties.saveRule(req.principal!, input, auditActor(req)),
+    );
+  }
+  @Patch('revenue-share-rules/:id')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_patchRevenueShareRulesId' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(RevenueShareRuleDto)
+  async patchRevenueShareRulesId(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: RevenueShareRulePatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.royalties.saveRule(req.principal!, input, auditActor(req), id),
+    );
+  }
+  @Get('creator-settlements')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_getCreatorSettlements' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorSettlementDto, { page: true })
+  async getCreatorSettlements(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.royalties.list(req.principal!, q);
+  }
+  @Get('creator-settlements/:id')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_market:read')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_getCreatorSettlementsId' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(CreatorSettlementDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postCreatorSettlementsIdApprove(@Body() _input: PlanDecisionDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'market',
-      operationId: 'PlanMarketAdminController_postCreatorSettlementsIdApprove',
-    });
+  async getCreatorSettlementsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.royalties.list(req.principal!, new PlanListQueryDto(), id);
+  }
+  @Post('creator-settlements/build')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_build' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorSettlementDto, { array: true })
+  async build(@Req() req: HttpRequest, @Body() input: CreatorSettlementBuildDto) {
+    return planWrite(this.idem, req, () =>
+      this.royalties.build(req.principal!, input.period, auditActor(req)),
+    );
+  }
+  @Patch('creator-settlements/:id')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_patch' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorSettlementDto)
+  async patch(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CreatorSettlementPatchDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.royalties.patch(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('creator-settlements/:id/approve')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_postCreatorSettlementsIdApprove' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorSettlementDto)
+  async postCreatorSettlementsIdApprove(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanDecisionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.royalties.approve(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('creator-settlements/:id/pay')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_market:write')
+  @ApiOperation({ operationId: 'PlanMarketAdminController_pay' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CreatorSettlementDto)
+  async pay(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanVersionDto) {
+    return planWrite(this.idem, req, () =>
+      this.royalties.pay(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

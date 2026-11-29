@@ -2,6 +2,12 @@
 
 本文件合并旧模块报告，只保留接入约定；完成状态和日志见 [总进度表](build-tracker.md)，默认值见 [业务假设](backend-questions.md)，发布限制见 [验收站维护](../../deploy/beijing-acceptance/README.md)。旧执行过程由 Git 历史保留。
 
+## WP3.10 创作者市场
+
+- 工作室先 `GET/POST studio/creators` 建立本人 PERSON 或当前管理 ORG 的档案；`studio/items` 创建/修改后为 DRAFT，`POST studio/items/{id}/submit` 带 version 送审。上传使用 MARKET_ASSET（私有 PDF/GLB），公开商品 fileIds 始终为空；免费公开课程时间轴可作预览。
+- `POST market/items/{id}/purchase` 必填 itemVersion、expectedAmount、teamId、seasonId；未成年人先请求 `/consent`，监护人从 `me/market-consents` 查看并 `/market-consents/{id}/decide`，购买携 guardianConsentId。`licenses/{id}/pay`、`/payment`、`/cancel` 沿用支付/版本 DTO，`GET me/licenses` 查本人授权。
+- `GET licenses/{id}/download` 返回需本人登录的 `/file` ZIP 链接（不提供公共永久地址）；PDF 为可见买方水印，GLB 含授权元数据。`studio/sales` 是原始成交额，退款净额看 `studio/settlements`；后台 `/ecosystem/market` 支持审核、规则、收款资料、退款和月结。功能默认关；支付与打款仅 MOCK，待前台接通再联合部署。
+
 ## 基础与档案接法（合并旧模块报告）
 
 - 共用登录：学堂和官网都调用根路径 `/api/v1/auth/*`；`/me` 成功后设置 `localStorage.xm_signed_in=1`，401 后清除。标记只决定前端是否尝试恢复会话，不授予权限。

@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  MARKET_ASSET
   ASSESSMENT_AUDIO
   IM_MEDIA
   MATCHING_ATTACHMENT
@@ -2304,6 +2305,7 @@ model EventResult {
 }
 
 enum PaymentBusinessType {
+  MARKET_ORDER
   ORDER
   REGISTRATION
   LEARN_ORDER
@@ -4447,4 +4449,129 @@ model AssessmentConsent {
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
   @@unique([userId,kind])
   @@map("assessment_consents")
+}
+
+model CreatorProfile {
+  id String @id @db.Char(26)
+  ownerType String @map("owner_type") @db.VarChar(10)
+  ownerId String @map("owner_id") @db.Char(26)
+  displayName String @map("display_name") @db.VarChar(200)
+  status String @default("ACTIVE") @db.VarChar(20)
+  contractRef String? @map("contract_ref") @db.VarChar(64)
+  payoutRefCipher String? @map("payout_ref_cipher") @db.Text
+  taxInfoCipher String? @map("tax_info_cipher") @db.Text
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([ownerType,ownerId])
+  @@map("creator_profiles")
+}
+model MarketItem {
+  id String @id @db.Char(26)
+  creatorId String @map("creator_id") @db.Char(26)
+  kind String @db.VarChar(25)
+  title String @db.VarChar(200)
+  description String @db.Text
+  previewTimelineId String? @map("preview_timeline_id") @db.Char(26)
+  fileIds Json @map("file_ids")
+  price Int
+  currency String @default("CNY") @db.Char(3)
+  status String @default("DRAFT") @db.VarChar(20)
+  reason String? @db.Text
+  reviewedBy String? @map("reviewed_by") @db.Char(26)
+  reviewedAt DateTime? @map("reviewed_at") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([creatorId,status])
+  @@index([status,createdAt])
+  @@map("market_items")
+}
+model MarketLicense {
+  id String @id @db.Char(26)
+  itemId String @map("item_id") @db.Char(26)
+  creatorId String @map("creator_id") @db.Char(26)
+  buyerUserId String @map("buyer_user_id") @db.Char(26)
+  teamId String @map("team_id") @db.Char(26)
+  seasonId String @map("season_id") @db.Char(26)
+  itemVersion Int @map("item_version")
+  title String @db.VarChar(200)
+  fileIds Json @map("file_ids")
+  watermarkCode String @unique @map("watermark_code") @db.VarChar(64)
+  amount Int
+  currency String @default("CNY") @db.Char(3)
+  creatorRateBps Int @map("creator_rate_bps")
+  feeRateBps Int @map("fee_rate_bps")
+  fees Int @default(0)
+  creatorAmount Int @default(0) @map("creator_amount")
+  guardianConsentId String? @map("guardian_consent_id") @db.Char(26)
+  status String @default("AWAITING_PAYMENT") @db.VarChar(20)
+  paymentDeadlineAt DateTime? @map("payment_deadline_at") @db.DateTime(3)
+  paymentId String? @unique @map("payment_id") @db.Char(26)
+  paidAt DateTime? @map("paid_at") @db.DateTime(3)
+  refundedAt DateTime? @map("refunded_at") @db.DateTime(3)
+  settlementId String? @map("settlement_id") @db.Char(26)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([itemId,teamId,seasonId,status])
+  @@index([buyerUserId,createdAt])
+  @@index([creatorId,paidAt,settlementId])
+  @@index([status,paymentDeadlineAt])
+  @@map("market_licenses")
+}
+model RevenueShareRule {
+  id String @id @db.Char(26)
+  level String @db.VarChar(20)
+  refId String @map("ref_id") @db.VarChar(64)
+  creatorRateBps Int @map("creator_rate_bps")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([level,refId])
+  @@map("revenue_share_rules")
+}
+model CreatorSettlement {
+  id String @id @db.Char(26)
+  creatorId String @map("creator_id") @db.Char(26)
+  period String @db.Char(7)
+  gross Int
+  fees Int
+  refunds Int
+  net Int
+  creatorAmount Int @map("creator_amount")
+  taxWithheld Int @default(0) @map("tax_withheld")
+  invoiceStatus String @default("NOT_PROVIDED") @map("invoice_status") @db.VarChar(20)
+  invoiceRef String? @map("invoice_ref") @db.VarChar(200)
+  status String @default("DRAFT") @db.VarChar(20)
+  currency String @default("CNY") @db.Char(3)
+  provider String @default("MOCK") @db.VarChar(20)
+  requestNo String @unique @map("request_no") @db.Char(26)
+  reference String? @db.VarChar(200)
+  paidAt DateTime? @map("paid_at") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([creatorId,period])
+  @@map("creator_settlements")
+}
+model MarketPurchaseConsent {
+  id String @id @db.Char(26)
+  childUserId String @map("child_user_id") @db.Char(26)
+  guardianUserId String @map("guardian_user_id") @db.Char(26)
+  bindingId String @map("binding_id") @db.Char(26)
+  itemId String @map("item_id") @db.Char(26)
+  itemVersion Int @map("item_version")
+  teamId String @map("team_id") @db.Char(26)
+  seasonId String @map("season_id") @db.Char(26)
+  amount Int
+  currency String @db.Char(3)
+  status String @default("PENDING") @db.VarChar(20)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  decidedAt DateTime? @map("decided_at") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@index([guardianUserId,status])
+  @@index([childUserId,status])
+  @@map("market_purchase_consents")
 }

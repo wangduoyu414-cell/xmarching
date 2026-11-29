@@ -174,6 +174,7 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   'ranking.config': { officialSortBy: 'LATEST' },
   'upload.limits': Object.fromEntries(
     [
+      ['MARKET_ASSET', ['application/pdf', 'model/gltf-binary'], 20, 'PRIVATE'],
       [
         'ASSESSMENT_AUDIO',
         ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm', 'audio/wav'],

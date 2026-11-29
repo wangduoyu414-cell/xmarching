@@ -1,3 +1,5 @@
+import { marketPdf } from '../ecosystem/market-watermark';
+import { MarketAccess } from '../ecosystem/market-access';
 import { lockConfiguration } from '../site/configuration';
 import { AssessmentAccess } from '../courses/assessment-access';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
@@ -31,6 +33,7 @@ export class Files implements OnApplicationBootstrap {
   constructor(
     private readonly db: Db,
     private readonly assessmentAccess: AssessmentAccess,
+    private readonly marketAccess: MarketAccess,
     private readonly providers: Providers,
     private readonly settings: Settings,
     private readonly jobs: Jobs,
@@ -74,6 +77,7 @@ export class Files implements OnApplicationBootstrap {
     const limit = await this.limit(purpose);
     if (
       [
+        'MARKET_ASSET',
         'ASSESSMENT_AUDIO',
         'IM_MEDIA',
         'ORG_INVOICE',
@@ -105,8 +109,10 @@ export class Files implements OnApplicationBootstrap {
     });
     await this.db.client.$transaction(
       async (tx) => {
-        if (purpose === 'ASSESSMENT_AUDIO') await lockConfiguration(tx);
+        if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET')
+          await lockConfiguration(tx);
         await this.writer(tx, p);
+        if (purpose === 'MARKET_ASSET') await this.marketAccess.upload(tx, p);
         if (purpose === 'ASSESSMENT_AUDIO')
           await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
         if (
@@ -219,7 +225,8 @@ export class Files implements OnApplicationBootstrap {
         async (tx) => {
           const purpose = (await tx.file.findUnique({ where: { id }, select: { purpose: true } }))
             ?.purpose;
-          if (purpose === 'ASSESSMENT_AUDIO') await lockConfiguration(tx);
+          if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET')
+            await lockConfiguration(tx);
           await this.writer(tx, p);
           await tx.$queryRaw`SELECT id FROM files WHERE id=${id} FOR UPDATE`;
           const file = await tx.file.findUnique({ where: { id } });
@@ -229,6 +236,7 @@ export class Files implements OnApplicationBootstrap {
             file.ownerId !== p.id
           )
             throw new BizException('NOT_FOUND');
+          if (file.purpose === 'MARKET_ASSET') await this.marketAccess.upload(tx, p);
           if (file.purpose === 'ASSESSMENT_AUDIO')
             await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
           if (file.status !== 'PENDING') throw new BizException('FILE_NOT_READY');
@@ -250,7 +258,7 @@ export class Files implements OnApplicationBootstrap {
                   file.bucket,
                   pending,
                   0,
-                  file.purpose === 'GEAR_MODEL_3D' ? head.size - 1 : 65535,
+                  file.mime === 'model/gltf-binary' ? head.size - 1 : 65535,
                   head.etag,
                 ),
                 file.mime,
@@ -261,6 +269,21 @@ export class Files implements OnApplicationBootstrap {
               )
                 throw new BizException('FILE_NOT_READY');
               throw e;
+            }
+          }
+          if (dimensions && file.purpose === 'MARKET_ASSET' && file.mime === 'application/pdf') {
+            try {
+              await marketPdf(
+                await this.providers.storage.readRange(
+                  file.bucket,
+                  pending,
+                  0,
+                  head.size - 1,
+                  head.etag!,
+                ),
+              );
+            } catch {
+              dimensions = null;
             }
           }
           if (dimensions && file.purpose === 'YEARBOOK_COVER') {
@@ -444,9 +467,13 @@ export class Files implements OnApplicationBootstrap {
     if (!file) throw new BizException('NOT_FOUND');
     // Homework URLs are issued only after checking submission scope, policy and retention.
     if (
-      ['ASSESSMENT_AUDIO', 'IM_MEDIA', 'MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'].includes(
-        file.purpose,
-      ) ||
+      [
+        'MARKET_ASSET',
+        'ASSESSMENT_AUDIO',
+        'IM_MEDIA',
+        'MATCHING_ATTACHMENT',
+        'OPPORTUNITY_ATTACHMENT',
+      ].includes(file.purpose) ||
       file.purpose.startsWith('HOMEWORK_')
     )
       throw new BizException('NOT_FOUND');

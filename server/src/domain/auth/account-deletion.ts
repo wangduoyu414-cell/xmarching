@@ -6,6 +6,7 @@ import { OAuthPlatforms } from '../../infra/oauth-platforms';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
 import { Jobs } from '../../jobs/jobs';
+import { marketDeletionBlockers, deleteMarketAccount } from '../ecosystem/market-deletion';
 import { deleteCommunityAccount } from '../ecosystem/community-deletion';
 import { pendingObjectKey } from '../files/files';
 import { Notifications } from '../notifications/notifications';
@@ -67,6 +68,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
     }
     for (const order of learning)
       result.push({ type: 'LEARN_ORDER', refNo: order.id, status: order.status });
+    result.push(...(await marketDeletionBlockers(tx, id)));
     return result;
   }
   async state(id: string) {
@@ -306,6 +308,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { userId: user.id },
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
+          await deleteMarketAccount(tx, user.id);
           await deleteCommunityAccount(tx, user.id);
           await tx.participationCard.deleteMany({ where: { userId: user.id } });
           await tx.alumniPreference.deleteMany({ where: { userId: user.id } });

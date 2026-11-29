@@ -3,6 +3,12 @@ import { BizException } from '../common/errors/biz.exception';
 export interface SettlementProvider {
   readonly name: string;
   open(orgId: string): Promise<{ accountRef: string }>;
+  payout(input: {
+    requestNo: string;
+    accountRef: string;
+    amount: number;
+    currency: string;
+  }): Promise<{ reference: string; amount: number; currency: string }>;
   split(input: {
     requestNo: string;
     paymentId: string;
@@ -19,6 +25,20 @@ export class SettlementProviders {
   readonly adapter: SettlementProvider = {
     name: 'MOCK',
     open: async (orgId) => ({ accountRef: 'mock-org:' + orgId }),
+    payout: async (input) => {
+      if (
+        !input.accountRef.startsWith('mock-org:') ||
+        input.currency !== 'CNY' ||
+        !Number.isSafeInteger(input.amount) ||
+        input.amount < 0
+      )
+        throw new BizException('VALIDATION_FAILED');
+      return {
+        reference: 'mock-payout:' + input.requestNo,
+        amount: input.amount,
+        currency: input.currency,
+      };
+    },
     split: async (input) => {
       if (
         !input.accountRef.startsWith('mock-org:') ||
