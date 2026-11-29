@@ -1,3 +1,7 @@
+import { AssessmentsPublicController } from './api/public/assessments.controller';
+import { AssessmentsAdminController } from './api/admin/assessments.controller';
+import { Assessments } from './domain/courses/assessments';
+import { AssessmentAccess } from './domain/courses/assessment-access';
 import { AlumniAdminController } from './api/admin/alumni.controller';
 import { AlumniPublicController } from './api/public/alumni.controller';
 import { Alumni } from './domain/ecosystem/alumni';
@@ -287,6 +291,8 @@ import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
+    AssessmentsPublicController,
+    AssessmentsAdminController,
     AlumniAdminController,
     AlumniPublicController,
     PlanCompanionPublicController,
@@ -504,6 +510,8 @@ import { CommunityProviders } from './infra/community-providers';
     SettlementWorker,
     SettlementProviders,
     Resumes,
+    Assessments,
+    AssessmentAccess,
     Alumni,
     ContentPackProviders,
     CompanionSources,

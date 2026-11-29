@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  ASSESSMENT_AUDIO
   IM_MEDIA
   MATCHING_ATTACHMENT
   OPPORTUNITY_ATTACHMENT
@@ -4416,4 +4417,34 @@ model AlumniPreference {
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
   @@index([opportunityDigest,lastDigestWeek])
   @@map("alumni_preferences")
+}
+
+model Assessment {
+  id String @id @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  lessonId String @map("lesson_id") @db.Char(26)
+  kind String @db.VarChar(10)
+  score Float
+  completion Float?
+  metrics Json
+  rawFileId String? @unique @map("raw_file_id") @db.Char(26)
+  rawExpiresAt DateTime? @map("raw_expires_at") @db.DateTime(3)
+  consentId String? @map("consent_id") @db.Char(26)
+  checkInIds Json @default("[]") @map("check_in_ids")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@index([userId,createdAt])
+  @@index([lessonId,createdAt])
+  @@index([rawExpiresAt])
+  @@map("assessments")
+}
+model AssessmentConsent {
+  id String @id @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  kind String @db.VarChar(10)
+  accepted Boolean @default(false)
+  noticeVersion Int @default(1) @map("notice_version")
+  version Int @default(1)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([userId,kind])
+  @@map("assessment_consents")
 }

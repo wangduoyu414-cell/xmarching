@@ -272,6 +272,38 @@ export class CheckIns implements OnModuleInit {
       });
     return checkView({ ...row, stampCodes: newCodes });
   }
+  async onAssessment(
+    tx: GraphTx,
+    userId: string,
+    lessonId: string,
+    kind: string,
+    completion: number,
+  ) {
+    const members = await tx.teamMember.findMany({
+      where: {
+        ...currentMemberWhere(userId),
+        role: { in: ['MEMBER', 'SECTION_LEADER', 'LEADER'] },
+      },
+      select: { teamId: true },
+    });
+    const teams = await tx.team.findMany({
+      where: { id: { in: members.map((m) => m.teamId) }, deletedAt: null, mergedIntoId: null },
+      select: { id: true },
+    });
+    const scopes: (string | undefined)[] = teams.length ? teams.map((t) => t.id) : [undefined];
+    const ids: string[] = [];
+    for (const teamId of scopes) {
+      if (completion < (await this.rules(tx, teamId)).completionPercent) continue;
+      const check = await this.createTx(tx, userId, {
+        lessonId,
+        teamId,
+        method: kind === 'POSE' ? 'FOLLOW_ALONG' : 'AUDIO',
+        completion,
+      });
+      ids.push(check.id);
+    }
+    return ids;
+  }
   async onLiveAttendance(tx: GraphTx, userId: string, scope: { teamId?: string; campId?: string }) {
     if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled) return;
     // A scope manager can host without being a student member; award their personal day.

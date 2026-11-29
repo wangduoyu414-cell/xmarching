@@ -265,6 +265,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     object({ enabled: true, retentionDays: 180, viewers: 'TEAM_TEACHERS' }),
   ),
   policy(
+    'assessment.storage',
+    '测评原始录音保存',
+    'learning',
+    ['PLATFORM', 'SCHOOL'],
+    'OBJECT_STRICT',
+    object({ rawRetentionDays: 30 }),
+  ),
+  policy(
     'assessment.audio',
     '录音评测',
     'learning',

@@ -1,3 +1,4 @@
+import { AssessmentsPage } from './ecosystem/AssessmentsPage';
 import { AlumniPage } from './ecosystem/AlumniPage';
 import { EventOperationsPage } from './ecosystem/EventOperationsPage';
 import { CompanionPage } from './ecosystem/CompanionPage';
@@ -91,6 +92,7 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/ecosystem/terms': () => <SearchPage />,
   '/ecosystem/claims': () => <ClaimsPage />,
   '/learning/workshop': () => <CurriculumPage />,
+  '/learning/assessments': () => <AssessmentsPage />,
   '/learning/homework': () => <HomeworkPage />,
   '/learning/access': () => <LearningCommercePage />,
   '/learning/camps': () => <CampsPage />,

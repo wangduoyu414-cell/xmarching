@@ -633,6 +633,33 @@ export const ecosystemCatalog = {
       description: '录像作业',
     },
     {
+      key: 'assessment.storage',
+      label: '测评原始录音保存',
+      feature: 'learning',
+      scopes: ['PLATFORM', 'SCHOOL'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'rawRetentionDays',
+            value: '30',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'rawRetentionDays',
+            value: '30',
+          },
+        ],
+      },
+      options: [],
+      description: '测评原始录音保存',
+    },
+    {
       key: 'assessment.audio',
       label: '录音评测',
       feature: 'learning',

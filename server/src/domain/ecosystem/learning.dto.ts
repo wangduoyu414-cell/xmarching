@@ -570,6 +570,17 @@ export class ChallengeDto extends PlanRecordDto {
 }
 
 export class AssessmentInputDto {
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 100,
+    description: 'Client-reported completion; POSE defaults to score.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  completion?: number;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -602,6 +613,11 @@ export class AssessmentInputDto {
 }
 
 export class AssessmentDto {
+  @ApiProperty({ enum: ['CLIENT_REPORTED'] }) source!: 'CLIENT_REPORTED';
+  @ApiProperty({ type: [String] }) checkInIds!: string[];
+  @ApiPropertyOptional({ minimum: 0, maximum: 100 }) completion?: number;
+  @ApiPropertyOptional({ format: 'date-time' }) rawExpiresAt?: string;
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })

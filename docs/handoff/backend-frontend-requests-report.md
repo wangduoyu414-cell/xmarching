@@ -181,3 +181,10 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 老师 GET/POST `/teams/{id}/graduations`，列表 state=CURRENT/ALUMNI/ALL；提交 members[{id,version}]、reason、可选 graduatedAt/lastShowId。POST `/team-members/{id}/graduation/revoke` 带 version/reason。后台同路径及 `/ecosystem/alumni`。
 - 本人 GET `/me/alumni`，POST `/me/alumni/{id}/poster` 返回既有 ResumeExportDto（私有下载）；GET/PATCH `/me/alumni/preferences` 用 opportunityDigest/version 自愿订阅，GET `/me/alumni/opportunities` 分页查看。均不缓存，写请求带幂等键。最后一场不足署名整批拒绝；毕业撤销后停止重放原海报。
 - 本地 1 条关键端到端、8 规则/契约、后台构建、实际海报及演示幂等通过；首次测试因夹具漏必填字段未执行，修复后通过。测试前台未启，缓存刷新任务失败单列，前台与北京联合验收未完成。
+
+## 设备端跟练与录音结果（WP3.8 / WP3.9）
+
+- GET `/me/assessment-consents` 显示 notice、enabled、guardianRequired/Approved；家长同意沿用 `/guardians/consents` 的 CAMERA/RAW_AUDIO 请求。本人明确同意后 PATCH `/me/assessment-consents {kind,accepted,version}`，随时可撤回。
+- POST `/assessments {lessonId,kind,score,metrics,completion?,rawFileId?,consentId?}`；metrics 使用 `{key,value}` 数值字符串，白名单见 backend-questions。响应 source=CLIENT_REPORTED、checkInIds；未达到阈值或无完成度仍可保存练习结果。
+- GET `/me/assessments` 查本人，DELETE `/me/assessments/{id}` 删除。策略允许且同意后才上传 purpose=ASSESSMENT_AUDIO；读取 `/me/assessments/{id}/audio` 短期私有地址，不调用通用 files/url。摄像头只在设备处理。后台 `/learning/assessments` 只读结果。
+- 1 关键端到端、8 规则/契约、后台构建及演示通过；首轮夹具枚举编译失败和后台 JSX 已修复。不代表微信真机、15fps 或节拍器准确性通过；FR-20–30 无新增状态变化，北京未更新。

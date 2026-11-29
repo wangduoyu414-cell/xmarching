@@ -1,3 +1,4 @@
+import { Assessments } from '../../domain/courses/assessments';
 import { CheckInWallQueryDto, TeamRankingQueryDto } from '../../domain/courses/checkins.dto';
 import { PlanVersionDto } from '../../domain/ecosystem/shared.dto';
 import { LearningOrders } from '../../domain/courses/learning-orders';
@@ -46,10 +47,9 @@ import {
 import { PlanOkDto } from '../../domain/ecosystem/shared.dto';
 import { PlanMutation } from '../../common/plan-mutation';
 import { Controller, Body, Query, Get, Post, HttpCode, Param, Req, Header } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
 import { BizException } from '../../common/errors/biz.exception';
 import {
   LearnLessonDto,
@@ -87,6 +87,7 @@ import {
 @Controller('/api/v1')
 export class PlanLearningPublicController {
   constructor(
+    private readonly assessments: Assessments,
     private readonly commerce: LearningCommerce,
     private readonly learningOrders: LearningOrders,
     private readonly payments: Payments,
@@ -100,25 +101,20 @@ export class PlanLearningPublicController {
   ) {}
   @Post('assessments')
   @PlanMutation()
+  @TransactionalAudit()
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postAssessments',
-    summary: 'DRAFT · POST /api/v1/assessments',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
+    summary: 'Save client-reported practice results',
   })
-  @ApiExtension('x-implementation', 'draft')
+  @ApiExtension('x-implementation', 'implemented')
   @HttpCode(200)
   @ApiDataResponse(AssessmentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postAssessments(@Body() _input: AssessmentInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'learning',
-      operationId: 'PlanLearningPublicController_postAssessments',
-    });
+  async postAssessments(@Req() req: HttpRequest, @Body() input: AssessmentInputDto) {
+    await this.assessments.authorize(req.principal!, input);
+    return planWrite(this.idem, req, () =>
+      this.assessments.create(req.principal!, input, auditActor(req)),
+    );
   }
 
   @Get('camps')

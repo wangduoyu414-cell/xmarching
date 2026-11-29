@@ -175,6 +175,12 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   'upload.limits': Object.fromEntries(
     [
       [
+        'ASSESSMENT_AUDIO',
+        ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm', 'audio/wav'],
+        20,
+        'PRIVATE',
+      ],
+      [
         'HOMEWORK_MEDIA',
         [
           'video/mp4',

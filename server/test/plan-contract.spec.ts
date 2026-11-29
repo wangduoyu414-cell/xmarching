@@ -93,6 +93,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'im.operations',
       'im.channelPosting',
       'matching.payments',
+      'assessment.storage',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);

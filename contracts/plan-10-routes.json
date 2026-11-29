@@ -2337,7 +2337,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanLearningPublicController_postAssessments"
     },
     {
@@ -11999,6 +11999,90 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "AlumniPublicController_opportunities"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/assessments",
+      "response": "AssessmentDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": "page",
+      "query": "AssessmentQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "AssessmentsPublicController_mine"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/assessments/{id}/audio",
+      "response": "FileUrlDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "AssessmentsPublicController_audio"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/me/assessments/{id}",
+      "response": "PlanOkDto",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "AssessmentsPublicController_remove"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/assessment-consents",
+      "response": "AssessmentConsentDtoList",
+      "body": null,
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "AssessmentsPublicController_consents"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/me/assessment-consents",
+      "response": "AssessmentConsentDtoList",
+      "body": "AssessmentConsentInputDto",
+      "group": "learning",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "AssessmentsPublicController_consent"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/assessments",
+      "response": "AssessmentDto",
+      "body": null,
+      "group": "learning",
+      "audience": "admin",
+      "shape": "page",
+      "query": "AssessmentQueryDto",
+      "permission": "ecosystem_learning:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "AssessmentsAdminController_list"
     }
   ]
 }

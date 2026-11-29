@@ -1,3 +1,5 @@
+import { lockConfiguration } from '../site/configuration';
+import { AssessmentAccess } from '../courses/assessment-access';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
@@ -28,6 +30,7 @@ export const pendingObjectKey = (key: string) => 'pending/' + key;
 export class Files implements OnApplicationBootstrap {
   constructor(
     private readonly db: Db,
+    private readonly assessmentAccess: AssessmentAccess,
     private readonly providers: Providers,
     private readonly settings: Settings,
     private readonly jobs: Jobs,
@@ -71,6 +74,7 @@ export class Files implements OnApplicationBootstrap {
     const limit = await this.limit(purpose);
     if (
       [
+        'ASSESSMENT_AUDIO',
         'IM_MEDIA',
         'ORG_INVOICE',
         'MATCHING_ATTACHMENT',
@@ -101,7 +105,10 @@ export class Files implements OnApplicationBootstrap {
     });
     await this.db.client.$transaction(
       async (tx) => {
+        if (purpose === 'ASSESSMENT_AUDIO') await lockConfiguration(tx);
         await this.writer(tx, p);
+        if (purpose === 'ASSESSMENT_AUDIO')
+          await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
         if (
           ['MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'].includes(purpose) &&
           p.typ === 'user'
@@ -210,6 +217,9 @@ export class Files implements OnApplicationBootstrap {
     try {
       const result = await this.db.client.$transaction(
         async (tx) => {
+          const purpose = (await tx.file.findUnique({ where: { id }, select: { purpose: true } }))
+            ?.purpose;
+          if (purpose === 'ASSESSMENT_AUDIO') await lockConfiguration(tx);
           await this.writer(tx, p);
           await tx.$queryRaw`SELECT id FROM files WHERE id=${id} FOR UPDATE`;
           const file = await tx.file.findUnique({ where: { id } });
@@ -219,6 +229,8 @@ export class Files implements OnApplicationBootstrap {
             file.ownerId !== p.id
           )
             throw new BizException('NOT_FOUND');
+          if (file.purpose === 'ASSESSMENT_AUDIO')
+            await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
           if (file.status !== 'PENDING') throw new BizException('FILE_NOT_READY');
           const limit = await this.limit(file.purpose),
             pending = pendingObjectKey(file.objectKey);
@@ -432,7 +444,9 @@ export class Files implements OnApplicationBootstrap {
     if (!file) throw new BizException('NOT_FOUND');
     // Homework URLs are issued only after checking submission scope, policy and retention.
     if (
-      ['IM_MEDIA', 'MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'].includes(file.purpose) ||
+      ['ASSESSMENT_AUDIO', 'IM_MEDIA', 'MATCHING_ATTACHMENT', 'OPPORTUNITY_ATTACHMENT'].includes(
+        file.purpose,
+      ) ||
       file.purpose.startsWith('HOMEWORK_')
     )
       throw new BizException('NOT_FOUND');

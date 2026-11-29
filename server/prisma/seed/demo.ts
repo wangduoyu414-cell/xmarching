@@ -1,3 +1,4 @@
+import { seedAssessmentsDemo } from './demo-assessments';
 import { seedAlumniDemo } from './demo-alumni';
 import { seedEventOperationsDemo } from './demo-event-operations';
 import { seedCompanionDemo } from './demo-companion';
@@ -668,6 +669,7 @@ export async function seedDemo(db: PrismaClient, adminId: string) {
     await seedEventOperationsDemo(db, adminId);
     await seedAnalyticsDemo(db, adminId);
     await seedAlumniDemo(db, adminId);
+    await seedAssessmentsDemo(db);
     await seedDemoTransactions(db, now);
     await seedDemoReview(db, adminId, season.id, stage, now);
     // Publish the built-in About placeholder only if it has never been published or edited.

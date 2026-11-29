@@ -399,6 +399,8 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { createdBy: user.id, creatorType: 'user' },
             data: { status: 'CLOSED', version: { increment: 1 } },
           });
+          await tx.assessment.deleteMany({ where: { userId: user.id } });
+          await tx.assessmentConsent.deleteMany({ where: { userId: user.id } });
           await tx.checkIn.deleteMany({ where: { userId: user.id } });
           await tx.stampAward.deleteMany({ where: { userId: user.id } });
           const leaves = await tx.leaveRequest.findMany({
@@ -497,6 +499,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
                   'AVATAR',
                   'VERIFICATION_EVIDENCE',
                   'YEARBOOK_COVER',
+                  'ASSESSMENT_AUDIO',
                   'HOMEWORK_MEDIA',
                   'HOMEWORK_FEEDBACK',
                 ],
@@ -524,6 +527,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             'AVATAR',
             'VERIFICATION_EVIDENCE',
             'YEARBOOK_COVER',
+            'ASSESSMENT_AUDIO',
             'HOMEWORK_MEDIA',
             'HOMEWORK_FEEDBACK',
           ],

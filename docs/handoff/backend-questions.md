@@ -321,3 +321,10 @@ P1完整交接见backend-P1.md；生产供应商与P3空组别唯一性仍保留
 - 毕业可由当前成年团管理者或后台按成员版本批量标记；整批失败则回滚。仅普通成员、声部长和领队可毕业；撤销恢复先前角色、结束年份和重入要求。旧手工校友记录缺少先前状态，不能自动撤销。显式授予的范围管理角色独立维护，不随成员毕业删除。
 - 最后一场必须是本团公开节目，且每个所选成员已有已确认个人署名。海报复用履历导出，默认私密，撤销毕业后旧下载与核验失效；已有本地下载无法远程删除。
 - 每周机会默认不订阅，仅本人开启，按北京周一划周，每小时处理一批，最多选五条原团当前可见机会；未成年人沿用机会限制。只用站内通知，不发外部消息。season/schools/matching 各开关继续默认关闭。
+
+## WP3.8 / WP3.9 测评结果口径
+
+- 服务端只记录有界数值，标 CLIENT_REPORTED。POSE 的 score 默认作为完成度；音频 score 是质量分，另传 completion 才尝试计入打卡。沿用 learning.attendance 阈值及 SELF_REPORTED 来源，不推进课程完成、技能或专业认证。
+- 未满 14 岁或生日未知的未成年人须有效监护人 CAMERA 同意；原始音频默认关闭，开启后所有未成年人须 RAW_AUDIO 监护同意，本人另行同意。关闭 learning 不妨碍撤回同意、删除结果。
+- 原始音频仅本人读取，私有链接最多 60 秒；撤回后停止签发并标记待清理，已有短链接可能在剩余有效期内可用。assessment.storage.rawRetentionDays 默认 30（1–180 天），上传最多 20 MiB，可在现有后台配置；未关联文件一天后清理。删除结果不追撤当日自报打卡。
+- RHYTHM 指标为 durationSeconds/beatCount/bpm/meanOffsetMs/meanAbsoluteErrorMs/maxErrorMs，负偏移表示提前；POSE 允许 durationSeconds/sampleCount，PITCH 为 durationSeconds/noteCount/meanCents/correctPercent。不接收逐帧关键点或原始波形数组。
