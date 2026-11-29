@@ -5,6 +5,8 @@ import { currentMemberWhere } from './activity-facts';
 import { policyMinor } from './policies';
 import { ResumeItemDto } from './graph.dto';
 
+export const equipmentOpportunity = (type: string) =>
+  ['USED_EQUIPMENT', 'RENTAL_EQUIPMENT'].includes(type);
 export const educationalOpportunity = (type: string) =>
   ['BAND_RECRUIT', 'AUDITION_CAMP'].includes(type);
 export function opportunityDates(startsAt: Date, endsAt: Date, deadline: Date, now = new Date()) {

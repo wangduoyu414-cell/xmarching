@@ -627,6 +627,8 @@ export class OpportunityInputDto {
       'COACH_JOB',
       'CHOREO_PROJECT',
       'AUDITION_CAMP',
+      'USED_EQUIPMENT',
+      'RENTAL_EQUIPMENT',
     ],
   })
   @IsIn([
@@ -638,6 +640,8 @@ export class OpportunityInputDto {
     'COACH_JOB',
     'CHOREO_PROJECT',
     'AUDITION_CAMP',
+    'USED_EQUIPMENT',
+    'RENTAL_EQUIPMENT',
   ])
   type!:
     | 'BAND_RECRUIT'
@@ -647,7 +651,9 @@ export class OpportunityInputDto {
     | 'PRO_MUSICIAN'
     | 'COACH_JOB'
     | 'CHOREO_PROJECT'
-    | 'AUDITION_CAMP';
+    | 'AUDITION_CAMP'
+    | 'USED_EQUIPMENT'
+    | 'RENTAL_EQUIPMENT';
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -706,6 +712,8 @@ export class OpportunityDto extends PlanRecordDto {
       'COACH_JOB',
       'CHOREO_PROJECT',
       'AUDITION_CAMP',
+      'USED_EQUIPMENT',
+      'RENTAL_EQUIPMENT',
     ],
   })
   type!:
@@ -716,7 +724,9 @@ export class OpportunityDto extends PlanRecordDto {
     | 'PRO_MUSICIAN'
     | 'COACH_JOB'
     | 'CHOREO_PROJECT'
-    | 'AUDITION_CAMP';
+    | 'AUDITION_CAMP'
+    | 'USED_EQUIPMENT'
+    | 'RENTAL_EQUIPMENT';
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiProperty({ type: 'string', maxLength: 20000 })
@@ -959,6 +969,8 @@ export class OpportunityQueryDto extends PlanListQueryDto {
       'COACH_JOB',
       'CHOREO_PROJECT',
       'AUDITION_CAMP',
+      'USED_EQUIPMENT',
+      'RENTAL_EQUIPMENT',
     ],
   })
   @IsOptional()
@@ -971,6 +983,8 @@ export class OpportunityQueryDto extends PlanListQueryDto {
     'COACH_JOB',
     'CHOREO_PROJECT',
     'AUDITION_CAMP',
+    'USED_EQUIPMENT',
+    'RENTAL_EQUIPMENT',
   ])
   type?: string;
 }

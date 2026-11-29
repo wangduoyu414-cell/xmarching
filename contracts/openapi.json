@@ -97586,7 +97586,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -98794,7 +98796,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -102268,7 +102272,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -107845,7 +107851,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -108428,7 +108436,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -109458,7 +109468,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -117434,7 +117446,9 @@
                 "PRO_MUSICIAN",
                 "COACH_JOB",
                 "CHOREO_PROJECT",
-                "AUDITION_CAMP"
+                "AUDITION_CAMP",
+                "USED_EQUIPMENT",
+                "RENTAL_EQUIPMENT"
               ]
             }
           }
@@ -226888,7 +226902,9 @@
               "PRO_MUSICIAN",
               "COACH_JOB",
               "CHOREO_PROJECT",
-              "AUDITION_CAMP"
+              "AUDITION_CAMP",
+              "USED_EQUIPMENT",
+              "RENTAL_EQUIPMENT"
             ]
           },
           "title": {
@@ -249516,7 +249532,9 @@
               "PRO_MUSICIAN",
               "COACH_JOB",
               "CHOREO_PROJECT",
-              "AUDITION_CAMP"
+              "AUDITION_CAMP",
+              "USED_EQUIPMENT",
+              "RENTAL_EQUIPMENT"
             ]
           },
           "title": {
@@ -250606,7 +250624,9 @@
               "PRO_MUSICIAN",
               "COACH_JOB",
               "CHOREO_PROJECT",
-              "AUDITION_CAMP"
+              "AUDITION_CAMP",
+              "USED_EQUIPMENT",
+              "RENTAL_EQUIPMENT"
             ]
           },
           "title": {

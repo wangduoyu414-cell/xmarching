@@ -8,7 +8,7 @@ export async function seedOpportunitiesDemo(db: PrismaClient) {
     return;
   const team = await db.team.findUnique({ where: { id: demoId('identity:team') } });
   if (!team) return;
-  for (const type of ['BAND_RECRUIT', 'COMMERCIAL_GIG']) {
+  for (const type of ['BAND_RECRUIT', 'COMMERCIAL_GIG', 'USED_EQUIPMENT', 'RENTAL_EQUIPMENT']) {
     const id = demoId('opportunity:' + type),
       educational = type === 'BAND_RECRUIT';
     await db.opportunity.upsert({
@@ -19,7 +19,14 @@ export async function seedOpportunitiesDemo(db: PrismaClient) {
         posterType: 'TEAM',
         posterId: team.id,
         type,
-        title: educational ? '校园行进乐团招募（演示）' : '城市巡演乐手招募（演示）',
+        title:
+          type === 'USED_EQUIPMENT'
+            ? '二手铜管转让（演示）'
+            : type === 'RENTAL_EQUIPMENT'
+              ? '打击乐器短租（演示）'
+              : educational
+                ? '校园行进乐团招募（演示）'
+                : '城市巡演乐手招募（演示）',
         description: '演示数据，已关闭，不接受真实投递。',
         requirements: '请阅读招募说明并准备演奏经历。',
         regionCode: 'CN-BJ',

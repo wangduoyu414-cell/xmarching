@@ -1,9 +1,15 @@
 import {
   applicationTransition,
   educationalOpportunity,
+  equipmentOpportunity,
   opportunityDates,
 } from '../src/domain/ecosystem/opportunity-rules';
 test('commercial classification and recruitment date boundaries', () => {
+  for (const type of ['USED_EQUIPMENT', 'RENTAL_EQUIPMENT']) {
+    expect(equipmentOpportunity(type)).toBe(true);
+    expect(educationalOpportunity(type)).toBe(false);
+  }
+  expect(equipmentOpportunity('COMMERCIAL_GIG')).toBe(false);
   expect(educationalOpportunity('COMMERCIAL_GIG')).toBe(false);
   expect(educationalOpportunity('PARADE')).toBe(false);
   expect(educationalOpportunity('BAND_RECRUIT')).toBe(true);

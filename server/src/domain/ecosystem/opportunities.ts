@@ -30,6 +30,7 @@ import {
   applicationTransition,
   applicationView,
   educationalOpportunity,
+  equipmentOpportunity,
   minorOpportunity,
   opportunityDates,
   opportunityTeams,
@@ -238,6 +239,14 @@ export class Opportunities implements OnApplicationBootstrap {
           throw new BizException('INVALID_STATE_TRANSITION');
       }
       const v = { ...old, ...input } as OpportunityInputDto;
+      if (
+        old &&
+        old.type !== v.type &&
+        (await tx.opportunityApplication.count({ where: { opportunityId: old.id } }))
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'OPPORTUNITY_TYPE_HAS_APPLICATIONS',
+        });
       if (old && (old.posterType !== v.posterType || old.posterId !== v.posterId))
         throw new BizException('VALIDATION_FAILED');
       if (v.posterType === 'ALLIANCE' && (p.typ !== 'admin' || v.posterId !== 'PLATFORM'))
@@ -410,7 +419,9 @@ export class Opportunities implements OnApplicationBootstrap {
           opportunityId: id,
           opportunityVersion: o.version,
           applicantUserId: p.id,
-          resumeSnapshot: (await this.snapshot(tx, p.id)) as unknown as Prisma.InputJsonValue,
+          resumeSnapshot: (equipmentOpportunity(o.type)
+            ? []
+            : await this.snapshot(tx, p.id)) as unknown as Prisma.InputJsonValue,
           message: input.message.trim(),
           attachments: input.attachments,
           guardianConsentId: input.guardianConsentId,
@@ -532,7 +543,9 @@ export class Opportunities implements OnApplicationBootstrap {
           'application_result',
           '机会投递进度已更新',
           status === 'ACCEPTED'
-            ? '你已被录用，请在投递详情确认是否加入履历。'
+            ? equipmentOpportunity(o.type)
+              ? '对方已接受联系，请在详情协商验收、交付和付款安排。'
+              : '你已被录用，请在投递详情确认是否加入履历。'
             : '请登录查看投递处理结果。',
           `/learn/applications/${id}`,
         );
@@ -562,7 +575,7 @@ export class Opportunities implements OnApplicationBootstrap {
       const { a, o } = await this.application(tx, p, id);
       if (p.typ !== 'user' || a.applicantUserId !== p.id) throw new BizException('FORBIDDEN');
       if (a.version !== input.version) throw new BizException('VERSION_CONFLICT');
-      if (a.status !== 'ACCEPTED' || o.status === 'REMOVED')
+      if (a.status !== 'ACCEPTED' || o.status === 'REMOVED' || equipmentOpportunity(o.type))
         throw new BizException('INVALID_STATE_TRANSITION');
       if (a.guardianConsentId)
         await validOpportunityConsent(tx, p.id, o.id, a.opportunityVersion, a.guardianConsentId);

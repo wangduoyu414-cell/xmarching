@@ -28,7 +28,9 @@ describe('opportunities, private applications and confirmed resumes', () => {
     keys = ['matching', 'schools', 'graph', 'community'];
   const cookies: Record<string, string[]> = {},
     ua = 'opportunities-' + run,
-    files: string[] = [];
+    files: string[] = [],
+    requestIds: string[] = [],
+    templateStates: { id: string; enabled: boolean; version: number }[] = [];
   const future = (days: number) => new Date(Date.now() + days * 86400000).toISOString();
   function http(who: string | null, method: 'get' | 'post' | 'patch', path: string, body?: object) {
     const back = who === admin,
@@ -245,6 +247,12 @@ describe('opportunities, private applications and confirmed resumes', () => {
       await db.client.guardianBinding.deleteMany({ where: { id: binding } });
       await db.client.scopeRole.deleteMany({ where: { scopeId: team } });
       await db.client.teamMember.deleteMany({ where: { teamId: team } });
+      await db.client.matchingRequest.deleteMany({ where: { id: { in: requestIds } } });
+      for (const t of templateStates)
+        await db.client.rfqTemplate.update({
+          where: { id: t.id },
+          data: { enabled: t.enabled, version: t.version },
+        });
       await db.client.team.deleteMany({ where: { id: team } });
       await db.client.file.deleteMany({
         where: { OR: [{ id: { in: files } }, { ownerType: 'USER', ownerId: { in: users } }] },
@@ -274,6 +282,87 @@ describe('opportunities, private applications and confirmed resumes', () => {
       await app?.close();
     }
   });
+  test('used and rental reuse moderated contact and RFQ flows without personal resumes', async () => {
+    const snapshot = jest
+      .spyOn(app.get(Opportunities), 'snapshot')
+      .mockRejectedValue(new Error('Equipment contacts must not load resumes'));
+    try {
+      for (const type of ['USED_EQUIPMENT', 'RENTAL_EQUIPMENT']) {
+        const o = await offer(type);
+        expect(o.commercial).toBe(true);
+        await http(child, 'get', 'opportunities/' + o.id).expect(404);
+        expect(
+          (await http(adult, 'get', 'opportunities?type=' + type).expect(200)).body.data.items.map(
+            (r: { id: string }) => r.id,
+          ),
+        ).toContain(o.id);
+        const a = (
+          await http(adult, 'post', `opportunities/${o.id}/applications`, {
+            message: '咨询装备成色、交付与租期',
+            attachments: [],
+          }).expect(200)
+        ).body.data;
+        expect(a.resumeSnapshot).toEqual([]);
+        await http(stranger, 'get', 'applications/' + a.id).expect(403);
+        await http(teacher, 'patch', 'opportunities/' + o.id, {
+          version: o.version,
+          type: 'COMMERCIAL_GIG',
+        }).expect(409);
+        const accepted = (
+          await http(teacher, 'patch', 'applications/' + a.id, {
+            version: a.version,
+            action: 'ACCEPT',
+          }).expect(200)
+        ).body.data;
+        await http(adult, 'post', `applications/${a.id}/resume`, {
+          version: accepted.version,
+          visibility: 'PUBLIC',
+        }).expect(422);
+        const t = await db.client.rfqTemplate.findUniqueOrThrow({ where: { categoryCode: type } });
+        templateStates.push({ id: t.id, enabled: t.enabled, version: t.version });
+        expect(t.enabled).toBe(false);
+        const enabled = (
+          await http(admin, 'patch', 'rfq-templates/' + t.id, {
+            version: t.version,
+            enabled: true,
+          }).expect(200)
+        ).body.data;
+        expect(
+          (await http(teacher, 'get', 'rfq-templates?category=' + type).expect(200)).body.data
+            .items[0].id,
+        ).toBe(t.id);
+        const r = (
+          await http(teacher, 'post', 'requests', {
+            buyerType: 'TEAM',
+            buyerId: team,
+            categoryCode: type,
+            templateVersion: enabled.version,
+            fields: [
+              { key: 'item', text: '测试装备' },
+              { key: 'condition', choices: ['USED'] },
+              { key: 'handover', text: '现场验收交接' },
+              {
+                key: type === 'USED_EQUIPMENT' ? 'ownership' : 'rentalPeriod',
+                text: type === 'USED_EQUIPMENT' ? '合法来源凭证' : '七日租期，按约定归还',
+              },
+            ],
+            quantity: 1,
+            deliveryDate: future(30).slice(0, 10),
+            currency: 'CNY',
+            regionCode: 'CN-BJ',
+            attachments: [],
+            audience: 'ALL',
+            anonymous: true,
+          }).expect(200)
+        ).body.data;
+        requestIds.push(r.id);
+        await http(teacher, 'post', `requests/${r.id}/publish`, { version: r.version }).expect(200);
+      }
+      expect(snapshot).not.toHaveBeenCalled();
+    } finally {
+      snapshot.mockRestore();
+    }
+  }, 30000);
   test('moderated commercial offer → private application → acceptance → applicant confirmation → withdrawal', async () => {
     const o = await offer('COMMERCIAL_GIG');
     expect(o.commercial).toBe(true);

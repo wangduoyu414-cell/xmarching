@@ -68,8 +68,8 @@ export function OpportunitiesPage() {
         type="info"
         showIcon
         message={pick([
-          '商业机会须人工审核，未成年人只可投递本校、本团的非商业机会，并须家长同意。录用后由本人确认履历及可见范围。',
-          'Commercial opportunities require manual review. Minors require affiliation and guardian consent for educational opportunities. Applicants confirm resume visibility after acceptance.',
+          '二手与租赁为成人联系信息，不收集或生成履历。价格/租金填“报酬”，起止时间填交付/租期，交易条件写入说明。商业机会须人工审核，未成年人只可投递本校、本团的非商业机会，并须家长同意。录用后由本人确认履历及可见范围。',
+          'Used and rental listings connect adults without collecting resumes. Use compensation for price/rent, dates for availability and descriptions for terms. Commercial opportunities require manual review. Minors require affiliation and guardian consent for educational opportunities. Applicants confirm resume visibility after acceptance.',
         ])}
       />
       <Space style={{ marginTop: 16 }}>

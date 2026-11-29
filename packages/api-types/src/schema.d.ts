@@ -18372,7 +18372,7 @@ export interface components {
             posterType: "TEAM" | "ORG" | "ALLIANCE";
             posterId: string;
             /** @enum {string} */
-            type: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+            type: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             title: string;
             description: string;
             requirements: string;
@@ -23559,7 +23559,7 @@ export interface components {
             posterType: "TEAM" | "ORG" | "ALLIANCE";
             posterId: string;
             /** @enum {string} */
-            type: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+            type: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             title: string;
             description: string;
             requirements: string;
@@ -23804,7 +23804,7 @@ export interface components {
             posterType?: "TEAM" | "ORG" | "ALLIANCE";
             posterId?: string;
             /** @enum {string} */
-            type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+            type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             title?: string;
             description?: string;
             requirements?: string;
@@ -92507,7 +92507,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path?: never;
@@ -93085,7 +93085,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path?: never;
@@ -95442,7 +95442,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path: {
@@ -98577,7 +98577,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path?: never;
@@ -98906,7 +98906,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path: {
@@ -99373,7 +99373,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path?: never;
@@ -104168,7 +104168,7 @@ export interface operations {
                 opportunityId?: string;
                 posterType?: "TEAM" | "ORG" | "ALLIANCE";
                 posterId?: string;
-                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP";
+                type?: "BAND_RECRUIT" | "COMMERCIAL_GIG" | "PARADE" | "RESIDENCY" | "PRO_MUSICIAN" | "COACH_JOB" | "CHOREO_PROJECT" | "AUDITION_CAMP" | "USED_EQUIPMENT" | "RENTAL_EQUIPMENT";
             };
             header?: never;
             path?: never;
