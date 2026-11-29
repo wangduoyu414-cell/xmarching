@@ -1623,7 +1623,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonPublicController_postEventsIdInquiries"
     },
     {
@@ -1634,10 +1634,10 @@
       "group": "season",
       "audience": "user",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "InquiryQueryDto",
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonPublicController_getMeInquiries"
     },
     {
@@ -1651,7 +1651,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonPublicController_getEventsIdInquirySummary"
     },
     {
@@ -5218,10 +5218,10 @@
       "group": "season",
       "audience": "admin",
       "shape": "page",
-      "query": "PlanListQueryDto",
+      "query": "InquiryQueryDto",
       "permission": "ecosystem_season:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_getInquiries"
     },
     {
@@ -5235,7 +5235,7 @@
       "query": null,
       "permission": "ecosystem_season:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_getInquiriesId"
     },
     {
@@ -5249,7 +5249,7 @@
       "query": null,
       "permission": "ecosystem_season:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanSeasonAdminController_postInquiriesIdAnswer"
     },
     {
@@ -11159,6 +11159,118 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanCompanionAdminController_teachers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inquiries/{id}",
+      "response": "ResultsInquiryDto",
+      "body": null,
+      "group": "season",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_getInquiry"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inquiries/{id}/files/{fileId}",
+      "response": "FileUrlDto",
+      "body": null,
+      "group": "season",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/{id}/results-discussion",
+      "response": "ResultsDiscussionDto",
+      "body": null,
+      "group": "season",
+      "audience": "public",
+      "shape": null,
+      "query": "ResultsDiscussionQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_discussion"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/inquiries/{id}/files/{fileId}",
+      "response": "FileUrlDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/inquiries/{id}/action",
+      "response": "ResultsInquiryDto",
+      "body": "InquiryActionDto",
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_action"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/inquiries/{id}/publication",
+      "response": "ResultsInquiryDto",
+      "body": "InquiryPublicationDto",
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_publication"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/events/{id}/results-settings",
+      "response": "ResultsSettingsDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_getSettings"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/events/{id}/results-settings",
+      "response": "ResultsSettingsDto",
+      "body": "ResultsSettingsInputDto",
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_updateSettings"
     }
   ]
 }

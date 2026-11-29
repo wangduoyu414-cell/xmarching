@@ -47,16 +47,24 @@ export function computedTrust(
   for (let level = 4; level > 0; level--) if (points >= config['level' + level]) return level;
   return 0;
 }
+export function resultsMention(text: string, judgeNames: string[] = []) {
+  return (
+    /评委|打分|黑幕|评分|裁判|成绩|分数|排名|judge|scor(?:e|ing)|rigged|ranking|results/i.test(
+      text,
+    ) || judgeNames.some((name) => !!name.trim() && text.toLowerCase().includes(name.toLowerCase()))
+  );
+}
 export function cooldownReview(
   text: string,
   releasedAt: Date | null,
   hours: number,
   now = new Date(),
+  judgeNames: string[] = [],
 ) {
   return (
     !!releasedAt &&
     +now >= +releasedAt &&
     +now < +releasedAt + hours * 3600000 &&
-    /评委|打分|黑幕|评分|裁判|judge|scor(?:e|ing)|rigged/i.test(text)
+    resultsMention(text, judgeNames)
   );
 }

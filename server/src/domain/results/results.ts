@@ -178,7 +178,13 @@ export class Results {
           });
         await tx.event.update({
           where: { id: event.id },
-          data: { version: { increment: 1 }, updatedBy: actor.adminId },
+          data: {
+            version: { increment: 1 },
+            updatedBy: actor.adminId,
+            ...(input.published && items.length && !event.resultsPublishedAt
+              ? { resultsPublishedAt: new Date() }
+              : {}),
+          },
         });
         await this.audit.write(
           {

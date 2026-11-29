@@ -15,6 +15,10 @@ export async function mergeMatchingParty(
       data: { scopeId: target, version: { increment: 1 } },
     });
   if (type === 'TEAM') {
+    await tx.resultsInquiry.updateMany({
+      where: { teamId: source },
+      data: { teamId: target, version: { increment: 1 } },
+    });
     const rows = await tx.seasonChecklist.findMany({
       where: { teamId: source },
       select: { eventId: true },

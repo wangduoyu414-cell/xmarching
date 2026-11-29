@@ -140,4 +140,10 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - POST `/companion/messages` 沿用消息 DTO，使用 fetch 读取 SSE；带 CSRF 与 Idempotency-Key，同一请求重试复用键。事件依次 START、DELTA、CITATIONS、可选 HANDOFF、DONE，均标 AI/provider；MOCK 不能标成真实模型。引用使用 authorName/href/sourceVersion 展示来源。
 - GET `/companion/usage`、`/companion/sessions`、`/companion/sessions/{id}` 读本人用量与历史；POST `/knowledge/ask` 返回结构化答案，要求登录及 OPEN 策略，COURSE_ONLY 不允许泛知识问答。资料不足、范围外及审核拒答分别展示状态，不能显示为可靠结论。
 - POST `/companion/handoff` 由用户确认分享课程会话；GET `/me/companion-handoffs` 与 `/companion/handoffs/{id}` 查任务，老师 POST `/companion/handoffs/{id}/reply` 带 version 回复。后台 `/ecosystem/companion` 只分派给接口列出的当前合格老师。
-- GET `/knowledge/cards/{slug}` 已接公开核对卡片，knowledge 开关仍默认关闭；完整卡片管理与专题随步骤 12。证据见进度表，真实大模型与内容安全未实测。
+- GET `/cards/{slug}` 已接公开核对卡片，knowledge 开关仍默认关闭；完整卡片管理与专题随步骤 12。证据见进度表，真实大模型与内容安全未实测。
+
+## 成绩问询（WP3.6）
+
+- `GET /events/{id}/results-discussion?lang=` 给首次公开时间、冷静期提示、投稿规则、问询截止和评分说明；节目页可用 results[].event.id 查询。发布/编辑/回复成绩相关内容均在服务端再算当前规则。
+- `POST /events/{id}/inquiries` 提交、`GET /me/inquiries` 查看当前管理乐团问询、`GET /inquiries/{id}` 详情；证据经 `/inquiries/{id}/files/{fileId}` 获取短期私有地址。上传复用 REGISTRATION_ATTACHMENT，也可引用当前报名的赛后文件。写请求带幂等键。
+- 后台 `/ecosystem/inquiries` 受理、答复、拒绝、归档及编辑/撤下人工匿名摘要；运营台同时出现到期任务。公开 `/events/{id}/inquiry-summary` 在赛季未结束或关闭公开时返回 published=false，绝不拼接原问询正文。

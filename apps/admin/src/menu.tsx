@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/inquiries',
+        name: ['成绩问询', 'Results inquiries'],
+        permission: 'ecosystem_season:read',
+      },
+      {
         path: '/ecosystem/companion',
         name: ['AI 转老师', 'AI handoffs'],
         permission: 'ecosystem_companion:read',

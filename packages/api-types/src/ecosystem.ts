@@ -1986,6 +1986,13 @@ export const ecosystemCatalog = {
   },
   notifications: [
     {
+      key: 'inquiry_result',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
       key: 'moderation_result',
       category: 'APPLICATIONS',
       timing: 'IMMEDIATE',

@@ -18,7 +18,8 @@ import { Jobs } from '../../jobs/jobs';
 import { Principal } from '../auth/sessions';
 import { lockConfiguration } from '../site/configuration';
 import { CommunityAccess } from './community-access';
-import { communityText, cooldownReview } from './community-rules';
+import { communityText, cooldownReview, resultsMention } from './community-rules';
+import { discussionEvents } from './results-rules';
 import { certifiedCommunityUser, spaceMembership } from './community-scope';
 import { GraphTx } from './graph-access';
 import { activeRoles } from './identity';
@@ -371,21 +372,55 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           : trust < threshold || (space && space.tier !== 'PUBLIC' && trust < 2)
             ? 'NEW_USER'
             : 'MACHINE';
-    if (eventId) {
-      const result = await tx.eventResult.findFirst({
-        where: { eventId, published: true },
-        orderBy: { updatedAt: 'desc' },
-      });
-      const hours = (
-        await this.access.policies.forScope(tx, 'results.cooldownHours', {
-          scopeType: 'EVENT',
-          scopeId: eventId,
-        })
-      ).value.number!;
-      if (cooldownReview(target.body, result?.updatedAt ?? null, hours)) {
-        if (policyMinor(user) || trust < 1 || !user.realName)
+    if ((await tx.featureFlag.findUnique({ where: { key: 'season' } }))?.enabled) {
+      const events = await discussionEvents(tx, target.type, target.id, target.spaceId, eventId);
+      for (const event of events) {
+        if (!(await tx.eventResult.count({ where: { eventId: event.id, published: true } })))
+          continue;
+        if (
+          policyMinor(user) &&
+          resultsMention(target.body, (event.judgeNames ?? []) as string[]) &&
+          !(await this.access.policies.forDomain(tx, 'results.minorPosting', user.id)).value.boolean
+        )
           throw new BizException('POLICY_DENIED');
-        trigger = 'RESULTS_COOLDOWN';
+        const hours = (
+          await this.access.policies.forScope(tx, 'results.cooldownHours', {
+            scopeType: 'EVENT',
+            scopeId: event.id,
+          })
+        ).value.number!;
+        if (
+          cooldownReview(
+            target.body,
+            event.resultsPublishedAt,
+            hours,
+            new Date(),
+            (event.judgeNames ?? []) as string[],
+          )
+        ) {
+          const rule = (
+            await this.access.policies.forDomain(tx, 'results.cooldownPosters', user.id, {
+              scopeType: 'EVENT',
+              scopeId: event.id,
+            })
+          ).value.choice;
+          const realName = await tx.verification.count({
+            where: {
+              applicantId: user.id,
+              subjectType: { in: ['USER', 'PERSON'] },
+              type: 'REAL_NAME',
+              status: 'APPROVED',
+              OR: [{ validTo: null }, { validTo: { gt: new Date() } }],
+            },
+          });
+          if (
+            policyMinor(user) ||
+            rule === 'OFF' ||
+            (rule === 'VERIFIED_TRUST_1' && (trust < 1 || !realName))
+          )
+            throw new BizException('POLICY_DENIED');
+          trigger = 'RESULTS_COOLDOWN';
+        }
       }
     }
     const immediate = trigger === 'MACHINE' && !!space && space.tier !== 'PUBLIC' && trust >= 2;
