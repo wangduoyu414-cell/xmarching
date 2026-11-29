@@ -118,7 +118,7 @@ export class GraphSharing {
         return team
           ? {
               title: team.title + ' · ' + r.year + ' 年度回顾',
-              path: '/yearbook/' + r.year,
+              path: '/community/yearbook/' + r.year,
               source: '已发布年鉴中的乐团年度回顾',
             }
           : null;

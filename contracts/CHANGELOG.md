@@ -1,5 +1,9 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · 年鉴分享落地路径
+
+- ANNUAL_REVIEW 核验的 sourcePath 对齐已交付的 `/community/yearbook/{year}`，公开资格与 DTO 不变；定向端到端通过，见 `yearbook-destination-e2e.log`。
+
 ## 2026-11-29 · WP4.2 负载与降级
 
 - 分享/履历/毕业海报复用进程内有界 FIFO：同时 2 个、最多等待 20 个，排队超过 15 秒或队满返回 503、details.reason=POSTER_BUSY、Retry-After:5；成功仍同步返回原 DTO。队列不持久化，不增加任务接口。

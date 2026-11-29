@@ -458,10 +458,12 @@ describe('follows, private poster storage, public verification and attribution',
           template: 'ARCHIVE',
         }).expect(200)
       ).body.data;
-      expect(
-        (await http('get', '/api/v1/verify/' + result.verifyCode, 'anon').expect(200)).body.data
-          .valid,
-      ).toBe(true);
+      const verification = (
+        await http('get', '/api/v1/verify/' + result.verifyCode, 'anon').expect(200)
+      ).body.data;
+      expect(verification.valid).toBe(true);
+      if (targetType === 'ANNUAL_REVIEW')
+        expect(verification.sourcePath).toBe('/community/yearbook/1902');
       if (targetType === 'GEAR')
         await db.client.gearModel.update({ where: { id: gearId }, data: { status: 'DRAFT' } });
       if (targetType === 'POST')
