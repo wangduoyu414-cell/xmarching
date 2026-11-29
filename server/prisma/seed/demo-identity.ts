@@ -30,6 +30,20 @@ export async function seedIdentityDemo(db: PrismaClient, adminId: string) {
       source: 'DEMO',
     },
   });
+  const tianjinSchoolId = demoId('identity:tianjin-school');
+  await db.school.upsert({
+    where: { id: tianjinSchoolId },
+    update: {},
+    create: {
+      id: tianjinSchoolId,
+      name: '天津区域学校（演示；待真实名单）',
+      aliases: [],
+      regionCode: 'CN-TJ',
+      type: 'OTHER',
+      status: 'PENDING',
+      source: 'DEMO',
+    },
+  });
   await db.team.upsert({
     where: { id: teamId },
     update: {},
@@ -98,6 +112,22 @@ export async function seedIdentityDemo(db: PrismaClient, adminId: string) {
       scopeId: teamId,
       status: 'PLACEHOLDER',
       label: '乐团管理员待指派（演示）',
+    },
+    {
+      id: demoId('identity:tianjin-region-vacancy'),
+      role: 'REGION_ADMIN',
+      scopeType: 'REGION',
+      scopeId: 'CN-TJ',
+      status: 'PLACEHOLDER',
+      label: '天津区域管理员待指派（演示）',
+    },
+    {
+      id: demoId('identity:tianjin-school-vacancy'),
+      role: 'SCHOOL_ADMIN',
+      scopeType: 'SCHOOL',
+      scopeId: tianjinSchoolId,
+      status: 'PLACEHOLDER',
+      label: '天津学校管理员待指派（演示）',
     },
   ])
     await db.scopeRole.upsert({
