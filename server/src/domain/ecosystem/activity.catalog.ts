@@ -105,6 +105,13 @@ export const NOTIFICATION_CATALOG = [
     audience: 'USER',
   },
   {
+    key: 'deal_payment',
+    category: 'APPLICATIONS',
+    timing: 'IMMEDIATE',
+    channels: ['INBOX'],
+    audience: 'USER',
+  },
+  {
     key: 'verification_result',
     category: 'APPLICATIONS',
     timing: 'IMMEDIATE',

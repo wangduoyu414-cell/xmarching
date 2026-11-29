@@ -1,3 +1,14 @@
+import { Settlements } from '../../domain/ecosystem/settlements';
+import { Payments } from '../../domain/payments/payments';
+import { Env } from '../../config/env';
+import { learningPayInput, learningPaymentView } from '../../domain/courses/learning-payment';
+import {
+  PayoutAccountDto,
+  DealDisputeDto,
+  DealDisputeInputDto,
+} from '../../domain/ecosystem/settlements.dto';
+import { MatchingSettlementDto } from '../../domain/ecosystem/matching.dto';
+import { PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
 import { Checklists } from '../../domain/ecosystem/checklists';
 import { ChecklistQueryDto } from '../../domain/ecosystem/matching.dto';
 import { ResumeItemDto } from '../../domain/ecosystem/graph.dto';
@@ -32,8 +43,6 @@ import {
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   RfqTemplateDto,
   MatchingRequestInputDto,
@@ -60,7 +69,7 @@ import {
   ChecklistItemDto,
   SeasonChecklistDto,
 } from '../../domain/ecosystem/matching.dto';
-import { PlanReasonDto, PlanPayInputDto, PlanPaymentDto } from '../../domain/ecosystem/shared.dto';
+import { PlanPayInputDto, PlanPaymentDto } from '../../domain/ecosystem/shared.dto';
 
 @ApiTags('Plan · matching · public')
 @Controller('/api/v1')
@@ -70,6 +79,9 @@ export class PlanMatchingPublicController {
     private readonly checklists: Checklists,
     private readonly opportunities: Opportunities,
     private readonly deals: MatchingDeals,
+    private readonly settlements: Settlements,
+    private readonly payments: Payments,
+    private readonly env: Env,
     private readonly idem: Idempotency,
   ) {}
   @Get('opportunities')
@@ -332,50 +344,89 @@ export class PlanMatchingPublicController {
   }
   @Post('deals/:id/dispute')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMatchingPublicController_postDealsIdDispute',
-    summary: 'DRAFT · POST /api/v1/deals/{id}/dispute',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_postDealsIdDispute' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingDealDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postDealsIdDispute(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_postDealsIdDispute',
-    });
+  async postDealsIdDispute(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: DealDisputeInputDto,
+  ) {
+    await planWrite(this.idem, req, () =>
+      this.settlements.dispute(req.principal!, id, input.version, input.reason, auditActor(req)),
+    );
+    return this.deals.deals(req.principal!, new MatchingQueryDto(), id);
   }
-
   @Post('deals/:id/pay')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMatchingPublicController_postDealsIdPay',
-    summary: 'DRAFT · POST /api/v1/deals/{id}/pay',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_postDealsIdPay' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(PlanPaymentDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postDealsIdPay(@Body() _input: PlanPayInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingPublicController_postDealsIdPay',
-    });
+  async postDealsIdPay(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanPayInputDto,
+  ) {
+    await this.settlements.run(req.principal!, false, (tx) =>
+      this.settlements.resolve(tx, id, req.principal!.id),
+    );
+    return planWrite(this.idem, req, async () =>
+      learningPaymentView(
+        await this.payments.pay('MATCHING_DEAL', id, learningPayInput(input, this.env), req),
+      ),
+    );
+  }
+  @Get('deals/:id/payment')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_payment' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanPaymentDto, { nullable: true })
+  async payment(@Req() req: HttpRequest, @Param('id') id: string) {
+    return learningPaymentView(await this.payments.status('MATCHING_DEAL', id, req.principal!.id));
+  }
+  @Get('deals/:id/dispute')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_dispute' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(DealDisputeDto)
+  dispute(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.settlements.disputeDetail(req.principal!, id);
+  }
+  @Get('deals/:id/settlement')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_settlement' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MatchingSettlementDto)
+  settlement(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.settlements.list(req.principal!, new PlanListQueryDto(), undefined, id);
+  }
+  @Get('orgs/:id/payout-account')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_payoutAccount' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PayoutAccountDto)
+  payoutAccount(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.settlements.accounts(req.principal!, new PlanListQueryDto(), id);
+  }
+  @Post('orgs/:id/payout-account')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanMatchingPublicController_applyPayoutAccount' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PayoutAccountDto)
+  async applyPayoutAccount(@Req() req: HttpRequest, @Param('id') id: string) {
+    await planWrite(this.idem, req, () =>
+      this.settlements.applyAccount(req.principal!, id, auditActor(req)),
+    );
+    return this.settlements.accounts(req.principal!, new PlanListQueryDto(), id);
   }
 
   @Post('deals/:id/reviews')

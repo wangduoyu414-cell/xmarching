@@ -481,6 +481,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
   ),
   policy('matching.individualProviderFee', '个人服务者回应收费', 'matching', P, 'AND', bool(false)),
   policy(
+    'matching.payments',
+    '对接付款期限',
+    'matching',
+    ['PLATFORM', 'CATEGORY'],
+    'OBJECT_STRICT',
+    object({ paymentHours: 48 }),
+  ),
+  policy(
     'matching.dealMode',
     '成交方式',
     'matching',

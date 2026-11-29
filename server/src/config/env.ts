@@ -108,8 +108,20 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   for (const [key, allowed] of Object.entries({
     ALIPAY_METHODS: ['PC', 'WAP'],
     WX_PAY_METHODS: ['NATIVE', 'H5', 'JSAPI'],
-    ALIPAY_BUSINESSES: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION'],
-    WX_PAY_BUSINESSES: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION'],
+    ALIPAY_BUSINESSES: [
+      'ORDER',
+      'REGISTRATION',
+      'LEARN_ORDER',
+      'ORG_SUBSCRIPTION',
+      'MATCHING_DEAL',
+    ],
+    WX_PAY_BUSINESSES: [
+      'ORDER',
+      'REGISTRATION',
+      'LEARN_ORDER',
+      'ORG_SUBSCRIPTION',
+      'MATCHING_DEAL',
+    ],
   })) {
     if (
       (env[key] || '')

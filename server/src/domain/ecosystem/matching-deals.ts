@@ -18,6 +18,8 @@ import {
 import { CommunityModeration, reviewSubject } from './moderation';
 import { recordActivity } from './activity-facts';
 import { schoolName, schoolRecord } from './school-access';
+import { Settlements } from './settlements';
+import { settlementAmounts } from './settlement-rules';
 export const dealView = (r: MatchingDeal) => ({
   id: r.id,
   requestId: r.requestId,
@@ -33,6 +35,8 @@ export const dealView = (r: MatchingDeal) => ({
   commissionRate: Number(r.commissionRate),
   commissionAmount: r.commissionAmount,
   ...(r.paymentId ? { paymentId: r.paymentId } : {}),
+  ...(r.paymentDeadlineAt ? { paymentDeadlineAt: r.paymentDeadlineAt.toISOString() } : {}),
+  ...(r.paidAt ? { paidAt: r.paidAt.toISOString() } : {}),
   ...(r.settlementId ? { settlementId: r.settlementId } : {}),
   ...(r.deliveryNote ? { deliveryNote: r.deliveryNote } : {}),
   attachmentIds: r.attachmentIds,
@@ -44,7 +48,9 @@ export const dealView = (r: MatchingDeal) => ({
   ...(r.providerConfirmedAt ? { providerConfirmedAt: r.providerConfirmedAt.toISOString() } : {}),
   ...(r.cancelRequestedBy ? { cancelRequestedBy: r.cancelRequestedBy } : {}),
   ...(r.cancelReason ? { cancelReason: r.cancelReason } : {}),
-  nextSteps: r.status === 'COMPLETED' ? ['ADD_CREDIT', 'ADD_TEAM_GEAR', 'WRITE_REVIEW'] : [],
+  nextSteps: ['COMPLETED', 'SETTLED'].includes(r.status)
+    ? ['ADD_CREDIT', 'ADD_TEAM_GEAR', 'WRITE_REVIEW']
+    : [],
   version: r.version,
 });
 @Injectable()
@@ -54,6 +60,7 @@ export class MatchingDeals {
     private readonly matching: Matching,
     private readonly moderation: CommunityModeration,
     private readonly jobs: Jobs,
+    private readonly settlements: Settlements,
   ) {}
   award(p: Principal, id: string, input: AwardQuoteInputDto, actor: AuditActor) {
     return this.access.run(p, true, async (tx) => {
@@ -68,8 +75,13 @@ export class MatchingDeals {
         throw new BizException('INVALID_STATE_TRANSITION');
       if (q.amount !== input.expectedAmount)
         throw new BizException('VALIDATION_FAILED', 409, { reason: 'PRICE_CHANGED' });
-      if (input.mode !== 'MATCH_ONLY')
-        throw new BizException('NOT_IMPLEMENTED', 501, { module: 'platform_settlement' });
+      const terms =
+        input.mode === 'PLATFORM_PAY'
+          ? await this.settlements.terms(tx, r.categoryCode, q.providerType, q.providerId)
+          : null;
+      if (terms && q.currency !== 'CNY')
+        throw new BizException('VALIDATION_FAILED', 400, { reason: 'PLATFORM_PAY_CNY_ONLY' });
+      const amounts = terms ? settlementAmounts(q.amount, terms.commissionRate) : null;
       if (q.providerType === 'ORG') {
         const org = await tx.organization.findFirst({
           where: {
@@ -103,6 +115,14 @@ export class MatchingDeals {
           amount: q.amount,
           currency: q.currency,
           attachmentIds: [],
+          ...(terms
+            ? {
+                ...terms,
+                mode: 'PLATFORM_PAY',
+                status: 'AWAITING_PAYMENT',
+                commissionAmount: amounts!.commission,
+              }
+            : {}),
         },
       });
       await tx.matchingRequest.update({
@@ -123,7 +143,9 @@ export class MatchingDeals {
         q.providerId,
         'quote_awarded',
         '报价已获选',
-        '双方可在线下约定合同与付款，并在平台确认交付。',
+        terms
+          ? '买方将在平台付款，款项冻结后可提交交付。'
+          : '双方可在线下约定合同与付款，并在平台确认交付。',
         '/learn/deals/' + row.id,
       );
       await recordActivity(tx, {
@@ -173,7 +195,7 @@ export class MatchingDeals {
       const { d, provider } = await this.access.deal(tx, p, id);
       if (!provider) throw new BizException('FORBIDDEN');
       if (d.version !== input.version) throw new BizException('VERSION_CONFLICT');
-      if (d.mode !== 'MATCH_ONLY' || d.status !== 'AWARDED' || d.cancelRequestedBy)
+      if (d.status !== (d.mode === 'PLATFORM_PAY' ? 'PAID_HELD' : 'AWARDED') || d.cancelRequestedBy)
         throw new BizException('INVALID_STATE_TRANSITION');
       if (!input.note.trim()) throw new BizException('VALIDATION_FAILED');
       await this.matching.filesReady(tx, p, input.attachmentIds);
@@ -184,6 +206,9 @@ export class MatchingDeals {
           deliveryNote: input.note.trim(),
           attachmentIds: input.attachmentIds,
           deliveredAt: new Date(),
+          ...(d.mode === 'PLATFORM_PAY'
+            ? { autoConfirmAt: new Date(Date.now() + d.autoConfirmDays * 86400000) }
+            : {}),
           version: { increment: 1 },
         },
       });
@@ -215,6 +240,21 @@ export class MatchingDeals {
       if (p.typ === 'admin')
         throw new BizException('FORBIDDEN', 403, { reason: 'PARTY_CONFIRMATION_REQUIRED' });
       if (d.version !== version) throw new BizException('VERSION_CONFLICT');
+      if (d.mode === 'PLATFORM_PAY') {
+        if (!buyer || provider || d.status !== 'DELIVERED') throw new BizException('FORBIDDEN');
+        const updated = await this.settlements.confirmTx(tx, d);
+        await this.access.graph.log(
+          tx,
+          p,
+          actor,
+          'matching.confirm',
+          'matching_deals',
+          id,
+          { status: d.status },
+          { status: updated.status },
+        );
+        return updated;
+      }
       if (d.mode !== 'MATCH_ONLY' || d.status !== 'DELIVERED' || d.cancelRequestedBy)
         throw new BizException('INVALID_STATE_TRANSITION');
       if (buyer && provider)
@@ -276,6 +316,22 @@ export class MatchingDeals {
     return this.access.run(p, true, async (tx) => {
       const { d, buyer, provider } = await this.access.deal(tx, p, id);
       if (d.version !== version) throw new BizException('VERSION_CONFLICT');
+      if (d.mode === 'PLATFORM_PAY') {
+        if (!buyer || (p.typ === 'user' && provider)) throw new BizException('FORBIDDEN');
+        const row = await this.settlements.cancelUnpaidTx(tx, d, reason);
+        await this.access.graph.log(
+          tx,
+          p,
+          actor,
+          'matching.cancel',
+          'matching_deals',
+          id,
+          { status: d.status },
+          { status: row.status },
+          reason,
+        );
+        return dealView(row);
+      }
       if (d.mode !== 'MATCH_ONLY' || !['AWARDED', 'DELIVERED'].includes(d.status) || !reason.trim())
         throw new BizException('INVALID_STATE_TRANSITION');
       if (p.typ === 'user' && buyer && provider) throw new BizException('FORBIDDEN');
@@ -431,7 +487,10 @@ export class MatchingDeals {
     return this.access.run(p, true, async (tx) => {
       const { d, buyer } = await this.access.deal(tx, p, dealId);
       if (p.typ !== 'user' || !buyer) throw new BizException('FORBIDDEN');
-      if (d.status !== 'COMPLETED' || (await tx.dealReview.count({ where: { dealId } })))
+      if (
+        !['COMPLETED', 'SETTLED'].includes(d.status) ||
+        (await tx.dealReview.count({ where: { dealId } }))
+      )
         throw new BizException('INVALID_STATE_TRANSITION');
       const row = await tx.dealReview.create({
         data: {

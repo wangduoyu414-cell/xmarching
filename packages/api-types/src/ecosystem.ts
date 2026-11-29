@@ -1393,6 +1393,33 @@ export const ecosystemCatalog = {
       description: '个人服务者回应收费',
     },
     {
+      key: 'matching.payments',
+      label: '对接付款期限',
+      feature: 'matching',
+      scopes: ['PLATFORM', 'CATEGORY'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'paymentHours',
+            value: '48',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'paymentHours',
+            value: '48',
+          },
+        ],
+      },
+      options: [],
+      description: '对接付款期限',
+    },
+    {
       key: 'matching.dealMode',
       label: '成交方式',
       feature: 'matching',
@@ -2029,6 +2056,13 @@ export const ecosystemCatalog = {
     },
     {
       key: 'certificate_issued',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
+    {
+      key: 'deal_payment',
       category: 'APPLICATIONS',
       timing: 'IMMEDIATE',
       channels: ['INBOX'],

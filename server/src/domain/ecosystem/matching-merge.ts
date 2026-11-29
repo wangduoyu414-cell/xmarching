@@ -9,6 +9,21 @@ export async function mergeMatchingParty(
   target: string,
 ) {
   if (!['TEAM', 'SCHOOL', 'PERSON', 'ORG'].includes(type)) return;
+  if (
+    (type === 'ORG' && (await tx.matchingPayoutAccount.count({ where: { orgId: source } }))) ||
+    (await tx.matchingDeal.count({
+      where: {
+        mode: 'PLATFORM_PAY',
+        OR: [
+          { buyerType: type, buyerId: source },
+          { providerType: type, providerId: source },
+        ],
+      },
+    }))
+  )
+    throw new BizException('INVALID_STATE_TRANSITION', 409, {
+      reason: 'FINANCIAL_PARTY_MERGE_REQUIRES_RECONCILIATION',
+    });
   if (type === 'TEAM' || type === 'SCHOOL')
     await tx.liveSession.updateMany({
       where: { scopeType: type, scopeId: source },

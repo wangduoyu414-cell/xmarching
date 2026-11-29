@@ -46,6 +46,7 @@ export class PaymentChannels {
   async options(type: PaymentBusinessType) {
     const enabled = (await this.settings.get<{ onlinePayment: boolean }>('features')).onlinePayment;
     if (!enabled || this.mode === 'OFF') return { mode: 'OFF', methods: [] };
+    if (type === 'MATCHING_DEAL' && this.mode !== 'MOCK') return { mode: 'OFF', methods: [] };
     if (this.mode === 'MOCK') return { mode: 'MOCK', methods: [...ONLINE_METHODS] };
     if (
       type === 'ORDER' &&

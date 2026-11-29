@@ -71,7 +71,7 @@ function Quotes({ requestRow }: { requestRow: Row }) {
               permission,
               idempotent: true,
               keys: () => ({ id: String(requestRow.id) }),
-              fields: [],
+              fields: ['mode'],
               prepare: (r) => ({
                 quoteId: r.id,
                 expectedAmount: r.amount,

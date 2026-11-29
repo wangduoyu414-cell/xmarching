@@ -1,3 +1,14 @@
+import { Settlements } from '../../domain/ecosystem/settlements';
+import { SettlementWorker } from '../../domain/ecosystem/settlement-worker';
+import { Payments } from '../../domain/payments/payments';
+import { OnlineRefundDto } from '../../domain/payments/payment.dto';
+import { learningPaymentView } from '../../domain/courses/learning-payment';
+import {
+  PayoutAccountDto,
+  PayoutAccountActionDto,
+  DealDisputeDto,
+} from '../../domain/ecosystem/settlements.dto';
+import { PlanPaymentDto } from '../../domain/ecosystem/shared.dto';
 import { ScopeAssigneeDto } from '../../domain/ecosystem/identity.dto';
 import { Checklists } from '../../domain/ecosystem/checklists';
 import {
@@ -46,8 +57,6 @@ import {
 import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
 import {
   MatchingRequestInputDto,
   MatchingRequestPatchDto,
@@ -86,6 +95,9 @@ export class PlanMatchingAdminController {
     private readonly checklists: Checklists,
     private readonly opportunities: Opportunities,
     private readonly deals: MatchingDeals,
+    private readonly settlements: Settlements,
+    private readonly worker: SettlementWorker,
+    private readonly payments: Payments,
     private readonly idem: Idempotency,
   ) {}
   @Get('checklist-templates')
@@ -183,25 +195,13 @@ export class PlanMatchingAdminController {
     );
   }
   @Get('settlements')
-  @ApiOperation({
-    operationId: 'PlanMatchingAdminController_getSettlements',
-    summary: 'DRAFT · GET /api/admin/v1/settlements',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_matching:read')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_getSettlements' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingSettlementDto, { page: true })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSettlements(@Query() _query: PlanListQueryDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getSettlements',
-    });
+  getSettlements(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.settlements.list(req.principal!, query);
   }
 
   @Get('checklist-templates/:id')
@@ -317,51 +317,33 @@ export class PlanMatchingAdminController {
     );
   }
   @Get('settlements/:id')
-  @ApiOperation({
-    operationId: 'PlanMatchingAdminController_getSettlementsId',
-    summary: 'DRAFT · GET /api/admin/v1/settlements/{id}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('ecosystem_matching:read')
-  @ApiParam({ name: 'id', type: String })
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_getSettlementsId' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingSettlementDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getSettlementsId() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_getSettlementsId',
-    });
+  getSettlementsId(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.settlements.list(req.principal!, new PlanListQueryDto(), id);
   }
-
   @Post('deals/:id/resolve-dispute')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMatchingAdminController_postDealsIdResolveDispute',
-    summary: 'DRAFT · POST /api/admin/v1/deals/{id}/resolve-dispute',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:write')
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @RequirePermissions('ecosystem_matching:write')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_postDealsIdResolveDispute' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingDealDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postDealsIdResolveDispute(@Body() _input: DealDecisionInputDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_postDealsIdResolveDispute',
+  async postDealsIdResolveDispute(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: DealDecisionInputDto,
+  ) {
+    await planWrite(this.idem, req, async () => {
+      const row = await this.settlements.resolution(req.principal!, id, input, auditActor(req));
+      if (row.status === 'REFUNDING') await this.worker.refund(id, auditActor(req));
+      return row;
     });
+    return this.deals.deals(req.principal!, new MatchingQueryDto(), id);
   }
 
   @Post('opportunities/:id/review')
@@ -389,27 +371,20 @@ export class PlanMatchingAdminController {
 
   @Post('settlements/:id/retry')
   @PlanMutation()
-  @ApiOperation({
-    operationId: 'PlanMatchingAdminController_postSettlementsIdRetry',
-    summary: 'DRAFT · POST /api/admin/v1/settlements/{id}/retry',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
-  @RequirePermissions('ecosystem_matching:write')
+  @TransactionalAudit()
   @HttpCode(200)
-  @ApiParam({ name: 'id', type: String })
+  @RequirePermissions('ecosystem_matching:write')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_postSettlementsIdRetry' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(MatchingSettlementDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  postSettlementsIdRetry(@Body() _input: PlanReasonDto) {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'matching',
-      operationId: 'PlanMatchingAdminController_postSettlementsIdRetry',
-    });
+  postSettlementsIdRetry(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanReasonDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.settlements.retry(req.principal!, id, input.reason, auditActor(req)),
+    );
   }
 
   @Get('quotes')
@@ -1092,5 +1067,86 @@ export class PlanMatchingAdminController {
   @ApiDataResponse(ScopeAssigneeDto, { page: true })
   getChecklistAssignees(@Req() req: HttpRequest, @Query() query: ChecklistQueryDto) {
     return this.checklists.assignees(req.principal!, query);
+  }
+  @Get('payout-accounts')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_matching:read')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_payoutAccounts' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PayoutAccountDto, { page: true })
+  payoutAccounts(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
+    return this.settlements.accounts(req.principal!, query);
+  }
+  @Get('payout-accounts/:id')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_matching:read')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_payoutAccount' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PayoutAccountDto)
+  payoutAccount(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.settlements.accounts(req.principal!, new PlanListQueryDto(), id);
+  }
+  @Post('orgs/:id/payout-account')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_matching:write')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_applyPayoutAccount' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PayoutAccountDto)
+  applyPayoutAccount(@Req() req: HttpRequest, @Param('id') id: string) {
+    return planWrite(this.idem, req, () =>
+      this.settlements.applyAccount(req.principal!, id, auditActor(req)),
+    );
+  }
+  @Post('payout-accounts/:id/action')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_matching:write')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_payoutAction' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PayoutAccountDto)
+  payoutAction(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PayoutAccountActionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.settlements.accountAction(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Get('deals/:id/payment')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_matching:read')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_payment' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanPaymentDto, { nullable: true })
+  async payment(@Req() req: HttpRequest, @Param('id') id: string) {
+    await this.deals.deals(req.principal!, new MatchingQueryDto(), id);
+    return learningPaymentView(await this.payments.status('MATCHING_DEAL', id));
+  }
+  @Get('deals/:id/dispute')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_matching:read')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_dispute' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(DealDisputeDto)
+  dispute(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.settlements.disputeDetail(req.principal!, id);
+  }
+  @Post('deals/:id/payments/refund')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @RequirePermissions('ecosystem_matching:write')
+  @ApiOperation({ operationId: 'PlanMatchingAdminController_refund' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanPaymentDto)
+  async refund(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: OnlineRefundDto) {
+    await this.settlements.authorizeRefund(req.principal!, id, input.paymentId);
+    return planWrite(this.idem, req, async () =>
+      learningPaymentView(await this.payments.refund('MATCHING_DEAL', id, input, auditActor(req))),
+    );
   }
 }

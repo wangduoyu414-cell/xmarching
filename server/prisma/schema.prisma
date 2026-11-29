@@ -2303,6 +2303,7 @@ enum PaymentBusinessType {
   REGISTRATION
   LEARN_ORDER
   ORG_SUBSCRIPTION
+  MATCHING_DEAL
 }
 
 enum PaymentStatus {
@@ -3838,6 +3839,10 @@ model MatchingQuote {
 }
 
 model MatchingDeal {
+  payerUserId         String? @map("payer_user_id") @db.Char(26)
+  paymentDeadlineAt   DateTime? @map("payment_deadline_at") @db.DateTime(3)
+  paidAt              DateTime? @map("paid_at") @db.DateTime(3)
+  autoConfirmDays     Int @default(7) @map("auto_confirm_days")
   id                  String          @id @db.Char(26)
   requestId           String          @unique @map("request_id") @db.Char(26)
   request             MatchingRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
@@ -3873,6 +3878,57 @@ model MatchingDeal {
   @@index([buyerType, buyerId, status])
   @@index([providerType, providerId, status])
   @@map("matching_deals")
+}
+
+model MatchingPayoutAccount {
+  orgId       String @id @map("org_id") @db.Char(26)
+  provider    String @default("MOCK") @db.VarChar(30)
+  status      String @default("PENDING") @db.VarChar(20)
+  accountRef  String? @map("account_ref") @db.VarChar(100)
+  reason      String? @db.VarChar(500)
+  version     Int @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([status, createdAt])
+  @@map("matching_payout_accounts")
+}
+
+model MatchingSettlement {
+  id             String @id @db.Char(26)
+  dealId         String @unique @map("deal_id") @db.Char(26)
+  providerId     String @map("provider_id") @db.Char(26)
+  provider       String @default("MOCK") @db.VarChar(30)
+  grossAmount    Int @map("gross_amount")
+  commission     Int
+  netAmount      Int @map("net_amount")
+  currency       String @db.Char(3)
+  splitRequestNo String @unique @map("split_request_no") @db.VarChar(64)
+  status         String @default("PENDING") @db.VarChar(20)
+  reference      String? @db.VarChar(150)
+  failure        String? @db.VarChar(500)
+  leaseUntil     DateTime? @map("lease_until") @db.DateTime(3)
+  settledAt      DateTime? @map("settled_at") @db.DateTime(3)
+  version        Int @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([status, createdAt])
+  @@map("matching_settlements")
+}
+
+model MatchingDispute {
+  id               String @id @db.Char(26)
+  dealId           String @unique @map("deal_id") @db.Char(26)
+  openedBy         String @map("opened_by") @db.Char(26)
+  reason           String @db.Text
+  previousStatus   String @map("previous_status") @db.VarChar(30)
+  decision         String? @db.VarChar(20)
+  resolutionReason String? @map("resolution_reason") @db.Text
+  resolvedBy       String? @map("resolved_by") @db.Char(26)
+  resolvedAt       DateTime? @map("resolved_at") @db.DateTime(3)
+  version          Int @default(1)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@index([resolvedAt, createdAt])
+  @@map("matching_disputes")
 }
 
 model DealReview {

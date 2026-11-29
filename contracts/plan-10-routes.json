@@ -1875,7 +1875,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_postDealsIdPay"
     },
     {
@@ -1910,14 +1910,14 @@
       "method": "POST",
       "path": "/api/v1/deals/{id}/dispute",
       "response": "MatchingDealDto",
-      "body": "PlanReasonDto",
+      "body": "DealDisputeInputDto",
       "group": "matching",
       "audience": "user",
       "shape": null,
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingPublicController_postDealsIdDispute"
     },
     {
@@ -5067,7 +5067,7 @@
       "query": null,
       "permission": "ecosystem_matching:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_postDealsIdResolveDispute"
     },
     {
@@ -5081,7 +5081,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_matching:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getSettlements"
     },
     {
@@ -5095,7 +5095,7 @@
       "query": null,
       "permission": "ecosystem_matching:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_getSettlementsId"
     },
     {
@@ -5109,7 +5109,7 @@
       "query": null,
       "permission": "ecosystem_matching:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanMatchingAdminController_postSettlementsIdRetry"
     },
     {
@@ -11523,6 +11523,174 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "ResumeAdminController_revoke"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deals/{id}/dispute",
+      "response": "DealDisputeDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_dispute"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deals/{id}/payment",
+      "response": "PlanPaymentDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_payment"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deals/{id}/settlement",
+      "response": "MatchingSettlementDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_settlement"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/orgs/{id}/payout-account",
+      "response": "PayoutAccountDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_payoutAccount"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/orgs/{id}/payout-account",
+      "response": "PayoutAccountDto",
+      "body": null,
+      "group": "matching",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingPublicController_applyPayoutAccount"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/payout-accounts",
+      "response": "PayoutAccountDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_payoutAccounts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/payout-accounts/{id}",
+      "response": "PayoutAccountDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_payoutAccount"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/orgs/{id}/payout-account",
+      "response": "PayoutAccountDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_applyPayoutAccount"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/payout-accounts/{id}/action",
+      "response": "PayoutAccountDto",
+      "body": "PayoutAccountActionDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_payoutAction"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/deals/{id}/payment",
+      "response": "PlanPaymentDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_payment"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/deals/{id}/dispute",
+      "response": "DealDisputeDto",
+      "body": null,
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_dispute"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/deals/{id}/payments/refund",
+      "response": "PlanPaymentDto",
+      "body": "OnlineRefundDto",
+      "group": "matching",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_matching:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanMatchingAdminController_refund"
     }
   ]
 }

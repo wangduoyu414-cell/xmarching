@@ -158,3 +158,9 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - `GET /events/{id}/results-discussion?lang=` 给首次公开时间、冷静期提示、投稿规则、问询截止和评分说明；节目页可用 results[].event.id 查询。发布/编辑/回复成绩相关内容均在服务端再算当前规则。
 - `POST /events/{id}/inquiries` 提交、`GET /me/inquiries` 查看当前管理乐团问询、`GET /inquiries/{id}` 详情；证据经 `/inquiries/{id}/files/{fileId}` 获取短期私有地址。上传复用 REGISTRATION_ATTACHMENT，也可引用当前报名的赛后文件。写请求带幂等键。
 - 后台 `/ecosystem/inquiries` 受理、答复、拒绝、归档及编辑/撤下人工匿名摘要；运营台同时出现到期任务。公开 `/events/{id}/inquiry-summary` 在赛季未结束或关闭公开时返回 published=false，绝不拼接原问询正文。
+
+## 平台收款与分账（WP3.5）
+
+- 报价选定时 mode=PLATFORM_PAY；失败原因会区分策略禁止和账户未就绪。机构通过 GET/POST `/orgs/{id}/payout-account` 查看或申请开户；后台 `/ecosystem/settlements` 负责开通/暂停、分账、争议处理，当前全部 MOCK。
+- 买方 POST `/deals/{id}/pay` 后读取 `/deals/{id}/payment`；服务方在 PAID_HELD 后 deliver，买方确认后 CONFIRMED→SETTLED。佣金、净额和分账状态从 `/deals/{id}/settlement` 获取；以回调及当前状态为准，不把跳转当作付款成功。
+- 买方 POST `/deals/{id}/dispute {version,reason}`，双方可 GET 同路径；DISPUTED 期间停止自动结算。后台裁定 REFUND 后先 REFUNDING，回调后 REFUNDED；迟到收款走后台 payments/refund。写请求均带幂等键，新开关与北京版本不变；FR-20–30 状态无新增变化。

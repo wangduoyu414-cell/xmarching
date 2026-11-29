@@ -399,6 +399,8 @@ export class AwardQuoteInputDto {
 }
 
 export class MatchingDealDto {
+  @ApiPropertyOptional({ format: 'date-time' }) paymentDeadlineAt?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) paidAt?: string;
   @ApiPropertyOptional({ format: 'date-time' }) buyerConfirmedAt?: string;
   @ApiPropertyOptional({ format: 'date-time' }) providerConfirmedAt?: string;
   @ApiPropertyOptional() deliveryNote?: string;
@@ -437,6 +439,7 @@ export class MatchingDealDto {
       'SETTLED',
       'DISPUTED',
       'REFUNDED',
+      'REFUNDING',
       'CANCELLED',
     ],
   })
@@ -450,6 +453,7 @@ export class MatchingDealDto {
     | 'SETTLED'
     | 'DISPUTED'
     | 'REFUNDED'
+    | 'REFUNDING'
     | 'CANCELLED';
   @ApiProperty({ type: 'number', minimum: 0 })
   commissionRate!: number;
@@ -514,6 +518,10 @@ export class ComparisonQueryDto {
 }
 
 export class MatchingSettlementDto {
+  @ApiProperty() provider!: string;
+  @ApiPropertyOptional() reference?: string;
+  @ApiPropertyOptional() failure?: string;
+  @ApiProperty() version!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
@@ -530,8 +538,8 @@ export class MatchingSettlementDto {
   currency!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   splitRequestNo?: string;
-  @ApiProperty({ enum: ['PENDING', 'SUCCEEDED', 'FAILED'] })
-  status!: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+  @ApiProperty({ enum: ['PENDING', 'PROCESSING', 'SUCCEEDED', 'FAILED'] })
+  status!: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED';
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   settledAt?: string;
 }

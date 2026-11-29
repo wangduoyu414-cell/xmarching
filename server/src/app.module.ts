@@ -1,3 +1,6 @@
+import { Settlements } from './domain/ecosystem/settlements';
+import { SettlementWorker } from './domain/ecosystem/settlement-worker';
+import { SettlementProviders } from './infra/settlement-provider';
 import { Companion } from './domain/ecosystem/companion';
 import { Inquiries } from './domain/ecosystem/inquiries';
 import { ContentPacks } from './domain/ecosystem/content-packs';
@@ -488,6 +491,9 @@ import { CommunityProviders } from './infra/community-providers';
     Companion,
     Inquiries,
     ContentPacks,
+    Settlements,
+    SettlementWorker,
+    SettlementProviders,
     Resumes,
     ContentPackProviders,
     CompanionSources,

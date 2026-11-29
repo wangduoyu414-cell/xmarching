@@ -36,6 +36,11 @@ export const MENU: MenuNode[] = [
     icon: <TeamOutlined />,
     children: [
       {
+        path: '/ecosystem/settlements',
+        name: ['平台收款与结算', 'Payments and settlements'],
+        permission: 'ecosystem_matching:read',
+      },
+      {
         path: '/ecosystem/resume-certificates',
         name: ['履历与记录证明', 'Resume certificates'],
         permission: 'ecosystem_graph:read',

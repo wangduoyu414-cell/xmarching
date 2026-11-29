@@ -608,6 +608,17 @@ export class EcosystemPolicies {
   async forScope(tx: Prisma.TransactionClient, key: string, scope: PolicyScopeRef) {
     return (await this.resolveAt([key], await this.scopeChain(tx, scope), false, tx, false))[0];
   }
+  async forScopes(tx: Prisma.TransactionClient, key: string, scopes: PolicyScopeRef[]) {
+    return (
+      await this.resolveAt(
+        [key],
+        uniqueScopes((await Promise.all(scopes.map((s) => this.scopeChain(tx, s)))).flat()),
+        false,
+        tx,
+        false,
+      )
+    )[0];
+  }
   async resolve(principal: Principal, query: PolicyResolveQueryDto) {
     if (principal.typ === 'user') await this.features.require('policies');
     const keys =

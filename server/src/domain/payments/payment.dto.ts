@@ -32,9 +32,11 @@ export class PayDto {
   expectedAmountBase?: number;
 }
 export class PaymentOptionsQuery {
-  @ApiProperty({ enum: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION'] })
-  @IsIn(['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION'])
-  businessType!: 'ORDER' | 'REGISTRATION' | 'LEARN_ORDER' | 'ORG_SUBSCRIPTION';
+  @ApiProperty({
+    enum: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION', 'MATCHING_DEAL'],
+  })
+  @IsIn(['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION', 'MATCHING_DEAL'])
+  businessType!: 'ORDER' | 'REGISTRATION' | 'LEARN_ORDER' | 'ORG_SUBSCRIPTION' | 'MATCHING_DEAL';
 }
 export class PaymentOptionsDto {
   @ApiProperty({ type: [String] }) methods!: string[];
@@ -57,7 +59,9 @@ export class ChannelStatusDto {
 }
 export class PaymentViewDto {
   @ApiProperty() id!: string;
-  @ApiProperty({ enum: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION'] })
+  @ApiProperty({
+    enum: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'ORG_SUBSCRIPTION', 'MATCHING_DEAL'],
+  })
   businessType!: string;
   @ApiProperty() businessId!: string;
   @ApiProperty({ enum: ['WECHAT_PAY', 'ALIPAY', 'PAYPAL'] }) provider!: string;
