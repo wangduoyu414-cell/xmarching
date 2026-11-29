@@ -1,12 +1,15 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
-import { ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { LoginCard, Skeleton } from '@/components/States';
+import { useMemberships } from '@/lib/checkin';
 import { api, call } from '@/lib/client';
 import { useMe } from '@/lib/session';
+import { TeamHome } from './TeamHome';
 
 const ROLE: Record<string, string> = {
   LEADER: '团长',
@@ -19,98 +22,131 @@ const ROLE: Record<string, string> = {
 };
 const STATUS: Record<string, string> = {
   INVITED: '待你确认',
-  PENDING: '等管理员审核',
+  PENDING: '等老师确认',
   CONFIRMED: '已加入',
   REJECTED: '未通过',
   LEFT: '已离开',
 };
 
 /**
- * 乐团（09 §4.3）：我加入的乐团、用邀请码入团。乐团主页（通知、本周任务、打卡墙、队形名册）随打卡模块接入。
+ * 乐团（09 §4.3）：加入了乐团就是乐团主页（本周任务、打卡墙、队形名册、日程），
+ * 在几个乐团里可以切换；下面用邀请码加入别的乐团，以及在审核中的申请。
  */
 export function MyTeams() {
   const { me, loading } = useMe();
-  const router = useRouter();
-  const [code, setCode] = useState('');
-  const teams = useQuery({
+  const joined = useMemberships(me);
+  const all = useQuery({
     queryKey: ['my-teams'],
     queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
     enabled: Boolean(me),
   });
+  const [picked, setPicked] = useState<string | null>(null);
+  const list = joined.data ?? [];
+  const current = list.find((m) => m.teamId === picked) ?? list[0];
+  const others = (all.data?.items ?? []).filter((m) => !list.some((j) => j.id === m.id));
 
   return (
-    <main>
+    <main className="pb-8">
       <AppBar title="乐团" />
       {loading ? (
         <Skeleton />
       ) : !me ? (
-        <LoginCard body="登录后用老师给的邀请码入团，就能看到本团的通知和打卡墙。" />
+        <LoginCard body="登录后用老师给的邀请码入团，就能看到本团的任务、打卡墙和队形名册。" />
+      ) : joined.isPending ? (
+        <Skeleton rows={3} />
       ) : (
         <>
-          <section className="px-4 pt-4">
-            <form
-              className="card px-4 py-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (code.trim()) router.push(`/join/${encodeURIComponent(code.trim())}`);
-              }}
+          {list.length > 1 && (
+            <div
+              role="group"
+              aria-label="我的乐团"
+              className="flex gap-2 overflow-x-auto px-4 pt-3"
             >
-              <label htmlFor="invite-code" className="title text-[1.0625rem]">
-                用邀请码入团
-              </label>
-              <p className="mt-1 text-sm text-muted">
-                邀请码由老师在“学校与乐团管理”里生成，有有效期和人数上限。
-              </p>
-              <div className="mt-4 flex gap-2">
-                <input
-                  id="invite-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  placeholder="例如 XM8K2Q"
-                  autoCapitalize="characters"
-                  className="h-12 min-w-0 flex-1 rounded-[3px] bg-surface px-3 font-num text-base tracking-widest outline-none focus:shadow-[inset_0_0_0_2px_var(--color-qing)]"
-                />
+              {list.map((m) => (
                 <button
-                  type="submit"
-                  disabled={!code.trim()}
-                  className="btn btn-flag disabled:opacity-50"
+                  key={m.id}
+                  type="button"
+                  aria-pressed={m === current}
+                  onClick={() => setPicked(m.teamId)}
+                  className={clsx(
+                    'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
+                    m === current
+                      ? 'bg-navy text-white'
+                      : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                  )}
                 >
-                  查看
+                  {m.team?.name}
                 </button>
-              </div>
-            </form>
-          </section>
-          <section className="mt-6 px-4">
-            <h2 className="title mb-3 text-[1.0625rem]">我的乐团</h2>
-            {teams.isPending ? (
-              <Skeleton rows={1} />
-            ) : teams.isError ? (
-              <ErrorState error={teams.error} retry={() => void teams.refetch()} />
-            ) : teams.data.items.length ? (
+              ))}
+            </div>
+          )}
+          {current && <TeamHome membership={current} />}
+          <JoinByCode first={!current} />
+          {others.length > 0 && (
+            <section className="mt-6 px-4">
+              <h2 className="title mb-3 text-[1.0625rem]">申请和记录</h2>
               <ul className="space-y-2">
-                {teams.data.items.map((member) => (
+                {others.map((m) => (
                   <li
-                    key={member.id}
+                    key={m.id}
                     className="card-flat flex items-center justify-between gap-3 px-4 py-3"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">
-                        {member.team?.name ?? '乐团已注销'}
+                        {m.team?.name ?? '乐团已注销'}
                       </span>
-                      <span className="text-sm text-muted">{ROLE[member.role] ?? member.role}</span>
+                      <span className="text-sm text-muted">{ROLE[m.role] ?? m.role}</span>
                     </span>
                     <span className="shrink-0 text-sm text-muted">
-                      {STATUS[member.status] ?? member.status}
+                      {m.graduatedAt ? '已毕业' : (STATUS[m.status] ?? m.status)}
                     </span>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="card-flat px-4 py-5 text-sm text-muted">还没有加入乐团。</p>
-            )}
-          </section>
+            </section>
+          )}
         </>
       )}
     </main>
+  );
+}
+
+function JoinByCode({ first }: { first: boolean }) {
+  const router = useRouter();
+  const [code, setCode] = useState('');
+  return (
+    <section className={clsx('px-4', first ? 'pt-4' : 'mt-7')}>
+      <form
+        className={clsx('px-4 py-5', first ? 'card' : 'card-flat')}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (code.trim()) router.push(`/join/${encodeURIComponent(code.trim())}`);
+        }}
+      >
+        <label htmlFor="invite-code" className="title text-[1.0625rem]">
+          {first ? '用邀请码入团' : '加入其他乐团'}
+        </label>
+        <p className="mt-1 text-sm text-muted">
+          邀请码由老师在“学校与乐团管理”里生成，有有效期和人数上限。
+        </p>
+        <div className="mt-4 flex gap-2">
+          <input
+            id="invite-code"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            placeholder="例如 XM8K2Q"
+            autoCapitalize="characters"
+            className="h-12 min-w-0 flex-1 rounded-[3px] bg-surface px-3 font-num text-base tracking-widest outline-none focus:shadow-[inset_0_0_0_2px_var(--color-qing)]"
+          />
+          <button
+            type="submit"
+            disabled={!code.trim()}
+            className={clsx(first ? 'btn btn-flag' : 'btn btn-ghost', 'disabled:opacity-50')}
+          >
+            查看
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
