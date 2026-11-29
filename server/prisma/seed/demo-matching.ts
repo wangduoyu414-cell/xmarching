@@ -37,7 +37,12 @@ export async function seedMatchingDemo(db: PrismaClient) {
     await db.orgCategory.upsert({
       where: { code },
       update: {},
-      create: { id: demoId('category:' + code), code, name, defaultLeadDays: 14 },
+      create: {
+        id: demoId('category:' + code),
+        code,
+        name: { 'zh-CN': name },
+        defaultLeadDays: 14,
+      },
     });
     await db.rfqTemplate.upsert({
       where: { categoryCode: code },

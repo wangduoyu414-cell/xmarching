@@ -115,7 +115,7 @@ export class PlanGraphPublicController {
   @Public()
   @ApiDataResponse(DisclosurePublicDto, { array: true })
   @Header('Cache-Control', 'no-store')
-  async getDisclosures(@Query() query: PlanListQueryDto, @Req() req: HttpRequest) {
+  async getDisclosures(@Query() query: GraphReadQueryDto, @Req() req: HttpRequest) {
     return this.disclosures.publicList(query, await this.settings.language(req));
   }
 

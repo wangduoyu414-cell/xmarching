@@ -3317,7 +3317,7 @@ model OrgMember {
 model OrgCategory {
   id              String   @id @db.Char(26)
   code            String   @unique @db.VarChar(64)
-  name            String   @db.VarChar(200)
+  name            Json
   parentCode      String?  @map("parent_code") @db.VarChar(64)
   rfqTemplateId   String?  @map("rfq_template_id") @db.Char(26)
   defaultLeadDays Int      @default(14) @map("default_lead_days")

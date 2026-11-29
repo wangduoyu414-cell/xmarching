@@ -1,5 +1,9 @@
 # 接口与数据规格变更记录
 
+## 2026-11-28 · FR-30 公开语言参数与机构品类
+
+- `GET /disclosures`、`GET /org-categories` 接受 `lang`；机构品类后台名称改为多语言对象，公开使用 `OrgCategoryPublicDto` 返回 name 字符串及 locale/isFallback。迁移 50 保留旧名称为 zh-CN，其他语言按站点回退链解析；OpenAPI/api-types 已同步。
+
 ## 2026-11-28 · FR-29 作业重交
 
 - 被退回的作业再次提交同一文件或打卡，返回 409 `INVALID_STATE_TRANSITION`，`details.reason=SAME_AS_RETURNED`；修改留言仍视为同一内容。新文件可在截止前重交一次，保留旧点评。DTO 不变。

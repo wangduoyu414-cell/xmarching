@@ -1,3 +1,4 @@
+import { resolveText, validateLText } from '../../common/i18n';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -5,7 +6,7 @@ import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import { Principal } from '../auth/sessions';
 import { lockAccount } from '../auth/account-state';
-import { GraphAccess, GraphTx } from './graph-access';
+import { GraphAccess, GraphTx, graphText } from './graph-access';
 import {
   OrgCategoryInputDto,
   OrgCategoryPatchDto,
@@ -25,28 +26,39 @@ export class GraphOrganizations {
   private run<T>(p: Principal, fn: (tx: GraphTx) => Promise<T>, write = true) {
     return this.access.run(p, fn, 'ecosystem_organizations', write, 'organizations');
   }
-  async categories(q: PlanListQueryDto, p?: Principal, id?: string) {
+  async categories(q: PlanListQueryDto, p?: Principal, id?: string, lang = 'zh-CN') {
     const read = async (tx: GraphTx) => {
       if (!p) await this.access.feature(tx, 'organizations');
-      const where = { ...(id ? { id } : {}), ...(q.q ? { name: { contains: q.q } } : {}) };
-      const rows = await tx.orgCategory.findMany({
-        where,
-        orderBy: { code: 'asc' },
-        ...(p && !id ? { skip: (q.page - 1) * q.pageSize, take: q.pageSize } : {}),
+      const locales = await tx.locale.findMany();
+      const rows = (
+        await tx.orgCategory.findMany({ where: id ? { id } : {}, orderBy: { code: 'asc' } })
+      ).filter(
+        (r) =>
+          !q.q ||
+          [r.code, ...Object.values(r.name as Record<string, string>)].some((v) =>
+            v.toLocaleLowerCase().includes(q.q!.toLocaleLowerCase()),
+          ),
+      );
+      const views = rows.map((r) => {
+        const text = resolveText(r.name, lang, locales);
+        return {
+          ...schoolRecord(r),
+          code: r.code,
+          ...(p
+            ? { name: r.name }
+            : { name: text.value, locale: text.locale ?? lang, isFallback: text.locale !== lang }),
+          ...(r.parentCode ? { parentCode: r.parentCode } : {}),
+          ...(r.rfqTemplateId ? { rfqTemplateId: r.rfqTemplateId } : {}),
+          defaultLeadDays: r.defaultLeadDays,
+        };
       });
-      const views = rows.map((r) => ({
-        ...schoolRecord(r),
-        code: r.code,
-        name: r.name,
-        ...(r.parentCode ? { parentCode: r.parentCode } : {}),
-        ...(r.rfqTemplateId ? { rfqTemplateId: r.rfqTemplateId } : {}),
-        defaultLeadDays: r.defaultLeadDays,
-      }));
       if (id) {
         if (!views[0]) throw new BizException('NOT_FOUND');
         return views[0];
       }
-      return p ? pageResult(views, await tx.orgCategory.count({ where }), q) : views;
+      return p
+        ? pageResult(views.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), views.length, q)
+        : views;
     };
     return p ? this.run(p, read, false) : this.access.db.client.$transaction(read);
   }
@@ -63,7 +75,10 @@ export class GraphOrganizations {
       if (old && (!('version' in input) || old.version !== input.version))
         throw new BizException('VERSION_CONFLICT');
       const code = input.code ?? old?.code,
-        name = input.name?.trim() ?? old?.name;
+        name = graphText(input.name ?? old?.name);
+      validateLText(name, await tx.locale.findMany(), true, 'name');
+      if (Object.values(name).some((v) => v.length > 200))
+        throw new BizException('VALIDATION_FAILED');
       if (
         !code ||
         !/^[A-Za-z0-9_-]{1,64}$/.test(code) ||

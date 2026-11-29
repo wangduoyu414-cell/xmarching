@@ -44,7 +44,7 @@ import {
   OrganizationDto,
   OrgMemberInputDto,
   OrgMemberDto,
-  OrgCategoryDto,
+  OrgCategoryPublicDto,
   OrgPlanOfferDto,
   OrgSubscriptionInputDto,
   OrgSubscriptionDto,
@@ -79,9 +79,9 @@ export class PlanOrganizationsPublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @Public()
-  @ApiDataResponse(OrgCategoryDto, { array: true })
-  getOrgCategories(@Query() query: PlanListQueryDto) {
-    return this.orgs.categories(query);
+  @ApiDataResponse(OrgCategoryPublicDto, { array: true })
+  async getOrgCategories(@Query() query: GraphReadQueryDto, @Req() req: HttpRequest) {
+    return this.orgs.categories(query, undefined, undefined, await this.settings.language(req));
   }
 
   @Get('org-plans')

@@ -130,7 +130,7 @@ export async function seedGraphDemo(db: PrismaClient, adminId: string, seasonId:
       create: {
         id: demoId('graph:category'),
         code: 'DEMO_ARRANGEMENT',
-        name: '编配服务（演示）',
+        name: { 'zh-CN': '编配服务（演示）', en: 'Arrangement services (demo)' },
         defaultLeadDays: 14,
       },
     });

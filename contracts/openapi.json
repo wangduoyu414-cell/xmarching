@@ -32819,6 +32819,14 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -106267,6 +106275,14 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -106275,7 +106291,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrgCategoryDtoListResponse"
+                  "$ref": "#/components/schemas/OrgCategoryPublicDtoListResponse"
                 }
               }
             }
@@ -222632,7 +222648,7 @@
           "data"
         ]
       },
-      "OrgCategoryDto": {
+      "OrgCategoryPublicDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -222657,10 +222673,6 @@
             "type": "string",
             "maxLength": 200
           },
-          "name": {
-            "type": "string",
-            "maxLength": 200
-          },
           "parentCode": {
             "type": "string",
             "maxLength": 200
@@ -222672,6 +222684,17 @@
           "defaultLeadDays": {
             "type": "integer",
             "minimum": 0
+          },
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
           }
         },
         "required": [
@@ -222680,18 +222703,20 @@
           "createdAt",
           "updatedAt",
           "code",
-          "name",
-          "defaultLeadDays"
+          "defaultLeadDays",
+          "locale",
+          "isFallback",
+          "name"
         ]
       },
-      "OrgCategoryDtoListResponse": {
+      "OrgCategoryPublicDtoListResponse": {
         "type": "object",
         "properties": {
           "data": {
             "nullable": false,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrgCategoryDto"
+              "$ref": "#/components/schemas/OrgCategoryPublicDto"
             }
           }
         },
@@ -224282,6 +224307,61 @@
           "data"
         ]
       },
+      "OrgCategoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "parentCode": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "rfqTemplateId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "defaultLeadDays": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "code",
+          "name",
+          "defaultLeadDays"
+        ]
+      },
       "OrgCategoryDtoPageDto": {
         "type": "object",
         "properties": {
@@ -224335,8 +224415,11 @@
             "maxLength": 200
           },
           "name": {
-            "type": "string",
-            "maxLength": 200
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
           },
           "parentCode": {
             "type": "string",
@@ -224733,8 +224816,11 @@
             "maxLength": 200
           },
           "name": {
-            "type": "string",
-            "maxLength": 200
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            }
           },
           "parentCode": {
             "type": "string",

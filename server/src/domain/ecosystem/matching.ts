@@ -709,7 +709,7 @@ export class Matching implements OnApplicationBootstrap {
         currency = await tx.currency.findUniqueOrThrow({ where: { code: r.currency } });
       return {
         r,
-        categoryName: category?.name ?? r.categoryCode,
+        categoryName: category ? nameOf(category.name) : r.categoryCode,
         exponent: currency.exponent,
         quotes: await Promise.all(rows.map((q) => this.quoteView(tx, q))),
       };

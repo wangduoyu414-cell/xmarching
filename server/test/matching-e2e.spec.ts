@@ -223,7 +223,7 @@ describe('private RFQ, matching and transaction reviews', () => {
         },
       });
     await db.client.orgCategory.create({
-      data: { id: ulid(), code: category, name: '对接测试', defaultLeadDays: 7 },
+      data: { id: ulid(), code: category, name: { 'zh-CN': '对接测试' }, defaultLeadDays: 7 },
     });
     const benefits = {
       monthlyQuotes: 10,

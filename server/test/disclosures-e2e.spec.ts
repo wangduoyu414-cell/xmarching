@@ -146,7 +146,7 @@ describe('disclosures and seed programs', () => {
       where: { key: { in: ['graph', 'organizations'] } },
       data: { enabled: true },
     });
-    const path = 'disclosures?targetType=ORG&targetId=' + orgId;
+    const path = 'disclosures?lang=zh-CN&targetType=ORG&targetId=' + orgId;
     expect(
       (await http('get', path, undefined, true).expect(200)).body.data.map(
         (r: { id: string }) => r.id,

@@ -1,5 +1,12 @@
+import { I18nInfoDto } from '../content/shared.dto';
 import { IsDefined } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  PartialType,
+  OmitType,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -242,10 +249,9 @@ export class OrgCategoryInputDto {
   @IsString()
   @MaxLength(200)
   code!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  @IsString()
-  @MaxLength(200)
-  name!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string', maxLength: 200 } })
+  @IsObject()
+  name!: Record<string, string>;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   @IsOptional()
   @IsString()
@@ -269,14 +275,21 @@ export class OrgCategoryPatchDto extends PartialType(OrgCategoryInputDto) {
 export class OrgCategoryDto extends PlanRecordDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   code!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  name!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string', maxLength: 200 } })
+  name!: Record<string, string>;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   parentCode?: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   rfqTemplateId?: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   defaultLeadDays!: number;
+}
+
+export class OrgCategoryPublicDto extends IntersectionType(
+  OmitType(OrgCategoryDto, ['name'] as const),
+  I18nInfoDto,
+) {
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
 }
 
 export class OrgBenefitsDto {

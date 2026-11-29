@@ -21609,7 +21609,7 @@ export interface components {
         MetricComputeResultDtoResponse: {
             data: components["schemas"]["MetricComputeResultDto"];
         };
-        OrgCategoryDto: {
+        OrgCategoryPublicDto: {
             id: string;
             version: number;
             /** Format: date-time */
@@ -21617,13 +21617,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             code: string;
-            name: string;
             parentCode?: string;
             rfqTemplateId?: string;
             defaultLeadDays: number;
+            locale: string | null;
+            isFallback: boolean;
+            name: string;
         };
-        OrgCategoryDtoListResponse: {
-            data: components["schemas"]["OrgCategoryDto"][];
+        OrgCategoryPublicDtoListResponse: {
+            data: components["schemas"]["OrgCategoryPublicDto"][];
         };
         OrgBenefitsDto: {
             monthlyQuotes: number;
@@ -21998,6 +22000,21 @@ export interface components {
         PaymentViewDtoNullableResponse: {
             data: components["schemas"]["PaymentViewDto"] | null;
         };
+        OrgCategoryDto: {
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            code: string;
+            name: {
+                [key: string]: string;
+            };
+            parentCode?: string;
+            rfqTemplateId?: string;
+            defaultLeadDays: number;
+        };
         OrgCategoryDtoPageDto: {
             total: number;
             page: number;
@@ -22009,7 +22026,9 @@ export interface components {
         };
         OrgCategoryInputDto: {
             code: string;
-            name: string;
+            name: {
+                [key: string]: string;
+            };
             parentCode?: string;
             rfqTemplateId?: string;
             defaultLeadDays: number;
@@ -22095,7 +22114,9 @@ export interface components {
         };
         OrgCategoryPatchDto: {
             code?: string;
-            name?: string;
+            name?: {
+                [key: string]: string;
+            };
             parentCode?: string;
             rfqTemplateId?: string;
             defaultLeadDays?: number;
@@ -47931,6 +47952,7 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                lang?: string;
             };
             header?: never;
             path?: never;
@@ -93451,6 +93473,7 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                lang?: string;
             };
             header?: never;
             path?: never;
@@ -93463,7 +93486,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrgCategoryDtoListResponse"];
+                    "application/json": components["schemas"]["OrgCategoryPublicDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */

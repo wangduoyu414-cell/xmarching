@@ -149,3 +149,7 @@ FR-19 的 CAMP 已接通：我的作业可按 campId 查询，营负责人使用
 - 投递前用 `/me/application-resume` 预览快照。未成年人通过 `/me/guardian-requests` 创建 kind=OPPORTUNITY、targetId、targetVersion、guardianUserId 的请求；批准后以 guardianConsentId 投递。附件用 OPPORTUNITY_ATTACHMENT，下载走 `/applications/{id}/files/{fileId}`。
 - `/me/applications` 是本人记录，发布方从 `/opportunities/{id}/applications` 读取；PATCH `/applications/{id}` 支持 VIEW/SHORTLIST/ACCEPT/DECLINE/WITHDRAW（version）。共用评论 targetType=APPLICATION、visibility=PARTIES，适用当前家长同意和成人回复规则。
 - 录用后 POST `/applications/{id}/resume`（version、visibility=PRIVATE/TEAM/PUBLIC）才计入履历；公开成人档案只展示已确认且本人选为 PUBLIC 的机会项。未成年人禁止 PUBLIC。
+
+## FR-30 品类与语言参数
+
+`GET /disclosures`、`GET /org-categories` 可直接带 `lang`；后者的公开 DTO 为 OrgCategoryPublicDto，name 是字符串，附 locale/isFallback。后台品类 name 为语言键对象，缺译遵循站点回退链（例如 ja → en → zh-CN）。

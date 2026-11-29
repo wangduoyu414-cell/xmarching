@@ -476,11 +476,26 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
     const cat = (
       await http('post', '/api/admin/v1/org-categories', 'admin', {
         code: 'graph-' + run,
-        name: '编配',
+        name: { 'zh-CN': '编配', en: 'Arrangement' },
         defaultLeadDays: 14,
       }).expect(200)
     ).body.data;
     categoryIds.push(cat.id);
+    expect(cat.name).toEqual({ 'zh-CN': '编配', en: 'Arrangement' });
+    const localized = (await http('get', '/api/v1/org-categories?lang=en', 'outsider').expect(200))
+      .body.data;
+    expect(localized.find((r: { id: string }) => r.id === cat.id)).toMatchObject({
+      name: 'Arrangement',
+      locale: 'en',
+      isFallback: false,
+    });
+    const fallback = (await http('get', '/api/v1/org-categories?lang=ja', 'outsider').expect(200))
+      .body.data;
+    expect(fallback.find((r: { id: string }) => r.id === cat.id)).toMatchObject({
+      name: 'Arrangement',
+      locale: 'en',
+      isFallback: true,
+    });
     let org = (
       await http('post', '/api/admin/v1/orgs', 'admin', {
         slug: 'graph-org-' + run.toLowerCase(),
