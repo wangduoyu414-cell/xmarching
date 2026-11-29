@@ -2,6 +2,12 @@
 
 本文件合并旧模块报告，只保留接入约定；完成状态和日志见 [总进度表](build-tracker.md)，默认值见 [业务假设](backend-questions.md)，发布限制见 [验收站维护](../../deploy/beijing-acceptance/README.md)。旧执行过程由 Git 历史保留。
 
+## WP5.1 / WP3.12 知识卡、专题与清单
+
+- `GET cards/{slug}` 只返回已发布、当前专家核对有效且来源公开的卡片。`GET me/card-reviews`、`GET card-reviews/{id}`、`POST card-reviews/{id}/decide` 提供受邀专家手机核对，决定带 version/decision；编辑与核对使用版本冲突保护，后台单独发布。
+- 后台 cards/topics CRUD、publish/unpublish 已实现，DELETE 带 version 表示撤下；`cards/draft` 从 sourcePostIds 生成 MOCK 草稿，`cards/{id}/assign` 分派 reviewerUserId，候选来自 card-reviewers。后台编辑/复核提醒已接；赛季清单的 cardIds 现可保存当前有效知识卡。
+- `GET topics/{slug}` 按 publishAt 展示有效引用；kind=PRESEASON 关联 eventId，默认前 42 天显示。items 新增 LIVE/CAMP，可组合课程、直播和学习营；只返回可公开发现的资源编号，进入资源后仍检查原有权限。新功能默认关，等待前台联合验收。
+
 ## WP3.10 创作者市场
 
 - 工作室先 `GET/POST studio/creators` 建立本人 PERSON 或当前管理 ORG 的档案；`studio/items` 创建/修改后为 DRAFT，`POST studio/items/{id}/submit` 带 version 送审。上传使用 MARKET_ASSET（私有 PDF/GLB），公开商品 fileIds 始终为空；免费公开课程时间轴可作预览。

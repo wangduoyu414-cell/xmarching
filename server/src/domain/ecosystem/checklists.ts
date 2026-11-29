@@ -1,3 +1,4 @@
+import { CompanionSources } from './companion-sources';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -146,6 +147,7 @@ const itemView = (r: SeasonChecklistItem) => ({
 export class Checklists implements OnApplicationBootstrap {
   constructor(
     private readonly access: GraphAccess,
+    private readonly sources: CompanionSources,
     private readonly policies: EcosystemPolicies,
     private readonly jobs: Jobs,
   ) {
@@ -200,8 +202,13 @@ export class Checklists implements OnApplicationBootstrap {
       checklistDate(new Date(), v.leadDays);
       if (v.categoryCode && !(await tx.orgCategory.count({ where: { code: v.categoryCode } })))
         throw new BizException('NOT_FOUND');
-      if (v.cardIds.length)
-        throw new BizException('NOT_IMPLEMENTED', 501, { module: 'knowledge_cards' });
+      for (const cardId of new Set(v.cardIds)) {
+        const card = await tx.knowledgeCard.findUnique({ where: { id: cardId } });
+        if (!card || !(await this.sources.cardSource(tx, card)))
+          throw new BizException('VALIDATION_FAILED', 400, {
+            reason: 'CURRENT_PUBLIC_CARD_REQUIRED',
+          });
+      }
       const data = {
         itemKey: v.itemKey,
         title: schoolName(v.title),

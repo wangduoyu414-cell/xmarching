@@ -38,6 +38,8 @@ export const optionSources: Record<string, string> = {
   showId: 'shows',
   musicId: 'music',
   personId: 'people',
+  authorPersonIds: 'people',
+  reviewerUserId: 'card-reviewers',
   mentorPersonId: 'people',
   menteePersonId: 'people',
   arrangedByPersonId: 'people',

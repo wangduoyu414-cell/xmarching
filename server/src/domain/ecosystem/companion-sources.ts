@@ -59,7 +59,7 @@ export class CompanionSources {
       sourceVersion: c.version + ':' + l.version,
     };
   }
-  private async cardSource(tx: GraphTx, r: KnowledgeCard): Promise<AiSource | null> {
+  async cardSource(tx: GraphTx, r: KnowledgeCard): Promise<AiSource | null> {
     if (
       r.status !== 'PUBLISHED' ||
       !r.expertCheckedBy ||
@@ -81,6 +81,15 @@ export class CompanionSources {
         select: { displayName: true },
       });
     if (!ids.length || people.length !== new Set(ids).size) return null;
+    if ((r.sourcePostIds as string[]).length) {
+      if (!(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return null;
+      for (const id of r.sourcePostIds as string[]) {
+        const post = await tx.communityPost.findFirst({
+          where: { AND: [await this.community.postWhere(tx), { id, status: 'PUBLISHED' }] },
+        });
+        if (!post || !(await this.postSource(tx, post))) return null;
+      }
+    }
     return {
       type: 'CARD',
       id: r.id,
@@ -91,7 +100,7 @@ export class CompanionSources {
       sourceVersion: String(r.version),
     };
   }
-  private async postSource(tx: GraphTx, r: CommunityPost): Promise<AiSource | null> {
+  async postSource(tx: GraphTx, r: CommunityPost): Promise<AiSource | null> {
     if (r.type !== 'ANSWER' || !r.parentId) return null;
     const visible = await this.community.postWhere(tx),
       parent = await tx.communityPost.findFirst({

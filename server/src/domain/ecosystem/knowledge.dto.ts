@@ -88,6 +88,8 @@ export class KnowledgeCardPatchDto extends PartialType(KnowledgeCardInputDto) {
 }
 
 export class KnowledgeCardDto extends PlanRecordDto {
+  @ApiPropertyOptional() reviewerUserId?: string;
+  @ApiPropertyOptional() aiProvider?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   slug!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -121,9 +123,9 @@ export class KnowledgeCardDto extends PlanRecordDto {
 }
 
 export class TopicItemDto {
-  @ApiProperty({ enum: ['CARD', 'COURSE', 'SHOW', 'POST', 'WORK', 'OPPORTUNITY'] })
-  @IsIn(['CARD', 'COURSE', 'SHOW', 'POST', 'WORK', 'OPPORTUNITY'])
-  targetType!: 'CARD' | 'COURSE' | 'SHOW' | 'POST' | 'WORK' | 'OPPORTUNITY';
+  @ApiProperty({ enum: ['CARD', 'COURSE', 'SHOW', 'POST', 'WORK', 'OPPORTUNITY', 'LIVE', 'CAMP'] })
+  @IsIn(['CARD', 'COURSE', 'SHOW', 'POST', 'WORK', 'OPPORTUNITY', 'LIVE', 'CAMP'])
+  targetType!: 'CARD' | 'COURSE' | 'SHOW' | 'POST' | 'WORK' | 'OPPORTUNITY' | 'LIVE' | 'CAMP';
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)
@@ -135,6 +137,13 @@ export class TopicItemDto {
 }
 
 export class KnowledgeTopicInputDto {
+  @ApiPropertyOptional({ enum: ['COLLECTION', 'PRESEASON'] })
+  @IsOptional()
+  @IsIn(['COLLECTION', 'PRESEASON'])
+  kind?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) eventId?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) @IsOptional() @IsDateString() publishAt?: string;
+
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -161,6 +170,10 @@ export class KnowledgeTopicPatchDto extends PartialType(KnowledgeTopicInputDto) 
 }
 
 export class KnowledgeTopicDto extends PlanRecordDto {
+  @ApiProperty({ enum: ['COLLECTION', 'PRESEASON'] }) kind!: string;
+  @ApiPropertyOptional() eventId?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) publishAt?: string;
+
   @ApiProperty({ type: 'string', maxLength: 200 })
   slug!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
@@ -171,4 +184,23 @@ export class KnowledgeTopicDto extends PlanRecordDto {
   items!: TopicItemDto[];
   @ApiProperty({ enum: ['DRAFT', 'PUBLISHED', 'OFFLINE'] })
   status!: 'DRAFT' | 'PUBLISHED' | 'OFFLINE';
+}
+
+export class KnowledgeReviewAssignDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
+  @ApiProperty() @IsString() @MaxLength(64) reviewerUserId!: string;
+}
+export class KnowledgeDraftInputDto {
+  @ApiProperty() @IsString() @MaxLength(200) slug!: string;
+  @ApiProperty({ type: String, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  sourcePostIds!: string[];
+}
+
+export class KnowledgeReviewerDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() displayName!: string;
 }

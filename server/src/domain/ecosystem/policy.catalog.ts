@@ -683,6 +683,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     bool(true),
   ),
   policy(
+    'knowledge.review',
+    '知识卡复核周期',
+    'knowledge',
+    ['PLATFORM'],
+    'OBJECT_STRICT',
+    object({ days: 180 }),
+  ),
+  policy(
     'ai.drafts',
     'AI 草稿',
     'companion',

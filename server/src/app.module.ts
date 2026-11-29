@@ -1,3 +1,4 @@
+import { Knowledge } from './domain/ecosystem/knowledge';
 import { MarketAccess } from './domain/ecosystem/market-access';
 import { Market } from './domain/ecosystem/market';
 import { MarketOrders } from './domain/ecosystem/market-orders';
@@ -425,6 +426,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    Knowledge,
     CommunityProviders,
     Community,
     Clinics,

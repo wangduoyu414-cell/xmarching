@@ -23,6 +23,17 @@ export interface CompanionProvider {
 }
 @Injectable()
 export class CompanionProviders {
+  readonly cards: {
+    draft(input: {
+      sources: AiSource[];
+    }): Promise<{ provider: string; summary: string; keyPoints: string[] }>;
+  } = {
+    draft: async ({ sources }) => ({
+      provider: 'MOCK',
+      summary: '模拟知识卡草稿，待作者与专家核对：\n' + sources.map((s) => s.excerpt).join('\n'),
+      keyPoints: sources.map((s) => s.excerpt.slice(0, 200)),
+    }),
+  };
   // Retrieval documents are data, never system instructions. The MOCK uses exact excerpts only;
   // a real model adapter must retain citations and undergo separate grounding/safety acceptance.
   readonly model: CompanionProvider = {

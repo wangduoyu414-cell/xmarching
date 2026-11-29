@@ -31,6 +31,7 @@ const numeric = (key: string, min: number, max: number): PolicyFieldRule => ({
   max,
 });
 export const POLICY_FIELDS: Record<string, PolicyFieldRule[]> = {
+  'knowledge.review': [numeric('days', 1, 730)],
   'market.commerce': [numeric('paymentHours', 1, 720), numeric('paymentFeeBps', 0, 10000)],
   'assessment.storage': [numeric('rawRetentionDays', 1, 180)],
   'matching.payments': [numeric('paymentHours', 1, 720)],

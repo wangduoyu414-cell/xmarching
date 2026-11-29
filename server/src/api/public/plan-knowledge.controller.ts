@@ -1,49 +1,69 @@
-import { Companion } from '../../domain/ecosystem/companion';
-import { Param } from '@nestjs/common';
-import { Controller, Get } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { Body, Controller, Get, Post, Req, Query, Param, Header, HttpCode } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiExtension } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
-import { ErrorResponseDto } from '../../common/response.dto';
-import { BizException } from '../../common/errors/biz.exception';
+import { auditActor, TransactionalAudit } from '../../common/audit';
+import { HttpRequest } from '../../common/http';
+import { Idempotency } from '../../common/redis-tools';
+import { PlanMutation, planWrite } from '../../common/plan-mutation';
+import { Knowledge } from '../../domain/ecosystem/knowledge';
+import { Companion } from '../../domain/ecosystem/companion';
 import { KnowledgeCardDto, KnowledgeTopicDto } from '../../domain/ecosystem/knowledge.dto';
-
-@ApiTags('Plan · knowledge · public')
+import { PlanDecisionDto, PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
+@ApiTags('Knowledge')
 @Controller('/api/v1')
 export class PlanKnowledgePublicController {
-  constructor(private readonly companion: Companion) {}
+  constructor(
+    private readonly knowledge: Knowledge,
+    private readonly companion: Companion,
+    private readonly idem: Idempotency,
+  ) {}
   @Get('cards/:slug')
+  @Header('Cache-Control', 'no-store')
   @Public()
-  @ApiOperation({
-    operationId: 'PlanKnowledgePublicController_getCardsSlug',
-    summary: 'Read a published, current expert-checked knowledge card',
-  })
+  @ApiOperation({ operationId: 'PlanKnowledgePublicController_getCardsSlug' })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(KnowledgeCardDto)
-  getCardsSlug(@Param('slug') slug: string) {
+  async getCardsSlug(@Param('slug') slug: string) {
     return this.companion.publicCard(slug);
   }
-
   @Get('topics/:slug')
-  @ApiOperation({
-    operationId: 'PlanKnowledgePublicController_getTopicsSlug',
-    summary: 'DRAFT · GET /api/v1/topics/{slug}',
-    description:
-      'Contract draft. Auth/CSRF and request validation run first; an authorized valid request returns 501 NOT_IMPLEMENTED until this operation is delivered.',
-  })
-  @ApiExtension('x-implementation', 'draft')
+  @Header('Cache-Control', 'no-store')
   @Public()
-  @ApiParam({ name: 'slug', type: String })
+  @ApiOperation({ operationId: 'PlanKnowledgePublicController_getTopicsSlug' })
+  @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(KnowledgeTopicDto)
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: 'NOT_IMPLEMENTED; contract published before business implementation',
-  })
-  getTopicsSlug() {
-    throw new BizException('NOT_IMPLEMENTED', 501, {
-      module: 'knowledge',
-      operationId: 'PlanKnowledgePublicController_getTopicsSlug',
-    });
+  async getTopicsSlug(@Param('slug') slug: string) {
+    return this.knowledge.publicTopic(slug);
+  }
+  @Get('me/card-reviews')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanKnowledgePublicController_reviews' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(KnowledgeCardDto, { page: true })
+  async reviews(@Req() req: HttpRequest, @Query() q: PlanListQueryDto) {
+    return this.knowledge.reviews(req.principal!, q);
+  }
+  @Get('card-reviews/:id')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanKnowledgePublicController_reviewCard' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(KnowledgeCardDto)
+  async reviewCard(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.knowledge.reviews(req.principal!, new PlanListQueryDto(), id);
+  }
+  @Post('card-reviews/:id/decide')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'PlanKnowledgePublicController_decide' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(KnowledgeCardDto)
+  async decide(@Req() req: HttpRequest, @Param('id') id: string, @Body() input: PlanDecisionDto) {
+    await this.knowledge.reviews(req.principal!, new PlanListQueryDto(), id);
+    return planWrite(this.idem, req, async () =>
+      this.knowledge.review(req.principal!, id, input, auditActor(req)),
+    );
   }
 }

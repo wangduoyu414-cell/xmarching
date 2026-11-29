@@ -1905,6 +1905,33 @@ export const ecosystemCatalog = {
       description: '邀请码成员自动确认',
     },
     {
+      key: 'knowledge.review',
+      label: '知识卡复核周期',
+      feature: 'knowledge',
+      scopes: ['PLATFORM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'days',
+            value: '180',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'days',
+            value: '180',
+          },
+        ],
+      },
+      options: [],
+      description: '知识卡复核周期',
+    },
+    {
       key: 'ai.drafts',
       label: 'AI 草稿',
       feature: 'companion',
@@ -2074,6 +2101,13 @@ export const ecosystemCatalog = {
     requireBoth: true,
   },
   notifications: [
+    {
+      key: 'knowledge_review',
+      category: 'APPLICATIONS',
+      timing: 'IMMEDIATE',
+      channels: ['INBOX'],
+      audience: 'USER',
+    },
     {
       key: 'market_purchase',
       category: 'APPLICATIONS',

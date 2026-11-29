@@ -1581,7 +1581,7 @@
       "query": null,
       "permission": null,
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgePublicController_getTopicsSlug"
     },
     {
@@ -6425,7 +6425,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_knowledge:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_getCards"
     },
     {
@@ -6439,7 +6439,7 @@
       "query": null,
       "permission": "ecosystem_knowledge:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_getCardsId"
     },
     {
@@ -6453,7 +6453,7 @@
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_postCards"
     },
     {
@@ -6467,21 +6467,21 @@
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_patchCardsId"
     },
     {
       "method": "DELETE",
       "path": "/api/admin/v1/cards/{id}",
       "response": "PlanOkDto",
-      "body": null,
+      "body": "PlanVersionDto",
       "group": "knowledge",
       "audience": "admin",
       "shape": null,
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_deleteCardsId"
     },
     {
@@ -6495,7 +6495,7 @@
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_postCardsIdPublish"
     },
     {
@@ -6509,7 +6509,7 @@
       "query": "PlanListQueryDto",
       "permission": "ecosystem_knowledge:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_getTopics"
     },
     {
@@ -6523,7 +6523,7 @@
       "query": null,
       "permission": "ecosystem_knowledge:read",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_getTopicsId"
     },
     {
@@ -6537,7 +6537,7 @@
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_postTopics"
     },
     {
@@ -6551,21 +6551,21 @@
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_patchTopicsId"
     },
     {
       "method": "DELETE",
       "path": "/api/admin/v1/topics/{id}",
       "response": "PlanOkDto",
-      "body": null,
+      "body": "PlanVersionDto",
       "group": "knowledge",
       "audience": "admin",
       "shape": null,
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_deleteTopicsId"
     },
     {
@@ -6579,7 +6579,7 @@
       "query": null,
       "permission": "ecosystem_knowledge:write",
       "description": null,
-      "implementation": "draft",
+      "implementation": "implemented",
       "operationId": "PlanKnowledgeAdminController_postTopicsIdPublish"
     },
     {
@@ -12419,6 +12419,118 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanMarketAdminController_pay"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/card-reviews",
+      "response": "KnowledgeCardDto",
+      "body": null,
+      "group": "knowledge",
+      "audience": "user",
+      "shape": "page",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgePublicController_reviews"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/card-reviews/{id}",
+      "response": "KnowledgeCardDto",
+      "body": null,
+      "group": "knowledge",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgePublicController_reviewCard"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/card-reviews/{id}/decide",
+      "response": "KnowledgeCardDto",
+      "body": "PlanDecisionDto",
+      "group": "knowledge",
+      "audience": "user",
+      "shape": null,
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgePublicController_decide"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/card-reviewers",
+      "response": "KnowledgeReviewerDtoList",
+      "body": null,
+      "group": "knowledge",
+      "audience": "admin",
+      "shape": null,
+      "query": "PlanListQueryDto",
+      "permission": "ecosystem_knowledge:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgeAdminController_reviewers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/cards/{id}/unpublish",
+      "response": "KnowledgeCardDto",
+      "body": "PlanVersionDto",
+      "group": "knowledge",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_knowledge:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgeAdminController_unpublishCards"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/topics/{id}/unpublish",
+      "response": "KnowledgeTopicDto",
+      "body": "PlanVersionDto",
+      "group": "knowledge",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_knowledge:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgeAdminController_unpublishTopics"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/cards/{id}/assign",
+      "response": "KnowledgeCardDto",
+      "body": "KnowledgeReviewAssignDto",
+      "group": "knowledge",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_knowledge:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgeAdminController_assign"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/cards/draft",
+      "response": "KnowledgeCardDto",
+      "body": "KnowledgeDraftInputDto",
+      "group": "knowledge",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_knowledge:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgeAdminController_draft"
     }
   ]
 }

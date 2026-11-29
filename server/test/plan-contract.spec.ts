@@ -95,6 +95,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'matching.payments',
       'assessment.storage',
       'market.commerce',
+      'knowledge.review',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);
@@ -106,7 +107,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       .matchAll(/`([a-z_]+)`/g),
   ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
-  expect(NOTIFICATION_CATALOG).toHaveLength(30);
+  expect(NOTIFICATION_CATALOG).toHaveLength(31);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(
     expect.arrayContaining([
       'claim_result',
