@@ -8,7 +8,7 @@
 |---|---|---|---|
 | A. 11 月调整（甲方 11-25 的清单） | 完成并已提交（`28eb50d`） | 部分完成（`5c121b1`），其余见 [revamp-2026-11-progress](revamp-2026-11-progress.md) | 未部署 |
 | B. 日场改版 | 演示配图已换成日场（FR-12） | 外框完成，未提交，见 [rizhang-migration-progress](rizhang-migration-progress.md) | 未部署 |
-| C. 10 号计划（学堂、社区等） | 上次交给 GPT 的四项已完成，未提交（[backend-phase0-report](backend-phase0-report.md)）；其余未开始 | 未开始 | — |
+| C. 10 号计划（学堂、社区等） | 上次交给 GPT 的四项已完成，未提交（[backend-phase0-report](backend-frontend-requests-report.md)）；其余未开始 | 未开始 | — |
 
 北京验收站（xmarching.wangduoyu.online）上还是第一版，导航是“首页 2026赛季 赛季回顾 名人堂 学习交流 教育 周边商品 关于我们”。本机导航已经换成新名字，但“学堂”“社区”过渡期指向旧的“学习交流”“赛季回顾”页。所以现在看起来像第一版。
 

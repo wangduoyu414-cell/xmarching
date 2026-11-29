@@ -70,20 +70,20 @@
 
 ## 2026-11-28 · WP2.12 开通与付费
 
-- 实现原 22 项草案并增加 12 项套餐/订单/支付/导出操作；七表迁移、后台、演示齐备。LearnOrder 复用支付与对账，家长审批绑定具体报价；团体席位按当前范围分配，兑换码加密，退款撤回权益。见 [交付证据](../docs/handoff/backend-learning-commerce-report.md)。
+- 实现原 22 项草案并增加 12 项套餐/订单/支付/导出操作；七表迁移、后台、演示齐备。LearnOrder 复用支付与对账，家长审批绑定具体报价；团体席位按当前范围分配，兑换码加密，退款撤回权益。见 [交付证据](../docs/handoff/backend-frontend-requests-report.md)。
 - 增加 learning.commerce 默认配置、learning_entitlement 站内通知及 LEARN_ORDER 支付业务；iOS 微信响应省略价格。家长请求新增 PURCHASE 与明确报价，未付款的授权失效回执隔离为可退款异常。
 - 617 项计划操作（399 实现、22 沿用、196 草案）；OpenAPI 818 路径、1062 操作、1469 schema，api-types 同步；功能默认开关不变。
 
 ## 2026-11-28 · 学习营与挑战
 
-- 实现原 11 项营/挑战草案并新增 8 项详情、报名管理与候选人操作；三表迁移、CAMP 作业/打卡、后台和演示齐备，见 [交付证据](../docs/handoff/backend-camps-report.md)。退营/换人实时撤权，名单不公开。
+- 实现原 11 项营/挑战草案并新增 8 项详情、报名管理与候选人操作；三表迁移、CAMP 作业/打卡、后台和演示齐备，见 [交付证据](../docs/handoff/backend-frontend-requests-report.md)。退营/换人实时撤权，名单不公开。
 - 营增加名额统计、负责人名称和个人报名状态；报名增加 version、营名/学员昵称、joinedAt；挑战范围收窄并增加 sectionCode。查询改用专用 DTO；FULL 为推导状态，PATCH 可原样回传。默认开关不变。
 - 605 项计划操作（365 实现、22 沿用、218 草案）；OpenAPI 806 路径、1050 操作、1462 schema，api-types 同步。
 
 ## 2026-11-28 · WP2.11 作业与按拍点评
 
 - 实现乐团/声部作业、提交、评分、私有媒体与锚点点评，补充 FR-19 我的作业列表；学习营关联随下一模块接通。上传用途新增 HOMEWORK_MEDIA / HOMEWORK_FEEDBACK，保留期默认 180 天，通知新增 homework_feedback。
-- 597 项计划操作（346 实现、22 沿用、229 草案）；OpenAPI 798 路径、1042 操作、1459 schema，类型重新生成。后台、迁移与验证见 [作业交付](../docs/handoff/backend-homework-report.md)。
+- 597 项计划操作（346 实现、22 沿用、229 草案）；OpenAPI 798 路径、1042 操作、1459 schema，类型重新生成。后台、迁移与验证见 [作业交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · FR-21 本机联调数据
 
@@ -99,7 +99,7 @@
 
 - 实现 11 项草案，新增 7 项个人记录、请假审核、周出勤及集体榜操作；586 操作（324 实现、22 沿用、240 草案）。OpenAPI 790 路径、1031 操作、1431 schema，类型同步。
 - 新增四表、`learning.attendance` 配置及 `leave_result` 通知；打卡墙区分个人明细与匿名圆点，请假增加授权可见的名称。课程进度采用服务端时长；新功能默认关。
-- 后台、演示和验证见 [打卡交付](../docs/handoff/backend-checkins-report.md)。
+- 后台、演示和验证见 [打卡交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · FR-13–16 联调补充
 
@@ -110,48 +110,48 @@
 
 - 17 项草案实现，补充 7 项阶段/技能/课时配置/解锁操作；计划 579 操作（306 实现、22 沿用、251 草案）。OpenAPI 783 路径、1024 操作、1421 schema，api-types 同步。
 - 原课程/课时响应新增可选学习配置；播放新增 TIMELINE。FREE 可匿名播放，受限课时每次鉴权；PAID/GROUP 开通接 WP2.12。五表迁移及后台工坊齐备，默认开关关闭。
-- 时间轴 schema、阶段解锁和技能事实见 [课程交付](../docs/handoff/backend-curriculum-report.md)。
+- 时间轴 schema、阶段解锁和技能事实见 [课程交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP0.5 / WP5.3 年度回顾与年鉴
 
 - 实现 7 项草案，新增 11 项编辑/生成/导出等操作；计划 572 操作（282 实现、22 沿用、268 草案）。OpenAPI 777 路径、1017 操作、1412 schema，api-types 同步。
 - 新增年鉴发布版本、乐团封面寄语、公开聚合和私有回顾；PDF/PNG 为二进制响应，公开内容实时过滤，私有接口 no-store。新增 YEARBOOK_COVER 上传配置和两表迁移。
-- 后台及必要验证完成，接入与限制见 [年鉴交付](../docs/handoff/backend-yearbook-report.md)。
+- 后台及必要验证完成，接入与限制见 [年鉴交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.4 认证、认领与登记
 
 - 14 项草案操作实现；新增用户撤回、后台认领/认证撤销及登记导出。561 操作现为 264 实现、22 沿用、275 草案；OpenAPI 767 路径、1006 操作、1409 schema，api-types 已同步。
-- 新增三表及私有 VERIFICATION_EVIDENCE 文件用途；审核版本/有效期、自动认领开关、原授权保护、加密轮换和注销清理齐备。通知目录增加 claim_result、verification_result；后台可直接操作。详见 [认证认领交付](../docs/handoff/backend-claims-report.md)。
+- 新增三表及私有 VERIFICATION_EVIDENCE 文件用途；审核版本/有效期、自动认领开关、原授权保护、加密轮换和注销清理齐备。通知目录增加 claim_result、verification_result；后台可直接操作。详见 [认证认领交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.15 档案搜索与词表
 
 - 搜索 type 增加 TEAM/SHOW/PERSON/ORG，实时过滤可见对象及计数，响应 no-store；实现 5 项词表后台操作。557 操作现为 246 实现、22 沿用、289 草案。
-- 新增 CommunityTerm 迁移、同义词/翻译词条关联与后台维护；档案、策略和开关变更接入既有索引任务。OpenAPI 与 api-types 已同步；部署后需重建索引。见 [搜索交付](../docs/handoff/backend-search-report.md)。
+- 新增 CommunityTerm 迁移、同义词/翻译词条关联与后台维护；档案、策略和开关变更接入既有索引任务。OpenAPI 与 api-types 已同步；部署后需重建索引。见 [搜索交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.14 利益关系与种子名单
 
 - 实现 11 项草案操作；公开说明按目标可见性与有效期过滤，种子记录只在后台管理。新增 DisclosureTargetDto 限定对象类型，SeedEntryInputDto 增加可选 status。
 - 机构后台 PATCH 改用 OrganizationAdminPatchDto，可编辑合作标识/期限/权益/义务；公开 OrganizationDto 新增权益和义务，到期标识自动失效，普通机构编辑无此权限。
-- 档案合并迁移两类引用；新增迁移和默认不公开的演示数据。OpenAPI/api-types 同步；证据见 [利益关系交付](../docs/handoff/backend-disclosures-report.md)。
+- 档案合并迁移两类引用；新增迁移和默认不公开的演示数据。OpenAPI/api-types 同步；证据见 [利益关系交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.13 历史补录与合并
 
 - 实现 9 项后台草案操作，新增 Excel 模板下载与公开补录提示；557 操作（230 实现、22 沿用、305 草案），OpenAPI 和 api-types 已同步。
 - 新增 BackfillSetting、BackfillBatch 和 Team.mergedIntoId；五类模板先预览再提交，现有内容不覆盖，冲突整笔回滚；档案旧入口通过可见性检查后返回 308。
-- 后台提供补录、合并、资料缺项；装备类型随对应模块完成。验证及交接见 [补录交付](../docs/handoff/backend-backfill-report.md)。
+- 后台提供补录、合并、资料缺项；装备类型随对应模块完成。验证及交接见 [补录交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP0.3 历史实体草稿
 
 - 新增本地历史转换脚本，复用 WP1.5 模型/迁移与后台草稿页；HTTP DTO、OpenAPI 和 api-types 均不变。
 - 只创建私密/未核实人物及机构、节目草稿；保留旧内容发布状态，只补空关联，歧义供人工确认，重跑不改已存在实体。机构发布增加有效地区检查，缺失/禁用地区返回既有 INVALID_STATE_TRANSITION。
-- DEV 实际转换与重复执行、真实 MySQL 流程证据见 [档案交付](../docs/handoff/backend-graph-report.md)。
+- DEV 实际转换与重复执行、真实 MySQL 流程证据见 [档案交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.6 关注与分享核心
 
 - 5 项公开操作实现，新增 6 项后台操作：关注/海报/核验列表、公开目标选择、生成和撤销。计划 555 操作（219 实现、22 沿用、314 草案）；OpenAPI 761 路径、1000 操作、1406 schema，api-types 已重生成。
 - EVENT 收藏迁入 Follow（即时提醒与原时间保留），Favorite 只保留 WORK，旧赛事关注接口沿用。人物/机构按实时隐私和开关过滤；后续装备/社区类型仍明确 501。
 - ShareCardInput 新增 CREDIT/PARTICIPATION_CARD；template 固定 ARCHIVE/PARTICIPATION。参演卡 targetId 引用已发布 EventResult；返回 shareUrl 与五分钟私有 file 链接。VerifyResult 新增 status/source/sourcePath，不可公开时省略姓名、目标 ID 和来源。
-- 生成图片经 S3/OSS 文件适配，扫码复用 MarketingSource/Visit；撤销同时禁用来源和新下载。后台权限 ecosystem_graph:read/write。交付边界与证据见 [分享交付](../docs/handoff/backend-sharing-report.md)。
+- 生成图片经 S3/OSS 文件适配，扫码复用 MarketingSource/Visit；撤销同时禁用来源和新下载。后台权限 ecosystem_graph:read/write。交付边界与证据见 [分享交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.5 档案核心与机构基础
 
@@ -159,7 +159,7 @@
 - 新增 9 张档案与关系表；Work、Registration、EventResult 增加可空 showId。报名可选有管理权限的乐团及同赛季节目，审核建立成员和节目草稿；成绩沿用对应节目，跨队伍/赛季关联拒绝。
 - PersonInputDto 新增 isMinor，缺省 true 表示未成年或年龄未核实。本人编辑改用 PersonSelfPatchDto，首次创建 version=0，不能自行修改年龄标记；公开端同时检查账号年龄和实时隐私策略。姓名占位署名暂不公开。
 - 邀请入团由被邀请人确认，主动申请由管理者确认；署名与师承拒绝发起人自行确认。机构基础提供档案、品类和成员，ORG 已接入范围角色及策略祖先链；年费、产品和对接仍为草案。
-- 后台复用现有实体管理页，写入携带幂等键。已重新生成 api-types，验证与剩余范围见 [档案交付](../docs/handoff/backend-graph-report.md)。
+- 后台复用现有实体管理页，写入携带幂等键。已重新生成 api-types，验证与剩余范围见 [档案交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.3 学校、入团与监护
 
@@ -167,7 +167,7 @@
 - SchoolReviewDto 支持关联已有学校；SchoolDto 增加 DEMO 来源，SchoolPatchDto 可启停。邀请码创建改用可选字段 TeamInviteCreateDto，缺省采用后台配置；上限 1–10000。
 - GuardianRequestDto 增加 bindingId、responderUserId、version、ONBOARDING 和 REVOKED；GuardianChildDto 增加 bindingId/version；新增绑定列表与一次性邀请 DTO。ChildWeeklyDto 的 availableMetrics 表示已接入统计来源，其余计数暂不作为有效指标。
 - 新增学校与监护 5 表和两项可配置默认值：school.inviteDefaults（168 小时、200 人），guardian.requests（15 分钟、168 小时、2 名监护人）。撤销或注销立即移除对应同意与报告权限。
-- 已同步 OpenAPI 与 api-types。计划共 517 操作：118 implemented、22 existing、377 draft；730 路径、962 操作、1384 schema。代码/本地/外部范围及证据见 [学校交付](../docs/handoff/backend-schools-report.md)。
+- 已同步 OpenAPI 与 api-types。计划共 517 操作：118 implemented、22 existing、377 draft；730 路径、962 操作、1384 schema。代码/本地/外部范围及证据见 [学校交付](../docs/handoff/backend-frontend-requests-report.md)。
 
 ## 2026-11-28 · WP1.15 行为事件与每日指标
 
@@ -175,7 +175,7 @@
 - ActivityEventInputDto 的 targetType/targetId 改为必填的 LESSON/NOTIFICATION + ULID；context 限 surface/entry 枚举，移除不支持的 anonymousId。客户端不能写业务结果、账号或时间；通知验本人，开始课程验真实播放并与服务端发放事件去重。
 - MetricReportDto 增加 available、featureEnabled、series、可选 snapshotDate；无快照时返回空 metrics/series 且省略 computedAt。查询 DTO 支持 year/from/to；优先配置赛季，已配置日历的空档返回 422，重算按修正日历重新归属同日快照。
 - 新增事件 origin、事件成员归属表、真实乐团更新事实表及快照索引；每日 46 个聚合值，默认 analytics=false。注册、开始/完成课节及注销清除已接通，其他领域生产者随所属模块补齐。旧课程响应格式不变，内部播放令牌状态绑定课节，升级前播放会话需重新播放。
-- 当前计划 495 操作：67 implemented、22 existing、406 draft；OpenAPI 710 路径、940 操作、1369 schema。后台页面、演示数据、验证和保留事项见 [后端报告](../docs/handoff/backend-analytics-report.md)。搜索扩展仍在步骤 4，不视为本批已完成。
+- 当前计划 495 操作：67 implemented、22 existing、406 draft；OpenAPI 710 路径、940 操作、1369 schema。后台页面、演示数据、验证和保留事项见 [后端报告](../docs/handoff/backend-frontend-requests-report.md)。搜索扩展仍在步骤 4，不视为本批已完成。
 
 ## 2026-11-28 · WP1.12 运营台、规则与摘要
 
@@ -190,7 +190,7 @@
 - 策略目录增加对象字段规则及数值边界；单项响应包含 configured/effective。解析来源增加 default/applied 标记，锁定审计增加 beforeLocked/afterLocked/actorType。修改沿用 version 和 Idempotency-Key，拒绝覆盖陈旧版本或绕过祖先锁定。
 - TIME_RANGE 的解析响应新增只读 windows（左闭右开分钟区间）；消费端应据此判断免打扰，保存输入仍为 start/end/timezone，禁止写入 windows。timezone 当前限定 Asia/Shanghai。
 - 真实范围归属、有效监护关系和年龄从数据库计算；未知年龄按未成年人约束。多个独立学校/团队分支分别补默认值再从严合并，禁止通过省略上下文绕过限制。未落地的频道/机构等范围返回 422，待其所属模块接通。
-- 新增策略锁定审计增量迁移、后台策略中心与幂等演示数据。代码、本地流程、外部平台状态及检查证据见 docs/handoff/backend-policy-report.md。
+- 新增策略锁定审计增量迁移、后台策略中心与幂等演示数据。代码、本地流程、外部平台状态及检查证据见 docs/handoff/backend-frontend-requests-report.md。
 
 ## 2026-11-28 · WP1.1 身份与范围角色
 
