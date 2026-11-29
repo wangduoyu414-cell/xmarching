@@ -38,7 +38,7 @@ export function CommunityPage() {
                   detail: 'clinic-sessions/{id}',
                   write: permission,
                   idempotent: true,
-                  columns: ['title', 'date', 'mode', 'audience', 'status'],
+                  columns: ['title', 'date', 'mode', 'liveSessionId', 'audience', 'status'],
                   filters: ['q', 'status'],
                   createPreset: () => ({
                     mode: 'ASYNC',
@@ -47,6 +47,7 @@ export function CommunityPage() {
                   }),
                   labels: {
                     date: ['点评日期', 'Review date'],
+                    liveSessionId: ['关联直播（先在直播页排期）', 'Scheduled live room'],
                     mode: ['点评形式', 'Review mode'],
                     expertPersonIds: ['受邀专家档案 ID', 'Invited expert profile IDs'],
                     audience: ['活动可见范围', 'Session audience'],

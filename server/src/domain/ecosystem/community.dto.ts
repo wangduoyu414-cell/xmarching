@@ -473,6 +473,7 @@ export class CommunityTermDto extends PlanRecordDto {
 }
 
 export class ClinicSessionInputDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) liveSessionId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -503,6 +504,7 @@ export class ClinicSessionPatchDto extends PartialType(ClinicSessionInputDto) {
 }
 
 export class ClinicSessionDto extends PlanRecordDto {
+  @ApiPropertyOptional() liveSessionId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })

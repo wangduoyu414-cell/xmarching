@@ -9,6 +9,7 @@ import { Jobs } from '../../jobs/jobs';
 import { Principal } from '../auth/sessions';
 import { publishedWork } from '../review/public-review';
 import { CommunityAccess } from './community-access';
+import { clinicLiveAudience } from './clinic-live';
 import { communityAnchor, communityText } from './community-rules';
 import { certifiedCommunityUser } from './community-scope';
 import { CompanionSources } from './companion-sources';
@@ -498,6 +499,7 @@ export class Knowledge implements OnApplicationBootstrap {
       case 'CAMP':
         return !!(await tx.camp.count({ where: { id, status: 'OPEN' } }));
       case 'LIVE':
+        if (!(await clinicLiveAudience(tx, id))) return false;
         return !!(await tx.liveSession.count({
           where: {
             id,

@@ -19,7 +19,7 @@
 
 | 工作包 | 优先级 | 顺序 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|---|---|
-| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：863 操作（808 实现、22 沿用、33 草案），契约与类型同步；`assessments-{openapi,rules-contract,api-types-check}.log`。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
+| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：895 操作（873 实现、22 沿用），契约与类型同步；`clinic-live-{openapi,rules-contract,types-check}.log`。后续 P2 扩展另增接口。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
 | WP0.2 技术实测 | P0 | 13 | 海报渲染及共用登录本地流程完成；`server/.local/phase0-poster/results.json`、`server/.local/phase0-learn/http-results.json`。负载与真实平台留在步骤 13。 | 微信内姿态帧率、iOS 录像录音：未开始 | 内容安全、TRTC、服务号：待账号 |
 | WP0.3 数据盘点与实体草稿 | P0 | 4 | 代码完成、本地流程完成：历史档案转换及重放不覆盖人工数据；`history-e2e.log`, `history-{applied,replayed}.json`。北京未执行转换。 | — | — |
 | WP0.4 设计稿 | P0 | 6 | — | 改为直接做真页面；学堂首页和课程页先给你看 | — |
@@ -43,7 +43,7 @@
 | WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区、帖子、评论、关注流及后台；`community-{e2e-final,unit-contract}.log`。 | 未开始 | — |
 | WP2.2 审核与治理 | P0 | 7 | 代码完成、本地流程完成：审核、举报、处罚、申诉与贡献；`community-{governance-final,ui-cleanup}.log`。内容安全仅 MOCK。 | 未开始 | 内容安全：待账号 |
 | WP2.3 广场与问答 | P0 | 7 | 代码完成、本地流程完成：问答、采纳、排序与摘要；`community-e2e-final.log`。服务号仅 MOCK。 | 未开始 | — |
-| WP2.4 看片会 v1：异步 | P1 | 7 | 代码完成、本地流程完成：异步投稿、点评、公开授权及后台；`clinic-{e2e-reviewed,ui-cleanup}.log`。AI/VOD 仅 MOCK。 | 未开始 | — |
+| WP2.4 看片会 v1：异步 | P1 | 7 | 代码完成、本地流程完成：异步投稿及 LIVE 房间联通、专家主持/认证观众、关闭与撤证拦截；65 迁移，1 关键端到端、8 规则/契约、后台构建及演示通过，`clinic-live-{e2e,rules-contract,admin,seed}.log`。外部平台实测仅 MOCK；旧异步证据 `clinic-e2e-reviewed.log`，未重复跑。 | 未开始 | — |
 | WP2.5 装备库与装备墙 | P0 | 8 | 代码完成、本地流程完成：装备、墙、合并及后台；`gear-{e2e-accepted,unit-contract,ui-cleanup}.log`。 | 未开始 | — |
 | WP2.6 需求单 v1：仅撮合 | P0 | 8 | 代码完成、本地流程完成：需求、私密报价、比价、双确认成交；`matching-{final-e2e,unit-contract}.log`。 | 未开始 | — |
 | WP2.7 机构入驻与会员费 | P0 | 8 | 代码完成、本地流程完成：会员、优惠、产品、发票及品类多语言；`org-{e2e-regression,brand-expiry}.log`、`fr30-{category-final,contract,migration}.log`。支付仅 MOCK。 | 未开始 | 支付：待商户 |

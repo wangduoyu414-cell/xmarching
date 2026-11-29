@@ -18997,6 +18997,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            liveSessionId?: string;
             title: string;
             /** Format: date-time */
             date: string;
@@ -19214,6 +19215,7 @@ export interface components {
             version: number;
         };
         ClinicSessionInputDto: {
+            liveSessionId?: string;
             title: string;
             /** Format: date-time */
             date: string;
@@ -19260,6 +19262,7 @@ export interface components {
             data: components["schemas"]["CommunityTermDto"];
         };
         ClinicSessionPatchDto: {
+            liveSessionId?: string;
             title?: string;
             /** Format: date-time */
             date?: string;

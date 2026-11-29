@@ -15,7 +15,7 @@ import { ResponseContract } from './support/openapi-contract';
 
 describe('asynchronous clinic', () => {
   let app: INestApplication, db: Db, contract: ResponseContract, flags: FeatureFlag[];
-  let session: string, submission: string, season: string;
+  let session: string, submission: string, season: string, liveClinic: string, liveRoom: string;
   const run = ulid(),
     admin = ulid(),
     role = ulid(),
@@ -28,7 +28,7 @@ describe('asynchronous clinic', () => {
     cookies: Record<string, string[]> = {};
   const skill = 'clinic-' + run,
     draftKey = randomUUID(),
-    keys = ['community', 'graph', 'identity'];
+    keys = ['community', 'graph', 'identity', 'live'];
   function http(
     who: string | null,
     method: 'get' | 'post' | 'patch',
@@ -89,6 +89,8 @@ describe('asynchronous clinic', () => {
         name: 'Clinic test',
         builtIn: false,
         permissions: [
+          'ecosystem_live:read',
+          'ecosystem_live:write',
           'ecosystem_community:read',
           'ecosystem_community:write',
           'ecosystem_moderation:read',
@@ -275,7 +277,13 @@ describe('asynchronous clinic', () => {
       await db.client.moderationCase.deleteMany({ where: { id: { in: cases.map((c) => c.id) } } });
       await db.client.comment.deleteMany({ where: { targetId: work } });
       await db.client.clinicSubmission.deleteMany({ where: { workId: work } });
-      await db.client.clinicSession.deleteMany({ where: { id: session ?? 'unused' } });
+      await db.client.clinicSession.deleteMany({
+        where: { id: { in: [session, liveClinic].filter(Boolean) } },
+      });
+      if (liveRoom) {
+        await db.client.liveAttendance.deleteMany({ where: { sessionId: liveRoom } });
+        await db.client.liveSession.deleteMany({ where: { id: liveRoom } });
+      }
       await db.client.work.deleteMany({ where: { id: work } });
       await db.client.show.deleteMany({ where: { id: show } });
       if (season) await db.client.season.deleteMany({ where: { id: season } });
@@ -308,6 +316,97 @@ describe('asynchronous clinic', () => {
       await app?.close();
     }
   });
+  test('LIVE clinic binds a qualified host, admits certified viewers and closes every new grant', async () => {
+    let room = (
+      await http(admin, 'post', 'live-sessions', {
+        title: 'LIVE clinic test',
+        hostUserId: expert,
+        assistantIds: [],
+        audienceScope: { scopeType: 'PLATFORM', scopeId: 'PLATFORM' },
+        startAt: new Date(Date.now() - 60000).toISOString(),
+        endAt: new Date(Date.now() + 3600000).toISOString(),
+        allowBulletComments: true,
+        inviteOnlyMic: true,
+        replayDownload: false,
+        quizzes: [],
+      }).expect(200)
+    ).body.data;
+    liveRoom = room.id;
+    let clinic = (
+      await http(admin, 'post', 'clinic-sessions', {
+        title: 'LIVE clinic test',
+        date: new Date().toISOString(),
+        mode: 'LIVE',
+        audience: 'EXPERTS_TEACHERS',
+        expertPersonIds: [person],
+        liveSessionId: liveRoom,
+      }).expect(200)
+    ).body.data;
+    liveClinic = clinic.id;
+    expect(clinic.liveSessionId).toBe(liveRoom);
+    await http(expert, 'get', 'live/' + liveRoom).expect(403);
+    await http(admin, 'post', `live-sessions/${liveRoom}/start`, { version: room.version }).expect(
+      403,
+    );
+    clinic = (
+      await http(admin, 'patch', 'clinic-sessions/' + liveClinic, {
+        version: clinic.version,
+        status: 'OPEN',
+      }).expect(200)
+    ).body.data;
+    await http(teacher, 'get', 'live/' + liveRoom).expect(200);
+    await http(stranger, 'get', 'live/' + liveRoom).expect(403);
+    expect(
+      (await http(stranger, 'get', 'live?q=LIVE%20clinic%20test').expect(200)).body.data.items.map(
+        (r: { id: string }) => r.id,
+      ),
+    ).not.toContain(liveRoom);
+    await http(admin, 'patch', 'live-sessions/' + liveRoom, {
+      version: room.version,
+      assistantIds: [stranger],
+    }).expect(403);
+    await http(teacher, 'post', `live/${liveRoom}/start`, { version: room.version }).expect(403);
+    room = (
+      await http(expert, 'post', `live/${liveRoom}/start`, { version: room.version }).expect(200)
+    ).body.data;
+    expect((await http(expert, 'post', `live/${liveRoom}/join`).expect(200)).body.data.role).toBe(
+      'HOST',
+    );
+    expect((await http(teacher, 'post', `live/${liveRoom}/join`).expect(200)).body.data.role).toBe(
+      'VIEWER',
+    );
+    await http(stranger, 'post', `live/${liveRoom}/join`).expect(403);
+    await http(teacher, 'post', `clinics/${liveClinic}/submissions`, {
+      showId: show,
+      workId: work,
+      questions: '现场回看这一拍',
+      anchors: [{ startMs: 1000, endMs: 4000 }],
+      visibility: 'TEAM',
+    }).expect(200);
+    await http(admin, 'patch', 'clinic-sessions/' + liveClinic, {
+      version: clinic.version,
+      audience: 'PUBLIC',
+    }).expect(409);
+    await db.client.verification.updateMany({
+      where: { applicantId: teacher },
+      data: { validTo: new Date(0) },
+    });
+    await http(teacher, 'post', `live/${liveRoom}/heartbeat`, {}).expect(403);
+    await db.client.verification.updateMany({
+      where: { applicantId: teacher },
+      data: { validTo: new Date(Date.now() + 86400000) },
+    });
+    clinic = (
+      await http(admin, 'patch', 'clinic-sessions/' + liveClinic, {
+        version: clinic.version,
+        status: 'CLOSED',
+      }).expect(200)
+    ).body.data;
+    await http(expert, 'post', `live/${liveRoom}/join`).expect(403);
+    await http(admin, 'post', `live-sessions/${liveRoom}/end`, { version: room.version }).expect(
+      200,
+    );
+  }, 30000);
   test('teacher submits, expert reviews five anchors, teacher follows up and explicitly publishes', async () => {
     await db.client.featureFlag.update({ where: { key: 'community' }, data: { enabled: false } });
     await http(null, 'get', 'clinics').expect(403);

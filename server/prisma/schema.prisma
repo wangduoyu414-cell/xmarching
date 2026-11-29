@@ -374,6 +374,7 @@ model Comment {
 }
 
 model ClinicSession {
+  liveSessionId String? @unique @map("live_session_id") @db.Char(26)
   id              String             @id @db.Char(26)
   title           String             @db.VarChar(200)
   date            DateTime           @db.DateTime(3)

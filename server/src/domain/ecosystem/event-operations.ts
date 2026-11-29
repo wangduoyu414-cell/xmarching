@@ -11,6 +11,7 @@ import { contentPackEvent } from './content-pack-sources';
 import { EcosystemOperations, requireOperator } from './operations';
 import { communityText } from './community-rules';
 import { EventOperationsInputDto } from './event-operations.dto';
+import { clinicLiveAudience } from './clinic-live';
 export const EVENT_DUTIES = [
   { key: 'broadcast', title: '直播与降级', offset: -3600000, anchor: 'start' },
   { key: 'registration', title: '报名与现场支持', offset: -3600000, anchor: 'start' },
@@ -65,6 +66,7 @@ export class EventOperations {
     return event;
   }
   private async live(tx: GraphTx, id: string) {
+    if (!(await clinicLiveAudience(tx, id))) return null;
     return tx.liveSession.findFirst({
       where: {
         id,

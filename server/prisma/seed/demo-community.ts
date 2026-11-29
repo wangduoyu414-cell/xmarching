@@ -21,6 +21,18 @@ export async function seedCommunityDemo(db: PrismaClient) {
       audience: 'EXPERTS_TEACHERS',
     },
   });
+  await db.clinicSession.upsert({
+    where: { id: demoId('clinic:live') },
+    update: {},
+    create: {
+      id: demoId('clinic:live'),
+      title: '直播看片会（待分派专家与房间）',
+      date: new Date('2026-12-02T11:00:00Z'),
+      mode: 'LIVE',
+      expertPersonIds: [],
+      audience: 'EXPERTS_TEACHERS',
+    },
+  });
   await db.communityPost.upsert({
     where: { id: demoId('community:question') },
     update: {},

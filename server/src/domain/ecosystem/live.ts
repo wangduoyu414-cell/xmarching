@@ -31,6 +31,7 @@ import {
   LiveModerationDto,
 } from './live.dto';
 import { PlanVersionDto } from './shared.dto';
+import { clinicLiveAudience, clinicLiveStaff, clinicRoomCompatible } from './clinic-live';
 const attendanceView = (r: LiveAttendance) => ({
   id: r.id,
   sessionId: r.sessionId,
@@ -84,6 +85,7 @@ export class Live implements OnApplicationBootstrap {
   }
   private async staff(tx: GraphTx, p: Principal, r: LiveSession) {
     if (p.typ === 'admin') return true;
+    if (!(await clinicLiveStaff(tx, r.id, p.id))) return false;
     if (!(await liveAudience(tx, r, p.id))) return false;
     if (r.hostUserId === p.id) return r.scopeType === 'PLATFORM' || this.manager(tx, p.id, r);
     const u = await tx.user.findFirst({ where: { id: p.id, status: 'ACTIVE' } });
@@ -275,6 +277,16 @@ export class Live implements OnApplicationBootstrap {
         replayDownload: v.replayDownload,
         quizzes: quizzes as unknown as Prisma.InputJsonValue,
       };
+      const clinic = old
+        ? await tx.clinicSession.findUnique({ where: { liveSessionId: old.id } })
+        : null;
+      if (clinic) {
+        await clinicRoomCompatible(tx, clinic.expertPersonIds as string[], data);
+        await tx.clinicSession.update({
+          where: { id: clinic.id },
+          data: { date: startAt, version: { increment: 1 } },
+        });
+      }
       const r = old
         ? await tx.liveSession.update({
             where: { id },
@@ -312,6 +324,12 @@ export class Live implements OnApplicationBootstrap {
       const r = await this.host(tx, p, id);
       this.version(r, input.version);
       const now = new Date();
+      if (
+        action === 'start' &&
+        (!(await clinicLiveAudience(tx, id, r.hostUserId)) ||
+          !(await clinicLiveStaff(tx, id, r.hostUserId)))
+      )
+        throw new BizException('FORBIDDEN');
       if (
         (action === 'start' && (r.status !== 'SCHEDULED' || r.startAt > now || r.endAt <= now)) ||
         (action === 'end' && r.status !== 'LIVE') ||

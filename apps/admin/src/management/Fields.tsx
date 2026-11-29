@@ -45,6 +45,7 @@ export const optionSources: Record<string, string> = {
   arrangedByPersonId: 'people',
   userId: 'scope-assignees',
   hostUserId: 'live-assignees',
+  liveSessionId: 'live-sessions',
   assistantIds: 'live-assignees',
   specialties: 'expert-specialties',
   track: 'expert-specialties',

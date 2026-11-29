@@ -13,6 +13,7 @@ import { publishedWork } from '../review/public-review';
 import { CommunityAccess } from './community-access';
 import { communityAnchor, communityText } from './community-rules';
 import { certifiedCommunityUser, spaceMembership } from './community-scope';
+import { clinicRoomCompatible } from './clinic-live';
 import {
   ClinicDraftDto,
   ClinicPublishDto,
@@ -67,6 +68,7 @@ export class Clinics {
       title: s.title,
       date: s.date.toISOString(),
       mode: s.mode,
+      ...(s.liveSessionId ? { liveSessionId: s.liveSessionId } : {}),
       expertPersonIds: ids,
       audience: s.audience,
       status: s.status,
@@ -124,11 +126,57 @@ export class Clinics {
       }
       const status = value.status ?? 'DRAFT';
       if (status !== 'DRAFT' && !ids.length) throw new BizException('VALIDATION_FAILED');
-      if (value.mode === 'LIVE' && status !== 'DRAFT')
-        throw new BizException('NOT_IMPLEMENTED', 501);
+      if (
+        old?.liveSessionId &&
+        (value.liveSessionId !== old.liveSessionId || value.mode !== 'LIVE')
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'CLINIC_ROOM_BINDING_IMMUTABLE',
+        });
+      const live = value.liveSessionId
+        ? await tx.liveSession.findUnique({ where: { id: value.liveSessionId } })
+        : null;
+      if (value.liveSessionId && !live) throw new BizException('NOT_FOUND');
+      if (value.mode === 'ASYNC' && live) throw new BizException('VALIDATION_FAILED');
+      if (value.mode === 'LIVE') {
+        if (status !== 'DRAFT' && !live)
+          throw new BizException('VALIDATION_FAILED', 400, { reason: 'CLINIC_ROOM_REQUIRED' });
+        if (live) {
+          await clinicRoomCompatible(tx, ids, live);
+          if (
+            !old?.liveSessionId &&
+            (live.status !== 'SCHEDULED' ||
+              (await tx.liveAttendance.count({ where: { sessionId: live.id } })))
+          )
+            throw new BizException('INVALID_STATE_TRANSITION');
+          if (
+            await tx.clinicSession.count({
+              where: { liveSessionId: live.id, ...(id ? { id: { not: id } } : {}) },
+            })
+          )
+            throw new BizException('VERSION_CONFLICT');
+          if (
+            old?.liveSessionId &&
+            live.status !== 'SCHEDULED' &&
+            (value.audience !== old.audience ||
+              JSON.stringify(ids) !== JSON.stringify(old.expertPersonIds))
+          )
+            throw new BizException('INVALID_STATE_TRANSITION', 409, {
+              reason: 'CLINIC_AUDIENCE_ALREADY_STARTED',
+            });
+          if (
+            value.audience !== 'PUBLIC' &&
+            (await tx.eventBroadcast.count({ where: { liveSessionId: live.id } }))
+          )
+            throw new BizException('VALIDATION_FAILED', 400, {
+              reason: 'ROOM_ALREADY_PUBLIC_BROADCAST',
+            });
+        }
+      }
       const data = {
         title: communityText(value.title, 200),
-        date: new Date(value.date),
+        date: live?.startAt ?? new Date(value.date),
+        liveSessionId: live?.id ?? null,
         mode: value.mode,
         audience: value.audience,
         expertPersonIds: ids,
@@ -350,8 +398,7 @@ export class Clinics {
         throw new BizException('FORBIDDEN');
       await this.access.unsanctioned(tx, p.id);
       const session = await tx.clinicSession.findUnique({ where: { id: sessionId } });
-      if (!session || session.status !== 'OPEN' || session.mode !== 'ASYNC')
-        throw new BizException('INVALID_STATE_TRANSITION');
+      if (!session || session.status !== 'OPEN') throw new BizException('INVALID_STATE_TRANSITION');
       const work = await tx.work.findFirst({
         where: { id: input.workId, deletedAt: null, status: { not: 'OFFLINE' } },
       });

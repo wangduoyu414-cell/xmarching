@@ -1,7 +1,8 @@
 import { Prisma } from '../../generated/prisma/client';
 import { currentMemberWhere } from './activity-facts';
 import { activeRoles } from './identity';
-export type LiveScope = { scopeType: string; scopeId: string };
+import { clinicLiveAudience, clinicLiveExclusions } from './clinic-live';
+export type LiveScope = { scopeType: string; scopeId: string; id?: string };
 /** Resolve current membership on every access; attendance never grants lasting access. */
 export async function liveScopes(tx: Prisma.TransactionClient, userId: string) {
   const [roles, members, affiliations, enrollments] = await Promise.all([
@@ -88,6 +89,7 @@ export async function liveAudienceWhere(
 ): Promise<Prisma.LiveSessionWhereInput> {
   const s = await liveScopes(tx, userId);
   return {
+    id: { notIn: await clinicLiveExclusions(tx, userId) },
     OR: [
       { scopeType: 'PLATFORM', scopeId: 'PLATFORM' },
       { scopeType: 'SCHOOL', scopeId: { in: s.schools } },
@@ -97,6 +99,7 @@ export async function liveAudienceWhere(
   };
 }
 export async function liveAudience(tx: Prisma.TransactionClient, scope: LiveScope, userId: string) {
+  if (scope.id && !(await clinicLiveAudience(tx, scope.id, userId))) return false;
   if (scope.scopeType === 'PLATFORM') return scope.scopeId === 'PLATFORM';
   const s = await liveScopes(tx, userId);
   return (
