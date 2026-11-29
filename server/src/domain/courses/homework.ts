@@ -384,6 +384,12 @@ export class HomeworkService implements OnApplicationBootstrap {
       });
       if (prior) {
         if (
+          prior.status === 'RETURNED' &&
+          (prior.fileId ?? undefined) === input.fileId &&
+          (prior.checkInId ?? undefined) === input.checkInId
+        )
+          throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'SAME_AS_RETURNED' });
+        if (
           (prior.fileId ?? undefined) === input.fileId &&
           (prior.checkInId ?? undefined) === input.checkInId &&
           (prior.note ?? '') === (input.note?.trim() ?? '')

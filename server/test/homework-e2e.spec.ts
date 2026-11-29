@@ -482,6 +482,13 @@ describe('homework, private recordings and anchored reviews', () => {
       version: 2,
     });
     await http(users[2], 'post', path + '/return', { version: 1, reason: '旧版本' }).expect(409);
+    for (const note of [undefined, '只改留言，仍是同一段录像']) {
+      const res = await http(users[1], 'post', 'homework/' + h + '/submissions', {
+        fileId: firstFile,
+        note,
+      }).expect(409);
+      expect(res.body.error.details).toMatchObject({ reason: 'SAME_AS_RETURNED' });
+    }
     const newFile = await recording(users[1], 'video/quicktime');
     const second = (
       await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: newFile }).expect(
