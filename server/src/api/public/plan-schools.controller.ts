@@ -516,7 +516,7 @@ export class PlanSchoolsPublicController {
     operationId: 'PlanSchoolsPublicController_getMeChildrenIdWeekly',
     summary: 'GET /api/v1/me/children/:id/weekly',
     description:
-      'School scope authorization, atomic state transitions and feature defaults are enforced.',
+      'Approved active guardian binding and guardian.visibility.learningReport required. Reports the previous complete Monday–Sunday in Asia/Shanghai; weekFrom/weekTo are inclusive calendar dates. Learning enables check-ins, submissions and retained teacher feedback; analytics enables completion facts. Weekly study time is unavailable from playback position alone.',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })

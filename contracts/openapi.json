@@ -150388,7 +150388,7 @@
     },
     "/api/v1/me/children/{id}/weekly": {
       "get": {
-        "description": "School scope authorization, atomic state transitions and feature defaults are enforced.",
+        "description": "Approved active guardian binding and guardian.visibility.learningReport required. Reports the previous complete Monday–Sunday in Asia/Shanghai; weekFrom/weekTo are inclusive calendar dates. Learning enables check-ins, submissions and retained teacher feedback; analytics enables completion facts. Weekly study time is unavailable from playback position alone.",
         "operationId": "PlanSchoolsPublicController_getMeChildrenIdWeekly",
         "parameters": [
           {
@@ -263015,6 +263015,32 @@
           "guardianUserId"
         ]
       },
+      "ChildTeacherReviewSummaryDto": {
+        "type": "object",
+        "properties": {
+          "reviewedHomework": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct homework with retained published comments, grading or return feedback in this week; repeated reviews/resubmissions of the same homework count once."
+          },
+          "latestFeedback": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Plain-text excerpt of the latest feedback; null for audio/drawing-only feedback or grading text subsequently replaced. No media URLs or private messages."
+          },
+          "latestReviewedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reviewedHomework",
+          "latestFeedback",
+          "latestReviewedAt"
+        ]
+      },
       "ChildWeeklyDto": {
         "type": "object",
         "properties": {
@@ -263032,20 +263058,24 @@
           "weekFrom": {
             "type": "string",
             "maxLength": 200,
-            "format": "date"
+            "format": "date",
+            "description": "Monday of the previous complete week in Asia/Shanghai. Calendar date, not an instant; display without converting to the viewer timezone."
           },
           "weekTo": {
             "type": "string",
             "maxLength": 200,
-            "format": "date"
+            "format": "date",
+            "description": "Inclusive Sunday of the previous complete week in Asia/Shanghai; queries exclude the following Monday 00:00."
           },
           "studyMinutes": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Not currently measured: saved playback position does not establish weekly study time. Omitted from availableMetrics."
           },
           "checkIns": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Check-in records by Beijing check-in date, including makeup records; different scopes count separately."
           },
           "completedLessons": {
             "type": "integer",
@@ -263053,7 +263083,18 @@
           },
           "homeworkSubmitted": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Successful submissions by submittedAt; a permitted resubmission counts again."
+          },
+          "teacherReviewSummary": {
+            "nullable": true,
+            "description": "Summary visible under guardian learningReport permission; null when learning is disabled.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChildTeacherReviewSummaryDto"
+              }
+            ]
           },
           "summary": {
             "type": "string",
@@ -263069,6 +263110,7 @@
           "checkIns",
           "completedLessons",
           "homeworkSubmitted",
+          "teacherReviewSummary",
           "summary"
         ]
       },

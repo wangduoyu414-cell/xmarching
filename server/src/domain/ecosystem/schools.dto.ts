@@ -275,6 +275,26 @@ export class GuardianRequestDto {
   expiresAt!: string;
 }
 
+export class ChildTeacherReviewSummaryDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Distinct homework with retained published comments, grading or return feedback in this week; repeated reviews/resubmissions of the same homework count once.',
+  })
+  reviewedHomework!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: 120,
+    description:
+      'Plain-text excerpt of the latest feedback; null for audio/drawing-only feedback or grading text subsequently replaced. No media URLs or private messages.',
+  })
+  latestFeedback!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  latestReviewedAt!: string | null;
+}
+
 export class ChildWeeklyDto {
   @ApiProperty({
     type: [String],
@@ -284,18 +304,51 @@ export class ChildWeeklyDto {
   availableMetrics!: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   childUserId!: string;
-  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  @ApiProperty({
+    type: 'string',
+    maxLength: 200,
+    format: 'date',
+    description:
+      'Monday of the previous complete week in Asia/Shanghai. Calendar date, not an instant; display without converting to the viewer timezone.',
+  })
   weekFrom!: string;
-  @ApiProperty({ type: 'string', maxLength: 200, format: 'date' })
+  @ApiProperty({
+    type: 'string',
+    maxLength: 200,
+    format: 'date',
+    description:
+      'Inclusive Sunday of the previous complete week in Asia/Shanghai; queries exclude the following Monday 00:00.',
+  })
   weekTo!: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Not currently measured: saved playback position does not establish weekly study time. Omitted from availableMetrics.',
+  })
   studyMinutes!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Check-in records by Beijing check-in date, including makeup records; different scopes count separately.',
+  })
   checkIns!: number;
   @ApiProperty({ type: 'integer', minimum: 0 })
   completedLessons!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description: 'Successful submissions by submittedAt; a permitted resubmission counts again.',
+  })
   homeworkSubmitted!: number;
+  @ApiProperty({
+    type: ChildTeacherReviewSummaryDto,
+    nullable: true,
+    description:
+      'Summary visible under guardian learningReport permission; null when learning is disabled.',
+  })
+  teacherReviewSummary!: ChildTeacherReviewSummaryDto | null;
   @ApiProperty({ type: 'string', maxLength: 200 })
   summary!: string;
 }

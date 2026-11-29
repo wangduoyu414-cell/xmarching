@@ -11621,7 +11621,7 @@ export interface paths {
         };
         /**
          * GET /api/v1/me/children/:id/weekly
-         * @description School scope authorization, atomic state transitions and feature defaults are enforced.
+         * @description Approved active guardian binding and guardian.visibility.learningReport required. Reports the previous complete Monday–Sunday in Asia/Shanghai; weekFrom/weekTo are inclusive calendar dates. Learning enables check-ins, submissions and retained teacher feedback; analytics enables completion facts. Weekly study time is unavailable from playback position alone.
          */
         get: operations["PlanSchoolsPublicController_getMeChildrenIdWeekly"];
         put?: never;
@@ -25886,18 +25886,37 @@ export interface components {
             targetVersion?: number;
             guardianUserId: string;
         };
+        ChildTeacherReviewSummaryDto: {
+            /** @description Distinct homework with retained published comments, grading or return feedback in this week; repeated reviews/resubmissions of the same homework count once. */
+            reviewedHomework: number;
+            /** @description Plain-text excerpt of the latest feedback; null for audio/drawing-only feedback or grading text subsequently replaced. No media URLs or private messages. */
+            latestFeedback: string | null;
+            /** Format: date-time */
+            latestReviewedAt: string | null;
+        };
         ChildWeeklyDto: {
             /** @description Only these counters have an authoritative source; other numeric fields are placeholders, not measured zeroes. */
             availableMetrics: string[];
             childUserId: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Monday of the previous complete week in Asia/Shanghai. Calendar date, not an instant; display without converting to the viewer timezone.
+             */
             weekFrom: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Inclusive Sunday of the previous complete week in Asia/Shanghai; queries exclude the following Monday 00:00.
+             */
             weekTo: string;
+            /** @description Not currently measured: saved playback position does not establish weekly study time. Omitted from availableMetrics. */
             studyMinutes: number;
+            /** @description Check-in records by Beijing check-in date, including makeup records; different scopes count separately. */
             checkIns: number;
             completedLessons: number;
+            /** @description Successful submissions by submittedAt; a permitted resubmission counts again. */
             homeworkSubmitted: number;
+            /** @description Summary visible under guardian learningReport permission; null when learning is disabled. */
+            teacherReviewSummary: components["schemas"]["ChildTeacherReviewSummaryDto"] | null;
             summary: string;
         };
         ChildWeeklyDtoResponse: {

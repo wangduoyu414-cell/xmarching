@@ -23,6 +23,16 @@ import {
   GuardianChildDto,
 } from './schools.dto';
 import { PlanListQueryDto } from './shared.dto';
+import { beijingDay } from '../courses/checkin-rules';
+export function guardianReportWeek(now = new Date()) {
+  const today = new Date(+now + 8 * 3600000);
+  const day = (today.getUTCDay() + 6) % 7;
+  const end = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - day) - 8 * 3600000,
+  );
+  const start = new Date(+end - 7 * 86400000);
+  return { start, end, weekFrom: beijingDay(start), weekTo: beijingDay(new Date(+end - 1)) };
+}
 export function guardianAdult(user: Pick<User, 'isMinor' | 'birthDate'>, now = new Date()) {
   return !policyMinor(user, now);
 }
@@ -538,15 +548,11 @@ export class Guardians {
         const value = (await this.policies.forDomain(tx, 'guardian.visibility', childId)).value;
         if (value.fields?.find((f) => f.key === 'learningReport')?.value !== 'true')
           throw new BizException('POLICY_DENIED', 403, { key: 'guardian.visibility' });
-        const today = new Date(Date.now() + 8 * 3600000),
-          day = (today.getUTCDay() + 6) % 7;
-        const end = new Date(
-            Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - day) -
-              8 * 3600000,
-          ),
-          start = new Date(+end - 7 * 86400000);
-        // Only server-written completion facts are currently available. No private messages or raw media.
+        const now = new Date();
+        const { start, end, weekFrom, weekTo } = guardianReportWeek(now);
         const measured = await analyticsEnabled(tx);
+        const learning = !!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))
+          ?.enabled;
         const completions = measured
           ? await tx.activityEvent.findMany({
               where: {
@@ -558,18 +564,81 @@ export class Guardians {
               select: { targetId: true },
             })
           : [];
+        const [checkIns, homeworkSubmitted, reviews] = learning
+          ? await Promise.all([
+              tx.checkIn.count({
+                where: { userId: childId, date: { gte: weekFrom, lte: weekTo } },
+              }),
+              tx.homeworkSubmission.count({
+                where: { userId: childId, submittedAt: { gte: start, lt: end } },
+              }),
+              // Audit timestamps distinguish grading from later transcoding/retention updates.
+              // Never substitute this week's edited feedback for the previous week's text.
+              tx.$queryRaw<{ reviewed: bigint; body: string | null; at: Date | null }[]>`
+                WITH feedback AS (
+                  SELECT s.homework_id, c.id, c.created_at AS at, c.body
+                  FROM homework_submissions s JOIN comments c
+                    ON c.target_type='HOMEWORK_SUBMISSION' AND c.target_id=s.id
+                  WHERE s.user_id=${childId} AND s.retain_until>${now}
+                    AND c.status='PUBLISHED' AND c.visibility IN ('TEAM','PARTIES')
+                    AND c.clinic_session_id IS NULL
+                    AND c.created_at>=${start} AND c.created_at<${end}
+                  UNION ALL
+                  SELECT s.homework_id, a.id, a.created_at AS at,
+                    CASE WHEN a.action='homework.return' THEN s.return_reason
+                      WHEN NOT EXISTS (
+                        SELECT 1 FROM audit_logs later
+                        WHERE later.resource_type='homework_submissions' AND later.resource_id=s.id
+                          AND later.action='homework.grade' AND later.created_at>=${end}
+                      ) THEN s.feedback ELSE NULL END AS body
+                  FROM homework_submissions s JOIN audit_logs a
+                    ON a.resource_type='homework_submissions' AND a.resource_id=s.id
+                  WHERE s.user_id=${childId} AND s.retain_until>${now}
+                    AND a.action IN ('homework.grade','homework.return')
+                    AND a.created_at>=${start} AND a.created_at<${end}
+                )
+                SELECT COUNT(DISTINCT homework_id) AS reviewed,
+                  (SELECT body FROM feedback ORDER BY at DESC, id DESC LIMIT 1) AS body,
+                  (SELECT at FROM feedback ORDER BY at DESC, id DESC LIMIT 1) AS at
+                FROM feedback
+              `,
+            ])
+          : [0, 0, []];
+        const review = reviews[0];
+        const feedback = review?.body?.trim().replace(/\s+/g, ' ');
+        const latestFeedback = feedback
+          ? Array.from(feedback).slice(0, 119).join('') +
+            (Array.from(feedback).length > 119 ? '…' : '')
+          : null;
+        const teacherReviewSummary = learning
+          ? {
+              reviewedHomework: Number(review?.reviewed ?? 0),
+              latestFeedback,
+              latestReviewedAt: review?.at?.toISOString() ?? null,
+            }
+          : null;
         return {
           childUserId: childId,
-          weekFrom: new Date(+start + 8 * 3600000).toISOString().slice(0, 10),
-          weekTo: new Date(+end - 1 + 8 * 3600000).toISOString().slice(0, 10),
+          weekFrom,
+          weekTo,
+          // Playback stores the last position, not time spent during a calendar week.
           studyMinutes: 0,
-          checkIns: 0,
+          checkIns,
           completedLessons: new Set(completions.map((e) => e.targetId).filter(Boolean)).size,
-          homeworkSubmitted: 0,
-          availableMetrics: measured ? ['completedLessons'] : [],
-          summary: measured
-            ? '当前周报仅统计服务端已记录的课时完成；学习时长、打卡和作业随学堂模块接入。'
-            : '本周暂无可用的学习统计；不展示私聊内容或原始录像录音。',
+          homeworkSubmitted,
+          teacherReviewSummary,
+          availableMetrics: [
+            ...(measured ? ['completedLessons'] : []),
+            ...(learning ? ['checkIns', 'homeworkSubmitted'] : []),
+          ],
+          summary:
+            '上一个完整周（北京时间周一至周日）。' +
+            (teacherReviewSummary
+              ? `打卡 ${checkIns} 次，交作业 ${homeworkSubmitted} 次，老师点评 ${teacherReviewSummary.reviewedHomework} 份作业。` +
+                (latestFeedback ? `最近点评：${latestFeedback}` : '')
+              : measured
+                ? '可查看已记录的课时完成；学堂统计未开放。'
+                : '暂无可用的学习统计。'),
         };
       },
       false,

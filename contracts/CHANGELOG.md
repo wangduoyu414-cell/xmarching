@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-29 · FR-45 家长周报
+
+- GET /me/children/{id}/weekly 沿用北京时间上一个完整周（周一 00:00 至下周一 00:00，不含终点）；weekFrom/weekTo 是含首尾的日历日期，前台不可转成浏览器当地日期。learning 开启时 availableMetrics 增 checkIns（按打卡日期，含补打卡/不同范围）、homeworkSubmitted（按提交时间，合法重交另计）；原 completedLessons 仍由 analytics 控制。播放记录只有最后位置，studyMinutes 继续不列为有效指标。
+- 新增 teacherReviewSummary：reviewedHomework 按作业去重，覆盖仍保留的公开给参与方的点评、评分与退回；latestFeedback 为最近点评的最多 120 字原文摘录，latestReviewedAt 为反馈时间。后续周重评覆盖旧评分文字时不冒充历史摘要，纯语音/画线不解析媒体；不返回私聊、作者身份或媒体链接。summary 已包含文字摘要；learning 关闭时对象为 null，保留有效监护绑定、learningReport 权限及撤销拦截。无新增表/迁移，OpenAPI/api-types 同步。
+
 ## 2026-11-29 · FR-44 公开认领状态
 
 - TeamDetailDto 增加 claimStatus（UNCLAIMED/CLAIMED），有当前有效的 TEAM_ADMIN 角色才算已认领；撤销、过期及尚未生效的角色不计入。PersonPublicDto 增加 claimed（是否关联账号），仍执行原有公开、成年与隐私检查。

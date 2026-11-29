@@ -8,7 +8,7 @@ import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Sessions } from '../src/domain/auth/sessions';
 import { AccountDeletion } from '../src/domain/auth/account-deletion';
-import { Guardians } from '../src/domain/ecosystem/guardians';
+import { Guardians, guardianReportWeek } from '../src/domain/ecosystem/guardians';
 import { FeatureFlag, Prisma } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
 
@@ -142,10 +142,10 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
     await db.client.adminRole.create({ data: { adminId, roleId } });
     await db.client.region.create({ data: { code: region, name: 'Schools test', enabled: true } });
     flags = await db.client.featureFlag.findMany({
-      where: { key: { in: ['schools', 'operations', 'analytics'] } },
+      where: { key: { in: ['schools', 'operations', 'analytics', 'learning'] } },
     });
     await db.client.featureFlag.updateMany({
-      where: { key: { in: ['schools', 'analytics'] } },
+      where: { key: { in: ['schools', 'analytics', 'learning'] } },
       data: { enabled: false },
     });
     ruleEnabled =
@@ -184,6 +184,19 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
         await db.client.guardianRequest.deleteMany({ where: { childUserId: { in: ids } } });
         await db.client.guardianInvitation.deleteMany({ where: { issuerUserId: { in: ids } } });
         await db.client.guardianBinding.deleteMany({ where: { childUserId: { in: ids } } });
+        const submissions = await db.client.homeworkSubmission.findMany({
+          where: { userId: { in: ids } },
+          select: { id: true },
+        });
+        await db.client.comment.deleteMany({
+          where: {
+            targetType: 'HOMEWORK_SUBMISSION',
+            targetId: { in: submissions.map((s) => s.id) },
+          },
+        });
+        await db.client.homeworkSubmission.deleteMany({ where: { userId: { in: ids } } });
+        await db.client.checkIn.deleteMany({ where: { userId: { in: ids } } });
+        await db.client.policySetting.deleteMany({ where: { scopeId: { in: ids } } });
         await db.client.teamInviteUse.deleteMany({ where: { userId: { in: ids } } });
         await db.client.teamInvite.deleteMany({ where: { teamId } });
         await db.client.teamMember.deleteMany({ where: { teamId } });
@@ -419,6 +432,7 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
     await http('post', '/api/v1/invites/' + revoked.code + '/join', 'stranger', {}).expect(409);
   });
   test('two-party guardian confirmation, one-use invitations, consent and immediate revocation', async () => {
+    await db.client.featureFlag.update({ where: { key: 'schools' }, data: { enabled: true } });
     const { invitation, input, pending } = await bind('parent', 'child', 'CHILD', 'child');
     expect(pending.responderUserId).toBe(userIds.parent);
     expect(
@@ -438,6 +452,143 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
       'parent',
     ).expect(200);
     expect(weekly.body.data.availableMetrics).toEqual([]);
+    expect(weekly.body.data.teacherReviewSummary).toBeNull();
+    await http('get', '/api/v1/me/children/' + userIds.child + '/weekly', 'parent2').expect(403);
+    await db.client.featureFlag.updateMany({
+      where: { key: { in: ['learning', 'analytics'] } },
+      data: { enabled: true },
+    });
+    const { start, end, weekFrom, weekTo } = guardianReportWeek();
+    const stamp = (offset: number) => new Date(+start + offset);
+    const homeworkId = ulid();
+    const submissions = await Promise.all(
+      [
+        { homeworkId, submittedAt: start, status: 'RETURNED' },
+        { homeworkId, submittedAt: new Date(+end - 1), attempt: 2 },
+        { submittedAt: stamp(-1), feedback: '注意呼吸和预备拍' },
+        { submittedAt: end },
+        { submittedAt: start, userId: userIds.child2 },
+        { submittedAt: start, retainUntil: new Date(Date.now() - 1) },
+        { submittedAt: stamp(-1), feedback: '下周修改的评分内容，不应出现在上周摘要' },
+        // A media update is not teacher feedback.
+        { submittedAt: stamp(-1), updatedAt: stamp(5000), feedback: '只有媒体更新' },
+      ].map((data) =>
+        db.client.homeworkSubmission.create({
+          data: {
+            id: ulid(),
+            homeworkId: ulid(),
+            userId: userIds.child,
+            retainUntil: new Date(Date.now() + 30 * 86400000),
+            ...data,
+          },
+        }),
+      ),
+    );
+    await db.client.checkIn.createMany({
+      data: [
+        { date: weekFrom, scopeKey: 'PERSONAL' },
+        { date: weekFrom, scopeKey: 'TEAM:' + teamId },
+        { date: weekTo, scopeKey: 'PERSONAL' },
+        { date: '2000-01-01', scopeKey: 'PERSONAL' },
+        { date: '2099-01-01', scopeKey: 'PERSONAL' },
+        { date: weekFrom, scopeKey: 'PERSONAL', userId: userIds.child2 },
+      ].map((data) => ({
+        id: ulid(),
+        userId: userIds.child,
+        method: 'MANUAL',
+        completion: 1,
+        proof: 'SELF_REPORTED',
+        stampCodes: [],
+        ...data,
+      })),
+    });
+    const latestText = '保持预备拍稳定，再逐步加快速度。';
+    await db.client.comment.createMany({
+      data: [
+        { targetId: submissions[0].id, createdAt: start, body: '注意拍点' },
+        { targetId: submissions[1].id, createdAt: stamp(3000), body: latestText },
+        { targetId: submissions[1].id, createdAt: stamp(4000), status: 'REMOVED' },
+        { targetId: submissions[1].id, createdAt: stamp(4000), visibility: 'PRIVATE' },
+        { targetId: submissions[1].id, createdAt: end },
+        { targetId: submissions[4].id, createdAt: stamp(4000) },
+        { targetId: submissions[5].id, createdAt: stamp(4000) },
+      ].map((data) => ({
+        id: ulid(),
+        targetType: 'HOMEWORK_SUBMISSION',
+        authorUserId: userIds.teacher,
+        personaSnapshot: {},
+        body: '不应公开的点评',
+        skillTags: [],
+        visibility: 'TEAM',
+        ...data,
+      })),
+    });
+    const gradeAudit = (index: number, at: Date) =>
+      db.client.auditLog.create({
+        data: {
+          id: ulid(),
+          action: 'homework.grade',
+          resourceType: 'homework_submissions',
+          resourceId: submissions[index].id,
+          createdAt: at,
+          ip: '127.0.0.1',
+          ua: 'schools-e2e',
+        },
+      });
+    await gradeAudit(2, stamp(1000));
+    const report = (
+      await http('get', '/api/v1/me/children/' + userIds.child + '/weekly', 'parent').expect(200)
+    ).body.data;
+    expect(report).toMatchObject({
+      weekFrom,
+      weekTo,
+      checkIns: 3,
+      homeworkSubmitted: 3,
+      availableMetrics: ['completedLessons', 'checkIns', 'homeworkSubmitted'],
+      teacherReviewSummary: {
+        reviewedHomework: 2,
+        latestFeedback: latestText,
+        latestReviewedAt: stamp(3000).toISOString(),
+      },
+    });
+    expect(report.summary).toContain(latestText);
+    expect(JSON.stringify(report)).not.toMatch(
+      /不应公开|只有媒体|audioFileId|audioUrl|authorUserId/,
+    );
+    await gradeAudit(6, new Date(+end - 1));
+    await gradeAudit(6, end);
+    const revised = (
+      await http('get', '/api/v1/me/children/' + userIds.child + '/weekly', 'parent').expect(200)
+    ).body.data;
+    expect(revised.teacherReviewSummary).toMatchObject({
+      reviewedHomework: 3,
+      latestFeedback: null,
+    });
+    expect(JSON.stringify(revised)).not.toContain('下周修改');
+    await db.client.featureFlag.update({ where: { key: 'learning' }, data: { enabled: false } });
+    const closed = (
+      await http('get', '/api/v1/me/children/' + userIds.child + '/weekly', 'parent').expect(200)
+    ).body.data;
+    expect(closed.availableMetrics).toEqual(['completedLessons']);
+    expect(closed.teacherReviewSummary).toBeNull();
+    const privacy = await db.client.policySetting.create({
+      data: {
+        id: ulid(),
+        key: 'guardian.visibility',
+        scopeType: 'PARENT',
+        scopeId: userIds.child,
+        value: {
+          kind: 'OBJECT',
+          fields: [
+            { key: 'learningReport', value: 'false' },
+            { key: 'dmContactList', value: 'false' },
+          ],
+        },
+        updatedBy: userIds.child,
+      },
+    });
+    await http('get', '/api/v1/me/children/' + userIds.child + '/weekly', 'parent').expect(403);
+    await db.client.policySetting.delete({ where: { id: privacy.id } });
     const consent = (
       await http('post', '/api/v1/me/guardian-requests', 'child', {
         kind: 'ONBOARDING',
