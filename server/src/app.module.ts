@@ -1,3 +1,6 @@
+import { IndustryReports } from './domain/ecosystem/industry-reports';
+import { PlanIndustryReportsAdminController } from './api/admin/plan-industry-reports.controller';
+import { PlanIndustryReportsPublicController } from './api/public/plan-industry-reports.controller';
 import { Elections } from './domain/ecosystem/elections';
 import { PlanElectionsAdminController } from './api/admin/plan-elections.controller';
 import { PlanElectionsPublicController } from './api/public/plan-elections.controller';
@@ -317,6 +320,8 @@ import { CommunityProviders } from './infra/community-providers';
     PlanGearAdminController,
     PlanGraphPublicController,
     PlanGraphAdminController,
+    PlanIndustryReportsPublicController,
+    PlanIndustryReportsAdminController,
     PlanElectionsPublicController,
     PlanElectionsAdminController,
     PlanKnowledgePublicController,
@@ -431,6 +436,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    IndustryReports,
     Elections,
     Knowledge,
     CommunityProviders,

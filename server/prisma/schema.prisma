@@ -4651,3 +4651,20 @@ model ElectionPeerReview {
   @@index([reviewerId])
   @@map("election_peer_reviews")
 }
+
+model IndustryReport {
+  id String @id @db.Char(26)
+  year Int @unique
+  title String @db.VarChar(200)
+  summary String @db.Text
+  data Json
+  minGroupSize Int @default(5) @map("min_group_size")
+  generatedAt DateTime? @map("generated_at") @db.DateTime(3)
+  publishedAt DateTime? @map("published_at") @db.DateTime(3)
+  status String @default("DRAFT") @db.VarChar(20)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([status,year])
+  @@map("industry_reports")
+}

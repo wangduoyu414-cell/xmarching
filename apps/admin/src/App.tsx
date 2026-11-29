@@ -1,3 +1,4 @@
+import { IndustryReportsPage } from './ecosystem/IndustryReportsPage';
 import { ElectionsPage } from './ecosystem/ElectionsPage';
 import { KnowledgePage } from './ecosystem/KnowledgePage';
 import { MarketPage } from './ecosystem/MarketPage';
@@ -68,6 +69,7 @@ import { MarketingDesk } from './management/Marketing';
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+  '/ecosystem/industry-reports': () => <IndustryReportsPage />,
   '/ecosystem/elections': () => <ElectionsPage />,
   '/ecosystem/knowledge': () => <KnowledgePage />,
   '/ecosystem/market': () => <MarketPage />,

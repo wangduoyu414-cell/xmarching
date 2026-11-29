@@ -6,6 +6,17 @@ export async function seedKnowledgeDemo(db: PrismaClient, adminId: string) {
     !['development', 'test'].includes(process.env.NODE_ENV ?? '')
   )
     return;
+  await db.industryReport.upsert({
+    where: { year: 2026 },
+    update: {},
+    create: {
+      id: demoId('industry:2026'),
+      year: 2026,
+      title: '年度行业数据（演示草稿）',
+      summary: '统计尚未生成；编辑保存后生成真实平台样本，再由运营核对发布。',
+      data: { publicTeams: 0, shows: 0, gear: [], requests: [] },
+    },
+  });
   await db.annualElection.upsert({
     where: { id: demoId('election:annual') },
     update: {},
