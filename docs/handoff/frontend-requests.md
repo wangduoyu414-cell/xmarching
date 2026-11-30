@@ -56,3 +56,4 @@
 **FR-46 本机账号**：`/Users/code/tingjie/server/.local/credentials/fr46-demo-accounts.json`（权限 600，目录 700，已被 Git 忽略；不是 scratchpad）。文件中 adult 是普通成年投递人，无发布方管理角色；org 是“示范对接机构（虚构演示）”的 OWNER，附一年模拟会员、可测需求报价和机构中心。两账号已实际登录/读取/退出通过，机构账号可读取待报价需求。Demo approved 管理的 `demo-identity-school-team` 已公开；现有消息、投递、家长设置未改。重放命令：在 `server/` 执行 `pnpm exec tsx scripts/dev-matching-preview.ts`，只允许本机 development，保留已修改账号/角色/会员状态和密码。
 
 **FR-46 地区**：本机 `GET /api/v1/regions?lang=en` 实测返回北京 `CN-BJ`；`CN` 是国家层，其他北京区县不属于省级列表，天津尚未启用。不自动开通其他省份，地区继续由后台维护。
+| FR-47 | 2026-11-30 | 机构中心入口：加 `GET /me/org-memberships`，返回我所在机构的 `orgId`、`name`、`slug`、`logo`、我的 `role`（OWNER/ADMIN/STAFF）、`status`、机构的 `claimStatus` 和会员状态。现在 FR-46 的机构演示账号没有任何作用域，`/me/personas` 只有 ORG_MEMBER，前端没法知道它属于哪个机构 | 学堂 `/learn/org` 要先列出“我的机构”再进机构中心；工作台和底栏也要据此显示入口 | 待处理 |
