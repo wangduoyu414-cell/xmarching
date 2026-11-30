@@ -1,3 +1,4 @@
+import { Sponsored } from '../../common/sponsored';
 import { CommercialFeed } from '../../domain/ecosystem/commercial-feed';
 import { CommercialFeedbackDto } from '../../domain/ecosystem/community-feed.dto';
 import { Response } from 'express';
@@ -418,6 +419,7 @@ export class PlanCommunityPublicController {
       this.interactions.react(req.principal!, input, true, auditActor(req)),
     );
   }
+  @Sponsored('CLINIC')
   @Get('clinics')
   @Public()
   @Header('Cache-Control', 'no-store')
@@ -431,6 +433,7 @@ export class PlanCommunityPublicController {
     return this.clinics.sessions(req.principal, query);
   }
 
+  @Sponsored('CLINIC')
   @Get('clinics/:id')
   @Public()
   @Header('Cache-Control', 'no-store')

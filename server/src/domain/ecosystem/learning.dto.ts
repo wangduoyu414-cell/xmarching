@@ -1,3 +1,4 @@
+import { SponsorDto } from './sponsors.dto';
 import { ImageDto } from '../auth/user-response.dto';
 import { IsObject } from 'class-validator';
 import { TIMELINE_SCHEMA } from '../courses/timeline';
@@ -550,6 +551,7 @@ export class ChallengePatchDto extends PartialType(ChallengeInputDto) {
 }
 
 export class ChallengeDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiPropertyOptional() sectionCode?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;

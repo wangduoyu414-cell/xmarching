@@ -29,6 +29,37 @@ export function CommunityPage() {
         defaultActiveKey="spaces"
         items={[
           {
+            key: 'sponsors',
+            label: pick(['赞助署名', 'Sponsorship credits']),
+            children: (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  message={pick([
+                    '仅配置署名，不授予赞助方内容或评选权限。年鉴对象填年份，其他对象填内容 ID；清空机构即可撤下。未成年人和匿名访客只显示名称。',
+                    'Credits only, without editorial or judging rights. Use the year for yearbooks and content IDs otherwise. Clear the organization to withdraw. Minors and guests see the name only.',
+                  ])}
+                />
+                <ResourceTable
+                  resource={{
+                    list: 'sponsorships',
+                    detail: 'sponsorships/{id}',
+                    write: 'ecosystem_operations:write',
+                    idempotent: true,
+                    columns: ['targetType', 'targetId', 'orgId', 'version'],
+                    filters: [],
+                    labels: {
+                      targetType: ['内容类型', 'Content type'],
+                      targetId: ['内容 ID / 年份', 'Content ID / year'],
+                      orgId: ['赞助机构（可清空）', 'Sponsor organization (clear to remove)'],
+                    },
+                  }}
+                />
+              </>
+            ),
+          },
+          {
             key: 'clinics',
             label: pick(['看片会', 'Video clinics']),
             children: (

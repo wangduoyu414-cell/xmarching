@@ -1,3 +1,4 @@
+import { SponsorDto } from './sponsors.dto';
 import { TopAnswerDto } from './community-feed.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -519,6 +520,7 @@ export class ClinicSessionPatchDto extends PartialType(ClinicSessionInputDto) {
 }
 
 export class ClinicSessionDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiPropertyOptional() liveSessionId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   title!: string;

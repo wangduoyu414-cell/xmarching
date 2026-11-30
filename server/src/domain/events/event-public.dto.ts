@@ -1,5 +1,6 @@
+import { SponsorDto } from '../ecosystem/sponsors.dto';
 import { WorkCardDto } from '../review/review.dto';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { ImageDto } from '../auth/user-response.dto';
 import { I18nInfoDto, ContentCountryDto, PriceViewDto, SeoViewDto } from '../content/shared.dto';
 import { CustomerServiceItemDto } from '../content/customer-services.dto';
@@ -12,6 +13,7 @@ import {
   REGISTRATION_STATES,
 } from './event.dto';
 export class EventCardDto extends I18nInfoDto {
+  @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;

@@ -1,3 +1,4 @@
+import { SponsorDto } from '../ecosystem/sponsors.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -159,6 +160,7 @@ export class CourseTrackDto {
   @ApiProperty() name!: string;
 }
 export class CourseCardDto extends I18nInfoDto {
+  @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiPropertyOptional({
     type: LearnCourseConfigDto,
     description: '已启用学堂配置时返回，access 为实际访问方式。',

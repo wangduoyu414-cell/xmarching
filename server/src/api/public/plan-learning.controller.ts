@@ -1,3 +1,4 @@
+import { Sponsored } from '../../common/sponsored';
 import { Assessments } from '../../domain/courses/assessments';
 import { CheckInWallQueryDto, TeamRankingQueryDto } from '../../domain/courses/checkins.dto';
 import { PlanVersionDto } from '../../domain/ecosystem/shared.dto';
@@ -272,6 +273,7 @@ export class PlanLearningPublicController {
     return this.checkins.stamps(req.principal!, await this.settings.language(req));
   }
 
+  @Sponsored('CHALLENGE')
   @Get('challenges/:id')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getChallengesId',
@@ -730,6 +732,7 @@ export class PlanLearningPublicController {
   getMeCamps(@Req() req: HttpRequest, @Query() query: PaginationDto) {
     return this.camps.enrollments(req.principal!, query);
   }
+  @Sponsored('CHALLENGE')
   @Get('challenges')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getChallenges',

@@ -1,3 +1,6 @@
+import { Sponsors } from './domain/ecosystem/sponsors';
+import { SponsorViewInterceptor } from './common/sponsored';
+import { SponsorsAdminController } from './api/admin/sponsors.controller';
 import { CommercialRetention } from './domain/ecosystem/commercial-retention';
 import { CommercialAdminController } from './api/admin/commercial.controller';
 import { CommercialFeed } from './domain/ecosystem/commercial-feed';
@@ -311,6 +314,7 @@ import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
+    SponsorsAdminController,
     CommercialAdminController,
     MyEventsController,
     AssessmentsPublicController,
@@ -446,6 +450,8 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    Sponsors,
+    SponsorViewInterceptor,
     CommercialRetention,
     CommercialFeed,
     HomeContent,

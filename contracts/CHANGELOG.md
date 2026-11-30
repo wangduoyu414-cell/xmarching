@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-55 内容赞助署名
+
+- 课程（含课程表）、挑战、看片会、赛事的公开列表/详情及年鉴详情增 sponsor。无有效赞助为 null；有效值为 orgId/orgName/orgSlug/label，label 固定“赞助”，名称按 lang 解析。成年登录用户返回机构编号和 slug，未成年人及匿名访客这两项为 null，仅保留署名。commercial 与 organizations 开启后展示，撤下机构/清空配置即时生效，读取结果 no-store。
+- 后台“社区与问答 → 赞助署名”统一设置；新增 /api/admin/v1/sponsorships 列表/创建和 /{id} 读取/修改，需 ecosystem_operations 权限、版本校验和写入幂等键，记录审计。targetType=COURSE/CHALLENGE/CLINIC/EVENT/YEARBOOK；年鉴 targetId 填年份，其他填内容 id；orgId=null 撤下。独立于内容与评分，不授予机构编辑或评选权限。迁移 74、OpenAPI/api-types 同步，无新依赖。
+
 ## 2026-11-30 · FR-54 社区商业位
 
 - 新开关 commercial 默认关闭；仅当前成年登录用户的 recommended 流在明确 spaceCode/sectionCode 上下文投放已发布品牌帖子。自然问题剔除品牌帖子，按原顺序输出；每 8 条自然内容后最多插一条 COMMERCIAL，每次浏览最多 3 条，同品牌同用户北京自然日最多一次。pageSize 指自然内容数，卡片另含 commercial(kind/orgName/orgSlug/deliveryId)，链接使用现有机构详情。匿名和未成年人不投放。

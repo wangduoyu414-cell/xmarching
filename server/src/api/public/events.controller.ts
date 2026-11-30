@@ -1,3 +1,4 @@
+import { Sponsored } from '../../common/sponsored';
 import { Controller, Get, Param, ParseIntPipe, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/security';
@@ -59,11 +60,13 @@ export class EventsController {
   ) {
     return this.cached('/seasons/' + year, q, req, (lang) => this.events.season(year, lang));
   }
+  @Sponsored('EVENT')
   @Get('events')
   @ApiDataResponse(EventCardDto, { page: true })
   list(@Query() q: EventQueryDto, @Req() req: HttpRequest) {
     return this.cached('/events', q, req, (lang) => this.events.list(q, lang));
   }
+  @Sponsored('EVENT')
   @Get('events/:slug')
   @ApiDataResponse(EventDetailDto)
   detail(@Param('slug') slug: string, @Query() q: SiteQuery, @Req() req: HttpRequest) {

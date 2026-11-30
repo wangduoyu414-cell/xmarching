@@ -1,3 +1,4 @@
+import { Sponsored } from '../../common/sponsored';
 import { Response } from 'express';
 import { AnnualReviews } from '../../domain/ecosystem/annual-reviews';
 import { ApiAnnualFile, annualPoster, sendAnnualFile } from '../../domain/ecosystem/annual-export';
@@ -151,6 +152,7 @@ export class PlanClaimsPublicController {
     );
   }
 
+  @Sponsored('YEARBOOK')
   @Get('yearbook/:year')
   @ApiOperation({
     operationId: 'PlanClaimsPublicController_getYearbookYear',

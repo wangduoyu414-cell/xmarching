@@ -38,7 +38,7 @@
 | WP1.11 企业微信客服链接 | P1 | 6 | 代码完成、本地流程完成：客服链接、后台配置及保存；`customer-service-{e2e,ui-cleanup}.log`。 | 部分：全站客服按钮（`2620784`）；按场景带编号的咨询按钮（商品、研学、课程、机构入驻）未做 | 企业微信：待账号 |
 | WP1.12 运营台 v1 与自动化规则 | P0 | 2 | 代码完成、本地流程完成：运营待办、自动规则、回复模板与摘要；`ops-{http-ready,unit-sla}.log`。 | — | — |
 | WP1.13 历史补录与实体合并 | P1 | 4 | 代码完成、本地流程完成：补录、查重、合并与完整度；`backfill-e2e-final.log`。 | — | — |
-| WP1.14 利益关系说明与种子名单 | P1 | 4 | 代码完成、本地流程完成：公开说明、种子跟进和合作到期；`disclosures-e2e.log`。FR-30 lang 查询通过（`fr30-e2e.log`）。 | 部分：机构页显示相关说明（`3b64cea`）；`/about/disclosure` 汇总页、装备页和赛事页的说明未做（FR-38 已就绪） | — |
+| WP1.14 利益关系说明与种子名单 | P1 | 4 | 代码完成、本地流程完成：公开说明、种子跟进和合作到期；`disclosures-e2e.log`。FR-30 lang 查询通过（`fr30-e2e.log`）。 FR-55 五类赞助署名、后台配置及未成年人仅署名代码/本地流程完成；fr55-{e2e-accepted,types-final,admin-types,lint-final}.log，本机迁移 74，未部署。 | 部分：机构页显示相关说明（`3b64cea`）；`/about/disclosure` 汇总页、装备页和赛事页的说明未做（FR-38 已就绪） | — |
 | WP1.15 行为事件、指标与搜索扩展 | P0 | 2、4 | 代码完成、本地流程完成：行为事件、指标与搜索；`analytics-http-ready.log`、`search-{e2e-pass,privacy-final}.log`。 | 部分：搜索页和搜索不可用时的入口（`2620784`、`5d98745`）；行为事件上报未做 | — |
 | WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区、帖子、评论、关注流及后台；`community-{e2e-final,unit-contract}.log`。 FR-39～41 原文、分词建议及我的反应代码/本地流程完成；2 条关键流程（修正排序和审核原文用例预期后通过）、13 条规则/契约及类型通过，`fr39-41-{e2e-final,rules-contract,api-types}.log`、`fr39-safety-e2e-final.log`。内容安全仅 MOCK，已随第 3 批 `a985a78` 部署。 FR-54 代码/本地流程完成：商业位独立插入、频控与未成年人隔离、反馈降频、后台同期群留存；`fr54-{e2e-accepted,rules-contract,admin-types,lint}.log`，本机迁移 73、新开关默认关，未部署。 | 本地通过（`13ca8ce`、`f7408fa`）：学堂广场与关注流、分区（含乐团讨论区）、删除自己的帖子；“有用”按 viewerReactions 显示 | — |
 | WP2.2 审核与治理 | P0 | 7 | 代码完成、本地流程完成：审核、举报、处罚、申诉与贡献；`community-{governance-final,ui-cleanup}.log`。内容安全仅 MOCK。 | 本地通过（`13ca8ce`、`00519d2`）：举报；审核中和隐藏状态照实显示；`/me/moderation` 审核记录、生效中的处罚、申诉（附说明和证明） | 内容安全：待账号 |

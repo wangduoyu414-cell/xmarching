@@ -1,3 +1,4 @@
+import { SponsorDto } from './sponsors.dto';
 import { PaginationDto } from '../../common/pagination';
 import { IsDefined } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType, OmitType, PickType } from '@nestjs/swagger';
@@ -716,6 +717,7 @@ export class YearbookEntryDto {
 }
 
 export class YearbookDto {
+  @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiProperty({ type: 'integer', minimum: 0 }) version!: number;
   @ApiProperty({ enum: ['DRAFT', 'PUBLISHED'] }) status!: 'DRAFT' | 'PUBLISHED';
   @ApiProperty({ type: () => PlanMetricValueDto, isArray: true }) metrics!: PlanMetricValueDto[];

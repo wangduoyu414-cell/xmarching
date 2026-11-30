@@ -12951,6 +12951,62 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "CommercialAdminController_retention"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/sponsorships",
+      "response": "SponsorRecordDto",
+      "body": null,
+      "group": "community",
+      "audience": "admin",
+      "shape": "page",
+      "query": "PaginationDto",
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "SponsorsAdminController_list"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/sponsorships/{id}",
+      "response": "SponsorRecordDto",
+      "body": null,
+      "group": "community",
+      "audience": "admin",
+      "shape": "object",
+      "query": "PaginationDto",
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "SponsorsAdminController_detail"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/sponsorships",
+      "response": "SponsorRecordDto",
+      "body": "SponsorInputDto",
+      "group": "community",
+      "audience": "admin",
+      "shape": "object",
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "SponsorsAdminController_create"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/v1/sponsorships/{id}",
+      "response": "SponsorRecordDto",
+      "body": "SponsorPatchDto",
+      "group": "community",
+      "audience": "admin",
+      "shape": "object",
+      "query": null,
+      "permission": "ecosystem_operations:write",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "SponsorsAdminController_patch"
     }
   ]
 }

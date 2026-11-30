@@ -1,3 +1,4 @@
+import { Sponsored } from '../../common/sponsored';
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Header } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public, RequireConsents } from '../../common/security';
@@ -25,6 +26,7 @@ export class CoursesController {
     private readonly settings: Settings,
     private readonly cache: TaggedCache,
   ) {}
+  @Sponsored('COURSE')
   @Get('courses/catalog')
   @Public()
   @ApiDataResponse(CourseCatalogDto)
@@ -39,6 +41,7 @@ export class CoursesController {
       () => this.courses.catalog(lang),
     );
   }
+  @Sponsored('COURSE')
   @Get('courses')
   @Public()
   @ApiDataResponse(CourseCardDto, { page: true })
@@ -48,6 +51,7 @@ export class CoursesController {
       this.courses.list(q, lang),
     );
   }
+  @Sponsored('COURSE')
   @Get('courses/:slug')
   @Header('Cache-Control', 'no-store')
   @Public()
