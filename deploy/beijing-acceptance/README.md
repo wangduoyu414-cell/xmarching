@@ -4,20 +4,14 @@
 
 ## 当前发布与凭据
 
-- 当前四应用统一为 `a985a782b21a8a202c52b460fd4b9aba8375ae29`，current 指向 `/srv/xmarching/releases/a985a782b21a`；源码清单 SHA-256 为 `067ad13e39bf3840430d8ae6e510d821aca61312a3776f2b6b99140cae633756`。Linux amd64 镜像摘要见 `RELEASE.json`，运行核验见 `RECEIPT.json`、`HTTP-CHECKS.json`；compose + upgrade 禁用安装 seed。
-- 2026-11-29 第 3 批联合更新学堂社区、消息、履历/署名/认领/认证、申诉、家长、年度回顾和官网认领入口，包含 FR-39～44。70 项迁移、0 未完成，原 5 篇文章、1 个用户保留，课程/课时 0，19 个新开关全关。只核验入口、资源和 API，不代表关闭功能的业务或真机已验收。
-- 更新前备份 `xmarching-20261129T205129Z-2400186.sql.gz` 并核对 SHA/gzip；另保留 `xmarching-20261129T154154Z-1421321.sql.gz`、`xmarching-20261129T112707Z-613783.sql.gz`，共最近 3 份数据库快照及唯一媒体备份。本批没有迁移，未重复隔离恢复；沿用当日第 2 批 69→70 的恢复演练（`beijing-batch2-restore-resumed.log`、`MIGRATION-CHECK.log`），临时库/账号当时已清理。
-- 本次为兼容应用更新（A），未更改依赖、数据库结构或配置。保留第 2 批 `8fc35353bff1` 源码、操作配置和四应用镜像，开关关闭时可直接回切该版本；迁移 70 以前的 API 不兼容 JSON 品类名称，不能直接回切。备份恢复演练不等于在线回切验收。
+- 当前四应用统一为 `d295f38955100365a00cb637713fad6d77ec9855`，current 指向 `/srv/xmarching/releases/d295f3895510`；源码清单 SHA-256 为 `7af9dbdd058fd4337b1845c7dbd8a09dff0ed7b6e85f6fd9265925cdb713f59e`。Linux amd64 镜像摘要见 `RELEASE.json`，运行核验见 `RECEIPT.json`、`HTTP-CHECKS.json`；compose + upgrade 禁用安装 seed。
+- 2026-11-29（纽约；北京 11-30）第 4 批联合更新机会与投递、需求单与成交、机构中心、作品市场与创作中心、家长购买同意，以及 FR-45～47。70 项迁移、0 未完成，原 5 篇文章、1 个用户保留，课程/课时 0，19 个新开关全关；未导入演示数据。
+- 更新前备份 `xmarching-20261130T033423Z-3670755.sql.gz` 并核对 SHA/gzip；另保留 `xmarching-20261129T205129Z-2400186.sql.gz`、`xmarching-20261129T154154Z-1421321.sql.gz`，共最近 3 份数据库快照及唯一媒体备份。本批没有迁移，未重复隔离恢复；沿用第 2 批 69→70 的恢复演练（`beijing-batch2-restore-resumed.log`、`MIGRATION-CHECK.log`），临时库/账号当时已清理。
+- 本次为兼容应用更新（A），未更改依赖、数据库结构或运行配置。保留第 3 批 `a985a782b21a` 源码、操作配置和四应用镜像，开关关闭时可直接回切；开启功能后须重新判断。第 2 批及更早应用文件已清理。备份恢复演练不等于在线回切验收。
 - `/srv/xmarching/shared/acceptance.env` 和 `access.txt` 仅 root 可读。前者是运行配置，后者只含验收人员需要的入口与账号。验收时已完成管理员首次改密，交接卡中为可登录的当前密码。前台验收账号使用测试邮箱，与注册协议及真实用户资料分开。交接卡只列官网测试账号和后台管理账号。
 - 宿主 Nginx 的专属站点为 `/etc/nginx/sites-available/xmarching-acceptance`，共用片段为 `/etc/nginx/snippets/xmarching-acceptance.conf`。两个域名都关闭 HTTP Basic 验证。曾通过浏览器验证的访客再次打开页面时，响应会清除旧的 `xm_qa` Cookie。上传由应用发放签名，私有文件由对象存储验证访问权限。
 - `init-credentials.py` 仅用于首次创建全套凭据，拒绝覆盖已有配置。`create-member.cjs` 在明确的北京验收环境内创建一个合成访客，只从标准输入读密码。密码卡、数据库导出和密钥保存在受限目录。
 - 源码、依赖清单与操作配置各自校验。数据库、Redis、搜索和拦截邮件服务没有对外发布的监听端口。官网、后台、API、文件服务只经宿主回环地址接入 Nginx。这里的测试提供方仅用于验收。正式生产启动继续使用项目的生产校验和真实服务。
-
-## 第 4 批待部署（空间不足，2026-11-30）
-
-候选 `d295f38955100365a00cb637713fad6d77ec9855` 的四应用 Linux amd64 镜像已在本机构建通过，源码清单 SHA-256 `7af9dbdd058fd4337b1845c7dbd8a09dff0ed7b6e85f6fd9265925cdb713f59e`；镜像摘要保存在本机 `server/.local/full-plan/beijing-batch4-d295f3895510/RELEASE.json`。无新增迁移/依赖/运行配置，属于兼容应用更新 A，19 开关关闭时可直接回退当前第 3 批；开启新功能后须重新判断回退条件。
-
-根卷实际可用 1,013,841,920 字节（0.944 GiB）。本批新增压缩层 91,210,782 字节、展开层 243,389,440 字节、源码 42,447,202 字节、传输包 19,417,536 字节，加原有 600 MiB 运行余量，共需 1,025,610,560 字节（0.955 GiB），缺约 11.2 MiB。遵照本次“空间不够就停下来”，未上传/安装、未新增备份、未切换，也未清理或扩盘；当前版本和上方最近备份仍有效。建议先释放至少 100 MiB 以覆盖波动，复查容量后重新备份再继续。临时本机 registry 与 SSH 通道已关闭，本地镜像和源码包保留。证据：`beijing-batch4-{preflight,capacity,capacity-remote,transfer-plan,stopped}.log`；本批公网检查和业务验收均未执行。
 
 ## 维护操作
 
@@ -28,7 +22,7 @@
 以下命令在北京主机的受限管理会话中运行，按实际发布目录设置版本，不要将读取到的密钥输出到终端日志。
 
 ```sh
-release=a985a782b21a
+release=d295f3895510
 base=/srv/xmarching/releases/$release
 dc() {
   sudo -n env RELEASE_ID="$release" docker compose \
@@ -46,15 +40,15 @@ sudo -n env RELEASE_ID="$release" bash "$base/source/deploy/backup-mysql.sh" \
   /srv/xmarching/shared/acceptance.env "$base/ops/compose.yml" /srv/xmarching/backups
 ```
 
-**不能回切迁移 70 以前的 API。** 装备品类名称已改成 JSON；第 2 批 `8fc3535` 已兼容，可用于本批应用回退，保留镜像不等于完成在线回切演练。
+**不能回切迁移 70 以前的 API。** 装备品类名称已改成 JSON；本批保留第 3 批 `a985a78` 作为应用回退版本，保留镜像不等于完成在线回切演练。
 
-2026-11-29 早先维护释放约 663 MiB；第 3 批额外清理早于第 2 批的旧发布约 195 MiB，未动其他项目或数据卷。第 3 批新增压缩层约 87 MiB、展开约 231 MiB、源码约 40 MiB，容量核算含 600 MiB 运行余量；安装、更新和清理传输包后根卷余约 0.91 GiB（979,341,312 字节）。保留当前/第 2 批、最近 3 份数据库及唯一媒体备份。普通更新预留 0.5–1 GiB，依赖大改预留 1.5–2.5 GiB；下一批须重新核算，不足时按保留策略清理或报告，未自行扩盘。长期扩容建议见[账号与空间清单](../../docs/handoff/backend-accounts-checklist.md)。
+本次经负责人授权清理 18 个无容器使用的旧应用镜像引用、4 个旧源码传输包、第 2 批源码及最旧数据库快照，合计约 1.25 GiB；保留当前/第 3 批、最近 3 份数据库及唯一媒体备份。升级后根卷余 **1.81 GiB（1,945,018,368 字节）**，未扩盘。第 4 批新增压缩层约 87 MiB、展开约 232 MiB、源码约 40 MiB，容量核算含 600 MiB 运行余量。普通更新预留 0.5–1 GiB，依赖大改预留 1.5–2.5 GiB；下次重新核算。清理时 Docker 自动移除了同图像的别名，脚本一次收到已不存在提示；核实镜像已删除后仅续删源码，未盲目重跑。证据 `beijing-batch4-{cleanup,post-cleanup,cleanup-reconcile,cleanup-final}.log`；长期容量建议见[账号与空间清单](../../docs/handoff/backend-accounts-checklist.md)。
 
 邮件验证流转至隔离 Mailpit，管理员可经 SSH 查看验收收件箱；短信测试不向运营商发信。线上支付关闭，后台打开配置页即可核对当前状态。正式放开前的业务、资质与供应商验收见[甲方清单](../../docs/handoff/client-launch-checklist.md)。
 
 ## 当前访问实测
 
-当前批次 43 项 HTTPS 检查通过：官网/社区、学堂第 3 批入口及 JS/CSS，后台入口与资源，API 健康、19 开关关闭、语言参数、未登录私有接口拒绝、管理员登录读取/退出。未授权 401、关闭接口 403、关闭页面 404 为预期。证据为 `server/.local/full-plan/beijing-batch3-{cutover,http,finalize,runtime-errors}.log` 和 `beijing-batch3-http.json`；启动及这些请求的应用日志中 0 个 error/5xx。临时 registry/SSH 通道已关闭。真实供应商、微信真机、媒体负载与关闭功能的业务流程仍待验收。
+第 4 批 53 项 HTTPS 检查通过：官网/社区、学堂第 4 批入口及 JS/CSS，后台入口与资源，API 健康、19 开关关闭、地区接口、未登录私有接口拒绝、管理员登录读取/退出。未授权 401、关闭接口 403、关闭页面 404 为预期。切换期间 03:37:30 UTC 官网两次请求 API 遇连接拒绝；03:37:37 健康就绪后，53 项检查通过，四应用无新增 error/5xx；不宣称全程无中断。证据 `beijing-batch4-{cutover,http,startup-window,runtime-ready,receipt}.log` 及 `beijing-batch4-http.json`。临时 registry/SSH 通道已关闭。关闭功能的业务、真实供应商、微信真机与媒体负载仍待验收。
 
 ## 首次部署时的验收记录
 
