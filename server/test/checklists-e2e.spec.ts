@@ -29,7 +29,7 @@ describe('season checklist registration, assignment, request and reminder', () =
   const users = [teacher, member, stranger],
     cookies: Record<string, string[]> = {},
     templateIds: string[] = [];
-  const keys = ['matching', 'graph'],
+  const keys = ['matching', 'graph', 'season'],
     startAt = new Date(Date.now() + 60 * 86400000),
     ua = 'checklists-' + run;
   function http(who: string | null, method: 'get' | 'post' | 'patch', path: string, body?: object) {
@@ -56,8 +56,8 @@ describe('season checklist registration, assignment, request and reminder', () =
     for (const key of keys)
       await db.client.featureFlag.upsert({
         where: { key },
-        create: { key, enabled: key === 'matching' },
-        update: { enabled: key === 'matching' },
+        create: { key, enabled: key !== 'graph' },
+        update: { enabled: key !== 'graph' },
       });
     await db.client.admin.create({
       data: {
@@ -286,6 +286,72 @@ describe('season checklist registration, assignment, request and reminder', () =
     } finally {
       await app?.close();
     }
+  });
+  test('FR-52 my events follows current team scope and returns deadline and checklist progress without registration secrets', async () => {
+    const id = ulid(),
+      due = new Date(Date.now() + 86400000);
+    await db.client.seasonChecklist.create({
+      data: {
+        id,
+        teamId: team,
+        eventId: event,
+        eventDate: startAt,
+        items: {
+          create: [
+            {
+              id: ulid(),
+              itemKey: 'done',
+              title: '已完成',
+              dependsOn: [],
+              cardIds: [],
+              dueDate: due,
+              status: 'DONE',
+            },
+            {
+              id: ulid(),
+              itemKey: 'next',
+              title: '下一项',
+              dependsOn: ['done'],
+              cardIds: [],
+              dueDate: due,
+              status: 'TODO',
+            },
+          ],
+        },
+      },
+    });
+    for (const user of [teacher, member]) {
+      const response = await http(user, 'get', 'me/events').expect(200);
+      const item = response.body.data.items.find((r: { id: string }) => r.id === event);
+      expect(item).toMatchObject({
+        team: { id: team },
+        registration: { id: registration, status: 'SUBMITTED' },
+        checklist: { total: 2, completed: 1, nextItem: { title: '下一项' } },
+        nextDeadline: { kind: 'CHECKLIST' },
+      });
+      expect(JSON.stringify(item)).not.toContain('13800000000');
+      expect(JSON.stringify(item)).not.toContain('checklist@example.test');
+    }
+    expect((await http(stranger, 'get', 'me/events').expect(200)).body.data.total).toBe(0);
+    await db.client.teamMember.updateMany({
+      where: { teamId: team, userId: member },
+      data: { status: 'LEFT' },
+    });
+    expect((await http(member, 'get', 'me/events').expect(200)).body.data.total).toBe(0);
+    await http(null, 'get', 'me/events').expect(401);
+    await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: false } });
+    expect(
+      (await http(teacher, 'get', 'me/events').expect(200)).body.data.items[0].checklist,
+    ).toBeNull();
+    await db.client.featureFlag.update({ where: { key: 'season' }, data: { enabled: false } });
+    await http(teacher, 'get', 'me/events').expect(403);
+    await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: true } });
+    await db.client.featureFlag.update({ where: { key: 'season' }, data: { enabled: true } });
+    await db.client.teamMember.updateMany({
+      where: { teamId: team, userId: member },
+      data: { status: 'CONFIRMED' },
+    });
+    await db.client.seasonChecklist.delete({ where: { id } });
   });
   test('approval snapshots deadlines; current members, dependencies, linked requests and one reminder are enforced', async () => {
     const base = { title: 'Program', leadDays: 60, dependsOn: [], cardIds: [], enabled: true };

@@ -1,3 +1,5 @@
+import { MyEvents } from './domain/ecosystem/my-events';
+import { MyEventsController } from './api/public/my-events.controller';
 import { IndustryReports } from './domain/ecosystem/industry-reports';
 import { PlanIndustryReportsAdminController } from './api/admin/plan-industry-reports.controller';
 import { PlanIndustryReportsPublicController } from './api/public/plan-industry-reports.controller';
@@ -304,6 +306,7 @@ import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
+    MyEventsController,
     AssessmentsPublicController,
     AssessmentsAdminController,
     AlumniAdminController,
@@ -437,6 +440,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    MyEvents,
     IndustryReports,
     Elections,
     Knowledge,

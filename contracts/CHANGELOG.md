@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-52 我的赛事
+
+- 新增登录态 GET /me/events（page/pageSize/lang），按当前有效队员、带团/学校管理角色取报名赛事；每个乐团/赛事使用最近一次报名状态，未结束赛事优先、历史倒序。返回赛事时间、乐团、报名 id/status、下个截止时间及清单 total/completed/skipped/nextItem，不返回联系人、报价、备注等报名私密字段。
+- 受 season 开关控制；matching 关闭时 checklist=null。下一项先取依赖已完成/跳过的未完成事项；付款或清单逾期仍显示，清单 dueDate 是北京日历日期，截止按当天 23:59:59.999 北京时间计算。无迁移，OpenAPI/api-types 同步。
+
 ## 2026-11-30 · FR-49 问题列表回答摘要
 
 - CommunityPostDto 增 topAnswer（excerpt/displayName/persona/verified/accepted/usefulCount，可空），空间列表、旧关注流 /feed、问题详情及相似问题统一返回；非问题为 null。复用 FR-48 的选择规则：当前可见且已发布的采纳回答优先，否则有用数最高，隐藏/撤回不露出，作者认证实时校验。

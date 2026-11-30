@@ -2,6 +2,23 @@
 // 更新：pnpm api:types
 
 export interface paths {
+    "/api/v1/me/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /me/events */
+        get: operations["MyEventsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/assessments": {
         parameters: {
             query?: never;
@@ -18409,6 +18426,63 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MyEventTeamDto: {
+            id: string;
+            name: string;
+            slug: string;
+        };
+        MyEventRegistrationDto: {
+            id: string;
+            status: string;
+        };
+        MyEventDeadlineDto: {
+            /** @enum {string} */
+            kind: "PAYMENT" | "REGISTRATION" | "CHECKLIST" | "EVENT_START";
+            label: string;
+            /** Format: date-time */
+            at: string;
+        };
+        MyEventChecklistItemDto: {
+            id: string;
+            title: string;
+            /**
+             * Format: date
+             * @description 北京日历日期，不转换浏览器时区
+             */
+            dueDate: string;
+        };
+        MyEventChecklistDto: {
+            id: string;
+            total: number;
+            completed: number;
+            skipped: number;
+            nextItem: components["schemas"]["MyEventChecklistItemDto"] | null;
+        };
+        MyEventDto: {
+            id: string;
+            slug: string;
+            name: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+            timezone: string;
+            team: components["schemas"]["MyEventTeamDto"];
+            registration: components["schemas"]["MyEventRegistrationDto"];
+            nextDeadline: components["schemas"]["MyEventDeadlineDto"] | null;
+            checklist: components["schemas"]["MyEventChecklistDto"] | null;
+            webHref: string;
+            learnHref: string;
+        };
+        MyEventDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["MyEventDto"][];
+        };
+        MyEventDtoPageResponse: {
+            data: components["schemas"]["MyEventDtoPageDto"];
+        };
         PolicyObjectFieldDto: {
             key: string;
             value: string;
@@ -33027,6 +33101,110 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    MyEventsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyEventDtoPageResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AssessmentsPublicController_mine: {
         parameters: {
             query?: {

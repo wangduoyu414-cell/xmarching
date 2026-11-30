@@ -12909,6 +12909,20 @@
       "description": "FR-49 question list",
       "implementation": "implemented",
       "operationId": "PlanCommunityPublicController_questions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/events",
+      "response": "MyEventDto",
+      "body": null,
+      "group": "season",
+      "audience": "user",
+      "shape": "page",
+      "query": "MyEventsQueryDto",
+      "permission": null,
+      "description": "FR-52 current team events and checklist progress",
+      "implementation": "implemented",
+      "operationId": "MyEventsController_list"
     }
   ]
 }
