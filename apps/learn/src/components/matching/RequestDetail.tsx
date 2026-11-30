@@ -93,114 +93,121 @@ export function RequestDetail({ id }: { id: string }) {
   return (
     <main className="pb-10">
       <AppBar title="需求单" back="/requests" />
-      <section className="px-4 pt-4">
-        <p className="flex items-center justify-between gap-3">
-          <span className="title text-[1.25rem]">
-            {categories.data?.get(r.categoryCode) ?? r.categoryCode}
-          </span>
-          <span className="shrink-0 text-sm font-semibold text-navy">
-            {REQUEST_STATUS[r.status]}
-          </span>
-        </p>
-        {r.displayName && (
-          <p className="mt-0.5 text-sm text-muted">
-            {r.anonymous ? `匿名：${r.displayName}` : r.displayName}
-          </p>
+      <div
+        className={clsx(
+          r.status !== 'DRAFT' &&
+            'lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6',
         )}
-        <dl className="card-flat mt-3 divide-y divide-line text-sm">
-          {r.fields.map((a) => (
-            <div key={a.key} className="flex gap-3 px-4 py-2.5">
-              <dt className="w-24 shrink-0 text-muted">{fieldOf(a.key)?.label ?? a.key}</dt>
-              <dd className="min-w-0 whitespace-pre-line">{answerText(fieldOf(a.key), a)}</dd>
-            </div>
-          ))}
-          <div className="flex gap-3 px-4 py-2.5">
-            <dt className="w-24 shrink-0 text-muted">数量与交期</dt>
-            <dd>
-              {r.quantity} · {r.deliveryDate} 前
-            </dd>
-          </div>
-          {(r.budgetMin != null || r.budgetMax != null) && (
+      >
+        <section className={clsx('px-4 pt-4', r.status !== 'DRAFT' && 'lg:sticky lg:top-16')}>
+          <p className="flex items-center justify-between gap-3">
+            <span className="title text-[1.25rem]">
+              {categories.data?.get(r.categoryCode) ?? r.categoryCode}
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-navy">
+              {REQUEST_STATUS[r.status]}
+            </span>
+          </p>
+          {r.displayName && (
+            <p className="mt-0.5 text-sm text-muted">
+              {r.anonymous ? `匿名：${r.displayName}` : r.displayName}
+            </p>
+          )}
+          <dl className="card-flat mt-3 divide-y divide-line text-sm">
+            {r.fields.map((a) => (
+              <div key={a.key} className="flex gap-3 px-4 py-2.5">
+                <dt className="w-24 shrink-0 text-muted">{fieldOf(a.key)?.label ?? a.key}</dt>
+                <dd className="min-w-0 whitespace-pre-line">{answerText(fieldOf(a.key), a)}</dd>
+              </div>
+            ))}
             <div className="flex gap-3 px-4 py-2.5">
-              <dt className="w-24 shrink-0 text-muted">预算</dt>
-              <dd className="font-num">
-                {[r.budgetMin, r.budgetMax]
-                  .map((v) => (v == null ? '不限' : money(v, r.currency)))
-                  .join(' – ')}
+              <dt className="w-24 shrink-0 text-muted">数量与交期</dt>
+              <dd>
+                {r.quantity} · {r.deliveryDate} 前
               </dd>
             </div>
-          )}
-          <div className="flex gap-3 px-4 py-2.5">
-            <dt className="w-24 shrink-0 text-muted">范围</dt>
-            <dd>
-              {regionName(r.regionCode) || r.regionCode} · {AUDIENCE[r.audience]}
-            </dd>
-          </div>
-          {r.attachments.length > 0 && (
+            {(r.budgetMin != null || r.budgetMax != null) && (
+              <div className="flex gap-3 px-4 py-2.5">
+                <dt className="w-24 shrink-0 text-muted">预算</dt>
+                <dd className="font-num">
+                  {[r.budgetMin, r.budgetMax]
+                    .map((v) => (v == null ? '不限' : money(v, r.currency)))
+                    .join(' – ')}
+                </dd>
+              </div>
+            )}
             <div className="flex gap-3 px-4 py-2.5">
-              <dt className="w-24 shrink-0 text-muted">附件</dt>
-              <dd className="flex flex-wrap gap-3">
-                {r.attachments.map((f, i) => (
-                  <button
-                    key={f}
-                    type="button"
-                    disabled={openAttachment.isPending}
-                    onClick={() => openAttachment.mutate(f)}
-                    className="inline-flex items-center gap-1 text-navy underline underline-offset-2 disabled:opacity-50"
-                  >
-                    <Paperclip aria-hidden="true" className="size-3.5" />
-                    附件 {i + 1}
-                  </button>
-                ))}
+              <dt className="w-24 shrink-0 text-muted">范围</dt>
+              <dd>
+                {regionName(r.regionCode) || r.regionCode} · {AUDIENCE[r.audience]}
               </dd>
             </div>
-          )}
-        </dl>
-        <p className="mt-2 text-xs text-faint">
-          {r.status === 'DRAFT'
-            ? '草稿，还没发布'
-            : `${DAY.format(new Date(r.expiresAt))} 截止报价`}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {r.status === 'DRAFT' && (
-            <button
-              type="button"
-              disabled={act.isPending}
-              onClick={() => act.mutate('publish')}
-              className="btn btn-flag btn-sm"
-            >
-              发布
-            </button>
-          )}
-          {r.status === 'OPEN' && (
-            <button
-              type="button"
-              disabled={act.isPending}
-              onClick={() => {
-                if (window.confirm('结束报价？之后不再接受新报价，可以在已有报价里定标。'))
-                  act.mutate('close');
-              }}
-              className="btn btn-ghost btn-sm"
-            >
-              结束报价
-            </button>
-          )}
-          {(live || r.status === 'DRAFT') && (
-            <button
-              type="button"
-              disabled={act.isPending}
-              onClick={() => {
-                if (window.confirm('取消这张需求单？报价方会收到通知。')) act.mutate('cancel');
-              }}
-              className="h-9 px-2 text-sm text-muted"
-            >
-              取消需求
-            </button>
-          )}
-        </div>
-        {act.isError && <p className="mt-2 text-sm text-zhu">{errorText(act.error)}</p>}
-      </section>
-      {r.status !== 'DRAFT' && <Quotes request={r} onChange={refresh} />}
+            {r.attachments.length > 0 && (
+              <div className="flex gap-3 px-4 py-2.5">
+                <dt className="w-24 shrink-0 text-muted">附件</dt>
+                <dd className="flex flex-wrap gap-3">
+                  {r.attachments.map((f, i) => (
+                    <button
+                      key={f}
+                      type="button"
+                      disabled={openAttachment.isPending}
+                      onClick={() => openAttachment.mutate(f)}
+                      className="inline-flex items-center gap-1 text-navy underline underline-offset-2 disabled:opacity-50"
+                    >
+                      <Paperclip aria-hidden="true" className="size-3.5" />
+                      附件 {i + 1}
+                    </button>
+                  ))}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <p className="mt-2 text-xs text-faint">
+            {r.status === 'DRAFT'
+              ? '草稿，还没发布'
+              : `${DAY.format(new Date(r.expiresAt))} 截止报价`}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {r.status === 'DRAFT' && (
+              <button
+                type="button"
+                disabled={act.isPending}
+                onClick={() => act.mutate('publish')}
+                className="btn btn-flag btn-sm"
+              >
+                发布
+              </button>
+            )}
+            {r.status === 'OPEN' && (
+              <button
+                type="button"
+                disabled={act.isPending}
+                onClick={() => {
+                  if (window.confirm('结束报价？之后不再接受新报价，可以在已有报价里定标。'))
+                    act.mutate('close');
+                }}
+                className="btn btn-ghost btn-sm"
+              >
+                结束报价
+              </button>
+            )}
+            {(live || r.status === 'DRAFT') && (
+              <button
+                type="button"
+                disabled={act.isPending}
+                onClick={() => {
+                  if (window.confirm('取消这张需求单？报价方会收到通知。')) act.mutate('cancel');
+                }}
+                className="h-9 px-2 text-sm text-muted"
+              >
+                取消需求
+              </button>
+            )}
+          </div>
+          {act.isError && <p className="mt-2 text-sm text-zhu">{errorText(act.error)}</p>}
+        </section>
+        {r.status !== 'DRAFT' && <Quotes request={r} onChange={refresh} />}
+      </div>
     </main>
   );
 }
@@ -227,7 +234,7 @@ function Quotes({ request, onChange }: { request: MatchingRequest; onChange: () 
   const items = [...quotes.data.items].sort((a, b) => a.amount - b.amount);
   const canAward = request.status === 'OPEN' || request.status === 'EVALUATING';
   return (
-    <section className="px-4 pt-6">
+    <section className="px-4 pt-6 lg:pt-4">
       <div className="flex items-center justify-between">
         <h2 className="title text-[1.0625rem]">
           报价 <span className="font-num text-sm font-normal text-muted">{items.length}</span>
@@ -248,8 +255,64 @@ function Quotes({ request, onChange }: { request: MatchingRequest; onChange: () 
         )}
       </div>
       {deal && <DealLink deal={deal} />}
+      {items.length >= 2 && (
+        <div className="card-flat mt-3 hidden overflow-x-auto lg:block">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-line bg-surface/60 font-semibold text-muted">
+                <th className="px-3 py-2">报价方</th>
+                <th className="px-3 py-2">类型</th>
+                <th className="px-3 py-2 text-right">总价</th>
+                <th className="px-3 py-2 text-right">交期</th>
+                <th className="px-3 py-2">打样</th>
+                <th className="px-3 py-2">有效至</th>
+                <th className="px-3 py-2">状态</th>
+                <th className="px-3 py-2 text-right">详情</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {items.map((q) => (
+                <tr key={q.id} className="hover:bg-surface/35">
+                  <td className="px-3 py-2.5 font-semibold text-ink">{q.providerName}</td>
+                  <td className="px-3 py-2.5 text-muted">
+                    {q.providerType === 'ORG' ? '机构' : '个人'}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-num font-bold text-navy">
+                    {money(q.amount, q.currency)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-num">{q.leadTimeDays} 天</td>
+                  <td className="px-3 py-2.5 text-muted">{q.sampleOffered ? '可打样' : '—'}</td>
+                  <td className="px-3 py-2.5 font-num text-muted">
+                    {DAY.format(new Date(q.validUntil))}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span
+                      className={clsx(
+                        'font-semibold',
+                        q.status === 'SHORTLISTED' || q.status === 'AWARDED'
+                          ? 'text-lv-deep'
+                          : 'text-muted',
+                      )}
+                    >
+                      {QUOTE_STATUS[q.status]}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <a
+                      href={`#quote-${q.id}`}
+                      className="font-semibold text-navy underline underline-offset-2"
+                    >
+                      沟通 / 定标
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {items.length ? (
-        <ul className="mt-2 space-y-2">
+        <ul className="mt-3 space-y-2.5">
           {items.map((q) => (
             <QuoteRow key={q.id} q={q} request={request} canAward={canAward} onChange={onChange} />
           ))}
@@ -328,7 +391,7 @@ function QuoteRow({
   });
   const current = q.status === 'SUBMITTED' || q.status === 'SHORTLISTED';
   return (
-    <li className="card-flat px-4 py-3 text-sm">
+    <li id={`quote-${q.id}`} className="card-flat scroll-mt-16 px-4 py-3 text-sm">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0">
           <span className="block font-semibold">{q.providerName}</span>

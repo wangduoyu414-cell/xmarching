@@ -65,8 +65,10 @@ export function StudioView() {
               {!creator.hasTaxInfo && ' · 税务信息待完善'}
             </p>
           </section>
-          <Items creator={creator} />
-          <Sales />
+          <div className="lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+            <Items creator={creator} />
+            <Sales />
+          </div>
         </>
       )}
     </main>
@@ -192,42 +194,97 @@ function Items({ creator }: { creator: Creator }) {
       {list.isPending ? (
         <Skeleton rows={1} />
       ) : list.data?.length ? (
-        <ul className="mt-2 space-y-2">
-          {list.data.map((i) => (
-            <li key={i.id} className="card-flat px-4 py-3 text-sm">
-              <p className="flex items-start justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="block font-semibold">{i.title}</span>
-                  <span className="text-xs text-muted">
-                    {KIND[i.kind]} · {money(i.price, i.currency)} · {i.fileCount} 个文件
+        <>
+          <ul className="mt-2 space-y-2 lg:hidden">
+            {list.data.map((i) => (
+              <li key={i.id} className="card-flat px-4 py-3 text-sm">
+                <p className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{i.title}</span>
+                    <span className="text-xs text-muted">
+                      {KIND[i.kind]} · {money(i.price, i.currency)} · {i.fileCount} 个文件
+                    </span>
                   </span>
-                </span>
-                <span
-                  className={clsx(
-                    'shrink-0 text-xs font-semibold',
-                    i.status === 'PUBLISHED'
-                      ? 'text-lv-deep'
-                      : i.status === 'PENDING_REVIEW'
-                        ? 'text-teng-deep'
-                        : 'text-muted',
-                  )}
-                >
-                  {ITEM_STATUS[i.status]}
-                </span>
-              </p>
-              {i.reason && <p className="mt-1 text-xs text-zhu">审核意见：{i.reason}</p>}
-              {(i.status === 'DRAFT' || i.status === 'OFFLINE') && (
-                <button
-                  type="button"
-                  onClick={() => setEditing(i)}
-                  className="mt-1 text-xs font-semibold text-navy underline underline-offset-2"
-                >
-                  编辑
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+                  <span
+                    className={clsx(
+                      'shrink-0 text-xs font-semibold',
+                      i.status === 'PUBLISHED'
+                        ? 'text-lv-deep'
+                        : i.status === 'PENDING_REVIEW'
+                          ? 'text-teng-deep'
+                          : 'text-muted',
+                    )}
+                  >
+                    {ITEM_STATUS[i.status]}
+                  </span>
+                </p>
+                {i.reason && <p className="mt-1 text-xs text-zhu">审核意见：{i.reason}</p>}
+                {(i.status === 'DRAFT' || i.status === 'OFFLINE') && (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(i)}
+                    className="mt-1 text-xs font-semibold text-navy underline underline-offset-2"
+                  >
+                    编辑
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="card-flat mt-3 hidden overflow-x-auto lg:block">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
+                  <th className="px-4 py-2.5">作品</th>
+                  <th className="px-3 py-2.5">类别</th>
+                  <th className="px-3 py-2.5">定价</th>
+                  <th className="px-3 py-2.5">状态</th>
+                  <th className="px-4 py-2.5 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {list.data.map((i) => (
+                  <tr key={i.id} className="hover:bg-surface/35">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-ink">{i.title}</p>
+                      <p className="text-xs text-muted">{i.fileCount} 个文件</p>
+                      {i.reason && <p className="mt-0.5 text-xs text-zhu">审核意见：{i.reason}</p>}
+                    </td>
+                    <td className="px-3 py-3 text-xs text-muted">{KIND[i.kind]}</td>
+                    <td className="px-3 py-3 font-num font-semibold text-navy">
+                      {money(i.price, i.currency)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={clsx(
+                          'text-xs font-semibold',
+                          i.status === 'PUBLISHED'
+                            ? 'text-lv-deep'
+                            : i.status === 'PENDING_REVIEW'
+                              ? 'text-teng-deep'
+                              : 'text-muted',
+                        )}
+                      >
+                        {ITEM_STATUS[i.status]}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {(i.status === 'DRAFT' || i.status === 'OFFLINE') && (
+                        <button
+                          type="button"
+                          onClick={() => setEditing(i)}
+                          className="text-xs font-semibold text-navy underline underline-offset-2"
+                        >
+                          编辑
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : (
         !editing && <p className="mt-2 text-sm text-muted">还没有作品。</p>
       )}
@@ -384,36 +441,63 @@ function Sales() {
       call(() => api.GET('/api/v1/studio/settlements', { params: { query: { pageSize: 12 } } })),
   });
   return (
-    <section className="px-4 pt-6">
+    <section className="px-4 pt-6 lg:pt-5">
       <h2 className="title text-[1.0625rem]">销售与结算</h2>
       {sales.data?.items.length ? (
-        <ul className="card-flat mt-2 divide-y divide-line text-sm">
-          {sales.data.items.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-              <span className="min-w-0 truncate">{s.title}</span>
-              <span className="shrink-0 font-num">{money(s.amount, s.currency)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="card-flat mt-2 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead className="hidden lg:table-header-group">
+              <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
+                <th className="px-4 py-2">售出作品</th>
+                <th className="px-4 py-2 text-right">金额</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {sales.data.items.map((s) => (
+                <tr key={s.id}>
+                  <td className="max-w-[14rem] truncate px-4 py-2.5">{s.title}</td>
+                  <td className="px-4 py-2.5 text-right font-num font-semibold text-navy">
+                    {money(s.amount, s.currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="mt-2 text-sm text-muted">还没有销售。</p>
       )}
       {settlements.data && settlements.data.items.length > 0 && (
-        <ul className="card-flat mt-3 divide-y divide-line text-sm">
-          {settlements.data.items.map((s) => (
-            <li key={s.id} className="px-4 py-2.5">
-              <p className="flex justify-between">
-                <span className="font-semibold">{s.period}</span>
-                <span className="font-num font-semibold">{money(s.creatorAmount, s.currency)}</span>
-              </p>
-              <p className="text-xs text-muted">
-                销售 {money(s.gross, s.currency)} · 手续费 {money(s.fees, s.currency)} · 退款{' '}
-                {money(s.refunds, s.currency)} · 代扣税 {money(s.taxWithheld, s.currency)} ·{' '}
-                {s.status === 'PAID' ? '已打款' : s.status === 'APPROVED' ? '已确认' : '核算中'}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <div className="card-flat mt-3 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead className="hidden lg:table-header-group">
+              <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
+                <th className="px-4 py-2">结算期</th>
+                <th className="px-3 py-2 text-right">到手</th>
+                <th className="px-4 py-2 text-right">状态</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {settlements.data.items.map((s) => (
+                <tr key={s.id}>
+                  <td className="px-4 py-2.5">
+                    <p className="font-semibold">{s.period}</p>
+                    <p className="text-xs text-muted">
+                      销售 {money(s.gross, s.currency)} · 费 {money(s.fees, s.currency)} · 退{' '}
+                      {money(s.refunds, s.currency)} · 税 {money(s.taxWithheld, s.currency)}
+                    </p>
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-num font-semibold text-navy">
+                    {money(s.creatorAmount, s.currency)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-xs text-muted">
+                    {s.status === 'PAID' ? '已打款' : s.status === 'APPROVED' ? '已确认' : '核算中'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

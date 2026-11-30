@@ -1,14 +1,30 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Flag, MessageCircle, ShieldCheck, ThumbsUp, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Flag,
+  MessageCircle,
+  ShieldCheck,
+  ThumbsUp,
+  Trash2,
+  UsersRound,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
-import { type Post, REPORT_REASONS, STATUS_TEXT, when } from '@/lib/community';
+import {
+  CIRCLE_KIND,
+  isSquare,
+  type Post,
+  REPORT_REASONS,
+  STATUS_TEXT,
+  useSpaces,
+  when,
+} from '@/lib/community';
 import { imErrorText } from '@/lib/im';
 import { PERSONA_LABEL, sectionLabel } from '@/lib/learn';
 import { useMe } from '@/lib/session';
@@ -37,6 +53,20 @@ export function QuestionView({ id }: { id: string }) {
     onSuccess: refresh,
   });
 
+  const spaces = useSpaces(me);
+  const queryTitle = (question.data?.title ?? '').trim();
+  const similar = useQuery({
+    queryKey: ['similar', id, queryTitle],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/questions/similar', {
+          params: { query: { q: queryTitle.slice(0, 60), pageSize: 6 } },
+        }),
+      ),
+    enabled: Boolean(me) && queryTitle.length >= 2,
+    staleTime: 60_000,
+  });
+
   if (loading) return <Skeleton rows={4} />;
   if (!me) return <LoginCard body="登录后回答问题、点“有用”。" />;
   if (question.isError)
@@ -60,100 +90,162 @@ export function QuestionView({ id }: { id: string }) {
     q.structured?.level,
     q.structured?.scene,
   ].filter(Boolean);
+  const similarItems = (similar.data?.items ?? [])
+    .filter((item) => item.id !== q.id && item.type === 'QUESTION')
+    .slice(0, 5);
+  const circles = (spaces.data ?? []).filter((s) => !isSquare(s));
 
   return (
     <main className="pb-10">
       <AppBar title={title} back="/community" />
-      <article className="px-4 pt-4">
-        {q.title && <h1 className="title text-[1.375rem] leading-snug">{q.title}</h1>}
-        <Author post={q} canMessage={!me.isMinor && q.authorUserId !== me.id} />
-        {background.length > 0 && (
-          <p className="mt-2 flex flex-wrap gap-1.5">
-            {background.map((v) => (
-              <span key={String(v)} className="tag">
-                {v}
-              </span>
-            ))}
-          </p>
-        )}
-        <p className="mt-3 whitespace-pre-line leading-relaxed">{q.body}</p>
-        <StatusLine post={q} own={q.authorUserId === me.id} className="mt-2 text-sm" />
-        {q.expertCheckedAt && (
-          <p className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-navy">
-            <ShieldCheck aria-hidden="true" className="size-4" />
-            专家已核对
-          </p>
-        )}
-        <Actions
-          post={q}
-          own={q.authorUserId === me.id}
-          onRemoved={() => router.replace('/community')}
-          className="mt-3"
-        />
-      </article>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-6">
+        <div className="min-w-0">
+          <article className="px-4 pt-4">
+            {q.title && <h1 className="title text-[1.375rem] leading-snug">{q.title}</h1>}
+            <Author post={q} canMessage={!me.isMinor && q.authorUserId !== me.id} />
+            {background.length > 0 && (
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                {background.map((v) => (
+                  <span key={String(v)} className="tag">
+                    {v}
+                  </span>
+                ))}
+              </p>
+            )}
+            <p className="mt-3 whitespace-pre-line leading-relaxed">{q.body}</p>
+            <StatusLine post={q} own={q.authorUserId === me.id} className="mt-2 text-sm" />
+            {q.expertCheckedAt && (
+              <p className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-navy">
+                <ShieldCheck aria-hidden="true" className="size-4" />
+                专家已核对
+              </p>
+            )}
+            <Actions
+              post={q}
+              own={q.authorUserId === me.id}
+              onRemoved={() => router.replace('/community')}
+              className="mt-3"
+            />
+          </article>
 
-      {isQuestion && (
-        <>
-          <section className="mt-6 px-4">
-            <h2 className="title text-[1.0625rem]">
-              回答 <span className="font-num text-sm font-normal text-muted">{q.answerCount}</span>
-            </h2>
-            {answers.length ? (
-              <ul className="mt-2 space-y-2">
-                {answers.map((a) => (
-                  <li key={a.id} className="card-flat px-4 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <Author post={a} canMessage={!me.isMinor && a.authorUserId !== me.id} />
-                      {a.id === q.acceptedAnswerId ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-lv-deep">
-                          <CheckCircle2 aria-hidden="true" className="size-4" />
-                          已采纳
-                        </span>
-                      ) : (
-                        q.canAccept &&
-                        a.status === 'PUBLISHED' && (
-                          <button
-                            type="button"
-                            disabled={accept.isPending}
-                            onClick={() => accept.mutate(a.id)}
-                            className="h-8 shrink-0 text-sm font-semibold text-navy"
-                          >
-                            采纳
-                          </button>
-                        )
-                      )}
-                    </div>
-                    <p className="mt-2 whitespace-pre-line leading-relaxed">{a.body}</p>
-                    <StatusLine post={a} own={a.authorUserId === me.id} className="mt-1 text-xs" />
-                    <Actions
-                      post={a}
-                      own={a.authorUserId === me.id}
-                      onRemoved={refresh}
-                      className="mt-2"
-                    />
+          {isQuestion && (
+            <section className="mt-6 px-4">
+              <h2 className="title text-[1.0625rem]">
+                回答{' '}
+                <span className="font-num text-sm font-normal text-muted">{q.answerCount}</span>
+              </h2>
+              {answers.length ? (
+                <ul className="mt-2 space-y-2">
+                  {answers.map((a) => (
+                    <li key={a.id} className="card-flat px-4 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <Author post={a} canMessage={!me.isMinor && a.authorUserId !== me.id} />
+                        {a.id === q.acceptedAnswerId ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-lv-deep">
+                            <CheckCircle2 aria-hidden="true" className="size-4" />
+                            已采纳
+                          </span>
+                        ) : (
+                          q.canAccept &&
+                          a.status === 'PUBLISHED' && (
+                            <button
+                              type="button"
+                              disabled={accept.isPending}
+                              onClick={() => accept.mutate(a.id)}
+                              className="h-8 shrink-0 text-sm font-semibold text-navy"
+                            >
+                              采纳
+                            </button>
+                          )
+                        )}
+                      </div>
+                      <p className="mt-2 whitespace-pre-line leading-relaxed">{a.body}</p>
+                      <StatusLine
+                        post={a}
+                        own={a.authorUserId === me.id}
+                        className="mt-1 text-xs"
+                      />
+                      <Actions
+                        post={a}
+                        own={a.authorUserId === me.id}
+                        onRemoved={refresh}
+                        className="mt-2"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-muted">还没有回答。</p>
+              )}
+              {accept.isError && <p className="mt-2 text-sm text-zhu">{errorText(accept.error)}</p>}
+            </section>
+          )}
+
+          {q.canReply ? (
+            <Answer questionId={q.id} onDone={refresh} />
+          ) : (
+            isQuestion &&
+            q.status === 'PUBLISHED' && (
+              <p className="mx-4 mt-6 rounded-[4px] bg-surface px-4 py-3 text-sm text-muted">
+                {me.isMinor
+                  ? '未成年账号现在不能回答，可以点“有用”。有问题可以先问带队老师。'
+                  : '你现在不能在这个分区回答。'}
+              </p>
+            )
+          )}
+        </div>
+
+        <aside
+          aria-label="相关问题与圈子"
+          className="mt-6 space-y-4 px-4 lg:sticky lg:top-16 lg:mt-0 lg:px-0 lg:pr-4 lg:pt-4"
+        >
+          {similarItems.length > 0 && (
+            <section className="card-flat px-4 py-3.5">
+              <h2 className="title text-sm text-navy">相似问题</h2>
+              <ul className="mt-2.5 divide-y divide-line">
+                {similarItems.map((item) => (
+                  <li key={item.id} className="py-2 first:pt-0 last:pb-0">
+                    <Link
+                      href={`/community/q/${item.id}`}
+                      className="block text-sm font-medium leading-snug text-ink hover:text-navy"
+                    >
+                      {item.title}
+                    </Link>
+                    <p className="mt-0.5 text-xs text-faint">
+                      {item.answerCount} 个回答
+                      {item.acceptedAnswerId ? ' · 已有采纳' : ''}
+                    </p>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted">还没有回答。</p>
-            )}
-            {accept.isError && <p className="mt-2 text-sm text-zhu">{errorText(accept.error)}</p>}
-          </section>
-        </>
-      )}
+            </section>
+          )}
 
-      {q.canReply ? (
-        <Answer questionId={q.id} onDone={refresh} />
-      ) : (
-        isQuestion &&
-        q.status === 'PUBLISHED' && (
-          <p className="mx-4 mt-6 rounded-[4px] bg-surface px-4 py-3 text-sm text-muted">
-            {me.isMinor
-              ? '未成年账号现在不能回答，可以点“有用”。有问题可以先问带队老师。'
-              : '你现在不能在这个分区回答。'}
-          </p>
-        )
-      )}
+          {circles.length > 0 && (
+            <section className="card-flat hidden px-4 py-3.5 lg:block">
+              <h2 className="title text-sm text-navy">我的圈子</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {circles.slice(0, 6).map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/community/s/${c.code}`}
+                      className="flex items-center justify-between gap-2 py-2 text-sm hover:text-navy"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <UsersRound aria-hidden="true" className="size-4 shrink-0 text-navy" />
+                        <span className="truncate">{c.name}</span>
+                      </span>
+                      {CIRCLE_KIND[c.kind] && (
+                        <span className="shrink-0 text-xs text-faint">{CIRCLE_KIND[c.kind]}</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      </div>
     </main>
   );
 }

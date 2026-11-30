@@ -1,7 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { ChevronRight, Settings2 } from 'lucide-react';
+import { ChevronRight, Radio, Settings2 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
@@ -10,9 +10,11 @@ import { useMe } from '@/lib/session';
 import { canManage, ROLE_LABEL, useScopes, workScopes, type WorkScope } from '@/lib/teach';
 import { AttendancePanel } from './AttendancePanel';
 import { CampPanel } from './CampPanel';
+import { GraduationPanel } from './GraduationPanel';
 import { HomeworkPanel } from './HomeworkPanel';
 import { LeaveInbox } from './LeaveInbox';
 import { ReviewQueue } from './ReviewQueue';
+import { TeachingReportsPanel } from './TeachingReportsPanel';
 
 /**
  * 教师工作台（10 号计划 WP2.14、09 §2.1 `/learn/teach`）：电脑优先，手机也能处理。
@@ -61,15 +63,24 @@ export function TeachHome({ initial }: { initial?: string }) {
                   </button>
                 );
               })}
-            {canManage(scopes.data ?? []) && (
+            <div className="ml-auto flex flex-wrap items-center gap-3">
               <Link
-                href="/manage"
-                className="ml-auto inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-navy"
+                href="/live"
+                className="inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-navy hover:underline"
               >
-                <Settings2 aria-hidden="true" className="size-4" />
-                学校与乐团管理
+                <Radio aria-hidden="true" className="size-4" />
+                直播排课
               </Link>
-            )}
+              {canManage(scopes.data ?? []) && (
+                <Link
+                  href="/manage"
+                  className="inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-navy hover:underline"
+                >
+                  <Settings2 aria-hidden="true" className="size-4" />
+                  学校与乐团管理
+                </Link>
+              )}
+            </div>
           </div>
           {scope ? (
             <ScopeBoard scope={scope} />
@@ -92,28 +103,69 @@ export function TeachHome({ initial }: { initial?: string }) {
   );
 }
 
+type TeachTab = 'daily' | 'reports' | 'graduation';
+
+const TEACH_TABS: { key: TeachTab; label: string }[] = [
+  { key: 'daily', label: '出勤与作业' },
+  { key: 'reports', label: '学期汇报' },
+  { key: 'graduation', label: '毕业与校友' },
+];
+
 function ScopeBoard({ scope }: { scope: WorkScope }) {
+  const [tab, setTab] = useState<TeachTab>('daily');
+  const activeTab = scope.type === 'TEAM' ? tab : 'daily';
+
   return (
     <>
-      <p className="px-4 pt-3 text-sm text-muted">
-        {scope.name} · 你是{ROLE_LABEL[scope.role]}
-      </p>
-      <div className="grid gap-x-6 lg:grid-cols-2">
-        <div>
-          {scope.type === 'TEAM' ? (
-            <>
-              <AttendancePanel teamId={scope.id} />
-              <LeaveInbox teamId={scope.id} />
-            </>
-          ) : (
-            <CampPanel campId={scope.id} />
-          )}
-        </div>
-        <div>
-          <ReviewQueue scope={scope} />
-          <HomeworkPanel scope={scope} />
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+        <p className="text-sm text-muted">
+          {scope.name} · 你是{ROLE_LABEL[scope.role]}
+        </p>
+        {scope.type === 'TEAM' && (
+          <div role="tablist" aria-label="教师工作台模块" className="flex flex-wrap gap-2">
+            {TEACH_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === t.key}
+                onClick={() => setTab(t.key)}
+                className={clsx(
+                  'h-9 rounded-[3px] px-3 text-sm font-semibold transition-colors',
+                  activeTab === t.key
+                    ? 'bg-navy text-white'
+                    : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)] hover:text-navy',
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {activeTab === 'reports' && scope.type === 'TEAM' ? (
+        <TeachingReportsPanel teamId={scope.id} />
+      ) : activeTab === 'graduation' && scope.type === 'TEAM' ? (
+        <GraduationPanel teamId={scope.id} />
+      ) : (
+        <div className="grid gap-x-6 lg:grid-cols-2">
+          <div>
+            {scope.type === 'TEAM' ? (
+              <>
+                <AttendancePanel teamId={scope.id} />
+                <LeaveInbox teamId={scope.id} />
+              </>
+            ) : (
+              <CampPanel campId={scope.id} />
+            )}
+          </div>
+          <div>
+            <ReviewQueue scope={scope} />
+            <HomeworkPanel scope={scope} />
+          </div>
+        </div>
+      )}
     </>
   );
 }

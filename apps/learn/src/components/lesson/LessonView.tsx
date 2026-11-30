@@ -2,13 +2,22 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { expandBeats, TimelineFormatError } from '@xmarching/timeline';
-import { Lock, X } from 'lucide-react';
+import { clsx } from 'clsx';
+import { Check, Lock, X } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { StampDrop } from '@/components/checkin/StampDrop';
 import { LESSON_KIND } from '@/components/courses/CourseDetailView';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call, disabledFeature, type Lesson, type LessonPlay } from '@/lib/client';
+import {
+  api,
+  call,
+  disabledFeature,
+  type Lesson,
+  type LessonItem,
+  type LessonPlay,
+} from '@/lib/client';
 import { beijingToday, type CheckIn, useDayCheckIns } from '@/lib/checkin';
 import { minutes } from '@/lib/learn';
 import { useMe } from '@/lib/session';
@@ -26,13 +35,13 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
     queryFn: () => call(() => api.GET('/api/v1/lessons/{id}', { params: { path: { id } } })),
     enabled: !loading,
   });
-  // 从课程页进来时带着课程标识：返回回到这门课；“学堂课程”开关关着时，新的课时接口被挡，
-  // 就用课程详情里的这一课，照常领播放凭证（原有的播放接口不受开关影响）
+  // 从课程页进来时带着课程标识；直接打开课时页时，课时详情返回 course.slug 后再拉课程目录供侧栏切换
+  const resolvedSlug = courseSlug ?? lesson.data?.course.slug;
   const course = useQuery({
-    queryKey: ['course', courseSlug],
+    queryKey: ['course', resolvedSlug],
     queryFn: () =>
-      call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: courseSlug! } } })),
-    enabled: Boolean(courseSlug),
+      call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: resolvedSlug! } } })),
+    enabled: Boolean(resolvedSlug),
   });
   const item = course.data?.lessons.find((l) => l.id === id);
   const fallback: Lesson | null =
@@ -63,7 +72,7 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
     }
     if (!data.accessAllowed)
       return (
-        <div className="card mx-4 mt-6 px-5 py-6">
+        <div className="card mx-4 mt-6 px-5 py-6 lg:mx-0 lg:mt-0">
           <Lock aria-hidden="true" className="size-6 text-navy" />
           <p className="title mt-3 text-lg">这节课还没解锁</p>
           <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -80,39 +89,173 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
   const kind = shown ? LESSON_KIND[shown.kind] : null;
   const slug = courseSlug ?? shown?.course.slug;
   const back = slug ? `/courses/${encodeURIComponent(slug)}` : '/courses';
+  const tocLessons = course.data?.lessons ?? [];
+  const hasSidebar =
+    tocLessons.length > 0 || Boolean(shown && (shown.tips.length || shown.mistakes.length));
+
   return (
     <main className="min-h-dvh bg-paper pb-10">
       <AppBar title={shown?.title ?? '课时'} back={back} />
-      {body()}
-      {shown && kind && (
-        <section className="px-4 pt-5">
-          <p className="text-xs font-semibold text-faint">
-            {shown.course.title} · {kind.label}
-            {shown.durationSec ? ` · ${minutes(shown.durationSec)}` : ''}
-          </p>
-          <h2 className="title mt-1 text-[1.25rem] leading-snug">{shown.title}</h2>
-          {shown.summary && (
-            <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
+      <div
+        className={clsx(
+          hasSidebar &&
+            'lg:grid lg:grid-cols-[minmax(0,1.5fr)_21rem] lg:items-start lg:gap-6 lg:px-4 lg:pt-4',
+        )}
+      >
+        <div className="min-w-0">
+          {body()}
+          {shown && kind && (
+            <section className={clsx('px-4 pt-5', hasSidebar && 'lg:px-0')}>
+              <p className="text-xs font-semibold text-faint">
+                {shown.course.title} · {kind.label}
+                {shown.durationSec ? ` · ${minutes(shown.durationSec)}` : ''}
+              </p>
+              <h2 className="title mt-1 text-[1.25rem] leading-snug">{shown.title}</h2>
+              {shown.summary && (
+                <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
+              )}
+              <div className="lg:hidden">
+                <Guidance tips={shown.tips} mistakes={shown.mistakes} />
+              </div>
+            </section>
           )}
-          <Guidance tips={shown.tips} mistakes={shown.mistakes} />
-        </section>
-      )}
+        </div>
+
+        {hasSidebar && (
+          <aside
+            aria-label="课程目录与要领"
+            className="mt-6 space-y-4 px-4 lg:sticky lg:top-16 lg:mt-0 lg:px-0"
+          >
+            {tocLessons.length > 0 && slug && (
+              <CourseToc
+                courseTitle={course.data?.title ?? shown?.course.title ?? '课程目录'}
+                slug={slug}
+                lessons={tocLessons}
+                currentId={id}
+              />
+            )}
+            {shown && (
+              <div className="hidden lg:block">
+                <Guidance tips={shown.tips} mistakes={shown.mistakes} compact />
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
     </main>
   );
 }
 
+/** 课程课时目录（桌面侧栏 & 移动端文末快速切课） */
+function CourseToc({
+  courseTitle,
+  slug,
+  lessons,
+  currentId,
+}: {
+  courseTitle: string;
+  slug: string;
+  lessons: LessonItem[];
+  currentId: string;
+}) {
+  return (
+    <section className="card-flat overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface/60 px-4 py-2.5">
+        <h3 className="title truncate text-sm text-navy">课程目录</h3>
+        <Link
+          href={`/courses/${encodeURIComponent(slug)}`}
+          className="shrink-0 text-xs font-semibold text-navy hover:underline"
+        >
+          {lessons.length} 课时
+        </Link>
+      </div>
+      <p className="border-b border-line px-4 py-2 text-xs text-muted">{courseTitle}</p>
+      <ol className="max-h-[22rem] divide-y divide-line overflow-y-auto">
+        {lessons.map((l, idx) => {
+          const active = l.id === currentId;
+          const open = l.ready && l.accessAllowed !== false;
+          const k = LESSON_KIND[l.kind ?? 'VIDEO'];
+          const inner = (
+            <>
+              <span className="w-5 shrink-0 font-num text-xs text-faint">{idx + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span
+                  className={clsx(
+                    'block truncate text-sm',
+                    active
+                      ? 'font-semibold text-navy'
+                      : open
+                        ? 'font-medium text-ink'
+                        : 'text-faint',
+                  )}
+                >
+                  {l.title}
+                </span>
+                <span className="block text-xs text-faint">
+                  {k.label}
+                  {l.durationSec ? ` · ${minutes(l.durationSec)}` : ''}
+                </span>
+              </span>
+              {l.completed ? (
+                <span
+                  aria-label="已学完"
+                  className="grid size-5 shrink-0 place-items-center rounded-full bg-lv text-white"
+                >
+                  <Check aria-hidden="true" className="size-3.5" />
+                </span>
+              ) : !open ? (
+                <Lock aria-label="未解锁" className="size-3.5 shrink-0 text-faint" />
+              ) : null}
+            </>
+          );
+          return (
+            <li key={l.id}>
+              {open ? (
+                <Link
+                  href={`/lessons/${l.id}?course=${encodeURIComponent(slug)}`}
+                  aria-current={active ? 'page' : undefined}
+                  className={clsx(
+                    'flex items-center gap-2.5 border-l-2 px-3.5 py-2.5 transition-colors',
+                    active
+                      ? 'border-l-navy bg-surface/75'
+                      : 'border-l-transparent hover:bg-surface/40',
+                  )}
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <div className="flex items-center gap-2.5 border-l-2 border-l-transparent px-3.5 py-2.5">
+                  {inner}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 /** 要领卡和常见错误（09 §4.2）：没开通这门课时接口给空数组，这里就不显示 */
-function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
+function Guidance({
+  tips,
+  mistakes,
+  compact = false,
+}: {
+  tips: string[];
+  mistakes: string[];
+  compact?: boolean;
+}) {
   if (!tips.length && !mistakes.length) return null;
   return (
-    <>
+    <div className={clsx('space-y-3', !compact && 'mt-5')}>
       {tips.length > 0 && (
-        <div className="card mt-5 px-4 py-4">
+        <div className="card px-4 py-4">
           <h3 className="title text-base">要领</h3>
           <ol className="mt-3 space-y-3">
             {tips.map((tip, index) => (
-              <li key={index} className="flex gap-3 leading-6">
-                <span className="w-5 shrink-0 font-num text-lg font-semibold text-navy">
+              <li key={index} className="flex gap-3 text-sm leading-6">
+                <span className="w-5 shrink-0 font-num text-base font-semibold text-navy">
                   {index + 1}
                 </span>
                 <span>{tip}</span>
@@ -122,11 +265,11 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
         </div>
       )}
       {mistakes.length > 0 && (
-        <div className="card-flat mt-3 px-4 py-4">
+        <div className="card-flat px-4 py-4">
           <h3 className="title text-base">常见错误</h3>
           <ul className="mt-3 space-y-2.5">
             {mistakes.map((mistake, index) => (
-              <li key={index} className="flex gap-2.5 leading-6">
+              <li key={index} className="flex gap-2.5 text-sm leading-6">
                 <X aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted" />
                 <span>{mistake}</span>
               </li>
@@ -134,7 +277,7 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
           </ul>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

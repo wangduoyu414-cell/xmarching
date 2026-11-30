@@ -88,8 +88,12 @@
     height: 1.5px;
     background: var(--color-teng);
   }
+  .btn-flag:hover {
+    background: #20476f;
+    transform: translateX(4px);
+  }
   .btn-flag:active {
-    transform: translateX(2px);
+    transform: translateX(1px);
   }
   .btn-flag:focus-visible {
     outline: none;
@@ -100,8 +104,37 @@
     color: var(--color-navy);
     box-shadow: inset 0 0 0 1px var(--color-navy);
   }
+  .btn-ghost:hover {
+    background: var(--color-surface);
+  }
   .btn-ghost:active {
     background: var(--color-surface);
+  }
+  .btn-navy {
+    background: var(--color-navy);
+    color: #fff;
+  }
+  .btn-navy:hover {
+    background: #20476f;
+  }
+  .link-yard {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-bottom: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-navy);
+    background:
+      linear-gradient(var(--color-navy), var(--color-navy)) left bottom / 100% 1px no-repeat,
+      repeating-linear-gradient(90deg, rgb(26 58 92 / 55%) 0 1px, transparent 1px 8px) left bottom /
+        100% 4px no-repeat;
+    transition: background-size 0.25s var(--ease-march);
+  }
+  .link-yard:hover {
+    background-size:
+      100% 1px,
+      100% 7px;
   }
   .btn-sm {
     min-height: 2.25rem;

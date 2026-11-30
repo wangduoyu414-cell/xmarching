@@ -11,25 +11,75 @@ export function isWorkbench(pathname: string): boolean {
   return WORKBENCH.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** 播放器、直播间、首次进入流程和聊天会话要整屏，不显示底栏 */
+/** 电脑端需要宽版（双栏 / 表格 / 分栏）的页面 */
+const WIDE_DESKTOP = [
+  '/teach',
+  '/manage',
+  '/org',
+  '/studio',
+  '/messages',
+  '/community',
+  '/lessons/',
+  '/courses',
+  '/live',
+  '/requests',
+  '/deals/',
+  '/events',
+  '/market',
+  '/opportunities',
+  '/camps',
+  '/teams',
+];
+
+function isWideDesktop(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    WIDE_DESKTOP.some((p) =>
+      p.endsWith('/') ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`),
+    )
+  );
+}
+
+/** 手机端全屏页（播放器、直播间、首次进入流程、聊天详情、搜索）隐藏底部 TabBar */
 const FULL_SCREEN = ['/lessons/', '/live/', '/start', '/messages/c/', '/messages/p/', '/search'];
 
 export function hidesTabBar(pathname: string): boolean {
   return FULL_SCREEN.some((prefix) => pathname.startsWith(prefix));
 }
 
-/** 页面容器：工作台在大屏上放宽，其余页面按手机宽度居中；底部给底栏留位置 */
+/** 桌面端隐藏左侧固定栏的页面（仅首次进入引导） */
+export function hidesSidebar(pathname: string): boolean {
+  return pathname.startsWith('/start');
+}
+
+/**
+ * 响应式页面容器：
+ * - <1024px：保持手机优先单列（工作台放宽），底部给 TabBar 留出安全区；
+ * - ≥1024px：左侧给固定导航栏留出空间（w-56 / xl:w-60），释放桌面宽度支持双栏与表格。
+ */
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const noSidebar = hidesSidebar(pathname);
+  const wide = isWideDesktop(pathname);
+
   return (
     <div
       className={clsx(
-        'mx-auto min-h-dvh',
-        !hidesTabBar(pathname) && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]',
-        isWorkbench(pathname) ? 'max-w-6xl' : 'max-w-[36rem]',
+        'min-h-dvh w-full',
+        !hidesTabBar(pathname) && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0',
+        !noSidebar && 'lg:pl-56 xl:pl-60',
       )}
     >
-      {children}
+      <div
+        className={clsx(
+          'mx-auto min-h-dvh w-full min-w-0',
+          isWorkbench(pathname) ? 'max-w-6xl' : 'max-w-[36rem]',
+          wide ? 'lg:max-w-6xl' : 'lg:max-w-3xl',
+          !noSidebar && 'lg:px-4 xl:px-6',
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }

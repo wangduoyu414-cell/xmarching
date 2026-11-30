@@ -17,6 +17,7 @@ import {
   DAY as SHORT_DAY,
   DEAL_STATUS,
   type MatchingRequest,
+  MODE,
   money,
   QUOTE_STATUS,
   REQUEST_STATUS,
@@ -230,41 +231,113 @@ function Inbox({ orgId }: { orgId: string }) {
   const [open, setOpen] = useState<string | null>(null);
   if (list.isPending) return <Skeleton rows={2} />;
   if (list.isError) return <ErrorState error={list.error} retry={() => void list.refetch()} />;
-  if (!list.data.items.length)
+  const items = list.data.items;
+  if (!items.length)
     return (
       <Empty title="收件箱是空的" body="和你的品类、地区匹配的新需求会出现在这里，也会通知你。" />
     );
+  const selected = items.find((r) => r.id === open) ?? items[0];
   return (
-    <ul className="space-y-2">
-      {list.data.items.map((r) => (
-        <li key={r.id} className="card-flat px-4 py-3 text-sm">
-          <button
-            type="button"
-            onClick={() => setOpen(open === r.id ? null : r.id)}
-            className="block w-full text-left"
-          >
-            <span className="flex items-start justify-between gap-3">
-              <span className="font-semibold">
-                {categories.data?.get(r.categoryCode) ?? r.categoryCode}
-                {r.displayName && (
-                  <span className="ml-2 font-normal text-muted">{r.displayName}</span>
-                )}
+    <>
+      <ul className="space-y-2 lg:hidden">
+        {items.map((r) => (
+          <li key={r.id} className="card-flat px-4 py-3 text-sm">
+            <button
+              type="button"
+              onClick={() => setOpen(open === r.id ? null : r.id)}
+              className="block w-full text-left"
+            >
+              <span className="flex items-start justify-between gap-3">
+                <span className="font-semibold">
+                  {categories.data?.get(r.categoryCode) ?? r.categoryCode}
+                  {r.displayName && (
+                    <span className="ml-2 font-normal text-muted">{r.displayName}</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-xs font-semibold text-lv-deep">
+                  {REQUEST_STATUS[r.status]}
+                </span>
               </span>
-              <span className="shrink-0 text-xs font-semibold text-lv-deep">
-                {REQUEST_STATUS[r.status]}
+              <span className="mt-0.5 block text-xs text-muted">
+                数量 {r.quantity} · {r.deliveryDate} 前交付 ·{' '}
+                {regionName(r.regionCode) || r.regionCode}
+                {r.budgetMax != null && ` · 预算至 ${money(r.budgetMax, r.currency)}`} ·{' '}
+                {SHORT_DAY.format(new Date(r.expiresAt))} 截止
               </span>
+            </button>
+            {open === r.id && <RequestBrief request={r} orgId={orgId} />}
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-start lg:gap-5">
+        <div className="card-flat overflow-hidden">
+          <div className="border-b border-line bg-surface/60 px-4 py-2 text-xs font-semibold text-muted">
+            匹配需求（{items.length}）
+          </div>
+          <ul className="divide-y divide-line">
+            {items.map((r) => {
+              const active = selected.id === r.id;
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(r.id)}
+                    className={clsx(
+                      'block w-full border-l-2 px-4 py-3 text-left text-sm transition-colors',
+                      active
+                        ? 'border-l-navy bg-surface/70'
+                        : 'border-l-transparent hover:bg-surface/40',
+                    )}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="font-semibold text-ink">
+                        {categories.data?.get(r.categoryCode) ?? r.categoryCode}
+                        {r.displayName && (
+                          <span className="ml-2 font-normal text-muted">{r.displayName}</span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-lv-deep">
+                        {REQUEST_STATUS[r.status]}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-xs text-muted">
+                      数量 {r.quantity} · {r.deliveryDate} 前交付 ·{' '}
+                      {regionName(r.regionCode) || r.regionCode}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-faint">
+                      {r.budgetMax != null ? `预算至 ${money(r.budgetMax, r.currency)} · ` : ''}
+                      {SHORT_DAY.format(new Date(r.expiresAt))} 截止
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="card px-5 py-4 text-sm lg:sticky lg:top-16">
+          <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+            <div>
+              <p className="title text-lg">
+                {categories.data?.get(selected.categoryCode) ?? selected.categoryCode}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                {selected.displayName ? `${selected.displayName} · ` : ''}
+                数量 {selected.quantity} · {selected.deliveryDate} 前交付 ·{' '}
+                {regionName(selected.regionCode) || selected.regionCode}
+                {selected.budgetMax != null &&
+                  ` · 预算至 ${money(selected.budgetMax, selected.currency)}`}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-[3px] bg-lv-soft px-2 py-0.5 text-xs font-semibold text-lv-deep">
+              {REQUEST_STATUS[selected.status]}
             </span>
-            <span className="mt-0.5 block text-xs text-muted">
-              数量 {r.quantity} · {r.deliveryDate} 前交付 ·{' '}
-              {regionName(r.regionCode) || r.regionCode}
-              {r.budgetMax != null && ` · 预算至 ${money(r.budgetMax, r.currency)}`} ·{' '}
-              {SHORT_DAY.format(new Date(r.expiresAt))} 截止
-            </span>
-          </button>
-          {open === r.id && <RequestBrief request={r} orgId={orgId} />}
-        </li>
-      ))}
-    </ul>
+          </div>
+          <RequestBrief key={selected.id} request={selected} orgId={orgId} />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -438,53 +511,139 @@ function OrgQuotes({ orgId }: { orgId: string }) {
   if (!list.data.items.length)
     return <Empty title="还没报过价" body="在“需求”里打开一张需求单就能报价。" />;
   return (
-    <ul className="space-y-2">
-      {list.data.items.map((q) => (
-        <li key={q.id} className="card-flat px-4 py-3 text-sm">
-          <p className="flex items-start justify-between gap-3">
-            <span className="font-num text-base font-bold text-navy">
-              {money(q.amount, q.currency)}
-            </span>
-            <span
-              className={clsx(
-                'text-xs font-semibold',
-                q.status === 'AWARDED' ? 'text-lv-deep' : 'text-muted',
-              )}
-            >
-              {QUOTE_STATUS[q.status]}
-            </span>
-          </p>
-          <p className="text-xs text-muted">
-            交期 {q.leadTimeDays} 天 · 有效到 {SHORT_DAY.format(new Date(q.validUntil))}
-          </p>
-          <div className="mt-1 flex gap-3">
-            <button
-              type="button"
-              onClick={() => setThread(thread === q.id ? null : q.id)}
-              className="inline-flex h-8 items-center gap-1 text-navy"
-            >
-              <MessageSquare aria-hidden="true" className="size-4" />
-              沟通
-            </button>
-            {(q.status === 'SUBMITTED' || q.status === 'SHORTLISTED') && (
+    <>
+      <ul className="space-y-2 lg:hidden">
+        {list.data.items.map((q) => (
+          <li key={q.id} className="card-flat px-4 py-3 text-sm">
+            <p className="flex items-start justify-between gap-3">
+              <span className="font-num text-base font-bold text-navy">
+                {money(q.amount, q.currency)}
+              </span>
+              <span
+                className={clsx(
+                  'text-xs font-semibold',
+                  q.status === 'AWARDED' ? 'text-lv-deep' : 'text-muted',
+                )}
+              >
+                {QUOTE_STATUS[q.status]}
+              </span>
+            </p>
+            <p className="text-xs text-muted">
+              交期 {q.leadTimeDays} 天 · 有效到 {SHORT_DAY.format(new Date(q.validUntil))}
+            </p>
+            <div className="mt-1 flex gap-3">
               <button
                 type="button"
-                disabled={withdraw.isPending}
-                onClick={() => {
-                  if (window.confirm('撤回这份报价？'))
-                    withdraw.mutate({ id: q.id, version: q.version });
-                }}
-                className="h-8 text-muted underline underline-offset-2"
+                onClick={() => setThread(thread === q.id ? null : q.id)}
+                className="inline-flex h-8 items-center gap-1 text-navy"
               >
-                撤回
+                <MessageSquare aria-hidden="true" className="size-4" />
+                沟通
               </button>
-            )}
+              {(q.status === 'SUBMITTED' || q.status === 'SHORTLISTED') && (
+                <button
+                  type="button"
+                  disabled={withdraw.isPending}
+                  onClick={() => {
+                    if (window.confirm('撤回这份报价？'))
+                      withdraw.mutate({ id: q.id, version: q.version });
+                  }}
+                  className="h-8 text-muted underline underline-offset-2"
+                >
+                  撤回
+                </button>
+              )}
+            </div>
+            {thread === q.id && <QuoteThread quoteId={q.id} />}
+          </li>
+        ))}
+        {withdraw.isError && <p className="text-sm text-zhu">{errorText(withdraw.error)}</p>}
+      </ul>
+
+      <div className="hidden lg:block">
+        <div className="card-flat overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
+                <th className="px-4 py-2.5">报价总价</th>
+                <th className="px-4 py-2.5">交期</th>
+                <th className="px-4 py-2.5">有效期</th>
+                <th className="px-4 py-2.5">状态</th>
+                <th className="px-4 py-2.5 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {list.data.items.map((q) => (
+                <tr key={q.id} className="align-top hover:bg-surface/35">
+                  <td className="px-4 py-3 font-num font-bold text-navy">
+                    {money(q.amount, q.currency)}
+                  </td>
+                  <td className="px-4 py-3 text-muted">
+                    {q.leadTimeDays} 天{q.sampleOffered ? ' · 可先打样' : ''}
+                  </td>
+                  <td className="px-4 py-3 text-muted">
+                    {SHORT_DAY.format(new Date(q.validUntil))}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={clsx(
+                        'text-xs font-semibold',
+                        q.status === 'AWARDED' || q.status === 'SHORTLISTED'
+                          ? 'text-lv-deep'
+                          : 'text-muted',
+                      )}
+                    >
+                      {QUOTE_STATUS[q.status]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <span className="inline-flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setThread(thread === q.id ? null : q.id)}
+                        className="inline-flex items-center gap-1 font-semibold text-navy hover:underline"
+                      >
+                        <MessageSquare aria-hidden="true" className="size-4" />
+                        {thread === q.id ? '收起沟通' : '沟通'}
+                      </button>
+                      {(q.status === 'SUBMITTED' || q.status === 'SHORTLISTED') && (
+                        <button
+                          type="button"
+                          disabled={withdraw.isPending}
+                          onClick={() => {
+                            if (window.confirm('撤回这份报价？'))
+                              withdraw.mutate({ id: q.id, version: q.version });
+                          }}
+                          className="text-muted underline underline-offset-2"
+                        >
+                          撤回
+                        </button>
+                      )}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {thread && (
+          <div className="card mt-4 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-line pb-2">
+              <p className="title text-base">报价沟通</p>
+              <button
+                type="button"
+                onClick={() => setThread(null)}
+                className="text-xs text-muted hover:text-navy"
+              >
+                关闭
+              </button>
+            </div>
+            <QuoteThread quoteId={thread} />
           </div>
-          {thread === q.id && <QuoteThread quoteId={q.id} />}
-        </li>
-      ))}
-      {withdraw.isError && <p className="text-sm text-zhu">{errorText(withdraw.error)}</p>}
-    </ul>
+        )}
+        {withdraw.isError && <p className="mt-2 text-sm text-zhu">{errorText(withdraw.error)}</p>}
+      </div>
+    </>
   );
 }
 
@@ -505,18 +664,58 @@ function OrgDeals({ orgId }: { orgId: string }) {
       <Empty title="还没有成交" body="买方定标后，成交会出现在这里；平台代收的在这里标记交付。" />
     );
   return (
-    <ul className="card-flat divide-y divide-line">
-      {list.data.items.map((d) => (
-        <li key={d.id}>
-          <Link
-            href={`/deals/${d.id}?as=provider`}
-            className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-          >
-            <span className="font-num font-semibold">{money(d.amount, d.currency)}</span>
-            <span className="text-xs text-muted">{DEAL_STATUS[d.status]}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="card-flat divide-y divide-line lg:hidden">
+        {list.data.items.map((d) => (
+          <li key={d.id}>
+            <Link
+              href={`/deals/${d.id}?as=provider`}
+              className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+            >
+              <span className="font-num font-semibold">{money(d.amount, d.currency)}</span>
+              <span className="text-xs text-muted">{DEAL_STATUS[d.status]}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="card-flat hidden overflow-x-auto lg:block">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
+              <th className="px-4 py-2.5">成交金额</th>
+              <th className="px-4 py-2.5">交易模式</th>
+              <th className="px-4 py-2.5">状态</th>
+              <th className="px-4 py-2.5">时间节点</th>
+              <th className="px-4 py-2.5 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {list.data.items.map((d) => {
+              const stamp = d.confirmedAt ?? d.deliveredAt ?? d.paidAt ?? d.paymentDeadlineAt;
+              return (
+                <tr key={d.id} className="hover:bg-surface/35">
+                  <td className="px-4 py-3 font-num font-bold text-navy">
+                    {money(d.amount, d.currency)}
+                  </td>
+                  <td className="px-4 py-3 text-muted">{MODE[d.mode].label}</td>
+                  <td className="px-4 py-3 font-medium">{DEAL_STATUS[d.status]}</td>
+                  <td className="px-4 py-3 font-num text-xs text-muted">
+                    {stamp ? DAY.format(new Date(stamp)) : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/deals/${d.id}?as=provider`}
+                      className="font-semibold text-navy hover:underline"
+                    >
+                      处理交付 →
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

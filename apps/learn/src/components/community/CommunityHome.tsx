@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { PenLine, Search, UsersRound } from 'lucide-react';
+import { PenLine, Radio, Search, Sparkles, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppBar } from '@/components/AppBar';
@@ -100,145 +100,210 @@ export function CommunityHome({
         }
       />
 
-      <div className="sticky top-12 z-20 border-b border-line bg-paper/95 backdrop-blur">
-        <div className="flex items-center gap-1 px-2 pt-1">
-          <div role="tablist" aria-label="内容流" className="flex flex-1">
-            {TABS.map((t) => (
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6">
+        <div className="min-w-0">
+          <div className="sticky top-12 z-20 border-b border-line bg-paper/95 backdrop-blur">
+            <div className="flex items-center gap-1 px-2 pt-1">
+              <div role="tablist" aria-label="内容流" className="flex flex-1">
+                {TABS.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t.key}
+                    onClick={() => go({ tab: t.key })}
+                    className={clsx(
+                      'h-10 border-b-2 px-3 text-[0.9375rem]',
+                      tab === t.key
+                        ? 'border-teng font-semibold text-navy'
+                        : 'border-transparent text-muted',
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              {sections.length > 0 && (
+                <select
+                  aria-label="声部"
+                  value={section ?? ''}
+                  onChange={(event) => go({ section: event.target.value || null })}
+                  className="mr-2 h-8 max-w-[8.5rem] rounded-full bg-card px-3 text-sm text-ink shadow-[0_0_0_1px_var(--color-line)]"
+                >
+                  <option value="">全部声部</option>
+                  {sections.map((s) => (
+                    <option key={s.id} value={s.sectionCode}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="flex gap-2 overflow-x-auto px-4 pb-2.5 pt-1.5 [scrollbar-width:none]">
               <button
-                key={t.key}
                 type="button"
-                role="tab"
-                aria-selected={tab === t.key}
-                onClick={() => go({ tab: t.key })}
-                className={clsx(
-                  'h-10 border-b-2 px-3 text-[0.9375rem]',
-                  tab === t.key
-                    ? 'border-teng font-semibold text-navy'
-                    : 'border-transparent text-muted',
-                )}
+                aria-pressed={!type}
+                onClick={() => go({ type: null })}
+                className={chip(!type)}
               >
-                {t.label}
+                全部
               </button>
-            ))}
-          </div>
-          {sections.length > 0 && (
-            <select
-              aria-label="声部"
-              value={section ?? ''}
-              onChange={(event) => go({ section: event.target.value || null })}
-              className="mr-2 h-8 max-w-[8.5rem] rounded-full bg-card px-3 text-sm text-ink shadow-[0_0_0_1px_var(--color-line)]"
-            >
-              <option value="">全部声部</option>
-              {sections.map((s) => (
-                <option key={s.id} value={s.sectionCode}>
-                  {s.name}
-                </option>
+              {FEED_TYPES.map((t) => (
+                <button
+                  key={t.type}
+                  type="button"
+                  aria-pressed={type === t.type}
+                  onClick={() => go({ type: t.type })}
+                  className={chip(type === t.type)}
+                >
+                  {t.label}
+                </button>
               ))}
-            </select>
-          )}
-        </div>
-        <div className="flex gap-2 overflow-x-auto px-4 pb-2.5 pt-1.5 [scrollbar-width:none]">
-          <button
-            type="button"
-            aria-pressed={!type}
-            onClick={() => go({ type: null })}
-            className={chip(!type)}
-          >
-            全部
-          </button>
-          {FEED_TYPES.map((t) => (
-            <button
-              key={t.type}
-              type="button"
-              aria-pressed={type === t.type}
-              onClick={() => go({ type: t.type })}
-              className={chip(type === t.type)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {circles.length > 0 && !type && !section && tab !== 'latest' && (
-        <section aria-label="我的圈子" className="px-4 pt-3">
-          <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
-            {circles.map((c) => (
-              <Link
-                key={c.id}
-                href={`/community/s/${c.code}`}
-                className="card-flat flex shrink-0 items-center gap-2 px-3 py-2 text-sm"
-              >
-                <UsersRound aria-hidden="true" className="size-4 text-navy" />
-                <span className="max-w-[10rem] truncate font-semibold">{c.name}</span>
-                {CIRCLE_KIND[c.kind] && (
-                  <span className="text-xs text-faint">{CIRCLE_KIND[c.kind]}</span>
-                )}
-              </Link>
-            ))}
+            </div>
           </div>
-        </section>
-      )}
 
-      {tab === 'following' && !loading && !me ? (
-        <LoginCard body="登录后看你关注的乐团、声部、人和问题有什么新内容。" />
-      ) : feed.isPending || (loading && tab === 'following') ? (
-        <Skeleton rows={4} />
-      ) : feed.isError && !feed.data ? (
-        // 只有第一页失败才整页报错；“看更多”失败时保留已经看到的内容
-        <ErrorState error={feed.error} retry={() => void feed.refetch()} />
-      ) : items.length ? (
-        <>
-          <ul className="space-y-2.5 px-4 pt-3">
-            {items.map((item) => (
-              <li key={`${item.type}-${item.id}`}>
-                <FeedCard item={item} />
-              </li>
-            ))}
-          </ul>
-          <div className="px-4 pt-4 text-center">
-            {feed.isFetchNextPageError ? (
-              <p className="text-sm text-muted">
-                {errorText(feed.error)}
+          {circles.length > 0 && !type && !section && tab !== 'latest' && (
+            <section aria-label="我的圈子" className="px-4 pt-3 lg:hidden">
+              <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+                {circles.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/community/s/${c.code}`}
+                    className="card-flat flex shrink-0 items-center gap-2 px-3 py-2 text-sm"
+                  >
+                    <UsersRound aria-hidden="true" className="size-4 text-navy" />
+                    <span className="max-w-[10rem] truncate font-semibold">{c.name}</span>
+                    {CIRCLE_KIND[c.kind] && (
+                      <span className="text-xs text-faint">{CIRCLE_KIND[c.kind]}</span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {tab === 'following' && !loading && !me ? (
+            <LoginCard body="登录后看你关注的乐团、声部、人和问题有什么新内容。" />
+          ) : feed.isPending || (loading && tab === 'following') ? (
+            <Skeleton rows={4} />
+          ) : feed.isError && !feed.data ? (
+            // 只有第一页失败才整页报错；“看更多”失败时保留已经看到的内容
+            <ErrorState error={feed.error} retry={() => void feed.refetch()} />
+          ) : items.length ? (
+            <>
+              <ul className="space-y-2.5 px-4 pt-3">
+                {items.map((item) => (
+                  <li key={`${item.type}-${item.id}`}>
+                    <FeedCard item={item} />
+                  </li>
+                ))}
+              </ul>
+              <div className="px-4 pt-4 text-center">
+                {feed.isFetchNextPageError ? (
+                  <p className="text-sm text-muted">
+                    {errorText(feed.error)}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void queryClient.resetQueries({ queryKey: ['community-feed'] })
+                      }
+                      className="ml-2 font-semibold text-navy underline underline-offset-4"
+                    >
+                      从头刷新
+                    </button>
+                  </p>
+                ) : feed.hasNextPage ? (
+                  <button
+                    type="button"
+                    disabled={feed.isFetchingNextPage}
+                    onClick={() => void feed.fetchNextPage()}
+                    className="btn btn-ghost w-full"
+                  >
+                    {feed.isFetchingNextPage ? '加载中…' : '看更多'}
+                  </button>
+                ) : (
+                  <p className="text-sm text-faint">这些都看完了。</p>
+                )}
+              </div>
+            </>
+          ) : tab === 'following' ? (
+            <Empty
+              title="关注流还是空的"
+              body="关注乐团、声部、人或问题后，新内容会出现在这里。"
+              action={
                 <button
                   type="button"
-                  onClick={() => void queryClient.resetQueries({ queryKey: ['community-feed'] })}
-                  className="ml-2 font-semibold text-navy underline underline-offset-4"
+                  onClick={() => go({ tab: 'recommended' })}
+                  className="btn btn-navy btn-sm"
                 >
-                  从头刷新
+                  先看推荐
                 </button>
+              }
+            />
+          ) : (
+            <Empty title="这里还没有内容" body="换个分类或声部看看。" />
+          )}
+        </div>
+
+        <aside
+          aria-label="社区侧栏"
+          className="hidden space-y-4 pr-4 pt-3 lg:sticky lg:top-16 lg:block"
+        >
+          {canAsk && (
+            <div className="card px-4 py-4">
+              <p className="title text-base">遇到排练难题？</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                按声部、水平和场景描述你的问题，同行与专家会针对性作答。
               </p>
-            ) : feed.hasNextPage ? (
-              <button
-                type="button"
-                disabled={feed.isFetchingNextPage}
-                onClick={() => void feed.fetchNextPage()}
-                className="btn btn-ghost w-full"
+              <Link href="/community/ask" className="btn btn-flag btn-sm mt-3 w-full">
+                <PenLine aria-hidden="true" className="size-4" />
+                发一个问题
+              </Link>
+            </div>
+          )}
+
+          {circles.length > 0 && (
+            <section className="card-flat px-4 py-3.5">
+              <h2 className="title text-sm text-navy">我的圈子</h2>
+              <ul className="mt-2.5 divide-y divide-line">
+                {circles.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/community/s/${c.code}`}
+                      className="flex items-center justify-between gap-2 py-2 text-sm hover:text-navy"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <UsersRound aria-hidden="true" className="size-4 shrink-0 text-navy" />
+                        <span className="truncate font-medium">{c.name}</span>
+                      </span>
+                      {CIRCLE_KIND[c.kind] && (
+                        <span className="shrink-0 text-xs text-faint">{CIRCLE_KIND[c.kind]}</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="card-flat space-y-2 px-4 py-3.5 text-sm">
+            <h2 className="title text-sm text-navy">快捷入口</h2>
+            <Link href="/live" className="flex items-center gap-2 py-1 text-muted hover:text-navy">
+              <Radio aria-hidden="true" className="size-4 text-navy" />
+              直播课表与回放
+            </Link>
+            {!me?.isMinor && (
+              <Link
+                href="/opportunities"
+                className="flex items-center gap-2 py-1 text-muted hover:text-navy"
               >
-                {feed.isFetchingNextPage ? '加载中…' : '看更多'}
-              </button>
-            ) : (
-              <p className="text-sm text-faint">这些都看完了。</p>
+                <Sparkles aria-hidden="true" className="size-4 text-navy" />
+                交流与招募
+              </Link>
             )}
-          </div>
-        </>
-      ) : tab === 'following' ? (
-        <Empty
-          title="关注流还是空的"
-          body="关注乐团、声部、人或问题后，新内容会出现在这里。"
-          action={
-            <button
-              type="button"
-              onClick={() => go({ tab: 'recommended' })}
-              className="btn btn-navy btn-sm"
-            >
-              先看推荐
-            </button>
-          }
-        />
-      ) : (
-        <Empty title="这里还没有内容" body="换个分类或声部看看。" />
-      )}
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }

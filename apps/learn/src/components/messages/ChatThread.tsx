@@ -27,7 +27,7 @@ const DATE = new Intl.DateTimeFormat('zh-CN', {
 });
 
 /** 频道群聊：成员能看；能不能发由频道设置和禁言决定。保密频道加水印、不能下载转发、到期收回。 */
-export function ChannelThread({ id }: { id: string }) {
+export function ChannelThread({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const { me, loading } = useMe();
   const channel = useQuery({
     queryKey: ['im', 'channel', id],
@@ -37,7 +37,11 @@ export function ChannelThread({ id }: { id: string }) {
   if (loading) return <Skeleton />;
   if (!me) return <LoginCard body="登录后查看频道消息。" />;
   if (channel.isError)
-    return (
+    return embedded ? (
+      <div className="p-4">
+        <ErrorState error={channel.error} retry={() => void channel.refetch()} />
+      </div>
+    ) : (
       <main>
         <AppBar title="频道" back="/messages" />
         <ErrorState error={channel.error} retry={() => void channel.refetch()} />
@@ -48,6 +52,7 @@ export function ChannelThread({ id }: { id: string }) {
   const secret = c.tier === 'CONFIDENTIAL';
   return (
     <Thread
+      embedded={embedded}
       title={c.name}
       target={{ channelId: id }}
       canSend={c.canPost && c.status === 'ACTIVE'}
@@ -70,7 +75,7 @@ export function ChannelThread({ id }: { id: string }) {
 }
 
 /** 私聊：对方同意后才能聊（不同校、不同团时按“加好友”设置）；收到请求的一方可以同意或屏蔽 */
-export function ConversationThread({ id }: { id: string }) {
+export function ConversationThread({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const conversations = useConversations(me);
@@ -87,7 +92,11 @@ export function ConversationThread({ id }: { id: string }) {
   if (loading) return <Skeleton />;
   if (!me) return <LoginCard body="登录后查看私聊。" />;
   if (conversations.isError)
-    return (
+    return embedded ? (
+      <div className="p-4">
+        <ErrorState error={conversations.error} retry={() => void conversations.refetch()} />
+      </div>
+    ) : (
       <main>
         <AppBar title="私聊" back="/messages" />
         <ErrorState error={conversations.error} retry={() => void conversations.refetch()} />
@@ -96,7 +105,9 @@ export function ConversationThread({ id }: { id: string }) {
   if (!conversations.data) return <Skeleton />;
   const c = conversations.data.items.find((x) => x.id === id);
   if (!c)
-    return (
+    return embedded ? (
+      <p className="px-4 py-10 text-center text-sm text-muted">没有找到这段私聊。</p>
+    ) : (
       <main>
         <AppBar title="私聊" back="/messages" />
         <p className="px-4 py-10 text-center text-sm text-muted">没有找到这段私聊。</p>
@@ -106,6 +117,7 @@ export function ConversationThread({ id }: { id: string }) {
   const waiting = c.status === 'PENDING' && c.requestedBy === me.id;
   return (
     <Thread
+      embedded={embedded}
       title={c.displayName}
       target={{ conversationId: id }}
       canSend={c.status === 'ACTIVE'}
@@ -157,6 +169,7 @@ function Thread({
   banner,
   watermark,
   emptyText = '还没有消息。',
+  embedded = false,
 }: {
   title: string;
   target: Target;
@@ -165,6 +178,7 @@ function Thread({
   banner: ReactNode;
   watermark?: string;
   emptyText?: string;
+  embedded?: boolean;
 }) {
   const { me } = useMe();
   const queryClient = useQueryClient();
@@ -209,11 +223,17 @@ function Thread({
   }, [me, last, visible, channelId, conversationId, queryClient]);
   const today = todayKey();
 
-  return (
-    <main className="flex min-h-dvh flex-col">
-      <AppBar title={title} back="/messages" />
+  const content = (
+    <>
+      {embedded ? (
+        <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-white px-4">
+          <h2 className="title truncate text-base">{title}</h2>
+        </header>
+      ) : (
+        <AppBar title={title} back="/messages" />
+      )}
       {banner}
-      <div className="relative flex-1 px-4 py-3">
+      <div className={clsx('relative flex-1 px-4 py-3', embedded && 'overflow-y-auto')}>
         {watermark && <Watermark text={watermark} />}
         {messages.isPending ? (
           <Skeleton />
@@ -234,16 +254,34 @@ function Thread({
         <div ref={end} />
       </div>
       {canSend ? (
-        <Composer target={target} />
+        <Composer target={target} embedded={embedded} />
       ) : (
         closedText && (
-          <p className="sticky bottom-0 border-t border-line bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-center text-sm text-muted">
+          <p
+            className={clsx(
+              'border-t border-line bg-white px-4 py-3 text-center text-sm text-muted',
+              !embedded && 'sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))]',
+            )}
+          >
             {closedText}
           </p>
         )
       )}
-    </main>
+    </>
   );
+
+  if (embedded) {
+    return (
+      <section
+        aria-label={title}
+        className="card-flat flex h-[calc(100dvh-10rem)] min-h-[28rem] flex-col overflow-hidden bg-paper"
+      >
+        {content}
+      </section>
+    );
+  }
+
+  return <main className="flex min-h-dvh flex-col">{content}</main>;
 }
 
 function Bubble({ m, mine, today }: { m: Message; mine: boolean; today: string }) {
@@ -296,7 +334,7 @@ function Bubble({ m, mine, today }: { m: Message; mine: boolean; today: string }
   );
 }
 
-function Composer({ target }: { target: Target }) {
+function Composer({ target, embedded = false }: { target: Target; embedded?: boolean }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const key = useRef(idempotencyKey());
@@ -317,7 +355,10 @@ function Composer({ target }: { target: Target }) {
   });
   return (
     <form
-      className="sticky bottom-0 border-t border-line bg-white px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2"
+      className={clsx(
+        'border-t border-line bg-white px-3 pt-2',
+        embedded ? 'pb-2' : 'sticky bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]',
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         if (text.trim()) send.mutate();

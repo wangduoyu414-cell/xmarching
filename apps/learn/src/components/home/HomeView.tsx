@@ -1,7 +1,15 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarCheck, ChevronRight, KeyRound, PlayCircle, Search } from 'lucide-react';
+import {
+  Bell,
+  CalendarCheck,
+  ChevronRight,
+  KeyRound,
+  PlayCircle,
+  Radio,
+  Search,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type CSSProperties, useEffect } from 'react';
@@ -20,6 +28,7 @@ import {
   useMyLearning,
   usePersonas,
 } from '@/lib/learn';
+import { liveWindow, useLiveList } from '@/lib/live';
 import { loginHref, useMe } from '@/lib/session';
 
 const TEACHING: PersonaKind[] = [
@@ -46,9 +55,12 @@ export function HomeView() {
   }, [noPersona, router]);
 
   return (
-    <main>
+    <main className="pb-10">
       <header className="flex h-14 items-center justify-between px-4">
-        <Wordmark />
+        <span className="lg:hidden">
+          <Wordmark />
+        </span>
+        <span className="hidden text-sm font-medium text-muted lg:inline">{greeting()}</span>
         <span className="flex items-center">
           <Link
             href="/search"
@@ -100,7 +112,7 @@ function UnreadBell() {
 function Welcome() {
   const courses = useCourses();
   return (
-    <>
+    <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <section className="px-4 pt-2">
         <div className="card overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element -- 官网的日场插画 */}
@@ -129,22 +141,27 @@ function Welcome() {
         </div>
       </section>
       <Recommended courses={courses.data} loading={courses.isPending} />
-    </>
+    </div>
   );
 }
 
 function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
   const learning = useMyLearning(me);
   const courses = useCourses();
+  const live = useLiveList(me);
   const latest = [...(learning.data ?? [])].sort((a, b) =>
     b.lastWatchedAt.localeCompare(a.lastWatchedAt),
   )[0];
   const started = new Set(learning.data?.map((item) => item.course.id));
+  const liveItems = live.data?.items ?? [];
+  const activeLive = liveItems.find((s) => s.status === 'LIVE');
+  const nextLive =
+    activeLive ?? liveItems.find((s) => s.status === 'SCHEDULED' || s.status === 'REPLAY_READY');
 
   return (
     <>
       <section className="px-4 pt-1">
-        <p className="text-sm text-muted">{greeting()}</p>
+        <p className="text-sm text-muted lg:hidden">{greeting()}</p>
         <div className="mt-0.5 flex items-center gap-2">
           <p className="title truncate text-[1.5rem]">{me.nickname}</p>
           <Link
@@ -157,16 +174,71 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         </div>
       </section>
 
-      {latest?.lastLessonId && <ContinueCard item={latest} />}
+      {activeLive && (
+        <section className="mt-4 px-4">
+          <Link
+            href={`/live/${activeLive.id}`}
+            className="card flex items-center gap-3 border-zhu/35 px-4 py-3"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-zhu text-white">
+              <Radio aria-hidden="true" className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-zhu">正在直播</span>
+              <span className="block truncate font-semibold text-ink">{activeLive.title}</span>
+              <span className="block text-xs text-muted">
+                {liveWindow(activeLive.startAt, activeLive.endAt)}
+              </span>
+            </span>
+            <span className="btn btn-flag btn-sm shrink-0">进入直播间</span>
+          </Link>
+        </section>
+      )}
 
-      {persona === 'STUDENT' && <StudentToday me={me} />}
-      {persona === 'PARENT' && <ParentToday />}
-      {TEACHING.includes(persona) && <TeacherToday />}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div>
+          {latest?.lastLessonId && <ContinueCard item={latest} />}
+          {persona === 'STUDENT' && <StudentToday me={me} />}
+          {persona === 'PARENT' && <ParentToday />}
+          {TEACHING.includes(persona) && <TeacherToday />}
+          {nextLive && !activeLive && (
+            <Section
+              title="直播课表"
+              more={
+                <Link href="/live" className="text-sm font-semibold text-navy">
+                  全部场次
+                </Link>
+              }
+            >
+              <Link
+                href={`/live/${nextLive.id}`}
+                className="card-flat flex items-center gap-3 px-4 py-3"
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-[3px] bg-surface text-navy">
+                  <Radio aria-hidden="true" className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-teng-deep">
+                    {nextLive.status === 'REPLAY_READY' ? '回放可看' : '即将开播'}
+                  </span>
+                  <span className="block truncate text-[0.9375rem] font-semibold">
+                    {nextLive.title}
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {liveWindow(nextLive.startAt, nextLive.endAt)}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+              </Link>
+            </Section>
+          )}
+        </div>
 
-      <Recommended
-        courses={courses.data?.filter((course) => !started.has(course.id))}
-        loading={courses.isPending}
-      />
+        <Recommended
+          courses={courses.data?.filter((course) => !started.has(course.id))}
+          loading={courses.isPending}
+        />
+      </div>
     </>
   );
 }

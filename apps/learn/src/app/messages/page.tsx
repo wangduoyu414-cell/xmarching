@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: '消息' };
 export default async function MessagesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; chat?: string }>;
 }) {
-  const { tab } = await searchParams;
-  return <MessagesHome tab={tab === 'notices' ? 'notices' : 'chat'} />;
+  const { tab, chat } = await searchParams;
+  return <MessagesHome tab={tab === 'notices' ? 'notices' : 'chat'} chat={chat} />;
 }
