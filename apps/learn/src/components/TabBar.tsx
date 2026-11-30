@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import {
   BookOpen,
@@ -16,6 +17,8 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { hidesTabBar } from '@/components/Shell';
+import { api, call } from '@/lib/client';
+import { useImUnread } from '@/lib/im';
 import { appPath, DEFAULT_TABS, primaryPersona, usePersonas, useTabs } from '@/lib/learn';
 import { useMe } from '@/lib/session';
 
@@ -43,7 +46,18 @@ export function TabBar() {
   const { me } = useMe();
   const personas = usePersonas(me);
   const tabs = useTabs(me, primaryPersona(personas.data)?.persona).data ?? DEFAULT_TABS;
-  if (hidesTabBar(pathname)) return null;
+  // 全屏页（会话、课时、开始页）不显示底栏，也不轮询未读
+  const hidden = hidesTabBar(pathname);
+  const chat = useImUnread(hidden ? null : me);
+  const notices = useQuery({
+    queryKey: ['unread'],
+    queryFn: () => call(() => api.GET('/api/v1/me/notifications/unread-count')),
+    enabled: Boolean(me) && !hidden,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const unread = (chat.data?.total ?? 0) + (notices.data?.count ?? 0);
+  if (hidden) return null;
 
   const paths = tabs.map((tab) => appPath(tab.path));
   let active = paths.findIndex((path) =>
@@ -77,12 +91,22 @@ export function TabBar() {
                     current ? 'scale-x-100 bg-teng' : 'scale-x-0',
                   )}
                 />
-                <Icon
-                  aria-hidden="true"
-                  className="size-[1.375rem]"
-                  strokeWidth={current ? 2.2 : 1.8}
-                />
+                <span className="relative">
+                  <Icon
+                    aria-hidden="true"
+                    className="size-[1.375rem]"
+                    strokeWidth={current ? 2.2 : 1.8}
+                  />
+                  {tab.key === 'messages' && unread > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-zhu px-1 text-center font-num text-[0.625rem] leading-4 text-white">
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  )}
+                </span>
                 {tab.label}
+                {tab.key === 'messages' && unread > 0 && (
+                  <span className="sr-only">，{unread} 条未读</span>
+                )}
               </Link>
             </li>
           );

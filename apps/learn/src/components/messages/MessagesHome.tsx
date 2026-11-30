@@ -8,7 +8,14 @@ import { useRouter } from 'next/navigation';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
-import { stamp, todayKey, useConversations, useMyChannels } from '@/lib/im';
+import {
+  previewText,
+  stamp,
+  todayKey,
+  useConversations,
+  useImUnread,
+  useMyChannels,
+} from '@/lib/im';
 import { useMe } from '@/lib/session';
 import { NotificationList, ReadAllButton } from './Notifications';
 
@@ -28,6 +35,7 @@ export function MessagesHome({ tab }: { tab: Tab }) {
     staleTime: 60_000,
   });
   const count = unread.data?.count ?? 0;
+  const chatCount = useImUnread(me).data?.total ?? 0;
 
   return (
     <main className="pb-8">
@@ -61,9 +69,10 @@ export function MessagesHome({ tab }: { tab: Tab }) {
                 )}
               >
                 {label}
-                {key === 'notices' && count > 0 && (
+                {(key === 'notices' ? count : chatCount) > 0 && (
                   <span className="rounded-full bg-zhu px-1.5 font-num text-xs leading-5 text-white">
-                    {count > 99 ? '99+' : count}
+                    {Math.min(key === 'notices' ? count : chatCount, 99)}
+                    {(key === 'notices' ? count : chatCount) > 99 && '+'}
                   </span>
                 )}
               </button>
@@ -76,6 +85,23 @@ export function MessagesHome({ tab }: { tab: Tab }) {
   );
 }
 
+type Row = {
+  key: string;
+  href: string;
+  name: string;
+  group: boolean;
+  secret: boolean;
+  at: string | null;
+  preview: string;
+  note: string | null;
+  unread: number;
+  urgent: boolean;
+};
+
+/**
+ * 聊天列表（成熟聊天应用的做法）：频道和私聊放在一起，按最后一条消息的时间排，
+ * 每行带最后一句和未读数；等你决定的私聊请求排在最前面。
+ */
 function ChatList() {
   const { me } = useMe();
   const channels = useMyChannels(me);
@@ -86,8 +112,44 @@ function ChatList() {
   if (conversations.isError)
     return <ErrorState error={conversations.error} retry={() => void conversations.refetch()} />;
   const today = todayKey();
-  const chats = conversations.data.items.filter((c) => c.status !== 'BLOCKED');
-  if (!channels.data.length && !chats.length)
+  const rows: Row[] = [
+    ...channels.data.map((c) => ({
+      key: `c-${c.id}`,
+      href: `/messages/c/${c.id}`,
+      name: c.name,
+      group: true,
+      secret: c.tier === 'CONFIDENTIAL',
+      at: c.lastMessage?.createdAt ?? null,
+      preview: previewText(c.lastMessage, true),
+      note: c.lastMessage ? (c.canPost ? null : '只能看') : c.canPost ? '群聊' : '群聊 · 只能看',
+      unread: c.unreadCount,
+      urgent: false,
+    })),
+    ...conversations.data.items
+      .filter((c) => c.status !== 'BLOCKED')
+      .map((c) => {
+        const asked = c.status === 'PENDING' && c.requestedBy !== me?.id;
+        const waiting = c.status === 'PENDING' && c.requestedBy === me?.id;
+        return {
+          key: `p-${c.id}`,
+          href: `/messages/p/${c.id}`,
+          name: c.displayName,
+          group: false,
+          secret: false,
+          at: c.lastMessage?.createdAt ?? c.lastMessageAt ?? null,
+          preview: previewText(c.lastMessage, false),
+          note: asked ? '想和你私聊，点开决定' : waiting ? '等对方同意' : null,
+          unread: c.unreadCount,
+          urgent: asked,
+        };
+      }),
+  ].sort(
+    (a, b) =>
+      Number(b.urgent) - Number(a.urgent) ||
+      (b.at ?? '').localeCompare(a.at ?? '') ||
+      a.name.localeCompare(b.name, 'zh-CN'),
+  );
+  if (!rows.length)
     return (
       <Empty
         art="messages"
@@ -96,74 +158,56 @@ function ChatList() {
       />
     );
   return (
-    <>
-      {channels.data.length > 0 && (
-        <section>
-          <h2 className="px-4 text-xs font-semibold text-muted">频道</h2>
-          <ul className="mt-1 divide-y divide-line bg-white">
-            {channels.data.map((c) => (
-              <li key={c.id}>
-                <Link
-                  href={`/messages/c/${c.id}`}
-                  className="flex items-center gap-3 px-4 py-3.5 active:bg-surface"
+    <ul className="divide-y divide-line bg-white">
+      {rows.map((r) => (
+        <li key={r.key}>
+          <Link href={r.href} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface">
+            <span
+              className={clsx(
+                'grid size-11 shrink-0 place-items-center bg-surface text-navy',
+                r.group ? 'rounded-[4px]' : 'rounded-full font-semibold',
+              )}
+            >
+              {r.secret ? (
+                <Lock aria-hidden="true" className="size-5" />
+              ) : r.group ? (
+                <Users aria-hidden="true" className="size-5" />
+              ) : (
+                r.name.slice(0, 1)
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="truncate font-semibold">{r.name}</span>
+                {r.at && (
+                  <time className="shrink-0 font-num text-xs text-faint" dateTime={r.at}>
+                    {stamp(r.at, today)}
+                  </time>
+                )}
+              </span>
+              <span className="mt-0.5 flex items-center justify-between gap-3">
+                <span
+                  className={clsx(
+                    'truncate text-sm',
+                    r.urgent ? 'font-semibold text-teng-deep' : 'text-muted',
+                  )}
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-[4px] bg-surface text-navy">
-                    {c.tier === 'CONFIDENTIAL' ? (
-                      <Lock aria-hidden="true" className="size-5" />
-                    ) : (
-                      <Users aria-hidden="true" className="size-5" />
-                    )}
+                  {r.note && r.urgent ? r.note : r.preview || r.note}
+                  {r.note && !r.urgent && r.preview && (
+                    <span className="ml-1.5 text-xs text-faint">· {r.note}</span>
+                  )}
+                </span>
+                {r.unread > 0 && (
+                  <span className="min-w-5 shrink-0 rounded-full bg-zhu px-1.5 text-center font-num text-xs leading-5 text-white">
+                    {r.unread > 99 ? '99+' : r.unread}
+                    <span className="sr-only"> 条未读</span>
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{c.name}</span>
-                    <span className="block text-xs text-muted">
-                      {c.tier === 'CONFIDENTIAL' ? '保密频道' : '群聊'}
-                      {!c.canPost && ' · 只能看'}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {chats.length > 0 && (
-        <section className="mt-4">
-          <h2 className="px-4 text-xs font-semibold text-muted">私聊</h2>
-          <ul className="mt-1 divide-y divide-line bg-white">
-            {chats.map((c) => (
-              <li key={c.id}>
-                <Link
-                  href={`/messages/p/${c.id}`}
-                  className="flex items-center gap-3 px-4 py-3.5 active:bg-surface"
-                >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface font-semibold text-navy">
-                    {c.displayName.slice(0, 1)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="truncate font-semibold">{c.displayName}</span>
-                      {c.lastMessageAt && (
-                        <time
-                          className="shrink-0 font-num text-xs text-faint"
-                          dateTime={c.lastMessageAt}
-                        >
-                          {stamp(c.lastMessageAt, today)}
-                        </time>
-                      )}
-                    </span>
-                    {c.status === 'PENDING' && (
-                      <span className="block text-xs font-semibold text-teng-deep">
-                        {c.requestedBy === me?.id ? '等对方同意' : '想和你私聊，点开决定'}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+                )}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

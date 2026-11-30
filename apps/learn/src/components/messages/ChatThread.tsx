@@ -167,12 +167,46 @@ function Thread({
   emptyText?: string;
 }) {
   const { me } = useMe();
+  const queryClient = useQueryClient();
   const messages = useMessages(target, Boolean(me));
   const end = useRef<HTMLDivElement>(null);
   const last = messages.data?.items.at(-1)?.id;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [last]);
+
+  // 看到哪条就标到哪条（FR-50）：只标已经显示出来的最后一条，之后到的消息仍算未读
+  const channelId = 'channelId' in target ? target.channelId : undefined;
+  const conversationId = 'conversationId' in target ? target.conversationId : undefined;
+  const marked = useRef<string | null>(null);
+  // 页面在后台时不标；切回来再标
+  const [visible, setVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState === 'visible',
+  );
+  useEffect(() => {
+    const onChange = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+  useEffect(() => {
+    if (!me || !last || !visible || marked.current === last) return;
+    marked.current = last;
+    call(() =>
+      api.POST('/api/v1/im/read', {
+        params: { header: { 'Idempotency-Key': idempotencyKey() } },
+        body: { channelId, conversationId, lastMessageId: last },
+      }),
+    ).then(
+      () => {
+        void queryClient.invalidateQueries({ queryKey: ['im', 'unread'] });
+        void queryClient.invalidateQueries({ queryKey: ['im', 'channels'] });
+        void queryClient.invalidateQueries({ queryKey: ['im', 'conversations'] });
+      },
+      () => {
+        marked.current = null;
+      },
+    );
+  }, [me, last, visible, channelId, conversationId, queryClient]);
   const today = todayKey();
 
   return (

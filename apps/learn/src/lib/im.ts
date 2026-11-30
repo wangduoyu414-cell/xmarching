@@ -22,6 +22,35 @@ export function useMyChannels(me: Me | null | undefined) {
   });
 }
 
+/** 聊天未读（频道 + 私聊），每 30 秒刷新；底栏“消息”和“聊天”标签用 */
+export function useImUnread(me: Me | null | undefined) {
+  return useQuery({
+    queryKey: ['im', 'unread'],
+    queryFn: () => call(() => api.GET('/api/v1/im/unread-count')),
+    enabled: Boolean(me),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+/** 列表里的最后一句：非文字消息写类型 */
+export function previewText(
+  m: { text: string; kind: string; senderName?: string } | null,
+  withSender: boolean,
+) {
+  if (!m) return '';
+  const body =
+    m.kind === 'TEXT' || m.kind === 'LINK'
+      ? m.text
+      : ((
+          { IMAGE: '[图片]', AUDIO: '[语音]', VIDEO: '[视频]', FILE: '[文件]' } as Record<
+            string,
+            string
+          >
+        )[m.kind] ?? '');
+  return withSender && m.senderName ? `${m.senderName}：${body}` : body;
+}
+
 export function useConversations(me: Me | null | undefined) {
   return useQuery({
     queryKey: ['im', 'conversations'],
