@@ -13,6 +13,8 @@
 !packages/
 !packages/api-types/
 !packages/api-types/**
+!packages/community-ui/
+!packages/community-ui/**
 !packages/image-editor/
 !packages/image-editor/**
 !packages/timeline/

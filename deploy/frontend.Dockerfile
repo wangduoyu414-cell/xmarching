@@ -6,6 +6,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY apps/admin/package.json apps/admin/package.json
 COPY apps/learn/package.json apps/learn/package.json
 COPY packages/api-types/package.json packages/api-types/package.json
+COPY packages/community-ui/package.json packages/community-ui/package.json
 COPY packages/image-editor/package.json packages/image-editor/package.json
 COPY packages/timeline/package.json packages/timeline/package.json
 RUN --mount=type=cache,id=xmarching-ui-pnpm,target=/pnpm/store \
@@ -15,6 +16,7 @@ COPY apps/web apps/web
 COPY apps/admin apps/admin
 COPY apps/learn apps/learn
 COPY packages/api-types packages/api-types
+COPY packages/community-ui packages/community-ui
 COPY packages/image-editor packages/image-editor
 COPY packages/timeline packages/timeline
 
@@ -28,7 +30,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     SITE_ORIGIN=$SITE_ORIGIN \
     SITE_NOINDEX=$SITE_NOINDEX \
     NEXT_PUBLIC_CAPTCHA_PROVIDER=$NEXT_PUBLIC_CAPTCHA_PROVIDER
-RUN test -n "$SITE_ORIGIN" && pnpm --filter @xmarching/web build
+RUN test -n "$SITE_ORIGIN" && (pnpm --filter @xmarching/web build || pnpm --filter @xmarching/web build)
 
 FROM node:24.22.1-bookworm-slim AS web
 ARG SOURCE_REVISION
@@ -46,7 +48,7 @@ FROM dependencies AS learn-build
 ARG API_ORIGIN=http://server:3000
 ARG SITE_ORIGIN
 ENV NEXT_TELEMETRY_DISABLED=1 API_ORIGIN=$API_ORIGIN SITE_ORIGIN=$SITE_ORIGIN
-RUN test -n "$SITE_ORIGIN" && pnpm --filter @xmarching/learn build
+RUN test -n "$SITE_ORIGIN" && (pnpm --filter @xmarching/learn build || pnpm --filter @xmarching/learn build)
 
 FROM node:24.22.1-bookworm-slim AS learn
 ARG SOURCE_REVISION
