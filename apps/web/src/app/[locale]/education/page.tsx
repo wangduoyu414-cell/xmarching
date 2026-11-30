@@ -5,11 +5,12 @@ import { BaseCards } from '@/components/about/AboutSections';
 import { Reveal } from '@/components/brand/Reveal';
 import { EnsembleGuide } from '@/components/education/EnsembleGuide';
 import { ArticleTile } from '@/components/learning/ArticleTile';
+import { SceneCsButton } from '@/components/SceneCsButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getAbout, getArticles } from '@/lib/api';
+import { getAbout, getArticles, getCustomerServices } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -40,11 +41,12 @@ const PHOTOS = [
 export default async function EducationPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, tp, about, training] = await Promise.all([
+  const [t, tp, about, training, sceneCs] = await Promise.all([
     getTranslations('education'),
     getTranslations('pages'),
     getAbout(locale),
     getArticles(locale, { category: 'TRAINING', page: 1, pageSize: 3 }),
+    getCustomerServices(locale, 'TRAINING'),
   ]);
 
   return (
@@ -67,6 +69,7 @@ export default async function EducationPage({ params }: Props) {
               {t('lead')}
             </p>
             <p className="mt-4 leading-relaxed text-muted">{t('leadText')}</p>
+            <SceneCsButton items={sceneCs} className="mt-5" />
           </div>
         </div>
       </Reveal>

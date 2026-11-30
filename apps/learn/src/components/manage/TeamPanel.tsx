@@ -7,6 +7,7 @@ import { Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { sectionLabel } from '@/lib/learn';
 import type { ManagedMember } from '@/lib/teach';
+import { TeamGearPanel } from './TeamGearPanel';
 
 const ROLE: Record<ManagedMember['role'], string> = {
   LEADER: '团长',
@@ -26,13 +27,20 @@ const DATE = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
 });
 
-/** 乐团：入团申请、邀请码、成员与声部（WP1.3“邀请码入团”，09 §2.4） */
-export function TeamPanel({ teamId }: { teamId: string }) {
+/** 乐团：入团申请、邀请码、成员与声部、本团装备墙（WP1.3 / WP2.5） */
+export function TeamPanel({
+  teamId,
+  initialGearId,
+}: {
+  teamId: string;
+  initialGearId?: string;
+}) {
   return (
     <div className="grid gap-x-6 lg:grid-cols-2">
       <div>
         <JoinRequests teamId={teamId} />
         <Invites teamId={teamId} />
+        <TeamGearPanel teamId={teamId} initialGearId={initialGearId} />
       </div>
       <Members teamId={teamId} />
     </div>

@@ -27,6 +27,12 @@ import type {
   PersonPublic,
   ShowPublic,
   TeamShowCard,
+  TeamGearItem,
+  ClinicList,
+  ClinicSession,
+  ClinicSubmission,
+  ClinicComment,
+  SeasonInquirySummary,
   ArticleDetail,
   ArticleList,
   BaseDetail,
@@ -118,12 +124,18 @@ export function getHome(locale: string): Promise<HomeView> {
   return apiGet<HomeView>('/home', locale, { tags: ['home'], revalidate: 60 });
 }
 
-/** 客服名单（03 文档 §2.1 /customer-services，规则见 04 文档 §14） */
-export function getCustomerServices(locale: string, scene = 'GENERAL'): Promise<CSItem[]> {
-  return apiGet<CSItem[]>(`/customer-services?scene=${scene}`, locale, {
-    tags: ['customer-services'],
-    revalidate: 600,
-  });
+/** 客服名单（03 文档 §2.1 /customer-services，WP1.11 场景客服可带 targetId） */
+export function getCustomerServices(
+  locale: string,
+  scene = 'GENERAL',
+  targetId?: string,
+): Promise<CSItem[]> {
+  const q = new URLSearchParams({ scene });
+  if (targetId) q.set('targetId', targetId);
+  return apiGet<CSItem[]>(`/customer-services?${q}`, locale, {
+    tags: targetId ? ['customer-services', `cs:${scene}:${targetId}`] : ['customer-services'],
+    revalidate: 300,
+  }).catch(() => []);
 }
 
 export function getArticleCategories(locale: string): Promise<CategoryRef[]> {
@@ -768,5 +780,117 @@ export function getInquirySummary(locale: string, eventId: string): Promise<Inqu
       locale,
       ARCHIVE_CACHE(`inquiry-summary:${eventId}`),
     ),
+  );
+}
+
+/** 赛季成绩问询公开汇总（WP3.6 / FR-57）：按赛季查询，整季结束并经人工审核后 published=true */
+export function getSeasonInquirySummary(
+  locale: string,
+  year: number,
+): Promise<SeasonInquirySummary | null> {
+  return archive(
+    apiGet<SeasonInquirySummary>(
+      `/seasons/${year}/inquiry-summary`,
+      locale,
+      ARCHIVE_CACHE(`season-inquiry-summary:${year}`),
+    ),
+  );
+}
+
+/** 乐团在用装备墙（WP2.5 / FR-57） */
+export async function getTeamGear(locale: string, teamId: string): Promise<TeamGearItem[]> {
+  return (
+    (
+      await archive(
+        apiGet<{ items: TeamGearItem[] }>(
+          `/teams/${encodeURIComponent(teamId)}/gear?pageSize=100`,
+          locale,
+          ARCHIVE_CACHE(`team-gear:${teamId}`),
+        ),
+      )
+    )?.items ?? []
+  );
+}
+
+/** 问题相关知识卡（WP5.1 / FR-57）：最多 6 张，失效或来源隐藏时自动排除 */
+export async function getPostCards(locale: string, postId: string): Promise<KnowledgeCard[]> {
+  return (
+    (await archive(
+      apiGet<KnowledgeCard[]>(
+        `/posts/${encodeURIComponent(postId)}/cards`,
+        locale,
+        ARCHIVE_CACHE(`post-cards:${postId}`),
+      ),
+    )) ?? []
+  );
+}
+
+/** 全部公开利益关系说明（WP1.14 / FR-57）：用于 `/about/disclosure` 汇总页 */
+export async function getAllDisclosures(locale: string): Promise<Disclosure[]> {
+  return (
+    (await archive(
+      apiGet<Disclosure[]>('/disclosures', locale, ARCHIVE_CACHE('disclosures:all')),
+    )) ?? []
+  );
+}
+
+/** 看片会列表与详情、投稿与公开点评（WP2.4 / FR-57） */
+export function getClinics(locale: string, page = 1): Promise<ClinicList | null> {
+  return archive(
+    apiGet<ClinicList>(`/clinics?page=${page}&pageSize=20`, locale, ARCHIVE_CACHE('clinics')),
+  );
+}
+
+export function getClinic(locale: string, id: string): Promise<ClinicSession | null> {
+  return archive(
+    apiGet<ClinicSession>(
+      `/clinics/${encodeURIComponent(id)}`,
+      locale,
+      ARCHIVE_CACHE(`clinic:${id}`),
+    ),
+  );
+}
+
+export async function getClinicSubmissions(
+  locale: string,
+  sessionId: string,
+  skillTag?: string,
+): Promise<ClinicSubmission[]> {
+  const q = new URLSearchParams({ sessionId, pageSize: '50' });
+  if (skillTag) q.set('skillTag', skillTag);
+  return (
+    (
+      await archive(
+        apiGet<{ items: ClinicSubmission[] }>(
+          `/clinic-submissions?${q}`,
+          locale,
+          ARCHIVE_CACHE(`clinic-submissions:${sessionId}`),
+        ),
+      )
+    )?.items ?? []
+  );
+}
+
+export async function getWorkClinicComments(
+  locale: string,
+  workId: string,
+  clinicSessionId: string,
+): Promise<ClinicComment[]> {
+  const q = new URLSearchParams({
+    targetType: 'WORK',
+    targetId: workId,
+    clinicSessionId,
+    pageSize: '100',
+  });
+  return (
+    (
+      await archive(
+        apiGet<{ items: ClinicComment[] }>(
+          `/comments?${q}`,
+          locale,
+          ARCHIVE_CACHE(`clinic-comments:${clinicSessionId}:${workId}`),
+        ),
+      )
+    )?.items ?? []
   );
 }

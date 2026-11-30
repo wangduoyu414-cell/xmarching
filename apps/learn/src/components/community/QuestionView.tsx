@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BookOpen,
   CheckCircle2,
   Flag,
   MessageCircle,
@@ -27,7 +28,7 @@ import {
 } from '@/lib/community';
 import { imErrorText } from '@/lib/im';
 import { PERSONA_LABEL, sectionLabel } from '@/lib/learn';
-import { useMe } from '@/lib/session';
+import { siteHref, useMe } from '@/lib/session';
 
 /**
  * 问题（参与视图，09 §2.2 `/learn/community/q/[id]`）：结构化背景、回答按“采纳在前、有用数在后”，
@@ -64,6 +65,17 @@ export function QuestionView({ id }: { id: string }) {
         }),
       ),
     enabled: Boolean(me) && queryTitle.length >= 2,
+    staleTime: 60_000,
+  });
+  const relatedCards = useQuery({
+    queryKey: ['post-cards', id],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/posts/{id}/cards', {
+          params: { path: { id }, query: { lang: 'zh-CN' } },
+        }),
+      ),
+    enabled: Boolean(me),
     staleTime: 60_000,
   });
 
@@ -196,9 +208,32 @@ export function QuestionView({ id }: { id: string }) {
         </div>
 
         <aside
-          aria-label="相关问题与圈子"
+          aria-label="相关知识卡与问题"
           className="mt-6 space-y-4 px-4 lg:sticky lg:top-16 lg:mt-0 lg:px-0 lg:pr-4 lg:pt-4"
         >
+          {(relatedCards.data?.length ?? 0) > 0 && (
+            <section className="card-flat px-4 py-3.5">
+              <h2 className="title flex items-center gap-1.5 text-sm text-navy">
+                <BookOpen aria-hidden="true" className="size-4" />
+                相关知识卡
+              </h2>
+              <ul className="mt-2.5 divide-y divide-line">
+                {relatedCards.data!.map((card) => (
+                  <li key={card.id} className="py-2 first:pt-0 last:pb-0">
+                    <a
+                      href={siteHref(`/community/cards/${card.slug}`)}
+                      className="block text-sm font-medium leading-snug text-ink hover:text-navy"
+                    >
+                      {card.title}
+                    </a>
+                    {card.summary && (
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted">{card.summary}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {similarItems.length > 0 && (
             <section className="card-flat px-4 py-3.5">
               <h2 className="title text-sm text-navy">相似问题</h2>

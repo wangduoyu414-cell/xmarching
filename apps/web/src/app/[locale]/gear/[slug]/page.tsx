@@ -2,12 +2,14 @@ import { Box } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { ArchiveActions } from '@/components/archive/ArchiveActions';
 import { ArchiveFace, Badge, Fact } from '@/components/archive/ArchiveBits';
+import { DisclosureBlock } from '@/components/archive/DisclosureBlock';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getGear, getGearCategories, getGearTeams } from '@/lib/api';
+import { getDisclosures, getGear, getGearCategories, getGearTeams } from '@/lib/api';
 import { oneOf } from '@/lib/archive';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
@@ -34,13 +36,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GearDetailPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const [t, gear, categories] = await Promise.all([
+  const [t, ta, gear, categories] = await Promise.all([
     getTranslations('gear'),
+    getTranslations('archive'),
     getGear(locale, slug),
     getGearCategories(locale),
   ]);
   if (!gear) notFound();
-  const teams = await getGearTeams(locale, gear.id);
+  const [teams, disclosures] = await Promise.all([
+    getGearTeams(locale, gear.id),
+    getDisclosures(locale, 'GEAR', gear.id),
+  ]);
   const inUse = teams.filter((team) => team.status === 'IN_USE');
   const category = categories.find((c) => c.code === gear.categoryCode)?.name;
 
@@ -54,6 +60,7 @@ export default async function GearDetailPage({ params }: Props) {
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ArchiveFace name={gear.name} image={gear.images[0]} />
+          <ArchiveActions targetType="GEAR" targetId={gear.id} title={gear.name} />
           {gear.images.length > 1 && (
             <ul className="grid grid-cols-4 gap-2">
               {gear.images.slice(1, 9).map((image) => (
@@ -124,8 +131,19 @@ export default async function GearDetailPage({ params }: Props) {
             ) : (
               <p className="text-muted">{t('teamsEmpty')}</p>
             )}
-            <p className="mt-3 text-xs text-faint">{t('claim')}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
+              <a
+                href={`/learn/manage?gearId=${encodeURIComponent(gear.id)}`}
+                className="btn btn-ghost btn-sm"
+              >
+                {ta('weUseToo')}
+              </a>
+              <p className="text-xs text-faint">{t('claim')}</p>
+            </div>
           </section>
+
+          <DisclosureBlock disclosures={disclosures} />
 
           {gear.organizations.length > 0 && (
             <section>

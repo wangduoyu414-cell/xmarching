@@ -129,3 +129,11 @@ export type EventBroadcast = ResponseData<'/api/v1/events/{id}/broadcast', 'get'
 export type ContentPack = ResponseData<'/api/v1/events/{id}/content-pack', 'get'>;
 export type ResultsDiscussion = ResponseData<'/api/v1/events/{id}/results-discussion', 'get'>;
 export type InquirySummary = ResponseData<'/api/v1/events/{id}/inquiry-summary', 'get'>;
+export type SeasonInquirySummary = ResponseData<'/api/v1/seasons/{year}/inquiry-summary', 'get'>;
+
+/** 装备墙、看片会与点评（WP2.4、WP2.5、FR-57） */
+export type TeamGearItem = ResponseData<'/api/v1/teams/{id}/gear', 'get'>['items'][number];
+export type ClinicSession = ResponseData<'/api/v1/clinics/{id}', 'get'>;
+export type ClinicList = ResponseData<'/api/v1/clinics', 'get'>;
+export type ClinicSubmission = ResponseData<'/api/v1/clinic-submissions', 'get'>['items'][number];
+export type ClinicComment = ResponseData<'/api/v1/comments', 'get'>['items'][number];

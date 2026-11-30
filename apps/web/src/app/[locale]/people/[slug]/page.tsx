@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { ArchiveActions } from '@/components/archive/ArchiveActions';
 import { ArchiveFace, ClaimNote, Fact } from '@/components/archive/ArchiveBits';
 import { Reveal } from '@/components/brand/Reveal';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -70,6 +71,7 @@ export default async function PersonPage({ params }: Props) {
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ArchiveFace name={person.displayName} image={person.avatar} />
+          <ArchiveActions targetType="PERSON" targetId={person.id} title={person.displayName} />
           {place && (
             <dl className="space-y-2 text-sm">
               <Fact label={t('region')}>{place}</Fact>

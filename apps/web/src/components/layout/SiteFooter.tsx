@@ -180,6 +180,12 @@ export function SiteFooter({
                 {t('terms')}
               </Link>
             )}
+            <Link href="/community/rules" className="hover:text-white">
+              {t('rules')}
+            </Link>
+            <Link href="/about/disclosure" className="hover:text-white">
+              {t('disclosure')}
+            </Link>
             {hasLegalNotice && (
               <Link href="/legal/legal-notice" className="hover:text-white">
                 {t('legal')}

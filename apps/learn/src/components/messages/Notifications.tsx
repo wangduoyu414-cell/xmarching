@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
+import { reportActivityEvent } from '@/lib/activity';
 import { api, call } from '@/lib/client';
 import { useMe } from '@/lib/session';
 
@@ -80,14 +81,33 @@ export function NotificationList() {
             </span>
           </>
         );
+        const reportClick = () => {
+          const isDigest = item.key.toLowerCase().includes('digest');
+          reportActivityEvent({
+            type: isDigest ? 'digest_opened' : 'notification_clicked',
+            targetType: 'NOTIFICATION',
+            targetId: item.id,
+            entry: isDigest ? 'DIGEST' : 'NOTICE',
+          });
+        };
         return (
           <li key={item.id}>
             {item.link ? (
-              <a href={item.link} className="flex gap-3 px-4 py-3.5 active:bg-surface">
+              <a
+                href={item.link}
+                onClick={reportClick}
+                className="flex gap-3 px-4 py-3.5 active:bg-surface"
+              >
                 {inner}
               </a>
             ) : (
-              <div className="flex gap-3 px-4 py-3.5">{inner}</div>
+              <button
+                type="button"
+                onClick={reportClick}
+                className="flex w-full gap-3 px-4 py-3.5 text-left active:bg-surface"
+              >
+                {inner}
+              </button>
             )}
           </li>
         );

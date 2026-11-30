@@ -1,12 +1,15 @@
-import { ExternalLink, Info } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { ArchiveActions } from '@/components/archive/ArchiveActions';
 import { ArchiveFace, Badge, ClaimNote, Fact } from '@/components/archive/ArchiveBits';
+import { DisclosureBlock } from '@/components/archive/DisclosureBlock';
+import { SceneCsButton } from '@/components/SceneCsButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import type { AppLocale } from '@/i18n/routing';
-import { getDisclosures, getOrg, getOrgCategories } from '@/lib/api';
+import { getCustomerServices, getDisclosures, getOrg, getOrgCategories } from '@/lib/api';
 import { ORG_TYPES, oneOf } from '@/lib/archive';
 import { regionLabel } from '@/lib/region';
 import { alternateLanguages, shareCard } from '@/lib/seo';
@@ -37,7 +40,10 @@ export default async function OrgPage({ params }: Props) {
     getOrgCategories(locale),
   ]);
   if (!org) notFound();
-  const disclosures = await getDisclosures(locale, 'ORG', org.id);
+  const [disclosures, sceneCs] = await Promise.all([
+    getDisclosures(locale, 'ORG', org.id),
+    getCustomerServices(locale, 'ORG', org.id),
+  ]);
   const names = new Map(categories.map((c) => [c.code, c.name]));
   const type = oneOf(ORG_TYPES, org.type) ? t(`orgType.${org.type}`) : null;
   const place = org.city || regionLabel(org.regionCode, locale);
@@ -48,6 +54,8 @@ export default async function OrgPage({ params }: Props) {
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ArchiveFace name={org.name} image={org.logo} />
+          <ArchiveActions targetType="ORG" targetId={org.id} title={org.name} />
+          <SceneCsButton items={sceneCs} />
           <p className="flex flex-wrap gap-1.5">
             <Badge>{t(`claim.${org.claimStatus}`)}</Badge>
             {org.membershipStatus === 'ACTIVE' && <Badge>{t('joined')}</Badge>}
@@ -80,31 +88,7 @@ export default async function OrgPage({ params }: Props) {
               <p className="whitespace-pre-line leading-relaxed text-ink">{org.intro}</p>
             </section>
           )}
-          {disclosures.length > 0 && (
-            <section aria-labelledby="disclosure-title" className="card px-5 py-4">
-              <h2
-                id="disclosure-title"
-                className="flex items-center gap-2 font-serif text-lg font-bold text-navy"
-              >
-                <Info className="size-5" aria-hidden="true" />
-                {t('disclosure')}
-              </h2>
-              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
-                {disclosures.map((item) => (
-                  <li key={item.id}>
-                    <span className="font-semibold">
-                      {t.has(`relation.${item.relationType}`)
-                        ? t(`relation.${item.relationType}`)
-                        : item.relationType}
-                    </span>
-                    {typeof item.statement === 'string' && item.statement
-                      ? `：${item.statement}`
-                      : ''}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <DisclosureBlock disclosures={disclosures} />
           {org.claimStatus === 'UNCLAIMED' && (
             <ClaimNote
               text={t('unclaimed')}

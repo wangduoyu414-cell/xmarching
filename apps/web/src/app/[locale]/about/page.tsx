@@ -10,6 +10,7 @@ import {
   JoinCallout,
   Leaders,
 } from '@/components/about/AboutSections';
+import { Link } from '@/i18n/navigation';
 import { SocialAccounts } from '@/components/about/SocialAccounts';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { StoryTimeline } from '@/components/home/StoryTimeline';
@@ -38,8 +39,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AboutPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, about, site, footer, experts] = await Promise.all([
+  const [t, ta, about, site, footer, experts] = await Promise.all([
     getTranslations('pages'),
+    getTranslations('archive'),
     getAbout(locale),
     getSite(locale),
     getTranslations('footer'),
@@ -61,6 +63,17 @@ export default async function AboutPage({ params }: Props) {
           <SocialAccounts accounts={site.social} />
         </section>
       )}
+      <section className="container-content py-8">
+        <div className="card flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+          <div>
+            <h2 className="font-serif text-lg font-bold text-navy">{ta('disclosuresPage')}</h2>
+            <p className="mt-1 text-sm text-muted">{ta('disclosuresSub')}</p>
+          </div>
+          <Link href="/about/disclosure" className="btn btn-ghost btn-sm shrink-0">
+            {ta('disclosuresPage')} →
+          </Link>
+        </div>
+      </section>
       <JoinCallout />
     </>
   );

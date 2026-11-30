@@ -9,11 +9,12 @@ import { AwardBadge } from '@/components/review/AwardBadge';
 import { TeamVotes } from '@/components/review/TeamVotes';
 import { WorkTile } from '@/components/review/WorkTile';
 import { ClaimNote } from '@/components/archive/ArchiveBits';
+import { ArchiveActions } from '@/components/archive/ArchiveActions';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getTeam, getTeamShows } from '@/lib/api';
+import { getTeam, getTeamGear, getTeamShows } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -49,10 +50,13 @@ export default async function TeamPage({ params }: Props) {
     getTeam(locale, slug),
   ]);
   if (!team) notFound();
-  const [shows, ta] = await Promise.all([
+  const [shows, teamGear, ta, tg] = await Promise.all([
     getTeamShows(locale, team.id),
+    getTeamGear(locale, team.id),
     getTranslations('archive'),
+    getTranslations('gear'),
   ]);
+  const activeGear = teamGear.filter((g) => g.status === 'IN_USE');
   const type = TYPES.find((item) => item === team.type);
 
   return (
@@ -79,6 +83,7 @@ export default async function TeamPage({ params }: Props) {
               </span>
             )}
           </div>
+          <ArchiveActions targetType="TEAM" targetId={team.id} title={team.name} />
           <dl className="space-y-2 text-sm">
             {type && (
               <div className="flex justify-between gap-3">
@@ -204,6 +209,52 @@ export default async function TeamPage({ params }: Props) {
                   </li>
                 ))}
               </ol>
+            </Reveal>
+          )}
+          {activeGear.length > 0 && (
+            <Reveal as="section">
+              <SectionTitle
+                title={ta('teamGear')}
+                en="Gear Wall"
+                action={
+                  // eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转
+                  <a
+                    href="/learn/manage"
+                    className="text-sm font-semibold text-navy underline-offset-4 hover:underline"
+                  >
+                    {ta('teamGearManage')} →
+                  </a>
+                }
+              />
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {activeGear.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      href={`/gear/${item.gearSlug}`}
+                      className="card flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:border-navy"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-ink">
+                          {item.gearName}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {[
+                            item.sectionCode,
+                            item.sinceYear ? tg('since', { year: item.sinceYear }) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                      {item.verified && (
+                        <span className="shrink-0 rounded-btn bg-surface px-2 py-0.5 text-xs font-semibold text-navy">
+                          {ta('confirmed')}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </Reveal>
           )}
           {team.works.length > 0 && (

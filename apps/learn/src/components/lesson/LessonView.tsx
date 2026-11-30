@@ -18,6 +18,7 @@ import {
   type LessonItem,
   type LessonPlay,
 } from '@/lib/client';
+import { reportActivityEvent } from '@/lib/activity';
 import { beijingToday, type CheckIn, useDayCheckIns } from '@/lib/checkin';
 import { minutes } from '@/lib/learn';
 import { useMe } from '@/lib/session';
@@ -294,6 +295,17 @@ function Playback({ lesson }: { lesson: Lesson }) {
     gcTime: 0,
     retry: false,
   });
+  const reportedStart = useRef<string | null>(null);
+  useEffect(() => {
+    if (!me || !play.isSuccess || reportedStart.current === lesson.id) return;
+    reportedStart.current = lesson.id;
+    reportActivityEvent({
+      type: 'lesson_started',
+      targetType: 'LESSON',
+      targetId: lesson.id,
+      entry: 'COURSE',
+    });
+  }, [me, play.isSuccess, lesson.id]);
   const usesTimeline =
     play.data?.mode === 'TIMELINE' || lesson.kind === 'AVATAR_3D' || lesson.kind === 'DRILL_3D';
   const timeline = useQuery({

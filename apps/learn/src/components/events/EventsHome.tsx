@@ -15,6 +15,7 @@ import {
   useMyEvents,
 } from '@/lib/events';
 import { siteHref, useMe } from '@/lib/session';
+import { InquiriesPanel } from './InquiriesPanel';
 
 const LINKS = [
   { href: siteHref('/season'), icon: CalendarDays, title: '本季赛事' },
@@ -86,6 +87,7 @@ export function EventsHome() {
           )}
         </>
       )}
+      {me && <InquiriesPanel events={rows} />}
       <ul className="mx-4 mt-6 divide-y divide-line rounded-[4px] bg-white">
         {LINKS.map((link) => (
           <li key={link.href}>

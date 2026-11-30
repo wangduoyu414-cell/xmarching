@@ -60,7 +60,9 @@
     "platformDouyin": "Douyin",
     "platformXiaohongshu": "Xiaohongshu (RED)",
     "share": "Seite teilen",
-    "copied": "Link kopiert"
+    "copied": "Link kopiert",
+    "rules": "Regeln",
+    "disclosure": "Offenlegung"
   },
   "home": {
     "pastEvents": "Vergangene Veranstaltungen dieser Saison",
@@ -184,7 +186,9 @@
     "email": "E-Mail",
     "wechat": "WeChat",
     "wechatQr": "WeChat-QR-Code des Kundenservice",
-    "close": "Schließen"
+    "close": "Schließen",
+    "sceneConsult": "Beratung kontaktieren",
+    "sceneHint": "Öffnet den Beratungskontakt mit Referenz zu dieser Seite."
   },
   "pages": {
     "season": "Saison {year}",
@@ -1384,7 +1388,28 @@
     "unclaimedPerson": "Sind Sie das? Beanspruchen Sie diese Seite, um sie mit Ihrem Konto zu verknüpfen und Ihren Werdegang zu sammeln.",
     "teamShows": "Show-Archiv",
     "prev": "Zurück",
-    "next": "Weiter"
+    "next": "Weiter",
+    "follow": "Folgen",
+    "following": "Gefolgt",
+    "sharePoster": "Poster erstellen",
+    "posterModalTitle": "Teilen-Poster",
+    "posterSave": "Poster speichern",
+    "posterCopyLink": "Link kopieren",
+    "posterCopied": "Link kopiert",
+    "posterVerifyCode": "Prüfcode",
+    "posterGenerating": "Poster wird erstellt...",
+    "posterBusy": "Der Poster-Dienst ist ausgelastet. Bitte später erneut versuchen.",
+    "posterRetry": "Erneut versuchen",
+    "posterClose": "Schließen",
+    "teamGear": "Ausrüstungswand",
+    "teamGearEmpty": "Diese Gruppe hat noch keine Ausrüstung hinterlegt.",
+    "teamGearManage": "Ausrüstung verwalten",
+    "weUseToo": "Wir nutzen das auch",
+    "disclosuresPage": "Interessen- und Sponsoring-Offenlegung",
+    "disclosuresSub": "Öffentliche Offenlegung von Vertriebs-, Mitorganisations-, Sponsoring- oder Eigenbetriebsbeziehungen.",
+    "disclosuresEmpty": "Derzeit liegen keine aktiven Offenlegungen vor.",
+    "disclosureTargets": "Betroffene Einträge",
+    "showCooldownNote": "Ergebnisdiskussion und Anfragen"
   },
   "community": {
     "title": "Community",
@@ -1437,7 +1462,9 @@
       "GEAR": "Ausrüstung",
       "CARD": "Wissen",
       "CLINIC": "Kliniken"
-    }
+    },
+    "clinics": "Video-Clinics",
+    "rules": "Regeln & Governance"
   },
   "qa": {
     "title": "Fragen & Antworten",
@@ -1471,7 +1498,8 @@
       "JUDGE": "Juror",
       "ORG_MEMBER": "Organisationsmitglied",
       "ENTHUSIAST": "Fan"
-    }
+    },
+    "relatedCards": "Zugehörige Wissenskarten"
   },
   "opportunity": {
     "title": "Gelegenheiten",
@@ -1599,5 +1627,52 @@
   "sponsor": {
     "label": "Sponsor",
     "note": "Sponsoren nehmen keinen Einfluss auf Inhalte oder Bewertung."
+  },
+  "clinics": {
+    "title": "Video-Clinics",
+    "sub": "Fachleute kommentieren Proben- und Wettkampfvideos mit Zeitmarken als dauerhafte Lernreferenz.",
+    "empty": "Noch keine öffentlichen Clinics.",
+    "back": "Alle Clinics",
+    "allSkills": "Alle Fähigkeiten",
+    "submissions": "Einsendungen & Feedback",
+    "submissionsEmpty": "Keine öffentlichen Einsendungen für diesen Filter.",
+    "questions": "Fragen an das Panel",
+    "critiques": "Zeitmarken-Feedback",
+    "critiquesEmpty": "Noch kein öffentliches Feedback.",
+    "playVideo": "Video laden",
+    "loadingVideo": "Video wird geladen...",
+    "videoError": "Video kann derzeit nicht abgespielt werden.",
+    "submitInAcademy": "In der Akademie teilnehmen",
+    "watchLive": "Live-Clinic öffnen",
+    "reviewCount": "{count, plural, one {# Kommentar} other {# Kommentare}}",
+    "mode": {
+      "ASYNC": "Asynchron",
+      "LIVE": "Live"
+    },
+    "status": {
+      "DRAFT": "Entwurf",
+      "OPEN": "Offen",
+      "CLOSED": "Geschlossen",
+      "PUBLISHED": "Veröffentlicht"
+    }
+  },
+  "rules": {
+    "title": "Community-Regeln & Governance",
+    "sub": "Klare Teilnahmeregeln und vierteljährliche Governance-Berichte.",
+    "rulesTab": "Regeln",
+    "governanceTab": "Quartalsbericht",
+    "rulesEmpty": "Die Regeln werden derzeit vorbereitet.",
+    "governanceEmpty": "Der Quartalsbericht wird nach Prüfung veröffentlicht.",
+    "version": "Version {version}"
+  },
+  "inquirySummary": {
+    "title": "Zusammenfassung der Ergebnisanfragen {year}",
+    "sub": "Anonymisierte Zusammenfassungen nach Abschluss aller Saisonwettbewerbe.",
+    "notPublishedTitle": "Noch nicht veröffentlicht",
+    "notPublishedBody": "Anonymisierte Zusammenfassungen erscheinen erst nach Saisonende.",
+    "viewSeason": "Zurück zur Saison {year}",
+    "viewSummary": "Saison-Anfragen",
+    "totalAnswered": "{answered} von {total} Anfragen beantwortet",
+    "noItems": "Keine öffentlichen Zusammenfassungspunkte."
   }
 }

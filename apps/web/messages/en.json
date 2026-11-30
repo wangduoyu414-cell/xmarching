@@ -60,7 +60,9 @@
     "platformDouyin": "Douyin",
     "platformXiaohongshu": "Xiaohongshu (RED)",
     "share": "Share this page",
-    "copied": "Link copied"
+    "copied": "Link copied",
+    "rules": "Community Rules",
+    "disclosure": "Disclosures"
   },
   "home": {
     "pastEvents": "Past events this season",
@@ -184,7 +186,9 @@
     "email": "Email",
     "wechat": "WeChat",
     "wechatQr": "WeChat support QR code",
-    "close": "Close"
+    "close": "Close",
+    "sceneConsult": "Contact Advisor",
+    "sceneHint": "Opens advisor contact with this page reference attached."
   },
   "pages": {
     "season": "{year} Season",
@@ -1384,7 +1388,28 @@
     "unclaimedPerson": "Is this you? Claim this page to link it to your account and start collecting your record.",
     "teamShows": "Show archive",
     "prev": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "follow": "Follow",
+    "following": "Following",
+    "sharePoster": "Share Poster",
+    "posterModalTitle": "Share Poster",
+    "posterSave": "Save Poster",
+    "posterCopyLink": "Copy Verify Link",
+    "posterCopied": "Link Copied",
+    "posterVerifyCode": "Verify code",
+    "posterGenerating": "Generating poster...",
+    "posterBusy": "Poster service is busy. Please retry shortly.",
+    "posterRetry": "Retry",
+    "posterClose": "Close",
+    "teamGear": "Gear Wall",
+    "teamGearEmpty": "No equipment has been listed by this band yet.",
+    "teamGearManage": "Manage Band Gear",
+    "weUseToo": "We Use This Too",
+    "disclosuresPage": "Conflict & Sponsorship Disclosures",
+    "disclosuresSub": "Public disclosures of agency, distribution, co-organization, sponsorship, or self-operated relationships with the alliance.",
+    "disclosuresEmpty": "There are currently no active public disclosures.",
+    "disclosureTargets": "Related Entities",
+    "showCooldownNote": "Results Discussion & Inquiry Window"
   },
   "community": {
     "title": "Community",
@@ -1437,7 +1462,9 @@
       "GEAR": "Gear",
       "CARD": "Knowledge",
       "CLINIC": "Clinics"
-    }
+    },
+    "clinics": "Video Clinics",
+    "rules": "Rules & Governance"
   },
   "qa": {
     "title": "Q&A",
@@ -1471,7 +1498,8 @@
       "JUDGE": "Judge",
       "ORG_MEMBER": "Organization member",
       "ENTHUSIAST": "Enthusiast"
-    }
+    },
+    "relatedCards": "Related Knowledge Cards"
   },
   "opportunity": {
     "title": "Opportunities",
@@ -1599,5 +1627,52 @@
   "sponsor": {
     "label": "Sponsor",
     "note": "Sponsors do not influence editorial content or judging."
+  },
+  "clinics": {
+    "title": "Video Clinics",
+    "sub": "Experts review rehearsal and field videos with timestamped critiques, turning recurring issues into lasting references.",
+    "empty": "No public clinic sessions yet.",
+    "back": "All Clinics",
+    "allSkills": "All Skills",
+    "submissions": "Submissions & Critiques",
+    "submissionsEmpty": "No public submissions match this filter.",
+    "questions": "Questions for Review",
+    "critiques": "Timestamped Critiques",
+    "critiquesEmpty": "No public critiques yet.",
+    "playVideo": "Load & Play Video",
+    "loadingVideo": "Loading playback stream...",
+    "videoError": "Unable to load playback right now. Sign in or try again later.",
+    "submitInAcademy": "Submit or Review in Academy",
+    "watchLive": "Open Live Clinic Room",
+    "reviewCount": "{count, plural, one {# critique} other {# critiques}}",
+    "mode": {
+      "ASYNC": "Async Clinic",
+      "LIVE": "Live Clinic"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "OPEN": "Open",
+      "CLOSED": "Closed",
+      "PUBLISHED": "Published"
+    }
+  },
+  "rules": {
+    "title": "Community Rules & Governance",
+    "sub": "Clear participation standards and quarterly governance updates protecting every band member and minor.",
+    "rulesTab": "Community Rules",
+    "governanceTab": "Quarterly Governance Report",
+    "rulesEmpty": "Community rules are being prepared for publication.",
+    "governanceEmpty": "Quarterly governance report will be published after review.",
+    "version": "Version {version}"
+  },
+  "inquirySummary": {
+    "title": "{year} Season Score Inquiry Summary",
+    "sub": "Anonymized score inquiry summaries reviewed and published after all season events conclude.",
+    "notPublishedTitle": "Not Yet Published",
+    "notPublishedBody": "Anonymized summaries are published only after the entire season ends and passes manual review. Private inquiries are never exposed.",
+    "viewSeason": "Back to {year} Season",
+    "viewSummary": "Season Inquiry Summary",
+    "totalAnswered": "{answered} of {total} inquiries answered",
+    "noItems": "No public summary items for this event."
   }
 }

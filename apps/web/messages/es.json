@@ -60,7 +60,9 @@
     "platformDouyin": "Douyin",
     "platformXiaohongshu": "Xiaohongshu (RED)",
     "share": "Compartir esta página",
-    "copied": "Enlace copiado"
+    "copied": "Enlace copiado",
+    "rules": "Normas",
+    "disclosure": "Transparencia"
   },
   "home": {
     "pastEvents": "Eventos de esta temporada",
@@ -184,7 +186,9 @@
     "email": "Correo",
     "wechat": "WeChat",
     "wechatQr": "Código QR de atención por WeChat",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "sceneConsult": "Consultar asesor",
+    "sceneHint": "Abre el contacto del asesor con la referencia de esta página."
   },
   "pages": {
     "season": "Temporada {year}",
@@ -1384,7 +1388,28 @@
     "unclaimedPerson": "¿Eres tú? Reclama esta página para vincularla a tu cuenta y empezar a reunir tu trayectoria.",
     "teamShows": "Archivo de espectáculos",
     "prev": "Anterior",
-    "next": "Siguiente"
+    "next": "Siguiente",
+    "follow": "Seguir",
+    "following": "Siguiendo",
+    "sharePoster": "Crear póster",
+    "posterModalTitle": "Póster para compartir",
+    "posterSave": "Guardar póster",
+    "posterCopyLink": "Copiar enlace",
+    "posterCopied": "Enlace copiado",
+    "posterVerifyCode": "Código",
+    "posterGenerating": "Generando póster...",
+    "posterBusy": "El servicio de pósteres está ocupado. Inténtalo pronto.",
+    "posterRetry": "Reintentar",
+    "posterClose": "Cerrar",
+    "teamGear": "Muro de equipamiento",
+    "teamGearEmpty": "Esta agrupación aún no ha registrado equipamiento.",
+    "teamGearManage": "Gestionar equipamiento",
+    "weUseToo": "Nosotros también lo usamos",
+    "disclosuresPage": "Declaraciones de intereses y patrocinio",
+    "disclosuresSub": "Divulgación pública de relaciones de agencia, distribución, coorganización, patrocinio u operación propia.",
+    "disclosuresEmpty": "Actualmente no hay declaraciones públicas activas.",
+    "disclosureTargets": "Entidades relacionadas",
+    "showCooldownNote": "Debate de resultados y consultas"
   },
   "community": {
     "title": "Comunidad",
@@ -1437,7 +1462,9 @@
       "GEAR": "Equipamiento",
       "CARD": "Conocimiento",
       "CLINIC": "Clínicas"
-    }
+    },
+    "clinics": "Clínicas de video",
+    "rules": "Normas y gobernanza"
   },
   "qa": {
     "title": "Preguntas",
@@ -1471,7 +1498,8 @@
       "JUDGE": "Juez",
       "ORG_MEMBER": "Miembro de organización",
       "ENTHUSIAST": "Aficionado"
-    }
+    },
+    "relatedCards": "Fichas relacionadas"
   },
   "opportunity": {
     "title": "Oportunidades",
@@ -1599,5 +1627,52 @@
   "sponsor": {
     "label": "Patrocinio",
     "note": "Los patrocinadores no influyen en el contenido ni en el jurado."
+  },
+  "clinics": {
+    "title": "Clínicas de video",
+    "sub": "Expertos revisan videos con comentarios por marca de tiempo para compartir referencias técnicas.",
+    "empty": "Aún no hay sesiones públicas.",
+    "back": "Volver a clínicas",
+    "allSkills": "Todas las habilidades",
+    "submissions": "Entregas y comentarios",
+    "submissionsEmpty": "No hay entregas públicas para este filtro.",
+    "questions": "Preguntas de revisión",
+    "critiques": "Comentarios por tiempo",
+    "critiquesEmpty": "Aún no hay comentarios públicos.",
+    "playVideo": "Cargar y reproducir",
+    "loadingVideo": "Cargando video...",
+    "videoError": "No se pudo reproducir el video ahora.",
+    "submitInAcademy": "Participar en la Academia",
+    "watchLive": "Entrar a la sala en vivo",
+    "reviewCount": "{count, plural, one {# comentario} other {# comentarios}}",
+    "mode": {
+      "ASYNC": "Asincrónica",
+      "LIVE": "En vivo"
+    },
+    "status": {
+      "DRAFT": "Borrador",
+      "OPEN": "Abierta",
+      "CLOSED": "Cerrada",
+      "PUBLISHED": "Publicada"
+    }
+  },
+  "rules": {
+    "title": "Normas y gobernanza comunitaria",
+    "sub": "Normas claras y reportes trimestrales para proteger a todos los miembros.",
+    "rulesTab": "Normas comunitarias",
+    "governanceTab": "Informe trimestral",
+    "rulesEmpty": "Las normas comunitarias se publicarán pronto.",
+    "governanceEmpty": "El informe trimestral se publicará tras su revisión.",
+    "version": "Versión {version}"
+  },
+  "inquirySummary": {
+    "title": "Resumen de consultas de la temporada {year}",
+    "sub": "Resúmenes anonimizados publicados tras finalizar todos los eventos de la temporada.",
+    "notPublishedTitle": "Aún no publicado",
+    "notPublishedBody": "Solo se publican resúmenes anonimizados tras el cierre de la temporada.",
+    "viewSeason": "Volver a la temporada {year}",
+    "viewSummary": "Resumen de consultas",
+    "totalAnswered": "{answered} de {total} consultas respondidas",
+    "noItems": "Sin puntos publicados para este evento."
   }
 }

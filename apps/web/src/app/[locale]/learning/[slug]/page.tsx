@@ -5,8 +5,9 @@ import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ArticleView } from '@/components/learning/ArticleView';
 import { ViewCounter } from '@/components/learning/ViewCounter';
+import { SceneCsButton } from '@/components/SceneCsButton';
 import type { AppLocale } from '@/i18n/routing';
-import { getArticle, getSite } from '@/lib/api';
+import { getArticle, getCustomerServices, getSite } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -42,9 +43,15 @@ export default async function ArticlePage({ params }: Props) {
   setRequestLocale(locale);
   const [article, site] = await Promise.all([getArticle(locale, slug), getSite(locale)]);
   if (!article) notFound();
+  const sceneCs = await getCustomerServices(locale, 'COURSE', article.id);
   return (
     <>
       <ArticleView article={article} site={site} />
+      {sceneCs.some((c) => Boolean(c.contactUrl)) && (
+        <div className="container-content mt-6">
+          <SceneCsButton items={sceneCs} />
+        </div>
+      )}
       <ViewCounter slug={slug} />
       <AskLink type="ARTICLE" id={article.id} name={article.title} />
       <EditorialLinks type="ARTICLE" id={article.id} locale={locale} />

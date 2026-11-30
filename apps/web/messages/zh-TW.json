@@ -60,7 +60,9 @@
     "platformDouyin": "抖音",
     "platformXiaohongshu": "小紅書",
     "share": "分享本頁",
-    "copied": "連結已複製"
+    "copied": "連結已複製",
+    "rules": "社區公約",
+    "disclosure": "利益關係說明"
   },
   "home": {
     "pastEvents": "本季賽事回顧",
@@ -184,7 +186,9 @@
     "email": "電子郵件",
     "wechat": "微信",
     "wechatQr": "微信客服 QR Code",
-    "close": "關閉"
+    "close": "關閉",
+    "sceneConsult": "線上諮詢顧問",
+    "sceneHint": "開啟企業微信諮詢視窗，將自動附帶目前頁面編號。"
   },
   "pages": {
     "season": "{year}賽季",
@@ -1384,7 +1388,28 @@
     "unclaimedPerson": "這是你嗎？認領後人物頁會和你的帳號關聯，履歷開始自動匯集。",
     "teamShows": "節目檔案",
     "prev": "上一頁",
-    "next": "下一頁"
+    "next": "下一頁",
+    "follow": "關注",
+    "following": "已關注",
+    "sharePoster": "產生分享海報",
+    "posterModalTitle": "分享海報",
+    "posterSave": "儲存海報",
+    "posterCopyLink": "複製核驗連結",
+    "posterCopied": "已複製連結",
+    "posterVerifyCode": "核驗碼",
+    "posterGenerating": "正在產生海報…",
+    "posterBusy": "目前產生海報人數較多，請稍後重試。",
+    "posterRetry": "重試",
+    "posterClose": "關閉",
+    "teamGear": "在用裝備牆",
+    "teamGearEmpty": "這支樂團還沒有登記在用裝備。",
+    "teamGearManage": "維護本團裝備牆",
+    "weUseToo": "我們也在用",
+    "disclosuresPage": "利益關係與贊助說明",
+    "disclosuresSub": "如實公開與聯盟存在代理、經銷、協辦、贊助或自營關係的對象，供師生、樂團與家長判斷。",
+    "disclosuresEmpty": "目前沒有生效中的公開利益關係說明。",
+    "disclosureTargets": "涉及對象",
+    "showCooldownNote": "成績討論與問詢說明"
   },
   "community": {
     "title": "社群",
@@ -1437,7 +1462,9 @@
       "GEAR": "裝備",
       "CARD": "知識",
       "CLINIC": "看片會"
-    }
+    },
+    "clinics": "看片會",
+    "rules": "社區公約與治理"
   },
   "qa": {
     "title": "問答",
@@ -1471,7 +1498,8 @@
       "JUDGE": "評審",
       "ORG_MEMBER": "機構成員",
       "ENTHUSIAST": "愛好者"
-    }
+    },
+    "relatedCards": "相關知識卡"
   },
   "opportunity": {
     "title": "機會與招募",
@@ -1599,5 +1627,52 @@
   "sponsor": {
     "label": "贊助",
     "note": "贊助方不參與內容編輯與評選"
+  },
+  "clinics": {
+    "title": "看片會",
+    "sub": "專家按時間錨點逐段點評樂團排練與賽場影片，把典型問題沉澱成可復用的教學參考。",
+    "empty": "還沒有公開的看片會場次。",
+    "back": "返回看片會",
+    "allSkills": "全部技能標籤",
+    "submissions": "公開投稿與專家點評",
+    "submissionsEmpty": "這個篩選下還沒有公開投稿。",
+    "questions": "送審想解決的問題",
+    "critiques": "按時間點查看點評",
+    "critiquesEmpty": "還沒有公開點評。",
+    "playVideo": "載入並播放影片",
+    "loadingVideo": "正在取得播放位址…",
+    "videoError": "暫時無法播放這段影片，請登入或稍後再試。",
+    "submitInAcademy": "去學堂投稿 / 點評",
+    "watchLive": "進入學堂看片直播間",
+    "reviewCount": "{count} 則點評",
+    "mode": {
+      "ASYNC": "非同步看片",
+      "LIVE": "即時看片"
+    },
+    "status": {
+      "DRAFT": "籌備中",
+      "OPEN": "徵集中",
+      "CLOSED": "已截止",
+      "PUBLISHED": "已公開"
+    }
+  },
+  "rules": {
+    "title": "社區公約與治理報告",
+    "sub": "清晰透明的討論守則與季度治理彙報，保護每一位樂團成員與未成年人。",
+    "rulesTab": "社區公約",
+    "governanceTab": "季度治理報告",
+    "rulesEmpty": "社區公約正在整理發布。",
+    "governanceEmpty": "季度治理報告將在核對後發布。",
+    "version": "第 {version} 版"
+  },
+  "inquirySummary": {
+    "title": "{year} 賽季成績問詢公開彙總",
+    "sub": "賽季全部賽事結束後，經組委會人工審核去識別化公開的匿名問詢與答覆摘要。",
+    "notPublishedTitle": "該賽季彙總尚未公開",
+    "notPublishedBody": "只有在整季賽事結束並經人工審核後，才會按賽事公開匿名化摘要；私密問詢原文不公開。",
+    "viewSeason": "返回 {year} 賽季",
+    "viewSummary": "賽季成績問詢彙總",
+    "totalAnswered": "共 {total} 則問詢，已答覆 {answered} 則",
+    "noItems": "該場賽事暫無公開摘要條目。"
   }
 }

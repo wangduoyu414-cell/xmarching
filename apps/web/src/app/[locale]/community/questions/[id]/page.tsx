@@ -1,11 +1,11 @@
-import { CheckCircle2, ShieldCheck, ThumbsUp } from 'lucide-react';
+import { BookOpen, CheckCircle2, ShieldCheck, ThumbsUp } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { IdentityLine } from '@/components/community/IdentityLine';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getQuestion, getSpaces } from '@/lib/api';
+import { getPostCards, getQuestion, getSpaces } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; id: string }> };
@@ -28,11 +28,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function QuestionPage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const [t, format, q, spaces] = await Promise.all([
+  const [t, format, q, spaces, relatedCards] = await Promise.all([
     getTranslations('qa'),
     getFormatter(),
     getQuestion(locale, id),
     getSpaces(locale),
+    getPostCards(locale, id),
   ]);
   if (!q || q.type !== 'QUESTION') notFound();
   const answers = [...q.answers].sort(
@@ -130,6 +131,30 @@ export default async function QuestionPage({ params }: Props) {
           <p className="mt-4 text-muted">{t('noAnswers')}</p>
         )}
       </section>
+
+      {relatedCards.length > 0 && (
+        <section className="mt-10 max-w-3xl">
+          <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-navy">
+            <BookOpen aria-hidden="true" className="size-5" />
+            {t('relatedCards')}
+          </h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {relatedCards.map((card) => (
+              <li key={card.id}>
+                <Link
+                  href={`/community/cards/${card.slug}`}
+                  className="card block h-full px-4 py-3.5 transition-colors hover:border-navy"
+                >
+                  <p className="font-serif font-bold text-navy">{card.title}</p>
+                  {card.summary && (
+                    <p className="mt-1 line-clamp-2 text-sm text-muted">{card.summary}</p>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -6,13 +6,14 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { FlagTag } from '@/components/brand/FlagTag';
 import { RichContent } from '@/components/RichContent';
+import { SceneCsButton } from '@/components/SceneCsButton';
 import { ServiceContact } from '@/components/ServiceContact';
 import { ProductGallery } from '@/components/shop/ProductGallery';
 import { ProductPurchase } from '@/components/shop/ProductPurchase';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getProduct } from '@/lib/api';
+import { getCustomerServices, getProduct } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -42,6 +43,7 @@ export default async function ProductPage({ params }: Props) {
   setRequestLocale(locale);
   const [t, product] = await Promise.all([getTranslations('shop'), getProduct(locale, slug)]);
   if (!product) notFound();
+  const sceneCs = await getCustomerServices(locale, 'SHOP', product.id);
   const images = product.images.length > 0 ? product.images : product.cover ? [product.cover] : [];
 
   return (
@@ -69,6 +71,7 @@ export default async function ProductPage({ params }: Props) {
           {product.subtitle && <p className="mt-2 text-muted">{product.subtitle}</p>}
           <div className="mt-6 border-t border-dashed border-line pt-6">
             <ProductPurchase product={product} />
+            <SceneCsButton items={sceneCs} className="mt-4" />
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { ArchiveActions } from '@/components/archive/ArchiveActions';
 import { ArchiveFace, Badge, Fact } from '@/components/archive/ArchiveBits';
 import { Reveal } from '@/components/brand/Reveal';
 import { AwardBadge } from '@/components/review/AwardBadge';
@@ -9,7 +10,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getShow } from '@/lib/api';
+import { getResultsDiscussion, getShow } from '@/lib/api';
+import { oneOf } from '@/lib/archive';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 import type { ShowCredit } from '@/lib/types';
 
@@ -34,12 +36,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ShowPage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const [t, format, show] = await Promise.all([
+  const [t, te, format, show] = await Promise.all([
     getTranslations('archive'),
+    getTranslations('eventExtras'),
     getFormatter(),
     getShow(locale, id),
   ]);
   if (!show) notFound();
+  const uniqueEventIds = [...new Set(show.results.map((r) => r.event.id))];
+  const discussions = await Promise.all(
+    uniqueEventIds.map(async (eventId) => ({
+      eventId,
+      event: show.results.find((r) => r.event.id === eventId)!.event,
+      discussion: await getResultsDiscussion(locale, eventId),
+    })),
+  );
+  const activeDiscussions = discussions.filter(
+    (item) =>
+      item.discussion &&
+      (item.discussion.cooldownActive ||
+        item.discussion.inquiryEnabled ||
+        item.discussion.resultsPublishedAt),
+  );
+  const RULES = ['OFF', 'VERIFIED_TRUST_1', 'ADULTS'] as const;
+  const dt = (v: string) =>
+    format.dateTime(new Date(v), { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
     <>
@@ -59,6 +80,7 @@ export default async function ShowPage({ params }: Props) {
       <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ArchiveFace name={show.title} image={show.cover} />
+          <ArchiveActions targetType="SHOW" targetId={show.id} title={show.title} />
           <dl className="space-y-2 text-sm">
             <Fact label={t('team')}>
               <Link href={`/teams/${show.team.slug}`} className="text-navy hover:underline">
@@ -146,6 +168,38 @@ export default async function ShowPage({ params }: Props) {
                   </li>
                 ))}
               </ol>
+              {activeDiscussions.length > 0 && (
+                <div className="mt-4 space-y-3">
+                  {activeDiscussions.map(({ eventId, event, discussion }) => (
+                    <div
+                      key={eventId}
+                      className="card space-y-1.5 px-4 py-3 text-sm leading-relaxed"
+                    >
+                      <p className="font-semibold text-navy">
+                        {event.name} · {t('showCooldownNote')}
+                      </p>
+                      {discussion!.cooldownActive && discussion!.cooldownUntil && (
+                        <p>
+                          <b className="text-navy">
+                            {te('cooldown', { date: dt(discussion!.cooldownUntil) })}
+                          </b>
+                          {oneOf(RULES, discussion!.postingRule) && (
+                            <span className="ml-1">{te(`rule.${discussion!.postingRule}`)}</span>
+                          )}
+                        </p>
+                      )}
+                      {discussion!.inquiryEnabled && discussion!.submitUntil && (
+                        <p className="text-muted">
+                          {te('inquiry', {
+                            date: dt(discussion!.submitUntil),
+                            days: discussion!.answerDays,
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </Reveal>
           )}
 

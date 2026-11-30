@@ -60,7 +60,9 @@
     "platformDouyin": "抖音（Douyin）",
     "platformXiaohongshu": "小紅書（RED）",
     "share": "このページを共有",
-    "copied": "リンクをコピーしました"
+    "copied": "リンクをコピーしました",
+    "rules": "コミュニティ規約",
+    "disclosure": "利害関係開示"
   },
   "home": {
     "pastEvents": "今季の大会記録",
@@ -184,7 +186,9 @@
     "email": "メール",
     "wechat": "WeChat",
     "wechatQr": "WeChatサポートのQRコード",
-    "close": "閉じる"
+    "close": "閉じる",
+    "sceneConsult": "担当者に相談する",
+    "sceneHint": "相談窓口を開き、現在のページ番号を自動で引き継ぎます。"
   },
   "pages": {
     "season": "{year}シーズン",
@@ -1384,7 +1388,28 @@
     "unclaimedPerson": "ご本人ですか？申請すると、このページがアカウントと結び付き、経歴が自動でまとまります。",
     "teamShows": "ショーの記録",
     "prev": "前へ",
-    "next": "次へ"
+    "next": "次へ",
+    "follow": "フォロー",
+    "following": "フォロー中",
+    "sharePoster": "共有ポスター作成",
+    "posterModalTitle": "共有ポスター",
+    "posterSave": "ポスターを保存",
+    "posterCopyLink": "検証リンクをコピー",
+    "posterCopied": "コピーしました",
+    "posterVerifyCode": "検証コード",
+    "posterGenerating": "ポスターを作成中…",
+    "posterBusy": "ポスター作成が混み合っています。しばらくしてから再試行してください。",
+    "posterRetry": "再試行",
+    "posterClose": "閉じる",
+    "teamGear": "使用機材ウォール",
+    "teamGearEmpty": "この団体はまだ使用機材を登録していません。",
+    "teamGearManage": "団体の機材を管理",
+    "weUseToo": "私たちも使っています",
+    "disclosuresPage": "利害関係・協賛の開示",
+    "disclosuresSub": "連盟と代理・販売・共催・協賛・直営関係にある対象を公開し、透明な判断に役立てます。",
+    "disclosuresEmpty": "現在公開中の利害関係説明はありません。",
+    "disclosureTargets": "関連対象",
+    "showCooldownNote": "結果議論・照会ルール"
   },
   "community": {
     "title": "コミュニティ",
@@ -1437,7 +1462,9 @@
       "GEAR": "機材",
       "CARD": "ナレッジ",
       "CLINIC": "講評会"
-    }
+    },
+    "clinics": "映像クリニック",
+    "rules": "コミュニティ規約と運営"
   },
   "qa": {
     "title": "Q&A",
@@ -1471,7 +1498,8 @@
       "JUDGE": "審査員",
       "ORG_MEMBER": "団体メンバー",
       "ENTHUSIAST": "愛好者"
-    }
+    },
+    "relatedCards": "関連知識カード"
   },
   "opportunity": {
     "title": "募集・機会",
@@ -1599,5 +1627,52 @@
   "sponsor": {
     "label": "スポンサー",
     "note": "スポンサーは編集内容や審査に関与しません。"
+  },
+  "clinics": {
+    "title": "映像クリニック",
+    "sub": "専門家がタイムスタンプ付きで演奏・演技映像を講評し、典型的な課題を学びの資産にします。",
+    "empty": "公開中の映像クリニックはまだありません。",
+    "back": "一覧へ戻る",
+    "allSkills": "すべてのスキル",
+    "submissions": "投稿と講評",
+    "submissionsEmpty": "該当する公開投稿はありません。",
+    "questions": "相談内容",
+    "critiques": "タイムスタンプ講評",
+    "critiquesEmpty": "公開講評はまだありません。",
+    "playVideo": "動画を読み込む",
+    "loadingVideo": "再生URLを取得中…",
+    "videoError": "現在再生できません。ログインするか後ほどお試しください。",
+    "submitInAcademy": "学堂で投稿・講評する",
+    "watchLive": "ライブ会場へ",
+    "reviewCount": "{count} 件の講評",
+    "mode": {
+      "ASYNC": "非同期",
+      "LIVE": "ライブ"
+    },
+    "status": {
+      "DRAFT": "準備中",
+      "OPEN": "募集中",
+      "CLOSED": "締切",
+      "PUBLISHED": "公開済"
+    }
+  },
+  "rules": {
+    "title": "コミュニティ規約と運営報告",
+    "sub": "明確な参加ルールと四半期ごとの運営報告を公開しています。",
+    "rulesTab": "コミュニティ規約",
+    "governanceTab": "四半期運営報告",
+    "rulesEmpty": "コミュニティ規約は現在公開準備中です。",
+    "governanceEmpty": "四半期運営報告は確認後に公開されます。",
+    "version": "第 {version} 版"
+  },
+  "inquirySummary": {
+    "title": "{year} シーズン結果照会まとめ",
+    "sub": "全大会終了後に運営が確認・匿名化して公開する結果照会のまとめです。",
+    "notPublishedTitle": "まだ公開されていません",
+    "notPublishedBody": "シーズン終了後の確認を経て匿名要約のみ公開されます。個別の原文は公開されません。",
+    "viewSeason": "{year} シーズンへ戻る",
+    "viewSummary": "シーズン結果照会まとめ",
+    "totalAnswered": "照会 {total} 件中 {answered} 件回答済",
+    "noItems": "公開要約項目はありません。"
   }
 }

@@ -45,7 +45,13 @@ const TYPE_LABEL = { REGION: '区域', SCHOOL: '学校', TEAM: '乐团' } as con
  * 学校与乐团管理（09 §2.1 `/learn/manage`，WP1.3、WP1.8）：
  * 乐团管理员处理入团申请、邀请码、成员和声部；学校管理员审核学生的学校归属；区域负责人审核新学校。
  */
-export function ManageHome({ initial }: { initial?: string }) {
+export function ManageHome({
+  initial,
+  initialGearId,
+}: {
+  initial?: string;
+  initialGearId?: string;
+}) {
   const { me, loading } = useMe();
   const scopes = useScopes(me);
   const list = managed(scopes.data ?? []);
@@ -95,7 +101,7 @@ export function ManageHome({ initial }: { initial?: string }) {
             {scope.name} · 你是{ROLE_LABEL[scope.role]}
           </p>
           {scope.type === 'TEAM' ? (
-            <TeamPanel teamId={scope.id} />
+            <TeamPanel teamId={scope.id} initialGearId={initialGearId} />
           ) : scope.type === 'SCHOOL' ? (
             <SchoolPanel schoolId={scope.id} />
           ) : (

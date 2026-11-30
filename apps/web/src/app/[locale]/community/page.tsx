@@ -83,6 +83,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
     { href: '/teams', icon: 'tenors', title: t('teams') },
     { href: '/orgs', icon: 'marimba', title: t('orgs') },
     { href: '/gear', icon: 'snare', title: tg('title') },
+    { href: '/community/clinics', icon: 'mace', title: t('clinics') },
     ...(overview.yearbookPublished
       ? [
           {
@@ -94,6 +95,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
       : []),
     { href: '/experts', icon: 'mace', title: t('experts') },
     { href: '/review', icon: 'cymbals', title: t('review') },
+    { href: '/community/rules', icon: 'flag', title: t('rules') },
   ];
   const chip = (active: boolean) =>
     active ? 'border-navy bg-navy text-white' : 'border-line bg-card text-ink hover:border-navy';

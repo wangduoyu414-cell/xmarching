@@ -60,7 +60,9 @@
     "platformDouyin": "더우인",
     "platformXiaohongshu": "샤오훙수",
     "share": "페이지 공유",
-    "copied": "링크를 복사했습니다"
+    "copied": "링크를 복사했습니다",
+    "rules": "커뮤니티 규약",
+    "disclosure": "이해관계 고지"
   },
   "home": {
     "pastEvents": "이번 시즌 지난 대회",
@@ -184,7 +186,9 @@
     "email": "이메일",
     "wechat": "WeChat",
     "wechatQr": "WeChat 고객센터 QR 코드",
-    "close": "닫기"
+    "close": "닫기",
+    "sceneConsult": "상담 연결",
+    "sceneHint": "상담 창을 열며 현재 페이지 번호가 함께 전달됩니다."
   },
   "pages": {
     "season": "{year} 시즌",
@@ -1384,7 +1388,28 @@
     "unclaimedPerson": "본인이신가요? 신청하면 이 페이지가 계정과 연결되고 이력이 자동으로 모입니다.",
     "teamShows": "쇼 기록",
     "prev": "이전",
-    "next": "다음"
+    "next": "다음",
+    "follow": "팔로우",
+    "following": "팔로잉",
+    "sharePoster": "공유 포스터 만들기",
+    "posterModalTitle": "공유 포스터",
+    "posterSave": "포스터 저장",
+    "posterCopyLink": "확인 링크 복사",
+    "posterCopied": "복사됨",
+    "posterVerifyCode": "확인 코드",
+    "posterGenerating": "포스터 생성 중…",
+    "posterBusy": "포스터 생성 요청이 많습니다. 잠시 후 다시 시도해 주세요.",
+    "posterRetry": "다시 시도",
+    "posterClose": "닫기",
+    "teamGear": "사용 장비 월",
+    "teamGearEmpty": "이 단체가 등록한 사용 장비가 아직 없습니다.",
+    "teamGearManage": "단체 장비 관리",
+    "weUseToo": "우리도 사용 중",
+    "disclosuresPage": "이해관계 및 후원 고지",
+    "disclosuresSub": "연맹과 대리, 유통, 공동주최, 후원 또는 직영 관계가 있는 대상을 투명하게 공개합니다.",
+    "disclosuresEmpty": "현재 공개된 이해관계 고지가 없습니다.",
+    "disclosureTargets": "관련 대상",
+    "showCooldownNote": "성적 토론 및 문의 안내"
   },
   "community": {
     "title": "커뮤니티",
@@ -1437,7 +1462,9 @@
       "GEAR": "장비",
       "CARD": "지식",
       "CLINIC": "영상 클리닉"
-    }
+    },
+    "clinics": "영상 클리닉",
+    "rules": "커뮤니티 규약 및 운영"
   },
   "qa": {
     "title": "Q&A",
@@ -1471,7 +1498,8 @@
       "JUDGE": "심사위원",
       "ORG_MEMBER": "기관 구성원",
       "ENTHUSIAST": "애호가"
-    }
+    },
+    "relatedCards": "관련 지식 카드"
   },
   "opportunity": {
     "title": "기회와 모집",
@@ -1599,5 +1627,52 @@
   "sponsor": {
     "label": "후원",
     "note": "후원사는 콘텐츠 편집 및 심사에 관여하지 않습니다."
+  },
+  "clinics": {
+    "title": "영상 클리닉",
+    "sub": "전문가가 타임스탬프 기준으로 리허설과 경연 영상을 피드백하여 핵심 과제를 정리합니다.",
+    "empty": "공개된 영상 클리닉이 아직 없습니다.",
+    "back": "클리닉 목록",
+    "allSkills": "전체 기술 태그",
+    "submissions": "제출작 및 피드백",
+    "submissionsEmpty": "해당 필터의 공개 제출작이 없습니다.",
+    "questions": "질문 내용",
+    "critiques": "타임스탬프 피드백",
+    "critiquesEmpty": "공개 피드백이 아직 없습니다.",
+    "playVideo": "영상 불러오기",
+    "loadingVideo": "재생 주소 확인 중…",
+    "videoError": "영상을 재생할 수 없습니다. 로그인하거나 잠시 후 다시 시도하세요.",
+    "submitInAcademy": "아카데미에서 제출/피드백",
+    "watchLive": "라이브 클리닉 입장",
+    "reviewCount": "피드백 {count}건",
+    "mode": {
+      "ASYNC": "비동기",
+      "LIVE": "라이브"
+    },
+    "status": {
+      "DRAFT": "준비 중",
+      "OPEN": "모집 중",
+      "CLOSED": "마감",
+      "PUBLISHED": "공개됨"
+    }
+  },
+  "rules": {
+    "title": "커뮤니티 규약 및 운영 보고",
+    "sub": "모든 단원과 미성년자를 보호하기 위한 참여 기준과 분기 운영 보고서입니다.",
+    "rulesTab": "커뮤니티 규약",
+    "governanceTab": "분기 운영 보고",
+    "rulesEmpty": "커뮤니티 규약을 준비 중입니다.",
+    "governanceEmpty": "분기 운영 보고서는 검토 후 공개됩니다.",
+    "version": "버전 {version}"
+  },
+  "inquirySummary": {
+    "title": "{year} 시즌 성적 문의 공개 요약",
+    "sub": "시즌 모든 경연 종료 후 검토를 거쳐 익명 공개되는 성적 문의 요약입니다.",
+    "notPublishedTitle": "아직 공개되지 않았습니다",
+    "notPublishedBody": "시즌 전체 종료 및 검토 후 익명 요약만 공개되며 개별 원문은 공개되지 않습니다.",
+    "viewSeason": "{year} 시즌으로",
+    "viewSummary": "시즌 성적 문의 요약",
+    "totalAnswered": "전체 {total}건 중 {answered}건 답변 완료",
+    "noItems": "공개 요약 항목이 없습니다."
   }
 }

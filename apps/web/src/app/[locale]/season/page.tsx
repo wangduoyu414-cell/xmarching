@@ -19,7 +19,13 @@ import { Link } from '@/i18n/navigation';
 import { calendarQuarters } from '@/lib/event-dates';
 import { fileSize } from '@/lib/file-size';
 import type { AppLocale } from '@/i18n/routing';
-import { getArticles, getCurrentSeason, getSeason, getSite } from '@/lib/api';
+import {
+  getArticles,
+  getCurrentSeason,
+  getSeason,
+  getSeasonInquirySummary,
+  getSite,
+} from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Scope = 'all' | 'alliance' | 'global';
@@ -94,12 +100,16 @@ async function PageContent({ params, searchParams }: Props) {
   const global = events.filter((event) => !isAllianceEvent(event));
   const shown = scope === 'alliance' ? alliance : scope === 'global' ? global : events;
   const quarters = calendarQuarters(shown);
-  const news = await getArticles(locale, {
-    season: season.year,
-    channel: 'NEWS',
-    page: 1,
-    pageSize: 3,
-  }).catch(() => null);
+  const [news, ti, inquirySummary] = await Promise.all([
+    getArticles(locale, {
+      season: season.year,
+      channel: 'NEWS',
+      page: 1,
+      pageSize: 3,
+    }).catch(() => null),
+    getTranslations('inquirySummary'),
+    getSeasonInquirySummary(locale, season.year),
+  ]);
   const seasons = [...season.seasons].sort((a, b) => b.year - a.year);
   const filters: { scope: Scope; label: string; count: number }[] = [
     { scope: 'all', label: t('filterAll'), count: events.length },
@@ -283,6 +293,18 @@ async function PageContent({ params, searchParams }: Props) {
             <section className="card p-5">
               <h2 className="mb-3 font-serif text-lg font-bold text-navy">{t('noticeTitle')}</h2>
               <RichContent html={season.notice} className="text-sm" />
+            </section>
+          )}
+          {inquirySummary?.published && (
+            <section className="card p-5">
+              <h2 className="font-serif text-lg font-bold text-navy">{ti('viewSummary')}</h2>
+              <p className="mt-1.5 text-sm text-muted">{ti('sub')}</p>
+              <Link
+                href={`/seasons/${season.year}/inquiry-summary`}
+                className="link-yard mt-3 inline-block text-sm font-semibold"
+              >
+                {ti('viewSummary')} →
+              </Link>
             </section>
           )}
           {season.registrationContacts.length > 0 && (

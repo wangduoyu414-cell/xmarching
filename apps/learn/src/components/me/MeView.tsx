@@ -163,6 +163,7 @@ export function MeView() {
         <ul className="card-flat divide-y divide-line">
           {[
             ['我的履历', '/me/resume'],
+            ['参演卡', '/me/participation-cards'],
             ['署名确认', '/me/credits'],
             ['认领', '/claim'],
             ['认证与学时', '/me/certs'],

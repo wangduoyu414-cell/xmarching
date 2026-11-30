@@ -1,13 +1,21 @@
 import { ContentSocial } from '@/components/social/SocialHub';
 import { AskLink } from '@/components/account/AskLink';
+import { DisclosureBlock } from '@/components/archive/DisclosureBlock';
 import { EditorialLinks } from '@/components/content/EditorialLinks';
+import { SceneCsButton } from '@/components/SceneCsButton';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { EventContentPack, EventLive } from '@/components/season/EventExtras';
 import { EventView } from '@/components/season/EventView';
 import type { AppLocale } from '@/i18n/routing';
-import { getEvent, getEventResults, getSite } from '@/lib/api';
+import {
+  getCustomerServices,
+  getDisclosures,
+  getEvent,
+  getEventResults,
+  getSite,
+} from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -39,7 +47,11 @@ export default async function EventPage({ params }: Props) {
   setRequestLocale(locale);
   const [event, site] = await Promise.all([getEvent(locale, slug), getSite(locale)]);
   if (!event) notFound();
-  const results = event.phase === 'ENDED' ? await getEventResults(locale, slug) : null;
+  const [results, disclosures, sceneCs] = await Promise.all([
+    event.phase === 'ENDED' ? getEventResults(locale, slug) : Promise.resolve(null),
+    getDisclosures(locale, 'EVENT', event.id),
+    getCustomerServices(locale, 'EVENT', event.id),
+  ]);
   return (
     <>
       <EventView
@@ -49,6 +61,12 @@ export default async function EventPage({ params }: Props) {
       />
       <EventLive eventId={event.id} locale={locale} />
       {event.phase === 'ENDED' && <EventContentPack eventId={event.id} locale={locale} />}
+      {(disclosures.length > 0 || sceneCs.some((c) => Boolean(c.contactUrl))) && (
+        <div className="container-content mt-10 space-y-5">
+          <SceneCsButton items={sceneCs} />
+          <DisclosureBlock disclosures={disclosures} />
+        </div>
+      )}
       <AskLink type="EVENT" id={event.id} name={event.name} />
       <ContentSocial accounts={site.social} />
       <EditorialLinks type="EVENT" id={event.id} locale={locale} />
