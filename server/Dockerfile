@@ -14,6 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 RUN npm install -g pnpm@11.25.0
 WORKDIR /app/server
 COPY --from=build --chown=node:node /app/server ./
+# Dependencies are immutable in this image; pnpm must not reinstall after pruning.
+RUN printf '\nverifyDepsBeforeRun: false\n' >> pnpm-workspace.yaml
 USER node
 EXPOSE 3000
 CMD ["node", "dist/src/main.js"]
