@@ -16,6 +16,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   graph: '社区档案',
   claims: '认证与认领',
   learning: '学堂',
+  cloudBand: '云乐团合成',
   community: '社区内容',
   organizations: '机构中心',
   gear: '装备库',

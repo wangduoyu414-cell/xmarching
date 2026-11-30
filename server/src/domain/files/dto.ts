@@ -12,6 +12,7 @@ import {
 import { PaginationDto } from '../../common/pagination';
 import { FilePurpose } from '../../generated/prisma/client';
 export const USER_PURPOSES = [
+  'CLOUD_BAND_MEDIA',
   'MARKET_ASSET',
   'ASSESSMENT_AUDIO',
   'IM_MEDIA',

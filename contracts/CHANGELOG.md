@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 云乐团分轨与私密合成
+
+- 新增 `/api/v1/cloud-band-tracks`（GET 必传 challengeId，POST 含 challengeId/fileId/rightsConfirmed/note）、`/{id}` GET/PATCH、`/{id}/withdraw` POST 和 `/{id}/media` GET；`cloud-band-mixes` GET/POST、`/{id}` GET、`/{id}/media` GET。后台同名资源支持列表、详情、分轨选用/对齐、创建合成和媒体读取，不冒充成员投稿。共 18 个操作，写请求带 Idempotency-Key，修改/撤回带 version。
+- 文件走既有 uploads，purpose=CLOUD_BAND_MEDIA，私有、单轨 30 MiB，支持 MP4/MOV/WebM/MP3/M4A/AAC/WAV；只允许当前已确认团员/营员给开放中的 TEAM/SECTION/CAMP 云乐团投稿，每人一个有效分轨，撤回后可换文件重投。分轨仅本人及当前成年负责人/教练/学校管理或后台可读；成片仅负责人/后台审看，未成年人姓名遮罩，无公开发布接口。通用文件签名入口禁止此用途。
+- 负责人设 SELECTED/REJECTED、offsetMs（±5000，正延后、负剪开头）、gain（0–2）；新建合成返回 QUEUED，轮询详情至 READY/FAILED/CANCELLED。默认最多 8 轨、60 秒、保存 30 天、每挑战滚动 24 小时 6 次，后台 cloudBand.limits 可收紧，时长硬上限 120 秒。输出带声网格 MP4，音频轨用黑格，短轨补黑/静音；接口支持单段 Range 与 private,no-store。不是公开作品授权。
+- 撤回、分轨调整使旧合成立即不可读；成员/管理资格在执行与取媒体时重查，注销清理、过期清理、失败中断恢复已接入，关开关仍清理过期文件。新增 cloudBand 默认关，并受 learning 开关控制。迁移 77、OpenAPI/api-types/后台挑战详情同步。真实编码由 FFmpeg 执行；便携依赖仅本机开发测试，生产镜像使用系统 FFmpeg，不带便携工具包。
+
 ## 2026-11-30 · 社区推荐、声部筛选与关注品牌
 
 - `/community/feed` 的 recommended 改为轻量质量/新鲜度/身份声部相关性/赛季阶段评分，最多每类 40 个候选（共 280 个）；可混排时同类不连续超过两张。固定候选顺序缓存 10 分钟，仅缓存引用，每页重查可见性，隐藏/撤权/关功能立即生效。游标绑定账号、语言、type、spaceCode、sectionCode，过期/换条件返回 400（details.reason=FEED_CURSOR_EXPIRED_OR_CONTEXT_MISMATCH），前台清 cursor 和 browseId 重开。latest/following 自然内容仍按时间，不复用推荐排序。

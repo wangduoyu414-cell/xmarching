@@ -7,6 +7,7 @@ export const FEATURE_DEFAULTS = {
   graph: false,
   claims: false,
   learning: false,
+  cloudBand: false,
   community: false,
   commercial: false,
   organizations: false,
@@ -256,6 +257,14 @@ export const POLICY_CATALOG: readonly PolicyDefinition[] = [
     'OBJECT_STRICT',
     object({ enabled: true, firstUseConsent: true, guardianUnder14: true }),
     object({ enabled: true, firstUseConsent: true, guardianUnder14: false }),
+  ),
+  policy(
+    'cloudBand.limits',
+    '云乐团合成',
+    'cloudBand',
+    ['PLATFORM', 'SCHOOL', 'TEAM'],
+    'OBJECT_STRICT',
+    object({ maxTracks: 8, maxDurationSeconds: 60, retentionDays: 30, maxRendersPerDay: 6 }),
   ),
   policy(
     'homework.video',

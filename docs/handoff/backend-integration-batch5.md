@@ -77,3 +77,11 @@ XM_TIMELINE_V1：80 BPM、4/4、32 拍、24 秒，field 为米，tracks.performe
 ### 社区推荐补齐
 
 FR-48/54 接法不变，recommended 已区别于 latest；sectionCode 对自然内容生效，具体分区用 spaceCode、顶部类型标签用 type。每次推荐最多 280 个候选，翻页游标有效 10 分钟；收到 FEED_CURSOR_EXPIRED_OR_CONTEXT_MISMATCH 时清 cursor/browseId 从第一页开始，语言或筛选条件变化也重开。每页仍重查可见性，可能出现短页；以 hasMore 判断结束。主动关注机构的品牌卡也进入 following，仍需每 8 条自然内容、每日同品牌 1 次及每次最多 3 张，commercial 默认继续关。
+
+
+## 云乐团（补齐，2026-11-30）
+
+- 本机挑战 `000000000098D367EC767341ED`（示范学校团），2 轨为程序生成的色块与正弦音，没有真人录音；已生成 3 秒 READY 成片 `01M8NJS6FG6AZAP9PZG7D9DW03`。Demo minor 可看/撤回自己的分轨，Demo approved 可选用、对齐、合成和审看。本机 cloudBand 已开，默认与北京仍关。增量脚本 `pnpm --dir server exec node dist/scripts/dev-cloud-band-preview.js`，已有挑战则保持操作员修改；日志 `cloud-band-preview.log`。
+- 接口见 CHANGELOG：先 uploads 上传 CLOUD_BAND_MEDIA，再 POST cloud-band-tracks（必须确认仅用于团内合成的录制授权）。GET 列表带 challengeId；普通成员只见自己，mixes 仅负责人。调整 PATCH track，POST mix 后用 GET mix 轮询；媒体直接从受权限校验的 `/{id}/media` 读，支持 Range。禁止把链接公开或通过通用 files/url 获取签名。
+- 默认 60 秒/8 轨/30 天/每天 6 次；后台在“学习营与挑战 → 挑战详情 → 成员分轨/合成作品”，可选用、调整、创建、刷新及下载。撤回/调整让旧片 CANCELLED；队员退出或负责人撤权立即阻断，失败需检查 errorCode 再新建，不自动重复消耗资源。成片不是公开节目，公开仍需另做授权。
+- **代码完成、本地流程完成**：2 条规则/真实编码测试、1 条含权限/撤回/真实编码的端到端、编译/lint/后台/API 类型通过；`cloud-band-{renderer,e2e-final,build-accepted,lint-final,admin-types-final,api-check,ui-check,preview}.log`。首次名单夹具用错状态和脚本 AuditActor 类型已修正。**外部平台实测**：本模块无外部媒体服务；iPhone/微信真实录制、北京 Docker 编码及后台浏览器操作未验，不替代上线验收。

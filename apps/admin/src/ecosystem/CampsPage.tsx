@@ -1,6 +1,7 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { Alert, Card, Tabs } from 'antd';
 import { useI18n } from '../i18n';
+import { CloudBandPanel } from './CloudBandPanel';
 import { ResourceTable } from '../management/Resources';
 const permission = 'ecosystem_learning:write';
 export function CampsPage() {
@@ -90,6 +91,7 @@ export function CampsPage() {
                     rules: ['挑战规则', 'Challenge rules'],
                   },
                 }}
+                rowChildren={c => c.kind === 'CLOUD_BAND' && <CloudBandPanel challengeId={String(c.id)} />}
               />
             ),
           },

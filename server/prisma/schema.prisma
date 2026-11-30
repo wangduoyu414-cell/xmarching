@@ -19,6 +19,7 @@ enum FileBucket {
 }
 
 enum FilePurpose {
+  CLOUD_BAND_MEDIA
   MARKET_ASSET
   ASSESSMENT_AUDIO
   IM_MEDIA
@@ -4743,4 +4744,41 @@ model TeachingReport {
 
   @@index([teamId, createdAt])
   @@map("teaching_reports")
+}
+
+model CloudBandTrack {
+  id String @id @db.Char(26)
+  challengeId String @map("challenge_id") @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  fileId String @unique @map("file_id") @db.Char(26)
+  note String @db.VarChar(200)
+  status String @default("SUBMITTED") @db.VarChar(16)
+  offsetMs Int @default(0) @map("offset_ms")
+  gain Float @default(1)
+  retainUntil DateTime @map("retain_until") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([challengeId, status])
+  @@index([userId, createdAt])
+  @@map("cloud_band_tracks")
+}
+model CloudBandMix {
+  id String @id @db.Char(26)
+  challengeId String @map("challenge_id") @db.Char(26)
+  createdBy String @map("created_by") @db.Char(26)
+  creatorType String @map("creator_type") @db.VarChar(10)
+  durationSeconds Int @map("duration_seconds")
+  inputs Json
+  status String @default("QUEUED") @db.VarChar(16)
+  objectKey String? @map("object_key") @db.VarChar(255)
+  size Int?
+  errorCode String? @map("error_code") @db.VarChar(64)
+  retainUntil DateTime @map("retain_until") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([challengeId, status])
+  @@index([status, createdAt])
+  @@map("cloud_band_mixes")
 }

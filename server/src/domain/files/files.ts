@@ -86,6 +86,7 @@ export class Files implements OnApplicationBootstrap {
         'COMMUNITY_IMAGE',
         'VERIFICATION_EVIDENCE',
         'HOMEWORK_MEDIA',
+        'CLOUD_BAND_MEDIA',
         'HOMEWORK_FEEDBACK',
       ].includes(purpose) &&
       limit?.bucket !== 'PRIVATE'
@@ -155,7 +156,12 @@ export class Files implements OnApplicationBootstrap {
         )
           throw new BizException('FEATURE_DISABLED');
         if (
-          purpose.startsWith('HOMEWORK_') &&
+          purpose === 'CLOUD_BAND_MEDIA' &&
+          !(await tx.featureFlag.findUnique({ where: { key: 'cloudBand' } }))?.enabled
+        )
+          throw new BizException('FEATURE_DISABLED');
+        if (
+          (purpose.startsWith('HOMEWORK_') || purpose === 'CLOUD_BAND_MEDIA') &&
           p.typ === 'user' &&
           !(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled
         )
@@ -468,6 +474,7 @@ export class Files implements OnApplicationBootstrap {
     // Homework URLs are issued only after checking submission scope, policy and retention.
     if (
       [
+        'CLOUD_BAND_MEDIA',
         'MARKET_ASSET',
         'ASSESSMENT_AUDIO',
         'IM_MEDIA',

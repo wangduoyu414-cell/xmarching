@@ -465,6 +465,8 @@ export class Camps {
       const m = { ...old, ...input } as ChallengeInputDto;
       const dates = campDates(m.startAt, m.endAt);
       if (!m.title.trim() || !m.rules.trim()) throw new BizException('VALIDATION_FAILED');
+      if (m.kind === 'CLOUD_BAND' && m.scopeType === 'PLATFORM')
+        throw new BizException('VALIDATION_FAILED', 400, { reason: 'CLOUD_BAND_REQUIRES_GROUP' });
       if (m.scopeType === 'PLATFORM') {
         if (m.scopeId !== 'PLATFORM') throw new BizException('VALIDATION_FAILED');
       } else if (m.scopeType === 'CAMP') {
@@ -483,7 +485,8 @@ export class Camps {
       } else if (m.sectionCode) throw new BizException('VALIDATION_FAILED');
       if (
         old &&
-        (await tx.checkIn.count({ where: { challengeId: old.id } })) &&
+        ((await tx.checkIn.count({ where: { challengeId: old.id } })) ||
+          (await tx.cloudBandTrack.count({ where: { challengeId: old.id } }))) &&
         (m.scopeType !== old.scopeType ||
           m.scopeId !== old.scopeId ||
           (m.sectionCode ?? null) !== old.sectionCode ||

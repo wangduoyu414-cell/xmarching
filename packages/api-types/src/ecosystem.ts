@@ -8,6 +8,7 @@ export const ecosystemCatalog = {
     graph: false,
     claims: false,
     learning: false,
+    cloudBand: false,
     community: false,
     commercial: false,
     organizations: false,
@@ -589,6 +590,57 @@ export const ecosystemCatalog = {
       },
       options: [],
       description: '摄像头跟练',
+    },
+    {
+      key: 'cloudBand.limits',
+      label: '云乐团合成',
+      feature: 'cloudBand',
+      scopes: ['PLATFORM', 'SCHOOL', 'TEAM'],
+      merge: 'OBJECT_STRICT',
+      minor: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'maxTracks',
+            value: '8',
+          },
+          {
+            key: 'maxDurationSeconds',
+            value: '60',
+          },
+          {
+            key: 'retentionDays',
+            value: '30',
+          },
+          {
+            key: 'maxRendersPerDay',
+            value: '6',
+          },
+        ],
+      },
+      adult: {
+        kind: 'OBJECT',
+        fields: [
+          {
+            key: 'maxTracks',
+            value: '8',
+          },
+          {
+            key: 'maxDurationSeconds',
+            value: '60',
+          },
+          {
+            key: 'retentionDays',
+            value: '30',
+          },
+          {
+            key: 'maxRendersPerDay',
+            value: '6',
+          },
+        ],
+      },
+      options: [],
+      description: '云乐团合成',
     },
     {
       key: 'homework.video',

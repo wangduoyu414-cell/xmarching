@@ -1,3 +1,6 @@
+import { CloudBand } from './domain/courses/cloud-band';
+import { CloudBandPublicController } from './api/public/cloud-band.controller';
+import { CloudBandAdminController } from './api/admin/cloud-band.controller';
 import { TeachingReports } from './domain/courses/teaching-reports';
 import { TeachingReportsPublicController } from './api/public/teaching-reports.controller';
 import { TeachingReportsAdminController } from './api/admin/teaching-reports.controller';
@@ -337,6 +340,8 @@ import { CommunityProviders } from './infra/community-providers';
     PlanGearAdminController,
     PlanGraphPublicController,
     PlanGraphAdminController,
+    CloudBandPublicController,
+    CloudBandAdminController,
     TeachingReportsPublicController,
     TeachingReportsAdminController,
     PlanIndustryReportsPublicController,
@@ -462,6 +467,7 @@ import { CommunityProviders } from './infra/community-providers';
     HomeContent,
     LearningSearch,
     MyEvents,
+    CloudBand,
     TeachingReports,
     IndustryReports,
     Elections,

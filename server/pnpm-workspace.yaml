@@ -13,3 +13,6 @@ allowBuilds:
   unrs-resolver: true
   # Its postinstall only installs compiler versions for Node 10/12; this project uses Node 22+.
   '@alicloud/openapi-core': false
+
+  ffmpeg-static: true
+  ffprobe-static: true

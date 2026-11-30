@@ -874,6 +874,8 @@ const words: Record<string, string> = {
   CAMP_HEAD: '营负责人',
   FESTIVAL: '节令挑战',
   CLOUD_BAND: '云乐团',
+  CLOUD_BAND_MEDIA: '云乐团分轨',
+  SELECTED: '已选用',
   COMPLETED: '已完成',
   PAID: '已收款',
   CONFIRMED: '已确认',

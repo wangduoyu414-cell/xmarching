@@ -309,6 +309,24 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { retainUntil: new Date(), note: null, feedback: null },
           });
           await deleteMarketAccount(tx, user.id);
+          const cloudTracks = await tx.cloudBandTrack.findMany({
+            where: { userId: user.id },
+            select: { challengeId: true },
+          });
+          await tx.cloudBandTrack.updateMany({
+            where: { userId: user.id },
+            data: { status: 'WITHDRAWN', note: '', version: { increment: 1 } },
+          });
+          await tx.cloudBandMix.updateMany({
+            where: {
+              OR: [
+                { challengeId: { in: cloudTracks.map((t) => t.challengeId) } },
+                { createdBy: user.id, creatorType: 'user' },
+              ],
+              status: { in: ['QUEUED', 'RUNNING', 'READY'] },
+            },
+            data: { status: 'CANCELLED', errorCode: 'ACCOUNT_DELETED', version: { increment: 1 } },
+          });
           await deleteCommunityAccount(tx, user.id);
           await tx.participationCard.deleteMany({ where: { userId: user.id } });
           await tx.alumniPreference.deleteMany({ where: { userId: user.id } });
@@ -506,6 +524,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
                   'VERIFICATION_EVIDENCE',
                   'YEARBOOK_COVER',
                   'ASSESSMENT_AUDIO',
+                  'CLOUD_BAND_MEDIA',
                   'HOMEWORK_MEDIA',
                   'HOMEWORK_FEEDBACK',
                 ],
@@ -534,6 +553,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             'VERIFICATION_EVIDENCE',
             'YEARBOOK_COVER',
             'ASSESSMENT_AUDIO',
+            'CLOUD_BAND_MEDIA',
             'HOMEWORK_MEDIA',
             'HOMEWORK_FEEDBACK',
           ],
