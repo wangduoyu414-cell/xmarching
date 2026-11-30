@@ -292,6 +292,103 @@ describe('organization membership, billing and products', () => {
       await app?.close();
     }
   });
+  test('FR-47 lists only the current user’s effective organization entries', async () => {
+    const path = 'me/org-memberships?lang=en',
+      scope = ulid();
+    await http(null, 'get', path).expect(401);
+    expect((await http(stranger, 'get', path).expect(200)).body.data).toEqual([]);
+    try {
+      await db.client.organization.update({
+        where: { id: orgs[0] },
+        data: { status: 'DRAFT', name: { 'zh-CN': '机构测试', en: 'Member studio' } },
+      });
+      await db.client.orgMember.createMany({
+        data: [
+          { id: ulid(), orgId: orgs[0], userId: staff, role: 'STAFF', status: 'ACTIVE' },
+          { id: ulid(), orgId: orgs[2], userId: staff, role: 'ADMIN', status: 'INVITED' },
+        ],
+      });
+      await db.client.scopeRole.create({
+        data: {
+          id: scope,
+          userId: staff,
+          role: 'ORG_ADMIN',
+          scopeType: 'ORG',
+          scopeId: orgs[1],
+          status: 'ACTIVE',
+          assignedBy: admin,
+        },
+      });
+      const own = await http(owner, 'get', path).expect(200);
+      expect(own.headers['cache-control']).toBe('no-store');
+      expect(own.body.data).toHaveLength(3);
+      expect(own.body.data.find((o: { orgId: string }) => o.orgId === orgs[0])).toMatchObject({
+        orgId: orgs[0],
+        name: 'Member studio',
+        slug: 'org-' + orgs[0].toLowerCase(),
+        logo: null,
+        role: 'OWNER',
+        status: 'ACTIVE',
+        claimStatus: 'CLAIMED',
+        membershipStatus: 'NONE',
+        locale: 'en',
+        isFallback: false,
+      });
+      const entries = (await http(staff, 'get', path).expect(200)).body.data;
+      expect(entries).toHaveLength(2);
+      expect(entries.map((o: { orgId: string; role: string }) => [o.orgId, o.role])).toEqual(
+        expect.arrayContaining([
+          [orgs[0], 'STAFF'],
+          [orgs[1], 'ADMIN'],
+        ]),
+      );
+      await http(staff, 'get', 'org-center/' + orgs[0]).expect(200);
+      await http(staff, 'get', 'org-center/' + orgs[1]).expect(200);
+      await db.client.orgMember.updateMany({
+        where: { userId: staff },
+        data: { status: 'REVOKED' },
+      });
+      await db.client.scopeRole.update({
+        where: { id: scope },
+        data: { endsAt: new Date(Date.now() - 1000) },
+      });
+      expect((await http(staff, 'get', path).expect(200)).body.data).toEqual([]);
+      await db.client.organization.update({
+        where: { id: orgs[1] },
+        data: { deletedAt: new Date() },
+      });
+      await db.client.organization.update({
+        where: { id: orgs[2] },
+        data: { mergedIntoId: orgs[0] },
+      });
+      expect(
+        (await http(owner, 'get', path).expect(200)).body.data.map(
+          (o: { orgId: string }) => o.orgId,
+        ),
+      ).toEqual([orgs[0]]);
+      await db.client.featureFlag.update({
+        where: { key: 'organizations' },
+        data: { enabled: false },
+      });
+      await http(owner, 'get', path).expect(403);
+    } finally {
+      await db.client.featureFlag.update({
+        where: { key: 'organizations' },
+        data: { enabled: true },
+      });
+      await db.client.scopeRole.deleteMany({ where: { id: scope } });
+      await db.client.orgMember.deleteMany({ where: { userId: staff, orgId: { in: orgs } } });
+      await db.client.organization.updateMany({
+        where: { id: { in: orgs } },
+        data: {
+          status: 'PUBLISHED',
+          name: { 'zh-CN': 'Org test' },
+          deletedAt: null,
+          mergedIntoId: null,
+        },
+      });
+    }
+  });
   test('introductory access cannot stack; quotas, private billing and expiry retain published products', async () => {
     const org = orgs[0],
       base = 'org-center/' + org;

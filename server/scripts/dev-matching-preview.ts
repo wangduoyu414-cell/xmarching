@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { createPrisma } from '../src/infra/prisma';
 import { demoId, ltext } from '../prisma/seed/demo-assets';
 import { assertLocalPreview } from './dev-learning-preview';
+import { Prisma } from '../src/generated/prisma/client';
 
 /** FR-46: local additions only; preserve existing people, policies, messages and applications. */
 async function main() {
@@ -197,6 +198,48 @@ async function main() {
             remindedAt: {},
           },
         });
+        const template = await tx.rfqTemplate.findUniqueOrThrow({
+          where: { categoryCode: 'DEMO_ARRANGEMENT', enabled: true },
+        });
+        const due = new Date(+now + 30 * 86400000);
+        // A separate open request; never reset the request/deal already exercised by the frontend.
+        await tx.matchingRequest.upsert({
+          where: { id: demoId('matching-preview:org-request') },
+          update: {},
+          create: {
+            id: demoId('matching-preview:org-request'),
+            buyerType: 'TEAM',
+            buyerId: teamId,
+            createdBy: demoId('user:approved'),
+            categoryCode: template.categoryCode,
+            templateVersion: template.version,
+            templateSnapshot: {
+              fields: template.fields,
+              requiredAttachments: template.requiredAttachments,
+            } as Prisma.InputJsonObject,
+            fields: [
+              { key: 'duration', number: 3 },
+              {
+                key: 'requirements',
+                text: '机构报价联调：三分钟基础编配。虚构演示，不构成真实采购。',
+              },
+            ],
+            quantity: 1,
+            deliveryDate: due,
+            budgetMin: 10000,
+            budgetMax: 20000,
+            currency: 'CNY',
+            regionCode: 'CN-BJ',
+            attachments: [],
+            audience: 'ALL',
+            selectedOrgIds: [],
+            anonymous: false,
+            displayName: '示范学校行进乐团（演示）',
+            status: 'OPEN',
+            expiresAt: due,
+            publishedAt: now,
+          },
+        });
       },
       { timeout: 30000 },
     );
@@ -206,6 +249,7 @@ async function main() {
         orgId,
         accountIds: accounts.map((a) => a.id),
         credentialsFile: path,
+        requestId: demoId('matching-preview:org-request'),
       }) + '\n',
     );
   } finally {

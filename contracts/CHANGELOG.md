@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-47 我的机构入口
+
+- 新增登录态 GET /me/org-memberships，返回 MyOrgMembershipDto[]：orgId、按 lang 的 name、slug、ImageDto/null 的 logo、role、status、claimStatus、实时 membershipStatus，以及 locale/isFallback。只列本人有效 OWNER/ADMIN/STAFF 成员关系和有效 ORG_ADMIN 范围角色（映射 ADMIN，OWNER 优先）；排除待邀请/已撤销成员、过期范围角色及已删除/合并机构；成员可见未发布或会籍已到期的机构。status 为有效成员状态 ACTIVE；不授予额外管理权，沿用 organizations 开关与 no-store。
+- 无迁移，OpenAPI/api-types 同步；计划接口 918 项（896 实现、22 沿用）。本机定向演示脚本新增演示乐团的独立公开编配需求，重跑不覆盖报价/定标；保留前台已有只撮合成交，不在北京执行。
+
 ## 2026-11-30 · FR-46 机会投递与机构联调
 
 - OpportunityApplicationDto 增 applicant（displayName/persona/verified），投递列表按页批量补当前昵称和主身份；未成年人沿用名册首字脱敏，认证撤销/过期不显示认证标记。详情、提交和状态变更使用同一 DTO，沿用投递双方/管理员权限及监护撤销检查。

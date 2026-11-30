@@ -44,6 +44,7 @@ import {
   OrganizationDto,
   OrgMemberInputDto,
   OrgMemberDto,
+  MyOrgMembershipDto,
   OrgCategoryPublicDto,
   OrgPlanOfferDto,
   OrgSubscriptionInputDto,
@@ -71,6 +72,20 @@ export class PlanOrganizationsPublicController {
     private readonly center: OrgCenter,
     private readonly payments: Payments,
   ) {}
+  @Get('me/org-memberships')
+  @ApiOperation({
+    operationId: 'PlanOrganizationsPublicController_getMeOrgMemberships',
+    summary: 'GET /api/v1/me/org-memberships',
+    description:
+      'Current user only. Lists active organization memberships and active ORG_ADMIN access; excludes deleted/merged organizations and revoked, invited or expired access. Draft organizations remain visible to their members. Does not grant any new organization permissions.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(MyOrgMembershipDto, { array: true })
+  @ApiQuery({ name: 'lang', required: false, type: String })
+  @Header('Cache-Control', 'no-store')
+  async getMeOrgMemberships(@Req() req: HttpRequest) {
+    return this.center.memberships(req.principal!, await this.settings.language(req));
+  }
   @Get('org-categories')
   @ApiOperation({
     operationId: 'PlanOrganizationsPublicController_getOrgCategories',

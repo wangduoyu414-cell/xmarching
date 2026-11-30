@@ -244,6 +244,23 @@ export class OrgMemberDto extends PlanRecordDto {
   status!: 'ACTIVE' | 'INVITED' | 'REVOKED';
 }
 
+export class MyOrgMembershipDto extends I18nInfoDto {
+  @ApiProperty() orgId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty({ type: ImageDto, nullable: true }) logo!: ImageDto | null;
+  @ApiProperty({ enum: ['OWNER', 'ADMIN', 'STAFF'] }) role!: 'OWNER' | 'ADMIN' | 'STAFF';
+  @ApiProperty({
+    enum: ['ACTIVE'],
+    description:
+      'Only currently accessible memberships are listed; active ORG_ADMIN scope maps to ADMIN.',
+  })
+  status!: 'ACTIVE';
+  @ApiProperty({ enum: ['UNCLAIMED', 'CLAIMED'] }) claimStatus!: 'UNCLAIMED' | 'CLAIMED';
+  @ApiProperty({ enum: ['NONE', 'ACTIVE', 'GRACE', 'EXPIRED'] }) membershipStatus!:
+    'NONE' | 'ACTIVE' | 'GRACE' | 'EXPIRED';
+}
+
 export class OrgCategoryInputDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()

@@ -10267,6 +10267,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/org-memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /api/v1/me/org-memberships
+         * @description Current user only. Lists active organization memberships and active ORG_ADMIN access; excludes deleted/merged organizations and revoked, invited or expired access. Draft organizations remain visible to their members. Does not grant any new organization permissions.
+         */
+        get: operations["PlanOrganizationsPublicController_getMeOrgMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org-categories": {
         parameters: {
             query?: never;
@@ -25061,6 +25081,28 @@ export interface components {
         };
         MetricComputeResultDtoResponse: {
             data: components["schemas"]["MetricComputeResultDto"];
+        };
+        MyOrgMembershipDto: {
+            locale: string | null;
+            isFallback: boolean;
+            orgId: string;
+            name: string;
+            slug: string;
+            logo: components["schemas"]["ImageDto"] | null;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "STAFF";
+            /**
+             * @description Only currently accessible memberships are listed; active ORG_ADMIN scope maps to ADMIN.
+             * @enum {string}
+             */
+            status: "ACTIVE";
+            /** @enum {string} */
+            claimStatus: "UNCLAIMED" | "CLAIMED";
+            /** @enum {string} */
+            membershipStatus: "NONE" | "ACTIVE" | "GRACE" | "EXPIRED";
+        };
+        MyOrgMembershipDtoListResponse: {
+            data: components["schemas"]["MyOrgMembershipDto"][];
         };
         OrgCategoryPublicDto: {
             id: string;
@@ -113310,6 +113352,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScopedMetricReportDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanOrganizationsPublicController_getMeOrgMemberships: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOrgMembershipDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */

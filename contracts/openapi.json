@@ -133593,6 +133593,129 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/me/org-memberships": {
+      "get": {
+        "description": "Current user only. Lists active organization memberships and active ORG_ADMIN access; excludes deleted/merged organizations and revoked, invited or expired access. Draft organizations remain visible to their members. Does not grant any new organization permissions.",
+        "operationId": "PlanOrganizationsPublicController_getMeOrgMemberships",
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrgMembershipDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/me/org-memberships",
+        "tags": [
+          "Plan · organizations · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/org-categories": {
       "get": {
         "description": "范围权限、版本及公开隐私规则由领域服务检查。",
@@ -259507,6 +259630,94 @@
                 "$ref": "#/components/schemas/MetricComputeResultDto"
               }
             ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "MyOrgMembershipDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "STAFF"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE"
+            ],
+            "description": "Only currently accessible memberships are listed; active ORG_ADMIN scope maps to ADMIN."
+          },
+          "claimStatus": {
+            "type": "string",
+            "enum": [
+              "UNCLAIMED",
+              "CLAIMED"
+            ]
+          },
+          "membershipStatus": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ACTIVE",
+              "GRACE",
+              "EXPIRED"
+            ]
+          }
+        },
+        "required": [
+          "locale",
+          "isFallback",
+          "orgId",
+          "name",
+          "slug",
+          "logo",
+          "role",
+          "status",
+          "claimStatus",
+          "membershipStatus"
+        ]
+      },
+      "MyOrgMembershipDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyOrgMembershipDto"
+            }
           }
         },
         "required": [

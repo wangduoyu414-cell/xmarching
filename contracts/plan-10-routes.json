@@ -12839,6 +12839,20 @@
       "description": "FR-46: enabled province-level regions",
       "implementation": "implemented",
       "operationId": "PlanFoundationPublicController_getRegions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/org-memberships",
+      "response": "MyOrgMembershipDto",
+      "body": null,
+      "group": "organizations",
+      "audience": "user",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": "FR-47: current user organization entry list",
+      "implementation": "implemented",
+      "operationId": "PlanOrganizationsPublicController_getMeOrgMemberships"
     }
   ]
 }

@@ -7,7 +7,8 @@ import { OrgProduct, Prisma } from '../../generated/prisma/client';
 import { Jobs } from '../../jobs/jobs';
 import { Principal } from '../auth/sessions';
 import { Files } from '../files/files';
-import { ContentPresentation } from '../content/presentation';
+import { ContentPresentation, localizedInfo } from '../content/presentation';
+import { resolveText } from '../../common/i18n';
 import { checkedAmount } from '../registrations/quotes';
 import { businessDate } from '../site/settings';
 import { GraphTx, graphText } from './graph-access';
@@ -34,6 +35,40 @@ export class OrgCenter {
     private readonly presentation: ContentPresentation,
     private readonly jobs: Jobs,
   ) {}
+  memberships(p: Principal, lang: string) {
+    return this.billing.run(p, false, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const [members, scopes, locales] = await Promise.all([
+        tx.orgMember.findMany({
+          where: { userId: p.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'STAFF'] } },
+        }),
+        tx.scopeRole.findMany({
+          where: { ...activeRoles(), userId: p.id, scopeType: 'ORG', role: 'ORG_ADMIN' },
+        }),
+        tx.locale.findMany(),
+      ]);
+      const roles = new Map(members.map((m) => [m.orgId, m.role]));
+      for (const scope of scopes)
+        if (roles.get(scope.scopeId) !== 'OWNER') roles.set(scope.scopeId, 'ADMIN');
+      const orgs = await tx.organization.findMany({
+        where: { id: { in: [...roles.keys()] }, deletedAt: null, mergedIntoId: null },
+        orderBy: { slug: 'asc' },
+      });
+      return Promise.all(
+        orgs.map(async (org) => ({
+          orgId: org.id,
+          name: resolveText(org.name, lang, locales).value,
+          slug: org.slug,
+          logo: await this.presentation.image(org.logoFileId, lang, locales, tx),
+          role: roles.get(org.id)!,
+          status: 'ACTIVE',
+          claimStatus: org.claimStatus,
+          membershipStatus: await orgMembershipStatus(tx, org.id),
+          ...localizedInfo(org.name, lang, locales),
+        })),
+      );
+    });
+  }
   private async statsTx(tx: GraphTx, orgId: string) {
     const now = new Date(),
       day = new Date(businessDate(now) + 'T00:00:00Z'),
