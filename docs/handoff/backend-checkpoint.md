@@ -8,13 +8,13 @@
 - **清理完成**：本机未使用构建缓存已清空，移除 44 个未被任何容器引用的旧北京应用镜像；保留当前 `d295f38` / 上一版 `a985a78`、现有容器及全部 12 个数据卷。可用空间约 4→42 GiB。`server/.local/full-plan/cache-cleanup-{before,prune,images,after}.log`，volume before/after 相同；没有清理源码、凭据、演示库或证据日志。
 - **本机 API 已恢复**：`055082e`（含 `4886ac4` 前台及此前后端），独立编译进程 PID 3360，:3000 健康检查 DB/Redis/搜索/存储均正常，home/feed 均 200。Docker 重启后首次 MySQL 认证失败已修为仅非生产、本机回环地址允许驱动取得 RSA 公钥；未改变生产或远程连接。编译/lint 通过；`cache-recovery-{build-final,lint,api-final}.log`、`cache-recovery-http-healthy.json`。首轮失败保留，不重复记作通过。
 - **数据保留**：本机 78 迁移、17 用户；未来演示赛事仍在、老师/依赖两项清单均 TODO、已同意私聊 2 条消息。原 19 项业务开关及 cloudBand 仅本机预览开，commercial 仍关；未重跑种子或重置 Claude 数据。`cache-recovery-data.json`；具体接法见 [联调说明](backend-integration-batch5.md)。
-- **北京尚未更新**：当前/四应用仍 `d295f3895510`，70 迁移、19 开关全关，四应用健康、系统盘余约 1.75 GiB；`cache-recovery-beijing-state.log`。本轮没有线上迁移、切换、导入或扩盘。
+- **北京空间阻塞，未更新**：四应用仍 `d295f3895510`，70 迁移、19 开关全关。清理第 3 批未使用镜像/源码后余 2.12 GiB；候选连同 600 MiB 余量需 2.51 GiB，还差约 398 MiB。已依指令停止发布，未拉镜像/迁移/切换/导入/扩盘，保留当前版及全部数据卷。`beijing-redesign-{space-gate.json,retention.log}`。
 
 ## 已完成的代码与本地流程
 
 主要业务包括身份/权限/学校/家长、认证认领与档案补录、课程/打卡/作业退回与点评/营与挑战、教师学期汇报、云乐团分轨合成、社区问答/审核/商业位/赞助、机构装备/需求报价/只撮合成交/机会、赛季清单/问询、履历年鉴、知识卡/专题、看板及 P2 的评选/租赁/行业报告后端。**含外部服务的工作包只能按下表认定完成范围**，不把整个模块直接标成完成。
 
-FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状态、进度表后端列的实际命令与日志。`a09e062` 实际 HTTP 和演示重放通过；`91f8054` 补容器系统 FFmpeg 路径，目标镜像尚未验证。当前 OpenAPI 1405 操作（938 标 implemented、467 未标记操作），无 draft 标记；路由数量不是功能完成证明。盘点记录 `requirements-reconciliation.json`。
+FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状态、进度表后端列的实际命令与日志。`a09e062` 实际 HTTP 和演示重放通过；`91f8054` 补容器系统 FFmpeg 路径，候选 `53f08d2` 的 Linux amd64 Prisma/tsx 与 FFmpeg 实际编码检查通过（`beijing-redesign-runtime-check-final.log`），未在北京运行。当前 OpenAPI 1405 操作（938 标 implemented、467 未标记操作），无 draft 标记；路由数量不是功能完成证明。盘点记录 `requirements-reconciliation.json`。
 
 ## 仍需 GPT 写代码
 
@@ -40,7 +40,7 @@ FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状
 
 ## 恢复发布与下一步
 
-1. 北京改版已获授权；本机空间障碍已解除。重建最新已提交候选的四应用，验证镜像架构/FFmpeg，核算北京空间；只按已批准保留策略清旧版本，仍不足就报告，不扩盘。先完成发布，再依次补上表真实适配；新 FR 优先。
-2. 本轮原候选 `91f8054` 构建因磁盘 I/O / 转发端口断开失败，未产生合格四应用镜像，不能直接沿用。新备份 `/srv/xmarching/backups/xmarching-20261130T072426Z-203280.sql.gz` 已验 SHA/gzip，隔离恢复 70 迁移/218 表通过；临时库已删（remaining=0），业务库未切换。证据 `beijing-redesign-{backup,restore,restore-cleanup}.log`；开始更新前重新核对备份时效及 70→78 隔离迁移。
+1. 北京已授权候选 `53f08d2fd4b06a94ea822bc5b308491026ce87b2` 四应用构建和运行工具检查通过；`97f1d8d` 精简运行依赖，`53f08d2` 修正 pnpm 不得在运行时重装。源码清单、镜像摘要和归档由 `server/.local/full-plan/beijing-redesign-candidate.json` 定位；最终预算见 `beijing-redesign-space-gate.json`。当前仅空间阻塞，不通过删除当前版、其他项目或降低余量绕过，不自行扩盘；继续后端本地适配，新 FR 优先。
+2. 新数据库备份 `/srv/xmarching/backups/xmarching-20261130T080028Z-317756.sql.gz`、同时间媒体/配置备份均验 SHA/gzip，媒体 35 个文件逐一校验；`beijing-redesign-{backup-final,media-backup}.log`。此次候选的 **70→78 隔离恢复/迁移尚未执行**；恢复发布时重新核对备份时效并完成。旧候选隔离恢复不替代本候选迁移证据。
 3. 新候选回退属 C 类/受限：新 cloud-band/content-safety 调度任务上线后，回退旧 API 前须停新工作进程、隔离对应新任务；当前未跨该屏障。新开关继续全关，不导入本机演示。
 4. 无真实账号/设备/名单时先补适配、保留 MOCK；不自行付费调用或正式上线。收到名单先在本机演练导入。

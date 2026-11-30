@@ -1,5 +1,7 @@
 # 北京验收站
 
+> 2026-11-30 改版候选 `53f08d2` 已构建、未部署：清理旧第 3 批后余 2.12 GiB，更新含 600 MiB 预留需 2.51 GiB，缺约 398 MiB。依要求停止发布，未扩盘/迁移/切换；仍以下第 4 批。新备份与候选见 [后端检查点](../../docs/handoff/backend-checkpoint.md)，恢复时重验备份时效及 70→78 隔离迁移。
+
 官网使用 `xmarching.wangduoyu.online`，后台使用 `xmarching-admin.wangduoyu.online`。两条 A 记录指向北京主机 `49.232.229.239`。端口 80 仅处理证书验证和 HTTPS 跳转，官网和后台登录页可直接通过 HTTPS 打开。管理操作使用后台账号，个人中心使用官网账号。证书由该机现有 Certbot 定时任务续期。配置和业务数据均在 XMarching 自己的目录及 Compose 工程内。
 
 ## 当前发布与凭据
@@ -7,7 +9,7 @@
 - 当前四应用统一为 `d295f38955100365a00cb637713fad6d77ec9855`，current 指向 `/srv/xmarching/releases/d295f3895510`；源码清单 SHA-256 为 `7af9dbdd058fd4337b1845c7dbd8a09dff0ed7b6e85f6fd9265925cdb713f59e`。Linux amd64 镜像摘要见 `RELEASE.json`，运行核验见 `RECEIPT.json`、`HTTP-CHECKS.json`；compose + upgrade 禁用安装 seed。
 - 2026-11-29（纽约；北京 11-30）第 4 批联合更新机会与投递、需求单与成交、机构中心、作品市场与创作中心、家长购买同意，以及 FR-45～47。70 项迁移、0 未完成，原 5 篇文章、1 个用户保留，课程/课时 0，19 个新开关全关；未导入演示数据。
 - 更新前备份 `xmarching-20261130T033423Z-3670755.sql.gz` 并核对 SHA/gzip；另保留 `xmarching-20261129T205129Z-2400186.sql.gz`、`xmarching-20261129T154154Z-1421321.sql.gz`，共最近 3 份数据库快照及唯一媒体备份。本批没有迁移，未重复隔离恢复；沿用第 2 批 69→70 的恢复演练（`beijing-batch2-restore-resumed.log`、`MIGRATION-CHECK.log`），临时库/账号当时已清理。
-- 本次为兼容应用更新（A），未更改依赖、数据库结构或运行配置。保留第 3 批 `a985a782b21a` 源码、操作配置和四应用镜像，开关关闭时可直接回切；开启功能后须重新判断。第 2 批及更早应用文件已清理。备份恢复演练不等于在线回切验收。
+- 第 4 批当时为兼容应用更新（A），未更改依赖、数据库结构或运行配置。11 月 30 日准备改版时，已按保留策略清理第 3 批及更早版本，保留当前 `d295f38` 供下一版回退。新候选为 C 类受限回退，尚未迁移；不能再将第 3 批写成可用回退。
 - `/srv/xmarching/shared/acceptance.env` 和 `access.txt` 仅 root 可读。前者是运行配置，后者只含验收人员需要的入口与账号。验收时已完成管理员首次改密，交接卡中为可登录的当前密码。前台验收账号使用测试邮箱，与注册协议及真实用户资料分开。交接卡只列官网测试账号和后台管理账号。
 - 宿主 Nginx 的专属站点为 `/etc/nginx/sites-available/xmarching-acceptance`，共用片段为 `/etc/nginx/snippets/xmarching-acceptance.conf`。两个域名都关闭 HTTP Basic 验证。曾通过浏览器验证的访客再次打开页面时，响应会清除旧的 `xm_qa` Cookie。上传由应用发放签名，私有文件由对象存储验证访问权限。
 - `init-credentials.py` 仅用于首次创建全套凭据，拒绝覆盖已有配置。`create-member.cjs` 在明确的北京验收环境内创建一个合成访客，只从标准输入读密码。密码卡、数据库导出和密钥保存在受限目录。
