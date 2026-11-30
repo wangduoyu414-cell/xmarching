@@ -68,7 +68,7 @@
    - **实测**：WP0.2 网页授权、JS-SDK 分享、通知各一次；课程/打卡周报到真实微信才计通过。JSAPI 支付再核对支付 AppID。
 
 9. **企业微信 / 微信客服**
-   - **申请/字段**：企业账号开通微信客服、客服账号 `open_kfid`、平台生成的 `https://work.weixin.qq.com/kf/...`（或 `/kfid/...`）链接；保留原 `enc_scene`。需要 API/事件时另提供 CorpID、授权自建应用 AgentID/Secret、回调 Token/EncodingAESKey。运营每日摘要另需企业微信群机器人 Webhook，或专用 SMTP 发件配置；当前 EMAIL/WECOM 摘要发送器均为 MOCK，真实投递代码待补。[客服链接与场景参数](https://developer.work.weixin.qq.com/document/path/94665)。
+   - **申请/字段**：企业账号开通微信客服、客服账号 `open_kfid`、平台生成的 `https://work.weixin.qq.com/kf/...`（或 `/kfid/...`）链接；保留原 `enc_scene`。需要 API/事件时另提供 CorpID、授权自建应用 AgentID/Secret、回调 Token/EncodingAESKey。运营每日摘要另需企业微信群机器人 Webhook，或专用 SMTP 发件配置；摘要真实适配已补，生产默认 OFF；服务配置 `OPS_DIGEST_MODE=LIVE`，企微填 `OPS_DIGEST_WECOM_WEBHOOK`，邮件用 `EMAIL_PROVIDER=SMTP` 和原 SMTP 配置。后台 `/ecosystem/operations` 选渠道/时间/收件人（企微仅选一位运营负责人，确保群仅运营加入）。WP1.12 实测邮箱/群真正收到、静默/退订/每日去重；未知结果按记录号查群或 SMTP Message-ID 日志，不自动重发。[客服链接与场景参数](https://developer.work.weixin.qq.com/document/path/94665)。
    - **回调/配置**：后台“客服” `/settings/customer-services` 填 `serviceUrl`、`sceneParamTemplate`（例如 `{scene}:{targetId}:{lang}`），编码后不超过 128 字节。打开链接无需回调；**客服收到 scene_param 需接“进入会话”事件，目前未实现原生事件回调**，不能把可跳转当作商品编号已到客服。
    - **实测**：WP1.11 从真实商品点客服，客服侧确实看到该商品编号，再验培训、课程、机构场景。
 

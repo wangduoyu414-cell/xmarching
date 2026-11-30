@@ -25,12 +25,12 @@ FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状
 | 平台代收与分账 | 订单/交付/争议和模拟账务 | 微信/支付宝真实收款开户、冻结/分账/退款对账与结算；`settlement-provider.ts` 只有 MOCK，`settlements.ts` 在真实支付模式拒绝入口。 |
 | 创作者市场真实交易 | 商品/授权、家长确认、PDF 水印、模拟购买及月结 | 真实购买/退款/开户/打款仍未接通；`market-orders.ts`、`market.ts`、`market-royalties.ts` 明确限制 MOCK，不能借普通支付已适配宣称完成。 |
 | 微信服务号周报/通知 | 站内通知/周报、OAuth/JS-SDK | 原生通知投递和消息事件仍未接入；`community-providers.ts` digest 返回 delivered=false。 |
-| 运营每日摘要 | 汇总、调度、收件人和静默时间 | EMAIL/WECOM 真实投递及未知结果核对仍待接入；`ops-digests.ts` OpsDigestAdapter 只回 MOCK。不能拿已有 SMTP 模块代替此链路。 |
 | 企业微信客服 | 带 scene_param 的场景链接和后台 | “进入会话”事件的真实接入，客服收到商品/课程编号的流程未完成；当前只有 `customer-service-links.ts`。 |
 | 看片会 AI 视频初评 | 投稿/专家时间点点评和草稿工作流 | `community-providers.ts` clinic 返回固定模拟提示，没有分析视频；需真实视频模型适配及专家核验。 |
-| 赛事八语 AI 新闻 | 百炼生成适配、公开事实与八语/引用校验、人工改稿发布已完成 | 代码/本地协议与流程通过，9 条规则/协议、1 条端到端、编译/lint，`news-live-{unit-final,e2e,build-final,lint-final}.log`；生产独立开关默认 OFF，待账号验文案质量。测试期间官网刷新任务无可用目标，缓存刷新未验。 |
 
 ## 已有真实适配但尚未真实验收
+
+新增收口：八语百炼新闻（9 条规则/协议、1 条端到端，`news-live-{unit-final,e2e,build-final,lint-final}.log`）；运营 SMTP/企微摘要（4 条协议、3 条关键流程，`digest-live-{unit,e2e-final,build,lint}.log`）。均已编译/lint、本地验证，独立生产开关默认 OFF、未真实调用；摘要初次定向测试因依赖其他用例开启开关而失败，补齐夹具后通过，7 个无关用例未跑。企微同群每天一次，未知结果不重发，人工用记录号核对群/SMTP 日志；真实投递与八语文案质量待账号。新闻测试期间官网刷新目标不可用，缓存刷新未验。
 
 普通微信/支付宝支付及退款、阿里云点播与私有加密、阿里云内容安全、百炼文本伴学/引用问答与知识卡草稿、微信 OAuth/JS-SDK 已有代码；真实账号、回调域名配置及业务验收仍待完成。点播当前适配限新加坡，若使用国内区域需要调整验证。详细字段、提供人和实测步骤只维护 [账号清单](backend-accounts-checklist.md)。
 

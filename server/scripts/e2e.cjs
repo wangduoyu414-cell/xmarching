@@ -7,5 +7,7 @@ if(!process.env.TEST_REDIS_URL || !['localhost','127.0.0.1','redis'].includes(ne
 const env={...process.env,NODE_ENV:'test',DATABASE_URL:url,REDIS_URL:process.env.TEST_REDIS_URL,SMS_PROVIDER:'MOCK',CAPTCHA_PROVIDER:'MOCK',FX_PROVIDER:'MOCK',TRANSLATE_PROVIDER:'MOCK',VOD_PROVIDER:'MOCK',OAUTH_MODE:'MOCK',COMPANION_MODE:'MOCK',CONTENT_PACK_AI_MODE:'MOCK',CONTENT_SAFETY_MODE:'MOCK',RTC_PROVIDER:'MOCK'};
 for (const key of Object.keys(env)) if (key.startsWith('WX_PAY_') || key.startsWith('ALIPAY_')) delete env[key];
 env.PAYMENT_MODE='MOCK';
+env.OPS_DIGEST_MODE='MOCK';
+delete env.OPS_DIGEST_WECOM_WEBHOOK;
 env.ALIPAY_ENV='OFF';
 for(const args of [['exec','prisma','migrate','deploy'],['exec','node','--experimental-vm-modules','node_modules/jest/bin/jest.js','--runInBand','--config','jest.e2e.config.cjs',...process.argv.slice(2)]]){const r=spawnSync('pnpm',args,{stdio:'inherit',env});if(r.status!==0)process.exit(r.status??1);}

@@ -2,6 +2,8 @@
 
 赛事八语新闻复用百炼文本协议，单独配置 `CONTENT_PACK_AI_MODE=DASHSCOPE` 和 `COMPANION_API_KEY/BASE_URL/MODEL`；后台 `ai.drafts.news` 控制是否起草。生产默认 OFF（仍生成可人工编辑的内容包），演示种子固定 MOCK。仅发送已公开赛事、成绩/作品/照片标题，不传个人署名或媒体地址；完整八语稿和已知引用校验后只保存 DRAFT，由运营核对发布。不开自动付费重试，真实模型文案质量仍需账号验收。
 
+运营摘要需单独设 `OPS_DIGEST_MODE=LIVE`，生产默认 OFF。邮件沿用 `EMAIL_PROVIDER=SMTP` 的 TLS 配置，收件地址取所选管理员的 email；企微配置 `OPS_DIGEST_WECOM_WEBHOOK`，后台选一位运营负责人（群内成员由负责人管理），避免按人向同一群重复发送。全局开关、发送时间和退订仍生效。企微 `errcode=0` 只代表平台接收，不代表群成员已读；不编造消息 ID。明确拒绝记 FAILED，超时记 UNCERTAIN；两者及进程中断遗留的 SENDING 均不自动重发。人工按摘要记录号查群消息，或按 `<ops-记录号@后台域名>` 查 SMTP 投递日志；供应商无查询接口时不得假称已送达。
+
 P0～P5 后端本地交付。NestJS 12、Prisma 7、MySQL 8、Redis 7、BullMQ 6；TypeScript strict。官网和管理界面由前端实现。功能、使用方式和验证证据见 [全后端交接](../docs/handoff/backend-complete.md)；正式平台联调按商户及应用资料逐项办理。支付宝和微信支付适配见下文，当前默认线下收款。
 
 ## 本地运行

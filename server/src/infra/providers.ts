@@ -43,6 +43,7 @@ export interface EmailProvider {
     subject: string;
     html: string;
     text?: string;
+    messageId?: string;
   }): Promise<{ messageId: string }>;
 }
 export interface CaptchaProvider {

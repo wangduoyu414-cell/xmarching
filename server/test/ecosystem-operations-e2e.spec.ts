@@ -16,6 +16,7 @@ import {
 } from '../src/generated/prisma/client';
 import { EcosystemOperations, AUTOMATION_RULES } from '../src/domain/ecosystem/operations';
 import { OpsDigests, OpsDigestAdapter } from '../src/domain/ecosystem/ops-digests';
+import { Env } from '../src/config/env';
 import { Jobs } from '../src/jobs/jobs';
 import { BizException } from '../src/common/errors/biz.exception';
 
@@ -391,6 +392,7 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
     await http('get', base + '/ops/reply-templates?source=SCHOOL').expect(200);
   });
   test('daily digest honors quiet hours, unsubscribe, permission revocation and daily dedupe in MOCK', async () => {
+    await db.client.featureFlag.update({ where: { key: 'operations' }, data: { enabled: true } });
     const digest = app.get(OpsDigests),
       old = (await http('get', base + '/ops/digest-settings').expect(200)).body.data;
     const cfg = {
@@ -521,6 +523,61 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       expect(calls).toBe(2);
     } finally {
       adapter.send = original;
+    }
+  });
+  test('live digest records a robot receipt and does not repeat a group post after its owner changes', async () => {
+    const env = app.get(Env).values;
+    const before = { mode: env.OPS_DIGEST_MODE, url: env.OPS_DIGEST_WECOM_WEBHOOK };
+    const webhook =
+      'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=00000000-0000-0000-0000-000000000000';
+    const original = globalThis.fetch;
+    const send = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((url, init) =>
+        url === webhook
+          ? Promise.resolve(globalThis.Response.json({ errcode: 0, errmsg: 'ok' }))
+          : original(url, init),
+      );
+    env.OPS_DIGEST_MODE = 'LIVE';
+    env.OPS_DIGEST_WECOM_WEBHOOK = webhook;
+    try {
+      const cfg = (await http('get', base + '/ops/digest-settings').expect(200)).body.data;
+      await http('put', base + '/ops/digest-settings', {
+        ...cfg,
+        enabled: true,
+        channels: ['WECOM'],
+        recipientAdminIds: [admin, reader],
+      }).expect(400);
+      const saved = (
+        await http('put', base + '/ops/digest-settings', {
+          ...cfg,
+          enabled: true,
+          channels: ['WECOM'],
+          recipientAdminIds: [admin],
+        }).expect(200)
+      ).body.data;
+      expect(await app.get(OpsDigests).tick(new Date('2099-12-03T00:00:00Z'))).toEqual({
+        prepared: 1,
+        accepted: 1,
+      });
+      const row = await db.client.opsDigestDelivery.findUniqueOrThrow({
+        where: { day_recipientAdminId: { day: '2099-12-03', recipientAdminId: admin } },
+      });
+      expect(row).toMatchObject({ status: 'SENT', provider: 'WECOM', providerMessageId: null });
+      await http('put', base + '/ops/digest-settings', {
+        ...saved,
+        recipientAdminIds: [reader],
+      }).expect(200);
+      expect(await app.get(OpsDigests).tick(new Date('2099-12-03T01:00:00Z'))).toEqual({
+        prepared: 0,
+        accepted: 0,
+      });
+      expect(send.mock.calls.filter(([url]) => url === webhook)).toHaveLength(1);
+    } finally {
+      env.OPS_DIGEST_MODE = before.mode;
+      if (before.url === undefined) delete env.OPS_DIGEST_WECOM_WEBHOOK;
+      else env.OPS_DIGEST_WECOM_WEBHOOK = before.url;
+      send.mockRestore();
     }
   });
 });

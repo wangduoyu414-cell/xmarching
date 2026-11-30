@@ -15,6 +15,9 @@ import {
   OpsDigestDeliveryDto,
 } from './operations.dto';
 import { PlanListQueryDto } from './shared.dto';
+import { OpsDigestAdapter } from '../../infra/ops-digest';
+import { DeliveryError } from '../../infra/delivery-error';
+export { OpsDigestAdapter } from '../../infra/ops-digest';
 
 export function minuteOfDay(time: string) {
   if (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
@@ -41,15 +44,7 @@ export interface OpsDigestProvider {
     recipientAdminId: string;
     day: string;
     summary: OpsDigestSummaryDto;
-  }): Promise<{ provider: string; messageId: string; simulated: boolean }>;
-}
-@Injectable()
-export class OpsDigestAdapter implements OpsDigestProvider {
-  async send(input: Parameters<OpsDigestProvider['send']>[0]) {
-    // Deliberately isolated from the legacy email provider: existing SMTP credentials
-    // must not turn on a new notification channel before its account acceptance.
-    return { provider: 'MOCK', messageId: 'mock-ops-' + input.idempotencyKey, simulated: true };
-  }
+  }): Promise<{ provider: string; messageId: string | null; simulated: boolean }>;
 }
 const defaults: OpsDigestSettingDto = {
   enabled: false,
@@ -97,6 +92,7 @@ export class OpsDigests implements OnApplicationBootstrap {
       : { ...defaults };
   }
   async saveSettings(input: OpsDigestSettingDto, actor: AuditActor) {
+    this.provider.validateSettings(input);
     minuteOfDay(input.time);
     minuteOfDay(input.quietStart);
     minuteOfDay(input.quietEnd);
@@ -225,6 +221,7 @@ export class OpsDigests implements OnApplicationBootstrap {
     );
   }
   async tick(time: Date | (() => Date) = () => new Date()) {
+    if (!this.provider.enabled) return { prepared: 0, accepted: 0 };
     const clock = typeof time === 'function' ? time : () => time;
     const now = clock();
     const { day, minute } = shanghaiClock(now);
@@ -236,6 +233,18 @@ export class OpsDigests implements OnApplicationBootstrap {
         !(await tx.featureFlag.findUnique({ where: { key: 'operations' } }))?.enabled ||
         minute < minuteOfDay(settings.time) ||
         inQuietHours(minute, settings.quietStart, settings.quietEnd)
+      )
+        return 0;
+      this.provider.validateSettings(settings);
+      if (
+        settings.channels[0] === 'WECOM' &&
+        (await tx.opsDigestDelivery.count({
+          where: {
+            day,
+            channel: 'WECOM',
+            status: { in: ['SENDING', 'SENT', 'UNCERTAIN', 'MOCK_ACCEPTED'] },
+          },
+        }))
       )
         return 0;
       const summary = await this.summary(now, tx);
@@ -338,11 +347,14 @@ export class OpsDigests implements OnApplicationBootstrap {
           },
         });
         accepted++;
-      } catch {
+      } catch (error) {
         // Never blindly retry an external write with an unknown delivery outcome.
         await this.db.client.opsDigestDelivery.updateMany({
           where: { id: claimed.id, status: 'SENDING' },
-          data: { status: 'UNCERTAIN', error: 'DELIVERY_UNCERTAIN' },
+          data:
+            error instanceof DeliveryError && error.message !== 'DELIVERY_UNCERTAIN'
+              ? { status: 'FAILED', error: error.message }
+              : { status: 'UNCERTAIN', error: 'DELIVERY_UNCERTAIN' },
         });
       }
     }
