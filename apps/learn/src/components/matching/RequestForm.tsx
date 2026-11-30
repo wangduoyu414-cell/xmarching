@@ -16,7 +16,7 @@ import {
   type MatchingRequest,
   useCategories,
 } from '@/lib/matching';
-import { PROVINCES } from '@/lib/region';
+import { useRegions } from '@/lib/region';
 import { useMe } from '@/lib/session';
 import { useScopes } from '@/lib/teach';
 
@@ -36,6 +36,7 @@ export function RequestForm() {
   const router = useRouter();
   const scopes = useScopes(me);
   const categories = useCategories();
+  const regions = useRegions();
   const templates = useQuery({
     queryKey: ['rfq-templates'],
     queryFn: () =>
@@ -255,9 +256,9 @@ export function RequestForm() {
               onChange={(e) => set('regionCode', e.target.value)}
               className={`${field} h-11`}
             >
-              {PROVINCES.map(([code, name]) => (
-                <option key={code} value={code}>
-                  {name}
+              {(regions.data ?? [{ code: 'CN-BJ', name: '北京' }]).map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.name}
                 </option>
               ))}
             </select>

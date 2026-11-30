@@ -1,6 +1,18 @@
 /**
- * 地区（ISO 3166-2:CN 省级代码）。发布机会、需求单时选省份；显示时把代码换成名称，不认识的原样不显示。
+ * 地区（ISO 3166-2:CN 省级代码）。发布机会、需求单时从 `GET /regions` 选已开通的省份；
+ * 显示时把代码换成名称，不认识的原样不显示。
  */
+import { useQuery } from '@tanstack/react-query';
+import { api, call } from './client';
+
+/** 已开通的省级地区（后台启用了哪些就是哪些） */
+export function useRegions() {
+  return useQuery({
+    queryKey: ['regions'],
+    queryFn: () => call(() => api.GET('/api/v1/regions')),
+    staleTime: 30 * 60_000,
+  });
+}
 export const PROVINCES: [code: string, name: string][] = [
   ['CN-BJ', '北京'],
   ['CN-TJ', '天津'],

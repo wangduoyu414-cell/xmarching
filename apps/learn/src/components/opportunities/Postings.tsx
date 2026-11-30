@@ -16,7 +16,7 @@ import {
   OPPORTUNITY_STATUS,
   OPPORTUNITY_TYPE,
 } from '@/lib/opportunities';
-import { PROVINCES } from '@/lib/region';
+import { useRegions } from '@/lib/region';
 import { useMe } from '@/lib/session';
 import { beijingInputToIso, beijingNowInput, useScopes, workScopes } from '@/lib/teach';
 
@@ -131,8 +131,8 @@ function Applicants({ opportunity }: { opportunity: Opportunity }) {
   if (!list.data.items.length) return <p className="mt-2 text-xs text-muted">还没有人投递。</p>;
   return (
     <ul className="mt-2 space-y-2">
-      {list.data.items.map((a, i) => (
-        <Applicant key={a.id} a={a} index={i + 1} equipment={isEquipment(opportunity.type)} />
+      {list.data.items.map((a) => (
+        <Applicant key={a.id} a={a} equipment={isEquipment(opportunity.type)} />
       ))}
     </ul>
   );
@@ -140,7 +140,7 @@ function Applicants({ opportunity }: { opportunity: Opportunity }) {
 
 type Decision = 'VIEW' | 'SHORTLIST' | 'ACCEPT' | 'DECLINE';
 
-function Applicant({ a, index, equipment }: { a: Application; index: number; equipment: boolean }) {
+function Applicant({ a, equipment }: { a: Application; equipment: boolean }) {
   const queryClient = useQueryClient();
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
@@ -163,8 +163,12 @@ function Applicant({ a, index, equipment }: { a: Application; index: number; equ
   return (
     <li className="rounded-[3px] bg-surface px-3 py-3">
       <p className="flex items-center justify-between gap-2">
-        {/* 投递人的名字等 FR-46；先按顺序编号 */}
-        <span className="font-semibold">投递 {index}</span>
+        <span className="font-semibold">
+          {a.applicant.displayName}
+          {a.applicant.verified && (
+            <span className="ml-1.5 text-xs font-semibold text-lv-deep">已认证</span>
+          )}
+        </span>
         <span className="text-xs font-semibold text-muted">{APPLICATION_STATUS[a.status]}</span>
       </p>
       <p className="mt-1 whitespace-pre-line leading-relaxed">{a.message}</p>
@@ -286,6 +290,7 @@ function PostForm({ onDone }: { onDone: () => void }) {
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
   const teamId = form.teamId || teams[0]?.id || '';
+  const regions = useRegions();
   const post = useMutation({
     mutationFn: () =>
       call(() =>
@@ -414,9 +419,9 @@ function PostForm({ onDone }: { onDone: () => void }) {
             onChange={(e) => set('regionCode', e.target.value)}
             className={`${field} h-11`}
           >
-            {PROVINCES.map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
+            {(regions.data ?? [{ code: 'CN-BJ', name: '北京' }]).map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.name}
               </option>
             ))}
           </select>
@@ -470,7 +475,8 @@ function PostForm({ onDone }: { onDone: () => void }) {
       )}
       {post.isError && (
         <p className="text-sm text-zhu">
-          {post.error instanceof ApiError && post.error.code === 'NOT_FOUND'
+          {post.error instanceof ApiError &&
+          (post.error.details as { reason?: string } | undefined)?.reason === 'TEAM_NOT_PUBLISHED'
             ? '这个乐团还没在官网公开，暂时不能以乐团名义发布机会。'
             : post.error instanceof ApiError && post.error.code === 'VALIDATION_FAILED'
               ? '有内容不符合要求：检查时间（截止早于开始、晚于现在），或者所选地区还没开通。'
