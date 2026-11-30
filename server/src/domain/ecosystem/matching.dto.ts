@@ -521,6 +521,12 @@ export class MatchingSettlementDto {
   @ApiProperty() provider!: string;
   @ApiPropertyOptional() reference?: string;
   @ApiPropertyOptional() failure?: string;
+  @ApiProperty({
+    description:
+      'True until the actual channel fee has been reconciled; netAmount is not yet confirmed proceeds.',
+  })
+  feePending!: boolean;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 }) feeAmount?: number;
   @ApiProperty() version!: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
@@ -538,8 +544,8 @@ export class MatchingSettlementDto {
   currency!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   splitRequestNo?: string;
-  @ApiProperty({ enum: ['PENDING', 'PROCESSING', 'SUCCEEDED', 'FAILED'] })
-  status!: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED';
+  @ApiProperty({ enum: ['PENDING', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'UNCERTAIN'] })
+  status!: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'UNCERTAIN';
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   settledAt?: string;
 }

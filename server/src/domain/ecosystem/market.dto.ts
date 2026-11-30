@@ -202,8 +202,11 @@ export class CreatorSettlementDto {
   taxWithheld!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
   invoiceStatus!: string;
-  @ApiProperty({ enum: ['DRAFT', 'APPROVED', 'PAID'] })
-  status!: 'DRAFT' | 'APPROVED' | 'PAID';
+  @ApiProperty({
+    enum: ['DRAFT', 'APPROVED', 'PROCESSING', 'UNCERTAIN', 'PAID'],
+    description: 'NATIVE 的 PAID 表示原交易分佣及卖方余额释放完成，不是另发一笔汇总打款。',
+  })
+  status!: 'DRAFT' | 'APPROVED' | 'PROCESSING' | 'UNCERTAIN' | 'PAID';
   @ApiProperty({ type: 'string', maxLength: 200 })
   currency!: string;
 }

@@ -27,15 +27,17 @@
 - WP2.12 / WP3.5 / WP3.10：iOS 微信价格/开通提示、真实渠道支付退款、交付确认与分账；账号到位后再按获批产品测，不能直接对 MOCK 成交切真实收款。
 - WP1.6 / WP1.11 / WP0.2：五类档案及参演卡海报微信保存/转发/扫码，核验页与渠道归因；服务号通知到达、客服坐席实际收到编号。不能以本机 PNG 或链接生成成功替代。
 
-1. **微信支付（含分账）**
-   - **申请/字段**：认证商户、对应 AppID，按需要开通 Native/H5/JSAPI；提供 `WX_PAY_APP_ID`、`WX_PAY_MCH_ID`、`WX_PAY_SERIAL`、`WX_PAY_PRIVATE_KEY`、`WX_PAY_PUBLIC_KEY_ID`、`WX_PAY_PUBLIC_KEY`、32 字节 `WX_PAY_API_V3_KEY`。现有验签走微信支付公钥模式；JSAPI 的 openid 必须属于同一 AppID。分账另申请适用的商户/服务商产品，提供获批模式、子商户（如有）、接收方账号、分账比例与冻结期限限制。[支付参数](https://pay.wechatpay.cn/doc/v3/merchant/4013070756)、[分账接入](https://pay.wechatpay.cn/doc/v3/merchant/4012067989)。
-   - **回调/配置**：支付与退款通知均为 `站点/api/v1/payments/notify/wechat`；不要填 MOCK 的 `/payments/callback/*`。普通支付已有真实适配，接入时配置 `PAYMENT_MODE=GATEWAY`、`WX_PAY_METHODS`、`WX_PAY_BUSINESSES`、`WX_PAY_PAYEE_NAME`、`WX_PAY_SETTLEMENT_CURRENCY`。后台“站点配置” `/settings/site` 控制支付开关，“平台收款与结算” `/ecosystem/settlements`、“创作者市场” `/ecosystem/market` 配规则。**分账仍为 MOCK，原生回调及真实分账适配待接入**；真实模式下需求成交及创作者市场购买/退款/开户/打款也尚未接通，不能仅切支付模式就开平台交易。
-   - **实测**：WP2.12 团体 60 席位、iOS 微信隐藏价格；另验支付通知幂等、退款后权益。分账按 WP3.5 付款→交付→确认→分账及争议退款，WP3.10 买方水印与净实收分成。按获批产品确认沙箱能力；无对应沙箱时再约定真实小额验收及收款方。
+1. **微信支付（含收付通）**
+   - **申请/字段**：商户管理员提供获批支付 AppID、Native/H5/JSAPI 权限及 `WX_PAY_APP_ID/MCH_ID/SERIAL/PRIVATE_KEY/PUBLIC_KEY_ID/PUBLIC_KEY/API_V3_KEY`；JSAPI openid 必须属于同一 AppID。平台交易另申请微信电商收付通及卖家二级商户进件，不能用普通直连支付替代；财务核对每个申请主体、申请号与机构/创作者归属，再在后台登记。个人创作者资格以获批主体类型为准。[收付通](https://pay.wechatpay.cn/doc/v3/partner/4012086891)、[分账](https://pay.wechatpay.cn/doc/v3/partner/4012691594)。
+   - **回调/配置**：`站点/api/v1/payments/notify/wechat`（支付/退款），不用 MOCK callback。普通支付配置 `PAYMENT_MODE=GATEWAY`、`WX_PAY_METHODS/BUSINESSES/PAYEE_NAME/SETTLEMENT_CURRENCY`。平台另设 `WX_PLATFORM_MODE=LIVE`、`WX_PLATFORM_PRODUCT_APPROVED=true`、`WX_PLATFORM_RECEIVER_REGISTERED=true`、`WX_PLATFORM_RECEIVER_ID`（已登记的平台商户号）、`WX_PLATFORM_MAX_COMMISSION_BPS`（获批上限，基点）；默认 OFF。后台 `/ecosystem/settlements` →“渠道收款户”登记原生进件申请号并查询，只有原生完成状态才能 READY，新支付需 24 小时内复核。业务开关在 `/settings/site`，分成规则在 `/ecosystem/market`。
+   - **实测**：WP2.12 普通支付/退款及权益；WP3.5 原生开户→卖方冻结收款→交付确认→实际手续费账单→平台佣金分账及余款释放，另验争议退款、重复回调和未知响应恢复；WP3.10 作品购买/退款及逐原交易月结。微信冻结期限按本适配 180 天，接近期限提前转人工，不承诺无限期冻结；双方财务核对渠道余额及银行卡到账。后台 SUCCEEDED/PAID 仅代表分佣与余额释放，**不是银行卡到账**。真实小额付款须负责人另授测试额度。
 
-2. **支付宝（含分账）**
-   - **申请/字段**：企业开放平台应用及 PC/WAP 支付能力；`ALIPAY_APP_ID`、`ALIPAY_SELLER_ID`、RSA2 的 `ALIPAY_PRIVATE_KEY`（PKCS8）与 `ALIPAY_PUBLIC_KEY`。沙箱与正式账号分开。分账/延迟结算另提供获批产品名称、接收方、比例和结算限制，不预设普通支付账号自带这些权限。[应用接入](https://open.alipay.com/paymentServicer/paymentProvider.htm)。
-   - **回调/配置**：`站点/api/v1/payments/notify/alipay`；普通支付已有真实适配。配置 `ALIPAY_ENV=SANDBOX|LIVE`、`ALIPAY_METHODS=PC,WAP`、`ALIPAY_BUSINESSES`、`ALIPAY_PAYEE_NAME`、`ALIPAY_SETTLEMENT_CURRENCY` 及上项支付模式；后台位置同上。沙箱用独立测试库，不与真实微信收款混用。**分账仍为 MOCK，无可填写的原生分账回调**。
-   - **实测**：WP2.12、WP3.5、WP3.10，同上；分别保留支付宝支付、退款、分账结果，不能用微信通过替代。
+2. **支付宝（含直付通）**
+   - **申请/字段**：企业开放平台应用与 PC/WAP 能力，`ALIPAY_APP_ID/SELLER_ID/PRIVATE_KEY/PUBLIC_KEY`（RSA2）；沙箱和正式账号隔离。平台交易另申请直付通、卖家间连进件及周期结算/分账产品，由财务核对申请主体和产品资格；后台登记原生申请号，查询状态 99 才 READY。[应用接入](https://open.alipay.com/paymentServicer/paymentProvider.htm)、[官方接口模型](https://github.com/alipay/alipay-sdk-java-all/tree/master/v2/src/main/java/com/alipay/api/domain)。
+   - **回调/配置**：`站点/api/v1/payments/notify/alipay`；普通支付设 `ALIPAY_ENV=SANDBOX|LIVE`、`ALIPAY_METHODS/BUSINESSES/PAYEE_NAME/SETTLEMENT_CURRENCY`。真实平台另需 `ALIPAY_ENV=LIVE`、`ALIPAY_PLATFORM_MODE=LIVE`、`ALIPAY_PLATFORM_PRODUCT_APPROVED=true`、`ALIPAY_PLATFORM_RECEIVER_REGISTERED=true`、`ALIPAY_PLATFORM_RECEIVER_ID`、`ALIPAY_PLATFORM_MAX_COMMISSION_BPS`、`ALIPAY_PLATFORM_FREEZE_DAYS`（按获批账期明确填 1–365 天）；默认 OFF。可选 `ALIPAY_PLATFORM_RECEIVER_OPEN_ID` 必须由管理员确认是同一应用下同一平台收佣账户；回执带 OpenID 时优先严格匹配，未绑定不放行。后台位置同微信。
+   - **实测**：WP2.12、WP3.5、WP3.10 分别验支付宝完整链路：间连卖方收款、账期确认、实际渠道费用、原单分账/释放、争议退款和重复月结。没有独立“分账回调”配置，结算按原请求号查询；未知状态不生成新付款。须核对原生状态、费率/期限限制及真实收款，不以微信结果替代。
+
+**两渠道共同边界**：代码与本地协议/关键流程已完成，真实账号、平台及银行卡均未实测。卖方承担渠道实际手续费，缺账单/余额留待对账，不估算净实收；月结逐原交易分佣和释放，不再汇总转账。当前真实月结 `taxWithheld` 仅接受 0；非零代扣税需财务和渠道明确税款产品责任，明确拒绝，不将税款当平台佣金。MOCK/LIVE 混合月账单拒绝混结，真实环境开通前先隔离模拟账务；历史 MOCK 订单不会转为真实付款。
 
 3. **阿里云点播与课程加密**
    - **申请/字段**：开通点播、转码、HTTPS 播放域名及私有加密；最小权限 RAM 的 `VOD_ACCESS_KEY_ID`、`VOD_ACCESS_KEY_SECRET`，`VOD_REGION`、`VOD_PLAY_DOMAIN`、Type A 鉴权 `VOD_PLAY_AUTH_KEY`、有效期 `VOD_URL_AUTH_VALIDITY_SECONDS`、普通转码组 `VOD_TRANSCODE_TEMPLATE_GROUP_ID`、回调鉴权 `VOD_CALLBACK_SECRET`（16–32 位字母数字）、课程加密转码组 `VOD_COURSE_TEMPLATE_GROUP_ID`。**当前适配限定新加坡 `ap-southeast-1`**；若选国内区域，先调整并验证适配，不能直接填另一区域。

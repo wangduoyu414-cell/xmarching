@@ -46,8 +46,6 @@ export class PaymentChannels {
   async options(type: PaymentBusinessType) {
     const enabled = (await this.settings.get<{ onlinePayment: boolean }>('features')).onlinePayment;
     if (!enabled || this.mode === 'OFF') return { mode: 'OFF', methods: [] };
-    if (['MARKET_ORDER', 'MATCHING_DEAL'].includes(type) && this.mode !== 'MOCK')
-      return { mode: 'OFF', methods: [] };
     if (this.mode === 'MOCK') return { mode: 'MOCK', methods: [...ONLINE_METHODS] };
     if (
       type === 'ORDER' &&
@@ -59,6 +57,8 @@ export class PaymentChannels {
       methods: this.describe()
         .filter(
           (c) =>
+            (!['MARKET_ORDER', 'MATCHING_DEAL'].includes(type) ||
+              (c.provider === 'WECHAT_PAY' ? this.wx.platformReady() : this.ali.platformReady())) &&
             c.configured &&
             c.businesses.includes(type) &&
             this.env.get('APP_BASE_URL').startsWith('https://'),

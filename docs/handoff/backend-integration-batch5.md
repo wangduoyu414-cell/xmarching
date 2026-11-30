@@ -112,3 +112,9 @@ FR-48/54 接法不变，recommended 已区别于 latest；sectionCode 对自然�
 `GET /api/v1/me/wechat-subscriptions`：OFF 返回空数组；真实模式返回当前语言模板的 `{key, templateId, requiresWechatLogin, remaining:0|1}`。按微信开放标签 `wx-open-subscribe` 让用户主动选择，不能调用本站接口伪造授权；登录身份须是同一 AppID 的真实 WECHAT_MP。每次原生授权最多一条，拒收/取消关注停止后续发送；前台不需轮询投递。课程/作业等已有站内通知、人工批准的 `follow_digest` 周报，配置对应 key 的服务号模板后由后台每分钟处理最近 24 小时记录。通知点击仅到 `/learn/me`，不外发私有正文。
 
 后台“通知模板”选 WECHAT_SUBSCRIBE，body 例 `{"thing1":"有新的学习提醒","date2":"{{date}}"}`，模板获批字段须对应。投递页的 ACCEPTED 是微信接口受理，不能显示“用户已收到”；UNCERTAIN 人工核对，不自动重发。原生回执单列，不能按接近时间强行关联。实际开放标签、获批模板及微信到达仍须账号/真机验收；当前本机/生产默认 OFF，无真实通知。
+
+## 原生平台交易接法（2026-11-30）
+
+本机原 MOCK 购买、报价与演示收款户保持不变。真实环境必须获批收付通/直付通并显式开启独立通道；旧模拟收款资料不代表真实 READY。后台“平台收款与结算”新增渠道收款户和原单结算页签：登记财务核对过的进件号 → 查询原生状态 → READY，支持暂停；对应 `/api/admin/v1/platform-finance/accounts`、`accounts/{id}/check`、`settlements`。
+
+需求成交 DTO 新增 `feePending` 和可空 `feeAmount`；为 true 时展示“渠道手续费待对账”，不要把当前净额显示为最终到账。原生处理中或响应不明可能返回 UNCERTAIN，不能让用户反复点击新建交易；后台按原请求号恢复。创作者月结按原购买交易分佣及释放卖方余额，PAID 不等于银行卡到账。非零代扣税、混合 MOCK/LIVE 月账单明确拒绝，先由财务核对；免费授权不参与分账。前台公开交易路径沿用既有接口，新增字段已导出到 api-types。

@@ -211,3 +211,96 @@ test('bill parsing rejects incomplete columns and reads all detail files', () =>
     alipayStatement(Buffer.from(zipSync({ 'unknown.csv': strToU8('no-header') }))),
   ).toThrow();
 });
+
+test('platform checkout signs seller-bound WeChat partner and Alipay account-period requests, and rejects missing snapshots', async () => {
+  const nativeKeys: Record<string, string> = {
+    ...keys,
+    PAYMENT_MODE: 'GATEWAY',
+    ALIPAY_ENV: 'LIVE',
+    WX_PLATFORM_MODE: 'LIVE',
+    WX_PLATFORM_PRODUCT_APPROVED: 'true',
+    WX_PLATFORM_RECEIVER_REGISTERED: 'true',
+    WX_PLATFORM_RECEIVER_ID: keys.WX_PAY_MCH_ID,
+    WX_PLATFORM_MAX_COMMISSION_BPS: '3000',
+    ALIPAY_PLATFORM_MODE: 'LIVE',
+    ALIPAY_PLATFORM_PRODUCT_APPROVED: 'true',
+    ALIPAY_PLATFORM_RECEIVER_REGISTERED: 'true',
+    ALIPAY_PLATFORM_RECEIVER_ID: keys.ALIPAY_SELLER_ID,
+    ALIPAY_PLATFORM_MAX_COMMISSION_BPS: '3000',
+    ALIPAY_PLATFORM_FREEZE_DAYS: '90',
+  };
+  const nativeEnv = { get: (key: string) => nativeKeys[key] ?? '', isProduction: false } as Env;
+  const wx = new WechatPayGateway(nativeEnv),
+    ali = new AlipayGateway(nativeEnv),
+    accountId = ulid(),
+    merchantId = '1900000001';
+  const wxPayment = {
+    ...row,
+    businessType: 'MARKET_ORDER',
+    provider: 'WECHAT_PAY',
+    channelMode: 'LIVE',
+    method: 'NATIVE',
+    merchantKey: wx.merchantKey,
+    funding: {
+      mode: 'LIVE',
+      provider: 'WECHAT_PAY',
+      product: 'WECHAT_ECOMMERCE',
+      accountId,
+      merchantId,
+      merchantKey: wx.merchantKey,
+      receiverId: keys.WX_PAY_MCH_ID,
+      feeBearer: 'SELLER',
+      maxCommissionBps: 3000,
+      freezeDays: 180,
+    },
+  } as Payment;
+  const transport = jest.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
+    expect(new URL(String(url)).pathname).toBe('/v3/pay/partner/transactions/native');
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      sp_appid: keys.WX_PAY_APP_ID,
+      sp_mchid: keys.WX_PAY_MCH_ID,
+      sub_mchid: merchantId,
+      settle_info: { profit_sharing: true },
+      amount: { total: row.amount, currency: 'CNY' },
+    });
+    expect(JSON.parse(String(init?.body))).not.toHaveProperty('mchid');
+    const raw = JSON.stringify({ code_url: 'weixin://wxpay/fixture' });
+    return new Response(raw, { status: 200, headers: headers(raw) });
+  });
+  expect(await wx.start(wxPayment, '127.0.0.1')).toMatchObject({ kind: 'qr' });
+  await expect(wx.start({ ...wxPayment, funding: null }, '127.0.0.1')).rejects.toThrow();
+  expect(transport).toHaveBeenCalledTimes(1);
+  const aliPayment = {
+    ...wxPayment,
+    provider: 'ALIPAY',
+    method: 'PC',
+    merchantKey: ali.merchantKey,
+    funding: {
+      ...(wxPayment.funding as object),
+      provider: 'ALIPAY',
+      product: 'ALIPAY_ZFT',
+      merchantKey: ali.merchantKey,
+      receiverId: keys.ALIPAY_SELLER_ID,
+      freezeDays: 90,
+    },
+  } as Payment;
+  const cashier = await ali.start(aliPayment),
+    url = new URL(cashier.url!);
+  expect(url.hostname).toBe('openapi.alipay.com');
+  expect(JSON.parse(url.searchParams.get('biz_content')!)).toMatchObject({
+    sub_merchant: { merchant_id: merchantId, merchant_type: 'alipay' },
+    settle_info: {
+      settle_period_time: '90d',
+      settle_detail_infos: [
+        {
+          trans_in_type: 'defaultSettle',
+          settle_entity_type: 'SecondMerchant',
+          settle_entity_id: merchantId,
+          amount: '10.05',
+        },
+      ],
+    },
+  });
+  for (const operation of ['start', 'close', 'refund', 'queryRefund'] as const)
+    await expect(ali[operation]({ ...aliPayment, funding: null })).rejects.toThrow();
+});

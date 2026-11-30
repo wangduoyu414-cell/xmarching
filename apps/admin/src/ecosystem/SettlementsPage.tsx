@@ -69,8 +69,8 @@ export function SettlementsPage() {
           showIcon
           type="info"
           message={pick([
-            '当前使用模拟收款与分账。成交方式默认仅撮合；启用平台收款须先配置收款账户和策略。佣金按成交时的配置固定。',
-            'Payments and splits are simulated. Enable payout accounts and deal policies before platform payments; commission is fixed when a quote is awarded.',
+            '默认使用模拟收款；真实收款须启用渠道产品并核验卖方进件。实际结算扣除渠道手续费和固定佣金，完成表示卖方余额已释放。',
+            'Mock payments are the default. Live collection requires an approved product and verified merchant onboarding. Settlement releases seller funds after actual fees and fixed commission.',
           ])}
         />
         {can('ecosystem_foundation:read') && (
@@ -81,8 +81,75 @@ export function SettlementsPage() {
         <Tabs
           items={[
             {
+              key: 'native-accounts',
+              label: pick(['渠道收款开户', 'Merchant onboarding']),
+              children: (
+                <ResourceTable
+                  resource={{
+                    list: 'platform-finance/accounts',
+                    write: permission,
+                    idempotent: true,
+                    columns: [
+                      'ownerType',
+                      'ownerId',
+                      'provider',
+                      'applicationNo',
+                      'merchantId',
+                      'status',
+                      'checkedAt',
+                    ],
+                    labels: {
+                      ownerType: ['收款主体类型', 'Owner type'],
+                      ownerId: ['机构 / 创作者档案 ID', 'Organization / creator profile ID'],
+                      applicationNo: ['渠道进件请求号', 'Onboarding request'],
+                      merchantId: ['渠道商户号', 'Merchant ID'],
+                      checkedAt: ['最后核验时间', 'Last checked'],
+                    },
+                    actions: [
+                      {
+                        title: ['核验 / 暂停', 'Check / suspend'],
+                        route: 'platform-finance/accounts/{id}/check',
+                        method: 'post',
+                        permission,
+                        idempotent: true,
+                        fields: ['action'],
+                        prepare: (r) => ({ ...r, action: 'CHECK' }),
+                      },
+                    ],
+                  }}
+                />
+              ),
+            },
+            {
+              key: 'native-settlements',
+              label: pick(['渠道逐笔结算', 'Native settlements']),
+              children: (
+                <ResourceTable
+                  resource={{
+                    list: 'platform-finance/settlements',
+                    columns: [
+                      'paymentId',
+                      'commission',
+                      'feeAmount',
+                      'netAmount',
+                      'status',
+                      'reference',
+                      'failure',
+                    ],
+                    labels: {
+                      paymentId: ['原支付单', 'Original payment'],
+                      commission: ['佣金（分）', 'Commission (minor units)'],
+                      feeAmount: ['实扣手续费（分）', 'Actual fee (minor units)'],
+                      netAmount: ['卖方实得（分）', 'Seller proceeds (minor units)'],
+                      failure: ['待处理原因', 'Pending reason'],
+                    },
+                  }}
+                />
+              ),
+            },
+            {
               key: 'accounts',
-              label: pick(['收款开户', 'Payout accounts']),
+              label: pick(['模拟开户', 'Mock accounts']),
               children: (
                 <Space direction="vertical" style={{ width: '100%' }}>
                   {can(permission) && can('ecosystem_organizations:read') && (
@@ -156,6 +223,8 @@ export function SettlementsPage() {
                       'grossAmount',
                       'commission',
                       'netAmount',
+                      'feeAmount',
+                      'feePending',
                       'currency',
                       'status',
                       'settledAt',
@@ -164,7 +233,9 @@ export function SettlementsPage() {
                     labels: {
                       grossAmount: ['成交金额（分）', 'Gross (minor units)'],
                       commission: ['佣金（分）', 'Commission (minor units)'],
-                      netAmount: ['机构到账（分）', 'Net (minor units)'],
+                      netAmount: ['机构应得（分）', 'Seller proceeds (minor units)'],
+                      feePending: ['手续费待对账', 'Fee awaiting reconciliation'],
+                      feeAmount: ['渠道手续费（分）', 'Channel fee (minor units)'],
                       splitRequestNo: ['分账申请号', 'Split request'],
                       reference: ['分账流水', 'Provider reference'],
                       failure: ['失败原因', 'Failure'],
@@ -176,7 +247,10 @@ export function SettlementsPage() {
                         method: 'post',
                         permission,
                         idempotent: true,
-                        allowed: (r) => ['PENDING', 'FAILED'].includes(String(r.status)),
+                        allowed: (r) =>
+                          ['PENDING', 'FAILED', 'UNCERTAIN', 'PROCESSING'].includes(
+                            String(r.status),
+                          ),
                         fields: ['reason'],
                       },
                     ],

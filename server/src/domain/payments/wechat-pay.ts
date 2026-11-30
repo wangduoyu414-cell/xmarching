@@ -1,3 +1,4 @@
+import { funding } from '../../infra/platform-finance-types';
 import { Injectable } from '@nestjs/common';
 import {
   createDecipheriv,
@@ -17,6 +18,10 @@ import { Checkout, PaymentGateway, channelError, movement, unauthorized } from '
 import { downloadStatement, parseStatement } from './statements';
 const origin = 'https://api.mch.weixin.qq.com';
 type WxData = {
+  [key: string]: unknown;
+  sp_appid?: string;
+  sp_mchid?: string;
+  sub_mchid?: string;
   appid?: string;
   mchid?: string;
   out_trade_no?: string;
@@ -71,6 +76,23 @@ export class WechatPayGateway implements PaymentGateway {
     } catch {
       return false;
     }
+  }
+  platformReady() {
+    return (
+      this.env.get('PAYMENT_MODE') === 'GATEWAY' &&
+      this.ready() &&
+      this.env.get('WX_PLATFORM_MODE') === 'LIVE' &&
+      this.env.get('WX_PLATFORM_PRODUCT_APPROVED') === 'true' &&
+      this.env.get('WX_PLATFORM_RECEIVER_REGISTERED') === 'true' &&
+      /^\d{8,32}$/.test(this.env.get('WX_PLATFORM_RECEIVER_ID')) &&
+      /^\d{1,5}$/.test(this.env.get('WX_PLATFORM_MAX_COMMISSION_BPS')) &&
+      Number(this.env.get('WX_PLATFORM_MAX_COMMISSION_BPS')) <= 10000
+    );
+  }
+  async platformCall(method: 'GET' | 'POST', path: string, body?: unknown, absent = false) {
+    if (!this.platformReady() || !path.startsWith('/v3/ecommerce/'))
+      throw channelError('WX_PLATFORM_NOT_CONFIGURED');
+    return this.call(method, path, body, absent);
   }
   private sign(text: string) {
     return sign('RSA-SHA256', Buffer.from(text), this.key('WX_PAY_PRIVATE_KEY')).toString('base64');
@@ -133,9 +155,21 @@ export class WechatPayGateway implements PaymentGateway {
   async start(row: Payment, ip: string, openId?: string): Promise<Checkout> {
     const method = row.method.toLowerCase(),
       callback = new URL('/api/v1/payments/notify/wechat', this.env.get('APP_BASE_URL')).href;
+    const f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('WX_PLATFORM_NOT_CONFIGURED');
     const biz = {
-      appid: this.app,
-      mchid: this.mch,
+      ...(f
+        ? {
+            sp_appid: this.app,
+            sp_mchid: this.mch,
+            sub_mchid: f.merchantId,
+            settle_info: { profit_sharing: true },
+          }
+        : { appid: this.app, mchid: this.mch }),
       description: row.businessType === 'ORDER' ? 'Xmarching 周边订单' : 'Xmarching 赛事报名',
       out_trade_no: row.id,
       time_expire: row.expiresAt.toISOString().replace(/\.\d{3}Z$/, '+00:00'),
@@ -144,11 +178,17 @@ export class WechatPayGateway implements PaymentGateway {
     };
     if (method === 'jsapi' && !openId) throw channelError('WECHAT_IDENTITY_REQUIRED');
     if (method === 'h5' && !isIP(ip)) throw channelError('PAYER_IP_REQUIRED');
-    const r = await this.call('POST', '/v3/pay/transactions/' + method, {
-      ...biz,
-      ...(method === 'jsapi' ? { payer: { openid: openId } } : {}),
-      ...(method === 'h5' ? { scene_info: { payer_client_ip: ip, h5_info: { type: 'Wap' } } } : {}),
-    });
+    const r = await this.call(
+      'POST',
+      (f ? '/v3/pay/partner/transactions/' : '/v3/pay/transactions/') + method,
+      {
+        ...biz,
+        ...(method === 'jsapi' ? { payer: f ? { sp_openid: openId } : { openid: openId } } : {}),
+        ...(method === 'h5'
+          ? { scene_info: { payer_client_ip: ip, h5_info: { type: 'Wap' } } }
+          : {}),
+      },
+    );
     if (method === 'native' && r?.code_url?.startsWith('weixin://wxpay/'))
       return { kind: 'qr', url: r.code_url };
     if (
@@ -181,19 +221,33 @@ export class WechatPayGateway implements PaymentGateway {
     throw channelError('INVALID_WECHAT_CHECKOUT');
   }
   private paid(r: WxData) {
-    if (r.mchid !== this.mch || r.appid !== this.app) throw unauthorized();
+    if (
+      r.sub_mchid
+        ? !this.platformReady() || r.sp_mchid !== this.mch || r.sp_appid !== this.app
+        : r.mchid !== this.mch || r.appid !== this.app
+    )
+      throw unauthorized();
     if (r.trade_state !== 'SUCCESS') return null;
-    return movement(
-      r.out_trade_no || '',
-      r.transaction_id || '',
-      r.amount?.total ?? NaN,
-      r.amount?.currency || '',
-      'PAID',
-      r.success_time,
-    );
+    return {
+      ...movement(
+        r.out_trade_no || '',
+        r.transaction_id || '',
+        r.amount?.total ?? NaN,
+        r.amount?.currency || '',
+        'PAID',
+        r.success_time,
+      ),
+      ...(r.sub_mchid ? { fundingMerchantId: r.sub_mchid } : {}),
+    };
   }
   private refunded(r: WxData) {
-    if (!r.out_refund_no || (r.mchid && r.mchid !== this.mch)) throw unauthorized();
+    if (
+      !r.out_refund_no ||
+      (r.mchid && r.mchid !== this.mch) ||
+      (r.sp_mchid && r.sp_mchid !== this.mch) ||
+      (r.sub_mchid && !this.platformReady())
+    )
+      throw unauthorized();
     const state = r.refund_status || r.status;
     if (state === 'ABNORMAL' || state === 'CLOSED')
       throw new BizException('UPSTREAM_UNAVAILABLE', 503, {
@@ -211,6 +265,7 @@ export class WechatPayGateway implements PaymentGateway {
         'REFUNDED',
         r.success_time,
       ),
+      ...(r.sub_mchid ? { fundingMerchantId: r.sub_mchid } : {}),
       originalTransactionId: r.transaction_id,
       refundRequestNo: r.out_refund_no,
     };
@@ -233,32 +288,70 @@ export class WechatPayGateway implements PaymentGateway {
     const data: WxData = JSON.parse(
       Buffer.concat([decipher.update(bytes.subarray(0, -16)), decipher.final()]).toString(),
     );
-    if (data.mchid !== this.mch) throw unauthorized();
+    if (
+      data.sub_mchid ? !this.platformReady() || data.sp_mchid !== this.mch : data.mchid !== this.mch
+    )
+      throw unauthorized();
     if (env.event_type === 'TRANSACTION.SUCCESS') return this.paid(data);
     if (env.event_type.startsWith('REFUND.')) return this.refunded(data);
     return null;
   }
   async query(row: Payment) {
+    const f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('WX_PLATFORM_NOT_CONFIGURED');
     const d = await this.call(
       'GET',
-      '/v3/pay/transactions/out-trade-no/' + row.id + '?mchid=' + this.mch,
+      f
+        ? '/v3/pay/partner/transactions/out-trade-no/' +
+            row.id +
+            '?sp_mchid=' +
+            this.mch +
+            '&sub_mchid=' +
+            f.merchantId
+        : '/v3/pay/transactions/out-trade-no/' + row.id + '?mchid=' + this.mch,
       undefined,
       true,
     );
     if (!d) return null;
-    if (d.out_trade_no !== row.id) throw unauthorized();
+    if (d.out_trade_no !== row.id || (f && d.sub_mchid !== f.merchantId)) throw unauthorized();
     return this.paid(d);
   }
   async close(row: Payment) {
+    const f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('WX_PLATFORM_NOT_CONFIGURED');
     return !!(await this.call(
       'POST',
-      '/v3/pay/transactions/out-trade-no/' + row.id + '/close',
-      { mchid: this.mch },
+      (f ? '/v3/pay/partner/transactions/out-trade-no/' : '/v3/pay/transactions/out-trade-no/') +
+        row.id +
+        '/close',
+      f ? { sp_mchid: this.mch, sub_mchid: f.merchantId } : { mchid: this.mch },
       true,
     ));
   }
   async refund(row: Payment) {
-    await this.call('POST', '/v3/refund/domestic/refunds', {
+    const f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('WX_PLATFORM_NOT_CONFIGURED');
+    await this.call('POST', f ? '/v3/ecommerce/refunds/apply' : '/v3/refund/domestic/refunds', {
+      ...(f
+        ? {
+            sub_mchid: f.merchantId,
+            sp_appid: this.app,
+            transaction_id: row.transactionId,
+            refund_account: 'REFUND_SOURCE_SUB_MERCHANT',
+          }
+        : {}),
       out_trade_no: row.id,
       out_refund_no: row.refundRequestNo ?? row.id,
       notify_url: new URL('/api/v1/payments/notify/wechat', this.env.get('APP_BASE_URL')).href,
@@ -267,9 +360,17 @@ export class WechatPayGateway implements PaymentGateway {
     return this.queryRefund(row);
   }
   async queryRefund(row: Payment) {
+    const f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('WX_PLATFORM_NOT_CONFIGURED');
     const d = await this.call(
       'GET',
-      '/v3/refund/domestic/refunds/' + (row.refundRequestNo ?? row.id),
+      (f ? '/v3/ecommerce/refunds/out-refund-no/' : '/v3/refund/domestic/refunds/') +
+        (row.refundRequestNo ?? row.id) +
+        (f ? '?sub_mchid=' + f.merchantId : ''),
       undefined,
       true,
     );
@@ -277,7 +378,8 @@ export class WechatPayGateway implements PaymentGateway {
     if (
       d.out_trade_no !== row.id ||
       d.out_refund_no !== (row.refundRequestNo ?? row.id) ||
-      d.transaction_id !== row.transactionId
+      d.transaction_id !== row.transactionId ||
+      (f && d.sub_mchid !== f.merchantId)
     )
       throw unauthorized();
     return this.refunded(d);

@@ -1,11 +1,13 @@
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
-import { AuditActor } from '../../common/audit';
+import { Audit, AuditActor } from '../../common/audit';
 import { decrypt } from '../../common/crypto';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import { Env } from '../../config/env';
 import { CreatorSettlement, Prisma, RevenueShareRule } from '../../generated/prisma/client';
+import { PlatformFinance } from '../../infra/platform-finance';
+import { funding, PlatformPending } from '../../infra/platform-finance-types';
 import { SettlementProviders } from '../../infra/settlement-provider';
 import { Jobs } from '../../jobs/jobs';
 import { Principal } from '../auth/sessions';
@@ -56,16 +58,23 @@ const settlementView = (r: CreatorSettlement) => ({
 });
 @Injectable()
 export class MarketRoyalties implements OnApplicationBootstrap {
+  private readonly logger = new Logger(MarketRoyalties.name);
   constructor(
     private readonly access: MarketAccess,
     private readonly provider: SettlementProviders,
     private readonly env: Env,
     private readonly jobs: Jobs,
+    private readonly platform: PlatformFinance,
+    private readonly audit: Audit,
   ) {
     jobs.register('market.monthly', () => this.monthly());
+    jobs.register('market.settlements', () => this.recover());
   }
   async onApplicationBootstrap() {
-    if (process.env.OPENAPI_EXPORT !== 'true') await this.jobs.schedule('market.monthly', 3600000);
+    if (process.env.OPENAPI_EXPORT !== 'true') {
+      await this.jobs.schedule('market.monthly', 3600000);
+      await this.jobs.schedule('market.settlements', 60000);
+    }
   }
   rules(p: Principal, q: PlanListQueryDto, id?: string) {
     return this.access.run(p, false, async (tx) => {
@@ -151,6 +160,33 @@ export class MarketRoyalties implements OnApplicationBootstrap {
           status: { in: ['PAID', 'REFUNDED'] },
         },
       });
+    const payments = await tx.payment.findMany({
+      where: { id: { in: rows.flatMap((r) => (r.paymentId ? [r.paymentId] : [])) } },
+    });
+    const byId = new Map(payments.map((p) => [p.id, p]));
+    const modes = new Set(
+      rows.map((r) => (byId.get(r.paymentId ?? '')?.channelMode === 'MOCK' ? 'MOCK' : 'NATIVE')),
+    );
+    if (modes.size > 1)
+      throw new BizException('INVALID_STATE_TRANSITION', 409, {
+        reason: 'MIXED_PAYMENT_MODES_REQUIRE_SEPARATE_RECONCILIATION',
+      });
+    for (const r of rows) {
+      const payment = byId.get(r.paymentId ?? '');
+      if (!payment || (payment.channelMode !== 'MOCK' && !funding(payment)))
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'PLATFORM_PAYMENT_SNAPSHOT_REQUIRED',
+        });
+      if (
+        payment.channelMode !== 'MOCK' &&
+        r.status === 'PAID' &&
+        (payment.channelFeeAmount === null || payment.channelFeeAmount !== r.fees)
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'WAITING_FOR_ACTUAL_CHANNEL_FEES',
+        });
+    }
+    const provider = modes.has('NATIVE') ? 'NATIVE' : 'MOCK';
     let gross = 0,
       fees = 0,
       refunds = 0,
@@ -172,7 +208,7 @@ export class MarketRoyalties implements OnApplicationBootstrap {
       throw new BizException('VALIDATION_FAILED', 400, {
         reason: 'SETTLEMENT_AMOUNT_OUT_OF_RANGE',
       });
-    return { rows, values: { gross, fees, refunds, net, creatorAmount } };
+    return { rows, values: { gross, fees, refunds, net, creatorAmount, provider } };
   }
   private async buildTx(tx: GraphTx, period: string) {
     const { start, end } = closedMarketMonth(period),
@@ -220,7 +256,9 @@ export class MarketRoyalties implements OnApplicationBootstrap {
     }
     return ids;
   }
-  build(p: Principal, period: string, actor: AuditActor) {
+  async build(p: Principal, period: string, actor: AuditActor) {
+    await this.access.run(p, true, async () => undefined);
+    await this.reconcileFees(period);
     return this.access.run(p, true, async (tx) => {
       const ids = await this.buildTx(tx, period);
       await this.access.graph.log(
@@ -275,6 +313,7 @@ export class MarketRoyalties implements OnApplicationBootstrap {
       if (
         old.status !== 'DRAFT' ||
         input.taxWithheld > old.creatorAmount ||
+        (old.provider === 'NATIVE' && input.taxWithheld !== 0) ||
         (input.invoiceStatus === 'RECEIVED' && !input.invoiceRef?.trim())
       )
         throw new BizException('VALIDATION_FAILED');
@@ -307,6 +346,10 @@ export class MarketRoyalties implements OnApplicationBootstrap {
       if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
       if (old.status !== 'DRAFT') throw new BizException('INVALID_STATE_TRANSITION');
       const { rows, values } = await this.totals(tx, old.creatorId, old.period);
+      if (old.provider === 'NATIVE' && old.taxWithheld !== 0)
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'NATIVE_TAX_WITHHOLDING_REQUIRES_SEPARATE_PRODUCT',
+        });
       if (old.taxWithheld > values.creatorAmount) throw new BizException('VALIDATION_FAILED');
       const pending = await tx.payment.count({
         where: {
@@ -339,7 +382,39 @@ export class MarketRoyalties implements OnApplicationBootstrap {
       return settlementView(row);
     });
   }
-  pay(p: Principal, id: string, input: PlanVersionDto, actor: AuditActor) {
+  async pay(p: Principal, id: string, input: PlanVersionDto, actor: AuditActor) {
+    const native = await this.access.run(p, true, async (tx) => {
+      const old = await tx.creatorSettlement.findUnique({ where: { id } });
+      if (!old) throw new BizException('NOT_FOUND');
+      if (old.provider !== 'NATIVE' || old.status === 'PAID') return false;
+      if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (!['APPROVED', 'PROCESSING', 'UNCERTAIN'].includes(old.status) || old.taxWithheld !== 0)
+        throw new BizException('INVALID_STATE_TRANSITION', 409, {
+          reason: 'NATIVE_SETTLEMENT_NOT_READY',
+        });
+      await this.access.profile(tx, old.creatorId, undefined, true);
+      await tx.creatorSettlement.update({
+        where: { id },
+        data: { status: 'PROCESSING', version: { increment: 1 } },
+      });
+      await this.access.graph.log(
+        tx,
+        p,
+        actor,
+        'market.settlement.start',
+        'creator_settlements',
+        id,
+        { status: old.status },
+        { status: 'PROCESSING' },
+      );
+      return true;
+    });
+    if (native) {
+      await this.payNative(id);
+      return settlementView(
+        await this.access.graph.db.client.creatorSettlement.findUniqueOrThrow({ where: { id } }),
+      );
+    }
     return this.access.run(p, true, async (tx) => {
       const old = await tx.creatorSettlement.findUnique({ where: { id } });
       if (!old) throw new BizException('NOT_FOUND');
@@ -347,7 +422,7 @@ export class MarketRoyalties implements OnApplicationBootstrap {
       if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
       if (
         old.status !== 'APPROVED' ||
-        this.env.get('PAYMENT_MODE') !== 'MOCK' ||
+        old.provider !== 'MOCK' ||
         this.provider.adapter.name !== 'MOCK'
       )
         throw new BizException('INVALID_STATE_TRANSITION');
@@ -396,11 +471,157 @@ export class MarketRoyalties implements OnApplicationBootstrap {
       return settlementView(row);
     });
   }
+  private async reconcileFees(period: string) {
+    const { start, end } = closedMarketMonth(period),
+      db = this.access.graph.db.client;
+    let cursor: string | undefined;
+    while (true) {
+      const rows = await db.marketLicense.findMany({
+        where: { paidAt: { gte: start, lt: end }, status: 'PAID', amount: { gt: 0 } },
+        orderBy: { id: 'asc' },
+        take: 100,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (!rows.length) break;
+      const payments = await db.payment.findMany({
+        where: {
+          id: { in: rows.flatMap((r) => (r.paymentId ? [r.paymentId] : [])) },
+          channelMode: { not: 'MOCK' },
+          status: 'PAID',
+        },
+      });
+      for (const payment of payments) {
+        try {
+          const fee = await this.platform.fee(payment),
+            license = rows.find((r) => r.paymentId === payment.id)!;
+          const creatorAmount = Math.floor(
+            ((license.amount - fee) * license.creatorRateBps + 5000) / 10000,
+          );
+          if (license.fees === fee && license.creatorAmount === creatorAmount) continue;
+          await db.$transaction(async (tx) => {
+            await lockConfiguration(tx);
+            const current = await tx.marketLicense.findUniqueOrThrow({ where: { id: license.id } });
+            if (current.status !== 'PAID') return;
+            if (
+              current.settlementId &&
+              (
+                await tx.creatorSettlement.findUniqueOrThrow({
+                  where: { id: current.settlementId },
+                })
+              ).status !== 'DRAFT'
+            )
+              throw new PlatformPending('APPROVED_STATEMENT_REQUIRES_RECONCILIATION');
+            await tx.marketLicense.update({
+              where: { id: current.id },
+              data: { fees: fee, creatorAmount, version: { increment: 1 } },
+            });
+          });
+        } catch (error) {
+          this.logger.warn(
+            'Fee reconciliation pending for ' +
+              payment.id +
+              ': ' +
+              (error instanceof PlatformPending ? error.reason : 'CHANNEL_NOT_RECONCILED'),
+          );
+        }
+      }
+      cursor = rows[rows.length - 1].id;
+      if (rows.length < 100) break;
+    }
+  }
+  private async payNative(id: string) {
+    const db = this.access.graph.db.client,
+      old = await db.creatorSettlement.findUniqueOrThrow({ where: { id } });
+    if (old.provider !== 'NATIVE' || !['PROCESSING', 'UNCERTAIN'].includes(old.status)) return;
+    let complete = true;
+    try {
+      const licenses = await db.marketLicense.findMany({
+        where: { settlementId: id, status: 'PAID', amount: { gt: 0 } },
+      });
+      if (
+        old.taxWithheld !== 0 ||
+        licenses.reduce((n, r) => n + r.creatorAmount, 0) !== old.creatorAmount
+      )
+        throw new PlatformPending('MONTHLY_TOTAL_REQUIRES_RECONCILIATION');
+      for (const license of licenses) {
+        const payment = license.paymentId
+          ? await db.payment.findUnique({ where: { id: license.paymentId } })
+          : null;
+        if (
+          !payment ||
+          !funding(payment) ||
+          payment.channelFeeAmount === null ||
+          payment.channelFeeAmount !== license.fees
+        )
+          throw new PlatformPending('WAITING_FOR_ACTUAL_CHANNEL_FEES');
+        // Each original order pays its commission once. This statement never makes a second aggregate transfer.
+        const result = await this.platform.settle(
+          payment.id,
+          license.amount - license.fees - license.creatorAmount,
+          license.fees,
+        );
+        if (result.status !== 'SUCCEEDED') complete = false;
+      }
+    } catch (error) {
+      complete = false;
+      await db.creatorSettlement.updateMany({
+        where: { id, status: { in: ['PROCESSING', 'UNCERTAIN'] } },
+        data: { status: 'UNCERTAIN' },
+      });
+      this.logger.warn(
+        'Native creator settlement pending: ' +
+          id +
+          ': ' +
+          (error instanceof PlatformPending ? error.reason : 'PROVIDER_RESULT_UNKNOWN'),
+      );
+    }
+    if (!complete) return;
+    await db.$transaction(async (tx) => {
+      await lockConfiguration(tx);
+      const changed = await tx.creatorSettlement.updateMany({
+        where: { id, provider: 'NATIVE', status: { in: ['PROCESSING', 'UNCERTAIN'] } },
+        data: {
+          status: 'PAID',
+          reference: 'original-payments:' + id,
+          paidAt: new Date(),
+          version: { increment: 1 },
+        },
+      });
+      if (!changed.count) return;
+      await this.audit.write(
+        {
+          adminId: null,
+          ip: '',
+          ua: 'Authorized creator settlement worker',
+          action: 'market.settlement.paid',
+          resourceType: 'creator_settlements',
+          resourceId: id,
+          after: { status: 'PAID', provider: 'NATIVE', amount: old.creatorAmount },
+        },
+        tx,
+      );
+    });
+  }
+  async recover() {
+    const db = this.access.graph.db.client;
+    for (const row of await db.creatorSettlement.findMany({
+      where: { provider: 'NATIVE', status: { in: ['PROCESSING', 'UNCERTAIN'] } },
+      orderBy: { updatedAt: 'asc' },
+      take: 20,
+    }))
+      await this.payNative(row.id);
+  }
   async monthly() {
     const date = new Date(Date.now() + 8 * 3600000);
     date.setUTCDate(1);
     date.setUTCMonth(date.getUTCMonth() - 1);
     const period = date.toISOString().slice(0, 7);
+    if (
+      !(await this.access.graph.db.client.featureFlag.findUnique({ where: { key: 'market' } }))
+        ?.enabled
+    )
+      return;
+    await this.reconcileFees(period);
     await this.access.graph.db.client.$transaction(
       async (tx) => {
         await lockConfiguration(tx);

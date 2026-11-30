@@ -133,6 +133,8 @@ export function parseStatement(text: string, wx: boolean): BillEntry[] {
       amount: refund ? Math.abs(value) : value,
       currency,
       transactionId,
+      ...(get(wx ? '手续费' : '服务费') ? { feeAmount: cents(get(wx ? '手续费' : '服务费')) } : {}),
+      ...(wx && get('特约商户号') ? { sellerMerchantId: get('特约商户号') } : {}),
     });
   }
   if (!headers.length) throw channelError('UNRECOGNIZED_BILL_FORMAT');

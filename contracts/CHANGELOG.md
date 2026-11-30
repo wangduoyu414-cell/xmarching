@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 平台收款与创作者真实交易
+
+- 迁移 83 为支付保存不可变的收款主体/产品快照及实际渠道费用，新增原生进件关联和按原支付单结算记录。独立 `WX_PLATFORM_MODE` / `ALIPAY_PLATFORM_MODE` 默认 OFF；真实模式仅使用获批收付通/直付通，MOCK 联调保持。
+- 后台新增 `GET/POST /platform-finance/accounts`、`POST /platform-finance/accounts/{id}/check`（CHECK/SUSPEND、version）、`GET /platform-finance/settlements`；复用 ecosystem_matching 权限与幂等/审计。后台登记已有原生进件号并核验，不收集完整进件材料。
+- MatchingSettlementDto 新增 `feePending`、可空 `feeAmount`，状态增 UNCERTAIN；真实渠道费用未核实时不承诺净实收。支付/退款严格绑定原卖家快照，分账按原请求号查询恢复。新支付需近期 READY 收款户，已付款回调不因跨过复核期限而被误拒。
+- 市场原有购买/退款/开户状态/月结接通真实通道；月结按原交易分佣和释放余款，不重复汇总转账。SUCCEEDED/PAID 不代表银行卡到账；非零代扣税与 MOCK/LIVE 混合月账单明确拒绝。实际费用缺失等待对账，未知结果不换新单重试。真实平台与银行仍待账号实测。
+
 ## 2026-11-30 · 微信服务号订阅通知
 
 - `GET /me/wechat-subscriptions` 返回当前账号可订阅的通知 key、原生 templateId、是否需真实微信登录和保守的一次额度。授权只能来自原生签名事件，前台的“同意”结果不能直接加额度；`WECHAT_NOTIFY_MODE` 默认 OFF。

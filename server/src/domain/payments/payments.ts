@@ -1,3 +1,5 @@
+import { PlatformFinance } from '../../infra/platform-finance';
+import { funding } from '../../infra/platform-finance-types';
 import { MarketOrders } from '../ecosystem/market-orders';
 import { Settlements } from '../ecosystem/settlements';
 import { LearningOrders } from '../courses/learning-orders';
@@ -45,6 +47,7 @@ export class Payments implements OnApplicationBootstrap {
     private readonly orgBilling: OrgBilling,
     private readonly settlements: Settlements,
     private readonly market: MarketOrders,
+    private readonly platformFinance: PlatformFinance,
     private readonly orderTransitions: OrderTransitions,
     private readonly registrations: Registrations,
     private readonly registrationTransitions: RegistrationTransitions,
@@ -247,6 +250,14 @@ export class Payments implements OnApplicationBootstrap {
             existing.merchantKey !== (gateway?.merchantKey ?? null)
           )
             throw new BizException('INVALID_STATE_TRANSITION');
+          if (
+            gateway &&
+            ['MATCHING_DEAL', 'MARKET_ORDER'].includes(existing.businessType) &&
+            !funding(existing)
+          )
+            throw new BizException('INVALID_STATE_TRANSITION', 409, {
+              reason: 'PLATFORM_PAYMENT_SNAPSHOT_REQUIRED',
+            });
           return existing;
         }
         if (existing && existing.channelMode !== 'MOCK')
@@ -258,6 +269,27 @@ export class Payments implements OnApplicationBootstrap {
             where: { id: existing.id },
             data: { status: 'CLOSED', activeKey: null },
           });
+        const platformFunding =
+          gateway && (b.type === 'MATCHING_DEAL' || b.type === 'MARKET_ORDER')
+            ? await this.platformFinance.snapshot(
+                tx,
+                b.type === 'MATCHING_DEAL' ? 'ORG' : 'CREATOR',
+                b.type === 'MATCHING_DEAL' ? b.row.providerId : b.row.creatorId,
+                provider,
+              )
+            : undefined;
+        if (platformFunding) {
+          const commission =
+            b.type === 'MATCHING_DEAL'
+              ? b.row.commissionAmount
+              : b.type === 'MARKET_ORDER'
+                ? b.amount - Math.floor((b.amount * b.row.creatorRateBps + 5000) / 10000)
+                : 0;
+          if (commission * 10000 > b.amount * platformFunding.maxCommissionBps)
+            throw new BizException('INVALID_STATE_TRANSITION', 409, {
+              reason: 'COMMISSION_EXCEEDS_APPROVED_LIMIT',
+            });
+        }
         return tx.payment.create({
           data: {
             id: ulid(),
@@ -269,6 +301,7 @@ export class Payments implements OnApplicationBootstrap {
             channelMode: gateway?.mode ?? 'MOCK',
             merchantKey: gateway?.merchantKey ?? null,
             payerIdentityId: session?.wxIdentityId ?? null,
+            ...(platformFunding ? { funding: platformFunding } : {}),
             amount: gateway ? b.amountBase : b.amount,
             amountBase: b.amountBase,
             currency: gateway ? 'CNY' : b.currency,
@@ -337,7 +370,11 @@ export class Payments implements OnApplicationBootstrap {
     const g = this.channels.ali;
     if (!g.ready()) throw new BizException('FEATURE_DISABLED');
     const event = g.notification(form);
-    if (event) await this.applyMovement(g.provider, event, g);
+    if (event) {
+      const row = await this.db.client.payment.findUnique({ where: { id: event.paymentId } });
+      const verified = row?.funding ? await g.query(row) : event;
+      if (verified) await this.applyMovement(g.provider, verified, g);
+    }
   }
   async notifyWx(headers: IncomingHttpHeaders, raw: string) {
     const g = this.channels.wx;
@@ -483,6 +520,12 @@ export class Payments implements OnApplicationBootstrap {
       initial.merchantKey !== (gateway?.merchantKey ?? null)
     )
       throw new BizException('NOT_FOUND');
+    const f = funding(initial);
+    if (
+      (f?.merchantId ?? undefined) !== input.fundingMerchantId ||
+      (gateway && ['MARKET_ORDER', 'MATCHING_DEAL'].includes(initial.businessType) && !f)
+    )
+      throw new BizException('UNAUTHENTICATED');
     const result = await this.db.client.$transaction(
       async (tx) => {
         const b = await this.lockBusiness(tx, initial.businessType, initial.businessId);
@@ -538,9 +581,9 @@ export class Payments implements OnApplicationBootstrap {
           const authorized =
             b.row.status !== 'AWAITING_PAYMENT' ||
             (b.type === 'MARKET_ORDER'
-              ? await this.market.authorizeReceipt(tx, b.row)
+              ? await this.market.authorizeReceipt(tx, b.row, p)
               : b.type === 'MATCHING_DEAL'
-                ? await this.settlements.authorizeReceipt(tx, b.row)
+                ? await this.settlements.authorizeReceipt(tx, b.row, p)
                 : b.type === 'ORG_SUBSCRIPTION'
                   ? await this.orgBilling.authorizeReceipt(tx, b.row)
                   : b.type === 'LEARN_ORDER'
@@ -966,7 +1009,18 @@ export class Payments implements OnApplicationBootstrap {
       const own = live.filter((p) => p.provider === g.provider);
       if (!g.ready() && !own.length) continue;
       try {
-        const entries = await g.bill(date);
+        const subMerchants =
+          g.provider === 'ALIPAY'
+            ? [...new Set(own.flatMap((p) => funding(p)?.merchantId ?? []))]
+            : [];
+        // Direct and secondary-merchant receipts have separate Alipay statement scopes.
+        const entries = [] as Awaited<ReturnType<typeof g.bill>>;
+        if (g.provider !== 'ALIPAY' || !own.length || own.some((p) => !funding(p)))
+          entries.push(...(await g.bill(date)));
+        for (const merchantId of subMerchants) {
+          if (!this.channels.ali.platformReady()) throw new BizException('FEATURE_DISABLED');
+          entries.push(...(await g.bill(date, merchantId)));
+        }
         const expected = new Map<string, { amount: number; id: string | null }>();
         const falls = (d: Date | null) =>
           !!d && (!range.gte || d >= range.gte) && (!range.lt || d < range.lt);

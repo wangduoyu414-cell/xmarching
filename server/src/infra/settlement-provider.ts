@@ -19,7 +19,7 @@ export interface SettlementProvider {
     currency: string;
   }): Promise<{ requestNo: string; reference: string; netAmount: number; currency: string }>;
 }
-/** Simulates provider-held funds and idempotent splits; it never moves money. */
+/** Simulation only. PlatformFinance settles native original payments; this adapter never sends an aggregate live transfer. */
 @Injectable()
 export class SettlementProviders {
   readonly adapter: SettlementProvider = {

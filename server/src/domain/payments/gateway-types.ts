@@ -10,6 +10,7 @@ export type Checkout = {
 };
 export type Movement = PaymentCallbackDto & {
   occurredAt?: Date;
+  fundingMerchantId?: string;
   originalTransactionId?: string;
   refundRequestNo?: string;
 };
@@ -19,6 +20,8 @@ export type BillEntry = {
   amount: number;
   currency: string;
   transactionId?: string;
+  feeAmount?: number;
+  sellerMerchantId?: string;
 };
 export interface PaymentGateway {
   provider: 'ALIPAY' | 'WECHAT_PAY';
@@ -30,7 +33,7 @@ export interface PaymentGateway {
   close(row: Payment): Promise<boolean>;
   refund(row: Payment): Promise<Movement | null>;
   queryRefund(row: Payment): Promise<Movement | null>;
-  bill(date: string): Promise<BillEntry[]>;
+  bill(date: string, merchantId?: string): Promise<BillEntry[]>;
 }
 export function channelError(reason: string) {
   return new BizException('UPSTREAM_UNAVAILABLE', 503, { reason });

@@ -1,10 +1,16 @@
+import { PlatformFinance } from '../../infra/platform-finance';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import { Env } from '../../config/env';
-import { MarketLicense, MarketPurchaseConsent, Prisma } from '../../generated/prisma/client';
+import {
+  MarketLicense,
+  MarketPurchaseConsent,
+  Payment,
+  Prisma,
+} from '../../generated/prisma/client';
 import { Jobs } from '../../jobs/jobs';
 import { lockAccount } from '../auth/account-state';
 import { Principal } from '../auth/sessions';
@@ -50,6 +56,7 @@ export class MarketOrders implements OnApplicationBootstrap {
     private readonly market: Market,
     private readonly env: Env,
     private readonly jobs: Jobs,
+    private readonly platform: PlatformFinance,
   ) {
     jobs.register('market.orders.expire', () => this.expire());
   }
@@ -88,7 +95,13 @@ export class MarketOrders implements OnApplicationBootstrap {
       )[0]?.creatorRateBps ?? 7000
     );
   }
-  async quote(tx: GraphTx, userId: string, id: string, input: MarketPurchaseInputDto) {
+  async quote(
+    tx: GraphTx,
+    userId: string,
+    id: string,
+    input: MarketPurchaseInputDto,
+    receipt?: Payment,
+  ) {
     const item = await this.market.publicItem(tx, id);
     if (item.version !== input.itemVersion || item.price !== input.expectedAmount)
       throw new BizException('VERSION_CONFLICT');
@@ -101,7 +114,14 @@ export class MarketOrders implements OnApplicationBootstrap {
       await tx.$queryRaw`SELECT id FROM users WHERE id=${person.userId} FOR UPDATE`;
       await this.access.profile(tx, creator.id, undefined, true);
     }
-    if (item.price > 0 && !creator.payoutRefCipher)
+    if (
+      item.price > 0 &&
+      ((receipt?.channelMode ?? this.env.get('PAYMENT_MODE')) === 'MOCK'
+        ? !creator.payoutRefCipher
+        : !(receipt
+            ? await this.platform.validReceiptAccount(tx, receipt, 'CREATOR', creator.id)
+            : await this.platform.anyAccount(tx, 'CREATOR', creator.id)))
+    )
       throw new BizException('INVALID_STATE_TRANSITION', 409, {
         reason: 'CREATOR_PAYOUT_NOT_READY',
       });
@@ -146,7 +166,7 @@ export class MarketOrders implements OnApplicationBootstrap {
   purchase(p: Principal, id: string, input: MarketPurchaseInputDto, actor: AuditActor) {
     return this.access.run(p, true, async (tx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
-      if (this.env.get('PAYMENT_MODE') !== 'MOCK')
+      if (this.env.get('PAYMENT_MODE') === 'OFF')
         throw new BizException('FEATURE_DISABLED', 503, {
           reason: 'MARKET_PAYMENT_PROVIDER_NOT_CONFIGURED',
         });
@@ -236,14 +256,20 @@ export class MarketOrders implements OnApplicationBootstrap {
     const row = await tx.marketLicense.findUniqueOrThrow({ where: { id } });
     return { ...row, userId: row.buyerUserId };
   }
-  async eligible(tx: GraphTx, r: MarketLicense) {
-    if (this.env.get('PAYMENT_MODE') !== 'MOCK') throw new BizException('FEATURE_DISABLED');
-    const { buyer } = await this.quote(tx, r.buyerUserId, r.itemId, {
-      itemVersion: r.itemVersion,
-      expectedAmount: r.amount,
-      teamId: r.teamId,
-      seasonId: r.seasonId,
-    });
+  async eligible(tx: GraphTx, r: MarketLicense, receipt?: Payment) {
+    if (this.env.get('PAYMENT_MODE') === 'OFF') throw new BizException('FEATURE_DISABLED');
+    const { buyer } = await this.quote(
+      tx,
+      r.buyerUserId,
+      r.itemId,
+      {
+        itemVersion: r.itemVersion,
+        expectedAmount: r.amount,
+        teamId: r.teamId,
+        seasonId: r.seasonId,
+      },
+      receipt,
+    );
     if (
       buyer.guardianRequired &&
       !(await this.consentValid(tx, r.buyerUserId, r.guardianConsentId ?? undefined, {
@@ -257,9 +283,9 @@ export class MarketOrders implements OnApplicationBootstrap {
     )
       throw new BizException('POLICY_DENIED');
   }
-  async authorizeReceipt(tx: GraphTx, r: MarketLicense) {
+  async authorizeReceipt(tx: GraphTx, r: MarketLicense, receipt?: Payment) {
     try {
-      await this.eligible(tx, r);
+      await this.eligible(tx, r, receipt);
       return true;
     } catch (e) {
       if (
@@ -286,13 +312,16 @@ export class MarketOrders implements OnApplicationBootstrap {
     const r = await tx.marketLicense.findUniqueOrThrow({ where: { id } });
     if (r.status !== 'AWAITING_PAYMENT' || r.amount !== amount || r.currency !== currency)
       throw new BizException('VALIDATION_FAILED');
+    const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
     await tx.marketLicense.update({
       where: { id },
       data: {
         status: 'PAID',
         paymentId,
         paidAt: new Date(),
-        ...marketShares(amount, r.feeRateBps, r.creatorRateBps),
+        ...(payment.channelMode === 'MOCK'
+          ? marketShares(amount, r.feeRateBps, r.creatorRateBps)
+          : { fees: 0, creatorAmount: 0 }),
         version: { increment: 1 },
       },
     });

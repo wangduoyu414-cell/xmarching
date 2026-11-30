@@ -2354,6 +2354,8 @@ enum PaymentStatus {
 }
 
 model Payment {
+  funding Json?
+  channelFeeAmount Int? @map("channel_fee_amount")
   id                  String              @id @db.Char(26)
   createdAt           DateTime            @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt           DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
@@ -4899,4 +4901,37 @@ model WechatNoticeEvent {
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
   @@index([createdAt])
   @@map("wechat_notice_events")
+}
+
+model PlatformPayoutAccount {
+  id String @id @db.Char(26)
+  ownerType String @map("owner_type") @db.VarChar(10)
+  ownerId String @map("owner_id") @db.Char(26)
+  provider String @db.VarChar(20)
+  applicationNo String @map("application_no") @db.VarChar(64)
+  merchantId String? @map("merchant_id") @db.VarChar(64)
+  status String @default("PENDING") @db.VarChar(20)
+  providerStatus String? @map("provider_status") @db.VarChar(64)
+  checkedAt DateTime? @map("checked_at") @db.DateTime(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([ownerType,ownerId,provider])
+  @@unique([provider,merchantId])
+  @@map("platform_payout_accounts")
+}
+model PlatformSettlement {
+  paymentId String @id @map("payment_id") @db.Char(26)
+  requestNo String @unique @map("request_no") @db.Char(26)
+  status String @default("PENDING") @db.VarChar(20)
+  commission Int
+  netAmount Int @map("net_amount")
+  feeAmount Int @map("fee_amount")
+  reference String? @db.VarChar(150)
+  failure String? @db.VarChar(80)
+  leaseUntil DateTime? @map("lease_until") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([status,updatedAt])
+  @@map("platform_settlements")
 }

@@ -1,3 +1,5 @@
+import { PlatformFinanceAdminController } from './api/admin/platform-finance.controller';
+import { PlatformFinance } from './infra/platform-finance';
 import { WechatNotify } from './infra/wechat-notify';
 import { WechatNotifications } from './domain/notifications/wechat-notifications';
 import { WechatNotifyController } from './api/wechat-notify.controller';
@@ -466,6 +468,7 @@ import { CommunityProviders } from './infra/community-providers';
     MembershipsController,
     AdminMembershipLevelsController,
     AdminMembershipsController,
+    PlatformFinanceAdminController,
     WechatNotifyController,
     WechatSubscriptionController,
     AdminWechatNoticesController,
@@ -603,6 +606,7 @@ import { CommunityProviders } from './infra/community-providers';
     ImAccess,
     ImProviders,
     ImPreview,
+    PlatformFinance,
     WechatNotify,
     WechatNotifications,
     WecomKf,

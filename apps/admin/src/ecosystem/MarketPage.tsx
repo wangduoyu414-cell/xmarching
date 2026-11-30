@@ -50,8 +50,8 @@ export function MarketPage() {
           type="info"
           showIcon
           message={pick([
-            '作品需审核上架；个人实名、机构认证须有效。结算按购买时的分成比例计算，当前收款与打款均为模拟。',
-            'Review works before publication and verify creators. Shares are fixed at purchase. Payments and payouts are currently simulated.',
+            '作品和创作者须通过审核。默认模拟收款；真实月结按原交易分佣并释放卖方余额，净额扣除渠道实际手续费，分成比例在购买时固定。',
+            'Verify works and creators. Mock is the default. Live monthly statements settle original payments and release seller balances after actual channel fees; shares are fixed at purchase.',
           ])}
         />
         <Tabs
@@ -96,7 +96,10 @@ export function MarketPage() {
                     columns: ['displayName', 'ownerType', 'verified', 'payoutReady', 'status'],
                     filters: ['status', 'q'],
                     labels: {
-                      payoutReady: ['收款已开通', 'Payout ready'],
+                      payoutReady: [
+                        '收款已开通（真实账户到平台结算页核验）',
+                        'Payout ready (verify live accounts in settlements)',
+                      ],
                       hasTaxInfo: ['已登记税务信息', 'Tax information recorded'],
                       taxInfo: ['税务备注（加密保存）', 'Tax reference (encrypted)'],
                       contractRef: ['分成合同编号', 'Revenue contract'],
@@ -208,12 +211,13 @@ export function MarketPage() {
                           prepare: (r) => ({ ...r, decision: 'APPROVE', reason: '' }),
                         },
                         {
-                          title: ['执行打款', 'Pay settlement'],
+                          title: ['执行 / 查询结算', 'Settle / reconcile'],
                           route: 'creator-settlements/{id}/pay',
                           method: 'post',
                           permission,
                           idempotent: true,
-                          allowed: (r) => r.status === 'APPROVED',
+                          allowed: (r) =>
+                            ['APPROVED', 'PROCESSING', 'UNCERTAIN'].includes(String(r.status)),
                           fields: [],
                         },
                       ],

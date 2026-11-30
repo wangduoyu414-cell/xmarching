@@ -1,3 +1,4 @@
+import { validatePlatformFinance } from './platform-finance';
 import 'dotenv/config';
 import { Injectable } from '@nestjs/common';
 import { trustedProxies } from './proxy';
@@ -322,6 +323,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   validateIm(env, errors);
   validateWecom(env, errors);
   validateWechatNotify(env, errors);
+  validatePlatformFinance(env, errors);
   if (errors.length) throw new Error(`Configuration invalid:\n${errors.join('\n')}`);
   return env;
 }

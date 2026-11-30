@@ -1,3 +1,5 @@
+import { PlatformFinance } from '../../infra/platform-finance';
+import { funding, PlatformPending } from '../../infra/platform-finance-types';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Audit, AuditActor } from '../../common/audit';
@@ -6,6 +8,7 @@ import { pageResult } from '../../common/pagination';
 import { resolveText } from '../../common/i18n';
 import { Env } from '../../config/env';
 import {
+  Payment,
   MatchingDeal,
   MatchingPayoutAccount,
   MatchingSettlement,
@@ -27,14 +30,16 @@ import { PlanListQueryDto } from './shared.dto';
 import { DealDecisionInputDto } from './matching.dto';
 import { PayoutAccountActionDto } from './settlements.dto';
 
-const settlementView = (r: MatchingSettlement) => ({
+const settlementView = (r: MatchingSettlement, feeAmount: number | null = null) => ({
   id: r.id,
   dealId: r.dealId,
   providerId: r.providerId,
   provider: r.provider,
   grossAmount: r.grossAmount,
   commission: r.commission,
-  netAmount: r.netAmount,
+  netAmount: feeAmount === null ? r.netAmount : r.grossAmount - r.commission - feeAmount,
+  feePending: r.provider !== 'MOCK' && feeAmount === null,
+  ...(feeAmount !== null ? { feeAmount } : {}),
   currency: r.currency,
   splitRequestNo: r.splitRequestNo,
   status: r.status,
@@ -60,6 +65,7 @@ export class Settlements implements OnModuleInit {
     private readonly matching: Matching,
     private readonly ops: EcosystemOperations,
     private readonly provider: SettlementProviders,
+    private readonly platform: PlatformFinance,
     private readonly env: Env,
     private readonly jobs: Jobs,
     private readonly audit: Audit,
@@ -127,10 +133,21 @@ export class Settlements implements OnModuleInit {
       });
     return account;
   }
-  async terms(tx: GraphTx, category: string, providerType: string, providerId: string) {
+  async terms(
+    tx: GraphTx,
+    category: string,
+    providerType: string,
+    providerId: string,
+    receipt?: Payment,
+  ) {
     if (providerType !== 'ORG')
       throw new BizException('POLICY_DENIED', 403, { reason: 'ORGANIZATION_PAYOUT_REQUIRED' });
-    if (this.env.get('PAYMENT_MODE') !== 'MOCK')
+    if (
+      (receipt?.channelMode ?? this.env.get('PAYMENT_MODE')) !== 'MOCK' &&
+      !(receipt
+        ? await this.platform.validReceiptAccount(tx, receipt, 'ORG', providerId)
+        : await this.platform.anyAccount(tx, 'ORG', providerId))
+    )
       throw new BizException('FEATURE_DISABLED', 503, { reason: 'SPLIT_PROVIDER_NOT_CONFIGURED' });
     const scopes = [
       { scopeType: 'CATEGORY' as const, scopeId: category },
@@ -141,7 +158,8 @@ export class Settlements implements OnModuleInit {
       'PLATFORM_PAY'
     )
       throw new BizException('POLICY_DENIED');
-    await this.accountReady(tx, providerId);
+    if ((receipt?.channelMode ?? this.env.get('PAYMENT_MODE')) === 'MOCK')
+      await this.accountReady(tx, providerId);
     const rate =
       (await this.access.policies.forScopes(tx, 'matching.commissionRate', scopes)).value.number ??
       0;
@@ -191,12 +209,12 @@ export class Settlements implements OnModuleInit {
         : await tx.matchingDeal.findUniqueOrThrow({ where: { id } });
     return { ...row, userId: row.payerUserId ?? '' };
   }
-  async authorizeReceipt(tx: GraphTx, row: MatchingDeal) {
+  async authorizeReceipt(tx: GraphTx, row: MatchingDeal, receipt?: Payment) {
     try {
       if (!row.payerUserId) throw new BizException('FORBIDDEN');
       await this.resolve(tx, row.id, row.payerUserId);
       const request = await tx.matchingRequest.findUniqueOrThrow({ where: { id: row.requestId } });
-      await this.terms(tx, request.categoryCode, row.providerType, row.providerId);
+      await this.terms(tx, request.categoryCode, row.providerType, row.providerId, receipt);
       return true;
     } catch (e) {
       if (
@@ -251,7 +269,7 @@ export class Settlements implements OnModuleInit {
       d.providerId,
       'deal_payment',
       '已付款，待交付',
-      '款项由模拟支付方冻结，确认交付后进入分账。',
+      '款项按付款渠道冻结，确认交付后进入分账。',
       '/learn/deals/' + id,
     );
   }
@@ -296,6 +314,8 @@ export class Settlements implements OnModuleInit {
         id: ulid(),
         dealId: d.id,
         providerId: d.providerId,
+        provider:
+          payment.channelMode === 'MOCK' ? 'MOCK' : (funding(payment)?.product ?? 'UNAVAILABLE'),
         grossAmount: d.amount,
         commission: d.commissionAmount,
         netAmount: d.amount - d.commissionAmount,
@@ -394,6 +414,10 @@ export class Settlements implements OnModuleInit {
       if (!old) throw new BizException('NOT_FOUND');
       if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
     });
+    if (input.action === 'ACTIVATE' && this.env.get('PAYMENT_MODE') !== 'MOCK')
+      throw new BizException('INVALID_STATE_TRANSITION', 409, {
+        reason: 'USE_VERIFIED_PLATFORM_ACCOUNT',
+      });
     const opened = input.action === 'ACTIVATE' ? await this.provider.adapter.open(orgId) : null;
     return this.run(p, true, async (tx) => {
       const old = await tx.matchingPayoutAccount.findUniqueOrThrow({ where: { orgId } });
@@ -548,11 +572,33 @@ export class Settlements implements OnModuleInit {
           skip: id || dealId ? 0 : (q.page - 1) * q.pageSize,
           take: id || dealId ? 1 : q.pageSize,
         });
+      const payments = await tx.payment.findMany({
+        where: {
+          businessType: 'MATCHING_DEAL',
+          businessId: { in: rows.map((r) => r.dealId) },
+          status: 'PAID',
+        },
+        select: { id: true, businessId: true },
+      });
+      const native = await tx.platformSettlement.findMany({
+        where: { paymentId: { in: payments.map((v) => v.id) } },
+        select: { paymentId: true, feeAmount: true },
+      });
+      const fees = new Map(
+        payments.map((v) => [
+          v.businessId,
+          native.find((r) => r.paymentId === v.id)?.feeAmount ?? null,
+        ]),
+      );
       if (id || dealId) {
         if (!rows[0]) throw new BizException('NOT_FOUND');
-        return settlementView(rows[0]);
+        return settlementView(rows[0], fees.get(rows[0].dealId) ?? null);
       }
-      return pageResult(rows.map(settlementView), await tx.matchingSettlement.count({ where }), q);
+      return pageResult(
+        rows.map((r) => settlementView(r, fees.get(r.dealId) ?? null)),
+        await tx.matchingSettlement.count({ where }),
+        q,
+      );
     });
   }
   async process(id: string) {
@@ -575,10 +621,10 @@ export class Settlements implements OnModuleInit {
           !payment ||
           payment.status !== 'PAID' ||
           payment.exception ||
-          payment.channelMode !== 'MOCK' ||
+          (payment.channelMode !== 'MOCK' && !funding(payment)) ||
           s.grossAmount !== d.amount ||
           s.commission !== d.commissionAmount ||
-          s.netAmount + s.commission !== s.grossAmount
+          (payment.channelMode === 'MOCK' && s.netAmount + s.commission !== s.grossAmount)
         )
           throw new BizException('INVALID_STATE_TRANSITION');
         const account = await tx.matchingPayoutAccount.findUnique({
@@ -599,19 +645,50 @@ export class Settlements implements OnModuleInit {
     );
     if (!prepared) return;
     try {
-      if (prepared.account?.status !== 'READY' || !prepared.account.accountRef)
+      if (
+        prepared.payment.channelMode === 'MOCK' &&
+        (prepared.account?.status !== 'READY' || !prepared.account.accountRef)
+      )
         throw new BizException('INVALID_STATE_TRANSITION', 409, {
           reason: 'PAYOUT_ACCOUNT_NOT_READY',
         });
-      const result = await this.provider.adapter.split({
-        requestNo: prepared.s.splitRequestNo,
-        paymentId: prepared.payment.id,
-        accountRef: prepared.account.accountRef,
-        grossAmount: prepared.s.grossAmount,
-        commission: prepared.s.commission,
-        netAmount: prepared.s.netAmount,
-        currency: prepared.s.currency,
-      });
+      let result: { requestNo: string; reference: string; netAmount: number; currency: string };
+      if (prepared.payment.channelMode !== 'MOCK') {
+        const fee = await this.platform.fee(prepared.payment);
+        const actual = await this.platform.settle(prepared.payment.id, prepared.s.commission, fee);
+        prepared.s.netAmount = actual.netAmount;
+        await db.matchingSettlement.update({
+          where: { id },
+          data: { netAmount: actual.netAmount },
+        });
+        if (actual.status !== 'SUCCEEDED') {
+          await db.matchingSettlement.update({
+            where: { id },
+            data: {
+              status: actual.status,
+              reference: actual.reference,
+              failure: actual.failure,
+              leaseUntil: new Date(Date.now() + 60000),
+            },
+          });
+          return;
+        }
+        result = {
+          requestNo: prepared.s.splitRequestNo,
+          reference: actual.reference!,
+          netAmount: actual.netAmount,
+          currency: prepared.s.currency,
+        };
+      } else
+        result = await this.provider.adapter.split({
+          requestNo: prepared.s.splitRequestNo,
+          paymentId: prepared.payment.id,
+          accountRef: prepared.account!.accountRef!,
+          grossAmount: prepared.s.grossAmount,
+          commission: prepared.s.commission,
+          netAmount: prepared.s.netAmount,
+          currency: prepared.s.currency,
+        });
       if (
         result.requestNo !== prepared.s.splitRequestNo ||
         result.netAmount !== prepared.s.netAmount ||
@@ -694,8 +771,18 @@ export class Settlements implements OnModuleInit {
         await tx.matchingSettlement.update({
           where: { id },
           data: {
-            status: 'FAILED',
-            failure: e instanceof BizException ? e.code : 'PROVIDER_UNAVAILABLE',
+            status:
+              prepared.payment.channelMode === 'MOCK'
+                ? 'FAILED'
+                : e instanceof PlatformPending
+                  ? 'PENDING'
+                  : 'UNCERTAIN',
+            failure:
+              e instanceof PlatformPending
+                ? e.reason
+                : e instanceof BizException
+                  ? e.code
+                  : 'PROVIDER_UNAVAILABLE',
             leaseUntil: null,
             version: { increment: 1 },
           },
@@ -715,7 +802,7 @@ export class Settlements implements OnModuleInit {
       if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
       const row = await tx.matchingSettlement.findUnique({ where: { id } });
       if (!row) throw new BizException('NOT_FOUND');
-      if (!['PENDING', 'FAILED'].includes(row.status))
+      if (!['PENDING', 'FAILED', 'UNCERTAIN', 'PROCESSING'].includes(row.status))
         throw new BizException('INVALID_STATE_TRANSITION');
       await this.access.graph.log(
         tx,

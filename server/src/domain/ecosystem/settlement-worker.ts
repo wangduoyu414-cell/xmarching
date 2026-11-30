@@ -89,7 +89,12 @@ export class SettlementWorker implements OnApplicationBootstrap {
         { timeout: 30000 },
       );
     const pending = await db.matchingSettlement.findMany({
-      where: { OR: [{ status: 'PENDING' }, { status: 'PROCESSING', leaseUntil: { lte: now } }] },
+      where: {
+        OR: [
+          { status: { in: ['PENDING', 'UNCERTAIN'] } },
+          { status: 'PROCESSING', leaseUntil: { lte: now } },
+        ],
+      },
       select: { id: true },
       take: 50,
     });

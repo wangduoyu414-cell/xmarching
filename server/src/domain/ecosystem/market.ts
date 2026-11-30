@@ -5,8 +5,9 @@ import { encrypt } from '../../common/crypto';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import { Env } from '../../config/env';
-import { MarketItem, Prisma } from '../../generated/prisma/client';
+import { CreatorProfile, MarketItem, Prisma } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
+import { PlatformFinance } from '../../infra/platform-finance';
 import { SettlementProviders } from '../../infra/settlement-provider';
 import { Principal } from '../auth/sessions';
 import { Curriculum } from '../courses/curriculum';
@@ -29,7 +30,17 @@ export class Market {
     private readonly providers: Providers,
     private readonly settlements: SettlementProviders,
     private readonly curriculum: Curriculum,
+    private readonly platform: PlatformFinance,
   ) {}
+  private async profileView(tx: GraphTx, row: CreatorProfile, verified: boolean) {
+    return {
+      ...this.access.profileView(row, verified),
+      payoutReady:
+        this.env.get('PAYMENT_MODE') === 'MOCK'
+          ? !!row.payoutRefCipher
+          : await this.platform.anyAccount(tx, 'CREATOR', row.id),
+    };
+  }
   async view(tx: GraphTx, r: MarketItem, privateFiles = false) {
     const profile = await tx.creatorProfile.findUniqueOrThrow({ where: { id: r.creatorId } });
     return {
@@ -277,7 +288,7 @@ export class Market {
       return pageResult(
         await Promise.all(
           rows.map(async (r) =>
-            this.access.profileView(r, await this.access.verified(tx, r.ownerType, r.ownerId)),
+            this.profileView(tx, r, await this.access.verified(tx, r.ownerType, r.ownerId)),
           ),
         ),
         await tx.creatorProfile.count({ where }),
@@ -311,7 +322,7 @@ export class Market {
         null,
         { ownerType: row.ownerType, ownerId: row.ownerId },
       );
-      return this.access.profileView(row, true);
+      return this.profileView(tx, row, true);
     });
   }
   profilePatch(p: Principal, id: string, input: CreatorProfilePatchDto, actor: AuditActor) {
@@ -353,10 +364,7 @@ export class Market {
         { status: old.status },
         { status: row.status, payoutReady: !!payoutRefCipher, reason },
       );
-      return this.access.profileView(
-        row,
-        await this.access.verified(tx, row.ownerType, row.ownerId),
-      );
+      return this.profileView(tx, row, await this.access.verified(tx, row.ownerType, row.ownerId));
     });
   }
   asset(p: Principal, id: string, fileId: string) {

@@ -1,3 +1,4 @@
+import { funding } from '../../infra/platform-finance-types';
 import { Injectable } from '@nestjs/common';
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { AlipaySdk } from 'alipay-sdk';
@@ -64,8 +65,44 @@ export class AlipayGateway implements PaymentGateway {
       return false;
     }
   }
+  platformReady() {
+    return (
+      this.env.get('PAYMENT_MODE') === 'GATEWAY' &&
+      this.ready() &&
+      this.mode === 'LIVE' &&
+      this.env.get('ALIPAY_PLATFORM_MODE') === 'LIVE' &&
+      this.env.get('ALIPAY_PLATFORM_PRODUCT_APPROVED') === 'true' &&
+      this.env.get('ALIPAY_PLATFORM_RECEIVER_REGISTERED') === 'true' &&
+      /^\d{8,32}$/.test(this.env.get('ALIPAY_PLATFORM_RECEIVER_ID')) &&
+      /^\d{1,5}$/.test(this.env.get('ALIPAY_PLATFORM_MAX_COMMISSION_BPS')) &&
+      Number(this.env.get('ALIPAY_PLATFORM_MAX_COMMISSION_BPS')) <= 10000 &&
+      /^\d{1,3}$/.test(this.env.get('ALIPAY_PLATFORM_FREEZE_DAYS')) &&
+      Number(this.env.get('ALIPAY_PLATFORM_FREEZE_DAYS')) >= 1 &&
+      Number(this.env.get('ALIPAY_PLATFORM_FREEZE_DAYS')) <= 365
+    );
+  }
+  async platformCall(method: string, biz: Record<string, unknown>, absent = false) {
+    if (
+      !this.platformReady() ||
+      ![
+        'ant.merchant.expand.indirect.zftorder.query',
+        'alipay.trade.settle.confirm',
+        'alipay.trade.order.settle',
+        'alipay.trade.order.settle.query',
+        'alipay.trade.royalty.rate.query',
+      ].includes(method)
+    )
+      throw channelError('ALIPAY_PLATFORM_NOT_CONFIGURED');
+    return this.call(method, biz, absent);
+  }
   async start(row: Payment): Promise<Checkout> {
-    const pc = row.method === 'PC';
+    const pc = row.method === 'PC',
+      f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('ALIPAY_PLATFORM_NOT_CONFIGURED');
     const url = this.client().pageExec(
       pc ? 'alipay.trade.page.pay' : 'alipay.trade.wap.pay',
       'GET',
@@ -75,6 +112,22 @@ export class AlipayGateway implements PaymentGateway {
         bizContent: {
           out_trade_no: row.id,
           seller_id: this.env.get('ALIPAY_SELLER_ID'),
+          ...(f
+            ? {
+                sub_merchant: { merchant_id: f.merchantId, merchant_type: 'alipay' },
+                settle_info: {
+                  settle_period_time: f.freezeDays + 'd',
+                  settle_detail_infos: [
+                    {
+                      trans_in_type: 'defaultSettle',
+                      settle_entity_type: 'SecondMerchant',
+                      settle_entity_id: f.merchantId,
+                      amount: (row.amount / 100).toFixed(2),
+                    },
+                  ],
+                },
+              }
+            : {}),
           product_code: pc ? 'FAST_INSTANT_TRADE_PAY' : 'QUICK_WAP_WAY',
           subject: row.businessType === 'ORDER' ? 'Xmarching 周边订单' : 'Xmarching 赛事报名',
           total_amount: (row.amount / 100).toFixed(2),
@@ -106,14 +159,19 @@ export class AlipayGateway implements PaymentGateway {
   }
   private paid(data: Record<string, unknown>) {
     if (!['TRADE_SUCCESS', 'TRADE_FINISHED'].includes(String(data.trade_status))) return null;
-    return movement(
-      String(data.out_trade_no),
-      String(data.trade_no ?? ''),
-      cents(String(data.total_amount)),
-      'CNY',
-      'PAID',
-      String(data.gmt_payment || data.send_pay_date || '') || undefined,
-    );
+    return {
+      ...movement(
+        String(data.out_trade_no),
+        String(data.trade_no ?? ''),
+        cents(String(data.total_amount)),
+        'CNY',
+        'PAID',
+        String(data.gmt_payment || data.send_pay_date || '') || undefined,
+      ),
+      ...(data.alipay_sub_merchant_id
+        ? { fundingMerchantId: String(data.alipay_sub_merchant_id) }
+        : {}),
+    };
   }
   notification(form: Record<string, string>) {
     if (
@@ -126,20 +184,38 @@ export class AlipayGateway implements PaymentGateway {
     return this.paid(form);
   }
   private async trade(row: Payment) {
-    const r = await this.call('alipay.trade.query', { out_trade_no: row.id }, true);
+    const f = funding(row);
+    if (
+      (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !f) ||
+      (f && (!this.platformReady() || f.merchantKey !== this.merchantKey))
+    )
+      throw channelError('ALIPAY_PLATFORM_NOT_CONFIGURED');
+    const r = await this.call(
+      'alipay.trade.query',
+      { out_trade_no: row.id, ...(f ? { query_options: ['trade_settle_info'] } : {}) },
+      true,
+    );
     if (!r) return null;
     if (
       r.out_trade_no !== row.id ||
+      (f && r.alipay_sub_merchant_id !== f.merchantId) ||
       (r.seller_id && r.seller_id !== this.env.get('ALIPAY_SELLER_ID'))
     )
       throw unauthorized();
     return r;
+  }
+  async platformTrade(row: Payment) {
+    if (!funding(row)) throw channelError('PLATFORM_PAYMENT_SNAPSHOT_REQUIRED');
+    return this.trade(row);
   }
   async query(row: Payment) {
     const trade = await this.trade(row);
     return trade ? this.paid(trade) : null;
   }
   async close(row: Payment) {
+    if (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !funding(row))
+      throw channelError('PLATFORM_PAYMENT_SNAPSHOT_REQUIRED');
+    if (funding(row) && !(await this.trade(row))) throw channelError('PLATFORM_TRADE_NOT_FOUND');
     try {
       return !!(await this.call('alipay.trade.close', { out_trade_no: row.id }, true));
     } catch (error) {
@@ -149,6 +225,9 @@ export class AlipayGateway implements PaymentGateway {
     }
   }
   async refund(row: Payment) {
+    if (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !funding(row))
+      throw channelError('PLATFORM_PAYMENT_SNAPSHOT_REQUIRED');
+    if (funding(row) && !(await this.trade(row))) throw channelError('PLATFORM_TRADE_NOT_FOUND');
     await this.call('alipay.trade.refund', {
       out_trade_no: row.id,
       out_request_no: row.id,
@@ -158,6 +237,10 @@ export class AlipayGateway implements PaymentGateway {
     return this.queryRefund(row);
   }
   async queryRefund(row: Payment) {
+    if (['MATCHING_DEAL', 'MARKET_ORDER'].includes(row.businessType) && !funding(row))
+      throw channelError('PLATFORM_PAYMENT_SNAPSHOT_REQUIRED');
+    const f = funding(row);
+    if (f && !(await this.trade(row))) throw channelError('PLATFORM_TRADE_NOT_FOUND');
     const r = await this.call(
       'alipay.trade.fastpay.refund.query',
       { out_trade_no: row.id, out_request_no: row.id, query_options: ['gmt_refund_pay'] },
@@ -170,19 +253,27 @@ export class AlipayGateway implements PaymentGateway {
       r.trade_no !== row.transactionId
     )
       throw unauthorized();
-    return movement(
-      row.id,
-      row.id,
-      cents(String(r.refund_amount)),
-      'CNY',
-      'REFUNDED',
-      r.gmt_refund_pay,
-    );
+    return {
+      ...movement(
+        row.id,
+        row.id,
+        cents(String(r.refund_amount)),
+        'CNY',
+        'REFUNDED',
+        r.gmt_refund_pay,
+      ),
+      ...(f ? { fundingMerchantId: f.merchantId } : {}),
+    };
   }
-  async bill(date: string) {
+  async bill(date: string, merchantId?: string) {
     const r = await this.call(
       'alipay.data.dataservice.bill.downloadurl.query',
-      { bill_type: 'trade', bill_date: date },
+      {
+        bill_type: merchantId ? 'trade_zft_merchant' : 'trade',
+        bill_date: date,
+        secure: 'true',
+        ...(merchantId ? { smid: merchantId } : {}),
+      },
       true,
     );
     if (!r) throw channelError('BILL_UNAVAILABLE');
