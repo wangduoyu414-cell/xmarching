@@ -57,3 +57,12 @@
 **FR-46 本机账号**：`/Users/code/tingjie/server/.local/credentials/fr46-demo-accounts.json`（权限 600，目录 700，已被 Git 忽略；不是 scratchpad）。文件中 adult 是普通成年投递人，无发布方管理角色；org 是“示范对接机构（虚构演示）”的 OWNER，附一年模拟会员、可测需求报价和机构中心。两账号已实际登录/读取/退出通过，机构账号可读取待报价需求。Demo approved 管理的 `demo-identity-school-team` 已公开；现有消息、投递、家长设置未改。重放命令：在 `server/` 执行 `pnpm exec tsx scripts/dev-matching-preview.ts`，只允许本机 development，保留已修改账号/角色/会员状态和密码。
 
 **FR-46 地区**：本机 `GET /api/v1/regions?lang=en` 实测返回北京 `CN-BJ`；`CN` 是国家层，其他北京区县不属于省级列表，天津尚未启用。不自动开通其他省份，地区继续由后台维护。
+
+**第 4 批本机商贸演示（2026-11-29 纽约；北京 11-30）**：仅 DEV，未进入北京。
+
+- “创作者与专家（本机模拟认证）”已补模拟收款，原八拍训练计划的购买前置校验通过；既有商品未改动。
+- 沿用 FR-46 的 org 账号（凭据文件不变），已给“示范对接机构（虚构演示）”补模拟机构执照认证。在 `/learn/studio` 选择该机构即可开通；目前未创建创作者档案，留给前台测开通、上传与上架。
+- 新独立需求 `00000000001A624E2349E7E91E`，成交 `01M8N9A7CMNSA6WXNGNNVN13N2`，金额 ¥1,880，机构开户 READY、PLATFORM_PAY / AWAITING_PAYMENT。买方 Demo approved 在 `/learn/requests/00000000001A624E2349E7E91E` 付款，org 账号处理交付；之后买方确认与评价。付款期限沿用 48 小时，未自动付款或消耗该场景。
+- 本机 `.env` 的 PAYMENT_MODE=MOCK、后台在线支付和 matching.dealMode=PLATFORM_PAY 已开启，无真实支付凭据。原只撮合成交 `01M8N5K17X8D1WEZ8FSS8T201X` 仍 AWARDED；原编配需求的机构 ¥1,880 报价 `01M8N6ECFBDTJ1SWF4GMF71YZW` 仍 SUBMITTED，没有重置。
+
+复用脚本：在 `server/` 先执行 `pnpm exec tsc -p tsconfig.build.json`，再执行 `node dist/scripts/dev-commerce-preview.js`；只允许本机 development + MOCK，重跑不重置报价、成交或已开通档案。编译/lint、一次重跑、10 项实际 HTTP 登录/读取/退出及保留数据检查通过，`commerce-preview-{build-final,lint-final,apply-final,replay,http}.log`。首轮脚本的类型方法名、tsx 加载和队列未初始化问题已处理，核实已写状态后续跑；未重复业务全套测试，真实支付/分账不算验收。
