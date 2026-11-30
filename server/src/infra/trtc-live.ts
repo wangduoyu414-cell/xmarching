@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { Env } from '../config/env';
 import { BizException } from '../common/errors/biz.exception';
 import type { LiveProvider, LiveRole } from './live-provider';
+import { TrtcApi, TrtcApiError } from './trtc-api';
 // 1.0.2 declares duplicate package main entries; use the published SDK file explicitly.
 const { Api } = createRequire(__filename)('tls-sig-api-v2/TLSSigAPIv2.js') as {
   Api: new (
@@ -27,8 +28,10 @@ export const trtcPrivileges: Record<LiveRole, number> = {
 export class TrtcLive implements LiveProvider {
   readonly provider = 'TRTC' as const;
   private readonly signer: InstanceType<typeof Api>;
+  private readonly api: TrtcApi;
   constructor(private readonly env: Env) {
     this.signer = new Api(Number(env.get('TRTC_SDK_APP_ID')), env.get('TRTC_USER_SIG_KEY'));
+    this.api = new TrtcApi(env);
   }
   async credentials(input: Parameters<LiveProvider['credentials']>[0]) {
     if (
@@ -57,5 +60,32 @@ export class TrtcLive implements LiveProvider {
   async recording(): ReturnType<LiveProvider['recording']> {
     // A TRTC recording id is not an Aliyun VOD video id. Never fabricate a playable replay.
     return { provider: this.provider, status: 'FAILED' };
+  }
+  async control(input: Parameters<LiveProvider['control']>[0]) {
+    try {
+      if (input.mode === 'END') {
+        await this.api.call('DismissRoomByStrRoomId', { RoomId: input.sessionId });
+      } else if (input.mode === 'REMOVE') {
+        await this.api.call('RemoveUserByStrRoomId', {
+          RoomId: input.sessionId,
+          UserIds: [input.userId],
+        });
+      } else {
+        await this.api.call('SetUserBlockedByStrRoomId', {
+          StrRoomId: input.sessionId,
+          UserId: input.userId,
+          IsMute: input.mode === 'PUBLISH' ? 0 : 1,
+        });
+      }
+    } catch (error) {
+      // A room/member already gone satisfies removal; other failures must remain visible.
+      if (
+        error instanceof TrtcApiError &&
+        ['FailedOperation.RoomNotExist', 'FailedOperation.UserNotExist'].includes(error.code) &&
+        ['END', 'REMOVE'].includes(input.mode)
+      )
+        return;
+      throw new BizException('UPSTREAM_UNAVAILABLE');
+    }
   }
 }

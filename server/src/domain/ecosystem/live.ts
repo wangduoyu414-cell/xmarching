@@ -1,6 +1,7 @@
 import { summarizeLive } from './live-summary';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
@@ -70,6 +71,12 @@ export class Live implements OnApplicationBootstrap {
     private readonly jobs: Jobs,
   ) {
     jobs.register('live.reconcile', () => this.reconcile());
+    jobs.register('live.rtcSync', async (data) => {
+      const task = data as { sessionId: string; userId?: string; screen?: boolean };
+      return task.userId
+        ? this.syncParticipant(task.sessionId, task.userId, task.screen)
+        : this.syncRoom(task.sessionId);
+    });
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT !== 'true') await this.jobs.schedule('live.reconcile', 60000);
@@ -336,7 +343,7 @@ export class Live implements OnApplicationBootstrap {
     input: PlanVersionDto,
     actor: AuditActor,
   ) {
-    return this.run(p, true, async (tx) => {
+    const result = await this.run(p, true, async (tx) => {
       const r = await this.host(tx, p, id);
       this.version(r, input.version);
       const now = new Date();
@@ -377,6 +384,8 @@ export class Live implements OnApplicationBootstrap {
       );
       return this.view(tx, p, row);
     });
+    if (action !== 'start') await this.applyRtc({ sessionId: id });
+    return result;
   }
   async join(p: Principal, id: string) {
     return this.run(p, true, async (tx) => {
@@ -386,6 +395,7 @@ export class Live implements OnApplicationBootstrap {
       const old = await tx.liveAttendance.findUnique({
         where: { sessionId_userId: { sessionId: id, userId: p.id } },
       });
+      if (old?.micStatus === 'REMOVED') throw new BizException('FORBIDDEN');
       const limits = await this.limits(tx, id);
       const staff = await this.staff(tx, p, r);
       if (
@@ -518,19 +528,31 @@ export class Live implements OnApplicationBootstrap {
     });
   }
   async mic(p: Principal, id: string, input: LiveMicInputDto, actor: AuditActor) {
-    return this.run(p, true, async (tx) => {
+    const result = await this.run(p, true, async (tx) => {
       const r = await this.readable(tx, p, id);
       this.active(r);
       const who = input.userId ?? p.id,
         staff = await this.staff(tx, p, r);
-      if ((who !== p.id || input.action === 'INVITE') && !staff)
+      if ((who !== p.id || ['INVITE', 'REMOVE', 'RESTORE'].includes(input.action)) && !staff)
         throw new BizException('FORBIDDEN');
       if (input.action === 'ACCEPT' && who !== p.id) throw new BizException('FORBIDDEN');
-      if (!(await liveAudience(tx, r, who))) throw new BizException('FORBIDDEN');
+      if (input.action !== 'REMOVE' && !(await liveAudience(tx, r, who)))
+        throw new BizException('FORBIDDEN');
+      if (
+        input.action === 'REMOVE' &&
+        [r.hostUserId, ...(r.assistantIds as string[])].includes(who)
+      )
+        throw new BizException('FORBIDDEN');
       const a = await tx.liveAttendance.findUnique({
         where: { sessionId_userId: { sessionId: id, userId: who } },
       });
-      if (!a || a.leftAt || +a.lastSeenAt < Date.now() - 90000)
+      if (
+        !a ||
+        (!['REMOVE', 'RESTORE'].includes(input.action) &&
+          (a.micStatus === 'REMOVED' || a.leftAt || +a.lastSeenAt < Date.now() - 90000))
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      if (input.action === 'RESTORE' && a.micStatus !== 'REMOVED')
         throw new BizException('INVALID_STATE_TRANSITION');
       if (
         input.action === 'ACCEPT' &&
@@ -541,9 +563,15 @@ export class Live implements OnApplicationBootstrap {
       const row = await tx.liveAttendance.update({
         where: { id: a.id },
         data: {
-          micStatus: { REQUEST: 'REQUESTED', INVITE: 'INVITED', ACCEPT: 'ON', STOP: 'OFF' }[
-            input.action
-          ],
+          micStatus: {
+            REQUEST: 'REQUESTED',
+            INVITE: 'INVITED',
+            ACCEPT: 'ON',
+            STOP: 'OFF',
+            REMOVE: 'REMOVED',
+            RESTORE: 'OFF',
+          }[input.action],
+          ...(input.action === 'REMOVE' ? { leftAt: new Date() } : {}),
           version: { increment: 1 },
         },
       });
@@ -559,6 +587,9 @@ export class Live implements OnApplicationBootstrap {
       );
       return attendanceView(row);
     });
+    if (['STOP', 'ACCEPT', 'REMOVE'].includes(input.action))
+      await this.applyRtc({ sessionId: id, userId: result.userId });
+    return result;
   }
   async presentation(p: Principal, id: string, input: LivePresentationInputDto) {
     return this.run(p, true, async (tx) => {
@@ -714,6 +745,18 @@ export class Live implements OnApplicationBootstrap {
     });
   }
   async reconcile() {
+    if (this.providers.rtc.provider === 'TRTC') {
+      const rooms = await this.access.db.client.liveSession.findMany({
+        where: {
+          OR: [
+            { status: 'LIVE' },
+            { status: 'ENDED', endedAt: { gte: new Date(Date.now() - 600000) } },
+          ],
+        },
+        select: { id: true },
+      });
+      for (const room of rooms) await this.syncRoom(room.id);
+    }
     let cursor: string | undefined,
       inspected = 0;
     while (true) {
@@ -798,5 +841,116 @@ export class Live implements OnApplicationBootstrap {
         );
     }
     return { inspected };
+  }
+  private async applyRtc(task: { sessionId: string; userId?: string }) {
+    if (this.providers.rtc.provider !== 'TRTC') return;
+    // Retry only idempotent room controls. Worker reads current permissions, not stale intent.
+    try {
+      if (task.userId) await this.syncParticipant(task.sessionId, task.userId);
+      else await this.syncRoom(task.sessionId);
+    } catch (error) {
+      await this.jobs.kick('live.rtcSync', task);
+      throw error;
+    }
+  }
+  async syncParticipant(sessionId: string, userId: string, screen = false) {
+    if (this.providers.rtc.provider !== 'TRTC') return;
+    const mode = await this.access.db.client.$transaction(async (tx) => {
+      const room = await tx.liveSession.findUnique({ where: { id: sessionId } });
+      if (!room) return null;
+      const a = await tx.liveAttendance.findUnique({
+        where: { sessionId_userId: { sessionId, userId } },
+      });
+      if (
+        !a ||
+        a.leftAt ||
+        a.micStatus === 'REMOVED' ||
+        room.status !== 'LIVE' ||
+        room.endAt <= new Date() ||
+        !(await tx.featureFlag.findUnique({ where: { key: 'live' } }))?.enabled ||
+        !(await tx.user.count({ where: { id: userId, status: 'ACTIVE' } }))
+      )
+        return 'REMOVE' as const;
+      const p = { typ: 'user', id: userId } as Principal;
+      try {
+        await this.readable(tx, p, sessionId);
+      } catch (error) {
+        if (error instanceof BizException) return 'REMOVE' as const;
+        throw error;
+      }
+      const staff = await this.staff(tx, p, room);
+      if (screen && !staff) return 'REMOVE' as const;
+      return staff || a.micStatus === 'ON' ? ('PUBLISH' as const) : ('LISTEN' as const);
+    });
+    if (mode) await this.providers.rtc.control({ sessionId, userId, mode });
+  }
+  async syncRoom(sessionId: string) {
+    if (this.providers.rtc.provider !== 'TRTC') return;
+    const room = await this.access.db.client.liveSession.findUnique({ where: { id: sessionId } });
+    if (!room) return;
+    const enabled = (await this.access.db.client.featureFlag.findUnique({ where: { key: 'live' } }))
+      ?.enabled;
+    if (!enabled || room.status !== 'LIVE' || room.endAt <= new Date()) {
+      await this.providers.rtc.control({ sessionId, mode: 'END' });
+      return;
+    }
+    const audience = await this.access.db.client.liveAttendance.findMany({
+      where: {
+        sessionId,
+        OR: [{ leftAt: null }, { leftAt: { gte: new Date(Date.now() - 300000) } }],
+      },
+      select: { userId: true },
+    });
+    for (const person of audience) await this.syncParticipant(sessionId, person.userId);
+  }
+  async trtcCallback(raw: string, signature: string, appId: string) {
+    if (this.providers.rtc.provider !== 'TRTC') throw new BizException('NOT_FOUND');
+    const expected = createHmac('sha256', this.env.get('TRTC_CALLBACK_KEY')).update(raw).digest();
+    const supplied = Buffer.from(signature, 'base64');
+    if (
+      Buffer.byteLength(raw) > 65536 ||
+      appId !== this.env.get('TRTC_SDK_APP_ID') ||
+      supplied.length !== expected.length ||
+      !timingSafeEqual(supplied, expected)
+    )
+      throw new BizException('FORBIDDEN');
+    let event: {
+      EventType?: number;
+      EventGroupId?: number;
+      CallbackTs?: number;
+      EventInfo?: { RoomId?: unknown; UserId?: unknown };
+    };
+    try {
+      event = JSON.parse(raw);
+    } catch {
+      throw new BizException('VALIDATION_FAILED');
+    }
+    if (
+      !event ||
+      typeof event.CallbackTs !== 'number' ||
+      !Number.isFinite(event.CallbackTs) ||
+      Math.abs(Date.now() - event.CallbackTs) > 300000
+    )
+      throw new BizException('FORBIDDEN');
+    if (
+      [1, 2].includes(event.EventGroupId ?? 0) &&
+      [103, 105, 201, 203, 205].includes(event.EventType ?? 0)
+    ) {
+      const id = event.EventInfo?.RoomId,
+        user = event.EventInfo?.UserId;
+      if (
+        typeof id !== 'string' ||
+        !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) ||
+        typeof user !== 'string' ||
+        !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(user)
+      )
+        throw new BizException('VALIDATION_FAILED');
+      await this.jobs.kick('live.rtcSync', {
+        sessionId: id,
+        userId: user,
+        screen: event.EventType === 205,
+      });
+    }
+    return { code: 0 };
   }
 }

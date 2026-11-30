@@ -1,4 +1,5 @@
 import { inflateSync } from 'node:zlib';
+import { TrtcApi, trtcAuthorization } from '../src/infra/trtc-api';
 import { Env } from '../src/config/env';
 import { validateRtc } from '../src/config/rtc';
 import { LiveProviders } from '../src/infra/live-provider';
@@ -9,6 +10,9 @@ const config: Record<string, string> = {
   TRTC_SDK_APP_ID: '1400000001',
   TRTC_USER_SIG_KEY: 'a'.repeat(64),
   TRTC_ADVANCED_PERMISSION_ENABLED: 'true',
+  TRTC_SECRET_ID: 'A'.repeat(32),
+  TRTC_SECRET_KEY: 'b'.repeat(32),
+  TRTC_CALLBACK_KEY: 'c'.repeat(32),
 };
 const env = (values: Record<string, string>) =>
   ({ get: (key: string) => values[key] ?? '' }) as unknown as Env;
@@ -92,4 +96,76 @@ test('unconnected recording never invents a VOD identifier or falls back to mock
     provider: 'TRTC',
     status: 'FAILED',
   });
+});
+test('native controls use signed string-room APIs and fail visibly without retry', async () => {
+  const send = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(JSON.stringify({ Response: { RequestId: 'test' } })));
+  try {
+    const rtc = new TrtcLive(env({ ...config, TRTC_REGION: 'ap-beijing' }));
+    for (const mode of ['LISTEN', 'PUBLISH', 'REMOVE', 'END'] as const) {
+      send.mockResolvedValueOnce(new Response(JSON.stringify({ Response: { RequestId: 'test' } })));
+      await rtc.control({ sessionId: 'room', userId: 'user', mode });
+    }
+    expect(
+      send.mock.calls.map(([, request]) => [
+        (request?.headers as Record<string, string>)['X-TC-Action'],
+        JSON.parse(String(request?.body)),
+      ]),
+    ).toEqual([
+      [
+        'SetUserBlockedByStrRoomId',
+        { SdkAppId: 1400000001, StrRoomId: 'room', UserId: 'user', IsMute: 1 },
+      ],
+      [
+        'SetUserBlockedByStrRoomId',
+        { SdkAppId: 1400000001, StrRoomId: 'room', UserId: 'user', IsMute: 0 },
+      ],
+      ['RemoveUserByStrRoomId', { SdkAppId: 1400000001, RoomId: 'room', UserIds: ['user'] }],
+      ['DismissRoomByStrRoomId', { SdkAppId: 1400000001, RoomId: 'room' }],
+    ]);
+    const [url, request] = send.mock.calls[0];
+    expect(url).toBe('https://trtc.tencentcloudapi.com/');
+    const headers = request?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe(
+      trtcAuthorization(
+        config.TRTC_SECRET_ID,
+        config.TRTC_SECRET_KEY,
+        headers['X-TC-Action'],
+        String(request?.body),
+        Number(headers['X-TC-Timestamp']),
+      ),
+    );
+    send.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ Response: { Error: { Code: 'FailedOperation.RoomNotExist' } } }),
+      ),
+    );
+    await rtc.control({ sessionId: 'room', mode: 'END' });
+    send.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ Response: { Error: { Code: 'AuthFailure.SignatureFailure' } } }),
+      ),
+    );
+    await expect(rtc.control({ sessionId: 'room', mode: 'END' })).rejects.toMatchObject({
+      code: 'UPSTREAM_UNAVAILABLE',
+    });
+    expect(send).toHaveBeenCalledTimes(6);
+  } finally {
+    send.mockRestore();
+  }
+});
+test('TC3 date and service signing and bounded HTTP failures', async () => {
+  // Fixed TC3 vector independently calculated with Python's hashlib/hmac.
+  const sig = 'aad13d48ddf237a249c87998b508d586a468424347efb667dee44e33ad5b8f56';
+  expect(trtcAuthorization('id', 'secret', 'RemoveUserByStrRoomId', '{}', 1700000000)).toBe(
+    `TC3-HMAC-SHA256 Credential=id/2023-11-14/trtc/tc3_request, SignedHeaders=content-type;host;x-tc-action, Signature=${sig}`,
+  );
+  const send = jest
+    .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
+    .mockResolvedValue(new Response('x'.repeat(65537)));
+  await expect(
+    new TrtcApi(env(config), send).call('DismissRoomByStrRoomId', {}),
+  ).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+  expect(send).toHaveBeenCalledTimes(1);
 });

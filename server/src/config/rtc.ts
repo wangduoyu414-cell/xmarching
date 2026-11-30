@@ -18,4 +18,12 @@ export function validateRtc(env: Record<string, string>, errors: string[]) {
     errors.push(
       'TRTC_ADVANCED_PERMISSION_ENABLED: enable advanced room permissions in Tencent console first',
     );
+  env.TRTC_REGION ||= 'ap-beijing';
+  if (!['ap-beijing', 'ap-guangzhou'].includes(env.TRTC_REGION))
+    errors.push('TRTC_REGION: use ap-beijing or ap-guangzhou for room controls');
+  for (const key of ['TRTC_SECRET_ID', 'TRTC_SECRET_KEY'])
+    if (!/^[A-Za-z0-9]{16,128}$/.test(env[key] ?? ''))
+      errors.push(key + ': required for room control');
+  if (!/^[A-Za-z0-9]{24,32}$/.test(env.TRTC_CALLBACK_KEY ?? ''))
+    errors.push('TRTC_CALLBACK_KEY: configure a 24-32 character native event callback key');
 }

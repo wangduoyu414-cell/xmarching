@@ -1,6 +1,7 @@
 export const JOB_CATALOG = [
   { name: 'analytics.daily', phase: 1, pattern: '15 0 * * *' },
   { name: 'ops.dailyDigest', phase: 1, every: 60000 },
+  { name: 'live.rtcSync', phase: 5 },
   { name: 'fx.refresh', phase: 1, every: 600000 },
   { name: 'content.publishScheduled', phase: 1, every: 60000 },
   { name: 'content.registrationWindowTick', phase: 1, every: 60000 },

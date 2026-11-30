@@ -44,7 +44,7 @@
 
 4. **腾讯云 TRTC**
    - **申请/字段**：音视频应用、云端录制；SDKAppID、UserSig 签名密钥、录制 API 的 SecretId/SecretKey、区域，录制 COS 桶及授权或腾讯云点播应用、录制回调校验密钥；低端设备降级需要 CDN 播放域名。[录制接入](https://cloud.tencent.com/document/product/647/73786)、[录制回调](https://cloud.tencent.com/document/product/647/81113)。
-   - **回调/配置**：房间凭据签发代码已完成，当前本机仍 MOCK；配置 `RTC_PROVIDER=TRTC`、`TRTC_SDK_APP_ID`、`TRTC_USER_SIG_KEY`，在腾讯控制台开启[高级权限控制](https://cloud.tencent.com/document/product/647/32240)后才设 `TRTC_ADVANCED_PERMISSION_ENABLED=true`。生产默认 OFF。真实媒体踢人/下麦、原生录制及转存阿里云点播仍待实现，**没有可填的原生录制回调**，不得据此开放真实直播。后台“直播排期与出勤” `/ecosystem/live`，开关 `/ecosystem/settings`、规则 `/ecosystem/policies`。
+   - **回调/配置**：凭据及控场代码已补，本机仍 MOCK；配置 `RTC_PROVIDER=TRTC`、`TRTC_SDK_APP_ID`、`TRTC_USER_SIG_KEY`，开启[高级权限控制](https://cloud.tencent.com/document/product/647/32240)后设 `TRTC_ADVANCED_PERMISSION_ENABLED=true`；云 API 凭据 `TRTC_SECRET_ID/KEY` 只授予相应 TRTC 控场权限，`TRTC_REGION=ap-beijing`（或 ap-guangzhou）。房间/媒体事件地址填 `https://xmarching.wangduoyu.online/api/internal/trtc/callback`，控制台与服务端同设 `TRTC_CALLBACK_KEY`（24–32 位字母数字），订阅入房、转角色、开始音视频/辅路推流；该路由尚未部署北京。**原生录制及转存仍未实现，不要订阅录制事件或开放真实直播**。生产默认 OFF。后台 `/ecosystem/live`，开关 `/ecosystem/settings`、规则 `/ecosystem/policies`。
    - **实测**：WP0.2、WP2.9：先验只有 UserSig/错误房间/观众伪造上麦均被拒；票据刷新、撤权和停播均有效，再验真实 200 人观看的延迟/卡顿、老师与学生同步播放、回放自动进课程；API 并发不能代替媒体实测。
 
 5. **腾讯云即时通讯 IM**

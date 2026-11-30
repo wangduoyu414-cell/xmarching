@@ -14017,6 +14017,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/internal/trtc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TrtcCallbackController_callback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/addresses": {
         parameters: {
             query?: never;
@@ -24187,7 +24203,7 @@ export interface components {
             presentSeconds: number;
             lastSeenAt: string;
             /** @enum {string} */
-            micStatus: "OFF" | "REQUESTED" | "INVITED" | "ON";
+            micStatus: "OFF" | "REQUESTED" | "INVITED" | "ON" | "REMOVED";
             quizResults: components["schemas"]["LiveQuizResultDto"][];
             id: string;
             sessionId: string;
@@ -24208,7 +24224,7 @@ export interface components {
         };
         LiveMicInputDto: {
             /** @enum {string} */
-            action: "REQUEST" | "INVITE" | "ACCEPT" | "STOP";
+            action: "REQUEST" | "INVITE" | "ACCEPT" | "STOP" | "REMOVE" | "RESTORE";
             userId?: string;
         };
         LiveAttendanceDtoResponse: {
@@ -28251,6 +28267,13 @@ export interface components {
         };
         VodCallbackAckDtoResponse: {
             data: components["schemas"]["VodCallbackAckDto"];
+        };
+        TrtcCallbackAckDto: {
+            /** @enum {integer} */
+            code: 0;
+        };
+        TrtcCallbackAckDtoResponse: {
+            data: components["schemas"]["TrtcCallbackAckDto"];
         };
         PhoneDto: {
             countryCode: string;
@@ -143535,6 +143558,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VodCallbackAckDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TrtcCallbackController_callback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Native TRTC event; Sign authenticates the raw body, SdkAppId identifies the configured app. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrtcCallbackAckDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

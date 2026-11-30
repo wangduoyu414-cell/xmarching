@@ -71,18 +71,29 @@ export function LivePage() {
                         'quizResults',
                         'micStatus',
                       ],
-                      actions: ['INVITE', 'STOP'].map((action) => ({
-                        title:
-                          action === 'INVITE'
-                            ? ['邀请上麦', 'Invite to speak']
-                            : ['关闭麦克风', 'Stop microphone'],
+                      actions: ['INVITE', 'STOP', 'REMOVE', 'RESTORE'].map((action) => ({
+                        title: {
+                          INVITE: ['邀请上麦', 'Invite to speak'],
+                          STOP: ['关闭麦克风', 'Stop microphone'],
+                          REMOVE: ['移出直播', 'Remove from session'],
+                          RESTORE: ['允许重进', 'Allow re-entry'],
+                        }[action] as [string, string],
                         route: 'live-sessions/{id}/mic',
                         method: 'post',
                         permission,
                         idempotent: true,
                         fields: [],
                         prepare: (a) => ({ action, userId: a.userId }),
-                        allowed: () => row.status === 'LIVE',
+                        allowed: (a) =>
+                          row.status === 'LIVE' &&
+                          (action === 'RESTORE'
+                            ? a.micStatus === 'REMOVED'
+                            : a.micStatus !== 'REMOVED') &&
+                          (action !== 'REMOVE' ||
+                            ![
+                              row.hostUserId,
+                              ...(Array.isArray(row.assistantIds) ? row.assistantIds : []),
+                            ].includes(a.userId)),
                       })),
                     }}
                   />

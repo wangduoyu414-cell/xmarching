@@ -155,6 +155,7 @@ import { MockVideoController } from './api/mock-video.controller';
 import { AdminTeamController, AdminWorkController } from './api/admin/review.controller';
 import { ReviewController } from './api/public/review.controller';
 import { VodCallbackController } from './api/vod.controller';
+import { TrtcCallbackController } from './api/trtc.controller';
 import { PublicReview } from './domain/review/public-review';
 import { Videos } from './domain/review/videos';
 import { TransactionRetention } from './jobs/transaction-retention';
@@ -387,6 +388,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminWorkController,
     ReviewController,
     VodCallbackController,
+    TrtcCallbackController,
     AccountResourcesController,
     DashboardController,
     SiteAggregatesController,

@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import request from 'supertest';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
@@ -11,6 +11,7 @@ import { Live } from '../src/domain/ecosystem/live';
 import { LiveProviders } from '../src/infra/live-provider';
 import { TrtcLive } from '../src/infra/trtc-live';
 import { Env } from '../src/config/env';
+import { Jobs } from '../src/jobs/jobs';
 import { FeatureFlag } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
 
@@ -276,6 +277,77 @@ describe('live session attendance, moderation and private replay', () => {
     expect((await http(member, 'post', `live/${id}/join`).expect(200)).body.data.role).toBe(
       'GUEST',
     );
+    const rtc = app.get(LiveProviders).rtc;
+    const provider = jest.replaceProperty(rtc, 'provider', 'TRTC');
+    const control = jest.spyOn(rtc, 'control').mockResolvedValue();
+    const settings = app.get(Env),
+      get = settings.get.bind(settings);
+    const env = jest
+      .spyOn(settings, 'get')
+      .mockImplementation(
+        (key: string) =>
+          ({ TRTC_CALLBACK_KEY: 'c'.repeat(32), TRTC_SDK_APP_ID: '1400000001' })[key] ?? get(key),
+      );
+    try {
+      await http(teacher, 'post', `live/${id}/mic`, { action: 'STOP', userId: member }).expect(200);
+      expect(control).toHaveBeenLastCalledWith({ sessionId: id, userId: member, mode: 'LISTEN' });
+      await http(member, 'post', `live/${id}/mic`, { action: 'REMOVE', userId: teacher }).expect(
+        403,
+      );
+      await http(teacher, 'post', `live/${id}/mic`, { action: 'REMOVE', userId: teacher }).expect(
+        403,
+      );
+      await http(teacher, 'post', `live/${id}/mic`, { action: 'REMOVE', userId: member }).expect(
+        200,
+      );
+      expect(control).toHaveBeenLastCalledWith({ sessionId: id, userId: member, mode: 'REMOVE' });
+      await http(member, 'post', `live/${id}/join`).expect(403);
+      await http(member, 'post', `live/${id}/mic`, { action: 'REQUEST' }).expect(422);
+      const kick = jest.spyOn(app.get(Jobs), 'kick').mockResolvedValue({ jobId: 'test' });
+      try {
+        const callback = JSON.stringify({
+          EventGroupId: 1,
+          EventType: 103,
+          CallbackTs: Date.now(),
+          EventInfo: { RoomId: id, UserId: member },
+        });
+        const signature = createHmac('sha256', 'c'.repeat(32)).update(callback).digest('base64');
+        const receive = (raw: string, sign: string) =>
+          request(app.getHttpServer())
+            .post('/api/internal/trtc/callback')
+            .set({ 'Content-Type': 'application/json', Sign: sign, SdkAppId: '1400000001' })
+            .send(raw);
+        await receive(callback, signature).expect(200);
+        expect(kick).toHaveBeenCalledWith('live.rtcSync', {
+          sessionId: id,
+          userId: member,
+          screen: false,
+        });
+        await receive(callback + ' ', signature).expect(403);
+        await app.get(Live).syncParticipant(id, member);
+        expect(control).toHaveBeenLastCalledWith({ sessionId: id, userId: member, mode: 'REMOVE' });
+      } finally {
+        kick.mockRestore();
+      }
+      await http(teacher, 'post', `live/${id}/mic`, { action: 'RESTORE', userId: member }).expect(
+        200,
+      );
+      await http(member, 'post', `live/${id}/join`).expect(200);
+      await db.client.teamMember.updateMany({
+        where: { teamId: team, userId: member },
+        data: { status: 'REMOVED' },
+      });
+      await app.get(Live).syncParticipant(id, member);
+      expect(control).toHaveBeenLastCalledWith({ sessionId: id, userId: member, mode: 'REMOVE' });
+      await db.client.teamMember.updateMany({
+        where: { teamId: team, userId: member },
+        data: { status: 'CONFIRMED' },
+      });
+    } finally {
+      provider.restore();
+      control.mockRestore();
+      env.mockRestore();
+    }
     await db.client.liveAttendance.update({
       where: { sessionId_userId: { sessionId: id, userId: member } },
       data: { lastSeenAt: new Date(Date.now() - 65000) },

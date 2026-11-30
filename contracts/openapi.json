@@ -178535,6 +178535,132 @@
         "x-provider-callback": true
       }
     },
+    "/api/internal/trtc/callback": {
+      "post": {
+        "operationId": "TrtcCallbackController_callback",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "Native TRTC event; Sign authenticates the raw body, SdkAppId identifies the configured app.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrtcCallbackAckDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "",
+        "tags": [
+          "Provider callbacks"
+        ],
+        "x-provider-callback": true
+      }
+    },
     "/api/v1/me/addresses": {
       "get": {
         "operationId": "AccountResourcesController_addressesList",
@@ -259987,7 +260113,8 @@
               "OFF",
               "REQUESTED",
               "INVITED",
-              "ON"
+              "ON",
+              "REMOVED"
             ]
           },
           "quizResults": {
@@ -260087,7 +260214,9 @@
               "REQUEST",
               "INVITE",
               "ACCEPT",
-              "STOP"
+              "STOP",
+              "REMOVE",
+              "RESTORE"
             ]
           },
           "userId": {
@@ -277257,6 +277386,36 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/VodCallbackAckDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "TrtcCallbackAckDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [
+              0
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "TrtcCallbackAckDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrtcCallbackAckDto"
               }
             ]
           }

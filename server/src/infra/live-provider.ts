@@ -5,6 +5,11 @@ import { TrtcLive } from './trtc-live';
 export type LiveRole = 'HOST' | 'ASSISTANT' | 'GUEST' | 'VIEWER';
 export interface LiveProvider {
   provider: 'MOCK' | 'TRTC' | 'OFF';
+  control(input: {
+    sessionId: string;
+    userId?: string;
+    mode: 'PUBLISH' | 'LISTEN' | 'REMOVE' | 'END';
+  }): Promise<void>;
   credentials(input: {
     sessionId: string;
     userId: string;
@@ -36,11 +41,15 @@ export class LiveProviders {
           throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_OFF' });
         },
         recording: async () => ({ provider: 'OFF', status: 'FAILED' }),
+        control: async () => {
+          throw new BizException('UPSTREAM_UNAVAILABLE');
+        },
       };
   }
   // MOCK credentials are intentionally unusable with TRTC.
   readonly rtc: LiveProvider = {
     provider: 'MOCK',
+    control: async () => {},
     credentials: async ({ sessionId, userId, role, ttlSeconds }) => ({
       provider: 'MOCK',
       sdkAppId: 'MOCK',

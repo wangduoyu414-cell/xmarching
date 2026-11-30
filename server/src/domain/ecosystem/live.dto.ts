@@ -75,9 +75,9 @@ export class LiveQueryDto extends PlanListQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sessionId?: string;
 }
 export class LiveMicInputDto {
-  @ApiProperty({ enum: ['REQUEST', 'INVITE', 'ACCEPT', 'STOP'] })
-  @IsIn(['REQUEST', 'INVITE', 'ACCEPT', 'STOP'])
-  action!: 'REQUEST' | 'INVITE' | 'ACCEPT' | 'STOP';
+  @ApiProperty({ enum: ['REQUEST', 'INVITE', 'ACCEPT', 'STOP', 'REMOVE', 'RESTORE'] })
+  @IsIn(['REQUEST', 'INVITE', 'ACCEPT', 'STOP', 'REMOVE', 'RESTORE'])
+  action!: 'REQUEST' | 'INVITE' | 'ACCEPT' | 'STOP' | 'REMOVE' | 'RESTORE';
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) userId?: string;
 }
 export class LiveMessageInputDto {
@@ -222,7 +222,7 @@ export class LiveAttendanceInputDto {
 export class LiveAttendanceDto {
   @ApiProperty() presentSeconds!: number;
   @ApiProperty() lastSeenAt!: string;
-  @ApiProperty({ enum: ['OFF', 'REQUESTED', 'INVITED', 'ON'] }) micStatus!: string;
+  @ApiProperty({ enum: ['OFF', 'REQUESTED', 'INVITED', 'ON', 'REMOVED'] }) micStatus!: string;
   @ApiProperty({ type: () => LiveQuizResultDto, isArray: true }) quizResults!: LiveQuizResultDto[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
