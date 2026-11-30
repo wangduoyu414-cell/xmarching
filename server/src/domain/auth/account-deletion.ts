@@ -369,6 +369,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             data: { status: 'BLOCKED', version: { increment: 1 } },
           });
           await tx.imAccount.deleteMany({ where: { userId: user.id } });
+          await tx.imReadState.deleteMany({ where: { userId: user.id } });
           await tx.imAccessLog.deleteMany({ where: { userId: user.id } });
           await tx.liveAttendance.deleteMany({ where: { userId: user.id } });
           await tx.liveMessage.updateMany({

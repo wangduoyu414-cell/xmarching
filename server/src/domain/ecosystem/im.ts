@@ -1,3 +1,5 @@
+import { ImReadInputDto } from './im-read.dto';
+import { ImSummary, emptyImSummary, imSummaries } from './im-read';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -101,7 +103,7 @@ export class Im implements OnApplicationBootstrap {
       ...(fields.watermark !== false ? { watermark: this.access.watermark(userId) } : {}),
     };
   }
-  private async channelView(tx: GraphTx, p: Principal, c: ChannelWithSpace) {
+  private async channelView(tx: GraphTx, p: Principal, c: ChannelWithSpace, summary?: ImSummary) {
     let canPost = false;
     if (p.typ === 'user')
       try {
@@ -115,12 +117,19 @@ export class Im implements OnApplicationBootstrap {
       } catch (e) {
         if (!(e instanceof BizException)) throw e;
       }
+    summary ??=
+      p.typ === 'user' && c.status === 'ACTIVE'
+        ? ((await imSummaries(tx, p.id, 'CHANNEL', [c.id])).get(c.id) ?? emptyImSummary())
+        : emptyImSummary();
+    if (c.space.tier === 'CONFIDENTIAL' && summary.lastMessage)
+      summary = { ...summary, lastMessage: { ...summary.lastMessage, text: '保密消息' } };
     const privacy =
       p.typ === 'admin'
         ? { downloadAllowed: false, forwardAllowed: false }
         : await this.protection(tx, c, p.id);
     return {
       ...schoolRecord(c),
+      ...summary,
       spaceId: c.spaceId,
       name: c.space.name,
       kind: c.space.kind,
@@ -134,85 +143,100 @@ export class Im implements OnApplicationBootstrap {
       ...privacy,
     };
   }
+  private async channelRows(tx: GraphTx, p: Principal, q: ImQueryDto) {
+    let audience: Prisma.SpaceWhereInput = {};
+    if (p.typ !== 'admin') {
+      const [scopes, explicit, roles, orgs, channelRoles] = await Promise.all([
+        liveScopes(tx, p.id),
+        tx.spaceMember.findMany({
+          where: { userId: p.id, status: 'ACTIVE' },
+          select: { spaceId: true },
+        }),
+        tx.scopeRole.findMany({
+          where: { ...activeRoles(), userId: p.id, scopeType: 'SPACE', role: 'MODERATOR' },
+          select: { scopeId: true },
+        }),
+        tx.orgMember.findMany({
+          where: { userId: p.id, status: 'ACTIVE' },
+          select: { orgId: true },
+        }),
+        tx.scopeRole.findMany({
+          where: { ...activeRoles(), userId: p.id, scopeType: 'CHANNEL', role: 'CHANNEL_ADMIN' },
+          select: { scopeId: true },
+        }),
+      ]);
+      const managed = await tx.imChannel.findMany({
+        where: { id: { in: channelRoles.map((r) => r.scopeId) } },
+        select: { spaceId: true },
+      });
+      audience = {
+        OR: [
+          { tier: 'PUBLIC' },
+          { scopeType: 'SCHOOL', scopeId: { in: scopes.schools } },
+          { scopeType: 'TEAM', scopeId: { in: scopes.teams } },
+          { scopeType: 'CAMP', scopeId: { in: scopes.camps } },
+          { scopeType: 'ORG', scopeId: { in: orgs.map((o) => o.orgId) } },
+          {
+            id: {
+              in: [
+                ...explicit.map((m) => m.spaceId),
+                ...roles.map((r) => r.scopeId),
+                ...managed.map((c) => c.spaceId),
+              ],
+            },
+          },
+        ],
+      };
+    }
+    const spaces = await tx.space.findMany({
+      where: {
+        ...audience,
+        ...(p.typ !== 'admin' ? { status: 'ACTIVE' } : {}),
+        ...(q.q ? { name: { contains: q.q } } : {}),
+      },
+      select: { id: true },
+    });
+    const rows = await tx.imChannel.findMany({
+      where: {
+        spaceId: { in: spaces.map((s) => s.id) },
+        ...(q.status ? { status: q.status } : {}),
+        ...(p.typ !== 'admin'
+          ? {
+              status: { in: ['ACTIVE', 'PENDING'] },
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            }
+          : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const visible: ChannelWithSpace[] = [];
+    for (const r of rows)
+      try {
+        visible.push(await this.access.channel(tx, p, r.id));
+      } catch (e) {
+        if (!(e instanceof BizException) || !['NOT_FOUND', 'FORBIDDEN'].includes(e.code)) throw e;
+      }
+    return visible;
+  }
   async channels(p: Principal, q: ImQueryDto, id?: string, all = false) {
     return this.access.run(p, false, async (tx) => {
       if (id) return this.channelView(tx, p, await this.access.channel(tx, p, id));
-      let audience: Prisma.SpaceWhereInput = {};
-      if (p.typ !== 'admin') {
-        const [scopes, explicit, roles, orgs, channelRoles] = await Promise.all([
-          liveScopes(tx, p.id),
-          tx.spaceMember.findMany({
-            where: { userId: p.id, status: 'ACTIVE' },
-            select: { spaceId: true },
-          }),
-          tx.scopeRole.findMany({
-            where: { ...activeRoles(), userId: p.id, scopeType: 'SPACE', role: 'MODERATOR' },
-            select: { scopeId: true },
-          }),
-          tx.orgMember.findMany({
-            where: { userId: p.id, status: 'ACTIVE' },
-            select: { orgId: true },
-          }),
-          tx.scopeRole.findMany({
-            where: { ...activeRoles(), userId: p.id, scopeType: 'CHANNEL', role: 'CHANNEL_ADMIN' },
-            select: { scopeId: true },
-          }),
-        ]);
-        const managed = await tx.imChannel.findMany({
-          where: { id: { in: channelRoles.map((r) => r.scopeId) } },
-          select: { spaceId: true },
-        });
-        audience = {
-          OR: [
-            { tier: 'PUBLIC' },
-            { scopeType: 'SCHOOL', scopeId: { in: scopes.schools } },
-            { scopeType: 'TEAM', scopeId: { in: scopes.teams } },
-            { scopeType: 'CAMP', scopeId: { in: scopes.camps } },
-            { scopeType: 'ORG', scopeId: { in: orgs.map((o) => o.orgId) } },
-            {
-              id: {
-                in: [
-                  ...explicit.map((m) => m.spaceId),
-                  ...roles.map((r) => r.scopeId),
-                  ...managed.map((c) => c.spaceId),
-                ],
-              },
-            },
-          ],
-        };
-      }
-      const spaces = await tx.space.findMany({
-        where: {
-          ...audience,
-          ...(p.typ !== 'admin' ? { status: 'ACTIVE' } : {}),
-          ...(q.q ? { name: { contains: q.q } } : {}),
-        },
-        select: { id: true },
-      });
-      const rows = await tx.imChannel.findMany({
-        where: {
-          spaceId: { in: spaces.map((s) => s.id) },
-          ...(q.status ? { status: q.status } : {}),
-          ...(p.typ !== 'admin'
-            ? {
-                status: { in: ['ACTIVE', 'PENDING'] },
-                OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-              }
-            : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-      const visible: ChannelWithSpace[] = [];
-      for (const r of rows)
-        try {
-          visible.push(await this.access.channel(tx, p, r.id));
-        } catch (e) {
-          if (!(e instanceof BizException) || !['NOT_FOUND', 'FORBIDDEN'].includes(e.code)) throw e;
-        }
+      const visible = await this.channelRows(tx, p, q);
       const selected = all
         ? visible
         : visible.slice((q.page - 1) * q.pageSize, q.page * q.pageSize);
-      const items = await Promise.all(selected.map((r) => this.channelView(tx, p, r)));
+      const summaries =
+        p.typ === 'user'
+          ? await imSummaries(
+              tx,
+              p.id,
+              'CHANNEL',
+              selected.filter((c) => c.status === 'ACTIVE').map((c) => c.id),
+            )
+          : new Map<string, ImSummary>();
+      const items = await Promise.all(
+        selected.map((r) => this.channelView(tx, p, r, summaries.get(r.id) ?? emptyImSummary())),
+      );
       return all ? items : pageResult(items, visible.length, q);
     });
   }
@@ -379,7 +403,12 @@ export class Im implements OnApplicationBootstrap {
       return this.channelView(tx, p, { ...r, space });
     });
   }
-  private async conversationView(tx: GraphTx, p: Principal, c: ImConversation) {
+  private async conversationView(
+    tx: GraphTx,
+    p: Principal,
+    c: ImConversation,
+    summary?: ImSummary,
+  ) {
     const peer = c.userA === p.id ? c.userB : c.userA,
       user = await tx.user.findUnique({
         where: { id: peer },
@@ -387,6 +416,11 @@ export class Im implements OnApplicationBootstrap {
       });
     return {
       ...schoolRecord(c),
+      ...(summary ??
+        (c.status === 'ACTIVE'
+          ? (await imSummaries(tx, p.id, 'CONVERSATION', [c.id])).get(c.id)
+          : null) ??
+        emptyImSummary()),
       peerUserId: peer,
       displayName: user?.status === 'ACTIVE' ? user.nickname : '已注销用户',
       status: c.status,
@@ -407,11 +441,93 @@ export class Im implements OnApplicationBootstrap {
         }),
         tx.imConversation.count({ where }),
       ]);
+      const summaries = await imSummaries(
+        tx,
+        p.id,
+        'CONVERSATION',
+        rows.filter((c) => c.status === 'ACTIVE').map((c) => c.id),
+      );
       return pageResult(
-        await Promise.all(rows.map((c) => this.conversationView(tx, p, c))),
+        await Promise.all(
+          rows.map((c) => this.conversationView(tx, p, c, summaries.get(c.id) ?? emptyImSummary())),
+        ),
         total,
         q,
       );
+    });
+  }
+  unread(p: Principal) {
+    return this.access.run(p, false, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const [channels, conversations] = await Promise.all([
+        this.channelRows(tx, p, new ImQueryDto()),
+        tx.imConversation.findMany({
+          where: { status: 'ACTIVE', OR: [{ userA: p.id }, { userB: p.id }] },
+          select: { id: true },
+        }),
+      ]);
+      const [group, dm] = await Promise.all([
+        imSummaries(
+          tx,
+          p.id,
+          'CHANNEL',
+          channels.filter((c) => c.status === 'ACTIVE').map((c) => c.id),
+        ),
+        imSummaries(
+          tx,
+          p.id,
+          'CONVERSATION',
+          conversations.map((c) => c.id),
+        ),
+      ]);
+      const sum = (rows: Map<string, ImSummary>) =>
+        [...rows.values()].reduce((n, r) => n + r.unreadCount, 0);
+      return { channels: sum(group), conversations: sum(dm), total: sum(group) + sum(dm) };
+    });
+  }
+  markRead(p: Principal, input: ImReadInputDto) {
+    return this.access.run(p, true, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      if (!!input.channelId === !!input.conversationId) throw new BizException('VALIDATION_FAILED');
+      const targetType = input.channelId ? 'CHANNEL' : 'CONVERSATION',
+        targetId = (input.channelId ?? input.conversationId)!;
+      if (input.channelId) {
+        if ((await this.access.channel(tx, p, targetId)).status !== 'ACTIVE')
+          throw new BizException('FORBIDDEN');
+      } else if (
+        !(await tx.imConversation.count({
+          where: { id: targetId, status: 'ACTIVE', OR: [{ userA: p.id }, { userB: p.id }] },
+        }))
+      )
+        throw new BizException('FORBIDDEN');
+      const message = await tx.imMessage.findFirst({
+        where: {
+          id: input.lastMessageId,
+          channelId: input.channelId ?? null,
+          conversationId: input.conversationId ?? null,
+          status: 'SENT',
+          expiresAt: { gt: new Date() },
+        },
+      });
+      if (!message) throw new BizException('NOT_FOUND');
+      const key = { userId: p.id, targetType, targetId };
+      const old = await tx.imReadState.findUnique({ where: { userId_targetType_targetId: key } });
+      const ahead =
+        !old ||
+        message.updatedAt > old.readAt ||
+        (+message.updatedAt === +old.readAt && message.id > old.messageId);
+      if (ahead)
+        await tx.imReadState.upsert({
+          where: { userId_targetType_targetId: key },
+          create: { ...key, readAt: message.updatedAt, messageId: message.id },
+          update: { readAt: message.updatedAt, messageId: message.id },
+        });
+      const summary =
+        (await imSummaries(tx, p.id, targetType, [targetId])).get(targetId) ?? emptyImSummary();
+      return {
+        unreadCount: summary.unreadCount,
+        lastReadMessageId: ahead ? message.id : old!.messageId,
+      };
     });
   }
   async openConversation(p: Principal, input: ImConversationInputDto) {

@@ -1,3 +1,4 @@
+import { ImLastMessageDto } from './im-read.dto';
 import { IsDefined } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -310,6 +311,9 @@ export class ImUserSigDto {
 }
 
 export class ImChannelDto extends PlanRecordDto {
+  @ApiProperty({ type: () => ImLastMessageDto, nullable: true })
+  lastMessage!: ImLastMessageDto | null;
+  @ApiProperty({ type: 'integer', minimum: 0 }) unreadCount!: number;
   @ApiProperty({ enum: ['PENDING', 'ACTIVE', 'ARCHIVED', 'REJECTED'] }) status!: string;
   @ApiPropertyOptional({ type: String, format: 'date-time' }) expiresAt?: string;
   @ApiProperty() kind!: string;

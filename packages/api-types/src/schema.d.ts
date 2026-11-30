@@ -6749,6 +6749,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/im/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /im/unread-count */
+        get: operations["PlanImPublicController_unread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/im/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /im/read */
+        post: operations["PlanImPublicController_markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/im/channels": {
         parameters: {
             query?: never;
@@ -23537,6 +23571,15 @@ export interface components {
         ImUserSigDtoResponse: {
             data: components["schemas"]["ImUserSigDto"];
         };
+        ImLastMessageDto: {
+            id: string;
+            text: string;
+            /** @enum {string} */
+            kind: "TEXT" | "IMAGE" | "AUDIO" | "VIDEO" | "FILE" | "LINK";
+            senderName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ImChannelDto: {
             id: string;
             version: number;
@@ -23544,6 +23587,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            lastMessage: components["schemas"]["ImLastMessageDto"] | null;
+            unreadCount: number;
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "ARCHIVED" | "REJECTED";
             /** Format: date-time */
@@ -23563,6 +23608,27 @@ export interface components {
         };
         ImChannelDtoListResponse: {
             data: components["schemas"]["ImChannelDto"][];
+        };
+        ImUnreadDto: {
+            channels: number;
+            conversations: number;
+            total: number;
+        };
+        ImUnreadDtoResponse: {
+            data: components["schemas"]["ImUnreadDto"];
+        };
+        ImReadDto: {
+            unreadCount: number;
+            lastReadMessageId: string;
+        };
+        ImReadInputDto: {
+            channelId?: string;
+            conversationId?: string;
+            /** @description 已显示的 lastMessage.id；不把读取之后到达的消息一并标记 */
+            lastMessageId: string;
+        };
+        ImReadDtoResponse: {
+            data: components["schemas"]["ImReadDto"];
         };
         ImChannelDtoPageDto: {
             total: number;
@@ -23605,6 +23671,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            lastMessage: components["schemas"]["ImLastMessageDto"] | null;
+            unreadCount: number;
             peerUserId: string;
             displayName: string;
             /** @enum {string} */
@@ -85532,6 +85600,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImChannelDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanImPublicController_unread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImUnreadDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanImPublicController_markRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImReadInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImReadDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

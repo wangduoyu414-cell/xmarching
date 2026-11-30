@@ -1,3 +1,4 @@
+import { ImReadInputDto, ImReadDto, ImUnreadDto } from '../../domain/ecosystem/im-read.dto';
 import {
   Controller,
   Body,
@@ -44,6 +45,24 @@ export class PlanImPublicController {
     private readonly im: Im,
     private readonly idem: Idempotency,
   ) {}
+  @Get('im/unread-count')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanImPublicController_unread', summary: 'GET /im/unread-count' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ImUnreadDto)
+  unread(@Req() req: HttpRequest) {
+    return this.im.unread(req.principal!);
+  }
+  @Post('im/read')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'PlanImPublicController_markRead', summary: 'POST /im/read' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ImReadDto)
+  markRead(@Req() req: HttpRequest, @Body() input: ImReadInputDto) {
+    return planWrite(this.idem, req, () => this.im.markRead(req.principal!, input));
+  }
   @Get('im/channels')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'PlanImPublicController_channels', summary: 'GET /im/channels' })

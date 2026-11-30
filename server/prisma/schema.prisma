@@ -4204,6 +4204,17 @@ model ImMessage {
   @@map("im_messages")
 }
 
+model ImReadState {
+  userId     String   @map("user_id") @db.Char(26)
+  targetType String   @map("target_type") @db.VarChar(20)
+  targetId   String   @map("target_id") @db.Char(26)
+  readAt     DateTime @map("read_at") @db.DateTime(3)
+  messageId  String   @map("message_id") @db.Char(26)
+
+  @@id([userId, targetType, targetId])
+  @@map("im_read_states")
+}
+
 model ImAccessLog {
   id String @id @db.Char(26)
   userId String @map("user_id") @db.Char(26)

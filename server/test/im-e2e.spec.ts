@@ -270,6 +270,7 @@ describe('IM policies, current membership and confidential access', () => {
   });
   afterAll(async () => {
     try {
+      await db.client.imReadState.deleteMany({ where: { userId: { in: users } } });
       await db.client.imAccessLog.deleteMany({ where: { userId: { in: users } } });
       await db.client.imMessage.deleteMany({ where: { senderId: { in: users } } });
       await db.client.imConversation.deleteMany({
@@ -334,6 +335,123 @@ describe('IM policies, current membership and confidential access', () => {
       else process.env.IM_CALLBACK_SECRET = secret;
       await app?.close();
     }
+  });
+  test('FR-50 summaries exclude blocked messages and read cursors preserve newly delivered unread messages', async () => {
+    const conversation = (
+      await http(adult, 'post', 'im/conversations', { userId: peer }).expect(200)
+    ).body.data;
+    const group = (
+      await http(adult, 'post', 'im/groups', {
+        teamId: team,
+        name: '未读测试群',
+        memberIds: [minor],
+        tier: 'CONFIDENTIAL',
+      }).expect(200)
+    ).body.data;
+    const first = ulid(),
+      second = ulid(),
+      blocked = ulid(),
+      groupMessage = ulid();
+    const base = {
+      senderId: peer,
+      kind: 'TEXT',
+      text: '新消息，中文标点。',
+      safety: {},
+      status: 'SENT',
+      expiresAt: new Date(Date.now() + 86400000),
+    };
+    const start = new Date(Date.now() - 10000),
+      later = new Date(+start + 1000);
+    await db.client.imMessage.createMany({
+      data: [
+        {
+          ...base,
+          id: first,
+          conversationId: conversation.id,
+          receiverId: adult,
+          createdAt: start,
+          updatedAt: start,
+        },
+        {
+          ...base,
+          id: second,
+          conversationId: conversation.id,
+          receiverId: adult,
+          createdAt: later,
+          updatedAt: later,
+        },
+        {
+          ...base,
+          id: blocked,
+          conversationId: conversation.id,
+          receiverId: adult,
+          status: 'BLOCKED',
+          text: '不能出现在预览',
+        },
+        { ...base, id: groupMessage, channelId: group.id, senderId: minor },
+      ],
+    });
+    const list = (await http(adult, 'get', 'im/conversations').expect(200)).body.data.items.find(
+      (c: { id: string }) => c.id === conversation.id,
+    );
+    expect(list).toMatchObject({ unreadCount: 2, lastMessage: { id: second, text: base.text } });
+    const channel = (await http(adult, 'get', 'im/channels/' + group.id).expect(200)).body.data;
+    expect(channel).toMatchObject({ unreadCount: 1, lastMessage: { text: '保密消息' } });
+    expect((await http(adult, 'get', 'im/unread-count').expect(200)).body.data).toMatchObject({
+      total: 3,
+    });
+    expect(
+      (
+        await http(adult, 'post', 'im/read', {
+          conversationId: conversation.id,
+          lastMessageId: first,
+        }).expect(200)
+      ).body.data.unreadCount,
+    ).toBe(1);
+    expect(
+      (
+        await http(adult, 'post', 'im/read', {
+          conversationId: conversation.id,
+          lastMessageId: second,
+        }).expect(200)
+      ).body.data.unreadCount,
+    ).toBe(0);
+    expect(
+      (
+        await http(adult, 'post', 'im/read', {
+          conversationId: conversation.id,
+          lastMessageId: first,
+        }).expect(200)
+      ).body.data.lastReadMessageId,
+    ).toBe(second);
+    await http(stranger, 'post', 'im/read', {
+      conversationId: conversation.id,
+      lastMessageId: second,
+    }).expect(403);
+    await http(adult, 'post', 'im/read', {
+      conversationId: conversation.id,
+      lastMessageId: groupMessage,
+    }).expect(404);
+    await db.client.imMessage.update({
+      where: { id: first },
+      data: { updatedAt: new Date(), text: '延迟送达' },
+    });
+    expect(
+      (await http(adult, 'get', 'im/conversations').expect(200)).body.data.items.find(
+        (c: { id: string }) => c.id === conversation.id,
+      ).unreadCount,
+    ).toBe(1);
+    await db.client.imMessage.update({ where: { id: first }, data: { status: 'RECALLED' } });
+    expect(
+      (await http(adult, 'get', 'im/conversations').expect(200)).body.data.items.find(
+        (c: { id: string }) => c.id === conversation.id,
+      ).lastMessage.id,
+    ).toBe(second);
+    await http(adult, 'post', 'im/read', {
+      channelId: group.id,
+      lastMessageId: groupMessage,
+    }).expect(200);
+    expect((await http(adult, 'get', 'im/unread-count').expect(200)).body.data.total).toBe(0);
   });
   test('policy changes stop queued DM; confidential groups and guardians enforce their boundaries', async () => {
     expect((await http(adult, 'get', 'im/usersig').expect(200)).body.data.provider).toBe('MOCK');

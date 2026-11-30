@@ -12867,6 +12867,34 @@
       "description": "FR-48 unified community content feed",
       "implementation": "implemented",
       "operationId": "PlanCommunityPublicController_getContentFeed"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/im/unread-count",
+      "response": "ImUnreadDto",
+      "body": null,
+      "group": "im",
+      "audience": "user",
+      "shape": "object",
+      "query": null,
+      "permission": null,
+      "description": "FR-50 message read state",
+      "implementation": "implemented",
+      "operationId": "PlanImPublicController_unread"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/im/read",
+      "response": "ImReadDto",
+      "body": "ImReadInputDto",
+      "group": "im",
+      "audience": "user",
+      "shape": "object",
+      "query": null,
+      "permission": null,
+      "description": "FR-50 message read state",
+      "implementation": "implemented",
+      "operationId": "PlanImPublicController_markRead"
     }
   ]
 }

@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-50 聊天预览与未读
+
+- ImChannelDto/ImConversationDto 增 lastMessage（id/text/kind/senderName/createdAt，可空）和 unreadCount，仅统计已送达、未过期、非本人发出的消息；撤回、拦截、待审不进预览。待接受/已屏蔽会话不给预览或未读，保密频道预览文字为“保密消息”，沿用水印；后台只读元数据，不返回用户消息预览。
+- 新增 GET /im/unread-count（channels/conversations/total）和 POST /im/read（channelId/conversationId 二选一及已显示的 lastMessageId）。游标按实际送达时刻推进、不会倒退，随后送达的消息仍未读；沿用当前成员权限和 no-store。迁移 71 新增 im_read_states，注销清除；无供应商已读回执/推送变化，OpenAPI/api-types 同步。
+
 ## 2026-11-30 · FR-48 社区内容流
 
 - 新增公开 GET /community/feed，tab=recommended/latest/following、七种 type、lang、pageSize（1–50）和不透明 cursor；统一卡片含作者当前身份/认证、图片或视频封面、真实计数、最佳回答及官网/学堂链接。无浏览统计给 null；无学堂详情的类型使用现有官网详情链接。推荐当前采用已审核内容按创建时间混排，latest 同序；following 仅登录可用，复用关注的帖子、分区、乐团、人物、机构、装备及赛事。

@@ -1,3 +1,4 @@
+import { ImLastMessageDto } from './im-read.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
   IsArray,
@@ -65,6 +66,9 @@ export class ImConversationPatchDto {
     'ACCEPT' | 'BLOCK';
 }
 export class ImConversationDto extends PlanRecordDto {
+  @ApiProperty({ type: () => ImLastMessageDto, nullable: true })
+  lastMessage!: ImLastMessageDto | null;
+  @ApiProperty({ type: 'integer', minimum: 0 }) unreadCount!: number;
   @ApiProperty() peerUserId!: string;
   @ApiProperty() displayName!: string;
   @ApiProperty({ enum: ['PENDING', 'ACTIVE', 'BLOCKED'] }) status!: string;
