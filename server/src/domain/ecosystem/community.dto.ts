@@ -593,6 +593,11 @@ export class ClinicSubmissionDto extends PlanRecordDto {
 }
 
 export class ClinicQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ description: '按已发布且作者有效的点评技能筛选' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  skillTag?: string;
   @ApiPropertyOptional({ type: String, maxLength: 64 })
   @IsOptional()
   @IsString()

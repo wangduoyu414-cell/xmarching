@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-57 社区收尾联调
+
+- 新增 GET /posts/{id}/cards：公开问题所引用答案的当前有效知识卡，最多 6 张，撤下/到期/来源不可见即时过滤；不返回私密问题关联。新增 GET /seasons/{year}/inquiry-summary：赛季非当前、公开赛事全部结束且允许公开时，按赛事返回已批准匿名摘要，排除私密原问/答复。
+- ClinicQueryDto 增 skillTag，按已发布且作者有效的点评筛选。原节目详情 results[].event.id 可接 results-discussion，复用既有五类关注/海报、装备墙、客服和行为上报，无平行接口。
+- 迁移 75 仅新增 COMMUNITY_RULES / COMMUNITY_GOVERNANCE 两份未发布空稿，使用既有 pages 后台及版本化发布；开发演示另行补入，不自动公开真实治理数据。OpenAPI/api-types 同步，接口、id、模拟边界统一见 docs/handoff/backend-integration-batch5.md。
+
 ## 2026-11-30 · FR-56 第 5 批联调
 
 - 新增 GET /live/{id}/summary，仅主讲/助教或有相应权限的后台读取；返回实际入场学员的签到率、跟练自报完成率及首次小测薄弱项，排除主讲/助教。LiveQuizInputDto/LiveQuizDto 增可选 skillCode，保存时检查技能存在。无迁移，OpenAPI/api-types 同步。

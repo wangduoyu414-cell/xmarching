@@ -370,6 +370,11 @@ describe('knowledge review, current citations and preseason topics', () => {
       gear: [{ slug: ua.toLowerCase(), name: 'Test drum' }],
       reviewer: { name: 'Knowledge fixture' },
     });
+    expect(
+      (await http('', 'get', `posts/${question}/cards`).expect(200)).body.data.map(
+        (r: { id: string }) => r.id,
+      ),
+    ).toContain(card.id);
     await db.client.gearModel.update({ where: { id: gear }, data: { status: 'HIDDEN' } });
     expect(
       (await http('', 'get', 'cards/' + card.slug + '?lang=en').expect(200)).body.data.gear,
@@ -419,6 +424,7 @@ describe('knowledge review, current citations and preseason topics', () => {
       data: { nextReviewAt: new Date(Date.now() - 1) },
     });
     await http('', 'get', 'cards/' + card.slug).expect(404);
+    expect((await http('', 'get', `posts/${question}/cards`).expect(200)).body.data).toEqual([]);
     await remind();
     await remind();
     expect(

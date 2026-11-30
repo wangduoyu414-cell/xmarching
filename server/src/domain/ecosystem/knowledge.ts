@@ -97,6 +97,35 @@ export class Knowledge implements OnApplicationBootstrap {
   run<T>(p: Principal, write: boolean, fn: (tx: GraphTx) => Promise<T>) {
     return this.graph.run(p, fn, 'ecosystem_knowledge', write, 'knowledge');
   }
+  relatedCards(postId: string, lang?: string) {
+    return this.graph.db.client.$transaction(async (tx) => {
+      await this.graph.feature(tx, 'knowledge');
+      await this.graph.feature(tx, 'community');
+      const post = await this.community.post(tx, undefined, postId);
+      if (post.type !== 'QUESTION') throw new BizException('NOT_FOUND');
+      const answers = await tx.communityPost.findMany({
+        where: { parentId: post.id, type: 'ANSWER', status: 'PUBLISHED' },
+        select: { id: true },
+      });
+      const rows = await tx.knowledgeCard.findMany({
+        where: {
+          status: 'PUBLISHED',
+          OR: [post.id, ...answers.map((a) => a.id)].map((id) => ({
+            sourcePostIds: { array_contains: id },
+          })),
+        },
+        orderBy: [{ lastCheckedAt: 'desc' }, { id: 'desc' }],
+        take: 30,
+      });
+      const cards = [];
+      for (const row of rows) {
+        if (await this.sources.cardSource(tx, row))
+          cards.push(await this.sources.card(tx, row.slug, lang));
+        if (cards.length === 6) break;
+      }
+      return cards;
+    });
+  }
   private version(r: { version: number }, v: number) {
     if (r.version !== v) throw new BizException('VERSION_CONFLICT');
   }

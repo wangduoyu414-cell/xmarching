@@ -13021,6 +13021,34 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanLivePublicController_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/posts/{id}/cards",
+      "response": "KnowledgeCardDto",
+      "body": null,
+      "group": "knowledge",
+      "audience": "public",
+      "shape": "array",
+      "query": "PlanListQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanKnowledgePublicController_relatedCards"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/seasons/{year}/inquiry-summary",
+      "response": "SeasonInquirySummaryDto",
+      "body": null,
+      "group": "season",
+      "audience": "public",
+      "shape": "object",
+      "query": "ResultsDiscussionQueryDto",
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanSeasonPublicController_seasonInquirySummary"
     }
   ]
 }

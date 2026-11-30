@@ -509,4 +509,56 @@ export class Inquiries implements OnModuleInit {
       };
     });
   }
+  seasonSummary(year: number, lang: string) {
+    return this.graph.db.client.$transaction(async (tx) => {
+      await this.graph.feature(tx, 'season');
+      const season = await tx.season.findFirst({
+        where: { year, status: 'PUBLISHED', deletedAt: null },
+      });
+      if (!season) throw new BizException('NOT_FOUND');
+      const events = await tx.event.findMany({
+        where: {
+          seasonId: season.id,
+          deletedAt: null,
+          status: { in: ['PUBLISHED', 'ARCHIVED'] },
+          publishedAt: { lte: new Date() },
+        },
+        orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+      });
+      const enabled = (
+        await this.policies.forScope(tx, 'results.inquirySummaryPublic', {
+          scopeType: 'PLATFORM',
+          scopeId: 'PLATFORM',
+        })
+      ).value.boolean;
+      if (!enabled || season.isCurrent || events.some((e) => e.endAt > new Date()))
+        return { year, published: false, events: [] };
+      const rows = await tx.resultsInquiry.findMany({
+        where: {
+          eventId: { in: events.map((e) => e.id) },
+          publishAnonymized: true,
+          status: { in: ['ANSWERED', 'CLOSED'] },
+          publicSummary: { not: null },
+        },
+        select: { eventId: true, publicSummary: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      const locales = await tx.locale.findMany();
+      return {
+        year,
+        published: true,
+        events: events.map((e) => {
+          const items = rows.filter((r) => r.eventId === e.id).map((r) => r.publicSummary!);
+          return {
+            eventId: e.id,
+            eventName: resolveText(e.name, lang, locales).value,
+            total: items.length,
+            answered: items.length,
+            items,
+            published: true,
+          };
+        }),
+      };
+    });
+  }
 }

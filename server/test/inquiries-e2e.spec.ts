@@ -500,14 +500,21 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
     expect(
       (await http(null, 'get', `events/${event}/inquiry-summary`).expect(200)).body.data.published,
     ).toBe(false);
+    const summaryYear = (await db.client.season.findUniqueOrThrow({ where: { id: season } })).year;
+    expect(
+      (await http(null, 'get', `seasons/${summaryYear}/inquiry-summary`).expect(200)).body.data,
+    ).toEqual({ year: summaryYear, published: false, events: [] });
     await db.client.season.update({ where: { id: season }, data: { isCurrent: false } });
     const summary = (await http(null, 'get', `events/${event}/inquiry-summary`).expect(200)).body
       .data;
-    expect(summary.items).toEqual([
-      '音乐分项按公布的评分定义核对，已说明评分依据。'.normalize('NFKC'),
-    ]);
+    expect(summary.items).toEqual(['音乐分项按公布的评分定义核对，已说明评分依据。']);
     expect(JSON.stringify(summary)).not.toContain(body.question);
     expect(JSON.stringify(summary)).not.toContain(team);
+    const seasonSummary = (
+      await http(null, 'get', `seasons/${summaryYear}/inquiry-summary`).expect(200)
+    ).body.data;
+    expect(seasonSummary.events).toEqual([{ ...summary, eventName: 'Inquiry event' }]);
+    expect(JSON.stringify(seasonSummary)).not.toContain(body.question);
     inquiry = (
       await http(admin, 'patch', `inquiries/${inquiry.id}/publication`, {
         publishAnonymized: false,
@@ -516,6 +523,10 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
     ).body.data;
     expect(
       (await http(null, 'get', `events/${event}/inquiry-summary`).expect(200)).body.data.items,
+    ).toEqual([]);
+    expect(
+      (await http(null, 'get', `seasons/${summaryYear}/inquiry-summary`).expect(200)).body.data
+        .events[0].items,
     ).toEqual([]);
     await http(admin, 'post', `inquiries/${inquiry.id}/action`, {
       action: 'CLOSE',

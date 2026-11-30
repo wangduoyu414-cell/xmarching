@@ -7,6 +7,8 @@ import { accountTemplate } from './account-notifications';
 import { messageTemplate } from './message-notifications';
 import { revampTemplate } from './revamp-notifications';
 const titles: Record<string, [string, string]> = {
+  COMMUNITY_RULES: ['社区公约', 'Community rules'],
+  COMMUNITY_GOVERNANCE: ['社区季度治理报告', 'Quarterly community governance reports'],
   ABOUT_INTRO: ['联盟简介', 'About the alliance'],
   MEMBERSHIP_NOTICE: ['会员登记须知', 'Membership notice'],
   USER_AGREEMENT: ['用户协议', 'User agreement'],

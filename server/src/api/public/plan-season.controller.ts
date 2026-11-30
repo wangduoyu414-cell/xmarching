@@ -12,6 +12,7 @@ import {
   Req,
   Param,
   Header,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension } from '@nestjs/swagger';
 import { Public } from '../../common/security';
@@ -31,6 +32,7 @@ import {
   ParticipationPrivacyDto,
   ResultsInquiryDto,
   InquirySummaryDto,
+  SeasonInquirySummaryDto,
   InquiryQueryDto,
   ResultsDiscussionDto,
   ResultsDiscussionQueryDto,
@@ -45,6 +47,19 @@ export class PlanSeasonPublicController {
     private readonly idem: Idempotency,
     private readonly settings: Settings,
   ) {}
+  @Get('seasons/:year/inquiry-summary')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonPublicController_seasonInquirySummary' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(SeasonInquirySummaryDto)
+  async seasonInquirySummary(
+    @Req() req: HttpRequest,
+    @Param('year', ParseIntPipe) year: number,
+    @Query() _q: ResultsDiscussionQueryDto,
+  ) {
+    return this.inquiries.seasonSummary(year, await this.settings.language(req));
+  }
   @Get('me/inquiries')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'PlanSeasonPublicController_getMeInquiries' })

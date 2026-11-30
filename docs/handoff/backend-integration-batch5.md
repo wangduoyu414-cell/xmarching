@@ -44,3 +44,24 @@ XM_TIMELINE_V1：80 BPM、4/4、32 拍、24 秒，field 为米，tracks.performe
 在 `server/` 编译后运行 `node dist/scripts/dev-batch5-preview.js`，只允许 development + 本机数据库 + MOCK 点播。脚本只补缺，不重置用户已改的课程、直播状态、教师认证、私聊或交易；待开始/进行中时间以首次创建为准，过期后老师另建场次。演示学生已通过 /me/consents 接受当前两份协议；未改家长设备授权。当前仅本机原 19 项业务开关打开，新增 commercial 仍默认关闭。
 
 代码与本机结果分开记录在进度表。摄像头、录音算法、3D 真机表现、RTC 媒体和模型输出仍须按账号清单实测；本说明不把 HTTP 成功等同真机验收。
+
+## 第 2 批剩余页面（FR-57）
+
+以下均已用本机接口读取。新增演示只补缺，运行方式为编译后 `node dist/scripts/dev-community-finish-preview.js`；完整 id 表在 `server/.local/full-plan/fr57-preview-apply.log`（无凭据）。所有历史赛事、成绩与赞助均明确标为虚构，不进入北京。
+
+| 页面/能力 | 接口与演示接法 |
+|---|---|
+| 看片会与典型问题 | `GET /clinics`、`/clinics/{id}`；场次 `000000000036ADAD0532AB2FCB`。`GET /clinic-submissions?sessionId=…&skillTag=demo.joints`，新增 skillTag 按有效的已发布点评筛选；投稿 `000000000012052D6EDCADD0F3`，返回 skillSummary。点评 `GET /comments?targetType=WORK&targetId=000000000019AF2426BD7156B8&clinicSessionId=…`，播放 `/clinic-submissions/{id}/play`，按 anchor 对位。 |
+| 公约、季度治理报告 | `GET /pages/COMMUNITY_RULES`、`/pages/COMMUNITY_GOVERNANCE`。复用后台 `/pages/{key}` 编辑/发布和历史版本，前台放 `/community/rules`。迁移只建未发布空稿；本机才有明确标注的演示稿，无编造治理数字。运营可在同一报告正文按季度追加已核对的汇总，不向公开接口开放后台案件或举报人。 |
+| 利益关系说明 | `GET /disclosures?lang=…`，可按 targetType/targetId 过滤；statement 已本地化，targets 带 name/slug。已增加虚构赛事/装备赞助说明。 |
+| 五类关注与海报 | `POST /follows {targetType,targetId,level:"DIGEST"}`，取消 DELETE 同路径，`GET /me/follows`；TEAM/SHOW/PERSON/ORG/GEAR 均已实际关注。海报 `POST /share-cards {targetType,targetId,template:"ARCHIVE"}` 返回文件、verifyCode、shareUrl；`GET /verify/{code}` 复核当前可见性。五类均已生成并核验；前台用返回文件和 URL，不自行拼核验链接。 |
+| 装备墙、“我们也在用” | `GET /teams/0000000000575639EA9F0C6257/gear`、`GET /gear/000000000005853B56EC1188B8/teams`；老师 `POST /teams/{id}/gear {gearModelId,sectionCode,sinceYear}`，维护 `PATCH /team-gear/{id} {version,status}`。已有同乐团/装备/声部记录不用重复添加；普通队员没有修改权。 |
+| 成绩冷静期 | 演示赛事 `00000000000A82EF53D70874DB`，`GET /events/{id}/results-discussion` 返回 cooldownActive/cooldownUntil/postingRule/inquiryEnabled/submitUntil。节目 `0000000000C1445D3635838E8D` 的 `GET /shows/{id}` 已带 results[].event.id，逐个读取对应赛事提示，不在前台写死冷静期。演示有效期从首次创建起计算，重跑不延长。 |
+| 领队问询/答复 | Demo approved 有本机模拟领队认证和已确认报名。`POST /events/{id}/inquiries {teamId,registrationId,item,question,evidenceFileIds:[]}`；报名 id 从 `/me/events` 取。`GET /me/inquiries`、`/inquiries/{id}`；已留一条待处理问询及已答复 `0000000000E9A772738E5FE9FE`。后台沿用 `/ecosystem/inquiries` 问询流程；私密原问/答复不进公开摘要。 |
+| 赛季问询汇总 | 新增 `GET /seasons/2001/inquiry-summary?lang=…`，按赛事分组，仅返回人工允许公开的匿名摘要。2001 是独立虚构历史赛季；当前赛季、仍有未结束赛事、开关关闭时 published=false、events=[]。原 `/events/{id}/inquiry-summary` 保留。 |
+| 问题相关知识卡 | 新增 `GET /posts/000000000051C837DE7F989D07/cards`，已关联 `demo-question-linked-card`。最多 6 张，按当前可见问题/答案来源匹配；审核失效、到期、来源隐藏立即排除。返回完整 KnowledgeCardDto，可按 slug 打开。 |
+| 参演卡领取/分享 | 现有创作者/专家演示账号 `GET /me/participation-cards`、`/participation-cards/0000000000E46819C76321A0CA`；基于已确认署名和已发布内容包自动发放，无需再调用领取写接口。默认 PRIVATE，改范围 PATCH（version/visibility）。分享用卡中 resultId=`00000000003C0FDEA33161F236`，POST share-cards，targetType=PARTICIPATION_CARD、template=PARTICIPATION；生成的是公开乐团参演记录海报，不公开个人私密履历。 |
+| 场景客服 | `GET /customer-services?scene=EVENT&targetId=…&lang=zh-CN`；另支持 SHOP/TRAINING/COURSE/ORG。使用 contactUrl，按 softPromptAllowed 展示轻提示。新增“本机模拟客服”仅检查 enc_scene 保留、scene_param 带编号，链接不能联系真人；真实客服收到编号仍待企业微信账号。 |
+| 行为上报 | `POST /activity-events`，已实际验 `lesson_started`（先成功 POST lessons/{id}/play）；另支持 digest_opened/notification_clicked，targetType=NOTIFICATION、目标必须为本人通知。context 只接受 surface/entry 枚举，传 UUID v4 Idempotency-Key。发帖、投递、成交等业务事件由服务器记录，前端不要重复上报；匿名浏览不报这个登录接口。商业展示另用 FR-54 反馈接口。 |
+
+五类海报的本机对象：TEAM=`0000000000575639EA9F0C6257`、SHOW=`0000000000C1445D3635838E8D`、PERSON=`00000000007E1A8D83BF187F4D`、ORG=`0000000000BB32D9126DC55342`、GEAR=`000000000005853B56EC1188B8`。本轮未覆盖真实微信扫码/转发，列入账号与真机验收清单。

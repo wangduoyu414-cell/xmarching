@@ -377,7 +377,15 @@ export class Clinics {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       const visible: Submission[] = [];
-      for (const r of rows) if (await this.allowed(tx, p, r)) visible.push(r);
+      for (const r of rows)
+        if (
+          (await this.allowed(tx, p, r)) &&
+          (!q.skillTag ||
+            (await this.comments(tx, r)).some((c) =>
+              (c.skillTags as string[]).includes(q.skillTag!),
+            ))
+        )
+          visible.push(r);
       return pageResult(
         await Promise.all(
           visible

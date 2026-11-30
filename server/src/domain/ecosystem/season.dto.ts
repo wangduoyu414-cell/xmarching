@@ -86,6 +86,15 @@ export class InquirySummaryDto {
   published!: boolean;
 }
 
+export class SeasonInquiryEventDto extends InquirySummaryDto {
+  @ApiProperty() eventName!: string;
+}
+export class SeasonInquirySummaryDto {
+  @ApiProperty() year!: number;
+  @ApiProperty() published!: boolean;
+  @ApiProperty({ type: [SeasonInquiryEventDto] }) events!: SeasonInquiryEventDto[];
+}
+
 export class InquiryAnswerInputDto {
   @ApiPropertyOptional({
     maxLength: 4000,

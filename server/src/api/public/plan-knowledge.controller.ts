@@ -18,6 +18,15 @@ export class PlanKnowledgePublicController {
     private readonly companion: Companion,
     private readonly idem: Idempotency,
   ) {}
+  @Get('posts/:id/cards')
+  @Header('Cache-Control', 'no-store')
+  @Public()
+  @ApiOperation({ operationId: 'PlanKnowledgePublicController_relatedCards' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(KnowledgeCardDto, { array: true })
+  relatedCards(@Param('id') id: string, @Query() q: PlanListQueryDto) {
+    return this.knowledge.relatedCards(id, q.lang);
+  }
   @Get('cards/:slug')
   @Header('Cache-Control', 'no-store')
   @Public()

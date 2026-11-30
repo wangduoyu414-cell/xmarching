@@ -535,6 +535,15 @@ describe('asynchronous clinic', () => {
       (await http(null, 'get', 'clinic-submissions?showId=' + show).expect(200)).body.data.items[0]
         .id,
     ).toBe(submission);
+    expect(
+      (
+        await http(null, 'get', `clinic-submissions?showId=${show}&skillTag=${skill}`).expect(200)
+      ).body.data.items.map((r: { id: string }) => r.id),
+    ).toContain(submission);
+    expect(
+      (await http(null, 'get', `clinic-submissions?showId=${show}&skillTag=missing`).expect(200))
+        .body.data.items,
+    ).toEqual([]);
     const publicComments = (
       await http(null, 'get', commentsPath() + '&skillTag=' + skill).expect(200)
     ).body.data;

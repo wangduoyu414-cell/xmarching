@@ -4622,6 +4622,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/{id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanKnowledgePublicController_relatedCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cards/{slug}": {
         parameters: {
             query?: never;
@@ -12223,6 +12239,22 @@ export interface paths {
         head?: never;
         /** PATCH /api/admin/v1/schools/members/{itemId} */
         patch: operations["PlanSchoolsAdminController_patchTeamMember"];
+        trace?: never;
+    };
+    "/api/v1/seasons/{year}/inquiry-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanSeasonPublicController_seasonInquirySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/inquiries": {
@@ -21977,6 +22009,9 @@ export interface components {
             /** Format: date-time */
             lastCheckedAt?: string;
         };
+        KnowledgeCardDtoListResponse: {
+            data: components["schemas"]["KnowledgeCardDto"][];
+        };
         KnowledgeCardDtoResponse: {
             data: components["schemas"]["KnowledgeCardDto"];
         };
@@ -26453,6 +26488,22 @@ export interface components {
             sourceIds: string[];
             targetId: string;
             reason: string;
+        };
+        SeasonInquiryEventDto: {
+            eventId: string;
+            total: number;
+            answered: number;
+            items: string[];
+            published: boolean;
+            eventName: string;
+        };
+        SeasonInquirySummaryDto: {
+            year: number;
+            published: boolean;
+            events: components["schemas"]["SeasonInquiryEventDto"][];
+        };
+        SeasonInquirySummaryDtoResponse: {
+            data: components["schemas"]["SeasonInquirySummaryDto"];
         };
         ResultsInquiryDto: {
             registrationId: string;
@@ -44166,6 +44217,8 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                /** @description 按已发布且作者有效的点评技能筛选 */
+                skillTag?: string;
                 sessionId?: string;
                 showId?: string;
             };
@@ -47650,6 +47703,8 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                /** @description 按已发布且作者有效的点评技能筛选 */
+                skillTag?: string;
                 sessionId?: string;
                 showId?: string;
             };
@@ -69411,6 +69466,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ElectionReviewDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanKnowledgePublicController_relatedCards: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                lang?: string;
+                q?: string;
+                status?: string;
+                region?: string;
+                scopeType?: string;
+                scopeId?: string;
+                year?: number;
+                targetType?: string;
+                targetId?: string;
+                category?: string;
+                cursor?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeCardDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -127985,6 +128159,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamMemberDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanSeasonPublicController_seasonInquirySummary: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonInquirySummaryDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
