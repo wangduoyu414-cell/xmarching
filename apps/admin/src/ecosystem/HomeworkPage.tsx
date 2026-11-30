@@ -1,3 +1,4 @@
+import { TeachingReportsPanel } from './TeachingReportsPanel';
 import { ReferenceSelect } from '../management/Fields';
 import { PageContainer } from '@ant-design/pro-components';
 import {
@@ -360,7 +361,9 @@ export function HomeworkPage() {
   return (
     <PageContainer title={pick(['作业与点评', 'Homework and reviews'])}>
       <Tabs
+        defaultActiveKey="homework"
         items={[
+          { key: 'teaching-reports', label: pick(['学期汇报', 'Teaching reports']), children: <TeachingReportsPanel /> },
           {
             key: 'homework',
             label: pick(['布置作业', 'Assignments']),

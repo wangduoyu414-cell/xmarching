@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 教师学期汇报
+
+- 新增登录教师 `/api/v1/manage/teaching-reports` 与后台 `/api/admin/v1/teaching-reports`：GET 列表（教师必传 teamId）、POST 按 teamId/fromDate/toDate 自动生成、GET/PATCH `/{id}`、GET `/{id}/export` 下载 Excel。写请求带 Idempotency-Key，修改带 version，仅编辑 title/summary/achievements/nextSteps；统计和周期固定，需更新统计时新建一份。
+- 北京日历首尾日期均计入、最长 366 天且不能选未来；统计包含打卡人数/人天、周期截止作业数、去重提交/评分及均分、已归属本团的服务端课时完成、点评涉及技能。没有历史应出勤/应交人数，不提供虚构完成率；analytics 关闭时课时完成为 null，完整口径随记录返回。
+- 仅当前成年本团管理/教练或所属学校管理员可用，管理权限 ecosystem_learning；撤权及开关变化连同幂等重试即时检查。导出与详情一样受限且 no-store，不含学生名单/媒体。后台在“作业与点评 → 学期汇报”，沿用 learning 开关（北京仍关）。迁移 76、OpenAPI 与 api-types 同步；无新增依赖。
+
 ## 2026-11-30 · FR-57 社区收尾联调
 
 - 新增 GET /posts/{id}/cards：公开问题所引用答案的当前有效知识卡，最多 6 张，撤下/到期/来源不可见即时过滤；不返回私密问题关联。新增 GET /seasons/{year}/inquiry-summary：赛季非当前、公开赛事全部结束且允许公开时，按赛事返回已批准匿名摘要，排除私密原问/答复。

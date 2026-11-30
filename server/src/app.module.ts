@@ -1,3 +1,6 @@
+import { TeachingReports } from './domain/courses/teaching-reports';
+import { TeachingReportsPublicController } from './api/public/teaching-reports.controller';
+import { TeachingReportsAdminController } from './api/admin/teaching-reports.controller';
 import { Sponsors } from './domain/ecosystem/sponsors';
 import { SponsorViewInterceptor } from './common/sponsored';
 import { SponsorsAdminController } from './api/admin/sponsors.controller';
@@ -334,6 +337,8 @@ import { CommunityProviders } from './infra/community-providers';
     PlanGearAdminController,
     PlanGraphPublicController,
     PlanGraphAdminController,
+    TeachingReportsPublicController,
+    TeachingReportsAdminController,
     PlanIndustryReportsPublicController,
     PlanIndustryReportsAdminController,
     PlanElectionsPublicController,
@@ -457,6 +462,7 @@ import { CommunityProviders } from './infra/community-providers';
     HomeContent,
     LearningSearch,
     MyEvents,
+    TeachingReports,
     IndustryReports,
     Elections,
     Knowledge,

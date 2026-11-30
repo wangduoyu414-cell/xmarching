@@ -65,3 +65,10 @@ XM_TIMELINE_V1：80 BPM、4/4、32 拍、24 秒，field 为米，tracks.performe
 | 行为上报 | `POST /activity-events`，已实际验 `lesson_started`（先成功 POST lessons/{id}/play）；另支持 digest_opened/notification_clicked，targetType=NOTIFICATION、目标必须为本人通知。context 只接受 surface/entry 枚举，传 UUID v4 Idempotency-Key。发帖、投递、成交等业务事件由服务器记录，前端不要重复上报；匿名浏览不报这个登录接口。商业展示另用 FR-54 反馈接口。 |
 
 五类海报的本机对象：TEAM=`0000000000575639EA9F0C6257`、SHOW=`0000000000C1445D3635838E8D`、PERSON=`00000000007E1A8D83BF187F4D`、ORG=`0000000000BB32D9126DC55342`、GEAR=`000000000005853B56EC1188B8`。本轮未覆盖真实微信扫码/转发，列入账号与真机验收清单。
+
+
+### 教师学期汇报（补齐 WP2.14）
+
+`/api/v1/manage/teaching-reports`：列表 GET 传 teamId；POST 传 teamId、fromDate、toDate（北京日期 YYYY-MM-DD），返回自动统计与默认总结。详情 `/{id}`；PATCH 带 version 和需改的 title/summary/achievements/nextSteps；`/{id}/export` 为受当前权限保护的 Excel 下载。创建/修改均带 Idempotency-Key，沿用 learning 开关。生成时的数字固定、文字可编辑；更新统计另生成一份，无名单和学生原始点评，统计口径见 methodology。
+
+后台入口“作业与点评 → 学期汇报”。本机演示命令 编译后 `pnpm --dir server exec node dist/scripts/dev-teaching-report-preview.js` 只补缺，不覆盖老师编辑稿；产出 id 见 `server/.local/full-plan/teaching-reports-preview-compiled.log`，北京不执行。

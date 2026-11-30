@@ -4723,3 +4723,24 @@ model ContentSponsor {
  @@unique([targetType,targetId])
  @@map("content_sponsors")
 }
+
+model TeachingReport {
+  id           String   @id @db.Char(26)
+  teamId       String   @map("team_id") @db.Char(26)
+  fromDate     String   @map("from_date") @db.Char(10)
+  toDate       String   @map("to_date") @db.Char(10)
+  title        String   @db.VarChar(200)
+  summary      String   @db.Text
+  achievements String   @db.Text
+  nextSteps    String   @map("next_steps") @db.Text
+  metrics      Json
+  methodology  String   @db.Text
+  generatedAt  DateTime @map("generated_at") @db.DateTime(3)
+  createdBy    String   @map("created_by") @db.Char(26)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([teamId, createdAt])
+  @@map("teaching_reports")
+}
