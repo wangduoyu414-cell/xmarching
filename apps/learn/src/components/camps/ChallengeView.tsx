@@ -10,6 +10,7 @@ import { type CheckIn, checkInErrorText, useCheckIn } from '@/lib/checkin';
 import { api, call } from '@/lib/client';
 import { sectionLabel } from '@/lib/learn';
 import { useMe } from '@/lib/session';
+import { CloudBandPanel } from './CloudBandPanel';
 
 const DATE = new Intl.DateTimeFormat('zh-CN', {
   month: 'long',
@@ -89,6 +90,7 @@ export function ChallengeView({ id }: { id: string }) {
             {checkIn.isError && (
               <p className="mt-3 text-sm text-zhu">{checkInErrorText(checkIn.error)}</p>
             )}
+            {c.kind === 'CLOUD_BAND' && <CloudBandPanel challengeId={c.id} />}
           </section>
         )
       )}

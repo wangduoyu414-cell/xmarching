@@ -10,6 +10,7 @@ import { useMe } from '@/lib/session';
 import { canManage, ROLE_LABEL, useScopes, workScopes, type WorkScope } from '@/lib/teach';
 import { AttendancePanel } from './AttendancePanel';
 import { CampPanel } from './CampPanel';
+import { CompanionHandoffsPanel } from './CompanionHandoffsPanel';
 import { GraduationPanel } from './GraduationPanel';
 import { HomeworkPanel } from './HomeworkPanel';
 import { LeaveInbox } from './LeaveInbox';
@@ -103,12 +104,13 @@ export function TeachHome({ initial }: { initial?: string }) {
   );
 }
 
-type TeachTab = 'daily' | 'reports' | 'graduation';
+type TeachTab = 'daily' | 'reports' | 'graduation' | 'handoffs';
 
 const TEACH_TABS: { key: TeachTab; label: string }[] = [
   { key: 'daily', label: '出勤与作业' },
   { key: 'reports', label: '学期汇报' },
   { key: 'graduation', label: '毕业与校友' },
+  { key: 'handoffs', label: '伴学转交' },
 ];
 
 function ScopeBoard({ scope }: { scope: WorkScope }) {
@@ -148,6 +150,8 @@ function ScopeBoard({ scope }: { scope: WorkScope }) {
         <TeachingReportsPanel teamId={scope.id} />
       ) : activeTab === 'graduation' && scope.type === 'TEAM' ? (
         <GraduationPanel teamId={scope.id} />
+      ) : activeTab === 'handoffs' && scope.type === 'TEAM' ? (
+        <CompanionHandoffsPanel />
       ) : (
         <div className="grid gap-x-6 lg:grid-cols-2">
           <div>

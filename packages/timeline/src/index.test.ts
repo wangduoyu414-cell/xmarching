@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { beatMs, expandBeats, parseTimeline, TimelineFormatError } from './index';
+import {
+  activeNarrationAt,
+  beatMs,
+  expandBeats,
+  parseQuizCues,
+  parseTimeline,
+  parseTimelineV1,
+  samplePerformerAt,
+  TimelineFormatError,
+} from './index';
 
 // 与后端演示课“关节活动开头”同一份拍点表
 const joints = {
@@ -82,5 +91,65 @@ describe('beatMs', () => {
   it('按速度百分比换算每拍时长', () => {
     expect(beatMs(80)).toBe(750);
     expect(beatMs(80, 60)).toBe(1250);
+  });
+});
+
+describe('XM_TIMELINE_V1 3D & QUIZ 解析', () => {
+  const sampleV1 = {
+    bpm: 80,
+    meter: '4/4',
+    avatar: 'drummer-01',
+    field: { width: 24, depth: 16, unit: 'm' },
+    sets: [
+      { id: 'A', count: 0 },
+      { id: 'B', count: 32 },
+    ],
+    tracks: {
+      narration: [{ from: 0, to: 8, text: { 'zh-CN': '听稳拍点，保持间距' } }],
+      performers: [
+        {
+          id: 'p0',
+          section: 'PERCUSSION',
+          positions: { A: [-3, 0], B: [-3, 4] },
+          actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+        },
+      ],
+    },
+    segments: [{ id: 'march_in_place', from: 0, to: 32, type: 'exercise' }],
+  };
+
+  it('按拍号插值队员坐标与旁白', () => {
+    const tl = parseTimelineV1(sampleV1);
+    expect(tl.field).toEqual({ width: 24, depth: 16, unit: 'm' });
+    expect(tl.performers).toHaveLength(1);
+    const mid = samplePerformerAt(tl.performers[0]!, tl.sets, 16);
+    expect(mid.x).toBeCloseTo(-3);
+    expect(mid.z).toBeCloseTo(2);
+    expect(mid.moving).toBe(true);
+    expect(activeNarrationAt(tl.narration, 4)).toBe('听稳拍点，保持间距');
+    expect(activeNarrationAt(tl.narration, 12)).toBe('');
+  });
+
+  it('解析 cues 中的 QUIZ 练习自测题', () => {
+    const quizzes = parseQuizCues([
+      {
+        atMs: 0,
+        durationMs: 24000,
+        kind: 'QUIZ',
+        label: '预备拍自测',
+        payload: [
+          { key: 'question', value: '4/4 拍每小节有几拍？' },
+          { key: 'options', value: '["三拍","四拍"]' },
+          { key: 'correctIndex', value: '1' },
+          { key: 'explanation', value: '每小节四拍。' },
+        ],
+      },
+    ]);
+    expect(quizzes).toHaveLength(1);
+    expect(quizzes[0]).toMatchObject({
+      question: '4/4 拍每小节有几拍？',
+      options: ['三拍', '四拍'],
+      correctIndex: 1,
+    });
   });
 });

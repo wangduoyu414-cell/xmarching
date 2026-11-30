@@ -1,15 +1,18 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { expandBeats, TimelineFormatError } from '@xmarching/timeline';
+import { parseTimelineV1, TimelineFormatError } from '@xmarching/timeline';
 import { clsx } from 'clsx';
-import { Check, Lock, X } from 'lucide-react';
+import { Bot, Check, Lock, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { StampDrop } from '@/components/checkin/StampDrop';
 import { LESSON_KIND } from '@/components/courses/CourseDetailView';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { reportActivityEvent } from '@/lib/activity';
+import { beijingToday, type CheckIn, useDayCheckIns } from '@/lib/checkin';
 import {
   api,
   call,
@@ -18,16 +21,18 @@ import {
   type LessonItem,
   type LessonPlay,
 } from '@/lib/client';
-import { reportActivityEvent } from '@/lib/activity';
-import { beijingToday, type CheckIn, useDayCheckIns } from '@/lib/checkin';
 import { minutes } from '@/lib/learn';
 import { useMe } from '@/lib/session';
-import { BeatPlayer } from './BeatPlayer';
+import { AssessmentPanel } from './AssessmentPanel';
 import { VideoPlayer } from './VideoPlayer';
 
+const Timeline3DPlayer = dynamic(
+  () => import('./Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
+  { ssr: false, loading: () => <Skeleton rows={3} /> },
+);
+
 /**
- * 课时页（09 §4.2）：视频课用加密播放凭证和动态水印；示范跟练、队形课按拍点表播放。
- * 3D 示范员接入前，拍点表先用平面的拍点播放器走完整（WP1.9 验收“按拍点表完整播放”）。
+ * 课时页（09 §4.2）：视频课用加密播放凭证和动态水印；示范跟练、队形课与带拍点自测课走 3D 时间轴播放器（WebGL 降级为 2D 拍点表）。
  */
 export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string }) {
   const { me, loading } = useMe();
@@ -81,7 +86,7 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
           </p>
         </div>
       );
-    if (data.kind === 'QUIZ')
+    if (data.kind === 'QUIZ' && !data.timelineId)
       return <Empty title="小测即将上线" body="课程工坊里的小测上线后，在这里作答。" />;
     return <Playback lesson={data} />;
   };
@@ -115,6 +120,18 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
               {shown.summary && (
                 <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
               )}
+              {me && (
+                <div className="mt-4">
+                  <Link
+                    href={`/companion?lessonId=${encodeURIComponent(shown.id)}`}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学（带引用答疑 /
+                    转交老师）
+                  </Link>
+                </div>
+              )}
+              {me && shown.accessAllowed && <AssessmentPanel lessonId={shown.id} />}
               <div className="lg:hidden">
                 <Guidance tips={shown.tips} mistakes={shown.mistakes} />
               </div>
@@ -307,7 +324,10 @@ function Playback({ lesson }: { lesson: Lesson }) {
     });
   }, [me, play.isSuccess, lesson.id]);
   const usesTimeline =
-    play.data?.mode === 'TIMELINE' || lesson.kind === 'AVATAR_3D' || lesson.kind === 'DRILL_3D';
+    play.data?.mode === 'TIMELINE' ||
+    lesson.kind === 'AVATAR_3D' ||
+    lesson.kind === 'DRILL_3D' ||
+    (lesson.kind === 'QUIZ' && Boolean(lesson.timelineId));
   const timeline = useQuery({
     queryKey: ['lesson-timeline', lesson.id],
     queryFn: () =>
@@ -340,10 +360,10 @@ function Playback({ lesson }: { lesson: Lesson }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [play.data, lesson.durationSec],
   );
-  const sheet = useMemo(() => {
+  const parsedTimeline = useMemo(() => {
     if (!timeline.data?.data) return null;
     try {
-      return expandBeats(timeline.data.data);
+      return parseTimelineV1(timeline.data.data, timeline.data.cues);
     } catch (error) {
       if (error instanceof TimelineFormatError) return error;
       throw error;
@@ -356,19 +376,23 @@ function Playback({ lesson }: { lesson: Lesson }) {
     if (timeline.isPending) return <Skeleton rows={2} />;
     if (timeline.isError)
       return <ErrorState error={timeline.error} retry={() => void timeline.refetch()} />;
-    if (!sheet || sheet instanceof TimelineFormatError)
+    if (!parsedTimeline || parsedTimeline instanceof TimelineFormatError)
       return (
         <Empty
           art="paused"
           title="拍点表还没准备好"
           body={
-            sheet instanceof TimelineFormatError ? sheet.message : '课程工坊上传拍点表后就能跟练。'
+            parsedTimeline instanceof TimelineFormatError
+              ? parsedTimeline.message
+              : '课程工坊上传拍点表后就能跟练。'
           }
         />
       );
+    const mode =
+      lesson.kind === 'DRILL_3D' ? 'DRILL_3D' : lesson.kind === 'QUIZ' ? 'QUIZ' : 'AVATAR_3D';
     return (
       <>
-        <BeatPlayer sheet={sheet} onProgress={report} />
+        <Timeline3DPlayer timeline={parsedTimeline} mode={mode} onProgress={report} />
         {stamped.drop}
       </>
     );

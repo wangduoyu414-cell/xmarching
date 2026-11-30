@@ -14,6 +14,7 @@ import {
   Heart,
   LayoutDashboard,
   MessageCircle,
+  MessageSquare,
   Palette,
   Radio,
   Search,
@@ -115,6 +116,7 @@ export function TabBar() {
   const quickLinks = [
     { href: '/courses', label: '课程目录', icon: BookOpen },
     { href: '/live', label: '直播课表', icon: Radio },
+    { href: '/companion', label: 'AI 伴学', icon: MessageSquare },
     { href: '/camps', label: '学习营与挑战', icon: Tent },
     { href: '/requests', label: '需求与对接', icon: Briefcase },
     { href: '/search', label: '全站搜索', icon: Search },

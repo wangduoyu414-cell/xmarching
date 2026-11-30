@@ -187,3 +187,274 @@ export function expandBeats(input: unknown, locale = 'zh-CN'): BeatSheet {
 export function beatMs(bpm: number, speedPercent = 100): number {
   return 60_000 / (bpm * (speedPercent / 100));
 }
+
+export interface TimelineField {
+  width: number;
+  depth: number;
+  unit: string;
+}
+
+export interface TimelineSet {
+  id: string;
+  count: number;
+}
+
+export interface TimelineActionClip {
+  from: number;
+  to: number;
+  clip: string;
+}
+
+export interface TimelinePerformer {
+  id: string;
+  section: string;
+  positions: Record<string, [number, number]>;
+  actions: TimelineActionClip[];
+}
+
+export interface TimelineNarration {
+  from: number;
+  to: number;
+  text: Record<string, string>;
+}
+
+export interface TimelineCueRaw {
+  atMs?: number;
+  durationMs?: number;
+  kind?: string;
+  label?: string;
+  payload?: { key: string; value: string }[];
+}
+
+export interface TimelineQuizCue {
+  id: string;
+  atMs: number;
+  durationMs: number;
+  label: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface TimelineV1 {
+  bpm: number;
+  meter: string;
+  avatar: string;
+  field: TimelineField;
+  sets: TimelineSet[];
+  performers: TimelinePerformer[];
+  narration: TimelineNarration[];
+  sheet: BeatSheet;
+  quizCues: TimelineQuizCue[];
+  totalBeats: number;
+}
+
+export interface PerformerSample {
+  x: number;
+  z: number;
+  moving: boolean;
+  heading: number;
+  activeClip: string;
+}
+
+/** 解析后端 cues 数组中的 kind=QUIZ 练习自测题（答案公开，不用于证书考试） */
+export function parseQuizCues(cues: unknown): TimelineQuizCue[] {
+  if (!Array.isArray(cues)) return [];
+  const out: TimelineQuizCue[] = [];
+  cues.forEach((raw, idx) => {
+    if (!isRecord(raw) || raw.kind !== 'QUIZ') return;
+    const kv = new Map<string, string>();
+    if (Array.isArray(raw.payload)) {
+      for (const entry of raw.payload) {
+        if (isRecord(entry) && typeof entry.key === 'string' && typeof entry.value === 'string') {
+          kv.set(entry.key, entry.value);
+        }
+      }
+    }
+    const question = kv.get('question')?.trim();
+    if (!question) return;
+    let options: string[] = [];
+    const optRaw = kv.get('options');
+    if (optRaw) {
+      try {
+        const parsed: unknown = JSON.parse(optRaw);
+        if (Array.isArray(parsed)) {
+          options = parsed.map((o) => String(o));
+        }
+      } catch {
+        options = optRaw
+          .split(/[|,]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+    }
+    const correctIndex = Number.parseInt(kv.get('correctIndex') ?? '0', 10);
+    out.push({
+      id: `quiz-${idx}`,
+      atMs: typeof raw.atMs === 'number' ? raw.atMs : 0,
+      durationMs: typeof raw.durationMs === 'number' ? raw.durationMs : 0,
+      label: typeof raw.label === 'string' ? raw.label : '随堂自测',
+      question,
+      options,
+      correctIndex: Number.isFinite(correctIndex) ? correctIndex : 0,
+      explanation: kv.get('explanation') ?? '',
+    });
+  });
+  return out;
+}
+
+/**
+ * 解析完整 XM_TIMELINE_V1 结构（兼容纯 segments 拍点表与带 field/sets/tracks.performers 的 3D 时间轴）。
+ */
+export function parseTimelineV1(input: unknown, cues?: unknown, locale = 'zh-CN'): TimelineV1 {
+  const sheet = expandBeats(input, locale);
+  const raw = isRecord(input) ? input : {};
+  const fieldRaw = isRecord(raw.field) ? raw.field : {};
+  const field: TimelineField = {
+    width: typeof fieldRaw.width === 'number' && fieldRaw.width > 0 ? fieldRaw.width : 24,
+    depth: typeof fieldRaw.depth === 'number' && fieldRaw.depth > 0 ? fieldRaw.depth : 16,
+    unit: typeof fieldRaw.unit === 'string' ? fieldRaw.unit : 'm',
+  };
+  const sets: TimelineSet[] = Array.isArray(raw.sets)
+    ? raw.sets
+        .filter(
+          (s): s is Record<string, unknown> =>
+            isRecord(s) && typeof s.id === 'string' && typeof s.count === 'number',
+        )
+        .map((s) => ({ id: s.id as string, count: s.count as number }))
+        .sort((a, b) => a.count - b.count)
+    : [];
+
+  const tracks = isRecord(raw.tracks) ? raw.tracks : {};
+  const performers: TimelinePerformer[] = Array.isArray(tracks.performers)
+    ? tracks.performers
+        .filter((p): p is Record<string, unknown> => isRecord(p) && typeof p.id === 'string')
+        .map((p) => {
+          const positions: Record<string, [number, number]> = {};
+          if (isRecord(p.positions)) {
+            for (const [setId, coord] of Object.entries(p.positions)) {
+              if (
+                Array.isArray(coord) &&
+                coord.length >= 2 &&
+                typeof coord[0] === 'number' &&
+                typeof coord[1] === 'number'
+              ) {
+                positions[setId] = [coord[0], coord[1]];
+              }
+            }
+          }
+          const actions: TimelineActionClip[] = Array.isArray(p.actions)
+            ? p.actions
+                .filter(
+                  (a): a is Record<string, unknown> =>
+                    isRecord(a) &&
+                    typeof a.from === 'number' &&
+                    typeof a.to === 'number' &&
+                    typeof a.clip === 'string',
+                )
+                .map((a) => ({
+                  from: a.from as number,
+                  to: a.to as number,
+                  clip: a.clip as string,
+                }))
+            : [];
+          return {
+            id: p.id as string,
+            section: typeof p.section === 'string' ? p.section : 'PERCUSSION',
+            positions,
+            actions,
+          };
+        })
+    : [];
+
+  const narration: TimelineNarration[] = Array.isArray(tracks.narration)
+    ? tracks.narration
+        .filter(
+          (n): n is Record<string, unknown> =>
+            isRecord(n) &&
+            typeof n.from === 'number' &&
+            typeof n.to === 'number' &&
+            isRecord(n.text),
+        )
+        .map((n) => ({
+          from: n.from as number,
+          to: n.to as number,
+          text: n.text as Record<string, string>,
+        }))
+    : [];
+
+  return {
+    bpm: sheet.bpm,
+    meter: typeof raw.meter === 'string' ? raw.meter : '4/4',
+    avatar: typeof raw.avatar === 'string' ? raw.avatar : 'drummer-01',
+    field,
+    sets,
+    performers,
+    narration,
+    sheet,
+    quizCues: parseQuizCues(cues),
+    totalBeats: sheet.beats.length,
+  };
+}
+
+/** 按任意浮点拍号插值计算某名队员在场地上的位置、朝向与当前动作片段 */
+export function samplePerformerAt(
+  performer: TimelinePerformer,
+  sets: TimelineSet[],
+  beat: number,
+): PerformerSample {
+  const activeClip =
+    performer.actions.find((a) => beat >= a.from && beat < a.to)?.clip ??
+    performer.actions.at(-1)?.clip ??
+    'march_in_place';
+
+  const keyframes = sets
+    .map((s) => ({ count: s.count, pos: performer.positions[s.id] }))
+    .filter((k): k is { count: number; pos: [number, number] } => Boolean(k.pos));
+
+  if (keyframes.length === 0) {
+    return { x: 0, z: 0, moving: false, heading: 0, activeClip };
+  }
+  if (keyframes.length === 1 || beat <= keyframes[0]!.count) {
+    const [x, z] = keyframes[0]!.pos;
+    return { x, z, moving: false, heading: 0, activeClip };
+  }
+  const last = keyframes[keyframes.length - 1]!;
+  if (beat >= last.count) {
+    const [x, z] = last.pos;
+    return { x, z, moving: false, heading: 0, activeClip };
+  }
+
+  for (let i = 0; i < keyframes.length - 1; i += 1) {
+    const a = keyframes[i]!;
+    const b = keyframes[i + 1]!;
+    if (beat >= a.count && beat <= b.count) {
+      const span = Math.max(1e-6, b.count - a.count);
+      const u = (beat - a.count) / span;
+      const dx = b.pos[0] - a.pos[0];
+      const dz = b.pos[1] - a.pos[1];
+      const dist = Math.hypot(dx, dz);
+      return {
+        x: a.pos[0] + dx * u,
+        z: a.pos[1] + dz * u,
+        moving: dist > 0.05,
+        heading: dist > 0.05 ? Math.atan2(dx, dz) : 0,
+        activeClip,
+      };
+    }
+  }
+  const [x, z] = last.pos;
+  return { x, z, moving: false, heading: 0, activeClip };
+}
+
+/** 按当前拍号读取旁白文本 */
+export function activeNarrationAt(
+  narration: TimelineNarration[],
+  beat: number,
+  locale = 'zh-CN',
+): string {
+  const hit = narration.find((n) => beat >= n.from && beat < n.to);
+  if (!hit) return '';
+  return hit.text[locale] ?? hit.text['zh-CN'] ?? Object.values(hit.text)[0] ?? '';
+}

@@ -2,9 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
+import { parseTimelineV1, TimelineFormatError } from '@xmarching/timeline';
 import { clsx } from 'clsx';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { EvidencePicker, type Uploaded } from '@/components/records/Evidence';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -12,6 +14,57 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { type Creator, ITEM_STATUS, KIND, type MarketItem } from '@/lib/market';
 import { money } from '@/lib/matching';
 import { useMe } from '@/lib/session';
+
+const Timeline3DPlayer = dynamic(
+  () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
+  { ssr: false, loading: () => <Skeleton rows={2} /> },
+);
+
+const SAMPLE_TIMELINE_JSON = JSON.stringify(
+  {
+    format: 'XM_TIMELINE_V1',
+    bpm: 100,
+    beatsPerBar: 4,
+    totalBeats: 16,
+    field: { width: 24, depth: 16, unit: 'm' },
+    sets: [
+      { id: 'A', label: '开场展开', startBeat: 0, endBeat: 8 },
+      { id: 'B', label: '中线汇聚', startBeat: 8, endBeat: 16 },
+    ],
+    tracks: {
+      performers: [
+        {
+          id: 'p1',
+          label: '小鼓 1 号',
+          section: 'PERCUSSION',
+          avatar: 'drummer-01',
+          keyframes: [
+            { beat: 0, x: -4, z: 2, facingDeg: 0, pose: 'ready' },
+            { beat: 8, x: -2, z: -1, facingDeg: 0, pose: 'march' },
+            { beat: 16, x: 0, z: -2, facingDeg: 0, pose: 'halt' },
+          ],
+        },
+        {
+          id: 'p2',
+          label: '铜管 1 号',
+          section: 'BRASS',
+          avatar: 'brass-01',
+          keyframes: [
+            { beat: 0, x: 4, z: 2, facingDeg: 0, pose: 'ready' },
+            { beat: 8, x: 2, z: -1, facingDeg: 0, pose: 'march' },
+            { beat: 16, x: 2, z: -2, facingDeg: 0, pose: 'halt' },
+          ],
+        },
+      ],
+      narration: [
+        { beat: 0, text: '前八拍保持步幅与队形间距。' },
+        { beat: 8, text: '后八拍向中线收拢并在第 16 拍定格。' },
+      ],
+    },
+  },
+  null,
+  2,
+);
 
 /**
  * 创作中心（09 §2.1 `/learn/studio`）：以个人（已认领的人物页）或机构名义开通创作者档案，
@@ -402,6 +455,7 @@ function ItemForm({
         label="上传作品文件"
         max={20}
       />
+      {(kind === 'TIMELINE_3D' || kind === 'DRILL') && <TimelinePreviewBox kind={kind} />}
       {save.isError && <p className="text-zhu">{errorText(save.error)}</p>}
       <div className="flex flex-wrap gap-2">
         <button
@@ -425,6 +479,93 @@ function ItemForm({
         </button>
       </div>
       <p className="text-xs text-muted">审核通过后上架；买家下载的文件会自动加上水印码。</p>
+    </div>
+  );
+}
+
+/** 创作者 3D 时间轴预演（XM_TIMELINE_V1 JSON 校验与实时三维预览） */
+function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState('');
+  const parsed = useMemo(() => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      const json: unknown = JSON.parse(trimmed);
+      return { ok: true as const, data: parseTimelineV1(json) };
+    } catch (error) {
+      if (error instanceof TimelineFormatError) return { ok: false as const, error: error.message };
+      return {
+        ok: false as const,
+        error: error instanceof Error ? `JSON 解析失败：${error.message}` : 'JSON 格式有误',
+      };
+    }
+  }, [raw]);
+
+  return (
+    <div className="rounded-[4px] border border-line bg-surface/50 px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-semibold text-ink">3D 时间轴预演（XM_TIMELINE_V1）</p>
+          <p className="text-xs text-muted">
+            粘贴时间轴 JSON 或载入示例，上架前可先校验拍点与队形走位。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="btn btn-ghost btn-sm shrink-0"
+        >
+          {open ? '收起预演' : '展开 3D 预演'}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-muted">支持 XM_TIMELINE_V1 队形与示范员关键帧</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setRaw(SAMPLE_TIMELINE_JSON)}
+                className="text-xs font-semibold text-navy underline underline-offset-2"
+              >
+                载入示例 JSON
+              </button>
+              {raw && (
+                <button
+                  type="button"
+                  onClick={() => setRaw('')}
+                  className="text-xs text-muted hover:text-ink"
+                >
+                  清空
+                </button>
+              )}
+            </div>
+          </div>
+          <textarea
+            value={raw}
+            onChange={(e) => setRaw(e.target.value)}
+            rows={5}
+            spellCheck={false}
+            placeholder='{"format":"XM_TIMELINE_V1","bpm":100,"beatsPerBar":4,"totalBeats":16,...}'
+            className="block w-full rounded-[3px] border border-line bg-paper px-3 py-2 font-mono text-xs text-ink"
+          />
+          {parsed && !parsed.ok && <p className="text-xs text-zhu">{parsed.error}</p>}
+          {parsed && parsed.ok && (
+            <div className="overflow-hidden rounded-[4px] border border-line bg-paper">
+              <Timeline3DPlayer
+                timeline={parsed.data}
+                mode={
+                  kind === 'TIMELINE_3D' && parsed.data.performers.length <= 1
+                    ? 'AVATAR_3D'
+                    : 'DRILL_3D'
+                }
+                onProgress={() => {}}
+              />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

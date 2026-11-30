@@ -1,16 +1,38 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
-import { CalendarClock, CheckCircle2, PlayCircle, Radio, ShieldAlert, Square } from 'lucide-react';
+import { clsx } from 'clsx';
+import {
+  BarChart3,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Hand,
+  MessageSquare,
+  Mic,
+  MicOff,
+  Play,
+  PlayCircle,
+  Presentation,
+  Radio,
+  Send,
+  ShieldAlert,
+  Square,
+  UserCheck,
+  UserX,
+  Users,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import {
   isLiveStaff,
   LIVE_STATUS,
+  type LiveAttendance,
   type LiveJoin,
   liveWindow,
   SCOPE_LABEL,
@@ -18,20 +40,75 @@ import {
 } from '@/lib/live';
 import { useMe } from '@/lib/session';
 
+const DEMO_DRILL_TIMELINE_ID = '000000000028F1D2EF8A4CA504';
+
+const MIC_LABEL: Record<LiveAttendance['micStatus'], string> = {
+  OFF: '未连麦',
+  REQUESTED: '举手申请中',
+  INVITED: '已获邀上麦',
+  ON: '连麦中',
+  REMOVED: '已移出',
+};
+
 /**
- * 直播场次基础页（`/learn/live/[id]`）：
- * 承接官网赛事直播入口、专题直播条目与学堂课表跳转；支持入场验证、老师开播/停播与回放课时跳转。
- * 完整实时互动（心跳/60s 签到/预审弹幕/连麦/同步跟练/随堂测/课后汇总）在阶段 4 补齐。
+ * 完整互动直播间（WP2.9 / FR-56）：
+ * - 入场 join（支持 MOCK 与 TRTC 字符串 roomId/privateMapKey；获邀接受连麦后自动重调 join 更新角色票据）
+ * - 每 30 秒 heartbeat 上报跟练进度与随堂测作答，服务端累计在线时长
+ * - 在线满 60 秒后可一键 check-in 签到（服务端校验时长与首次作答评分）
+ * - 弹幕先审后发（学生发弹幕 → 老师审核通过/拒绝 → 仅展示 APPROVED 弹幕）
+ * - 连麦控制（学生 REQUEST/ACCEPT/STOP；老师 INVITE/STOP/REMOVE/RESTORE）
+ * - 同步跟练课件（teacher PATCH presentation，客户端按 serverAt 校准当前秒数）
+ * - 随堂测交互、回放课时自动跳转、老师出勤列表与课后汇总（/attendance & /summary）
  */
 export function LiveRoomView({ id }: { id: string }) {
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const session = useLiveSession(id, me, true);
   const [ticket, setTicket] = useState<LiveJoin | null>(null);
+  const [myAttendance, setMyAttendance] = useState<LiveAttendance | null>(null);
+  const [bulletText, setBulletText] = useState('');
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [followPct, setFollowPct] = useState(0);
+  const [presTimelineId, setPresTimelineId] = useState(DEMO_DRILL_TIMELINE_ID);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const followRef = useRef(0);
+  const quizRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    followRef.current = followPct;
+  }, [followPct]);
+  useEffect(() => {
+    quizRef.current = quizAnswers;
+  }, [quizAnswers]);
+
+  const s = session.data;
+  const staff = Boolean(s && isLiveStaff(s, me));
+  const isLive = s?.status === 'LIVE';
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['live-session', id] });
     void queryClient.invalidateQueries({ queryKey: ['live-sessions'] });
+    void queryClient.invalidateQueries({ queryKey: ['live-messages', id] });
+    void queryClient.invalidateQueries({ queryKey: ['live-attendance', id] });
+    void queryClient.invalidateQueries({ queryKey: ['live-summary', id] });
+  };
+
+  // 每秒刷新本地时钟，用于按 presentation.serverAt 实时校准同步课件秒数
+  useEffect(() => {
+    if (!isLive || !s?.presentation?.playing) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isLive, s?.presentation?.playing]);
+
+  const buildAttendanceBody = () => {
+    const answers = Object.entries(quizRef.current).map(([quizId, answerIndex]) => ({
+      id: quizId,
+      answerIndex,
+    }));
+    return {
+      ...(followRef.current > 0 ? { followAlongCompletion: followRef.current } : {}),
+      ...(answers.length > 0 ? { quizAnswers: answers } : {}),
+    };
   };
 
   const join = useMutation({
@@ -43,6 +120,38 @@ export function LiveRoomView({ id }: { id: string }) {
       ),
     onSuccess: (data) => {
       setTicket(data);
+      refresh();
+    },
+  });
+
+  // 入场后每 30 秒自动发送心跳，累积服务端在线时长
+  useEffect(() => {
+    if (!ticket || !isLive) return;
+    const sendBeat = () => {
+      void call(() =>
+        api.POST('/api/v1/live/{id}/heartbeat', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: buildAttendanceBody(),
+        }),
+      )
+        .then((att) => setMyAttendance(att))
+        .catch(() => {});
+    };
+    sendBeat();
+    const timer = window.setInterval(sendBeat, 30_000);
+    return () => window.clearInterval(timer);
+  }, [ticket, isLive, id]);
+
+  const checkIn = useMutation({
+    mutationFn: () =>
+      call(() =>
+        api.POST('/api/v1/live/{id}/check-in', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: buildAttendanceBody(),
+        }),
+      ),
+    onSuccess: (att) => {
+      setMyAttendance(att);
       refresh();
     },
   });
@@ -62,6 +171,113 @@ export function LiveRoomView({ id }: { id: string }) {
     onSuccess: refresh,
   });
 
+  const messages = useQuery({
+    queryKey: ['live-messages', id],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/live/{id}/messages', {
+          params: { path: { id }, query: { pageSize: 100 } },
+        }),
+      ),
+    enabled: Boolean(me && s && (isLive || staff)),
+    refetchInterval: isLive ? 5000 : false,
+    retry: false,
+  });
+
+  const sendMessage = useMutation({
+    mutationFn: () =>
+      call(() =>
+        api.POST('/api/v1/live/{id}/messages', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { text: bulletText.trim() },
+        }),
+      ),
+    onSuccess: () => {
+      setBulletText('');
+      void queryClient.invalidateQueries({ queryKey: ['live-messages', id] });
+    },
+  });
+
+  const moderateMsg = useMutation({
+    mutationFn: ({
+      messageId,
+      version,
+      status,
+    }: {
+      messageId: string;
+      version: number;
+      status: 'APPROVED' | 'REJECTED';
+    }) =>
+      call(() =>
+        api.PATCH('/api/v1/live/{id}/messages/{messageId}', {
+          params: {
+            path: { id, messageId },
+            header: { 'Idempotency-Key': idempotencyKey() },
+          },
+          body: { version, status },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['live-messages', id] }),
+  });
+
+  const micAction = useMutation({
+    mutationFn: ({
+      action,
+      userId,
+    }: {
+      action: 'REQUEST' | 'INVITE' | 'ACCEPT' | 'STOP' | 'REMOVE' | 'RESTORE';
+      userId?: string;
+    }) =>
+      call(() =>
+        api.POST('/api/v1/live/{id}/mic', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { action, ...(userId ? { userId } : {}) },
+        }),
+      ),
+    onSuccess: (att, vars) => {
+      if (!vars.userId) setMyAttendance(att);
+      // 获邀接受上麦后立即重新 join 获取新 TRTC 角色票据
+      if (vars.action === 'ACCEPT') join.mutate();
+      refresh();
+    },
+  });
+
+  const updatePresentation = useMutation({
+    mutationFn: (body: {
+      kind: 'NONE' | 'TIMELINE' | 'LESSON';
+      resourceId?: string;
+      positionSeconds: number;
+      playing: boolean;
+    }) =>
+      call(() =>
+        api.PATCH('/api/v1/live/{id}/presentation', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { ...body, version: session.data!.version },
+        }),
+      ),
+    onSuccess: refresh,
+  });
+
+  const attendance = useQuery({
+    queryKey: ['live-attendance', id],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/live/{id}/attendance', {
+          params: { path: { id }, query: { pageSize: 100 } },
+        }),
+      ),
+    enabled: Boolean(me && staff),
+    refetchInterval: isLive ? 8000 : false,
+    retry: false,
+  });
+
+  const summary = useQuery({
+    queryKey: ['live-summary', id],
+    queryFn: () => call(() => api.GET('/api/v1/live/{id}/summary', { params: { path: { id } } })),
+    enabled: Boolean(me && staff),
+    retry: false,
+  });
+
   if (loading) return <Skeleton rows={4} />;
   if (!me) {
     return (
@@ -79,7 +295,7 @@ export function LiveRoomView({ id }: { id: string }) {
       </main>
     );
   }
-  if (session.isError) {
+  if (session.isError || !s) {
     return (
       <main>
         <AppBar title="直播间" back="/live" />
@@ -88,126 +304,584 @@ export function LiveRoomView({ id }: { id: string }) {
     );
   }
 
-  const s = session.data;
   const st = LIVE_STATUS[s.status];
-  const staff = isLiveStaff(s, me);
   const scope = SCOPE_LABEL[s.audienceScope.scopeType] ?? s.audienceScope.scopeType;
+  const allMessages = messages.data?.items ?? [];
+  const approvedMessages = allMessages.filter((m) => m.status === 'APPROVED');
+  const pendingMessages = allMessages.filter((m) => m.status === 'PENDING_REVIEW');
+  const pres = s.presentation;
+  const syncedSeconds =
+    pres && pres.kind !== 'NONE'
+      ? Math.max(
+          0,
+          Math.round(
+            pres.positionSeconds +
+              (pres.playing && pres.serverAt
+                ? Math.max(0, (nowMs - Date.parse(pres.serverAt)) / 1000)
+                : 0),
+          ),
+        )
+      : 0;
 
   return (
-    <main className="pb-10">
+    <main className="pb-12">
       <AppBar title={s.title} back="/live" />
-      <div className="space-y-4 px-4 pt-4">
-        <section className="card px-4 py-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="tag" style={{ '--tag': st.tone } as CSSProperties}>
-              {s.status === 'LIVE' && <Radio aria-hidden="true" className="size-3" />}
-              {st.label}
-            </span>
-            <span className="tag">{scope}</span>
-            {staff && <span className="tag">主讲 / 助教</span>}
-          </div>
-          <h2 className="title mt-2 text-xl leading-snug">{s.title}</h2>
-          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted">
-            <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-faint" />
-            <span>{liveWindow(s.startAt, s.endAt)}（北京时间）</span>
-          </p>
-          <p className="mt-2 text-xs text-muted">
-            {[
-              s.allowBulletComments ? '弹幕先审后发' : '弹幕已关闭',
-              s.inviteOnlyMic ? '举手申请、老师邀麦' : '开放连麦',
-              s.quizzes.length > 0 ? `${s.quizzes.length} 道随堂测` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {s.status === 'LIVE' && (
-              <button
-                type="button"
-                disabled={join.isPending}
-                onClick={() => join.mutate()}
-                className="btn btn-flag btn-sm"
-              >
-                <Radio aria-hidden="true" className="size-4" />
-                {join.isPending ? '正在进入…' : ticket ? '刷新入场凭据' : '进入直播间'}
-              </button>
-            )}
-            {s.status === 'REPLAY_READY' && s.replayLessonId && (
-              <Link href={`/lessons/${s.replayLessonId}`} className="btn btn-flag btn-sm">
-                <PlayCircle aria-hidden="true" className="size-4" />
-                播放直播回放
-              </Link>
-            )}
-            {staff && s.status === 'SCHEDULED' && (
-              <button
-                type="button"
-                disabled={transition.isPending}
-                onClick={() => transition.mutate('start')}
-                className="btn btn-flag btn-sm"
-              >
-                开始直播
-              </button>
-            )}
-            {staff && s.status === 'LIVE' && (
-              <button
-                type="button"
-                disabled={transition.isPending}
-                onClick={() => {
-                  if (window.confirm('结束这场直播？结束后系统会自动整理回放课时。')) {
-                    transition.mutate('end');
-                  }
-                }}
-                className="btn btn-ghost btn-sm"
-              >
-                <Square aria-hidden="true" className="size-3.5" />
-                结束直播
-              </button>
-            )}
-          </div>
+      <div className="px-4 pt-4 lg:grid lg:grid-cols-[minmax(0,1.45fr)_22rem] lg:items-start lg:gap-6">
+        {/* 主画面与互动主栏 */}
+        <div className="min-w-0 space-y-4">
+          <section className="card p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="tag" style={{ '--tag': st.tone } as CSSProperties}>
+                {isLive && <Radio aria-hidden="true" className="size-3" />}
+                {st.label}
+              </span>
+              <span className="tag">{scope}</span>
+              {staff && <span className="tag">主讲 / 助教</span>}
+            </div>
+            <h2 className="title mt-2 text-xl leading-snug">{s.title}</h2>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+              <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-faint" />
+              <span>{liveWindow(s.startAt, s.endAt)}（北京时间）</span>
+            </p>
 
-          {(join.isError || transition.isError) && (
-            <p role="alert" className="mt-3 text-sm text-zhu">
-              {(() => {
-                const err = join.error ?? transition.error;
-                if (err instanceof ApiError && err.status === 403) {
-                  return (
-                    err.message || '你当前没有这场直播的入场权限（可能被移出或不在观看范围内）。'
-                  );
-                }
-                return errorText(err);
-              })()}
-            </p>
-          )}
-        </section>
+            {/* 模拟/TRTC 直播画布与同步课件校准栏 */}
+            <div className="mt-4 overflow-hidden rounded-[4px] border border-line bg-navy-deep text-white">
+              <div className="flex min-h-[13rem] flex-col justify-between p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
+                  <span>
+                    {ticket
+                      ? `房间号 ${ticket.roomId} · ${ticket.provider} · 角色 ${ticket.role}`
+                      : isLive
+                        ? '尚未入场，点击下方按钮加入课堂'
+                        : st.label}
+                  </span>
+                  {myAttendance && (
+                    <span className="font-num">
+                      服务端计时 {myAttendance.presentSeconds}s ·{' '}
+                      {MIC_LABEL[myAttendance.micStatus]}
+                    </span>
+                  )}
+                </div>
 
-        {ticket && (
-          <section className="card-flat px-4 py-4 text-sm">
-            <p className="flex items-center gap-2 font-semibold text-lv-deep">
-              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-              已获得入场资格 · 角色 {ticket.role}
-            </p>
-            <p className="mt-1 font-num text-xs text-muted">
-              房间号：{ticket.roomId} · 通道：{ticket.provider}
-              {ticket.privateMapKey ? '（含权限票据）' : ''}
-            </p>
-            {ticket.provider === 'MOCK' && (
-              <p className="mt-2 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2 text-xs text-teng-deep">
+                <div className="my-4">
+                  {pres && pres.kind !== 'NONE' ? (
+                    <div className="rounded-[3px] bg-white/10 px-4 py-3 text-sm">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
+                        <Presentation aria-hidden="true" className="size-4" />
+                        同步跟练课件（{pres.kind === 'TIMELINE' ? '3D 时间轴' : '课时'}）
+                      </p>
+                      <p className="mt-1 font-num text-base font-semibold">
+                        当前同步进度：{syncedSeconds} 秒 · {pres.playing ? '播放中' : '已暂停'}
+                      </p>
+                      <p className="mt-0.5 text-xs text-white/70">
+                        资源 ID：{pres.resourceId || '—'} · 按服务器时钟 serverAt 自动对齐
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-center text-sm text-white/75">
+                      {s.status === 'REPLAY_READY'
+                        ? '直播已结束并生成受权限保护的回放课时。'
+                        : ticket?.provider === 'MOCK'
+                          ? '已连接本机模拟直播通道（MOCK），支持心跳、签到、预审弹幕、连麦状态与同步课件联调。'
+                          : isLive
+                            ? '直播进行中，点击“进入直播间”获取入场票据并开始计时。'
+                            : '等待主讲老师开播。'}
+                    </p>
+                  )}
+                </div>
+
+                {/* 仅展示已审核通过的弹幕条 */}
+                {approvedMessages.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 border-t border-white/15 pt-3 text-xs">
+                    {approvedMessages.slice(-4).map((m) => (
+                      <span
+                        key={m.id}
+                        className="rounded-full bg-white/15 px-2.5 py-0.5 text-white"
+                      >
+                        {m.text}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 核心控制按钮行 */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {isLive && (
+                <button
+                  type="button"
+                  disabled={join.isPending}
+                  onClick={() => join.mutate()}
+                  className="btn btn-flag btn-sm"
+                >
+                  <Radio aria-hidden="true" className="size-4" />
+                  {join.isPending ? '正在进入…' : ticket ? '刷新入场票据' : '进入直播间'}
+                </button>
+              )}
+              {s.status === 'REPLAY_READY' && s.replayLessonId && (
+                <Link href={`/lessons/${s.replayLessonId}`} className="btn btn-flag btn-sm">
+                  <PlayCircle aria-hidden="true" className="size-4" />
+                  播放直播回放
+                </Link>
+              )}
+              {staff && s.status === 'SCHEDULED' && (
+                <button
+                  type="button"
+                  disabled={transition.isPending}
+                  onClick={() => transition.mutate('start')}
+                  className="btn btn-flag btn-sm"
+                >
+                  开始直播
+                </button>
+              )}
+              {staff && isLive && (
+                <button
+                  type="button"
+                  disabled={transition.isPending}
+                  onClick={() => {
+                    if (window.confirm('结束这场直播？结束后系统将整理回放课时。')) {
+                      transition.mutate('end');
+                    }
+                  }}
+                  className="btn btn-ghost btn-sm"
+                >
+                  <Square aria-hidden="true" className="size-3.5" />
+                  结束直播
+                </button>
+              )}
+
+              {/* 学员连麦与签到操作 */}
+              {!staff && ticket && isLive && (
+                <>
+                  {myAttendance?.micStatus === 'INVITED' ? (
+                    <button
+                      type="button"
+                      disabled={micAction.isPending}
+                      onClick={() => micAction.mutate({ action: 'ACCEPT' })}
+                      className="btn btn-flag btn-sm"
+                    >
+                      <Mic aria-hidden="true" className="size-4" />
+                      老师已邀麦 · 点击上麦
+                    </button>
+                  ) : myAttendance?.micStatus === 'ON' ? (
+                    <button
+                      type="button"
+                      disabled={micAction.isPending}
+                      onClick={() => micAction.mutate({ action: 'STOP' })}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      <MicOff aria-hidden="true" className="size-4" />
+                      结束连麦
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={micAction.isPending || myAttendance?.micStatus === 'REQUESTED'}
+                      onClick={() => micAction.mutate({ action: 'REQUEST' })}
+                      className="btn btn-ghost btn-sm disabled:opacity-50"
+                    >
+                      <Hand aria-hidden="true" className="size-4" />
+                      {myAttendance?.micStatus === 'REQUESTED' ? '已举手等待老师邀请' : '举手连麦'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={checkIn.isPending || Boolean(myAttendance?.checkedIn)}
+                    onClick={() => checkIn.mutate()}
+                    className={clsx(
+                      'btn btn-sm disabled:opacity-50',
+                      myAttendance?.checkedIn ? 'btn-ghost' : 'btn-navy',
+                    )}
+                  >
+                    <CheckCircle2 aria-hidden="true" className="size-4" />
+                    {myAttendance?.checkedIn
+                      ? '已签到打卡'
+                      : `签到（需在线 ≥60s，当前 ${myAttendance?.presentSeconds ?? 0}s）`}
+                  </button>
+                </>
+              )}
+            </div>
+
+            {ticket?.provider === 'MOCK' && (
+              <p className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2 text-xs text-teng-deep">
                 <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  当前为本机模拟直播通道（MOCK），不连接真实 TRTC
-                  音视频；完整互动控场与回放联调将在此直播间继续扩展。
+                  当前使用本机模拟通道（MOCK），不连接真实 TRTC
+                  音视频媒体；获邀连麦接受后会自动重新获取房间票据（含字符串 roomId 与
+                  privateMapKey）。
                 </span>
               </p>
             )}
-          </section>
-        )}
 
-        {s.status === 'ENDED' && !s.replayLessonId && (
-          <p className="rounded-[4px] bg-surface px-4 py-3 text-sm text-muted">
-            直播已结束，回放课时正在整理中，稍后刷新即可观看。
-          </p>
-        )}
+            {(join.isError || transition.isError || checkIn.isError || micAction.isError) && (
+              <p role="alert" className="mt-3 text-sm text-zhu">
+                {(() => {
+                  const err = join.error ?? transition.error ?? checkIn.error ?? micAction.error;
+                  if (err instanceof ApiError && err.status === 403) {
+                    return (
+                      err.message || '你当前没有这场直播的入场权限（可能被移出或不在观看范围内）。'
+                    );
+                  }
+                  return errorText(err);
+                })()}
+              </p>
+            )}
+          </section>
+
+          {/* 随堂测与跟练自报（仅学员或有随堂测时） */}
+          {s.quizzes.length > 0 && (
+            <section className="card space-y-3 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="title text-base text-navy">随堂测与同步跟练</h3>
+                {!staff && ticket && (
+                  <button
+                    type="button"
+                    onClick={() => setFollowPct(100)}
+                    className={clsx('btn btn-sm', followPct >= 100 ? 'btn-ghost' : 'btn-navy')}
+                  >
+                    {followPct >= 100 ? '已标记跟练完成 100%' : '标记本段跟练完成（100%）'}
+                  </button>
+                )}
+              </div>
+              {s.quizzes.map((q) => (
+                <div key={q.id} className="rounded-[3px] border border-line bg-surface/50 p-3">
+                  <p className="font-semibold text-ink">{q.question}</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {q.options.map((opt, idx) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }))}
+                        className={clsx(
+                          'rounded-[3px] border px-3 py-1.5 text-left text-xs transition-colors',
+                          quizAnswers[q.id] === idx
+                            ? 'border-navy bg-navy font-semibold text-white'
+                            : 'border-line bg-white text-ink hover:border-navy',
+                        )}
+                      >
+                        {String.fromCharCode(65 + idx)}. {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {!staff && ticket && (
+                <p className="text-xs text-muted">
+                  选择后将随 30 秒心跳或点击“签到”自动提交至服务端评分（以首次作答计入薄弱项统计）。
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* 老师同步课件控台 */}
+          {staff && isLive && (
+            <section className="card space-y-3 p-4 text-sm">
+              <h3 className="title flex items-center gap-1.5 text-base text-navy">
+                <Presentation aria-hidden="true" className="size-4" />
+                同步课件控制（全员按 serverAt 对齐）
+              </h3>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-[14rem] flex-1 text-xs font-semibold">
+                  3D 时间轴资源 ID
+                  <input
+                    value={presTimelineId}
+                    onChange={(e) => setPresTimelineId(e.target.value)}
+                    className="mt-1 block h-9 w-full rounded-[3px] border border-line bg-surface px-2.5 font-num font-normal"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={updatePresentation.isPending || !presTimelineId.trim()}
+                  onClick={() =>
+                    updatePresentation.mutate({
+                      kind: 'TIMELINE',
+                      resourceId: presTimelineId.trim(),
+                      positionSeconds: syncedSeconds,
+                      playing: true,
+                    })
+                  }
+                  className="btn btn-flag btn-sm h-9"
+                >
+                  <Play aria-hidden="true" className="size-3.5" />
+                  同步播放
+                </button>
+                <button
+                  type="button"
+                  disabled={updatePresentation.isPending}
+                  onClick={() =>
+                    updatePresentation.mutate({
+                      kind: pres?.kind ?? 'TIMELINE',
+                      resourceId: pres?.resourceId ?? presTimelineId.trim(),
+                      positionSeconds: syncedSeconds,
+                      playing: false,
+                    })
+                  }
+                  className="btn btn-ghost btn-sm h-9"
+                >
+                  暂停同步
+                </button>
+                <button
+                  type="button"
+                  disabled={updatePresentation.isPending}
+                  onClick={() =>
+                    updatePresentation.mutate({
+                      kind: 'NONE',
+                      positionSeconds: 0,
+                      playing: false,
+                    })
+                  }
+                  className="btn btn-ghost btn-sm h-9"
+                >
+                  关闭课件
+                </button>
+              </div>
+              {updatePresentation.isError && (
+                <p className="text-xs text-zhu">{errorText(updatePresentation.error)}</p>
+              )}
+            </section>
+          )}
+
+          {/* 老师课后汇总（仅老师/助教可读；学生接口返回 403） */}
+          {staff && summary.data && (
+            <section className="card space-y-3 p-4 text-sm">
+              <h3 className="title flex items-center gap-1.5 text-base text-navy">
+                <BarChart3 aria-hidden="true" className="size-4" />
+                课堂出勤与薄弱项汇总
+              </h3>
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-[3px] bg-surface px-3 py-2.5">
+                  <dt className="text-xs text-muted">实到学员</dt>
+                  <dd className="mt-1 font-num text-lg font-bold text-navy">
+                    {summary.data.participants}
+                  </dd>
+                </div>
+                <div className="rounded-[3px] bg-surface px-3 py-2.5">
+                  <dt className="text-xs text-muted">签到率</dt>
+                  <dd className="mt-1 font-num text-lg font-bold text-navy">
+                    {Math.round(summary.data.attendanceRate * 100)}%
+                  </dd>
+                </div>
+                <div className="rounded-[3px] bg-surface px-3 py-2.5">
+                  <dt className="text-xs text-muted">跟练完成率</dt>
+                  <dd className="mt-1 font-num text-lg font-bold text-navy">
+                    {Math.round(summary.data.completionRate * 100)}%
+                  </dd>
+                </div>
+                <div className="rounded-[3px] bg-surface px-3 py-2.5">
+                  <dt className="text-xs text-muted">已签到人数</dt>
+                  <dd className="mt-1 font-num text-lg font-bold text-navy">
+                    {summary.data.checkedIn}
+                  </dd>
+                </div>
+              </dl>
+              {summary.data.weakSkills.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-navy">随堂测薄弱项</p>
+                  <ul className="mt-1.5 space-y-1 text-xs">
+                    {summary.data.weakSkills.map((ws) => (
+                      <li
+                        key={ws.quizId}
+                        className="flex items-center justify-between rounded-[3px] bg-surface px-3 py-1.5"
+                      >
+                        <span className="truncate">{ws.title}</span>
+                        <span className="shrink-0 font-num text-zhu">
+                          错答率 {Math.round(ws.incorrectRate * 100)}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="text-[11px] leading-relaxed text-faint">{summary.data.methodology}</p>
+            </section>
+          )}
+        </div>
+
+        {/* 右侧互动侧栏：弹幕区 + 老师审弹幕 + 老师出勤与连麦控场 */}
+        <aside className="mt-4 space-y-4 lg:sticky lg:top-16 lg:mt-0">
+          {/* 弹幕区 */}
+          <section className="card space-y-3 p-4 text-sm">
+            <h3 className="title flex items-center gap-1.5 text-base text-navy">
+              <MessageSquare aria-hidden="true" className="size-4" />
+              课堂弹幕（先审后发）
+            </h3>
+
+            {staff && pendingMessages.length > 0 && (
+              <div className="space-y-2 rounded-[3px] border border-teng/50 bg-teng-soft/40 p-2.5 text-xs">
+                <p className="font-semibold text-teng-deep">
+                  待审核弹幕（{pendingMessages.length}）
+                </p>
+                {pendingMessages.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between gap-2 rounded-[3px] bg-white px-2.5 py-1.5"
+                  >
+                    <span className="min-w-0 flex-1 break-words text-ink">{m.text}</span>
+                    <span className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        disabled={moderateMsg.isPending}
+                        onClick={() =>
+                          moderateMsg.mutate({
+                            messageId: m.id,
+                            version: m.version,
+                            status: 'APPROVED',
+                          })
+                        }
+                        aria-label="通过弹幕"
+                        className="grid size-7 place-items-center rounded-[3px] bg-lv text-white"
+                      >
+                        <Check aria-hidden="true" className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={moderateMsg.isPending}
+                        onClick={() =>
+                          moderateMsg.mutate({
+                            messageId: m.id,
+                            version: m.version,
+                            status: 'REJECTED',
+                          })
+                        }
+                        aria-label="拒绝弹幕"
+                        className="grid size-7 place-items-center rounded-[3px] bg-surface text-zhu"
+                      >
+                        <X aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <ul className="max-h-56 space-y-1.5 overflow-y-auto text-xs">
+              {approvedMessages.length ? (
+                approvedMessages.map((m) => (
+                  <li key={m.id} className="rounded-[3px] bg-surface px-2.5 py-1.5 text-ink">
+                    {m.text}
+                  </li>
+                ))
+              ) : (
+                <li className="py-4 text-center text-muted">还没有已通过的课堂弹幕。</li>
+              )}
+            </ul>
+
+            {s.allowBulletComments && isLive && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (bulletText.trim()) sendMessage.mutate();
+                }}
+                className="flex gap-1.5"
+              >
+                <input
+                  value={bulletText}
+                  onChange={(e) => setBulletText(e.target.value)}
+                  maxLength={120}
+                  placeholder="发一条提问弹幕（老师审核后显示）"
+                  className="h-9 min-w-0 flex-1 rounded-[3px] border border-line bg-surface px-2.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={!bulletText.trim() || sendMessage.isPending}
+                  aria-label="发送弹幕"
+                  className="grid size-9 shrink-0 place-items-center rounded-[3px] bg-navy text-white disabled:opacity-40"
+                >
+                  <Send aria-hidden="true" className="size-4" />
+                </button>
+              </form>
+            )}
+            {sendMessage.isSuccess && (
+              <p className="text-[11px] text-lv-deep">已提交，老师审核通过后公开显示。</p>
+            )}
+            {sendMessage.isError && (
+              <p className="text-[11px] text-zhu">{errorText(sendMessage.error)}</p>
+            )}
+          </section>
+
+          {/* 老师成员出勤与连麦/移出控场 */}
+          {staff && (
+            <section className="card space-y-3 p-4 text-sm">
+              <h3 className="title flex items-center gap-1.5 text-base text-navy">
+                <Users aria-hidden="true" className="size-4" />
+                在线成员与连麦控场（{attendance.data?.items.length ?? 0}）
+              </h3>
+              {(attendance.data?.items.length ?? 0) > 0 ? (
+                <ul className="max-h-72 divide-y divide-line overflow-y-auto text-xs">
+                  {attendance.data!.items.map((a) => (
+                    <li key={a.id} className="space-y-1.5 py-2.5 first:pt-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-num font-semibold text-ink">
+                          学员 {a.userId.slice(-6)}
+                        </span>
+                        <span className="shrink-0 text-muted">
+                          {a.presentSeconds}s · {a.checkedIn ? '已签到' : '未签'} ·{' '}
+                          {MIC_LABEL[a.micStatus]}
+                        </span>
+                      </div>
+                      {isLive && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {a.micStatus !== 'REMOVED' && a.micStatus !== 'ON' && (
+                            <button
+                              type="button"
+                              disabled={micAction.isPending}
+                              onClick={() =>
+                                micAction.mutate({ action: 'INVITE', userId: a.userId })
+                              }
+                              className="rounded-[3px] bg-navy px-2 py-1 font-semibold text-white"
+                            >
+                              邀麦
+                            </button>
+                          )}
+                          {(a.micStatus === 'ON' || a.micStatus === 'INVITED') && (
+                            <button
+                              type="button"
+                              disabled={micAction.isPending}
+                              onClick={() => micAction.mutate({ action: 'STOP', userId: a.userId })}
+                              className="rounded-[3px] border border-line bg-white px-2 py-1 text-ink"
+                            >
+                              下麦
+                            </button>
+                          )}
+                          {a.micStatus === 'REMOVED' ? (
+                            <button
+                              type="button"
+                              disabled={micAction.isPending}
+                              onClick={() =>
+                                micAction.mutate({ action: 'RESTORE', userId: a.userId })
+                              }
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-line bg-white px-2 py-1 text-lv-deep"
+                            >
+                              <UserCheck aria-hidden="true" className="size-3" />
+                              允许重进
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={micAction.isPending}
+                              onClick={() =>
+                                micAction.mutate({ action: 'REMOVE', userId: a.userId })
+                              }
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-line bg-white px-2 py-1 text-zhu"
+                            >
+                              <UserX aria-hidden="true" className="size-3" />
+                              移出
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted">还没有学员进入本场直播。</p>
+              )}
+            </section>
+          )}
+        </aside>
       </div>
     </main>
   );

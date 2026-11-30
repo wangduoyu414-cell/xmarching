@@ -22,6 +22,8 @@ const WIDE_DESKTOP = [
   '/lessons/',
   '/courses',
   '/live',
+  '/companion',
+  '/clinics/',
   '/requests',
   '/deals/',
   '/events',
