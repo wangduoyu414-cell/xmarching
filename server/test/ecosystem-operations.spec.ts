@@ -1,3 +1,6 @@
+import type { Env } from '../src/config/env';
+import type { Db } from '../src/infra/prisma';
+import type { Providers } from '../src/infra/providers';
 import { permissionsForRoles } from '../src/domain/auth/permissions';
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
@@ -77,7 +80,11 @@ test('bulk and notification input reject missing fields and invalid clocks', asy
   ).not.toHaveLength(0);
 });
 test('default digest transport is deterministic simulation with no external delivery', async () => {
-  const provider = new OpsDigestAdapter();
+  const provider = new OpsDigestAdapter(
+    { get: () => 'MOCK' } as unknown as Env,
+    {} as Db,
+    {} as Providers,
+  );
   const input = {
     idempotencyKey: 'fixture',
     channel: 'EMAIL' as const,
