@@ -61,7 +61,7 @@
 
 7. **国内大模型**
    - **申请/字段**：企业 API 账号、API Key、区域匹配的 Base URL、已开通的模型 ID、工作空间及额度；可选百炼国内 API，不能用个人聊天/Coding 套餐替代。账号与 Endpoint 必须同区。[API Key](https://help.aliyun.com/zh/model-studio/get-api-key/)、[地址](https://help.aliyun.com/zh/model-studio/base-url)。
-   - **回调/配置**：百炼文本伴学/知识卡草稿适配已完成，无需回调；`COMPANION_MODE=DASHSCOPE`、`COMPANION_API_KEY`、`COMPANION_BASE_URL`、`COMPANION_MODEL`（选支持 JSON Object 与关闭思考的模型）。仅允许 `https://dashscope.aliyuncs.com/compatible-mode/v1` 或北京业务空间专属地址；不接受国际 Endpoint。开发/测试默认 MOCK，生产默认 OFF；完整校验后走现有 SSE，故障不伪装为模拟成功，不自动重试付费请求。当前未配置真实账号；内容安全真实适配也已补，启用前须一起验收。八语新闻适配已补：`CONTENT_PACK_AI_MODE=DASHSCOPE` 复用上述凭据，后台 `ai.drafts.news` 逐项控制；生产默认 OFF，仍须运营审定。WP3.7 实测八语完整、成绩/名称不捏造、未审不公开及资料撤回边界。**看片会视频初评仍待真实适配**。后台“AI 转老师” `/ecosystem/companion`、规则 `/ecosystem/policies` 配课程范围与用量。
+   - **回调/配置**：百炼文本伴学/知识卡草稿适配已完成，无需回调；`COMPANION_MODE=DASHSCOPE`、`COMPANION_API_KEY`、`COMPANION_BASE_URL`、`COMPANION_MODEL`（选支持 JSON Object 与关闭思考的模型）。仅允许 `https://dashscope.aliyuncs.com/compatible-mode/v1` 或北京业务空间专属地址；不接受国际 Endpoint。开发/测试默认 MOCK，生产默认 OFF；完整校验后走现有 SSE，故障不伪装为模拟成功，不自动重试付费请求。当前未配置真实账号；内容安全真实适配也已补，启用前须一起验收。八语新闻适配已补：`CONTENT_PACK_AI_MODE=DASHSCOPE` 复用上述凭据，后台 `ai.drafts.news` 逐项控制；生产默认 OFF，仍须运营审定。WP3.7 实测八语完整、成绩/名称不捏造、未审不公开及资料撤回边界。看片会视觉草稿适配已写：独立 `CLINIC_AI_MODE=DASHSCOPE`、`CLINIC_AI_API_KEY/MODEL/BASE_URL`，只允许国内 Qwen-VL 视觉模型，生产 OFF、本机 MOCK。须已有≤10分钟/100MiB 的未加密 MP4 点播转码输出，服务端校验后仅给模型 5 分钟签名地址；不自动转码、不取永久原片、不评音准/音色。未知响应不重试付费，仍须专家核验才可发布；真实质量与短地址时效待账号实测。[视频理解](https://help.aliyun.com/zh/model-studio/vision)。后台“AI 转老师” `/ecosystem/companion`、规则 `/ecosystem/policies` 配课程范围与用量。
    - **实测**：WP2.10 课外问题拒答、转老师入口、AI 标识；WP5.2 引用回到当前可见且有效的课程/知识来源。
 
 8. **微信服务号**

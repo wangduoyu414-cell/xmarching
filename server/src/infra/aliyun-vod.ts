@@ -251,12 +251,20 @@ export class AliyunVod implements VodProvider {
     return { playAuth: result.body.playAuth, expiresAt: new Date(Date.now() + timeout * 1000) };
   }
   async signPlayUrl(videoId: string, ttlSec: number) {
+    const result = await this.signedStream(videoId, ttlSec, 'm3u8');
+    return { hlsUrl: result.url, expiresAt: result.expiresAt };
+  }
+  async signAnalysisUrl(videoId: string) {
+    const result = await this.signedStream(videoId, 300, 'mp4');
+    return { url: result.url, expiresAt: result.expiresAt, durationSec: result.durationSec };
+  }
+  private async signedStream(videoId: string, ttlSec: number, format: 'm3u8' | 'mp4') {
     this.validId(videoId);
     const result = await this.request(() =>
       this.client.getPlayInfoWithOptions(
         new GetPlayInfoRequest({
           videoId,
-          formats: 'm3u8',
+          formats: format,
           streamType: 'video',
           outputType: 'cdn',
           authTimeout: ttlSec,
@@ -270,10 +278,27 @@ export class AliyunVod implements VodProvider {
     );
     if (result.body?.videoBase?.videoId !== videoId || result.body.videoBase.status !== 'Normal')
       throw this.unavailable('ALIYUN_VOD_NOT_READY');
-    const stream = result.body.playInfoList?.playInfo?.find(
-      (p) => p.format === 'm3u8' && p.status === 'Normal' && !p.encrypt,
-    );
-    if (!stream?.playURL) throw this.unavailable('ALIYUN_VOD_HLS_REQUIRED');
+    const candidates =
+      result.body.playInfoList?.playInfo?.filter(
+        (p) => p.format === format && p.status === 'Normal' && !p.encrypt,
+      ) ?? [];
+    // Never ask VOD to create a new rendition, fetch the original, or remove encryption.
+    const stream =
+      format === 'mp4'
+        ? candidates
+            .filter(
+              (p) =>
+                Number(p.duration) > 0 &&
+                Number(p.duration) <= 600 &&
+                Number(p.size) > 0 &&
+                Number(p.size) <= 100 * 1024 * 1024,
+            )
+            .sort((a, b) => Number(a.size) - Number(b.size))[0]
+        : candidates[0];
+    if (!stream?.playURL)
+      throw this.unavailable(
+        format === 'mp4' ? 'CLINIC_MP4_RENDITION_REQUIRED' : 'ALIYUN_VOD_HLS_REQUIRED',
+      );
     try {
       const url = new URL(stream.playURL);
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port)
@@ -293,7 +318,7 @@ export class AliyunVod implements VodProvider {
       if (!timingSafeEqual(expected, Buffer.from(match[4], 'hex')))
         throw new Error('Signing key mismatch');
       const signed = this.signedUrl(url.toString(), ttlSec);
-      return { hlsUrl: signed.url, expiresAt: signed.expiresAt };
+      return { url: signed.url, expiresAt: signed.expiresAt, durationSec: Number(stream.duration) };
     } catch {
       throw this.unavailable('ALIYUN_VOD_PLAY_AUTH');
     }

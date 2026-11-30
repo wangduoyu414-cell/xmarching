@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import 'reflect-metadata';
 import request from 'supertest';
@@ -9,8 +9,12 @@ import { Sessions } from '../src/domain/auth/sessions';
 import { deleteCommunityAccount } from '../src/domain/ecosystem/community-deletion';
 import { CommunityProgress } from '../src/domain/ecosystem/community-progress';
 import { CommunityModeration } from '../src/domain/ecosystem/moderation';
-import { FeatureFlag } from '../src/generated/prisma/client';
+import { FeatureFlag, Prisma } from '../src/generated/prisma/client';
 import { Db } from '../src/infra/prisma';
+import { Env } from '../src/config/env';
+import { Providers } from '../src/infra/providers';
+import { CommunityProviders } from '../src/infra/community-providers';
+import { DashscopeClinic } from '../src/infra/dashscope-clinic';
 import { ResponseContract } from './support/openapi-contract';
 
 describe('asynchronous clinic', () => {
@@ -454,7 +458,7 @@ describe('asynchronous clinic', () => {
       }).expect(200)
     ).body.data;
     await http(teacher, 'get', `clinic-submissions/${submission}/ai-draft`).expect(403);
-    const draft = (
+    let draft = (
       await http(
         expert,
         'post',
@@ -465,6 +469,103 @@ describe('asynchronous clinic', () => {
     ).body.data;
     expect(draft.provider).toBe('MOCK');
     expect(draft.points[0].anchor.startMs).toBe(1000);
+    // Use the actual protocol adapter with invalid credentials and HTTP substitutes; no paid call.
+    const env = app.get(Env),
+      get = env.get.bind(env),
+      vod = app.get(Providers).vod,
+      originalVideo = (await db.client.work.findUniqueOrThrow({ where: { id: work } })).video,
+      originalSign = vod.signAnalysisUrl;
+    const currentVideo = originalVideo as Prisma.InputJsonObject;
+    const envOverride = jest
+      .spyOn(env, 'get')
+      .mockImplementation((key) =>
+        key === 'CLINIC_AI_MODE' ? 'DASHSCOPE' : key === 'VOD_PROVIDER' ? 'ALIYUN' : get(key),
+      );
+    vod.signAnalysisUrl = async () => ({
+      url: 'https://vod.example.test/clip.mp4?auth_key=test',
+      durationSec: 120,
+      expiresAt: new Date(Date.now() + 300000),
+    });
+    const modelFetch = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
+    const adapter = new DashscopeClinic(
+      {
+        baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        model: 'qwen-vl-max',
+        apiKey: 'invalid-test-only',
+      },
+      modelFetch,
+    );
+    const generate = jest
+      .spyOn(app.get(CommunityProviders).clinic, 'draft')
+      .mockImplementation((value) => adapter.draft(value));
+    try {
+      await db.client.work.update({
+        where: { id: work },
+        data: { video: { ...currentVideo, provider: 'ALIYUN' } },
+      });
+      await db.client.clinicSubmission.update({
+        where: { id: submission },
+        data: { aiDraft: Prisma.DbNull },
+      });
+      modelFetch.mockImplementationOnce(async () => {
+        // This separate write would wait on a held submission transaction during inference.
+        await db.client.clinicSubmission.update({
+          where: { id: submission },
+          data: { updatedAt: new Date() },
+        });
+        return new globalThis.Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: 'stop',
+                message: {
+                  content: JSON.stringify({
+                    points: [
+                      {
+                        anchor: { startMs: 1000, endMs: 4000 },
+                        body: '请专家核对左侧队列的间距。',
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          }),
+        );
+      });
+      draft = (await http(expert, 'post', `clinic-submissions/${submission}/ai-draft`).expect(200))
+        .body.data;
+      expect(draft.provider).toBe('DASHSCOPE');
+      expect(draft.points[0].body).toContain('须专家核验');
+      expect(
+        (await db.client.clinicSubmission.findUniqueOrThrow({ where: { id: submission } })).status,
+      ).toBe('ACCEPTED');
+      const saved = (
+        await db.client.clinicSubmission.findUniqueOrThrow({ where: { id: submission } })
+      ).aiDraft;
+      await db.client.clinicSubmission.update({
+        where: { id: submission },
+        data: { aiDraft: Prisma.DbNull },
+      });
+      modelFetch.mockRejectedValueOnce(Error('lost provider response'));
+      await http(expert, 'post', `clinic-submissions/${submission}/ai-draft`).expect(503);
+      const uncertain = await http(
+        expert,
+        'post',
+        `clinic-submissions/${submission}/ai-draft`,
+      ).expect(503);
+      expect(uncertain.body.error.details.reason).toBe('CLINIC_AI_UNCERTAIN');
+      expect(modelFetch).toHaveBeenCalledTimes(2);
+      await db.client.clinicSubmission.update({
+        where: { id: submission },
+        data: { aiDraft: saved! },
+      });
+    } finally {
+      envOverride.mockRestore();
+      generate.mockRestore();
+      vod.signAnalysisUrl = originalSign;
+      await db.client.work.update({ where: { id: work }, data: { video: originalVideo! } });
+    }
     expect(
       (await http(expert, 'get', `clinic-submissions/${submission}/ai-draft`).expect(200)).body
         .data,

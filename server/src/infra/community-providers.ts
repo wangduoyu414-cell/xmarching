@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Env } from '../config/env';
 import { AliyunSafety } from './aliyun-safety';
+import { DashscopeClinic } from './dashscope-clinic';
+import { BizException } from '../common/errors/biz.exception';
 
 export interface ContentSafetyProvider {
   inspect(input: {
@@ -21,6 +23,7 @@ export interface ClinicDraftProvider {
     workId: string;
     questions: string;
     anchors: { startMs: number; endMs?: number }[];
+    video?: { url: string; durationSec: number };
   }): Promise<{
     provider: string;
     generatedAt: string;
@@ -30,6 +33,18 @@ export interface ClinicDraftProvider {
 @Injectable()
 export class CommunityProviders {
   constructor(env: Env, safety: AliyunSafety) {
+    if (env.get('CLINIC_AI_MODE') === 'DASHSCOPE')
+      this.clinic = new DashscopeClinic({
+        baseUrl: env.get('CLINIC_AI_BASE_URL'),
+        apiKey: env.get('CLINIC_AI_API_KEY'),
+        model: env.get('CLINIC_AI_MODEL'),
+      });
+    else if (env.get('CLINIC_AI_MODE') === 'OFF')
+      this.clinic = {
+        draft: async () => {
+          throw new BizException('FEATURE_DISABLED', 503, { key: 'CLINIC_AI_MODE' });
+        },
+      };
     if (env.get('CONTENT_SAFETY_MODE') === 'ALIYUN') this.safety = safety;
     else if (env.get('CONTENT_SAFETY_MODE') === 'OFF')
       this.safety = {

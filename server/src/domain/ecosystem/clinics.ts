@@ -6,6 +6,7 @@ import { pageResult } from '../../common/pagination';
 import { Env } from '../../config/env';
 import { ClinicSession, ClinicSubmission, Prisma, Space } from '../../generated/prisma/client';
 import { CommunityProviders } from '../../infra/community-providers';
+import { ClinicDraftError } from '../../infra/dashscope-clinic';
 import { Providers } from '../../infra/providers';
 import { Principal } from '../auth/sessions';
 import { StoredVideo } from '../review/review.dto';
@@ -611,44 +612,161 @@ export class Clinics {
       return this.view(tx, p, next);
     });
   }
-  draft(p: Principal, id: string, actor?: AuditActor) {
-    return this.access.run(p, !!actor, async (tx) => {
-      const r = await this.row(tx, p, id);
-      if (!(await this.expert(tx, p, r.session))) throw new BizException('FORBIDDEN');
-      const enabled =
-        (
-          await this.access.policies.forScope(tx, 'ai.drafts', {
-            scopeType: 'PLATFORM',
-            scopeId: 'PLATFORM',
+  private async draftAccess(tx: GraphTx, p: Principal, id: string) {
+    const r = await this.row(tx, p, id);
+    if (!(await this.expert(tx, p, r.session))) throw new BizException('FORBIDDEN');
+    const enabled =
+      (
+        await this.access.policies.forScope(tx, 'ai.drafts', {
+          scopeType: 'PLATFORM',
+          scopeId: 'PLATFORM',
+        })
+      ).value.fields?.find((f) => f.key === 'grading')?.value === 'true';
+    if (!enabled) throw new BizException('POLICY_DENIED');
+    return r;
+  }
+  async draft(p: Principal, id: string, actor?: AuditActor) {
+    const requestId = ulid(),
+      mode = this.env.get('CLINIC_AI_MODE');
+    const prepared = await this.access.run(p, !!actor, async (tx) => {
+      await tx.$queryRaw`SELECT id FROM clinic_submissions WHERE id=${id} FOR UPDATE`;
+      const r = await this.draftAccess(tx, p, id);
+      const work = await tx.work.findUniqueOrThrow({ where: { id: r.workId } });
+      const video = work.video as unknown as StoredVideo;
+      const existing = r.aiDraft as unknown as
+        | (ClinicDraftDto & {
+            state?: string;
+            requestId?: string;
+            startedAt?: string;
+            sourceVideoId?: string;
           })
-        ).value.fields?.find((f) => f.key === 'grading')?.value === 'true';
-      if (!enabled) throw new BizException('POLICY_DENIED');
-      if (r.aiDraft) return r.aiDraft as unknown as ClinicDraftDto;
+        | null;
+      if (existing?.state) {
+        // A lost response must never trigger another paid inference on a browser/job retry.
+        const state =
+          existing.state === 'PROCESSING' &&
+          Date.now() - Date.parse(existing.startedAt ?? '') >= 90000
+            ? 'UNCERTAIN'
+            : existing.state;
+        throw new BizException('UPSTREAM_UNAVAILABLE', 503, {
+          reason: 'CLINIC_AI_' + state,
+          requestId: existing.requestId,
+        });
+      }
+      if (existing && (!existing.sourceVideoId || existing.sourceVideoId === video.videoId))
+        return {
+          value: {
+            provider: existing.provider,
+            generatedAt: existing.generatedAt,
+            points: existing.points,
+          },
+        };
       if (!actor) throw new BizException('NOT_FOUND');
-      if (!['ACCEPTED', 'REVIEWED', 'PUBLISHED'].includes(r.status))
+      if (mode === 'OFF')
+        throw new BizException('FEATURE_DISABLED', 503, { key: 'CLINIC_AI_MODE' });
+      if (
+        !['ACCEPTED', 'REVIEWED', 'PUBLISHED'].includes(r.status) ||
+        video.status !== 'READY' ||
+        video.provider !== this.env.get('VOD_PROVIDER')
+      )
         throw new BizException('INVALID_STATE_TRANSITION');
-      const value = await this.providers.clinic.draft({
-        requestId: r.id,
-        workId: r.workId,
-        questions: r.questions,
-        anchors: r.anchors as unknown as PlanAnchorDto[],
-      });
+      if (mode === 'DASHSCOPE' && (!this.media.vod.signAnalysisUrl || video.provider !== 'ALIYUN'))
+        throw new BizException('FEATURE_DISABLED', 503, {
+          reason: 'CLINIC_VIDEO_PROVIDER_REQUIRED',
+        });
       await tx.clinicSubmission.update({
         where: { id },
-        data: { aiDraft: value as unknown as Prisma.InputJsonObject },
+        data: {
+          aiDraft: {
+            state: 'PROCESSING',
+            provider: mode || 'MOCK',
+            requestId,
+            startedAt: new Date().toISOString(),
+            sourceVideoId: video.videoId,
+          },
+        },
       });
-      await this.access.access.log(
-        tx,
-        p,
-        actor,
-        'clinic.ai_draft',
-        'clinic_submissions',
-        id,
-        null,
-        { provider: value.provider },
-      );
-      return value;
+      return {
+        input: {
+          requestId,
+          workId: r.workId,
+          questions: r.questions,
+          anchors: r.anchors as unknown as PlanAnchorDto[],
+        },
+        videoId: video.videoId,
+        source: JSON.stringify(work.video),
+        version: r.version,
+      };
     });
+    if (prepared.value) return prepared.value;
+    let modelStarted = false;
+    try {
+      // VOD and model requests run outside transactions; no original/private HLS is forwarded.
+      const video =
+        mode === 'DASHSCOPE' ? await this.media.vod.signAnalysisUrl!(prepared.videoId!) : undefined;
+      if (video && video.expiresAt.getTime() < Date.now() + 60000)
+        throw new ClinicDraftError(false, 'CLINIC_VIDEO_URL_EXPIRED');
+      await this.access.run(p, false, async (tx) => {
+        const row = await this.draftAccess(tx, p, id),
+          work = await tx.work.findUniqueOrThrow({ where: { id: prepared.input!.workId } });
+        if (row.version !== prepared.version || JSON.stringify(work.video) !== prepared.source)
+          throw new BizException('VERSION_CONFLICT');
+      });
+      modelStarted = true;
+      const value = await this.providers.clinic.draft({
+        ...prepared.input!,
+        ...(video ? { video: { url: video.url, durationSec: video.durationSec } } : {}),
+      });
+      return await this.access.run(p, true, async (tx) => {
+        await tx.$queryRaw`SELECT id FROM clinic_submissions WHERE id=${id} FOR UPDATE`;
+        const r = await this.draftAccess(tx, p, id),
+          work = await tx.work.findUniqueOrThrow({ where: { id: r.workId } });
+        if (
+          r.version !== prepared.version ||
+          JSON.stringify(work.video) !== prepared.source ||
+          (r.aiDraft as { requestId?: string } | null)?.requestId !== requestId
+        )
+          throw new BizException('VERSION_CONFLICT');
+        await tx.clinicSubmission.update({
+          where: { id },
+          data: {
+            aiDraft: {
+              ...value,
+              sourceVideoId: prepared.videoId,
+            } as unknown as Prisma.InputJsonObject,
+          },
+        });
+        await this.access.access.log(
+          tx,
+          p,
+          actor!,
+          'clinic.ai_draft',
+          'clinic_submissions',
+          id,
+          null,
+          { provider: value.provider, requestId },
+        );
+        return value;
+      });
+    } catch (error) {
+      // Explicit pre-send/client failures can be corrected; unknown paid results remain blocked.
+      const uncertain = modelStarted && !(error instanceof ClinicDraftError && !error.uncertain);
+      await this.access.access.db.client.clinicSubmission.updateMany({
+        where: { id, aiDraft: { path: '$.requestId', equals: requestId } },
+        data: {
+          aiDraft: uncertain
+            ? {
+                state: 'UNCERTAIN',
+                provider: mode || 'MOCK',
+                requestId,
+                sourceVideoId: prepared.videoId,
+                startedAt: new Date().toISOString(),
+              }
+            : Prisma.DbNull,
+        },
+      });
+      throw error;
+    }
   }
   playback(p: Principal | undefined, id: string) {
     return this.access.run(p, false, async (tx) => {

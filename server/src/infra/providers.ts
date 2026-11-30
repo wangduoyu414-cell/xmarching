@@ -117,6 +117,8 @@ export interface VodProvider {
     snapshotUrl?: string;
   }>;
   signPlayUrl(videoId: string, ttlSec: number): Promise<{ hlsUrl: string; expiresAt: Date }>;
+  /** Backend-only, bounded MP4 rendition for an explicitly enabled video-analysis provider. */
+  signAnalysisUrl?(videoId: string): Promise<{ url: string; durationSec: number; expiresAt: Date }>;
   /**
    * Player credential for Alibaba Cloud private encryption: only the Alibaba web player holding this
    * short-lived credential can fetch the decryption key, so downloaded segments are unusable.

@@ -9,6 +9,7 @@ import { validateRtc } from './rtc';
 import { validateCompanion } from './companion';
 import { validateOpsDigest } from './ops-digest';
 import { validateIm } from './im';
+import { validateClinicAi } from './clinic-ai';
 import { validateWechatNotify } from './wechat-notify';
 import { validateWecom } from './wecom';
 
@@ -323,6 +324,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   validateIm(env, errors);
   validateWecom(env, errors);
   validateWechatNotify(env, errors);
+  validateClinicAi(env, errors);
   validatePlatformFinance(env, errors);
   if (errors.length) throw new Error(`Configuration invalid:\n${errors.join('\n')}`);
   return env;
