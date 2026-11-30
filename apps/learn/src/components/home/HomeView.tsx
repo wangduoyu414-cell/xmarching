@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarCheck, ChevronRight, KeyRound, PlayCircle } from 'lucide-react';
+import { Bell, CalendarCheck, ChevronRight, KeyRound, PlayCircle, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type CSSProperties, useEffect } from 'react';
@@ -49,7 +49,16 @@ export function HomeView() {
     <main>
       <header className="flex h-14 items-center justify-between px-4">
         <Wordmark />
-        {me && <UnreadBell />}
+        <span className="flex items-center">
+          <Link
+            href="/search"
+            aria-label="搜索课程、问答和乐团"
+            className="grid size-11 place-items-center text-navy"
+          >
+            <Search aria-hidden="true" className="size-5" />
+          </Link>
+          {me && <UnreadBell />}
+        </span>
       </header>
       {error ? (
         <ErrorState error={error} />

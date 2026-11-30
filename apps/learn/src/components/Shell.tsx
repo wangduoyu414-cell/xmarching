@@ -12,7 +12,7 @@ export function isWorkbench(pathname: string): boolean {
 }
 
 /** 播放器、首次进入流程和聊天会话要整屏，不显示底栏 */
-const FULL_SCREEN = ['/lessons/', '/start', '/messages/c/', '/messages/p/'];
+const FULL_SCREEN = ['/lessons/', '/start', '/messages/c/', '/messages/p/', '/search'];
 
 export function hidesTabBar(pathname: string): boolean {
   return FULL_SCREEN.some((prefix) => pathname.startsWith(prefix));
