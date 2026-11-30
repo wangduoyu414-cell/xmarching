@@ -85,3 +85,8 @@ FR-48/54 接法不变，recommended 已区别于 latest；sectionCode 对自然�
 - 接口见 CHANGELOG：先 uploads 上传 CLOUD_BAND_MEDIA，再 POST cloud-band-tracks（必须确认仅用于团内合成的录制授权）。GET 列表带 challengeId；普通成员只见自己，mixes 仅负责人。调整 PATCH track，POST mix 后用 GET mix 轮询；媒体直接从受权限校验的 `/{id}/media` 读，支持 Range。禁止把链接公开或通过通用 files/url 获取签名。
 - 默认 60 秒/8 轨/30 天/每天 6 次；后台在“学习营与挑战 → 挑战详情 → 成员分轨/合成作品”，可选用、调整、创建、刷新及下载。撤回/调整让旧片 CANCELLED；队员退出或负责人撤权立即阻断，失败需检查 errorCode 再新建，不自动重复消耗资源。成片不是公开节目，公开仍需另做授权。
 - **代码完成、本地流程完成**：2 条规则/真实编码测试、1 条含权限/撤回/真实编码的端到端、编译/lint/后台/API 类型通过；`cloud-band-{renderer,e2e-final,build-accepted,lint-final,admin-types-final,api-check,ui-check,preview}.log`。首次名单夹具用错状态和脚本 AuditActor 类型已修正。**外部平台实测**：本模块无外部媒体服务；iPhone/微信真实录制、北京 Docker 编码及后台浏览器操作未验，不替代上线验收。
+
+
+## 真实文本模型适配（2026-11-30）
+
+百炼伴学回答和知识卡草稿代码已接入，接口/DTO 不变；当前本机继续 MOCK，未发送课程或教材到外部。真实模式配置与验收见账号清单，需选支持非思考 JSON Object 的文本模型。模型返回后先核对结构和引用，再由现有内容安全/权限检查及 SSE 输出；超时/未知引用等为 503，没有假成功。`companion-live-{unit,e2e,build,lint,style}.log`：7 条规则/协议、伴学及知识卡 2 条关键流程通过，真实账号与语义/安全验收未做。看片会视频初评仍为 MOCK，不算此文本适配范围。

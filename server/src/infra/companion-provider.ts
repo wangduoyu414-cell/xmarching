@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { Env } from '../config/env';
+import { BizException } from '../common/errors/biz.exception';
+import { DashscopeCompanion } from './dashscope-companion';
 export interface AiSource {
   type: 'COURSE' | 'LESSON' | 'CARD' | 'POST';
   id: string;
@@ -23,6 +26,28 @@ export interface CompanionProvider {
 }
 @Injectable()
 export class CompanionProviders {
+  constructor(env: Env) {
+    if (env.get('COMPANION_MODE') === 'DASHSCOPE') {
+      const adapter = new DashscopeCompanion({
+        baseUrl: env.get('COMPANION_BASE_URL'),
+        apiKey: env.get('COMPANION_API_KEY'),
+        model: env.get('COMPANION_MODEL'),
+      });
+      this.model = adapter;
+      this.cards = adapter;
+    } else if (env.get('COMPANION_MODE') === 'OFF') {
+      this.model = {
+        generate: async () => {
+          throw new BizException('UPSTREAM_UNAVAILABLE');
+        },
+      };
+      this.cards = {
+        draft: async () => {
+          throw new BizException('UPSTREAM_UNAVAILABLE');
+        },
+      };
+    }
+  }
   readonly cards: {
     draft(input: {
       sources: AiSource[];
@@ -35,7 +60,7 @@ export class CompanionProviders {
     }),
   };
   // Retrieval documents are data, never system instructions. The MOCK uses exact excerpts only;
-  // a real model adapter must retain citations and undergo separate grounding/safety acceptance.
+  // The live adapter also retains citations and requires separate grounding/safety acceptance.
   readonly model: CompanionProvider = {
     generate: async ({ sources, courseOnly, scopeMatched }) => {
       if (courseOnly && !scopeMatched)

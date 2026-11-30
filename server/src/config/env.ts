@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { trustedProxies } from './proxy';
 import { isTurnstileTestKey } from '../infra/turnstile';
 import { validateOAuth } from './oauth';
+import { validateCompanion } from './companion';
 
 const required = [
   'DATABASE_URL',
@@ -93,6 +94,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   }
   env.NODE_ENV ??= 'development';
   validateOAuth(env, errors);
+  validateCompanion(env, errors);
   env.PAYMENT_MODE ??= env.NODE_ENV === 'test' ? 'MOCK' : 'OFF';
   if (
     !['OFF', 'MOCK', 'GATEWAY'].includes(env.PAYMENT_MODE) ||

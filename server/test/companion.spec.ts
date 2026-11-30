@@ -4,6 +4,7 @@ import {
   companionTerms,
   companionScore,
 } from '../src/domain/ecosystem/companion-rules';
+import { Env } from '../src/config/env';
 import { CompanionProviders } from '../src/infra/companion-provider';
 test('retrieval terms omit question filler and quota day uses Beijing midnight', () => {
   expect(companionTerms('长音练习要注意什么？')).toContain('长音');
@@ -18,7 +19,7 @@ test('retrieval terms omit question filler and quota day uses Beijing midnight',
   );
 });
 test('mock model refuses outside course scope and does not invent unsupported answers', async () => {
-  const model = new CompanionProviders().model;
+  const model = new CompanionProviders({ get: () => 'MOCK' } as unknown as Env).model;
   expect(
     (
       await model.generate({

@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 百炼伴学与知识卡草稿适配
+
+- 现有伴学/知识卡接口、DTO 和 SSE 协议不变，无新迁移或依赖。配置 COMPANION_MODE=MOCK/OFF/DASHSCOPE；本地默认 MOCK、生产默认 OFF，真实模式要求 API Key、北京 Base URL 和获批模型 ID。缺资料/课外问题不调用付费模型；正常回答仅允许返回检索中存在的引用，未知引用/截断/上游错误返回统一 503，不自动重试或降为假成功。完整校验后按既有 SSE 返回，非上游逐 token 转发。
+- 只发送问题及授权资料 id/标题/摘录，不发送账号、联系方式、作者名或原文件；知识卡仍是人工待核对草稿。按 [百炼兼容接口](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions/)与[结构化输出](https://help.aliyun.com/zh/model-studio/qwen-structured-output)实现。真实调用与教学准确性待企业账号；当前没有配置密钥或向供应商发送资料。
+
 ## 2026-11-30 · 云乐团分轨与私密合成
 
 - 新增 `/api/v1/cloud-band-tracks`（GET 必传 challengeId，POST 含 challengeId/fileId/rightsConfirmed/note）、`/{id}` GET/PATCH、`/{id}/withdraw` POST 和 `/{id}/media` GET；`cloud-band-mixes` GET/POST、`/{id}` GET、`/{id}/media` GET。后台同名资源支持列表、详情、分轨选用/对齐、创建合成和媒体读取，不冒充成员投稿。共 18 个操作，写请求带 Idempotency-Key，修改/撤回带 version。
