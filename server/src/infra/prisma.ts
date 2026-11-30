@@ -14,6 +14,10 @@ export function createPrisma(url: string) {
       connectionLimit: 10,
       timezone: 'Z',
       connectTimeout: 5000,
+      // Local MySQL loses its caching_sha2 fast-auth cache after Docker restarts.
+      allowPublicKeyRetrieval:
+        process.env.NODE_ENV !== 'production' &&
+        ['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname),
     }),
   });
 }
