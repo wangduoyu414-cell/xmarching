@@ -4,6 +4,7 @@ import { trustedProxies } from './proxy';
 import { isTurnstileTestKey } from '../infra/turnstile';
 import { validateOAuth } from './oauth';
 import { validateContentSafety } from './content-safety';
+import { validateRtc } from './rtc';
 import { validateCompanion } from './companion';
 
 const required = [
@@ -97,6 +98,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   validateOAuth(env, errors);
   validateCompanion(env, errors);
   validateContentSafety(env, errors);
+  validateRtc(env, errors);
   env.PAYMENT_MODE ??= env.NODE_ENV === 'test' ? 'MOCK' : 'OFF';
   if (
     !['OFF', 'MOCK', 'GATEWAY'].includes(env.PAYMENT_MODE) ||

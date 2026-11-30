@@ -8,6 +8,9 @@ import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Sessions } from '../src/domain/auth/sessions';
 import { Live } from '../src/domain/ecosystem/live';
+import { LiveProviders } from '../src/infra/live-provider';
+import { TrtcLive } from '../src/infra/trtc-live';
+import { Env } from '../src/config/env';
 import { FeatureFlag } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
 
@@ -240,6 +243,27 @@ describe('live session attendance, moderation and private replay', () => {
     await http(member, 'post', `live/${id}/start`, { version: detail.version }).expect(403);
     await http(teacher, 'post', `live/${id}/start`, { version: detail.version }).expect(200);
     await http(teacher, 'post', `live/${id}/join`).expect(200);
+    const real = new TrtcLive({
+      get: (key: string) =>
+        ({ TRTC_SDK_APP_ID: '1400000001', TRTC_USER_SIG_KEY: 'a'.repeat(64) })[key] ?? '',
+    } as unknown as Env);
+    const credentials = jest
+      .spyOn(app.get(LiveProviders).rtc, 'credentials')
+      .mockImplementation(real.credentials.bind(real));
+    try {
+      const joined = (await http(member, 'post', `live/${id}/join`).expect(200)).body.data;
+      expect(joined).toMatchObject({
+        provider: 'TRTC',
+        role: 'VIEWER',
+        roomId: id,
+        sdkAppId: '1400000001',
+      });
+      expect(joined.privateMapKey).toEqual(expect.any(String));
+      await http(stranger, 'post', `live/${id}/join`).expect(403);
+      expect(credentials).toHaveBeenCalledTimes(1);
+    } finally {
+      credentials.mockRestore();
+    }
     expect((await http(member, 'post', `live/${id}/join`).expect(200)).body.data).toMatchObject({
       provider: 'MOCK',
       role: 'VIEWER',

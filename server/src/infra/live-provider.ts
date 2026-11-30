@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { Env } from '../config/env';
+import { BizException } from '../common/errors/biz.exception';
+import { TrtcLive } from './trtc-live';
 export type LiveRole = 'HOST' | 'ASSISTANT' | 'GUEST' | 'VIEWER';
 export interface LiveProvider {
-  provider: 'MOCK' | 'TRTC';
+  provider: 'MOCK' | 'TRTC' | 'OFF';
   credentials(input: {
     sessionId: string;
     userId: string;
@@ -11,19 +14,31 @@ export interface LiveProvider {
     provider: 'MOCK' | 'TRTC';
     sdkAppId: string;
     userSig: string;
+    privateMapKey?: string;
     roomId: string;
     expiresAt: string;
     cdnUrl?: string;
   }>;
   recording(input: { sessionId: string; hostsOnly: true }): Promise<{
-    provider: 'MOCK' | 'TRTC';
+    provider: 'MOCK' | 'TRTC' | 'OFF';
     status: 'PENDING' | 'READY' | 'FAILED';
     videoId?: string;
   }>;
 }
 @Injectable()
 export class LiveProviders {
-  // MOCK credentials are intentionally unusable with TRTC. Swap this adapter after account setup.
+  constructor(env: Env) {
+    if (env.get('RTC_PROVIDER') === 'TRTC') this.rtc = new TrtcLive(env);
+    else if (env.get('RTC_PROVIDER') === 'OFF')
+      this.rtc = {
+        provider: 'OFF',
+        credentials: async () => {
+          throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_OFF' });
+        },
+        recording: async () => ({ provider: 'OFF', status: 'FAILED' }),
+      };
+  }
+  // MOCK credentials are intentionally unusable with TRTC.
   readonly rtc: LiveProvider = {
     provider: 'MOCK',
     credentials: async ({ sessionId, userId, role, ttlSeconds }) => ({

@@ -185,8 +185,15 @@ export class LiveJoinDto {
   sdkAppId!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   userId!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({ type: 'string', maxLength: 1024 })
   userSig!: string;
+  @ApiPropertyOptional({
+    type: 'string',
+    maxLength: 1024,
+    description:
+      'TRTC room-scoped permission ticket; pass with string roomId when joining or changing SDK role.',
+  })
+  privateMapKey?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   roomId!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })

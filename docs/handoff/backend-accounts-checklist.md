@@ -44,8 +44,8 @@
 
 4. **腾讯云 TRTC**
    - **申请/字段**：音视频应用、云端录制；SDKAppID、UserSig 签名密钥、录制 API 的 SecretId/SecretKey、区域，录制 COS 桶及授权或腾讯云点播应用、录制回调校验密钥；低端设备降级需要 CDN 播放域名。[录制接入](https://cloud.tencent.com/document/product/647/73786)、[录制回调](https://cloud.tencent.com/document/product/647/81113)。
-   - **回调/配置**：当前仅 MOCK，**没有可填的原生录制回调**；接真实适配后再登记。后台“直播排期与出勤” `/ecosystem/live`，开关 `/ecosystem/settings`、规则 `/ecosystem/policies`。
-   - **实测**：WP0.2、WP2.9：真实 200 人观看的延迟/卡顿、老师与学生同步播放、回放自动进课程；API 并发不能代替媒体实测。
+   - **回调/配置**：房间凭据签发代码已完成，当前本机仍 MOCK；配置 `RTC_PROVIDER=TRTC`、`TRTC_SDK_APP_ID`、`TRTC_USER_SIG_KEY`，在腾讯控制台开启[高级权限控制](https://cloud.tencent.com/document/product/647/32240)后才设 `TRTC_ADVANCED_PERMISSION_ENABLED=true`。生产默认 OFF。真实媒体踢人/下麦、原生录制及转存阿里云点播仍待实现，**没有可填的原生录制回调**，不得据此开放真实直播。后台“直播排期与出勤” `/ecosystem/live`，开关 `/ecosystem/settings`、规则 `/ecosystem/policies`。
+   - **实测**：WP0.2、WP2.9：先验只有 UserSig/错误房间/观众伪造上麦均被拒；票据刷新、撤权和停播均有效，再验真实 200 人观看的延迟/卡顿、老师与学生同步播放、回放自动进课程；API 并发不能代替媒体实测。
 
 5. **腾讯云即时通讯 IM**
    - **申请/字段**：IM 应用、SDKAppID、UserSig 签名密钥、REST 管理员 UserID、区域及回调安全配置。[应用与签名](https://cloud.tencent.com/document/product/269/124920)、[回调接入](https://cloud.tencent.com/document/product/269/2570)。

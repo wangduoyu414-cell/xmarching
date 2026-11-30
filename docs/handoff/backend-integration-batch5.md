@@ -25,6 +25,7 @@ XM_TIMELINE_V1：80 BPM、4/4、32 拍、24 秒，field 为米，tracks.performe
 | 回放演练 | `000000000028F378CEF4A1C90E` | REPLAY_READY；回放课时 `01M8NEFC0DH65N4VTRXCEGYC0C` |
 
 - 列表/详情 `GET /live`、`/live/{id}`；start/end/cancel 为 POST，传 version。实时提供商当前为 MOCK，join 返回的凭据不能连真实 TRTC。
+- TRTC 凭据契约已补：真实 join 含 privateMapKey，SDK 使用字符串 roomId；获准连麦后重新 join，拿新票据更新 SDK 角色。仅签发部分已完成，真实踢人/下麦、录制转存尚未接，不据此开真实直播；本机保持 MOCK，无需改现有演示调用。
 - 入场 `POST /live/{id}/join`；每 30 秒 POST heartbeat。在线时长达 60 秒后 POST check-in，传 `followAlongCompletion:100`、`quizAnswers:[{id:"beat",answerIndex:1}]`；服务端计时、首次答案评分并关联打卡，不接受客户端伪造时长。
 - 弹幕 `POST /live/{id}/messages {text}`，待审由老师 `PATCH /live/{id}/messages/{messageId} {version,status:"APPROVED"}`；只播放已通过的消息。
 - 连麦依次 POST mic：学生 REQUEST、老师 INVITE（带 userId）、学生 ACCEPT；STOP 停止。展示状态可联调，音视频通话待真实 SDK。

@@ -24256,6 +24256,8 @@ export interface components {
             sdkAppId: string;
             userId: string;
             userSig: string;
+            /** @description TRTC room-scoped permission ticket; pass with string roomId when joining or changing SDK role. */
+            privateMapKey?: string;
             roomId: string;
             /** Format: date-time */
             expiresAt: string;

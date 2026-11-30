@@ -260291,7 +260291,12 @@
           },
           "userSig": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
+          },
+          "privateMapKey": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "TRTC room-scoped permission ticket; pass with string roomId when joining or changing SDK role."
           },
           "roomId": {
             "type": "string",
