@@ -32,6 +32,8 @@ import {
   PolicySettingDto,
   FeatureFlagDto,
   IdentitySnapshotDto,
+  PublicRegionDto,
+  PublicRegionQueryDto,
 } from '../../domain/ecosystem/identity.dto';
 import {
   PlanOkDto,
@@ -60,6 +62,20 @@ export class PlanFoundationPublicController {
   @ApiDataResponse(FeatureFlagDto, { array: true })
   async getFeatures() {
     return this.features.list();
+  }
+
+  @Get('regions')
+  @Public()
+  @ApiOperation({
+    operationId: 'PlanFoundationPublicController_getRegions',
+    summary: 'GET /api/v1/regions',
+    description:
+      'Enabled province-level regions directly under enabled CN, ordered by code. Excludes the country root and districts; names are configured single-language text, lang is accepted and ignored.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PublicRegionDto, { array: true })
+  async getRegions(@Query() _query: PublicRegionQueryDto) {
+    return this.identity.publicRegions();
   }
 
   @Get('tab-config')

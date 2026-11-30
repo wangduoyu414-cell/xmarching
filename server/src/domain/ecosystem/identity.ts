@@ -301,6 +301,19 @@ export class EcosystemIdentity {
       capturedAt: new Date().toISOString(),
     };
   }
+  async publicRegions() {
+    if (
+      !(
+        await this.db.client.region.findUnique({ where: { code: 'CN' }, select: { enabled: true } })
+      )?.enabled
+    )
+      return [];
+    return this.db.client.region.findMany({
+      where: { enabled: true, parentCode: 'CN' },
+      select: { code: true, name: true, parentCode: true },
+      orderBy: { code: 'asc' },
+    });
+  }
   async tabs(p: Principal) {
     await this.features.require('identity');
     const persona = await this.db.client.userPersona.findFirst({

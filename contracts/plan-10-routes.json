@@ -12825,6 +12825,20 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanIndustryReportsPublicController_detail"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/regions",
+      "response": "PublicRegionDto",
+      "body": null,
+      "group": "foundation",
+      "audience": "public",
+      "shape": "array",
+      "query": "PublicRegionQueryDto",
+      "permission": null,
+      "description": "FR-46: enabled province-level regions",
+      "implementation": "implemented",
+      "operationId": "PlanFoundationPublicController_getRegions"
     }
   ]
 }

@@ -1785,6 +1785,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enabled province-level regions directly under enabled CN, ordered by code. Excludes the country root and districts; names are configured single-language text, lang is accepted and ignored. */
+        get: operations["PlanFoundationPublicController_getRegions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tab-config": {
         parameters: {
             query?: never;
@@ -7799,7 +7816,10 @@ export interface paths {
         };
         get: operations["PlanMatchingPublicController_getOpportunities"];
         put?: never;
-        /** POST /opportunities */
+        /**
+         * POST /opportunities
+         * @description Authorized managers of an unpublished team receive 403 POLICY_DENIED with details.reason=TEAM_NOT_PUBLISHED.
+         */
         post: operations["PlanMatchingPublicController_postOpportunities"];
         delete?: never;
         options?: never;
@@ -7923,7 +7943,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** PATCH /opportunities/:id */
+        /**
+         * PATCH /opportunities/:id
+         * @description Authorized managers of an unpublished team receive 403 POLICY_DENIED with details.reason=TEAM_NOT_PUBLISHED.
+         */
         patch: operations["PlanMatchingPublicController_patchOpportunitiesId"];
         trace?: never;
     };
@@ -19571,6 +19594,16 @@ export interface components {
         FeatureFlagDtoListResponse: {
             data: components["schemas"]["FeatureFlagDto"][];
         };
+        PublicRegionDto: {
+            code: string;
+            /** @description Configured region name; currently single-language. */
+            name: string;
+            /** @enum {string} */
+            parentCode: "CN";
+        };
+        PublicRegionDtoListResponse: {
+            data: components["schemas"]["PublicRegionDto"][];
+        };
         TabItemDto: {
             key: string;
             label: string;
@@ -20483,6 +20516,8 @@ export interface components {
         PersonPublicDto: {
             locale: string | null;
             isFallback: boolean;
+            /** @description 人物已关联账号；不返回账号 id 或身份信息 */
+            claimed: boolean;
             id: string;
             slug: string;
             displayName: string;
@@ -20490,8 +20525,6 @@ export interface components {
             avatar: components["schemas"]["ImageDto"] | null;
             country?: string;
             city?: string;
-            /** @description 人物已关联账号；不返回账号 id 或身份信息 */
-            claimed: boolean;
             items: components["schemas"]["PublicResumeItemDto"][];
         };
         PersonPublicDtoResponse: {
@@ -20747,6 +20780,8 @@ export interface components {
         PersonPublicCardDto: {
             locale: string | null;
             isFallback: boolean;
+            /** @description 人物已关联账号；不返回账号 id 或身份信息 */
+            claimed: boolean;
             id: string;
             slug: string;
             displayName: string;
@@ -24033,7 +24068,16 @@ export interface components {
         RfqTemplateDtoPageResponse: {
             data: components["schemas"]["RfqTemplateDtoPageDto"];
         };
+        OpportunityApplicantDto: {
+            /** @description Current nickname; minors follow roster masking, inactive accounts use a neutral label. */
+            displayName: string;
+            /** @description Current primary persona, default ENTHUSIAST. */
+            persona: string;
+            /** @description Primary persona has an approved, unexpired verification. */
+            verified: boolean;
+        };
         OpportunityApplicationDto: {
+            applicant: components["schemas"]["OpportunityApplicantDto"];
             opportunityVersion: number;
             reason?: string;
             /** Format: date-time */
@@ -46476,6 +46520,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureFlagDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanFoundationPublicController_getRegions: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicRegionDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */

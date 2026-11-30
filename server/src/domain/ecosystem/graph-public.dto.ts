@@ -34,6 +34,7 @@ export class OrganizationPublicDto extends I18nInfoDto {
   @ApiProperty() foundingPartner!: boolean;
 }
 export class PersonPublicCardDto extends I18nInfoDto {
+  @ApiProperty({ description: '人物已关联账号；不返回账号 id 或身份信息' }) claimed!: boolean;
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
   @ApiProperty() displayName!: string;
@@ -49,7 +50,6 @@ export class PublicResumeItemDto extends ResumeItemDto {
   @ApiPropertyOptional({ type: 'integer' }) toYear?: number;
 }
 export class PersonPublicDto extends PersonPublicCardDto {
-  @ApiProperty({ description: '人物已关联账号；不返回账号 id 或身份信息' }) claimed!: boolean;
   @ApiProperty({ type: [PublicResumeItemDto] }) items!: PublicResumeItemDto[];
 }
 export class PersonPublicResumeDto {

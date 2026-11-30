@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-46 机会投递与机构联调
+
+- OpportunityApplicationDto 增 applicant（displayName/persona/verified），投递列表按页批量补当前昵称和主身份；未成年人沿用名册首字脱敏，认证撤销/过期不显示认证标记。详情、提交和状态变更使用同一 DTO，沿用投递双方/管理员权限及监护撤销检查。
+- 新增匿名 GET /regions，返回已启用 CN 之下已启用的省级地区 code/name/parentCode，按 code 排序；排除国家根节点、区县和未启用地区。接受 lang（名称当前为后台单语值），拒绝无关参数；不自动扩大启用地区。计划接口共 917 项（895 实现、22 沿用）。有管理权限的人以未公开乐团发布/修改机会，返回 403 POLICY_DENIED、details.reason=TEAM_NOT_PUBLISHED；无权限者不获知该状态。
+- 联调关键流程发现 FR-44 的 claimed 已返回在公开履历人物卡中，现补齐 PersonPublicCardDto 声明。无新迁移，OpenAPI/api-types 同步。本机定向演示脚本添加普通成年与机构 OWNER 账号、演示机构会员，并仅公开未改动的学校演示乐团；凭据写入被忽略的 600 权限本机文件，不进入版本库。
+
 ## 2026-11-29 · FR-45 家长周报
 
 - GET /me/children/{id}/weekly 沿用北京时间上一个完整周（周一 00:00 至下周一 00:00，不含终点）；weekFrom/weekTo 是含首尾的日历日期，前台不可转成浏览器当地日期。learning 开启时 availableMetrics 增 checkIns（按打卡日期，含补打卡/不同范围）、homeworkSubmitted（按提交时间，合法重交另计）；原 completedLessons 仍由 analytics 控制。播放记录只有最后位置，studyMinutes 继续不列为有效指标。

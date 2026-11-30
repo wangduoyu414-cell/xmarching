@@ -105,6 +105,8 @@ export class PlanMatchingPublicController {
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_postOpportunities',
     summary: 'POST /opportunities',
+    description:
+      'Authorized managers of an unpublished team receive 403 POLICY_DENIED with details.reason=TEAM_NOT_PUBLISHED.',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(OpportunityDto)
@@ -236,6 +238,8 @@ export class PlanMatchingPublicController {
   @ApiOperation({
     operationId: 'PlanMatchingPublicController_patchOpportunitiesId',
     summary: 'PATCH /opportunities/:id',
+    description:
+      'Authorized managers of an unpublished team receive 403 POLICY_DENIED with details.reason=TEAM_NOT_PUBLISHED.',
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiParam({ name: 'id', type: String })

@@ -49,22 +49,23 @@ describe('opportunities, private applications and confirmed resumes', () => {
       if (res.status < 300) contract.assert(method, url.split('?')[0], res);
     });
   }
+  const offerInput = (type: string, minors = false) => ({
+    posterType: 'TEAM',
+    posterId: team,
+    type,
+    title: '招募测试 ' + run,
+    description: '周末合奏活动',
+    requirements: '能按计划参加排练',
+    regionCode: 'CN-BJ',
+    startsAt: future(20),
+    endsAt: future(21),
+    deadline: future(10),
+    acceptsMinors: minors,
+    needsGuardianConsent: minors,
+  });
   async function offer(type: string, minors = false) {
     const pending = (
-      await http(teacher, 'post', 'opportunities', {
-        posterType: 'TEAM',
-        posterId: team,
-        type,
-        title: '招募测试 ' + run,
-        description: '周末合奏活动',
-        requirements: '能按计划参加排练',
-        regionCode: 'CN-BJ',
-        startsAt: future(20),
-        endsAt: future(21),
-        deadline: future(10),
-        acceptsMinors: minors,
-        needsGuardianConsent: minors,
-      }).expect(200)
+      await http(teacher, 'post', 'opportunities', offerInput(type, minors)).expect(200)
     ).body.data;
     expect(pending.status).toBe('PENDING_REVIEW');
     await http(adult, 'get', 'opportunities/' + pending.id).expect(404);
@@ -264,6 +265,8 @@ describe('opportunities, private applications and confirmed resumes', () => {
       await db.client.contributionLedger.deleteMany({ where: { userId: { in: users } } });
       await db.client.person.deleteMany({ where: { id: person } });
       await db.client.userPersona.deleteMany({ where: { userId: { in: users } } });
+      await db.client.verification.deleteMany({ where: { applicantId: { in: users } } });
+      await db.client.region.deleteMany({ where: { code: { startsWith: 'CN-' + run.slice(-8) } } });
       await db.client.consent.deleteMany({ where: { userId: { in: users } } });
       await db.client.userSession.deleteMany({ where: { userId: { in: users } } });
       await db.client.user.deleteMany({ where: { id: { in: users } } });
@@ -307,6 +310,43 @@ describe('opportunities, private applications and confirmed resumes', () => {
           }).expect(200)
         ).body.data;
         expect(a.resumeSnapshot).toEqual([]);
+        expect(a.applicant).toEqual({
+          displayName: '招募参与者',
+          persona: 'ENTHUSIAST',
+          verified: false,
+        });
+        const proof = await db.client.verification.create({
+          data: {
+            id: ulid(),
+            subjectType: 'USER',
+            subjectId: adult,
+            applicantId: adult,
+            type: 'PERFORMER',
+            status: 'APPROVED',
+            validTo: new Date(future(1)),
+            evidenceFileIds: [],
+          },
+        });
+        await db.client.userPersona.updateMany({
+          where: { userId: adult },
+          data: { persona: 'PERFORMER', status: 'VERIFIED', verificationId: proof.id },
+        });
+        const named = (await http(teacher, 'get', `opportunities/${o.id}/applications`).expect(200))
+          .body.data.items[0];
+        expect(named.applicant).toEqual({
+          displayName: '招募参与者',
+          persona: 'PERFORMER',
+          verified: true,
+        });
+        await db.client.verification.update({
+          where: { id: proof.id },
+          data: { validTo: new Date(Date.now() - 1) },
+        });
+        expect(
+          (await http(teacher, 'get', 'applications/' + a.id).expect(200)).body.data.applicant
+            .verified,
+        ).toBe(false);
+        await http(null, 'get', `opportunities/${o.id}/applications`).expect(401);
         await http(stranger, 'get', 'applications/' + a.id).expect(403);
         await http(teacher, 'patch', 'opportunities/' + o.id, {
           version: o.version,
@@ -368,6 +408,41 @@ describe('opportunities, private applications and confirmed resumes', () => {
     }
   }, 30000);
   test('moderated commercial offer → private application → acceptance → applicant confirmation → withdrawal', async () => {
+    const code = 'CN-' + run.slice(-8);
+    await db.client.region.createMany({
+      data: [
+        { code, parentCode: 'CN', name: '省级测试', enabled: true },
+        { code: code + '-OFF', parentCode: 'CN', name: '未启用', enabled: false },
+        { code: code + '-CHILD', parentCode: code, name: '区级测试', enabled: true },
+      ],
+    });
+    const regions = (await http(null, 'get', 'regions?lang=en').expect(200)).body.data;
+    expect(regions).toContainEqual({ code, name: '省级测试', parentCode: 'CN' });
+    expect(
+      regions.some((r: { code: string }) =>
+        ['CN', code + '-OFF', code + '-CHILD'].includes(r.code),
+      ),
+    ).toBe(false);
+    await http(null, 'get', 'regions?unexpected=1').expect(400);
+    await db.client.team.update({ where: { id: team }, data: { status: 'DRAFT' } });
+    const rejected = await http(
+      teacher,
+      'post',
+      'opportunities',
+      offerInput('COMMERCIAL_GIG'),
+    ).expect(403);
+    expect(rejected.body.error).toMatchObject({
+      code: 'POLICY_DENIED',
+      details: { reason: 'TEAM_NOT_PUBLISHED' },
+    });
+    const outsider = await http(
+      stranger,
+      'post',
+      'opportunities',
+      offerInput('COMMERCIAL_GIG'),
+    ).expect(403);
+    expect(outsider.body.error.code).toBe('FORBIDDEN');
+    await db.client.team.update({ where: { id: team }, data: { status: 'PUBLISHED' } });
     const o = await offer('COMMERCIAL_GIG');
     expect(o.commercial).toBe(true);
     await http(child, 'get', 'opportunities/' + o.id).expect(404);
@@ -399,6 +474,42 @@ describe('opportunities, private applications and confirmed resumes', () => {
         attachments: [file],
       }).expect(200)
     ).body.data;
+    expect(a.applicant).toEqual({
+      displayName: '招募参与者',
+      persona: 'ENTHUSIAST',
+      verified: false,
+    });
+    const proof = await db.client.verification.create({
+      data: {
+        id: ulid(),
+        subjectType: 'USER',
+        subjectId: adult,
+        applicantId: adult,
+        type: 'PERFORMER',
+        status: 'APPROVED',
+        validTo: new Date(future(1)),
+        evidenceFileIds: [],
+      },
+    });
+    await db.client.userPersona.updateMany({
+      where: { userId: adult },
+      data: { persona: 'PERFORMER', status: 'VERIFIED', verificationId: proof.id },
+    });
+    const named = (await http(teacher, 'get', `opportunities/${o.id}/applications`).expect(200))
+      .body.data.items[0];
+    expect(named.applicant).toEqual({
+      displayName: '招募参与者',
+      persona: 'PERFORMER',
+      verified: true,
+    });
+    await db.client.verification.update({
+      where: { id: proof.id },
+      data: { validTo: new Date(Date.now() - 1) },
+    });
+    expect(
+      (await http(teacher, 'get', 'applications/' + a.id).expect(200)).body.data.applicant.verified,
+    ).toBe(false);
+    await http(null, 'get', `opportunities/${o.id}/applications`).expect(401);
     await http(stranger, 'get', 'applications/' + a.id).expect(403);
     await http(stranger, 'get', `applications/${a.id}/files/${file}`).expect(403);
     await http(adult, 'get', 'files/' + file + '/url').expect(404);
@@ -508,6 +619,14 @@ describe('opportunities, private applications and confirmed resumes', () => {
         guardianConsentId: c.id,
       }).expect(200)
     ).body.data;
+    const namedChild = (
+      await http(teacher, 'get', `opportunities/${o.id}/applications`).expect(200)
+    ).body.data.items[0];
+    expect(namedChild.applicant).toEqual({
+      displayName: '招**',
+      persona: 'ENTHUSIAST',
+      verified: false,
+    });
     await http(teacher, 'get', 'applications/' + a.id).expect(200);
     const accepted = (
       await http(teacher, 'patch', 'applications/' + a.id, {

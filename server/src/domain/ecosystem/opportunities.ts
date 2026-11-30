@@ -17,7 +17,7 @@ import { CommunityModeration, opportunitySubject } from './moderation';
 import { policyMinor } from './policies';
 import { activeRoles } from './identity';
 import { recordActivity } from './activity-facts';
-import { schoolRecord, schoolNotice, schoolName } from './school-access';
+import { schoolRecord, schoolNotice, schoolName, memberDisplayName } from './school-access';
 import { PlanDecisionDto } from './shared.dto';
 import {
   OpportunityQueryDto,
@@ -297,7 +297,9 @@ export class Opportunities implements OnApplicationBootstrap {
       await this.owner(tx, p, v, true);
       if (v.posterType === 'TEAM') {
         const team = await this.access.graph.team(tx, v.posterId);
-        if (team.mergedIntoId || team.status !== 'PUBLISHED') throw new BizException('NOT_FOUND');
+        if (team.mergedIntoId) throw new BizException('NOT_FOUND');
+        if (team.status !== 'PUBLISHED')
+          throw new BizException('POLICY_DENIED', 403, { reason: 'TEAM_NOT_PUBLISHED' });
       }
       if (
         v.posterType === 'ORG' &&
@@ -426,6 +428,47 @@ export class Opportunities implements OnApplicationBootstrap {
         subjectId: i.subjectId,
       }));
   }
+  private async applicationViews(tx: GraphTx, rows: OpportunityApplication[]) {
+    if (!rows.length) return [];
+    const userIds = [...new Set(rows.map((a) => a.applicantUserId))];
+    const [users, personas] = await Promise.all([
+      tx.user.findMany({
+        where: { id: { in: userIds }, status: 'ACTIVE' },
+        select: { id: true, nickname: true, birthDate: true, isMinor: true },
+      }),
+      tx.userPersona.findMany({
+        where: { userId: { in: userIds }, primary: true, status: { not: 'REVOKED' } },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+    const proofs = await tx.verification.findMany({
+      where: {
+        id: {
+          in: personas.flatMap((p) =>
+            p.status === 'VERIFIED' && p.verificationId ? [p.verificationId] : [],
+          ),
+        },
+        status: 'APPROVED',
+        OR: [{ validTo: null }, { validTo: { gt: new Date() } }],
+      },
+      select: { id: true, applicantId: true },
+    });
+    return rows.map((a) => {
+      const user = users.find((u) => u.id === a.applicantUserId);
+      const persona = user && personas.find((p) => p.userId === user.id);
+      return {
+        ...applicationView(a),
+        applicant: {
+          displayName: user ? memberDisplayName(user) : '已停用用户',
+          persona: persona?.persona ?? 'ENTHUSIAST',
+          verified:
+            !!persona &&
+            persona.status === 'VERIFIED' &&
+            proofs.some((p) => p.id === persona.verificationId && p.applicantId === user!.id),
+        },
+      };
+    });
+  }
   apply(p: Principal, id: string, input: OpportunityApplicationInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
@@ -487,7 +530,7 @@ export class Opportunities implements OnApplicationBootstrap {
         null,
         { opportunityId: id, status: row.status },
       );
-      return applicationView(row);
+      return (await this.applicationViews(tx, [row]))[0];
     });
   }
   async application(tx: GraphTx, p: Principal, id: string, write = false) {
@@ -538,14 +581,21 @@ export class Opportunities implements OnApplicationBootstrap {
         }
       }
       return pageResult(
-        allowed.slice((q.page - 1) * q.pageSize, q.page * q.pageSize).map(applicationView),
+        await this.applicationViews(
+          tx,
+          allowed.slice((q.page - 1) * q.pageSize, q.page * q.pageSize),
+        ),
         allowed.length,
         q,
       );
     });
   }
   getApplication(p: Principal, id: string) {
-    return this.run(p, false, async (tx) => applicationView((await this.application(tx, p, id)).a));
+    return this.run(
+      p,
+      false,
+      async (tx) => (await this.applicationViews(tx, [(await this.application(tx, p, id)).a]))[0],
+    );
   }
   changeApplication(p: Principal, id: string, input: ApplicationPatchDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
@@ -610,7 +660,7 @@ export class Opportunities implements OnApplicationBootstrap {
         { status: a.status },
         { status },
       );
-      return applicationView(row);
+      return (await this.applicationViews(tx, [row]))[0];
     });
   }
   confirmResume(p: Principal, id: string, input: OpportunityResumeInputDto, actor: AuditActor) {
@@ -648,7 +698,7 @@ export class Opportunities implements OnApplicationBootstrap {
         { visibility: a.resumeVisibility },
         { visibility: input.visibility },
       );
-      return applicationView(row);
+      return (await this.applicationViews(tx, [row]))[0];
     });
   }
   async context(tx: GraphTx, p: Principal | undefined, id: string, write = false) {

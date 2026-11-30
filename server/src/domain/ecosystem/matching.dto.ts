@@ -776,7 +776,24 @@ export class OpportunityApplicationInputDto {
   guardianConsentId?: string;
 }
 
+export class OpportunityApplicantDto {
+  @ApiProperty({
+    type: String,
+    description:
+      'Current nickname; minors follow roster masking, inactive accounts use a neutral label.',
+  })
+  displayName!: string;
+  @ApiProperty({ type: String, description: 'Current primary persona, default ENTHUSIAST.' })
+  persona!: string;
+  @ApiProperty({
+    type: Boolean,
+    description: 'Primary persona has an approved, unexpired verification.',
+  })
+  verified!: boolean;
+}
+
 export class OpportunityApplicationDto {
+  @ApiProperty({ type: OpportunityApplicantDto }) applicant!: OpportunityApplicantDto;
   @ApiProperty({ type: Number }) opportunityVersion!: number;
   @ApiPropertyOptional({ type: String }) reason?: string;
   @ApiPropertyOptional({ type: String, format: 'date-time' }) resumeConfirmedAt?: string;

@@ -23340,6 +23340,131 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/regions": {
+      "get": {
+        "description": "Enabled province-level regions directly under enabled CN, ordered by code. Excludes the country root and districts; names are configured single-language text, lang is accepted and ignored.",
+        "operationId": "PlanFoundationPublicController_getRegions",
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicRegionDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "",
+        "tags": [
+          "Plan · foundation · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/tab-config": {
       "get": {
         "description": "Implemented with current authorization, optimistic versions and audit.",
@@ -100639,6 +100764,7 @@
         "x-implementation": "implemented"
       },
       "post": {
+        "description": "Authorized managers of an unpublished team receive 403 POLICY_DENIED with details.reason=TEAM_NOT_PUBLISHED.",
         "operationId": "PlanMatchingPublicController_postOpportunities",
         "parameters": [
           {
@@ -102757,6 +102883,7 @@
         "x-implementation": "implemented"
       },
       "patch": {
+        "description": "Authorized managers of an unpublished team receive 403 POLICY_DENIED with details.reason=TEAM_NOT_PUBLISHED.",
         "operationId": "PlanMatchingPublicController_patchOpportunitiesId",
         "parameters": [
           {
@@ -235588,6 +235715,44 @@
           "data"
         ]
       },
+      "PublicRegionDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Configured region name; currently single-language."
+          },
+          "parentCode": {
+            "type": "string",
+            "enum": [
+              "CN"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "parentCode"
+        ]
+      },
+      "PublicRegionDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRegionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "TabItemDto": {
         "type": "object",
         "properties": {
@@ -239565,6 +239730,10 @@
           "isFallback": {
             "type": "boolean"
           },
+          "claimed": {
+            "type": "boolean",
+            "description": "人物已关联账号；不返回账号 id 或身份信息"
+          },
           "id": {
             "type": "string"
           },
@@ -239592,10 +239761,6 @@
           "city": {
             "type": "string"
           },
-          "claimed": {
-            "type": "boolean",
-            "description": "人物已关联账号；不返回账号 id 或身份信息"
-          },
           "items": {
             "type": "array",
             "items": {
@@ -239606,12 +239771,12 @@
         "required": [
           "locale",
           "isFallback",
+          "claimed",
           "id",
           "slug",
           "displayName",
           "bio",
           "avatar",
-          "claimed",
           "items"
         ]
       },
@@ -240679,6 +240844,10 @@
           "isFallback": {
             "type": "boolean"
           },
+          "claimed": {
+            "type": "boolean",
+            "description": "人物已关联账号；不返回账号 id 或身份信息"
+          },
           "id": {
             "type": "string"
           },
@@ -240710,6 +240879,7 @@
         "required": [
           "locale",
           "isFallback",
+          "claimed",
           "id",
           "slug",
           "displayName",
@@ -254948,9 +255118,34 @@
           "data"
         ]
       },
+      "OpportunityApplicantDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "description": "Current nickname; minors follow roster masking, inactive accounts use a neutral label."
+          },
+          "persona": {
+            "type": "string",
+            "description": "Current primary persona, default ENTHUSIAST."
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Primary persona has an approved, unexpired verification."
+          }
+        },
+        "required": [
+          "displayName",
+          "persona",
+          "verified"
+        ]
+      },
       "OpportunityApplicationDto": {
         "type": "object",
         "properties": {
+          "applicant": {
+            "$ref": "#/components/schemas/OpportunityApplicantDto"
+          },
           "opportunityVersion": {
             "type": "number"
           },
@@ -255027,6 +255222,7 @@
           }
         },
         "required": [
+          "applicant",
           "opportunityVersion",
           "resumeVisibility",
           "createdAt",

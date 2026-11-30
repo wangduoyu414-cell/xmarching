@@ -265,6 +265,21 @@ export class RegionDto {
   enabled!: boolean;
 }
 
+export class PublicRegionQueryDto {
+  @ApiPropertyOptional({ type: String, maxLength: 35 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  lang?: string;
+}
+
+export class PublicRegionDto {
+  @ApiProperty({ type: String }) code!: string;
+  @ApiProperty({ type: String, description: 'Configured region name; currently single-language.' })
+  name!: string;
+  @ApiProperty({ type: String, enum: ['CN'] }) parentCode!: string;
+}
+
 export class TabItemDto {
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()

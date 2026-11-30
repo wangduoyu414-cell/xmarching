@@ -19,7 +19,7 @@
 
 | 工作包 | 优先级 | 顺序 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |
 |---|---|---|---|---|---|
-| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：916 操作（894 实现、22 沿用），契约与类型同步；`industry-{openapi-final,rules-contract,types}.log`。FR-34 公开 GET 的 lang 及严格参数校验通过，`fr34-{e2e,contract}.log`。FR-36 社区引用显示/链接完成，3 条流程、7 契约及类型通过，`fr36-{e2e,contract,api-types}.log`。 FR-37 公开专题契约核验、FR-38 说明对象名称/链接及整条隐藏完成；4 条流程（首次缺夹具后仅补跑新增用例）、10 条规则/契约和类型通过，`fr38-{e2e,e2e-targets,contract-rules,api-types}.log`，外部平台未实测。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
+| WP0.1 约定与契约 | P0 | 0–1 | 代码完成、本地流程完成：917 操作（895 实现、22 沿用），契约与类型同步；`industry-{openapi-final,rules-contract,types}.log`。FR-34 公开 GET 的 lang 及严格参数校验通过，`fr34-{e2e,contract}.log`。FR-36 社区引用显示/链接完成，3 条流程、7 契约及类型通过，`fr36-{e2e,contract,api-types}.log`。 FR-37 公开专题契约核验、FR-38 说明对象名称/链接及整条隐藏完成；4 条流程（首次缺夹具后仅补跑新增用例）、10 条规则/契约和类型通过，`fr38-{e2e,e2e-targets,contract-rules,api-types}.log`，外部平台未实测。 FR-46 地区/投递契约及公开履历 claimed 同步，`fr46-{openapi-final,rules-contract,api-types-final}.log`。 | 核对中：学堂用到的接口已按页面核对（身份、学校与入团、家长、课程、课时、进度、底栏、通知），缺口记为 FR-17–21；社区档案页的接口做页面时核对 | — |
 | WP0.2 技术实测 | P0 | 13 | 海报渲染及共用登录本地流程完成；`server/.local/phase0-poster/results.json`、`server/.local/phase0-learn/http-results.json`。200 客户端 API 负载、恢复与告警本地完成，见 WP4.2；真实平台及微信真机未验。 | 微信内姿态帧率、iOS 录像录音：未开始 | 内容安全、TRTC、服务号：待账号 |
 | WP0.3 数据盘点与实体草稿 | P0 | 4 | 代码完成、本地流程完成：历史档案转换及重放不覆盖人工数据；`history-e2e.log`, `history-{applied,replayed}.json`。北京未执行转换。 | — | — |
 | WP0.4 设计稿 | P0 | 6 | — | 改为直接做真页面；学堂首页和课程页先给你看 | — |
@@ -55,7 +55,7 @@
 | WP2.13 频道与聊天 | P1 | 9 | 代码完成、本地流程完成：频道、私聊、审批及 FR-42 名册入口；2 条 IM 流程、10 条规则/契约、类型及 DEV 同团老师→学生开聊 200 通过。`fr42-{e2e,rules-contract,preview,dev-http-final}.log`（首次手工请求漏幂等头，补齐后通过）；FR-42 已随第 3 批 `a985a78` 部署，外部 IM 仅 MOCK、未实测。 | 本地通过（`b0947e0`、`06d9208`、`83fee71`）：消息分聊天和通知；频道、私聊、私聊请求同意或屏蔽、撤回、保密频道水印；被开关挡住时说明是哪项；乐团名册里点同团成员私信；家长看私聊对象名单 | 即时通讯：待账号 |
 | WP2.14 教师工作台 v1 `/learn/teach` | P0 | 6 | 代码完成、本地流程完成：出勤、请假、作业与营名单接口；FR-31 本机老师双范围权限及可播放作业演示通过，`fr31-{http,replay,guards}.log`。原接口已部署北京；本机演示不部署，外部录像待真机。 | v1 完成（`3bb469f`、`834a580`）：`/learn/teach` 出勤、请假、作业、待点评、学习营营员；布置作业、作业详情、逐拍点评编辑器。待：毕业、直播排课（随第 5 批） | — |
 | WP3.1 赛季清单 | P0 | 8 | 代码完成、本地流程完成：报名生成、指派/依赖、需求关联、提醒与后台；51 迁移，1 关键端到端、2 规则单元、6 契约及后台保存通过，见 `checklists-{e2e-accepted,unit-contract,contract,ui-cleanup}.log`。外部平台实测不涉及；知识卡关联已在步骤 12 接通，见 knowledge-e2e.log。 | 未开始 | — |
-| WP3.2 机会与招募 | P0 | 8 | 代码完成、本地流程完成：机会审核、私密投递、家长同意与履历确认；`opportunities-{e2e,unit-contract,ui-cleanup}.log`。 | 部分：官网机会列表与详情（`55eaa7f`）；学堂投递随第 4 批 | — |
+| WP3.2 机会与招募 | P0 | 8 | 代码完成、本地流程完成：机会审核、私密投递、家长同意与履历确认，FR-46 投递人脱敏/认证、公开地区、未公开乐团提示及本机账号已补齐。2 条关键流程（修复已有履历 claimed 契约遗漏后仅重跑成年流程）、10 条规则/契约、类型/lint 和 DEV 账号/地区读取通过，`fr46-{e2e,e2e-adult-final,rules-contract,api-types-final,accounts-http,regions-http-final}.log`；待下批部署，外部平台不涉及。 | 部分：官网机会列表与详情（`55eaa7f`）；学堂投递随第 4 批 | — |
 | WP3.3 履历与证书导出 | P0 | 10 | 代码完成、本地流程完成：57 迁移、逐项隐私、PDF/海报与可撤销核验、后台记录证明；1 端到端、8 规则/契约、后台构建与实际文件生成通过，`resume-{e2e,rules-contract,admin-build,final-seed-render}.log`。外部平台不涉及；北京扫码及 Linux 字体待联合验收。 | 本地通过（`8bf7e71`）：学堂 `/me/resume` 分组、逐条可见范围、PDF/海报导出、核验链接、收回；官网 `/verify` 显示有效和已撤销 | — |
 | WP3.4 评价 | P1 | 8 | 代码完成、本地流程完成：成交评价、回复、审核与举报；`matching-final-e2e.log`。 | 未开始 | — |
 | WP3.5 平台收款模式 | P1 | 10 | 代码完成、本地流程完成：58 迁移、开户/收款/分账/争议退款及后台；2 条关键流程、8 规则/契约、后台构建与演示幂等通过，`settlements-{e2e-first,e2e-split,rules-contract,admin-build,seed}.log`（初轮一处状态码断言修正，仅续跑该流程）。外部平台实测未完成：收款、开户、分账均 MOCK；前台刷新未验收。 | 未开始 | 支付分账：待开通 |
