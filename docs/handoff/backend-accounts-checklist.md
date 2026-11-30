@@ -50,7 +50,7 @@
 5. **腾讯云即时通讯 IM**
    - **申请/字段**：IM 应用、SDKAppID、UserSig 签名密钥、REST 管理员 UserID、区域及回调安全配置。[应用与签名](https://cloud.tencent.com/document/product/269/124920)、[回调接入](https://cloud.tencent.com/document/product/269/2570)。
    - **回调/配置**：真实代码已接，生产 `IM_PROVIDER=OFF`；接入时用 `TENCENT_IM`，填写 `IM_SDK_APP_ID`、`IM_USER_SIG_KEY`、独立 `IM_ADMIN_ID`、`IM_CALLBACK_TOKEN`（32～128 位）。目前限中国区。原生地址 `https://xmarching.wangduoyu.online/api/internal/tencent-im/callback`；启用单聊/群聊发送前后、建群前、申请/邀请入群前回调；发送前失败必须拒绝，并禁用客户端跳过回调/审核。核对控制台后才设 `IM_CALLBACK_GUARDS_CONFIRMED=true`；所需发送前回调套餐由云管理员确认并申请，不自行开通付费。MOCK 桥接不能填入控制台。后台 `/ecosystem/im` 查看待核对记录；签名依据[原生回调说明](https://cloud.tencent.com/document/product/269/1522)，撤回逐条核对[结果码](https://cloud.tencent.com/document/product/269/12341)。
-   - **实测**：WP2.13 学校关闭后跨团消息拦截、审核后实时更新、撤回与离群 60 秒内移除、SDK 直接发消息/自建群/拉人被拒、群聊无离线打扰；模拟投递响应丢失后原生回调只恢复一次，永久丢失时人工核对、不重发。SDK 只接更新通知，正文/文件必须重新请求平台权限接口；真实保密预览另验，家长只看联系对象。尚无真实账号验收。
+   - **实测**：WP2.13 学校关闭后跨团消息拦截、审核后实时更新、撤回与离群 60 秒内移除、SDK 直接发消息/自建群/拉人被拒、群聊无离线打扰；模拟投递响应丢失后原生回调只恢复一次，永久丢失时人工核对、不重发。SDK 只接更新通知，正文/文件必须重新请求平台权限接口；保密预览已接，真机验图片/PDF/音视频水印、链接过期、关闭频道即时拒绝及前台隐藏下载/转发按钮；不能保证防截屏/另存，家长只看联系对象。尚无真实账号验收。
 
 6. **阿里云内容安全**
    - **申请/字段**：认证账号开通内容审核增强版的文本、图片、视频（录音需要时含音频）；最小权限 RAM AccessKeyId/Secret、服务区域/Endpoint、业务审核服务或策略标识。[服务接入](https://help.aliyun.com/zh/document_detail/477720.html)。

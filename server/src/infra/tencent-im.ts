@@ -218,7 +218,4 @@ export class TencentIm implements ImProvider {
   verifyCallback() {
     return false;
   }
-  async protectedPreview(): ReturnType<ImProvider['protectedPreview']> {
-    throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'PROTECTED_PREVIEW_NOT_READY' });
-  }
 }

@@ -7,6 +7,8 @@ import { randomUUID, createHmac, createHash } from 'node:crypto';
 import { Env } from '../src/config/env';
 import { TencentIm } from '../src/infra/tencent-im';
 import { ImProviders } from '../src/infra/im-provider';
+import { Providers } from '../src/infra/providers';
+import sharp from 'sharp';
 import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
@@ -255,6 +257,14 @@ describe('IM policies, current membership and confidential access', () => {
         status: 'READY',
       },
     });
+    await app.get(Providers).storage.putObject(
+      'PRIVATE',
+      'tests/im/' + run + '.png',
+      await sharp({ create: { width: 400, height: 200, channels: 3, background: '#ffffff' } })
+        .png()
+        .toBuffer(),
+      'image/png',
+    );
     await app.init();
     contract = new ResponseContract(document(app));
     for (const id of [admin, ...users]) {
@@ -321,6 +331,7 @@ describe('IM policies, current membership and confidential access', () => {
         });
       else await db.client.policySetting.deleteMany({ where: visibilityWhere });
       await db.client.file.deleteMany({ where: { id: file } });
+      await app.get(Providers).storage.deleteObject('PRIVATE', 'tests/im/' + run + '.png');
       await db.client.scopeRole.deleteMany({ where: { scopeId: { in: teams } } });
       await db.client.teamMember.deleteMany({ where: { teamId: { in: teams } } });
       await db.client.schoolAffiliation.deleteMany({ where: { schoolId: school } });
@@ -703,11 +714,26 @@ describe('IM policies, current membership and confidential access', () => {
     const preview = (await http(minor, 'get', `im/messages/${media.id}/file`).expect(200)).body
       .data;
     expect(preview).toMatchObject({
-      provider: 'MOCK',
+      provider: 'PRIVATE_PREVIEW',
       downloadAllowed: false,
       forwardAllowed: false,
     });
-    expect(preview).not.toHaveProperty('previewUrl');
+    expect(preview.previewMime).toBe('image/png');
+    const previewPath = new URL(preview.previewUrl).pathname + new URL(preview.previewUrl).search;
+    const readPreview = (who: string) =>
+      request(app.getHttpServer())
+        .get(previewPath)
+        .set('Cookie', cookies[who])
+        .set('User-Agent', ua);
+    const bytes = await readPreview(minor)
+      .expect(200)
+      .expect('Content-Type', /image\/png/);
+    expect(bytes.body.length).toBeGreaterThan(100);
+    await readPreview(minor).set('Range', 'bytes=0-15').expect(206).expect('Content-Length', '16');
+    await readPreview(adult).expect(404);
+    await db.client.imChannel.update({ where: { id: group.id }, data: { status: 'ARCHIVED' } });
+    await readPreview(minor).expect(403);
+    await db.client.imChannel.update({ where: { id: group.id }, data: { status: 'ACTIVE' } });
     expect(preview.watermark).toContain(minor.slice(-8));
     await http(adult, 'get', 'files/' + file + '/url').expect(404);
     await http(minor, 'post', 'im/messages', {

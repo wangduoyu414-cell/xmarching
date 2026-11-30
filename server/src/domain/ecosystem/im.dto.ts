@@ -118,6 +118,8 @@ export class ImFileDto {
   @ApiProperty() provider!: string;
   @ApiPropertyOptional() previewUrl?: string;
   @ApiPropertyOptional() simulation?: string;
+  @ApiPropertyOptional({ enum: ['image/png', 'application/pdf', 'video/mp4'] })
+  previewMime?: string;
   @ApiPropertyOptional() watermark?: string;
   @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
   @ApiProperty() downloadAllowed!: boolean;

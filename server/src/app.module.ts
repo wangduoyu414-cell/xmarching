@@ -53,6 +53,7 @@ import { PlanCompanionAdminController } from './api/admin/plan-companion.control
 import { Im } from './domain/ecosystem/im';
 import { ImAccess } from './domain/ecosystem/im-access';
 import { ImProviders } from './infra/im-provider';
+import { ImPreview } from './infra/im-preview';
 import { PlanImPublicController } from './api/public/plan-im.controller';
 import { PlanImAdminController } from './api/admin/plan-im.controller';
 import { Live } from './domain/ecosystem/live';
@@ -585,6 +586,7 @@ import { CommunityProviders } from './infra/community-providers';
     Im,
     ImAccess,
     ImProviders,
+    ImPreview,
     OrgCenter,
     Enrollments,
     PublicEvents,

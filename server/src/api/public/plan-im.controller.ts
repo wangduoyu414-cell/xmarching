@@ -10,7 +10,10 @@ import {
   Param,
   Req,
   Header,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { ApiCloudMedia, sendCloudMedia } from '../../common/cloud-media';
 import { ApiTags, ApiOperation, ApiExtension, ApiHeader } from '@nestjs/swagger';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { ApiDataResponse } from '../../common/openapi';
@@ -191,6 +194,25 @@ export class PlanImPublicController {
   @ApiDataResponse(ImFileDto)
   file(@Req() req: HttpRequest, @Param('id') id: string) {
     return this.im.file(req.principal!, id);
+  }
+  @Get('im/messages/:id/preview')
+  @ApiOperation({
+    operationId: 'PlanImPublicController_preview',
+    summary: 'Authenticated short-lived watermarked derivative; original file is never returned',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiCloudMedia()
+  async preview(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query('token') token: string,
+    @Res() res: Response,
+  ) {
+    const media = await this.im.preview(req.principal!, id, token, req.headers.range);
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; frame-ancestors 'self'");
+    sendCloudMedia(res, media);
   }
   @Post('im/messages/:id/recall')
   @Header('Cache-Control', 'no-store')

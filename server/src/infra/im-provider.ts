@@ -34,11 +34,6 @@ export interface ImProvider {
     timestamp: string;
     signature: string;
   }): boolean;
-  protectedPreview(input: {
-    fileId: string;
-    watermark: string;
-    expiresAt: string;
-  }): Promise<{ provider: string; previewUrl?: string; simulation?: string }>;
 }
 @Injectable()
 export class ImProviders {
@@ -54,7 +49,6 @@ export class ImProviders {
         group: off,
         deliver: off,
         recall: off,
-        protectedPreview: off,
         verifyCallback: () => false,
       };
     }
@@ -88,9 +82,5 @@ export class ImProviders {
         .digest();
       return timingSafeEqual(digest, Buffer.from(signature, 'hex'));
     },
-    protectedPreview: async ({ watermark }) => ({
-      provider: 'MOCK',
-      simulation: '模拟保密预览；未解密或展示原文件。' + watermark,
-    }),
   };
 }

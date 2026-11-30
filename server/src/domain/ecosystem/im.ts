@@ -11,6 +11,7 @@ import { Jobs } from '../../jobs/jobs';
 import { ImProviders } from '../../infra/im-provider';
 import { TencentIm, TencentImError } from '../../infra/tencent-im';
 import { Env } from '../../config/env';
+import { ImPreview } from '../../infra/im-preview';
 import { CommunityProviders } from '../../infra/community-providers';
 import { Providers } from '../../infra/providers';
 import { Principal } from '../auth/sessions';
@@ -64,6 +65,7 @@ export class Im implements OnApplicationBootstrap {
     private readonly files: Files,
     private readonly jobs: Jobs,
     private readonly env: Env,
+    private readonly previews: ImPreview,
   ) {
     jobs.register('im.dispatch', () => this.dispatch());
     jobs.register('im.expire', () => this.expire());
@@ -801,7 +803,7 @@ export class Im implements OnApplicationBootstrap {
       return this.messageView(tx, p, row);
     });
   }
-  async file(p: Principal, id: string) {
+  private async fileContext(p: Principal, id: string, log = false) {
     return this.access.run(p, false, async (tx) => {
       const m = await this.access.readableMessage(tx, p, id),
         f =
@@ -814,34 +816,75 @@ export class Im implements OnApplicationBootstrap {
         protection = c
           ? await this.protection(tx, c, p.id)
           : { downloadAllowed: true, forwardAllowed: true };
-      const expiresAt = new Date(Math.min(Date.now() + 60000, +m.expiresAt)).toISOString();
-      if (c?.space.tier === 'CONFIDENTIAL')
+      if (log && c?.space.tier === 'CONFIDENTIAL')
         await tx.imAccessLog.create({
           data: { id: ulid(), userId: p.id, channelId: c.id, messageId: id, action: 'PREVIEW' },
         });
-      if (!protection.downloadAllowed)
-        return {
-          fileId: f.id,
-          ...(await this.providers.im.protectedPreview({
-            fileId: f.id,
-            watermark: 'watermark' in protection ? String(protection.watermark) : '',
-            expiresAt,
-          })),
-          expiresAt,
-          ...protection,
-        };
+      const key = [
+        p.id,
+        id,
+        m.version,
+        f.id,
+        protection.downloadAllowed,
+        protection.forwardAllowed,
+        'watermark' in protection,
+      ].join(':');
+      return { m, f, protection, key };
+    });
+  }
+  async file(p: Principal, id: string) {
+    const { m, f, protection, key } = await this.fileContext(p, id, true);
+    if (!protection.downloadAllowed) {
+      const mark =
+        'watermark' in protection
+          ? `XMARCHING USER ${p.id.slice(-8)} ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`
+          : '';
+      const preview = await this.previews.prepare(key, f, mark, +m.expiresAt);
+      if ((await this.fileContext(p, id)).key !== key) throw new BizException('FORBIDDEN');
       return {
         fileId: f.id,
-        provider: 'STORAGE',
-        previewUrl: await this.media.storage.signGetUrl(
-          f.bucket,
-          f.objectKey,
-          Math.max(1, Math.floor((+new Date(expiresAt) - Date.now()) / 1000)),
-        ),
-        expiresAt,
+        provider: 'PRIVATE_PREVIEW',
+        previewUrl: `${this.env.get('APP_BASE_URL').replace(/\/$/, '')}/api/v1/im/messages/${id}/preview?token=${preview.token}`,
+        previewMime: preview.mime,
+        expiresAt: new Date(preview.expiresAt).toISOString(),
         ...protection,
       };
-    });
+    }
+    const expiresAt = new Date(Math.min(Date.now() + 60000, +m.expiresAt)).toISOString();
+    return {
+      fileId: f.id,
+      provider: 'STORAGE',
+      previewUrl: await this.media.storage.signGetUrl(
+        f.bucket,
+        f.objectKey,
+        Math.max(1, Math.floor((+new Date(expiresAt) - Date.now()) / 1000)),
+      ),
+      expiresAt,
+      ...protection,
+    };
+  }
+  async preview(p: Principal, id: string, token: string, range?: string) {
+    const { key } = await this.fileContext(p, id),
+      item = this.previews.get(token, key);
+    const size = item.data.length;
+    let start = 0,
+      end = size - 1;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match || (!match[1] && !match[2])) throw new BizException('VALIDATION_FAILED');
+      start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+      end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : end;
+      if (![start, end].every(Number.isSafeInteger) || start < 0 || start > end)
+        throw new BizException('VALIDATION_FAILED');
+    }
+    return {
+      mime: item.mime,
+      size,
+      start,
+      end,
+      partial: !!range,
+      data: item.data.subarray(start, end + 1),
+    };
   }
   async recall(p: Principal, id: string, version: number) {
     const result = await this.access.run(p, true, async (tx) => {
