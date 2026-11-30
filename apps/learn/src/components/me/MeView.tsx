@@ -185,7 +185,7 @@ export function MeView() {
         <h2 className="title mb-2 text-[1.0625rem]">对接与市场</h2>
         <ul className="card-flat divide-y divide-line">
           {[
-            ['机会与投递', '/opportunities'],
+            ['机会与投递', '/opportunities?tab=applied'],
             ['需求单', '/requests'],
             ['我的机构', '/org'],
             ['作品市场', '/market'],

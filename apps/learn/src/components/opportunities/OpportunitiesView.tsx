@@ -21,13 +21,14 @@ import {
 import { VISIBILITIES, VISIBILITY, type Visibility } from '@/lib/records';
 import { regionName } from '@/lib/region';
 import { siteHref, useMe } from '@/lib/session';
+import { Browse } from './Browse';
 import { Postings } from './Postings';
 
-type Tab = 'applied' | 'posted';
+export type Tab = 'browse' | 'applied' | 'posted';
 
 /**
- * 机会（09 §3.10、10 号计划 WP3.2）：官网列出机会，投递在这里完成；投递只给发布方看。
- * 从官网“投递”进来带 `?apply=机会 id`。发过机会的乐团管理员、机构成员在“我发布的”里看投递。
+ * 机会（09 §3.10、10 号计划 WP3.2）：默认“找机会”（表演者底栏第一格就是这里），投递只给发布方看。
+ * 从官网“投递”、社区内容流进来带 `?apply=机会 id`。发过机会的乐团管理员、机构成员在“我发布的”里看投递。
  */
 export function OpportunitiesView({ applyId, tab }: { applyId?: string; tab: Tab }) {
   const { me, loading } = useMe();
@@ -52,40 +53,39 @@ export function OpportunitiesView({ applyId, tab }: { applyId?: string; tab: Tab
       ) : (
         <>
           {applyId && <ApplyPanel id={applyId} me={me} />}
-          {canPost && (
-            <div role="tablist" className="flex gap-2 px-4 pt-4">
-              {(
-                [
-                  ['applied', '我的投递'],
-                  ['posted', '我发布的'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === key}
-                  onClick={() =>
-                    router.replace(
-                      key === 'applied' ? '/opportunities' : '/opportunities?tab=posted',
-                    )
-                  }
-                  className={clsx(
-                    'h-9 rounded-[3px] px-4 text-sm font-semibold',
-                    tab === key
-                      ? 'bg-navy text-white'
-                      : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          {canPost && tab === 'posted' ? (
+          <div role="tablist" className="flex gap-2 px-4 pt-4">
+            {(
+              [
+                ['browse', '找机会'],
+                ['applied', '我的投递'],
+                ...(canPost ? [['posted', '我发布的'] as const] : []),
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() =>
+                  router.replace(key === 'browse' ? '/opportunities' : `/opportunities?tab=${key}`)
+                }
+                className={clsx(
+                  'h-9 rounded-[3px] px-4 text-sm font-semibold',
+                  tab === key
+                    ? 'bg-navy text-white'
+                    : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'posted' && canPost ? (
             <Postings items={posted.data.items} />
-          ) : (
+          ) : tab === 'applied' ? (
             <MyApplications me={me} />
+          ) : (
+            <Browse me={me} />
           )}
         </>
       )}
@@ -164,7 +164,14 @@ function ApplyPanel({ id, me }: { id: string; me: Me }) {
         {regionName(o.regionCode) && ` · ${regionName(o.regionCode)}`}
       </p>
       <h2 className="title mt-1 text-[1.125rem] leading-snug">{o.title}</h2>
-      <p className="mt-1 text-xs text-faint">{DAY.format(new Date(o.deadline))} 截止</p>
+      <p className="mt-1 text-xs text-faint">
+        {DAY.format(new Date(o.startsAt))}
+        {o.endsAt.slice(0, 10) !== o.startsAt.slice(0, 10) && `–${DAY.format(new Date(o.endsAt))}`}
+        {o.compensation && ` · ${o.compensation}`} · {DAY.format(new Date(o.deadline))} 截止
+      </p>
+      {o.description && (
+        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{o.description}</p>
+      )}
       {o.requirements && (
         <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">
           {o.requirements}
@@ -172,7 +179,7 @@ function ApplyPanel({ id, me }: { id: string; me: Me }) {
       )}
       {apply.data ? (
         <p className="mt-3 rounded-[3px] bg-lv-soft px-3 py-2 text-sm text-lv-deep">
-          已投递。发布方查看、入围或录用时会通知你，进度在下面“我的投递”里。
+          已投递。发布方查看、入围或录用时会通知你，进度在“我的投递”里。
         </p>
       ) : closed ? (
         <p className="mt-3 text-sm text-muted">这个机会已经截止。</p>
