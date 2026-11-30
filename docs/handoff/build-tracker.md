@@ -8,6 +8,8 @@
 - 后端证据写在对应格；下列日志路径均相对 `server/.local/full-plan/`。外部平台未实测的保持待账号/设备，不用本地或 MOCK 代替。
 - 北京验收站（2026-11-29）：第 3 批四应用统一 `a985a78`（含 Claude 第 3 批、FR-39～44）。更新前备份并校验；无新迁移，70 迁移、19 开关全关、未 seed，43 项入口/资源/API/后台会话检查通过，运行日志无 error/5xx；`beijing-batch3-{backup-verify,cutover,http,finalize,runtime-errors}.log`。保留第 2 批可回退版本，根卷余约 0.91 GiB；关闭功能业务/真机未验，见 [验收站维护](../../deploy/beijing-acceptance/README.md)。
 
+- 第 4 批部署受阻（2026-11-30）：候选 `d295f38` 四应用 Linux amd64 镜像已本机构建通过，空间核算需 0.955 GiB，实有 0.944 GiB（含原定 600 MiB 运行余量，差约 11.2 MiB）。遵照本次“空间不足就停止”，未上传、备份或切换，未清理/扩盘；北京仍为上方第 3 批。建议先释放至少 100 MiB 再复查，`beijing-batch4-{preflight,capacity,capacity-remote,transfer-plan,stopped}.log`。部署后补三项本机商贸演示数据。
+
 ## 进行中的两条线
 
 | 线 | 后端与后台（GPT） | 官网与学堂（Claude） | 外部实测 |

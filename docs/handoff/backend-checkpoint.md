@@ -2,6 +2,7 @@
 
 更新：2026-11-30（北京时间）。后端支持模式；FR-20～47 已处理，继续优先响应前台第 4 批联调。
 
+- **当前任务／空间阻塞**：第 4 批候选 `d295f38955100365a00cb637713fad6d77ec9855` 的 API/官网/学堂/后台 amd64 镜像均已本机构建，未上传北京。2026-11-30 实测根卷可用 1,013,841,920 字节（0.944 GiB），本批压缩层 91,210,782 + 展开层 243,389,440 + 源码 42,447,202 + 传输包 19,417,536 + 600 MiB 运行余量，需 1,025,610,560 字节（0.955 GiB），差 11.2 MiB；按负责人“空间不够就停下来”指示停止，未清理/扩盘、未备份/安装/切换。建议释放至少 100 MiB 后重新查空间再备份部署；本机构建及清单留在 `.local/full-plan/beijing-batch4-d295f3895510/`，证据 `beijing-batch4-{preflight,capacity,capacity-remote,transfer-plan,stopped}.log`。部署后仍需补：原创作者模拟收款、可开通创作者的认证账号、机构 READY 收款的平台代收成交；保留 Claude 的现有投递/报价/成交。
 - **范围**：server、contracts、deploy、apps/admin、packages/api-types、后端交接文档。官网/学堂归 Claude；不动其在途改动，不 push、不提交 .env。正式上线另行决定。
 - **北京第 3 批完成**：四应用统一 `a985a782b21a8a202c52b460fd4b9aba8375ae29`，current 为 `/srv/xmarching/releases/a985a782b21a`。70 迁移、19 新开关全关、未 seed，原 5 文章/1 用户保留；FR-39～44 已入包。更新前备份 `xmarching-20261129T205129Z-2400186.sql.gz` 的 SHA/gzip 通过；无新迁移，沿用当日第 2 批隔离恢复证据，未重复恢复。
 - **部署证据**：43 项 HTTPS 入口/资源/API/后台登录读取退出通过，启动及请求日志无 error/5xx；`server/.local/full-plan/beijing-batch3-{backup-verify,cutover,http,finalize,runtime-errors}.log`。本批为兼容应用更新，可在开关关闭时回退第 2 批 `8fc3535`；不能回切迁移 70 以前的 API。临时 registry/SSH 通道收尾关闭。
