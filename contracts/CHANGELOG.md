@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 微信服务号订阅通知
+
+- `GET /me/wechat-subscriptions` 返回当前账号可订阅的通知 key、原生 templateId、是否需真实微信登录和保守的一次额度。授权只能来自原生签名事件，前台的“同意”结果不能直接加额度；`WECHAT_NOTIFY_MODE` 默认 OFF。
+- 复用后台通知模板，新增 `WECHAT_SUBSCRIBE` 渠道，key 支持现有小写业务键，providerTemplateCode 填获批订阅模板 ID；body 为 2–5 个 thing/phrase/date/time 字段的 JSON，只允许静态文案及 `{{date}}`。不会将私有通知正文、人员名称或内容链接发送给微信。已有社区周报仍先写站内通知，provider 改为 INBOX，原生投递另行记录。
+- `GET/POST /api/internal/wechat/callback` 支持接入验证、安全模式 AES/SHA1、一次订阅/拒收/取消关注及发送回执。按真实 AppID 绑定 OAuth 身份，重复或过期事件不增加额度；免打扰推迟，未知发送不重试。订阅只维护一个待用额度，不开放长期自动通知。
+- 后台 `/wechat-notices`、`/wechat-notices/receipts` 分开显示投递和回执。ACCEPTED 仅表示 bizsend 接口受理；供应商没有返回可关联本地请求的 MsgID，不能靠时间匹配宣称已送达。记录保留 90 天；账号注销清除本地投递及已绑定订阅。迁移 82；真实账号、模板资格及真机到达尚未验，未部署北京。
+
 ## 2026-11-30 · 企业微信客服原生事件
 
 - 迁移 81 增客服消息游标与咨询来源记录；原客服链接/scene_param 保持不变。新增原生 GET/POST `/api/internal/wecom/callback`（安全模式 SHA1/AES 验签解密）和后台 `GET /customer-service-events`，后台客服页增“咨询来源”页签。

@@ -291,6 +291,71 @@ export function DeskPage({ node }: { node: MenuNode }) {
         ]}
       />
     );
+  else if (path === '/settings/notification-templates')
+    panel = (
+      <Tabs
+        items={[
+          {
+            key: 'templates',
+            label: pick(['通知模板', 'Templates']),
+            children: (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  message={pick([
+                    '服务号选 WECHAT_SUBSCRIBE：正文填 JSON，如 {"thing1":"有新的学习提醒","date2":"{{date}}"}；只发送静态文案和日期。用户须主动订阅，每次授权最多发一条；测试也遵守此规则。',
+                    'WECHAT_SUBSCRIBE uses JSON static fields, e.g. {"thing1":"Learning update","date2":"{{date}}"}. A native user subscription is required for each message, including tests.',
+                  ])}
+                />
+                <ResourceTable resource={resources[path]} />
+              </>
+            ),
+          },
+          {
+            key: 'delivery',
+            label: pick(['服务号投递', 'WeChat sends']),
+            children: (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  message={pick([
+                    'ACCEPTED 仅表示接口受理；UNCERTAIN 须人工核对，不自动重发。原生回执没有可核实的本地记录关联，单独展示，不推断用户已收到。',
+                    'ACCEPTED is API acceptance only. Uncertain sends are not retried. Native receipts are shown separately; delivery is not inferred.',
+                  ])}
+                />
+                <ResourceTable
+                  resource={{
+                    list: 'wechat-notices',
+                    columns: [
+                      'createdAt',
+                      'userId',
+                      'notificationId',
+                      'templateId',
+                      'status',
+                      'errorCode',
+                    ],
+                  }}
+                />
+              </>
+            ),
+          },
+          {
+            key: 'receipts',
+            label: pick(['原生回执', 'Native receipts']),
+            children: (
+              <ResourceTable
+                resource={{
+                  list: 'wechat-notices/receipts',
+                  columns: ['createdAt', 'templateId', 'vendorMessageId', 'result'],
+                }}
+              />
+            ),
+          },
+        ]}
+      />
+    );
   else if (path === '/settings/site') panel = <SettingsDesk />;
   else if (path === '/settings/currencies') panel = <FxDesk />;
   else if (path === '/review/results') panel = <ResultsDesk />;

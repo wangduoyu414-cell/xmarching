@@ -8,6 +8,7 @@ import { validateRtc } from './rtc';
 import { validateCompanion } from './companion';
 import { validateOpsDigest } from './ops-digest';
 import { validateIm } from './im';
+import { validateWechatNotify } from './wechat-notify';
 import { validateWecom } from './wecom';
 
 const required = [
@@ -320,6 +321,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   }
   validateIm(env, errors);
   validateWecom(env, errors);
+  validateWechatNotify(env, errors);
   if (errors.length) throw new Error(`Configuration invalid:\n${errors.join('\n')}`);
   return env;
 }

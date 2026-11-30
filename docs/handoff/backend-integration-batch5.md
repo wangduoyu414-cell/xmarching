@@ -106,3 +106,9 @@ FR-48/54 接法不变，recommended 已区别于 latest；sectionCode 对自然�
 ## 首页改版补充演示（2026-11-30，仅本机）
 
 学校乐团新增已确认报名的「学校行进交流日」`0000000000EE59EAAF12B72A0F`（12 月 14 日），清单 `0000000000038D8D5679CF2966`：老师负责核对名单，12 月 3 日北京日末截止；出发安排依赖名单完成，12 月 5 日截止。两项保留 TODO 供前台勾选，season/matching 开启。老师与 Demo minor 已同意私聊 `01M8M25Y30J72R4NSN852XP75P` 增两条明确演示消息，老师列表可见最后预览与 1 条未读。`dev-redesign-preview` 只补缺，重复执行新增消息 0；`redesign-http.json` 已核对实际我的赛事、清单统计、聊天预览和 CARD 摘要。北京不导入。
+
+## 服务号订阅通知接法（2026-11-30）
+
+`GET /api/v1/me/wechat-subscriptions`：OFF 返回空数组；真实模式返回当前语言模板的 `{key, templateId, requiresWechatLogin, remaining:0|1}`。按微信开放标签 `wx-open-subscribe` 让用户主动选择，不能调用本站接口伪造授权；登录身份须是同一 AppID 的真实 WECHAT_MP。每次原生授权最多一条，拒收/取消关注停止后续发送；前台不需轮询投递。课程/作业等已有站内通知、人工批准的 `follow_digest` 周报，配置对应 key 的服务号模板后由后台每分钟处理最近 24 小时记录。通知点击仅到 `/learn/me`，不外发私有正文。
+
+后台“通知模板”选 WECHAT_SUBSCRIBE，body 例 `{"thing1":"有新的学习提醒","date2":"{{date}}"}`，模板获批字段须对应。投递页的 ACCEPTED 是微信接口受理，不能显示“用户已收到”；UNCERTAIN 人工核对，不自动重发。原生回执单列，不能按接近时间强行关联。实际开放标签、获批模板及微信到达仍须账号/真机验收；当前本机/生产默认 OFF，无真实通知。

@@ -912,7 +912,7 @@ describe('community publishing and governance', () => {
     expect(await db.client.notification.count({ where: { id: draft.id } })).toBe(1);
     expect(
       (await db.client.communityDigest.findUniqueOrThrow({ where: { id: draft.id } })).provider,
-    ).toBe('MOCK');
+    ).toBe('INBOX');
     const trust = (await http(admin, 'get', 'trust-levels/' + users[2]).expect(200)).body.data;
     await http(admin, 'patch', 'trust-levels/' + users[2], {
       version: trust.version,

@@ -4,7 +4,6 @@ import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import { CommunityDigest } from '../../generated/prisma/client';
-import { CommunityProviders } from '../../infra/community-providers';
 import { Jobs } from '../../jobs/jobs';
 import { Principal } from '../auth/sessions';
 import { lockConfiguration } from '../site/configuration';
@@ -24,7 +23,6 @@ export class CommunityProgress implements OnApplicationBootstrap {
     private readonly community: Community,
     private readonly moderation: CommunityModeration,
     private readonly jobs: Jobs,
-    private readonly providers: CommunityProviders,
   ) {
     jobs.register('community.trustDaily', () => this.computeAll());
     jobs.register('community.weeklyDigest', () => this.digestTick());
@@ -413,18 +411,13 @@ export class CommunityProgress implements OnApplicationBootstrap {
               link: '/learn/community',
             },
           });
-          // The transport receives only internal references, never private post text or an audience snapshot.
-          const delivery = await this.providers.digest.deliver({
-            requestId: row.id,
-            userId,
-            notificationId: row.id,
-          });
+          // Native subscription delivery follows this committed inbox notification separately.
           await tx.communityDigest.update({
             where: { id: row.id },
             data: {
               status: 'SENT',
               sentAt: now,
-              provider: delivery.provider,
+              provider: 'INBOX',
               version: { increment: 1 },
             },
           });

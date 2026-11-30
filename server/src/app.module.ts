@@ -1,3 +1,10 @@
+import { WechatNotify } from './infra/wechat-notify';
+import { WechatNotifications } from './domain/notifications/wechat-notifications';
+import { WechatNotifyController } from './api/wechat-notify.controller';
+import {
+  WechatSubscriptionController,
+  AdminWechatNoticesController,
+} from './api/wechat-subscriptions.controller';
 import { AliyunSafety } from './infra/aliyun-safety';
 import { CloudBand } from './domain/courses/cloud-band';
 import { CloudBandPublicController } from './api/public/cloud-band.controller';
@@ -459,6 +466,9 @@ import { CommunityProviders } from './infra/community-providers';
     MembershipsController,
     AdminMembershipLevelsController,
     AdminMembershipsController,
+    WechatNotifyController,
+    WechatSubscriptionController,
+    AdminWechatNoticesController,
     WecomCallbackController,
     AdminCustomerServiceEventsController,
     UserFilesController,
@@ -593,6 +603,8 @@ import { CommunityProviders } from './infra/community-providers';
     ImAccess,
     ImProviders,
     ImPreview,
+    WechatNotify,
+    WechatNotifications,
     WecomKf,
     CustomerServiceEvents,
     OrgCenter,

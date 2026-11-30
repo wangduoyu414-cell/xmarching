@@ -15,12 +15,6 @@ export interface ContentSafetyProvider {
     pending?: boolean;
   }>;
 }
-export interface DigestDeliveryProvider {
-  deliver(input: { requestId: string; userId: string; notificationId: string }): Promise<{
-    provider: string;
-    delivered: boolean;
-  }>;
-}
 export interface ClinicDraftProvider {
   draft(input: {
     requestId: string;
@@ -52,7 +46,7 @@ export class CommunityProviders {
       })),
     }),
   };
-  // These mocks exercise the workflow only; neither safety approval nor WeChat delivery is real.
+  // The mock exercises moderation only; approval is not a real safety check.
   readonly safety: ContentSafetyProvider = {
     inspect: async ({ text }) => ({
       provider: 'MOCK',
@@ -63,8 +57,5 @@ export class CommunityProviders {
           : 'PASS',
       reason: 'Local simulated content safety',
     }),
-  };
-  readonly digest: DigestDeliveryProvider = {
-    deliver: async () => ({ provider: 'MOCK', delivered: false }),
   };
 }

@@ -11,9 +11,9 @@ import {
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 import { NotificationTemplateChannel } from '../../generated/prisma/client';
-const CHANNELS = ['EMAIL', 'SMS', 'INBOX'];
+const CHANNELS = ['EMAIL', 'SMS', 'INBOX', 'WECHAT_SUBSCRIBE'];
 export class TemplateInputDto {
-  @ApiProperty() @Matches(/^[A-Z][A-Z0-9_]{0,59}$/) key!: string;
+  @ApiProperty() @Matches(/^[A-Za-z][A-Za-z0-9_]{0,59}$/) key!: string;
   @ApiProperty({ enum: CHANNELS }) @IsIn(CHANNELS) channel!: NotificationTemplateChannel;
   @ApiProperty() @IsString() @Length(2, 10) locale!: string;
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -21,7 +21,14 @@ export class TemplateInputDto {
   @IsString()
   @MaxLength(200)
   subject?: string | null;
-  @ApiProperty() @IsString() @Length(1, 30000) @Matches(/\S/) body!: string;
+  @ApiProperty({
+    description:
+      'WECHAT_SUBSCRIBE: JSON of 2–5 static thing/phrase/date/time fields; {{date}} is the only variable. No private notification text is forwarded.',
+  })
+  @IsString()
+  @Length(1, 30000)
+  @Matches(/\S/)
+  body!: string;
   @ApiPropertyOptional({ type: String, nullable: true })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()

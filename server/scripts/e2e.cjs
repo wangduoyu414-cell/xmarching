@@ -11,6 +11,7 @@ env.OPS_DIGEST_MODE='MOCK';
 env.TRTC_RECORDING_MODE='OFF';
 env.IM_PROVIDER='MOCK';
 env.WECOM_CS_MODE='OFF';
+env.WECHAT_NOTIFY_MODE='OFF';
 delete env.OPS_DIGEST_WECOM_WEBHOOK;
 env.ALIPAY_ENV='OFF';
 for(const args of [['exec','prisma','migrate','deploy'],['exec','node','--experimental-vm-modules','node_modules/jest/bin/jest.js','--runInBand','--config','jest.e2e.config.cjs',...process.argv.slice(2)]]){const r=spawnSync('pnpm',args,{stdio:'inherit',env});if(r.status!==0)process.exit(r.status??1);}

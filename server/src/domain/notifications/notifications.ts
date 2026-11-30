@@ -70,7 +70,7 @@ export class Notifications {
     userId?: string,
     tx?: Prisma.TransactionClient,
   ) {
-    if (template.channel === 'INBOX') {
+    if (template.channel === 'INBOX' || template.channel === 'WECHAT_SUBSCRIBE') {
       if (!userId) throw new BizException('VALIDATION_FAILED');
       await (tx ?? this.db.client).notification.create({
         data: {
@@ -78,7 +78,10 @@ export class Notifications {
           userId,
           key: template.key,
           title: renderTemplate(template.subject ?? template.key, params).slice(0, 200),
-          body: renderTemplate(template.body, params),
+          body:
+            template.channel === 'WECHAT_SUBSCRIBE'
+              ? '服务号订阅通知测试；仍须真实授权与订阅额度。'
+              : renderTemplate(template.body, params),
           link: params.link?.startsWith('/') && !params.link.startsWith('//') ? params.link : null,
         },
       });

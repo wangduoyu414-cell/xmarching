@@ -763,6 +763,7 @@ enum NewsletterSubscriberStatus {
 }
 
 enum NotificationTemplateChannel {
+  WECHAT_SUBSCRIBE
   SMS
   EMAIL
   INBOX
@@ -4859,4 +4860,43 @@ model ContentSafetyTask {
   @@index([expiresAt])
   @@index([fileId])
   @@map("content_safety_tasks")
+}
+
+model WechatSubscription {
+  id String @id @db.Char(64)
+  appId String @map("app_id") @db.VarChar(32)
+  openIdHash String @map("open_id_hash") @db.Char(64)
+  templateId String @map("template_id") @db.VarChar(64)
+  credits Int @default(0)
+  grantedAt DateTime @map("granted_at") @db.DateTime(3)
+  revokedAt DateTime? @map("revoked_at") @db.DateTime(3)
+  @@index([appId, openIdHash])
+  @@map("wechat_subscriptions")
+}
+model WechatNotice {
+  id String @id @db.Char(26)
+  appId String @map("app_id") @db.VarChar(32)
+  notificationId String @map("notification_id") @db.Char(26)
+  templateId String @map("template_id") @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  status String @db.VarChar(20)
+  errorCode String? @map("error_code") @db.VarChar(64)
+  notBefore DateTime @default(now()) @map("not_before") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@unique([appId, notificationId])
+  @@index([status, notBefore])
+  @@map("wechat_notices")
+}
+model WechatNoticeEvent {
+  id String @id @db.Char(64)
+  appId String @map("app_id") @db.VarChar(32)
+  openIdHash String @map("open_id_hash") @db.Char(64)
+  templateId String @map("template_id") @db.VarChar(64)
+  event String @db.VarChar(40)
+  vendorMessageId String? @map("vendor_message_id") @db.VarChar(64)
+  result String @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  @@index([createdAt])
+  @@map("wechat_notice_events")
 }

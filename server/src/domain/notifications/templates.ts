@@ -1,3 +1,4 @@
+import { wechatFields } from './wechat-rules';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -47,7 +48,13 @@ export class NotificationTemplates {
           const merged = { ...old, ...input };
           const locale = await tx.locale.findUnique({ where: { code: merged.locale! } });
           if (!locale) throw new BizException('LOCALE_NOT_SUPPORTED');
-          const body = this.rich.clean(merged.body!);
+          const body =
+            merged.channel === 'WECHAT_SUBSCRIBE' ? merged.body! : this.rich.clean(merged.body!);
+          if (merged.channel === 'WECHAT_SUBSCRIBE') {
+            wechatFields(body);
+            if (!/^[A-Za-z0-9_-]{1,50}$/.test(merged.providerTemplateCode ?? ''))
+              throw new BizException('VALIDATION_FAILED', 400, { field: 'providerTemplateCode' });
+          }
           if (!body.trim() || Buffer.byteLength(body, 'utf8') > 65535)
             throw new BizException('VALIDATION_FAILED', 400, [
               { field: 'body', message: 'Use a nonempty template within 65535 UTF-8 bytes' },
@@ -101,11 +108,11 @@ export class NotificationTemplates {
   }
   async test(id: string, to: string, actor: AuditActor) {
     const template = await this.detail(id);
-    const recipient =
-      template.channel === 'INBOX'
-        ? await this.db.client.user.findFirst({ where: { id: to, status: 'ACTIVE' } })
-        : null;
-    if (template.channel === 'INBOX' && !recipient) throw new BizException('NOT_FOUND');
+    const recipient = ['INBOX', 'WECHAT_SUBSCRIBE'].includes(template.channel)
+      ? await this.db.client.user.findFirst({ where: { id: to, status: 'ACTIVE' } })
+      : null;
+    if (['INBOX', 'WECHAT_SUBSCRIBE'].includes(template.channel) && !recipient)
+      throw new BizException('NOT_FOUND');
     if (template.channel === 'EMAIL' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))
       throw new BizException('VALIDATION_FAILED');
     if (template.channel === 'SMS' && !/^\+[1-9]\d{6,14}$/.test(to))
@@ -142,7 +149,7 @@ export class NotificationTemplates {
           resourceId: template.id,
           after: {
             jobId: result.jobId,
-            [template.channel === 'INBOX'
+            [['INBOX', 'WECHAT_SUBSCRIBE'].includes(template.channel)
               ? 'userId'
               : template.channel === 'EMAIL'
                 ? 'email'

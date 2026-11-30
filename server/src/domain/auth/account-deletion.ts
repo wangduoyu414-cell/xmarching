@@ -1,5 +1,6 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
+import { sha256 } from '../../common/crypto';
 import { BizException } from '../../common/errors/biz.exception';
 import { Prisma } from '../../generated/prisma/client';
 import { OAuthPlatforms } from '../../infra/oauth-platforms';
@@ -191,6 +192,17 @@ export class AccountDeletion implements OnApplicationBootstrap {
             },
           });
           await tx.userSession.deleteMany({ where: { userId: user.id } });
+          const wechat = await tx.userIdentity.findMany({
+            where: { userId: user.id, provider: 'WECHAT_MP', verifiedAppId: { not: null } },
+          });
+          for (const identity of wechat) {
+            const where = {
+              appId: identity.verifiedAppId!,
+              openIdHash: sha256(identity.verifiedAppId + ':' + identity.openId),
+            };
+            await tx.wechatSubscription.deleteMany({ where });
+            await tx.wechatNoticeEvent.deleteMany({ where });
+          }
           await tx.userIdentity.deleteMany({ where: { userId: user.id } });
           await tx.userAddress.deleteMany({ where: { userId: user.id } });
           const favorites = await tx.favorite.findMany({
@@ -217,6 +229,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { code: { in: shares.map((s) => s.sourceCode) } },
             data: { enabled: false },
           });
+          await tx.wechatNotice.deleteMany({ where: { userId: user.id } });
           await tx.notification.deleteMany({ where: { userId: user.id } });
           await tx.activityEvent.deleteMany({ where: { userId: user.id } });
           const children = await tx.guardianBinding.findMany({
