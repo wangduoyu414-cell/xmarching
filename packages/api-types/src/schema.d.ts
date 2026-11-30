@@ -6624,6 +6624,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanLivePublicController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/live/{id}/attendance": {
         parameters: {
             query?: never;
@@ -23565,6 +23581,7 @@ export interface components {
             data: components["schemas"]["PaymentViewDto"];
         };
         LiveQuizDto: {
+            skillCode?: string;
             id: string;
             question: string;
             options: string[];
@@ -23619,6 +23636,7 @@ export interface components {
             data: components["schemas"]["LiveSessionDtoPageDto"];
         };
         LiveQuizInputDto: {
+            skillCode?: string;
             id: string;
             question: string;
             options: string[];
@@ -23657,6 +23675,27 @@ export interface components {
             inviteOnlyMic?: boolean;
             replayDownload?: boolean;
             version: number;
+        };
+        LiveWeakSkillDto: {
+            quizId: string;
+            skillCode: string | null;
+            title: string;
+            answered: number;
+            incorrect: number;
+            incorrectRate: number;
+        };
+        LiveSummaryDto: {
+            sessionId: string;
+            participants: number;
+            checkedIn: number;
+            attendanceRate: number;
+            completed: number;
+            completionRate: number;
+            weakSkills: components["schemas"]["LiveWeakSkillDto"][];
+            methodology: string;
+        };
+        LiveSummaryDtoResponse: {
+            data: components["schemas"]["LiveSummaryDto"];
         };
         LiveQuizResultDto: {
             id: string;
@@ -85208,6 +85247,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveSessionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLivePublicController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSummaryDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

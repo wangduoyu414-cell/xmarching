@@ -267,6 +267,13 @@ describe('live session attendance, moderation and private replay', () => {
       quizResults: [{ id: 'beat', answerIndex: 1, correct: true }],
     });
     expect(checked.presentSeconds).toBeGreaterThanOrEqual(65);
+    await http(member, 'get', `live/${id}/summary`).expect(403);
+    expect((await http(teacher, 'get', `live/${id}/summary`).expect(200)).body.data).toMatchObject({
+      participants: 1,
+      checkedIn: 1,
+      attendanceRate: 100,
+      completionRate: 0,
+    });
     await http(member, 'post', `live/${id}/check-in`, {
       quizAnswers: [{ id: 'beat', answerIndex: 0 }],
     }).expect(200);

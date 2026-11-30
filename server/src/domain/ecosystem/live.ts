@@ -1,3 +1,4 @@
+import { summarizeLive } from './live-summary';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -46,6 +47,18 @@ const attendanceView = (r: LiveAttendance) => ({
 });
 @Injectable()
 export class Live implements OnApplicationBootstrap {
+  summary(p: Principal, id: string) {
+    return this.run(p, false, async (tx) => {
+      const live = await this.host(tx, p, id);
+      const rows = await tx.liveAttendance.findMany({
+        where: {
+          sessionId: id,
+          userId: { notIn: [live.hostUserId, ...(live.assistantIds as string[])] },
+        },
+      });
+      return summarizeLive(id, rows, live.quizzes as unknown as LiveQuizInputDto[]);
+    });
+  }
   constructor(
     private readonly access: GraphAccess,
     private readonly policies: EcosystemPolicies,
@@ -257,6 +270,9 @@ export class Live implements OnApplicationBootstrap {
           throw new BizException('FORBIDDEN');
       }
       const quizzes = v.quizzes ?? [];
+      const skillCodes = [...new Set(quizzes.flatMap((q) => (q.skillCode ? [q.skillCode] : [])))];
+      if (skillCodes.length !== (await tx.skillNode.count({ where: { code: { in: skillCodes } } })))
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'quizzes.skillCode' });
       if (
         new Set(quizzes.map((q) => q.id)).size !== quizzes.length ||
         quizzes.some(

@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-56 第 5 批联调
+
+- 新增 GET /live/{id}/summary，仅主讲/助教或有相应权限的后台读取；返回实际入场学员的签到率、跟练自报完成率及首次小测薄弱项，排除主讲/助教。LiveQuizInputDto/LiveQuizDto 增可选 skillCode，保存时检查技能存在。无迁移，OpenAPI/api-types 同步。
+- 本机三节时间轴课、三场直播、带引用的伴学/转老师、POSE/RHYTHM 结果及自测数据，接法和模拟边界见 docs/handoff/backend-integration-batch5.md。
+
 ## 2026-11-30 · FR-55 内容赞助署名
 
 - 课程（含课程表）、挑战、看片会、赛事的公开列表/详情及年鉴详情增 sponsor。无有效赞助为 null；有效值为 orgId/orgName/orgSlug/label，label 固定“赞助”，名称按 lang 解析。成年登录用户返回机构编号和 slug，未成年人及匿名访客这两项为 null，仅保留署名。commercial 与 organizations 开启后展示，撤下机构/清空配置即时生效，读取结果 no-store。

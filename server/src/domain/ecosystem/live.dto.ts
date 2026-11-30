@@ -27,6 +27,7 @@ export class LiveAudienceScopeDto {
   @ApiProperty({ maxLength: 26 }) @IsString() @MaxLength(26) scopeId!: string;
 }
 export class LiveQuizInputDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) skillCode?: string;
   @ApiProperty() @IsString() @MaxLength(64) id!: string;
   @ApiProperty() @IsString() @MaxLength(500) question!: string;
   @ApiProperty({ type: String, isArray: true })
@@ -39,6 +40,7 @@ export class LiveQuizInputDto {
   @ApiProperty({ minimum: 0, maximum: 5 }) @IsInt() @Min(0) @Max(5) correctIndex!: number;
 }
 export class LiveQuizDto {
+  @ApiPropertyOptional() skillCode?: string;
   @ApiProperty() id!: string;
   @ApiProperty() question!: string;
   @ApiProperty({ type: String, isArray: true }) options!: string[];

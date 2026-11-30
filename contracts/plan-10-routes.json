@@ -13007,6 +13007,20 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "SponsorsAdminController_patch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/live/{id}/summary",
+      "response": "LiveSummaryDto",
+      "body": null,
+      "group": "live",
+      "audience": "user",
+      "shape": "object",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanLivePublicController_summary"
     }
   ]
 }

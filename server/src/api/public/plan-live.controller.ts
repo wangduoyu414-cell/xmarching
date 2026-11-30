@@ -1,3 +1,4 @@
+import { LiveSummaryDto } from '../../domain/ecosystem/live-summary';
 import { Companion } from '../../domain/ecosystem/companion';
 import { Response } from 'express';
 import { Res } from '@nestjs/common';
@@ -151,6 +152,14 @@ export class PlanLivePublicController {
     return planWrite(this.idem, req, () =>
       this.live.transition(req.principal!, id, 'cancel', input, auditActor(req)),
     );
+  }
+  @Get('live/:id/summary')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanLivePublicController_summary' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(LiveSummaryDto)
+  summary(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.live.summary(req.principal!, id);
   }
   @Get('live/:id/attendance')
   @Header('Cache-Control', 'no-store')

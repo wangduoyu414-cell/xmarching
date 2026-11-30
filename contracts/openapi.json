@@ -85616,6 +85616,128 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/live/{id}/summary": {
+      "get": {
+        "operationId": "PlanLivePublicController_summary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSummaryDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Plan · live · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/live/{id}/attendance": {
       "get": {
         "operationId": "PlanLivePublicController_attendance",
@@ -254177,6 +254299,9 @@
       "LiveQuizDto": {
         "type": "object",
         "properties": {
+          "skillCode": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -254409,6 +254534,9 @@
       "LiveQuizInputDto": {
         "type": "object",
         "properties": {
+          "skillCode": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -254568,6 +254696,96 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "LiveWeakSkillDto": {
+        "type": "object",
+        "properties": {
+          "quizId": {
+            "type": "string"
+          },
+          "skillCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "answered": {
+            "type": "number"
+          },
+          "incorrect": {
+            "type": "number"
+          },
+          "incorrectRate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "quizId",
+          "skillCode",
+          "title",
+          "answered",
+          "incorrect",
+          "incorrectRate"
+        ]
+      },
+      "LiveSummaryDto": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "participants": {
+            "type": "number"
+          },
+          "checkedIn": {
+            "type": "number"
+          },
+          "attendanceRate": {
+            "type": "number"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "completionRate": {
+            "type": "number"
+          },
+          "weakSkills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveWeakSkillDto"
+            }
+          },
+          "methodology": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "participants",
+          "checkedIn",
+          "attendanceRate",
+          "completed",
+          "completionRate",
+          "weakSkills",
+          "methodology"
+        ]
+      },
+      "LiveSummaryDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "LiveQuizResultDto": {
