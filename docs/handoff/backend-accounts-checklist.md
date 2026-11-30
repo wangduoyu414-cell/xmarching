@@ -44,8 +44,8 @@
 
 4. **腾讯云 TRTC**
    - **申请/字段**：音视频应用、云端录制；SDKAppID、UserSig 签名密钥、录制 API 的 SecretId/SecretKey、区域，录制 COS 桶及授权或腾讯云点播应用、录制回调校验密钥；低端设备降级需要 CDN 播放域名。[录制接入](https://cloud.tencent.com/document/product/647/73786)、[录制回调](https://cloud.tencent.com/document/product/647/81113)。
-   - **回调/配置**：凭据及控场代码已补，本机仍 MOCK；配置 `RTC_PROVIDER=TRTC`、`TRTC_SDK_APP_ID`、`TRTC_USER_SIG_KEY`，开启[高级权限控制](https://cloud.tencent.com/document/product/647/32240)后设 `TRTC_ADVANCED_PERMISSION_ENABLED=true`；云 API 凭据 `TRTC_SECRET_ID/KEY` 只授予相应 TRTC 控场权限，`TRTC_REGION=ap-beijing`（或 ap-guangzhou）。房间/媒体事件地址填 `https://xmarching.wangduoyu.online/api/internal/trtc/callback`，控制台与服务端同设 `TRTC_CALLBACK_KEY`（24–32 位字母数字），订阅入房、转角色、开始音视频/辅路推流；该路由尚未部署北京。**原生录制及转存仍未实现，不要订阅录制事件或开放真实直播**。生产默认 OFF。后台 `/ecosystem/live`，开关 `/ecosystem/settings`、规则 `/ecosystem/policies`。
-   - **实测**：WP0.2、WP2.9：先验只有 UserSig/错误房间/观众伪造上麦均被拒；票据刷新、撤权和停播均有效，再验真实 200 人观看的延迟/卡顿、老师与学生同步播放、回放自动进课程；API 并发不能代替媒体实测。
+   - **回调/配置**：本机仍 MOCK；配置 `RTC_PROVIDER=TRTC`、`TRTC_SDK_APP_ID`、`TRTC_USER_SIG_KEY`，开启[高级权限控制](https://cloud.tencent.com/document/product/647/32240)后设 `TRTC_ADVANCED_PERMISSION_ENABLED=true`；云 API 凭据 `TRTC_SECRET_ID/KEY` 授予控场及录制权限，`TRTC_REGION=ap-beijing`（或 ap-guangzhou）。原生房间/媒体及录制事件地址均填 `https://xmarching.wangduoyu.online/api/internal/trtc/callback`，控制台与服务端同设 `TRTC_CALLBACK_KEY`（24–32 位字母数字）；订阅入房、转角色、开始音视频/辅路推流和 301/310 录制事件。路由尚未部署北京。录制独立 `TRTC_RECORDING_MODE=OFF`；批准试录后设 COS，填私有 `TRTC_COS_BUCKET/REGION/SECRET_ID/SECRET_KEY`（仅该桶 live 前缀写/读权限），同时配置阿里云点播和课程转码模板；COS 中转文件生命周期由云管理员设置。后台 `/ecosystem/live` 看状态，规则 `/ecosystem/policies`，仍不能在真机验收前开放给用户。
+   - **实测**：WP0.2、WP2.9：先验只有 UserSig/错误房间/观众伪造上麦均被拒；票据刷新、撤权和停播均有效，再验真实 200 人观看、弱网与同步、只录老师/助教、长视频分段按序入课和私有加密播放。停录成功不等于上传完成；任务或导入结果不明时核对腾讯任务/COS 文件与阿里云上传记录，不重开付费任务、不直接改 READY。永久丢失原生回调需人工核对恢复。原生接口依据[开始录制](https://cloud.tencent.com/document/api/647/73786)及[录制事件](https://cloud.tencent.com/document/product/647/81113)；本机协议替身不算真实媒体实测。
 
 5. **腾讯云即时通讯 IM**
    - **申请/字段**：IM 应用、SDKAppID、UserSig 签名密钥、REST 管理员 UserID、区域及回调安全配置。[应用与签名](https://cloud.tencent.com/document/product/269/124920)、[回调接入](https://cloud.tencent.com/document/product/269/2570)。

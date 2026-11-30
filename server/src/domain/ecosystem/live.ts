@@ -34,6 +34,8 @@ import {
 } from './live.dto';
 import { PlanVersionDto } from './shared.dto';
 import { clinicLiveAudience, clinicLiveStaff, clinicRoomCompatible } from './clinic-live';
+import { LiveRecordings, RecordingEvent } from './live-recordings';
+import { recordingRobot } from '../../infra/trtc-recording';
 const attendanceView = (r: LiveAttendance) => ({
   id: r.id,
   sessionId: r.sessionId,
@@ -69,6 +71,7 @@ export class Live implements OnApplicationBootstrap {
     private readonly env: Env,
     private readonly checkins: CheckIns,
     private readonly jobs: Jobs,
+    private readonly recordings: LiveRecordings,
   ) {
     jobs.register('live.reconcile', () => this.reconcile());
     jobs.register('live.rtcSync', async (data) => {
@@ -164,6 +167,12 @@ export class Live implements OnApplicationBootstrap {
     const values = Object.fromEntries(
       (interaction.value.fields ?? []).map((f) => [f.key, f.value === 'true']),
     );
+    const recording = staff
+      ? await tx.liveRecording.findUnique({
+          where: { sessionId: r.id },
+          include: { parts: { select: { status: true } } },
+        })
+      : null;
     return {
       ...schoolRecord(r),
       title: r.title,
@@ -184,6 +193,16 @@ export class Live implements OnApplicationBootstrap {
         ).value.boolean === true,
       trtcRoomId: r.id,
       status: r.status,
+      ...(recording
+        ? {
+            recording: {
+              status: recording.status,
+              partsTotal: recording.parts.length,
+              partsReady: recording.parts.filter((v) => v.status === 'READY').length,
+              ...(recording.errorCode ? { errorCode: recording.errorCode } : {}),
+            },
+          }
+        : {}),
       ...(r.courseId ? { courseId: r.courseId } : {}),
       ...(r.replayLessonId && contentAllowed ? { replayLessonId: r.replayLessonId } : {}),
       presentation: contentAllowed
@@ -751,6 +770,20 @@ export class Live implements OnApplicationBootstrap {
           OR: [
             { status: 'LIVE' },
             { status: 'ENDED', endedAt: { gte: new Date(Date.now() - 600000) } },
+            {
+              recording: {
+                status: {
+                  in: [
+                    'STARTING',
+                    'RECORDING',
+                    'STOPPING',
+                    'PROCESSING',
+                    'TRANSFERRING',
+                    'UNCERTAIN',
+                  ],
+                },
+              },
+            },
           ],
         },
         select: { id: true },
@@ -775,7 +808,35 @@ export class Live implements OnApplicationBootstrap {
       if (!ids.length) break;
       cursor = ids[ids.length - 1].id;
       inspected += ids.length;
-      for (const { id } of ids)
+      for (const { id } of ids) {
+        const snapshot = await this.access.db.client.liveSession.findUnique({ where: { id } });
+        const videos: {
+          videoId: string;
+          info: Awaited<ReturnType<Providers['vod']['getVideoInfo']>>;
+        }[] = [];
+        if (
+          snapshot?.status === 'ENDED' &&
+          snapshot.courseId &&
+          !snapshot.replayLessonId &&
+          (await this.access.db.client.featureFlag.findUnique({ where: { key: 'live' } }))?.enabled
+        ) {
+          let videoIds: string[] = [];
+          if (this.providers.rtc.provider === 'TRTC') videoIds = await this.recordings.ready(id);
+          else {
+            const recording = await this.providers.rtc.recording({
+              sessionId: id,
+              hostsOnly: true,
+            });
+            if (
+              recording.status === 'READY' &&
+              recording.videoId &&
+              (recording.provider !== 'MOCK' || this.env.get('VOD_PROVIDER') === 'MOCK')
+            )
+              videoIds = [recording.videoId];
+          }
+          for (const videoId of videoIds)
+            videos.push({ videoId, info: await this.media.vod.getVideoInfo(videoId) });
+        }
         await this.access.db.client.$transaction(
           async (tx) => {
             await lockConfiguration(tx);
@@ -797,41 +858,52 @@ export class Live implements OnApplicationBootstrap {
               where: { id: row.courseId, deletedAt: null },
             });
             if (!course) return;
-            const recording = await this.providers.rtc.recording({
-              sessionId: id,
-              hostsOnly: true,
-            });
             if (
-              recording.status !== 'READY' ||
-              !recording.videoId ||
-              (recording.provider === 'MOCK' && this.env.get('VOD_PROVIDER') !== 'MOCK')
+              !videos.length ||
+              videos.some((v) => v.info.status !== 'READY') ||
+              row.courseId !== snapshot?.courseId
             )
               return;
-            const info = await this.media.vod.getVideoInfo(recording.videoId);
-            if (info.status !== 'READY') return;
-            const lesson = await tx.lesson.create({
-              data: {
-                id: ulid(),
-                courseId: row.courseId,
-                title: { 'zh-CN': row.title + ' · 回放' },
-                kind: 'LIVE_REPLAY',
-                liveSessionId: id,
-                durationSec: info.durationSec,
-                video: {
-                  provider: this.env.get('VOD_PROVIDER'),
-                  videoId: recording.videoId,
-                  uploadStartedAt: new Date().toISOString(),
-                  ...info,
+            const maxSort =
+              (
+                await tx.lesson.aggregate({
+                  where: { courseId: row.courseId },
+                  _max: { sort: true },
+                })
+              )._max.sort ?? 0;
+            let firstLesson = '';
+            for (const [index, { videoId, info }] of videos.entries()) {
+              const lesson = await tx.lesson.create({
+                data: {
+                  id: ulid(),
+                  courseId: row.courseId,
+                  title: {
+                    'zh-CN':
+                      row.title +
+                      ' · 回放' +
+                      (videos.length > 1 ? ` ${index + 1}/${videos.length}` : ''),
+                  },
+                  sort: maxSort + index + 1,
+                  kind: 'LIVE_REPLAY',
+                  liveSessionId: id,
+                  durationSec: info.durationSec,
+                  video: {
+                    provider: this.env.get('VOD_PROVIDER'),
+                    videoId,
+                    uploadStartedAt: new Date().toISOString(),
+                    ...info,
+                  },
+                  tips: [],
+                  mistakes: [],
                 },
-                tips: [],
-                mistakes: [],
-              },
-            });
+              });
+              firstLesson ||= lesson.id;
+            }
             await tx.liveSession.update({
               where: { id },
               data: {
-                replayLessonId: lesson.id,
-                replayVideoId: recording.videoId,
+                replayLessonId: firstLesson,
+                replayVideoId: videos[0].videoId,
                 status: 'REPLAY_READY',
                 version: { increment: 1 },
               },
@@ -839,6 +911,7 @@ export class Live implements OnApplicationBootstrap {
           },
           { timeout: 30000, isolationLevel: 'ReadCommitted' },
         );
+      }
     }
     return { inspected };
   }
@@ -883,6 +956,18 @@ export class Live implements OnApplicationBootstrap {
       return staff || a.micStatus === 'ON' ? ('PUBLISH' as const) : ('LISTEN' as const);
     });
     if (mode) await this.providers.rtc.control({ sessionId, userId, mode });
+    if (mode === 'PUBLISH') await this.syncRecording(sessionId);
+  }
+  private async syncRecording(sessionId: string) {
+    const hosts = await this.access.db.client.$transaction(async (tx) => {
+      const room = await tx.liveSession.findUnique({ where: { id: sessionId } });
+      if (!room) return [];
+      const allowed: string[] = [];
+      for (const id of [room.hostUserId, ...(room.assistantIds as string[])])
+        if (await this.staff(tx, { typ: 'user', id } as Principal, room)) allowed.push(id);
+      return allowed;
+    });
+    await this.recordings.sync(sessionId, hosts);
   }
   async syncRoom(sessionId: string) {
     if (this.providers.rtc.provider !== 'TRTC') return;
@@ -892,6 +977,7 @@ export class Live implements OnApplicationBootstrap {
       ?.enabled;
     if (!enabled || room.status !== 'LIVE' || room.endAt <= new Date()) {
       await this.providers.rtc.control({ sessionId, mode: 'END' });
+      await this.syncRecording(sessionId);
       return;
     }
     const audience = await this.access.db.client.liveAttendance.findMany({
@@ -902,6 +988,7 @@ export class Live implements OnApplicationBootstrap {
       select: { userId: true },
     });
     for (const person of audience) await this.syncParticipant(sessionId, person.userId);
+    await this.syncRecording(sessionId);
   }
   async trtcCallback(raw: string, signature: string, appId: string) {
     if (this.providers.rtc.provider !== 'TRTC') throw new BizException('NOT_FOUND');
@@ -918,7 +1005,7 @@ export class Live implements OnApplicationBootstrap {
       EventType?: number;
       EventGroupId?: number;
       CallbackTs?: number;
-      EventInfo?: { RoomId?: unknown; UserId?: unknown };
+      EventInfo?: RecordingEvent['EventInfo'];
     };
     try {
       event = JSON.parse(raw);
@@ -932,6 +1019,10 @@ export class Live implements OnApplicationBootstrap {
       Math.abs(Date.now() - event.CallbackTs) > 300000
     )
       throw new BizException('FORBIDDEN');
+    if (event.EventGroupId === 3 && [301, 310].includes(event.EventType ?? 0)) {
+      await this.recordings.accept(event);
+      return { code: 0 };
+    }
     if (
       [1, 2].includes(event.EventGroupId ?? 0) &&
       [103, 105, 201, 203, 205].includes(event.EventType ?? 0)
@@ -942,9 +1033,11 @@ export class Live implements OnApplicationBootstrap {
         typeof id !== 'string' ||
         !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) ||
         typeof user !== 'string' ||
-        !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(user)
+        (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(user) && user !== recordingRobot(id))
       )
         throw new BizException('VALIDATION_FAILED');
+      if (user === recordingRobot(id) && (await this.recordings.robotAllowed(id, user)))
+        return { code: 0 };
       await this.jobs.kick('live.rtcSync', {
         sessionId: id,
         userId: user,

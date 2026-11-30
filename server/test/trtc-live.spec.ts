@@ -4,6 +4,7 @@ import { Env } from '../src/config/env';
 import { validateRtc } from '../src/config/rtc';
 import { LiveProviders } from '../src/infra/live-provider';
 import { TrtcLive } from '../src/infra/trtc-live';
+import { TrtcRecording } from '../src/infra/trtc-recording';
 const config: Record<string, string> = {
   NODE_ENV: 'test',
   RTC_PROVIDER: 'TRTC',
@@ -96,6 +97,47 @@ test('unconnected recording never invents a VOD identifier or falls back to mock
     provider: 'TRTC',
     status: 'FAILED',
   });
+});
+test('recording uses explicit staff whitelists, string rooms and signed private storage', async () => {
+  const send = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(JSON.stringify({ Response: { TaskId: 'task+1.' } })));
+  try {
+    const rtc = new TrtcRecording(
+      env({
+        ...config,
+        TRTC_COS_BUCKET: 'private-1234567890',
+        TRTC_COS_REGION: 'ap-beijing',
+        TRTC_COS_SECRET_ID: 'A'.repeat(32),
+        TRTC_COS_SECRET_KEY: 'b'.repeat(32),
+      }),
+    );
+    const room = '01M8NSYQPZXZTM950069XT3AZQ',
+      teacher = '01M8NSYQPZXZTM950069XT3AZR';
+    expect(await rtc.start(room, [teacher])).toBe('task+1.');
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
+      RoomId: room,
+      RoomIdType: 0,
+      UserId: 'rec_' + room,
+      RecordParams: {
+        RecordMode: 2,
+        OutputFormat: 3,
+        SubscribeStreamUserIds: {
+          SubscribeAudioUserIds: [teacher],
+          SubscribeVideoUserIds: [teacher],
+        },
+      },
+      StorageParams: { CloudStorage: { Vendor: 0, FileNamePrefix: ['live', room] } },
+    });
+    const url = new URL(rtc.sourceUrl(`live/${room}/task+1./mixed.mp4`));
+    expect(url.protocol).toBe('https:');
+    expect(url.hostname).toBe('private-1234567890.cos.ap-beijing.myqcloud.com');
+    expect(url.searchParams.get('q-signature')).toBeTruthy();
+    await expect(rtc.start(room, [])).rejects.toMatchObject({ code: 'INVALID_RECORDING_HOSTS' });
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally {
+    send.mockRestore();
+  }
 });
 test('native controls use signed string-room APIs and fail visibly without retry', async () => {
   const send = jest

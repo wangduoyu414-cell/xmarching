@@ -91,7 +91,12 @@ export interface TranslateProvider {
   }): Promise<string[]>;
 }
 export interface VodProvider {
-  importMedia(input: { sourceUrl: string; title: string; requestId: string }): Promise<string>;
+  importMedia(input: {
+    sourceUrl: string;
+    title: string;
+    requestId: string;
+    templateGroupId?: string;
+  }): Promise<string>;
   importedMedia(ref: { jobId?: string; sourceUrl?: string }): Promise<{
     status: 'MISSING' | 'PENDING' | 'READY' | 'FAILED';
     videoId?: string;

@@ -146,7 +146,30 @@ export class LiveSessionPatchDto extends PartialType(LiveSessionInputDto) {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) version!: number;
 }
 
+export class LiveRecordingStatusDto {
+  @ApiProperty({
+    enum: [
+      'STARTING',
+      'RECORDING',
+      'STOPPING',
+      'PROCESSING',
+      'TRANSFERRING',
+      'READY',
+      'UNCERTAIN',
+      'FAILED',
+    ],
+  })
+  status!: string;
+  @ApiProperty({ type: 'integer', minimum: 0 }) partsTotal!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) partsReady!: number;
+  @ApiPropertyOptional({ maxLength: 100 }) errorCode?: string;
+}
 export class LiveSessionDto extends PlanRecordDto {
+  @ApiPropertyOptional({
+    type: () => LiveRecordingStatusDto,
+    description: 'Staff only; provider IDs and source URLs are never exposed.',
+  })
+  recording?: LiveRecordingStatusDto;
   @ApiPropertyOptional() courseId?: string;
   @ApiProperty({ type: () => LiveQuizDto, isArray: true }) quizzes!: LiveQuizDto[];
   @ApiProperty({ type: () => LivePresentationDto }) presentation!: LivePresentationDto;

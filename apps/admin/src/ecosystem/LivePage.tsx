@@ -31,7 +31,16 @@ export function LivePage() {
           detail: 'live-sessions/{id}',
           write: permission,
           idempotent: true,
-          columns: ['title', 'startAt', 'endAt', 'status', 'hostUserId', 'replayLessonId'],
+          columns: [
+            'title',
+            'startAt',
+            'endAt',
+            'status',
+            'hostUserId',
+            'recording',
+            'replayLessonId',
+          ],
+          labels: { recording: ['录制与转存', 'Recording and transfer'] },
           filters: ['q', 'status'],
           createPreset: () => ({
             audienceScope: { scopeType: 'PLATFORM', scopeId: 'PLATFORM' },

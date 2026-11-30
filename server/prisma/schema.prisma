@@ -4101,10 +4101,42 @@ model LiveSession {
   updatedAt           DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
   attendance          LiveAttendance[]
   messages            LiveMessage[]
+  recording           LiveRecording?
 
   @@index([status, startAt])
   @@index([scopeType, scopeId])
   @@map("live_sessions")
+}
+
+model LiveRecording {
+  sessionId String              @id @map("session_id") @db.Char(26)
+  hostIds   Json                @map("host_ids")
+  session   LiveSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  taskId    String?             @unique @map("task_id") @db.VarChar(200)
+  status    String              @default("STARTING") @db.VarChar(20)
+  errorCode String?             @map("error_code") @db.VarChar(100)
+  createdAt DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  parts     LiveRecordingPart[]
+
+  @@map("live_recordings")
+}
+
+model LiveRecordingPart {
+  id           String        @id @db.Char(26)
+  sessionId    String        @map("session_id") @db.Char(26)
+  recording    LiveRecording @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  sort         Int
+  storageKey   String        @map("storage_key") @db.VarChar(512)
+  status       String        @default("PENDING") @db.VarChar(20)
+  sourceCipher String?       @map("source_cipher") @db.Text
+  jobId        String?       @map("job_id") @db.VarChar(200)
+  videoId      String?       @map("video_id") @db.VarChar(200)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([sessionId, sort])
+  @@map("live_recording_parts")
 }
 
 model LiveAttendance {

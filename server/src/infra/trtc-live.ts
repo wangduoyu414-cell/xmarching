@@ -18,6 +18,8 @@ const { Api } = createRequire(__filename)('tls-sig-api-v2/TLSSigAPIv2.js') as {
     ): string;
   };
 };
+export const trtcSigner = (env: Env) =>
+  new Api(Number(env.get('TRTC_SDK_APP_ID')), env.get('TRTC_USER_SIG_KEY'));
 // Room entry + receive audio/video/screen. Only staff create rooms or share screens.
 export const trtcPrivileges: Record<LiveRole, number> = {
   HOST: 255,
@@ -30,7 +32,7 @@ export class TrtcLive implements LiveProvider {
   private readonly signer: InstanceType<typeof Api>;
   private readonly api: TrtcApi;
   constructor(private readonly env: Env) {
-    this.signer = new Api(Number(env.get('TRTC_SDK_APP_ID')), env.get('TRTC_USER_SIG_KEY'));
+    this.signer = trtcSigner(env);
     this.api = new TrtcApi(env);
   }
   async credentials(input: Parameters<LiveProvider['credentials']>[0]) {

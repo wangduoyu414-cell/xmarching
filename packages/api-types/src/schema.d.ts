@@ -24077,6 +24077,13 @@ export interface components {
         PaymentViewDtoResponse: {
             data: components["schemas"]["PaymentViewDto"];
         };
+        LiveRecordingStatusDto: {
+            /** @enum {string} */
+            status: "STARTING" | "RECORDING" | "STOPPING" | "PROCESSING" | "TRANSFERRING" | "READY" | "UNCERTAIN" | "FAILED";
+            partsTotal: number;
+            partsReady: number;
+            errorCode?: string;
+        };
         LiveQuizDto: {
             skillCode?: string;
             id: string;
@@ -24104,6 +24111,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Staff only; provider IDs and source URLs are never exposed. */
+            recording?: components["schemas"]["LiveRecordingStatusDto"];
             courseId?: string;
             quizzes: components["schemas"]["LiveQuizDto"][];
             presentation: components["schemas"]["LivePresentationDto"];

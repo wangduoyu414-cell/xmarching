@@ -12,6 +12,10 @@ import { LiveProviders } from '../src/infra/live-provider';
 import { TrtcLive } from '../src/infra/trtc-live';
 import { Env } from '../src/config/env';
 import { Jobs } from '../src/jobs/jobs';
+import { Providers } from '../src/infra/providers';
+import { TrtcRecording } from '../src/infra/trtc-recording';
+import { TrtcApiError } from '../src/infra/trtc-api';
+import { LiveRecordings } from '../src/domain/ecosystem/live-recordings';
 import { FeatureFlag } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
 
@@ -436,5 +440,209 @@ describe('live session attendance, moderation and private replay', () => {
     await db.client.featureFlag.update({ where: { key: 'live' }, data: { enabled: false } });
     await http(teacher, 'get', `live/${id}`).expect(403);
     await http(admin, 'get', `live-sessions/${id}`).expect(200);
+  });
+  test('native recording callbacks preserve all private replay parts and recover unknown imports without resending', async () => {
+    for (const key of keys)
+      await db.client.featureFlag.update({ where: { key }, data: { enabled: true } });
+    await db.client.teamMember.updateMany({
+      where: { teamId: team, userId: member },
+      data: { status: 'CONFIRMED' },
+    });
+    const created = (
+      await http(admin, 'post', 'live-sessions', {
+        title: 'Recorded workflow',
+        hostUserId: teacher,
+        assistantIds: [],
+        audienceScope: { scopeType: 'TEAM', scopeId: team },
+        courseId: course,
+        startAt: new Date(Date.now() - 60000).toISOString(),
+        endAt: new Date(Date.now() + 3600000).toISOString(),
+        allowBulletComments: true,
+        inviteOnlyMic: true,
+        replayDownload: false,
+        quizzes: [],
+      }).expect(200)
+    ).body.data;
+    const id = created.id;
+    await http(teacher, 'post', `live/${id}/start`, { version: created.version }).expect(200);
+    await http(teacher, 'post', `live/${id}/join`).expect(200);
+    const recorder = app.get(LiveRecordings),
+      env = app.get(Env),
+      get = env.get.bind(env);
+    const config = {
+      TRTC_RECORDING_MODE: 'COS',
+      TRTC_SDK_APP_ID: '1400000001',
+      TRTC_USER_SIG_KEY: 'a'.repeat(64),
+      TRTC_CALLBACK_KEY: 'c'.repeat(32),
+      TRTC_REGION: 'ap-beijing',
+      TRTC_SECRET_ID: 'A'.repeat(32),
+      TRTC_SECRET_KEY: 'b'.repeat(32),
+      TRTC_COS_BUCKET: 'private-1234567890',
+      TRTC_COS_REGION: 'ap-beijing',
+      TRTC_COS_SECRET_ID: 'A'.repeat(32),
+      TRTC_COS_SECRET_KEY: 'b'.repeat(32),
+      VOD_COURSE_TEMPLATE_GROUP_ID: 'd'.repeat(32),
+      VOD_PROVIDER: 'ALIYUN',
+    };
+    const envSpy = jest
+      .spyOn(env, 'get')
+      .mockImplementation((key) => (config as Record<string, string>)[key] ?? get(key));
+    const provider = jest.replaceProperty(app.get(LiveProviders).rtc, 'provider', 'TRTC');
+    const controls = jest.spyOn(app.get(LiveProviders).rtc, 'control').mockResolvedValue();
+    const send = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const action = (init?.headers as Record<string, string>)['X-TC-Action'];
+      if (!['CreateCloudRecording', 'DeleteCloudRecording'].includes(action))
+        throw new Error('Unexpected external request');
+      return new Response(
+        JSON.stringify({ Response: { TaskId: 'record+task', RequestId: 'fixture' } }),
+      );
+    });
+    const vod = app.get(Providers).vod;
+    const transport = jest.replaceProperty(recorder, 'transport', new TrtcRecording(env));
+    const info = jest
+      .spyOn(vod, 'getVideoInfo')
+      .mockResolvedValue({ status: 'READY', durationSec: 60 });
+    const submit = jest
+      .spyOn(vod, 'importMedia')
+      .mockRejectedValueOnce(new Error('Lost upload response'))
+      .mockResolvedValue('job-2');
+    const poll = jest.spyOn(vod, 'importedMedia').mockImplementation(async (ref) => ({
+      status: 'READY',
+      jobId: ref.jobId ?? 'recovered-1',
+      videoId: ref.jobId === 'job-2' ? 'b'.repeat(32) : 'a'.repeat(32),
+    }));
+    try {
+      await app.get(Live).syncParticipant(id, teacher);
+      await app.get(Live).syncParticipant(id, teacher);
+      expect(
+        send.mock.calls.filter(
+          ([, init]) =>
+            (init?.headers as Record<string, string>)['X-TC-Action'] === 'CreateCloudRecording',
+        ),
+      ).toHaveLength(1);
+      const detail = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
+      expect(detail.recording.status).toBe('RECORDING');
+      expect(
+        (await http(member, 'get', `live/${id}`).expect(200)).body.data.recording,
+      ).toBeUndefined();
+      await http(teacher, 'post', `live/${id}/end`, { version: detail.version }).expect(200);
+      const event = {
+        EventGroupId: 3,
+        EventType: 310,
+        CallbackTs: Date.now(),
+        EventInfo: {
+          RoomId: id,
+          UserId: 'rec_' + id,
+          TaskId: 'record+task',
+          Payload: {
+            Status: 0,
+            FileMessage: [
+              {
+                FileName: 'second.mp4',
+                UserId: '',
+                MediaId: 'mix',
+                TrackType: 'audio_video',
+                StartTimeStamp: 2000,
+                EndTimeStamp: 3000,
+              },
+              {
+                FileName: 'first.mp4',
+                UserId: '',
+                MediaId: 'mix',
+                TrackType: 'audio_video',
+                StartTimeStamp: 1000,
+                EndTimeStamp: 2000,
+              },
+            ],
+          },
+        },
+      };
+      const receive = async (payload: typeof event) => {
+        const raw = JSON.stringify(payload),
+          sign = createHmac('sha256', config.TRTC_CALLBACK_KEY).update(raw).digest('base64');
+        return request(app.getHttpServer())
+          .post('/api/internal/trtc/callback')
+          .set({ 'Content-Type': 'application/json', Sign: sign, SdkAppId: config.TRTC_SDK_APP_ID })
+          .send(raw);
+      };
+      expect(
+        (await receive({ ...event, EventInfo: { ...event.EventInfo, TaskId: 'foreign-task' } }))
+          .status,
+      ).toBe(403);
+      expect((await receive(event)).status).toBe(200);
+      expect((await receive(event)).status).toBe(200);
+      expect(await db.client.liveRecordingPart.count({ where: { sessionId: id } })).toBe(2);
+      await app.get(Live).reconcile();
+      expect(
+        await db.client.liveRecordingPart.count({ where: { sessionId: id, status: 'UNCERTAIN' } }),
+      ).toBe(1);
+      await app.get(Live).reconcile();
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(poll).toHaveBeenCalledWith({ sourceUrl: expect.stringContaining('first.mp4') });
+      const replay = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
+      expect(replay.status).toBe('REPLAY_READY');
+      expect(replay.recording).toMatchObject({ status: 'READY', partsTotal: 2, partsReady: 2 });
+      const lessons = await db.client.lesson.findMany({
+        where: { liveSessionId: id },
+        orderBy: { sort: 'asc' },
+      });
+      expect(lessons.map((l) => (l.video as { videoId: string }).videoId)).toEqual([
+        'a'.repeat(32),
+        'b'.repeat(32),
+      ]);
+      expect(replay.replayLessonId).toBe(lessons[0].id);
+      for (const lesson of lessons)
+        await http(stranger, 'post', `lessons/${lesson.id}/play`).expect(403);
+      const unknownId = ulid(),
+        original = await db.client.liveSession.findUniqueOrThrow({ where: { id } });
+      await db.client.liveSession.create({
+        data: {
+          ...original,
+          id: unknownId,
+          status: 'LIVE',
+          replayLessonId: null,
+          replayVideoId: null,
+          assistantIds: [],
+          presentation: {},
+          quizzes: [],
+        },
+      });
+      const start = jest
+        .spyOn(recorder.transport!, 'start')
+        .mockRejectedValue(new TrtcApiError('UPSTREAM_UNAVAILABLE'));
+      try {
+        await recorder.sync(unknownId, [teacher]);
+        await recorder.sync(unknownId, [teacher]);
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(
+          (await db.client.liveRecording.findUniqueOrThrow({ where: { sessionId: unknownId } }))
+            .status,
+        ).toBe('UNCERTAIN');
+        await recorder.accept({
+          EventType: 301,
+          EventInfo: {
+            RoomId: unknownId,
+            UserId: 'rec_' + unknownId,
+            TaskId: 'recovered-task',
+            Payload: { Status: 0 },
+          },
+        });
+        expect(
+          (await db.client.liveRecording.findUniqueOrThrow({ where: { sessionId: unknownId } }))
+            .taskId,
+        ).toBe('recovered-task');
+      } finally {
+        start.mockRestore();
+      }
+    } finally {
+      transport.restore();
+      provider.restore();
+      controls.mockRestore();
+      send.mockRestore();
+      submit.mockRestore();
+      poll.mockRestore();
+      info.mockRestore();
+      envSpy.mockRestore();
+    }
   });
 });

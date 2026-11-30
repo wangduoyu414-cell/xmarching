@@ -58,13 +58,19 @@ describe('Alibaba VOD adapter', () => {
     );
     const vod = make(),
       sourceUrl = 'https://storage.example.test/private.mp4?signature=fixture';
-    expect(await vod.importMedia({ sourceUrl, title: 'Homework', requestId: 'submission-1' })).toBe(
-      'job-1',
-    );
+    expect(
+      await vod.importMedia({
+        sourceUrl,
+        title: 'Homework',
+        requestId: 'submission-1',
+        templateGroupId: 'c'.repeat(32),
+      }),
+    ).toBe('job-1');
     expect(importCall).toHaveBeenCalledTimes(1);
     expect(importCall.mock.calls[0][0]).toMatchObject({
       uploadURLs: encodeURIComponent(sourceUrl),
       sessionId: 'submission-1',
+      templateGroupId: 'c'.repeat(32),
     });
     expect(await vod.importedMedia({ jobId: 'job-1' })).toEqual({
       status: 'READY',

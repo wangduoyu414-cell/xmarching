@@ -25,7 +25,8 @@ XM_TIMELINE_V1：80 BPM、4/4、32 拍、24 秒，field 为米，tracks.performe
 | 回放演练 | `000000000028F378CEF4A1C90E` | REPLAY_READY；回放课时 `01M8NEFC0DH65N4VTRXCEGYC0C` |
 
 - 列表/详情 `GET /live`、`/live/{id}`；start/end/cancel 为 POST，传 version。实时提供商当前为 MOCK，join 返回的凭据不能连真实 TRTC。
-- TRTC join 含 privateMapKey，SDK 使用字符串 roomId；获准连麦后重新 join，拿新票据更新 SDK 角色。控场适配和原生入房/推流权限回调已补：mic 增 REMOVE / RESTORE，出勤状态增 REMOVED；移出后 join 为 403，RESTORE 后可重新 join，但需重新邀请才能上麦。前台可沿用原邀请/下麦交互，后台已有移出/允许重进。本机保持 MOCK；录制转存仍未接，真实媒体尚未验收，不据此开真实直播。
+- TRTC join 含 privateMapKey，SDK 使用字符串 roomId；获准连麦后重新 join，拿新票据更新 SDK 角色。mic 增 REMOVE / RESTORE，出勤状态增 REMOVED；移出后 join 为 403，RESTORE 后可重新 join，但需重新邀请才能上麦。前台可沿用原邀请/下麦交互，后台已有移出/允许重进。本机保持 MOCK，真实媒体尚未验收。
+- 录制转存代码已补，独立默认 OFF，仅录老师/助教且需绑定课程。老师详情可读 recording 状态/分段统计，普通成员不返回；回放仍用 replayLessonId，长录制按顺序生成多个 LIVE_REPLAY 课时，列表用原课程课时接口。不会把失败/部分录制标为回放可用，原本的 MOCK 演示不变。迁移 79；真实云录制和私有点播须账号验收后开通。
 - 入场 `POST /live/{id}/join`；每 30 秒 POST heartbeat。在线时长达 60 秒后 POST check-in，传 `followAlongCompletion:100`、`quizAnswers:[{id:"beat",answerIndex:1}]`；服务端计时、首次答案评分并关联打卡，不接受客户端伪造时长。
 - 弹幕 `POST /live/{id}/messages {text}`，待审由老师 `PATCH /live/{id}/messages/{messageId} {version,status:"APPROVED"}`；只播放已通过的消息。
 - 连麦依次 POST mic：学生 REQUEST、老师 INVITE（带 userId）、学生 ACCEPT；STOP 停止。展示状态可联调，音视频通话待真实 SDK。

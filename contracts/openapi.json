@@ -259587,6 +259587,41 @@
           "data"
         ]
       },
+      "LiveRecordingStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "STARTING",
+              "RECORDING",
+              "STOPPING",
+              "PROCESSING",
+              "TRANSFERRING",
+              "READY",
+              "UNCERTAIN",
+              "FAILED"
+            ]
+          },
+          "partsTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partsReady": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errorCode": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "partsTotal",
+          "partsReady"
+        ]
+      },
       "LiveQuizDto": {
         "type": "object",
         "properties": {
@@ -259689,6 +259724,14 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "recording": {
+            "description": "Staff only; provider IDs and source URLs are never exposed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveRecordingStatusDto"
+              }
+            ]
           },
           "courseId": {
             "type": "string"

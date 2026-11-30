@@ -56,6 +56,7 @@ import { ImProviders } from './infra/im-provider';
 import { PlanImPublicController } from './api/public/plan-im.controller';
 import { PlanImAdminController } from './api/admin/plan-im.controller';
 import { Live } from './domain/ecosystem/live';
+import { LiveRecordings } from './domain/ecosystem/live-recordings';
 import { LiveProviders } from './infra/live-provider';
 import { Checklists } from './domain/ecosystem/checklists';
 import { Opportunities } from './domain/ecosystem/opportunities';
@@ -558,6 +559,7 @@ import { CommunityProviders } from './infra/community-providers';
     Opportunities,
     Checklists,
     Live,
+    LiveRecordings,
     LiveProviders,
     Companion,
     Inquiries,

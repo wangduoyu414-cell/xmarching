@@ -8,6 +8,7 @@ const env={...process.env,NODE_ENV:'test',DATABASE_URL:url,REDIS_URL:process.env
 for (const key of Object.keys(env)) if (key.startsWith('WX_PAY_') || key.startsWith('ALIPAY_')) delete env[key];
 env.PAYMENT_MODE='MOCK';
 env.OPS_DIGEST_MODE='MOCK';
+env.TRTC_RECORDING_MODE='OFF';
 delete env.OPS_DIGEST_WECOM_WEBHOOK;
 env.ALIPAY_ENV='OFF';
 for(const args of [['exec','prisma','migrate','deploy'],['exec','node','--experimental-vm-modules','node_modules/jest/bin/jest.js','--runInBand','--config','jest.e2e.config.cjs',...process.argv.slice(2)]]){const r=spawnSync('pnpm',args,{stdio:'inherit',env});if(r.status!==0)process.exit(r.status??1);}

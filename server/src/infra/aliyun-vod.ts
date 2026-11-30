@@ -16,13 +16,13 @@ import type { VodProvider } from './providers';
 import { BizException } from '../common/errors/biz.exception';
 
 export class AliyunVod implements VodProvider {
-  async importMedia(input: { sourceUrl: string; title: string; requestId: string }) {
+  async importMedia(input: Parameters<VodProvider['importMedia']>[0]) {
     const result = await this.request(() =>
       this.client.uploadMediaByURLWithOptions(
         new UploadMediaByURLRequest({
           uploadURLs: encodeURIComponent(input.sourceUrl),
           sessionId: input.requestId,
-          templateGroupId: this.env.get('VOD_TRANSCODE_TEMPLATE_GROUP_ID'),
+          templateGroupId: input.templateGroupId || this.env.get('VOD_TRANSCODE_TEMPLATE_GROUP_ID'),
           uploadMetadatas: JSON.stringify([{ SourceURL: input.sourceUrl, Title: input.title }]),
         }),
         this.runtime(),
