@@ -22,6 +22,12 @@ export function RequestsView() {
     queryFn: () => call(() => api.GET('/api/v1/requests', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
   });
+  // 机构成员的“需求”主要是机构的需求收件箱
+  const orgs = useQuery({
+    queryKey: ['my-orgs'],
+    queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
+    enabled: Boolean(me),
+  });
   const deals = useQuery({
     queryKey: ['my-deals'],
     queryFn: () => call(() => api.GET('/api/v1/me/deals', { params: { query: { pageSize: 50 } } })),
@@ -44,6 +50,24 @@ export function RequestsView() {
               发需求
             </Link>
           </div>
+          {orgs.data && orgs.data.length > 0 && (
+            <section className="px-4 pt-4">
+              <h2 className="title text-[1.0625rem]">机构收件箱</h2>
+              <ul className="mt-2 space-y-2">
+                {orgs.data.map((o) => (
+                  <li key={o.orgId}>
+                    <Link
+                      href={`/org/${o.orgId}?tab=inbox`}
+                      className="card-flat flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                    >
+                      <span className="font-semibold">{o.name}</span>
+                      <span className="text-xs text-navy">看匹配的需求、报价 →</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {deals.data && deals.data.items.length > 0 && (
             <section className="px-4 pt-5">
               <h2 className="title text-[1.0625rem]">成交</h2>

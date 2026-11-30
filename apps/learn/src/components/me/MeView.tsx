@@ -182,6 +182,29 @@ export function MeView() {
       </section>
 
       <section className="mt-6 px-4">
+        <h2 className="title mb-2 text-[1.0625rem]">对接与市场</h2>
+        <ul className="card-flat divide-y divide-line">
+          {[
+            ['机会与投递', '/opportunities'],
+            ['需求单', '/requests'],
+            ['我的机构', '/org'],
+            ['作品市场', '/market'],
+            ['创作中心', '/studio'],
+          ].map(([label, href]) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
+              >
+                {label}
+                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-6 px-4">
         <h2 className="title mb-2 text-[1.0625rem]">学堂设置</h2>
         <ul className="card-flat divide-y divide-line">
           {[
