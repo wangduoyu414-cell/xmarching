@@ -82,7 +82,8 @@ export async function uploadMedia(
     | 'VERIFICATION_EVIDENCE'
     | 'OPPORTUNITY_ATTACHMENT'
     | 'MATCHING_ATTACHMENT'
-    | 'ORG_PRODUCT_IMAGE' = 'HOMEWORK_MEDIA',
+    | 'ORG_PRODUCT_IMAGE'
+    | 'MARKET_ASSET' = 'HOMEWORK_MEDIA',
 ): Promise<string> {
   const contentType = baseType(file.type) || 'application/octet-stream';
   const policy = await call(() =>

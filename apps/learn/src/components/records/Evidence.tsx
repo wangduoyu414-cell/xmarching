@@ -25,7 +25,8 @@ export function EvidencePicker({
     | 'VERIFICATION_EVIDENCE'
     | 'OPPORTUNITY_ATTACHMENT'
     | 'MATCHING_ATTACHMENT'
-    | 'ORG_PRODUCT_IMAGE';
+    | 'ORG_PRODUCT_IMAGE'
+    | 'MARKET_ASSET';
   label?: string;
   max?: number;
 }) {

@@ -131,6 +131,8 @@ function Children({ me }: { me: Me }) {
         </Section>
       )}
 
+      <MarketConsents names={names} />
+
       <Section title="我的孩子">
         {children.isPending ? (
           <Skeleton rows={2} />
@@ -232,5 +234,69 @@ export function ChildWeekly({ id }: { id: string }) {
         <p className="mt-3 text-sm leading-relaxed text-muted">{w.summary}</p>
       )}
     </>
+  );
+}
+
+/** 孩子想买作品授权时，家长在这里同意或拒绝（金额、乐团和赛季都写在请求里） */
+function MarketConsents({ names }: { names: Map<string, string> }) {
+  const queryClient = useQueryClient();
+  const list = useQuery({
+    queryKey: ['market-consents'],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/me/market-consents', { params: { query: { pageSize: 20 } } })),
+    retry: false,
+  });
+  const decide = useMutation({
+    mutationFn: ({ id, version, approve }: { id: string; version: number; approve: boolean }) =>
+      call(() =>
+        api.POST('/api/v1/market-consents/{id}/decide', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { decision: approve ? 'APPROVE' : 'REJECT', version },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['market-consents'] }),
+  });
+  const pending = (list.data?.items ?? []).filter((c) => c.status === 'PENDING');
+  if (!pending.length) return null;
+  return (
+    <Section title="作品购买待同意">
+      <ul className="space-y-2">
+        {pending.map((c) => (
+          <li key={c.id} className="card-flat px-4 py-4">
+            <p className="text-[0.9375rem] font-semibold">
+              {names.get(c.childUserId) ?? '孩子'} 想买《{c.title}》
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {new Intl.NumberFormat('zh-CN', { style: 'currency', currency: c.currency }).format(
+                c.amount / 100,
+              )}
+              ，供本团本赛季使用
+            </p>
+            <p className="mt-1 text-xs text-faint">
+              {BEIJING_DAY.format(new Date(c.expiresAt))} 前处理
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ id: c.id, version: c.version, approve: true })}
+                className="btn btn-flag btn-sm"
+              >
+                同意
+              </button>
+              <button
+                type="button"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ id: c.id, version: c.version, approve: false })}
+                className="btn btn-ghost btn-sm"
+              >
+                拒绝
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {decide.isError && <p className="mt-2 text-sm text-zhu">{errorText(decide.error)}</p>}
+    </Section>
   );
 }
