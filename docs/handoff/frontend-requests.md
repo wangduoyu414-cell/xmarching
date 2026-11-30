@@ -66,3 +66,9 @@
 - 本机 `.env` 的 PAYMENT_MODE=MOCK、后台在线支付和 matching.dealMode=PLATFORM_PAY 已开启，无真实支付凭据。原只撮合成交 `01M8N5K17X8D1WEZ8FSS8T201X` 仍 AWARDED；原编配需求的机构 ¥1,880 报价 `01M8N6ECFBDTJ1SWF4GMF71YZW` 仍 SUBMITTED，没有重置。
 
 复用脚本：在 `server/` 先执行 `pnpm exec tsc -p tsconfig.build.json`，再执行 `node dist/scripts/dev-commerce-preview.js`；只允许本机 development + MOCK，重跑不重置报价、成交或已开通档案。编译/lint、一次重跑、10 项实际 HTTP 登录/读取/退出及保留数据检查通过，`commerce-preview-{build-final,lint-final,apply-final,replay,http}.log`。首轮脚本的类型方法名、tsx 加载和队列未初始化问题已处理，核实已写状态后续跑；未重复业务全套测试，真实支付/分账不算验收。
+| FR-48 | 2026-11-30 | 社区内容流：`GET /community/feed?tab=recommended\|latest\|following&type=QUESTION\|SHOW\|RESULT\|OPPORTUNITY\|GEAR\|CARD\|CLINIC&cursor=`（公开可读，登录后多“关注”；按 `lang`；可缓存）。每条是统一卡片：`type`、`id`、`title`、`excerpt`、`cover`（图或视频封面加时长）、`author`（显示名、身份、认证、声部）、`stats`（回答、有用、浏览）、问题的 `topAnswer` 摘要、`webHref` 和 `learnHref`、`createdAt`。未成年人看到的内容按现有规则过滤 | 官网社区首页改成“打开就是内容”：顶部分区标签切换同一个流，不再先选入口卡；学堂广场也用同一个流 | 待处理 |
+| FR-49 | 2026-11-30 | 问题列表带最佳回答：`GET /spaces/{code}/posts`、`/questions`、`/feed` 的问题项加 `topAnswer: { excerpt, displayName, persona, verified, accepted, usefulCount } \| null`（采纳的优先，其次有用最多） | 列表里直接看到回答要点，不用逐个点进去 | 待处理 |
+| FR-50 | 2026-11-30 | 聊天列表的预览和未读：会话和频道加 `lastMessage: { text 摘要, kind, senderName, createdAt }`、`unreadCount`；加总未读（可并进 `/me/notifications/unread-count` 或新接口）和“标记已读”（打开会话时调用）。撤回、被拦下的消息不进预览 | 消息列表现在只有时间，要逐个打开才知道谁说了什么；底栏“消息”也要显示未读数 | 待处理 |
+| FR-51 | 2026-11-30 | 学堂搜索：确认 `GET /search` 能搜课程、课时、问题、乐团、人物、机构、装备，按未成年人规则过滤，结果带学堂内的链接；不够就加 `scope=learn` | 学堂现在没有搜索，找课、找问题只能翻列表 | 待处理 |
+| FR-52 | 2026-11-30 | `GET /me/events`：我所在或管理的乐团报名的赛事（名称、日期、报名状态、下一个截止时间）和赛季清单进度（已完成几项、下一项是什么） | 学堂底栏“赛事”现在只是去官网的三个链接，改成“我的赛事和待办” | 待处理 |
+| FR-53 | 2026-11-30 | ① 底栏默认配置：机构成员第一格“需求”改指 `/learn/org`，表演者“机会”指 `/learn/opportunities`；② 首页“内容门”数据：`GET /home` 加下一场赛事（名称、日期、报名截止）、今日推荐课时（公开预览）、本周热门问题；③ 本机演示内容补足：10 条以上带回答的问题、带封面的节目、几条机会和知识卡，让内容流不空 | 首页五个入口改成直接显示内容；减少机构成员和表演者多点一次的跳转 | 待处理 |
