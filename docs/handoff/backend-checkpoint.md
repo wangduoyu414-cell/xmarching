@@ -6,6 +6,7 @@
 - **本轮提交**：FR-54 `be7de97` 商业位与留存；FR-55 `4c72cf9` 五类赞助；FR-56 `bc98465` 第 5 批演示与直播汇总；FR-57 `2f17f4c` 社区收尾查询与演示。OpenAPI/api-types、FR 状态及进度表后端列已同步。
 - **证据**：各项关键流程、规则/契约、类型与 lint 及实际本机 HTTP 已通过，具体日志位于 `server/.local/full-plan/fr54-*` 至 `fr57-*`，对应命令结果见 frontend-requests / build-tracker。首轮夹具/探针失败保留在原日志，修正后只续跑受影响检查。
 - **本机状态**：78 迁移，原 19 项业务开关及 cloudBand 本机演示打开、commercial 仍关闭。新增演示脚本只补缺、重跑不重置；老师模拟教师/领队认证、成年设备同意、演示学生协议同意、直播/问询/关注/海报/行为记录均只在本机。此前 Claude 的消息、投递、报价、家长设置与交易保留。
+- **本机 API 常驻（2026-11-30 07:06 UTC）**：当前后端 `31f4c6b`、78 迁移，`http://localhost:3000/api/v1/health` 的 DB/Redis/搜索/存储均正常；中英文 home/community/feed 均 200。已停源码 watch，独立运行已编译版本（PID 98404），日志 `server/.local/full-plan/api-runtime-31f4c6b.log`、状态 `api-runtime.json`、探针 `api-runtime-ready.json`；前台可继续构建。E2E 仍用独立测试库/Redis 15，不停止此进程；后续代码到稳定点再显式换版。
 - **联调入口**：[第 5 批联调说明](backend-integration-batch5.md) 统一含第 2 批收尾接法、演示 id 和模拟限制；账号密码仍留本机忽略文件。没有新增独立报告。
 - **外部待验**：[账号清单](backend-accounts-checklist.md) 已补每项提供者、验收人、字段、回调、后台位置、条款及真机步骤。RTC/IM 及当前本机模型/安全为 MOCK、POSE/RHYTHM 客户端上报、生成海报不代表真实平台/设备通过；真实账号与名单尚未提供。
 - **北京未更新**：仍第 4 批四应用 `d295f38955100365a00cb637713fad6d77ec9855`，current `/srv/xmarching/releases/d295f3895510`，70 迁移、19 新开关全关，未导入演示。上次保留 5 文章/1 用户，53 项检查通过。
