@@ -29,7 +29,7 @@
 
 1. **微信支付（含分账）**
    - **申请/字段**：认证商户、对应 AppID，按需要开通 Native/H5/JSAPI；提供 `WX_PAY_APP_ID`、`WX_PAY_MCH_ID`、`WX_PAY_SERIAL`、`WX_PAY_PRIVATE_KEY`、`WX_PAY_PUBLIC_KEY_ID`、`WX_PAY_PUBLIC_KEY`、32 字节 `WX_PAY_API_V3_KEY`。现有验签走微信支付公钥模式；JSAPI 的 openid 必须属于同一 AppID。分账另申请适用的商户/服务商产品，提供获批模式、子商户（如有）、接收方账号、分账比例与冻结期限限制。[支付参数](https://pay.wechatpay.cn/doc/v3/merchant/4013070756)、[分账接入](https://pay.wechatpay.cn/doc/v3/merchant/4012067989)。
-   - **回调/配置**：支付与退款通知均为 `站点/api/v1/payments/notify/wechat`；不要填 MOCK 的 `/payments/callback/*`。普通支付已有真实适配，接入时配置 `PAYMENT_MODE=GATEWAY`、`WX_PAY_METHODS`、`WX_PAY_BUSINESSES`、`WX_PAY_PAYEE_NAME`、`WX_PAY_SETTLEMENT_CURRENCY`。后台“站点配置” `/settings/site` 控制支付开关，“平台收款与结算” `/ecosystem/settlements`、“创作者市场” `/ecosystem/market` 配规则。**分账仍为 MOCK，原生回调及真实分账适配待接入**，不能仅切支付模式就开平台交易。
+   - **回调/配置**：支付与退款通知均为 `站点/api/v1/payments/notify/wechat`；不要填 MOCK 的 `/payments/callback/*`。普通支付已有真实适配，接入时配置 `PAYMENT_MODE=GATEWAY`、`WX_PAY_METHODS`、`WX_PAY_BUSINESSES`、`WX_PAY_PAYEE_NAME`、`WX_PAY_SETTLEMENT_CURRENCY`。后台“站点配置” `/settings/site` 控制支付开关，“平台收款与结算” `/ecosystem/settlements`、“创作者市场” `/ecosystem/market` 配规则。**分账仍为 MOCK，原生回调及真实分账适配待接入**；真实模式下需求成交及创作者市场购买/退款/开户/打款也尚未接通，不能仅切支付模式就开平台交易。
    - **实测**：WP2.12 团体 60 席位、iOS 微信隐藏价格；另验支付通知幂等、退款后权益。分账按 WP3.5 付款→交付→确认→分账及争议退款，WP3.10 买方水印与净实收分成。按获批产品确认沙箱能力；无对应沙箱时再约定真实小额验收及收款方。
 
 2. **支付宝（含分账）**
@@ -59,7 +59,7 @@
 
 7. **国内大模型**
    - **申请/字段**：企业 API 账号、API Key、区域匹配的 Base URL、已开通的模型 ID、工作空间及额度；可选百炼国内 API，不能用个人聊天/Coding 套餐替代。账号与 Endpoint 必须同区。[API Key](https://help.aliyun.com/zh/model-studio/get-api-key/)、[地址](https://help.aliyun.com/zh/model-studio/base-url)。
-   - **回调/配置**：百炼文本伴学/知识卡草稿适配已完成，无需回调；`COMPANION_MODE=DASHSCOPE`、`COMPANION_API_KEY`、`COMPANION_BASE_URL`、`COMPANION_MODEL`（选支持 JSON Object 与关闭思考的模型）。仅允许 `https://dashscope.aliyuncs.com/compatible-mode/v1` 或北京业务空间专属地址；不接受国际 Endpoint。开发/测试默认 MOCK，生产默认 OFF；完整校验后走现有 SSE，故障不伪装为模拟成功，不自动重试付费请求。当前未配置真实账号；内容安全真实适配也已补，启用前须一起验收。后台“AI 转老师” `/ecosystem/companion`、规则 `/ecosystem/policies` 配课程范围与用量。
+   - **回调/配置**：百炼文本伴学/知识卡草稿适配已完成，无需回调；`COMPANION_MODE=DASHSCOPE`、`COMPANION_API_KEY`、`COMPANION_BASE_URL`、`COMPANION_MODEL`（选支持 JSON Object 与关闭思考的模型）。仅允许 `https://dashscope.aliyuncs.com/compatible-mode/v1` 或北京业务空间专属地址；不接受国际 Endpoint。开发/测试默认 MOCK，生产默认 OFF；完整校验后走现有 SSE，故障不伪装为模拟成功，不自动重试付费请求。当前未配置真实账号；内容安全真实适配也已补，启用前须一起验收。**看片会视频初评、赛事内容包八语新闻仍是固定模拟输出，需要另补适配**，不属于已完成的文本伴学/知识卡。后台“AI 转老师” `/ecosystem/companion`、规则 `/ecosystem/policies` 配课程范围与用量。
    - **实测**：WP2.10 课外问题拒答、转老师入口、AI 标识；WP5.2 引用回到当前可见且有效的课程/知识来源。
 
 8. **微信服务号**
@@ -68,7 +68,7 @@
    - **实测**：WP0.2 网页授权、JS-SDK 分享、通知各一次；课程/打卡周报到真实微信才计通过。JSAPI 支付再核对支付 AppID。
 
 9. **企业微信 / 微信客服**
-   - **申请/字段**：企业账号开通微信客服、客服账号 `open_kfid`、平台生成的 `https://work.weixin.qq.com/kf/...`（或 `/kfid/...`）链接；保留原 `enc_scene`。需要 API/事件时另提供 CorpID、授权自建应用 AgentID/Secret、回调 Token/EncodingAESKey。[客服链接与场景参数](https://developer.work.weixin.qq.com/document/path/94665)。
+   - **申请/字段**：企业账号开通微信客服、客服账号 `open_kfid`、平台生成的 `https://work.weixin.qq.com/kf/...`（或 `/kfid/...`）链接；保留原 `enc_scene`。需要 API/事件时另提供 CorpID、授权自建应用 AgentID/Secret、回调 Token/EncodingAESKey。运营每日摘要另需企业微信群机器人 Webhook，或专用 SMTP 发件配置；当前 EMAIL/WECOM 摘要发送器均为 MOCK，真实投递代码待补。[客服链接与场景参数](https://developer.work.weixin.qq.com/document/path/94665)。
    - **回调/配置**：后台“客服” `/settings/customer-services` 填 `serviceUrl`、`sceneParamTemplate`（例如 `{scene}:{targetId}:{lang}`），编码后不超过 128 字节。打开链接无需回调；**客服收到 scene_param 需接“进入会话”事件，目前未实现原生事件回调**，不能把可跳转当作商品编号已到客服。
    - **实测**：WP1.11 从真实商品点客服，客服侧确实看到该商品编号，再验培训、课程、机构场景。
 
