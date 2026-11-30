@@ -336,7 +336,7 @@ export class ImUserSigDto {
   sdkAppId!: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   userId!: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({ type: 'string', maxLength: 1024 })
   userSig!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   expiresAt!: string;

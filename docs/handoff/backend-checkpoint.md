@@ -20,7 +20,7 @@ FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状
 
 | 项目 | 已有部分 | 明确缺口与源码依据 |
 |---|---|---|
-| 腾讯 IM 与保密文件 | 频道/私聊审批、消息记录/预览/未读和审核业务 | 真实凭据、群同步/成员撤销、投递/撤回、腾讯原生回调及保密文件真实预览；`infra/im-provider.ts` 全为 MOCK，保密预览只返回模拟文字。 |
+| 保密文件实际预览 | 腾讯 IM 身份、群成员同步、原生投递/撤回/回调代码及本机流程完成，迁移 80 | `protectedPreview` 仍只提供 MOCK 提示，真实模式明确拒绝；接下来补实际水印预览和每次访问的权限复查。 |
 | 平台代收与分账 | 订单/交付/争议和模拟账务 | 微信/支付宝真实收款开户、冻结/分账/退款对账与结算；`settlement-provider.ts` 只有 MOCK，`settlements.ts` 在真实支付模式拒绝入口。 |
 | 创作者市场真实交易 | 商品/授权、家长确认、PDF 水印、模拟购买及月结 | 真实购买/退款/开户/打款仍未接通；`market-orders.ts`、`market.ts`、`market-royalties.ts` 明确限制 MOCK，不能借普通支付已适配宣称完成。 |
 | 微信服务号周报/通知 | 站内通知/周报、OAuth/JS-SDK | 原生通知投递和消息事件仍未接入；`community-providers.ts` digest 返回 delivered=false。 |
@@ -28,6 +28,8 @@ FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状
 | 看片会 AI 视频初评 | 投稿/专家时间点点评和草稿工作流 | `community-providers.ts` clinic 返回固定模拟提示，没有分析视频；需真实视频模型适配及专家核验。 |
 
 ## 已有真实适配但尚未真实验收
+
+腾讯 IM 投递代码/本地流程完成：3 条协议规则、2 条关键流程、5 条契约、导出/后台类型/lint 通过，`im-live-{unit-final,e2e,contract-final,openapi,admin,admin-style,lint}.log`。初次 Jest 泛型和契约文件名错误修正，失败日志保留；3 条未受影响 IM 流程未跑。迁移 80 先备份再应用本机，`im-live-local-{backup,migrate}.log`；未重置数据、未启用真实账号。真实 SDK、控制台回调策略、离群时效仍待实测；保密预览尚在补齐。
 
 TRTC 控场代码/本地流程完成：5 条签名/协议、1 条关键端到端（下麦、移出、重进、退团撤权及原生签名回调）、OpenAPI 导出/契约、后台类型/样式与 lint 通过，`trtc-control-{unit,e2e-final,contract,openapi,admin,admin-style,lint}.log`。首次新增用例误把既有 INVALID_STATE_TRANSITION 的 422 写成 409，改正预期后通过；官网刷新目标仍不可用，相关后台队列失败不算刷新已验。无迁移、真实账号调用或北京更新。
 

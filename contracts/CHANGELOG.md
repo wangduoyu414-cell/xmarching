@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 腾讯 IM 原生投递与回调
+
+- 迁移 80 为消息增加不可变的 delivery_hash；ImMessageDto 新增 SENDING/UNCERTAIN，UserSig 上限调整为 1024。新增原生回调 `/api/internal/tencent-im/callback`，采用腾讯 SHA256(Token+RequestTime) 签名和原生确认格式；原 MOCK 桥接不变。
+- `IM_PROVIDER=OFF/MOCK/TENCENT_IM`，生产默认 OFF。真实适配包含短期身份票据、群与成员同步、审核后投递及撤回。SDK 收到 `TIMCustomElem` 的 `xmarching.message` 后刷新原消息接口；供应商不保存正文或文件链接，未读数仍以平台接口为准。
+- 超时保留 UNCERTAIN，原生发送后回调恢复，不自动重发。后台原消息表显示待核对状态，不展示这类私聊正文，也不提供强制重发。永久丢失回调需按消息号核对供应商记录。
+- 本机协议/流程使用替身验证；未连接真实账号。保密文件仍待实际预览实现，不能据此将整个 WP2.13 标成完成。
+
 ## 2026-11-30 · TRTC 云录制与私有回放转存
 
 - 迁移 79 新增直播录制任务及分段表；独立 `TRTC_RECORDING_MODE=OFF/COS` 默认 OFF。启用后仅为绑定课程的直播录制老师/助教白名单，停播/撤权时停止；不把连麦学生录入回放。

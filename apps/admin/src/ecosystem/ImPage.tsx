@@ -62,7 +62,7 @@ export function ImPage() {
             ? [
                 {
                   key: 'moderation',
-                  label: pick(['待审和拦截消息', 'Flagged messages']),
+                  label: pick(['待审、拦截与投递待核对', 'Flagged and uncertain messages']),
                   children: (
                     <ResourceTable
                       resource={{

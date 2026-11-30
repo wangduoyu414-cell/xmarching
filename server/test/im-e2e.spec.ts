@@ -3,7 +3,10 @@ import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import request from 'supertest';
-import { randomUUID, createHmac } from 'node:crypto';
+import { randomUUID, createHmac, createHash } from 'node:crypto';
+import { Env } from '../src/config/env';
+import { TencentIm } from '../src/infra/tencent-im';
+import { ImProviders } from '../src/infra/im-provider';
 import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
@@ -61,6 +64,7 @@ describe('IM policies, current membership and confidential access', () => {
     db = app.get(Db);
     // Keep dispatch deterministic while exercising the actual production sender below.
     app.get(Jobs).register('im.dispatch', async () => ({ deferredForTest: true }));
+    app.get(Jobs).register('im.members', async () => ({ deferredForTest: true }));
     flags = await db.client.featureFlag.findMany({ where: { key: { in: keys } } });
     visibility = await db.client.policySetting.findUnique({
       where: {
@@ -335,6 +339,123 @@ describe('IM policies, current membership and confidential access', () => {
       if (secret === undefined) delete process.env.IM_CALLBACK_SECRET;
       else process.env.IM_CALLBACK_SECRET = secret;
       await app?.close();
+    }
+  });
+  test('native IM recovers uncertain delivery once, recalls it and removes former group members', async () => {
+    const config: Record<string, string> = {
+      IM_SDK_APP_ID: '1400000001',
+      IM_USER_SIG_KEY: 'a'.repeat(64),
+      IM_ADMIN_ID: 'backend',
+      IM_CALLBACK_TOKEN: 'c'.repeat(32),
+    };
+    const calls: { path: string; body: Record<string, unknown> }[] = [];
+    let loseResponse = true;
+    const send: typeof fetch = async (url, init) => {
+      const path = new URL(String(url)).pathname,
+        body = JSON.parse(String(init?.body));
+      calls.push({ path, body });
+      const result: Record<string, unknown> = { ActionStatus: 'OK', ErrorCode: 0 };
+      if (path.endsWith('/sendmsg')) {
+        if (loseResponse) throw new Error('lost response');
+        result.MsgKey = '1_2_3';
+      }
+      if (path.endsWith('/add_group_member'))
+        result.MemberList = [{ Member_Account: adult, Result: 1 }];
+      if (path.endsWith('/get_group_member_info'))
+        result.MemberList = [{ Member_Account: stranger }];
+      return new globalThis.Response(JSON.stringify(result));
+    };
+    const provider = new TencentIm({ get: (key: string) => config[key] ?? '' } as Env, send);
+    const replaced = jest.replaceProperty(app.get(ImProviders), 'im', provider);
+    const inspect = jest
+      .spyOn(app.get(CommunityProviders).safety, 'inspect')
+      .mockResolvedValue({ provider: 'MOCK', verdict: 'PASS', reason: 'NO_RISK_DETECTED' });
+    const callback = (body: Record<string, unknown>, valid = true) => {
+      const time = String(Math.floor(Date.now() / 1000));
+      return request(app.getHttpServer())
+        .post('/api/internal/tencent-im/callback')
+        .query({
+          SdkAppid: config.IM_SDK_APP_ID,
+          RequestTime: time,
+          Sign: valid
+            ? createHash('sha256')
+                .update(config.IM_CALLBACK_TOKEN + time)
+                .digest('hex')
+            : '0'.repeat(64),
+          CallbackCommand: body.CallbackCommand,
+        })
+        .send(body);
+    };
+    try {
+      const group = (
+        await http(adult, 'post', 'im/groups', {
+          teamId: team,
+          name: 'Native IM',
+          memberIds: [minor],
+          tier: 'CONFIDENTIAL',
+        }).expect(200)
+      ).body.data;
+      expect((await http(adult, 'get', 'im/usersig').expect(200)).body.data.provider).toBe(
+        'TENCENT_IM',
+      );
+      const c = (await http(adult, 'post', 'im/conversations', { userId: peer }).expect(200)).body
+        .data;
+      const m = (
+        await http(adult, 'post', 'im/messages', {
+          conversationId: c.id,
+          kind: 'TEXT',
+          text: 'Private delivery content',
+        }).expect(200)
+      ).body.data;
+      await app.get(Im).dispatch();
+      expect((await db.client.imMessage.findUniqueOrThrow({ where: { id: m.id } })).status).toBe(
+        'UNCERTAIN',
+      );
+      await app.get(Im).dispatch();
+      expect(calls.filter((r) => r.path.endsWith('/sendmsg'))).toHaveLength(1);
+      const sent = calls.find((r) => r.path.endsWith('/sendmsg'))!.body;
+      expect(JSON.stringify(sent)).not.toContain('Private delivery content');
+      const body = {
+        CallbackCommand: 'C2C.CallbackAfterSendMsg',
+        From_Account: adult,
+        To_Account: peer,
+        CloudCustomData: sent.CloudCustomData,
+        MsgKey: '1_2_3',
+        SendMsgResult: 0,
+      };
+      await callback(body, false).expect(403);
+      await callback(body).expect(200, { ActionStatus: 'OK', ErrorCode: 0, ErrorInfo: '' });
+      const delivered = await db.client.imMessage.findUniqueOrThrow({ where: { id: m.id } });
+      expect(delivered.status).toBe('SENT');
+      await callback(body).expect(200);
+      expect((await db.client.imMessage.findUniqueOrThrow({ where: { id: m.id } })).version).toBe(
+        delivered.version,
+      );
+      expect(
+        (await callback({ CallbackCommand: 'C2C.CallbackBeforeSendMsg' }).expect(200)).body
+          .ErrorCode,
+      ).toBe(1);
+      await http(adult, 'post', `im/messages/${m.id}/recall`, {
+        version: delivered.version,
+      }).expect(200);
+      expect(
+        calls.some((r) => r.path.endsWith('/admin_msgwithdraw') && r.body.MsgKey === '1_2_3'),
+      ).toBe(true);
+      await app.get(Im).reconcileMembers();
+      const row = await db.client.imChannel.findUniqueOrThrow({ where: { id: group.id } });
+      expect(
+        calls.some(
+          (r) =>
+            r.path.endsWith('/delete_group_member') &&
+            r.body.GroupId === row.vendorGroupId &&
+            JSON.stringify(r.body.MemberToDel_Account) === JSON.stringify([stranger]),
+        ),
+      ).toBe(true);
+      // A signed failure notification is not delivery success.
+      loseResponse = false;
+    } finally {
+      replaced.restore();
+      inspect.mockRestore();
     }
   });
   test('pending vendor review waits and resumes delivery only after a passing result', async () => {

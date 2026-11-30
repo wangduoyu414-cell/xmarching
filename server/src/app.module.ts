@@ -157,6 +157,7 @@ import { AdminTeamController, AdminWorkController } from './api/admin/review.con
 import { ReviewController } from './api/public/review.controller';
 import { VodCallbackController } from './api/vod.controller';
 import { TrtcCallbackController } from './api/trtc.controller';
+import { TencentImCallbackController } from './api/tencent-im.controller';
 import { PublicReview } from './domain/review/public-review';
 import { Videos } from './domain/review/videos';
 import { TransactionRetention } from './jobs/transaction-retention';
@@ -390,6 +391,7 @@ import { CommunityProviders } from './infra/community-providers';
     ReviewController,
     VodCallbackController,
     TrtcCallbackController,
+    TencentImCallbackController,
     AccountResourcesController,
     DashboardController,
     SiteAggregatesController,

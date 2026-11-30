@@ -4225,6 +4225,7 @@ model ImMessage {
   reason String? @db.VarChar(100)
   safety Json
   vendorMessageId String? @map("vendor_message_id") @db.VarChar(100)
+  deliveryHash String? @map("delivery_hash") @db.Char(64)
   expiresAt DateTime @map("expires_at") @db.DateTime(3)
   version Int @default(1)
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)

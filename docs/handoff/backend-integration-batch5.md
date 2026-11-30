@@ -2,6 +2,8 @@
 
 2026-11-30。本机 API `http://localhost:3000/api/v1`；本轮不部署北京。沿用 Demo approved（老师）、Demo minor（学生）；普通成年账号凭据在 `server/.local/credentials/fr46-demo-accounts.json`，不复制到聊天或 Git。
 
+即时通讯补充：真实腾讯适配已接但本机继续 MOCK。将来 SDK 接入时 `TIMCustomElem.MsgContent.Data` 为 `{type:"xmarching.message",id,hash}`，收到后刷新现有消息/未读接口，不把供应商历史当作正文来源。消息新增 SENDING/UNCERTAIN（投递中/待核对）；后者不会自动重发，收到原生确认再恢复 SENT。发送仍走现有审核接口，SDK 直接发送被拒。真实保密文件预览尚在补齐，不能把 MOCK 提示当完成。
+
 ## 课时与演示数据
 
 课程 `demo-batch5-practice`（`00000000003562F112504EA471`）免费、需登录。使用 `GET /lessons/{id}` 的 tips/mistakes 和 `GET /lessons/{id}/timeline`：

@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Env } from '../config/env';
+import { TencentIm } from './tencent-im';
+import { BizException } from '../common/errors/biz.exception';
 export interface ImProvider {
+  provider: 'MOCK' | 'OFF' | 'TENCENT_IM';
   credentials(userId: string): Promise<{
     provider: 'MOCK' | 'TENCENT_IM';
     sdkAppId: string;
@@ -20,7 +24,10 @@ export interface ImProvider {
     fileId?: string;
     payloadHash: string;
   }): Promise<{ provider: string; messageId: string }>;
-  recall(messageId: string): Promise<void>;
+  recall(
+    messageId: string,
+    target?: { senderId: string; receiverId?: string; groupId?: string },
+  ): Promise<void>;
   verifyCallback(input: {
     messageId: string;
     payloadHash: string;
@@ -35,9 +42,27 @@ export interface ImProvider {
 }
 @Injectable()
 export class ImProviders {
+  constructor(env: Env) {
+    if (env.get('IM_PROVIDER') === 'TENCENT_IM') this.im = new TencentIm(env);
+    else if (env.get('IM_PROVIDER') === 'OFF') {
+      const off = async (): Promise<never> => {
+        throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'IM_OFF' });
+      };
+      this.im = {
+        provider: 'OFF',
+        credentials: off,
+        group: off,
+        deliver: off,
+        recall: off,
+        protectedPreview: off,
+        verifyCallback: () => false,
+      };
+    }
+  }
   // This signed bridge is for the MOCK adapter. A real vendor adapter must translate and verify
   // its own callback protocol; these are deliberately not Tencent SDK credentials or signatures.
   readonly im: ImProvider = {
+    provider: 'MOCK',
     credentials: async (userId) => ({
       provider: 'MOCK',
       sdkAppId: 'MOCK',

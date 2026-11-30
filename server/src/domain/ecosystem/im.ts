@@ -9,6 +9,8 @@ import { pageResult } from '../../common/pagination';
 import { ImMessage, ImConversation, Prisma } from '../../generated/prisma/client';
 import { Jobs } from '../../jobs/jobs';
 import { ImProviders } from '../../infra/im-provider';
+import { TencentIm, TencentImError } from '../../infra/tencent-im';
+import { Env } from '../../config/env';
 import { CommunityProviders } from '../../infra/community-providers';
 import { Providers } from '../../infra/providers';
 import { Principal } from '../auth/sessions';
@@ -61,14 +63,18 @@ export class Im implements OnApplicationBootstrap {
     private readonly media: Providers,
     private readonly files: Files,
     private readonly jobs: Jobs,
+    private readonly env: Env,
   ) {
     jobs.register('im.dispatch', () => this.dispatch());
     jobs.register('im.expire', () => this.expire());
+    jobs.register('im.members', () => this.reconcileMembers());
+    jobs.register('im.recall', (data) => this.recallVendor((data as { id: string }).id));
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT !== 'true') {
       await this.jobs.schedule('im.dispatch', 5000);
       await this.jobs.schedule('im.expire', 3600000);
+      await this.jobs.schedule('im.members', 60000);
     }
   }
   private async account(tx: GraphTx, userId: string) {
@@ -80,10 +86,73 @@ export class Im implements OnApplicationBootstrap {
     });
   }
   async credentials(p: Principal) {
-    return this.access.run(p, false, async (tx) => {
+    const target = await this.access.run(p, false, async (tx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
-      return this.providers.im.credentials((await this.account(tx, p.id)).vendorUserId);
+      const user = await this.account(tx, p.id);
+      return {
+        userId: user.vendorUserId,
+        channels:
+          this.providers.im.provider === 'TENCENT_IM'
+            ? await this.channelRows(tx, p, new ImQueryDto())
+            : [],
+      };
     });
+    if (this.providers.im instanceof TencentIm)
+      for (const channel of target.channels) {
+        const groupId = await this.ensureGroup(channel);
+        await this.access.run(p, false, (tx) => this.access.channel(tx, p, channel.id));
+        await this.providers.im.addMember(groupId, target.userId);
+      }
+    await this.access.run(p, false, (tx) => this.access.account(tx, p.id));
+    return this.providers.im.credentials(target.userId);
+  }
+  private async ensureGroup(channel: { id: string; spaceId: string; vendorGroupId: string }) {
+    if (this.providers.im.provider !== 'TENCENT_IM' || channel.vendorGroupId.startsWith('xm_'))
+      return channel.vendorGroupId;
+    const vendorGroupId = await this.providers.im.group(channel.spaceId);
+    await this.access.graph.db.client.$transaction(async (tx) => {
+      await tx.imChannel.update({ where: { id: channel.id }, data: { vendorGroupId } });
+      await tx.space.update({ where: { id: channel.spaceId }, data: { imGroupId: vendorGroupId } });
+    });
+    return vendorGroupId;
+  }
+  async reconcileMembers() {
+    if (!(this.providers.im instanceof TencentIm)) return;
+    const db = this.access.graph.db.client,
+      enabled = !!(await db.featureFlag.findUnique({ where: { key: 'im' } }))?.enabled;
+    const channels = await db.imChannel.findMany({
+      where: { vendorGroupId: { startsWith: 'xm_' } },
+      select: { id: true, vendorGroupId: true },
+    });
+    for (const channel of channels) {
+      const remove: string[] = [];
+      for (let offset = 0; offset < 10000; offset += 100) {
+        let members: string[];
+        try {
+          members = await this.providers.im.members(channel.vendorGroupId, offset);
+        } catch (error) {
+          if (error instanceof TencentImError && error.vendorCode === 10010) break;
+          throw error;
+        }
+        for (const user of members) {
+          if (!enabled) {
+            remove.push(user);
+            continue;
+          }
+          try {
+            await this.access.account(db, user);
+            await this.access.channel(db, { typ: 'user', id: user } as Principal, channel.id);
+          } catch (error) {
+            if (!(error instanceof BizException)) throw error;
+            remove.push(user);
+          }
+        }
+        if (members.length < 100) break;
+        if (offset === 9900) throw new BizException('UPSTREAM_UNAVAILABLE');
+      }
+      for (let i = 0; i < remove.length; i += 500)
+        await this.providers.im.removeMembers(channel.vendorGroupId, remove.slice(i, i + 500));
+    }
   }
   private async protection(tx: GraphTx, c: ChannelWithSpace, userId: string) {
     if (c.space.tier !== 'CONFIDENTIAL') return { downloadAllowed: true, forwardAllowed: true };
@@ -618,9 +687,9 @@ export class Im implements OnApplicationBootstrap {
       senderId: m.senderId,
       displayName: user?.status === 'ACTIVE' ? user.nickname : '已注销用户',
       kind: m.kind,
-      text: m.text,
+      text: p.typ === 'admin' && m.status === 'UNCERTAIN' ? '' : m.text,
       silent: !!m.channelId,
-      ...(m.fileId ? { fileId: m.fileId } : {}),
+      ...(m.fileId && !(p.typ === 'admin' && m.status === 'UNCERTAIN') ? { fileId: m.fileId } : {}),
       status: m.status,
       ...(m.reason ? { reason: m.reason } : {}),
       expiresAt: m.expiresAt.toISOString(),
@@ -775,16 +844,35 @@ export class Im implements OnApplicationBootstrap {
     });
   }
   async recall(p: Principal, id: string, version: number) {
-    return this.access.run(p, true, async (tx) => {
+    const result = await this.access.run(p, true, async (tx) => {
       const m = await this.access.readableMessage(tx, p, id);
       if (m.senderId !== p.id) throw new BizException('FORBIDDEN');
       if (m.version !== version) throw new BizException('VERSION_CONFLICT');
-      if (m.vendorMessageId) await this.providers.im.recall(m.vendorMessageId);
       await tx.imMessage.update({
         where: { id },
         data: { status: 'RECALLED', text: '', version: { increment: 1 } },
       });
       return { ok: true };
+    });
+    try {
+      await this.recallVendor(id);
+    } catch (error) {
+      await this.jobs.kick('im.recall', { id });
+      throw error;
+    }
+    return result;
+  }
+  async recallVendor(id: string) {
+    const db = this.access.graph.db.client,
+      m = await db.imMessage.findUnique({ where: { id } });
+    if (!m?.vendorMessageId || m.status !== 'RECALLED') return;
+    const group = m.channelId
+      ? await db.imChannel.findUnique({ where: { id: m.channelId } })
+      : null;
+    await this.providers.im.recall(m.vendorMessageId, {
+      senderId: m.senderId,
+      ...(m.receiverId ? { receiverId: m.receiverId } : {}),
+      ...(group ? { groupId: group.vendorGroupId } : {}),
     });
   }
   async guardianContacts(p: Principal, childId: string) {
@@ -832,9 +920,9 @@ export class Im implements OnApplicationBootstrap {
         if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
         const where: Prisma.ImMessageWhereInput = {
           status:
-            q.status && ['PENDING_REVIEW', 'BLOCKED'].includes(q.status)
+            q.status && ['PENDING_REVIEW', 'BLOCKED', 'UNCERTAIN'].includes(q.status)
               ? q.status
-              : { in: ['PENDING_REVIEW', 'BLOCKED'] },
+              : { in: ['PENDING_REVIEW', 'BLOCKED', 'UNCERTAIN'] },
           expiresAt: { gt: new Date() },
         };
         const [rows, total] = await Promise.all([
@@ -996,12 +1084,207 @@ export class Im implements OnApplicationBootstrap {
       });
     }
   }
+  private async finishTencent(id: string, vendorMessageId: string) {
+    const recalled = await this.access.graph.db.client.$transaction(async (tx) => {
+      await lockConfiguration(tx);
+      const m = await tx.imMessage.findUnique({ where: { id } });
+      if (
+        !m ||
+        m.provider !== 'TENCENT_IM' ||
+        !['SENDING', 'UNCERTAIN', 'RECALLED'].includes(m.status) ||
+        (m.vendorMessageId && m.vendorMessageId !== vendorMessageId)
+      )
+        return false;
+      await tx.imMessage.update({
+        where: { id },
+        data: {
+          vendorMessageId,
+          status: m.status === 'RECALLED' ? 'RECALLED' : 'SENT',
+          reason: null,
+          version: { increment: 1 },
+        },
+      });
+      if (m.status !== 'RECALLED' && m.conversationId)
+        await tx.imConversation.update({
+          where: { id: m.conversationId },
+          data: { lastMessageAt: m.createdAt, version: { increment: 1 } },
+        });
+      return m.status === 'RECALLED';
+    });
+    if (recalled) await this.jobs.kick('im.recall', { id });
+  }
+  async nativeCallback(query: Record<string, unknown>, body: Record<string, unknown>) {
+    const provider = this.providers.im;
+    if (!(provider instanceof TencentIm)) throw new BizException('NOT_FOUND');
+    if (
+      !provider.verifyNative(
+        String(query.SdkAppid ?? ''),
+        String(query.RequestTime ?? ''),
+        String(query.Sign ?? ''),
+      )
+    )
+      throw new BizException('FORBIDDEN');
+    const command = body.CallbackCommand;
+    if (typeof command !== 'string' || command !== query.CallbackCommand)
+      throw new BizException('VALIDATION_FAILED');
+    // REST send requests alone bypass the before-send callback. SDK sends must use our moderated API.
+    if (['C2C.CallbackBeforeSendMsg', 'Group.CallbackBeforeSendMsg'].includes(command))
+      return { ActionStatus: 'OK', ErrorCode: 1, ErrorInfo: 'USE_PLATFORM_API' };
+    if (
+      [
+        'Group.CallbackBeforeCreateGroup',
+        'Group.CallbackBeforeApplyJoinGroup',
+        'Group.CallbackBeforeInviteJoinGroup',
+      ].includes(command)
+    ) {
+      const allowed =
+        query.OptPlatform === 'RESTAPI' && body.Operator_Account === this.env.get('IM_ADMIN_ID');
+      return {
+        ActionStatus: 'OK',
+        ErrorCode: allowed ? 0 : 1,
+        ErrorInfo: allowed ? '' : 'USE_PLATFORM_API',
+      };
+    }
+    if (['C2C.CallbackAfterSendMsg', 'Group.CallbackAfterSendMsg'].includes(command)) {
+      let data: { id?: unknown; hash?: unknown; type?: unknown };
+      try {
+        data = JSON.parse(String(body.CloudCustomData ?? ''));
+      } catch {
+        throw new BizException('VALIDATION_FAILED');
+      }
+      if (
+        data.type !== 'xmarching.message' ||
+        typeof data.id !== 'string' ||
+        !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(data.id)
+      )
+        throw new BizException('VALIDATION_FAILED');
+      const db = this.access.graph.db.client,
+        message = await db.imMessage.findUnique({ where: { id: data.id } });
+      if (
+        !message ||
+        data.hash !== (message.deliveryHash ?? imPayloadHash(message)) ||
+        body.From_Account !== message.senderId
+      )
+        throw new BizException('FORBIDDEN');
+      if (message.channelId) {
+        const c = await db.imChannel.findUnique({ where: { id: message.channelId } });
+        if (
+          command !== 'Group.CallbackAfterSendMsg' ||
+          body.GroupId !== c?.vendorGroupId ||
+          !Number.isSafeInteger(body.MsgSeq) ||
+          Number(body.MsgSeq) < 1
+        )
+          throw new BizException('FORBIDDEN');
+        await this.finishTencent(message.id, String(body.MsgSeq));
+      } else {
+        if (
+          command !== 'C2C.CallbackAfterSendMsg' ||
+          body.To_Account !== message.receiverId ||
+          typeof body.MsgKey !== 'string' ||
+          !/^[0-9_]{1,100}$/.test(body.MsgKey)
+        )
+          throw new BizException('FORBIDDEN');
+        if (!Number.isInteger(body.SendMsgResult)) throw new BizException('VALIDATION_FAILED');
+        if (body.SendMsgResult === 0) await this.finishTencent(message.id, body.MsgKey);
+        else
+          await db.imMessage.updateMany({
+            where: {
+              id: message.id,
+              provider: 'TENCENT_IM',
+              status: { in: ['SENDING', 'UNCERTAIN'] },
+            },
+            data: {
+              status: 'BLOCKED',
+              reason: 'VENDOR_DELIVERY_REJECTED',
+              version: { increment: 1 },
+            },
+          });
+      }
+    }
+    return { ActionStatus: 'OK', ErrorCode: 0, ErrorInfo: '' };
+  }
+  private async dispatchTencent() {
+    const db = this.access.graph.db.client;
+    // A dead worker may have delivered its last request; only a signed after-send event may recover it.
+    await db.imMessage.updateMany({
+      where: {
+        provider: 'TENCENT_IM',
+        status: 'SENDING',
+        updatedAt: { lt: new Date(Date.now() - 60000) },
+      },
+      data: { status: 'UNCERTAIN', reason: 'DELIVERY_RESPONSE_MISSING' },
+    });
+    const rows = await db.imMessage.findMany({
+      where: { status: 'QUEUED', expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+    });
+    for (const row of rows) {
+      const claimed = await db.$transaction(async (tx) => {
+        await lockConfiguration(tx);
+        if (!(await tx.featureFlag.findUnique({ where: { key: 'im' } }))?.enabled) return null;
+        const m = await tx.imMessage.findUnique({ where: { id: row.id } });
+        if (!m || m.status !== 'QUEUED' || m.expiresAt <= new Date()) return null;
+        try {
+          const target = await this.access.canSend(tx, m.senderId, m);
+          await tx.imMessage.update({
+            where: { id: m.id },
+            data: {
+              status: 'SENDING',
+              provider: 'TENCENT_IM',
+              deliveryHash: imPayloadHash(m),
+              version: { increment: 1 },
+            },
+          });
+          return { m, target };
+        } catch (error) {
+          if (!(error instanceof BizException)) throw error;
+          await tx.imMessage.update({
+            where: { id: m.id },
+            data: { status: 'BLOCKED', reason: error.code, version: { increment: 1 } },
+          });
+          return null;
+        }
+      });
+      if (!claimed) continue;
+      const { m, target } = claimed;
+      try {
+        const groupId = target.channel ? await this.ensureGroup(target.channel) : undefined;
+        // Recheck after provisioning, since it can take network round trips.
+        await this.access.canSend(db, m.senderId, m);
+        const delivery = await this.providers.im.deliver({
+          messageId: m.id,
+          senderId: m.senderId,
+          ...(m.receiverId ? { receiverId: m.receiverId } : {}),
+          ...(groupId ? { groupId } : {}),
+          silent: !!m.channelId,
+          kind: m.kind,
+          text: m.text,
+          ...(m.fileId ? { fileId: m.fileId } : {}),
+          payloadHash: imPayloadHash(m),
+        });
+        await this.finishTencent(m.id, delivery.messageId);
+      } catch (error) {
+        const unknown = error instanceof TencentImError || !(error instanceof BizException);
+        await db.imMessage.updateMany({
+          where: { id: m.id, status: 'SENDING' },
+          data: {
+            status: unknown ? 'UNCERTAIN' : 'BLOCKED',
+            reason: unknown ? 'DELIVERY_UNCERTAIN' : (error as BizException).code,
+            version: { increment: 1 },
+          },
+        });
+      }
+    }
+    return { processed: rows.length };
+  }
   async dispatch() {
     if (
       !(await this.access.graph.db.client.featureFlag.findUnique({ where: { key: 'im' } }))?.enabled
     )
       return { processed: 0 };
     await this.resumeSafety();
+    if (this.providers.im instanceof TencentIm) return this.dispatchTencent();
     const rows = await this.access.graph.db.client.imMessage.findMany({
       where: { status: 'QUEUED', expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'asc' },

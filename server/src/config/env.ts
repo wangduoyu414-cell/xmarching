@@ -7,6 +7,7 @@ import { validateContentSafety } from './content-safety';
 import { validateRtc } from './rtc';
 import { validateCompanion } from './companion';
 import { validateOpsDigest } from './ops-digest';
+import { validateIm } from './im';
 
 const required = [
   'DATABASE_URL',
@@ -316,6 +317,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     if (env.DEV_FIXED_VERIFY_CODE) errors.push('DEV_FIXED_VERIFY_CODE is prohibited in production');
     if (env.SWAGGER_ENABLED === 'true') errors.push('SWAGGER_ENABLED must be false in production');
   }
+  validateIm(env, errors);
   if (errors.length) throw new Error(`Configuration invalid:\n${errors.join('\n')}`);
   return env;
 }

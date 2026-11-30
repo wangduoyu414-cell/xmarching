@@ -98,7 +98,9 @@ export class ImMessageDto extends PlanRecordDto {
   @ApiProperty() text!: string;
   @ApiProperty({ description: '群消息静默投递，客户端不触发离线推送。' }) silent!: boolean;
   @ApiPropertyOptional() fileId?: string;
-  @ApiProperty({ enum: ['QUEUED', 'PENDING_REVIEW', 'SENT', 'BLOCKED', 'RECALLED'] })
+  @ApiProperty({
+    enum: ['QUEUED', 'PENDING_REVIEW', 'SENDING', 'UNCERTAIN', 'SENT', 'BLOCKED', 'RECALLED'],
+  })
   status!: string;
   @ApiPropertyOptional() reason?: string;
   @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
