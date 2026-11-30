@@ -72,3 +72,8 @@ XM_TIMELINE_V1：80 BPM、4/4、32 拍、24 秒，field 为米，tracks.performe
 `/api/v1/manage/teaching-reports`：列表 GET 传 teamId；POST 传 teamId、fromDate、toDate（北京日期 YYYY-MM-DD），返回自动统计与默认总结。详情 `/{id}`；PATCH 带 version 和需改的 title/summary/achievements/nextSteps；`/{id}/export` 为受当前权限保护的 Excel 下载。创建/修改均带 Idempotency-Key，沿用 learning 开关。生成时的数字固定、文字可编辑；更新统计另生成一份，无名单和学生原始点评，统计口径见 methodology。
 
 后台入口“作业与点评 → 学期汇报”。本机演示命令 编译后 `pnpm --dir server exec node dist/scripts/dev-teaching-report-preview.js` 只补缺，不覆盖老师编辑稿；产出 id 见 `server/.local/full-plan/teaching-reports-preview-compiled.log`，北京不执行。
+
+
+### 社区推荐补齐
+
+FR-48/54 接法不变，recommended 已区别于 latest；sectionCode 对自然内容生效，具体分区用 spaceCode、顶部类型标签用 type。每次推荐最多 280 个候选，翻页游标有效 10 分钟；收到 FEED_CURSOR_EXPIRED_OR_CONTEXT_MISMATCH 时清 cursor/browseId 从第一页开始，语言或筛选条件变化也重开。每页仍重查可见性，可能出现短页；以 hasMore 判断结束。主动关注机构的品牌卡也进入 following，仍需每 8 条自然内容、每日同品牌 1 次及每次最多 3 张，commercial 默认继续关。

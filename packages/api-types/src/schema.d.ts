@@ -41350,10 +41350,13 @@ export interface operations {
         parameters: {
             query?: {
                 browseId?: string;
+                /** @description Restricts natural content to questions in this visible space; also supplies commercial context. */
                 spaceCode?: string;
+                /** @description Section filter for questions, knowledge, gear and clinics; unclassified content is excluded. */
                 sectionCode?: string;
                 tab?: "recommended" | "latest" | "following";
                 type?: "QUESTION" | "SHOW" | "RESULT" | "OPPORTUNITY" | "GEAR" | "CARD" | "CLINIC";
+                /** @description Opaque context-bound cursor. Recommended browsing is capped at 40 candidates per type; cursor expires after 10 minutes, then restart without cursor/browseId. */
                 cursor?: string;
                 lang?: string;
                 pageSize?: number;

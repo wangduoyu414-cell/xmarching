@@ -142,6 +142,7 @@ describe('FR-54 commercial feed', () => {
   afterAll(async () => {
     if (db) {
       await db.client.commercialDelivery.deleteMany({ where: { userId: { in: users } } });
+      await db.client.follow.deleteMany({ where: { userId: { in: users } } });
       await db.client.commercialBrowse.deleteMany({ where: { userId: { in: users } } });
       await db.client.activityEvent.deleteMany({ where: { userId: { in: users } } });
       await db.client.communityPost.deleteMany({ where: { spaceId: space } });
@@ -245,5 +246,23 @@ describe('FR-54 commercial feed', () => {
         expect.objectContaining({ exposed: false, day: 7, returned: 0 }),
       ]),
     );
+  });
+  test('following shows only explicitly followed brands under the same spacing and daily limits', async () => {
+    for (const [targetType, targetId] of [
+      ['SPACE', space],
+      ['ORG', orgs[0]],
+    ])
+      await db.client.follow.create({
+        data: { id: ulid(), userId: users[2], targetType, targetId },
+      });
+    const data = (
+      await http(users[2], 'get', 'community/feed?tab=following&pageSize=12').expect(200)
+    ).body.data;
+    expect(data.items.filter((r: { commercial: unknown }) => r.commercial)).toHaveLength(1);
+    expect(data.items[8].commercial.orgSlug).toBe('ad-' + orgs[0]);
+    const again = (
+      await http(users[2], 'get', 'community/feed?tab=following&pageSize=12').expect(200)
+    ).body.data;
+    expect(again.items.some((r: { commercial: unknown }) => r.commercial)).toBe(false);
   });
 });

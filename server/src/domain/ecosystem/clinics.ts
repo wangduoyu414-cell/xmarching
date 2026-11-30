@@ -315,6 +315,33 @@ export class Clinics {
     if (!r || !(await this.allowed(tx, p, r))) throw new BizException('NOT_FOUND');
     return r;
   }
+  async matchesSection(tx: GraphTx, p: Principal | undefined, sessionId: string, skills: string[]) {
+    if (!skills.length) return false;
+    const matching = await tx.comment.findMany({
+      where: {
+        clinicSessionId: sessionId,
+        targetType: 'WORK',
+        status: 'PUBLISHED',
+        OR: skills.map((code) => ({ skillTags: { array_contains: [code] } })),
+      },
+      select: { targetId: true },
+      distinct: ['targetId'],
+    });
+    if (!matching.length) return false;
+    const rows = await tx.clinicSubmission.findMany({
+      where: { sessionId, status: 'PUBLISHED', workId: { in: matching.map((c) => c.targetId) } },
+      include: { session: true },
+    });
+    for (const row of rows)
+      if (await this.allowed(tx, p, row))
+        if (
+          (await this.comments(tx, row)).some((c) =>
+            (c.skillTags as string[]).some((code) => skills.includes(code)),
+          )
+        )
+          return true;
+    return false;
+  }
   private async comments(tx: GraphTx, r: ClinicSubmission) {
     const comments = await tx.comment.findMany({
       where: {

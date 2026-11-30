@@ -6,7 +6,7 @@
 - 状态依次是：未开始 → 契约 → 进行中 → 代码完成 → 本地通过 → 已部署（验收站）→ 真实验收。不涉及的写“—”。
 - “顺序”是 next-steps §4 里 GPT 的步骤号；官网和学堂的页面跟着对应步骤做。
 - 后端证据写在对应格；下列日志路径均相对 `server/.local/full-plan/`。外部平台未实测的保持待账号/设备，不用本地或 MOCK 代替。
-- 后端核对（2026-11-30）：FR-54～57 已完成，仍有教师汇报、社区推荐补齐、云乐团流程及真实供应商适配待做；不能将“模拟流程通过”写成“只差账号实测”。下一步和源码依据见 [执行检查点](backend-checkpoint.md)。
+- 后端核对（2026-11-30）：FR-54～57、教师汇报与社区推荐补齐已完成，仍有云乐团流程及真实供应商适配待做；不能将“模拟流程通过”写成“只差账号实测”。下一步和源码依据见 [执行检查点](backend-checkpoint.md)。
 - 北京验收站（2026-11-29 纽约；北京 11-30）：第 4 批四应用统一 `d295f38`（Claude 第 4 批、FR-45～47）。更新前备份校验，70 迁移、19 开关全关、未 seed；53 项入口/资源/API/后台会话检查通过，健康就绪后无新增 error/5xx（切换初期官网两次 API 连接拒绝）。清理约 1.25 GiB，升级后余 1.81 GiB，保留第 3 批回退版本；`beijing-batch4-{cleanup-final,backup-verify,http,runtime-ready,receipt}.log`，见[验收站维护](../../deploy/beijing-acceptance/README.md)。外部业务/真机未验。
 
 ## 进行中的两条线
@@ -41,7 +41,7 @@
 | WP1.13 历史补录与实体合并 | P1 | 4 | 代码完成、本地流程完成：补录、查重、合并与完整度；`backfill-e2e-final.log`。 | — | — |
 | WP1.14 利益关系说明与种子名单 | P1 | 4 | 代码完成、本地流程完成：公开说明、种子跟进和合作到期；`disclosures-e2e.log`。FR-30 lang 查询通过（`fr30-e2e.log`）。 FR-55 五类赞助署名、后台配置及未成年人仅署名代码/本地流程完成；fr55-{e2e-accepted,types-final,admin-types,lint-final}.log，本机迁移 74，未部署。 | 部分：机构页显示相关说明（`3b64cea`）；`/about/disclosure` 汇总页、装备页和赛事页的说明未做（FR-38 已就绪） | — |
 | WP1.15 行为事件、指标与搜索扩展 | P0 | 2、4 | 代码完成、本地流程完成：行为事件、指标与搜索；`analytics-http-ready.log`、`search-{e2e-pass,privacy-final}.log`。 | 部分：搜索页和搜索不可用时的入口（`2620784`、`5d98745`）；行为事件上报未做 | — |
-| WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区、帖子、评论、关注流及后台；`community-{e2e-final,unit-contract}.log`。 FR-39～41 原文、分词建议及我的反应代码/本地流程完成；2 条关键流程（修正排序和审核原文用例预期后通过）、13 条规则/契约及类型通过，`fr39-41-{e2e-final,rules-contract,api-types}.log`、`fr39-safety-e2e-final.log`。内容安全仅 MOCK，已随第 3 批 `a985a78` 部署。 FR-54 代码/本地流程完成：商业位独立插入、频控与未成年人隔离、反馈降频、后台同期群留存；`fr54-{e2e-accepted,rules-contract,admin-types,lint}.log`，本机迁移 73、新开关默认关，未部署。 另有明确后端待办：推荐仍与最新同序，自然内容声部筛选、混排与关注机构品牌内容待补；FR-48/54 已完成的接口范围保持不变，见 backend-checkpoint。 | 本地通过（`13ca8ce`、`f7408fa`）：学堂广场与关注流、分区（含乐团讨论区）、删除自己的帖子；“有用”按 viewerReactions 显示 | — |
+| WP2.1 社区内容核心 | P0 | 7 | 代码完成、本地流程完成：分区、帖子、评论、关注流及后台；`community-{e2e-final,unit-contract}.log`。 FR-39～41 原文、分词建议及我的反应代码/本地流程完成；2 条关键流程（修正排序和审核原文用例预期后通过）、13 条规则/契约及类型通过，`fr39-41-{e2e-final,rules-contract,api-types}.log`、`fr39-safety-e2e-final.log`。内容安全仅 MOCK，已随第 3 批 `a985a78` 部署。 FR-54 代码/本地流程完成：商业位独立插入、频控与未成年人隔离、反馈降频、后台同期群留存；`fr54-{e2e-accepted,rules-contract,admin-types,lint}.log`，本机迁移 73、新开关默认关，未部署。 推荐/声部筛选/关注品牌补齐，代码与本地流程完成：4 个受影响关键流程及 3 条规则、编译/lint/契约类型通过，`community-ranking-{e2e,e2e-final,unit-final,build-final,lint,api-check}.log`；未重跑其它社区流程。无新增迁移，商业开关仍关，未部署；无外部平台调用。 | 本地通过（`13ca8ce`、`f7408fa`）：学堂广场与关注流、分区（含乐团讨论区）、删除自己的帖子；“有用”按 viewerReactions 显示 | — |
 | WP2.2 审核与治理 | P0 | 7 | 代码完成、本地流程完成：审核、举报、处罚、申诉与贡献；`community-{governance-final,ui-cleanup}.log`。内容安全仅 MOCK。  FR-57 公约/季度报告复用 pages 编辑发布，迁移 75 只建未发布空稿，本机演示可读；fr57-{local-migration,http-accepted}.log。 | 本地通过（`13ca8ce`、`00519d2`）：举报；审核中和隐藏状态照实显示；`/me/moderation` 审核记录、生效中的处罚、申诉（附说明和证明） | 内容安全：待账号 |
 | WP2.3 广场与问答 | P0 | 7 | 代码完成、本地流程完成：问答、采纳、排序与摘要；`community-e2e-final.log`。服务号仅 MOCK。 | 本地通过（`13ca8ce`）：提问（结构化背景、相似问题）、回答、采纳、有用；未成年账号不能发帖时提前说明 | — |
 | WP2.4 看片会 v1：异步 | P1 | 7 | 代码完成、本地流程完成：异步投稿及 LIVE 房间联通、专家主持/认证观众、关闭与撤证拦截；65 迁移，1 关键端到端、8 规则/契约、后台构建及演示通过，`clinic-live-{e2e,rules-contract,admin,seed}.log`。外部平台实测仅 MOCK；旧异步证据 `clinic-e2e-reviewed.log`，未重复跑。  FR-57 技能筛选、公开点评演示已就绪；fr57-{e2e,http-accepted}.log，接法见联调说明，未部署。 | 未开始 | — |

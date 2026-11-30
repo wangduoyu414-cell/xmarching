@@ -12885,6 +12885,7 @@
             "name": "spaceCode",
             "required": false,
             "in": "query",
+            "description": "Restricts natural content to questions in this visible space; also supplies commercial context.",
             "schema": {
               "type": "string"
             }
@@ -12893,6 +12894,7 @@
             "name": "sectionCode",
             "required": false,
             "in": "query",
+            "description": "Section filter for questions, knowledge, gear and clinics; unclassified content is excluded.",
             "schema": {
               "type": "string"
             }
@@ -12932,6 +12934,7 @@
             "name": "cursor",
             "required": false,
             "in": "query",
+            "description": "Opaque context-bound cursor. Recommended browsing is capped at 40 candidates per type; cursor expires after 10 minutes, then restart without cursor/browseId.",
             "schema": {
               "type": "string"
             }

@@ -15,13 +15,34 @@ export const FEED_TYPES = [
 export type FeedType = (typeof FEED_TYPES)[number];
 export class ContentFeedQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) browseId?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) spaceCode?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
+  @ApiPropertyOptional({
+    description:
+      'Restricts natural content to questions in this visible space; also supplies commercial context.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  spaceCode?: string;
+  @ApiPropertyOptional({
+    description:
+      'Section filter for questions, knowledge, gear and clinics; unclassified content is excluded.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  sectionCode?: string;
   @ApiPropertyOptional({ enum: ['recommended', 'latest', 'following'], default: 'recommended' })
   @IsIn(['recommended', 'latest', 'following'])
   tab: 'recommended' | 'latest' | 'following' = 'recommended';
   @ApiPropertyOptional({ enum: FEED_TYPES }) @IsOptional() @IsIn(FEED_TYPES) type?: FeedType;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) cursor?: string;
+  @ApiPropertyOptional({
+    description:
+      'Opaque context-bound cursor. Recommended browsing is capped at 40 candidates per type; cursor expires after 10 minutes, then restart without cursor/browseId.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  cursor?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) lang?: string;
   @ApiPropertyOptional({ type: 'integer', default: 20, minimum: 1, maximum: 50 })
   @Type(() => Number)

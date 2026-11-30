@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 社区推荐、声部筛选与关注品牌
+
+- `/community/feed` 的 recommended 改为轻量质量/新鲜度/身份声部相关性/赛季阶段评分，最多每类 40 个候选（共 280 个）；可混排时同类不连续超过两张。固定候选顺序缓存 10 分钟，仅缓存引用，每页重查可见性，隐藏/撤权/关功能立即生效。游标绑定账号、语言、type、spaceCode、sectionCode，过期/换条件返回 400（details.reason=FEED_CURSOR_EXPIRED_OR_CONTEXT_MISMATCH），前台清 cursor 和 browseId 重开。latest/following 自然内容仍按时间，不复用推荐排序。
+- sectionCode 筛选问题（结构化声部或所属声部分区）、知识卡（技能所属声部）、装备（型号声部或类别兜底）、看片会（当前可见投稿的有效点评技能）；未归类内容不冒充匹配。spaceCode 指具体社区分区，限制自然内容为该分区问题；类型标签继续用 type。
+- following 在成年用户明确关注机构且 commercial/organizations/赞助策略允许时显示该机构品牌卡，仍执行 FR-54 每 8 条自然内容、每天同品牌 1 次和每次最多 3 张，以及隐藏/降频。自然内容不足 8 条时不插卡；未成年人/匿名无品牌卡。无新迁移、开关或依赖，沿用现有演示内容。
+
 ## 2026-11-30 · 教师学期汇报
 
 - 新增登录教师 `/api/v1/manage/teaching-reports` 与后台 `/api/admin/v1/teaching-reports`：GET 列表（教师必传 teamId）、POST 按 teamId/fromDate/toDate 自动生成、GET/PATCH `/{id}`、GET `/{id}/export` 下载 Excel。写请求带 Idempotency-Key，修改带 version，仅编辑 title/summary/achievements/nextSteps；统计和周期固定，需更新统计时新建一份。

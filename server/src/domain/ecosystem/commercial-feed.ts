@@ -76,9 +76,16 @@ export class CommercialFeed {
         (!q.spaceCode || s.code === q.spaceCode) &&
         (!q.sectionCode || s.sectionCode === q.sectionCode),
     );
+    const followedOrgs =
+      q.tab === 'following'
+        ? await tx.follow.findMany({
+            where: { userId: p.id, targetType: 'ORG' },
+            select: { targetId: true },
+          })
+        : [];
     const eligible =
-      (q.spaceCode || q.sectionCode) &&
-      q.tab === 'recommended' &&
+      ((q.tab === 'recommended' && (q.spaceCode || q.sectionCode)) ||
+        (q.tab === 'following' && followedOrgs.length > 0)) &&
       (await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled &&
       (await this.access.policies.forDomain(tx, 'community.sponsorship', p.id)).value.boolean;
     const used = await tx.commercialDelivery.findMany({
@@ -95,7 +102,11 @@ export class CommercialFeed {
               await this.access.postWhere(tx, p),
               {
                 isBrandContent: true,
-                sponsorOrgId: { not: null, notIn: used.map((d) => d.orgId) },
+                sponsorOrgId: {
+                  not: null,
+                  notIn: used.map((d) => d.orgId),
+                  ...(q.tab === 'following' ? { in: followedOrgs.map((f) => f.targetId) } : {}),
+                },
                 spaceId: { in: relevant.map((s) => s.id) },
                 parentId: null,
                 status: 'PUBLISHED',

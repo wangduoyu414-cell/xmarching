@@ -1,3 +1,7 @@
+import { ulid } from 'ulid';
+import { RedisStore } from '../../infra/redis';
+import { FeedCandidate, rankFeed, feedSection } from './community-ranking';
+import { Clinics } from './clinics';
 import { CommercialFeed } from './commercial-feed';
 import { Injectable } from '@nestjs/common';
 import { BizException } from '../../common/errors/biz.exception';
@@ -20,8 +24,16 @@ import { publicGearWhere } from './gear';
 import { Opportunities } from './opportunities';
 import { certifiedCommunityUser } from './community-scope';
 
-type Candidate = { id: string; createdAt: Date; type: FeedType };
-type Cursor = { at: string; id: string; type: FeedType; tab: string; filter: string };
+type Candidate = FeedCandidate;
+type Cursor = {
+  at: string;
+  id: string;
+  type: FeedType;
+  tab: string;
+  filter: string;
+  section?: string;
+  space?: string;
+};
 export function readFeedCursor(q: ContentFeedQueryDto): Cursor | null {
   if (!q.cursor) return null;
   try {
@@ -33,7 +45,9 @@ export function readFeedCursor(q: ContentFeedQueryDto): Cursor | null {
       !/^\d{4}-\d\d-\d\dT/.test(c.at) ||
       !Number.isFinite(Date.parse(c.at)) ||
       c.tab !== q.tab ||
-      c.filter !== (q.type ?? '')
+      c.filter !== (q.type ?? '') ||
+      (c.section ?? '') !== (q.sectionCode ?? '') ||
+      (c.space ?? '') !== (q.spaceCode ?? '')
     )
       throw new Error();
     return c;
@@ -49,6 +63,8 @@ const encodeCursor = (r: Candidate, q: ContentFeedQueryDto) =>
       type: r.type,
       tab: q.tab,
       filter: q.type ?? '',
+      section: q.sectionCode ?? '',
+      space: q.spaceCode ?? '',
     }),
   ).toString('base64url');
 const before = (c: Cursor | null, type: FeedType) =>
@@ -66,6 +82,8 @@ const before = (c: Cursor | null, type: FeedType) =>
 export class CommunityContentFeed {
   constructor(
     private readonly access: CommunityAccess,
+    private readonly redis: RedisStore,
+    private readonly clinics: Clinics,
     private readonly commercial: CommercialFeed,
     private readonly opportunities: Opportunities,
     private readonly sources: CompanionSources,
@@ -74,7 +92,7 @@ export class CommunityContentFeed {
   ) {}
   read(p: Principal | undefined, q: ContentFeedQueryDto) {
     if (q.tab === 'following' && !p) throw new BizException('UNAUTHENTICATED');
-    const cursor = readFeedCursor(q);
+    const cursor = q.tab === 'recommended' ? null : readFeedCursor(q);
     return this.access.run(p, false, async (tx) => {
       const [flags, locales, follows, spaces] = await Promise.all([
         tx.featureFlag.findMany(),
@@ -116,6 +134,18 @@ export class CommunityContentFeed {
               select: { contentId: true },
             })
           : [];
+      const selectedSpaces = spaces.filter((s) => !q.spaceCode || s.code === q.spaceCode);
+      const sectionSkills = q.sectionCode
+        ? await tx.skillNode.findMany({
+            where: { sectionCode: q.sectionCode },
+            select: { code: true },
+          })
+        : [];
+      const skillMatches = sectionSkills.map((s) => ({ skillTags: { array_contains: [s.code] } }));
+      const expert = p ? await certifiedCommunityUser(tx, p.id) : false;
+      const opportunityWhere = enabled('matching')
+        ? await this.opportunities.publicWhere(tx, p)
+        : { id: '' };
       const candidateQueries = async (c: Cursor | null) => {
         const queries: Promise<Candidate[]>[] = [];
         const add = (
@@ -123,11 +153,16 @@ export class CommunityContentFeed {
           feature: string,
           run: (bounds: ReturnType<typeof before>) => Promise<{ id: string; createdAt: Date }[]>,
         ) => {
-          if (enabled(feature) && (!q.type || q.type === type))
+          if (
+            enabled(feature) &&
+            (!q.type || q.type === type) &&
+            (!q.spaceCode || type === 'QUESTION') &&
+            (!q.sectionCode || ['QUESTION', 'CARD', 'GEAR', 'CLINIC'].includes(type))
+          )
             queries.push(run(before(c, type)).then((rows) => rows.map((r) => ({ ...r, type }))));
         };
         const page = {
-          take: q.pageSize + 1,
+          take: q.tab === 'recommended' ? 40 : q.pageSize + 1,
           orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
           select: { id: true, createdAt: true },
         };
@@ -140,6 +175,25 @@ export class CommunityContentFeed {
                 bounds,
                 {
                   type: 'QUESTION',
+                  ...(q.spaceCode ? { spaceId: { in: selectedSpaces.map((s) => s.id) } } : {}),
+                  ...(q.sectionCode
+                    ? {
+                        AND: [
+                          {
+                            OR: [
+                              { structured: { path: '$.sectionCode', equals: q.sectionCode } },
+                              {
+                                spaceId: {
+                                  in: spaces
+                                    .filter((s) => s.sectionCode === q.sectionCode)
+                                    .map((s) => s.id),
+                                },
+                              },
+                            ],
+                          },
+                        ],
+                      }
+                    : {}),
                   isBrandContent: false,
                   sponsorOrgId: null,
                   status: 'PUBLISHED',
@@ -204,7 +258,7 @@ export class CommunityContentFeed {
           }),
         );
         if (enabled('matching') && (!q.type || q.type === 'OPPORTUNITY')) {
-          const visible = await this.opportunities.publicWhere(tx, p);
+          const visible = opportunityWhere;
           add('OPPORTUNITY', 'matching', (bounds) =>
             tx.opportunity.findMany({
               ...page,
@@ -232,6 +286,18 @@ export class CommunityContentFeed {
             ...page,
             where: {
               ...publicGearWhere(),
+              ...(q.sectionCode
+                ? {
+                    AND: [
+                      {
+                        OR: [
+                          { sectionCode: q.sectionCode },
+                          { sectionCode: null, category: { sectionCode: q.sectionCode } },
+                        ],
+                      },
+                    ],
+                  }
+                : {}),
               ...bounds,
               ...(q.tab === 'following' ? { id: { in: ids('GEAR') } } : {}),
             },
@@ -243,6 +309,7 @@ export class CommunityContentFeed {
             where: {
               ...bounds,
               status: 'PUBLISHED',
+              ...(q.sectionCode ? { OR: skillMatches } : {}),
               ...(q.tab === 'following'
                 ? {
                     AND: [
@@ -255,7 +322,6 @@ export class CommunityContentFeed {
             },
           }),
         );
-        const expert = p ? await certifiedCommunityUser(tx, p.id) : false;
         add('CLINIC', 'community', (bounds) =>
           tx.clinicSession.findMany({
             ...page,
@@ -293,6 +359,16 @@ export class CommunityContentFeed {
           where: { id, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
         });
       const card = async (r: Candidate): Promise<ContentFeedItemDto | null> => {
+        const feature = {
+          QUESTION: 'community',
+          SHOW: 'graph',
+          RESULT: 'graph',
+          OPPORTUNITY: 'matching',
+          GEAR: 'gear',
+          CARD: 'knowledge',
+          CLINIC: 'community',
+        }[r.type];
+        if (!enabled(feature)) return null;
         const item: ContentFeedItemDto = {
           ...r,
           createdAt: r.createdAt.toISOString(),
@@ -313,7 +389,29 @@ export class CommunityContentFeed {
           sectionCode: null,
         });
         if (r.type === 'QUESTION') {
-          const post = await tx.communityPost.findUniqueOrThrow({ where: { id: r.id } });
+          const post = await tx.communityPost.findFirst({
+            where: {
+              AND: [
+                postWhere,
+                {
+                  id: r.id,
+                  type: 'QUESTION',
+                  status: 'PUBLISHED',
+                  parentId: null,
+                  isBrandContent: false,
+                  sponsorOrgId: null,
+                },
+              ],
+            },
+          });
+          if (
+            !post ||
+            (q.spaceCode && !selectedSpaces.some((s) => s.id === post.spaceId)) ||
+            (q.sectionCode &&
+              feedSection(post.structured) !== q.sectionCode &&
+              !spaces.some((s) => s.id === post.spaceId && s.sectionCode === q.sectionCode))
+          )
+            return null;
           item.title = post.title ?? contentExcerpt(post.body, 80);
           item.excerpt = contentExcerpt(post.body);
           item.stats.useful = post.usefulCount;
@@ -340,7 +438,10 @@ export class CommunityContentFeed {
               expiresAt: new Date(Date.now() + 60000).toISOString(),
             };
         } else if (r.type === 'SHOW') {
-          const show = await tx.show.findUniqueOrThrow({ where: { id: r.id } });
+          const show = await tx.show.findFirst({
+            where: { id: r.id, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
+          });
+          if (!show) return null;
           const team = await publicTeam(show.teamId);
           if (
             !team ||
@@ -369,7 +470,8 @@ export class CommunityContentFeed {
           }
           item.webHref = prefix + '/shows/' + r.id;
         } else if (r.type === 'RESULT') {
-          const result = await tx.eventResult.findUniqueOrThrow({ where: { id: r.id } });
+          const result = await tx.eventResult.findFirst({ where: { id: r.id, published: true } });
+          if (!result) return null;
           const [team, event] = await Promise.all([
             publicTeam(result.teamId),
             tx.event.findFirst({
@@ -387,7 +489,10 @@ export class CommunityContentFeed {
           item.cover = await image(team.logoFileId);
           item.webHref = prefix + '/events/' + event.slug + '/results';
         } else if (r.type === 'OPPORTUNITY') {
-          const o = await tx.opportunity.findUniqueOrThrow({ where: { id: r.id } });
+          const o = await tx.opportunity.findFirst({
+            where: { AND: [opportunityWhere, { id: r.id }] },
+          });
+          if (!o) return null;
           item.title = o.title;
           item.excerpt = contentExcerpt(o.description);
           if (o.posterType === 'TEAM') {
@@ -407,12 +512,27 @@ export class CommunityContentFeed {
           item.webHref = prefix + '/community/opportunities/' + r.id;
           item.learnHref = '/learn/opportunities?opportunityId=' + r.id;
         } else if (r.type === 'GEAR') {
-          const gear = await tx.gearModel.findUniqueOrThrow({ where: { id: r.id } });
+          const gear = await tx.gearModel.findFirst({
+            where: { ...publicGearWhere(), id: r.id },
+            include: { category: true },
+          });
+          if (
+            !gear ||
+            (q.sectionCode && (gear.sectionCode ?? gear.category.sectionCode) !== q.sectionCode)
+          )
+            return null;
           item.title = label(gear.name);
           item.cover = await image((gear.imageFileIds as string[])[0] ?? null);
           item.webHref = prefix + '/gear/' + gear.slug;
         } else if (r.type === 'CARD') {
-          const row = await tx.knowledgeCard.findUniqueOrThrow({ where: { id: r.id } });
+          const row = await tx.knowledgeCard.findFirst({
+            where: {
+              id: r.id,
+              status: 'PUBLISHED',
+              ...(q.sectionCode ? { OR: skillMatches } : {}),
+            },
+          });
+          if (!row) return null;
           const source = await this.sources.cardSource(tx, row);
           if (!source) return null;
           item.title = row.title;
@@ -420,7 +540,24 @@ export class CommunityContentFeed {
           item.author = author(source.authorName);
           item.webHref = prefix + '/community/cards/' + row.slug;
         } else {
-          const clinic = await tx.clinicSession.findUniqueOrThrow({ where: { id: r.id } });
+          const clinic = await tx.clinicSession.findFirst({
+            where: {
+              id: r.id,
+              status: { not: 'DRAFT' },
+              ...(!expert ? { audience: 'PUBLIC' } : {}),
+            },
+          });
+          if (
+            !clinic ||
+            (q.sectionCode &&
+              !(await this.clinics.matchesSection(
+                tx,
+                p,
+                clinic.id,
+                sectionSkills.map((s) => s.code),
+              )))
+          )
+            return null;
           item.title = clinic.title;
           item.excerpt = clinic.date.toISOString();
           item.webHref = prefix + '/community?clinicId=' + r.id;
@@ -432,21 +569,77 @@ export class CommunityContentFeed {
       let position = cursor,
         last: Candidate | undefined,
         more = false;
-      // Bound work when many cards have just become private; short pages still advance the cursor.
-      for (let batch = 0; batch < 4 && items.length < q.pageSize; batch++) {
-        const candidates = await candidateQueries(position);
-        more = candidates.length > 0;
-        if (!more) break;
-        for (let i = 0; i < Math.min(candidates.length, q.pageSize); i++) {
-          const row = candidates[i];
-          const view = await card(row);
-          last = row;
-          if (view) items.push(view);
-          more = i < candidates.length - 1;
-          if (items.length === q.pageSize) break;
+      let rankedCursor: string | null = null;
+      if (q.tab === 'recommended') {
+        const context = JSON.stringify([
+          p?.id ?? 'anonymous',
+          q.type ?? '',
+          q.spaceCode ?? '',
+          q.sectionCode ?? '',
+          lang,
+        ]);
+        let snapshotId = '',
+          offset = 0;
+        let candidates: Candidate[];
+        if (q.cursor) {
+          try {
+            const c = JSON.parse(Buffer.from(q.cursor, 'base64url').toString());
+            if (!/^[A-Z0-9]{26}$/.test(c.snapshot) || !Number.isInteger(c.offset) || c.offset < 0)
+              throw new Error();
+            const saved = JSON.parse(
+              (await this.redis.client.get('feed-rank:' + c.snapshot)) ?? 'null',
+            );
+            if (!saved || saved.context !== context || c.offset > saved.rows.length)
+              throw new Error();
+            snapshotId = c.snapshot;
+            offset = c.offset;
+            candidates = saved.rows.map((r: { id: string; type: FeedType; createdAt: string }) => ({
+              ...r,
+              createdAt: new Date(r.createdAt),
+            }));
+          } catch {
+            throw new BizException('VALIDATION_FAILED', 400, {
+              field: 'cursor',
+              reason: 'FEED_CURSOR_EXPIRED_OR_CONTEXT_MISMATCH',
+            });
+          }
+        } else {
+          candidates = await rankFeed(tx, p, await candidateQueries(null), spaces);
+          snapshotId = ulid();
+          await this.redis.client.set(
+            'feed-rank:' + snapshotId,
+            JSON.stringify({ context, rows: candidates }),
+            'EX',
+            600,
+          );
         }
-        if (!more) break;
-        position = readFeedCursor({ ...q, cursor: encodeCursor(last!, q) });
+        // At most 280 references per browse; expired/private rows are skipped with current rules.
+        while (offset < candidates.length && items.length < q.pageSize) {
+          const view = await card(candidates[offset++]);
+          if (view) items.push(view);
+        }
+        more = offset < candidates.length;
+        if (more)
+          rankedCursor = Buffer.from(JSON.stringify({ snapshot: snapshotId, offset })).toString(
+            'base64url',
+          );
+      } else {
+        // Bound work when many cards have just become private; short pages still advance the cursor.
+        for (let batch = 0; batch < 4 && items.length < q.pageSize; batch++) {
+          const candidates = await candidateQueries(position);
+          more = candidates.length > 0;
+          if (!more) break;
+          for (let i = 0; i < Math.min(candidates.length, q.pageSize); i++) {
+            const row = candidates[i];
+            const view = await card(row);
+            last = row;
+            if (view) items.push(view);
+            more = i < candidates.length - 1;
+            if (items.length === q.pageSize) break;
+          }
+          if (!more) break;
+          position = readFeedCursor({ ...q, cursor: encodeCursor(last!, q) });
+        }
       }
       const questions: CommunityPost[] = await tx.communityPost.findMany({
         where: { id: { in: items.filter((i) => i.type === 'QUESTION').map((i) => i.id) } },
@@ -464,7 +657,10 @@ export class CommunityContentFeed {
           if (item.author)
             item.author = {
               ...item.author,
-              sectionCode: spaces.find((s) => s.id === post.spaceId)?.sectionCode ?? null,
+              sectionCode: feedSection(
+                post.structured,
+                spaces.find((s) => s.id === post.spaceId)?.sectionCode ?? null,
+              ),
             };
           item.topAnswer = summary.topAnswer;
           item.stats.answers = summary.answers;
@@ -472,7 +668,8 @@ export class CommunityContentFeed {
       return this.commercial.insert(tx, p, q, {
         items,
         hasMore: more,
-        nextCursor: more && last ? encodeCursor(last, q) : null,
+        nextCursor:
+          q.tab === 'recommended' ? rankedCursor : more && last ? encodeCursor(last, q) : null,
       });
     });
   }

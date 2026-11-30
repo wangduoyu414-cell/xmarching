@@ -544,6 +544,11 @@ describe('asynchronous clinic', () => {
       (await http(null, 'get', `clinic-submissions?showId=${show}&skillTag=missing`).expect(200))
         .body.data.items,
     ).toEqual([]);
+    expect(
+      (
+        await http(null, 'get', 'community/feed?type=CLINIC&sectionCode=brass').expect(200)
+      ).body.data.items.map((x: { id: string }) => x.id),
+    ).toContain(session);
     const publicComments = (
       await http(null, 'get', commentsPath() + '&skillTag=' + skill).expect(200)
     ).body.data;
@@ -559,6 +564,11 @@ describe('asynchronous clinic', () => {
     await db.client.work.update({ where: { id: work }, data: { publishedAt: new Date() } });
     await db.client.season.update({ where: { id: season }, data: { status: 'DRAFT' } });
     await http(null, 'get', commentsPath()).expect(404);
+    expect(
+      (
+        await http(null, 'get', 'community/feed?type=CLINIC&sectionCode=brass').expect(200)
+      ).body.data.items.map((x: { id: string }) => x.id),
+    ).not.toContain(session);
     expect(
       (await http(null, 'get', 'clinic-submissions?showId=' + show).expect(200)).body.data.total,
     ).toBe(0);

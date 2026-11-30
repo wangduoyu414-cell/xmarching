@@ -393,6 +393,42 @@ describe('community publishing and governance', () => {
     expect(answer).toMatchObject({ accepted: true, usefulCount: 2, verified: true });
     expect(items.find((x) => x.id === q1).stats.answers).toBe(2);
     expect(items.find((x) => x.id === q2).author.displayName).toBe('社**');
+    await db.client.communityPost.update({
+      where: { id: q1 },
+      data: { structured: { sectionCode: section }, usefulCount: 50 },
+    });
+    const filtered = (
+      await http(null, 'get', 'community/feed?type=QUESTION&sectionCode=' + section).expect(200)
+    ).body.data;
+    expect(filtered.items.map((x: { id: string }) => x.id)).toEqual([q1]);
+    expect(
+      (await http(null, 'get', 'community/feed?spaceCode=does-not-exist').expect(200)).body.data
+        .items,
+    ).toEqual([]);
+    const ranked = (await http(null, 'get', 'community/feed?type=QUESTION&pageSize=1').expect(200))
+      .body.data;
+    expect(ranked.items[0].id).toBe(q1);
+    await http(
+      users[3],
+      'get',
+      'community/feed?type=QUESTION&pageSize=1&cursor=' + ranked.nextCursor,
+    ).expect(400);
+    await http(
+      null,
+      'get',
+      'community/feed?type=QUESTION&sectionCode=' + section + '&cursor=' + ranked.nextCursor,
+    ).expect(400);
+    await db.client.communityPost.update({ where: { id: q2 }, data: { status: 'HIDDEN' } });
+    const hiddenPage = (
+      await http(
+        null,
+        'get',
+        'community/feed?type=QUESTION&pageSize=1&cursor=' + ranked.nextCursor,
+      ).expect(200)
+    ).body.data;
+    expect(hiddenPage.items.some((x: { id: string }) => x.id === q2)).toBe(false);
+    expect(hiddenPage.items.some((x: { id: string }) => x.id === q1)).toBe(false);
+    await db.client.communityPost.update({ where: { id: q2 }, data: { status: 'PUBLISHED' } });
     await db.client.communityPost.update({ where: { id: a1 }, data: { status: 'HIDDEN' } });
     const changed = await http(null, 'get', 'community/feed?type=QUESTION').expect(200);
     expect(
