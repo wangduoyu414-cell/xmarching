@@ -8,15 +8,22 @@ import { errorText } from '@/lib/client';
 export type Uploaded = { id: string; name: string };
 
 /**
- * 证明材料：图片或 PDF，最多 5 份，存在私有桶里只给审核的人看（VERIFICATION_EVIDENCE）。
+ * 证明材料和附件：图片或 PDF，存在私有桶里，只给审核的人或对方看。
  * 上传完成才算选好；提交时只传文件 id。
  */
 export function EvidencePicker({
   files,
   onChange,
+  purpose = 'VERIFICATION_EVIDENCE',
+  label = '添加证明（图片或 PDF）',
+  max = 5,
 }: {
   files: Uploaded[];
   onChange: (files: Uploaded[]) => void;
+  /** 证明材料用 VERIFICATION_EVIDENCE；投递附件、需求单附件各有自己的用途 */
+  purpose?: 'VERIFICATION_EVIDENCE' | 'OPPORTUNITY_ATTACHMENT' | 'MATCHING_ATTACHMENT';
+  label?: string;
+  max?: number;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -25,10 +32,10 @@ export function EvidencePicker({
     if (!list?.length) return;
     setError('');
     let next = files;
-    for (const file of [...list].slice(0, 5 - files.length)) {
+    for (const file of [...list].slice(0, max - files.length)) {
       setProgress(0);
       try {
-        const id = await uploadMedia(file, file.name, setProgress, 'VERIFICATION_EVIDENCE');
+        const id = await uploadMedia(file, file.name, setProgress, purpose);
         next = [...next, { id, name: file.name }];
         onChange(next);
       } catch (e) {
@@ -59,10 +66,10 @@ export function EvidencePicker({
           ))}
         </ul>
       )}
-      {files.length < 5 && (
+      {files.length < max && (
         <label className="btn btn-ghost btn-sm cursor-pointer">
           <Paperclip aria-hidden="true" className="size-4" />
-          {progress === null ? '添加证明（图片或 PDF）' : `上传中 ${Math.round(progress * 100)}%`}
+          {progress === null ? label : `上传中 ${Math.round(progress * 100)}%`}
           <input
             ref={input}
             type="file"

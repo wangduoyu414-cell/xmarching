@@ -75,8 +75,13 @@ export async function uploadMedia(
   file: Blob,
   fileName: string,
   onProgress: (ratio: number) => void,
-  /** 学生交的录像录音用 HOMEWORK_MEDIA，老师的语音点评用 HOMEWORK_FEEDBACK，认领和认证的证明用 VERIFICATION_EVIDENCE */
-  purpose: 'HOMEWORK_MEDIA' | 'HOMEWORK_FEEDBACK' | 'VERIFICATION_EVIDENCE' = 'HOMEWORK_MEDIA',
+  /** 学生交的录像录音用 HOMEWORK_MEDIA，老师的语音点评用 HOMEWORK_FEEDBACK，认领和认证的证明用 VERIFICATION_EVIDENCE，投递附件用 OPPORTUNITY_ATTACHMENT，需求单附件用 MATCHING_ATTACHMENT */
+  purpose:
+    | 'HOMEWORK_MEDIA'
+    | 'HOMEWORK_FEEDBACK'
+    | 'VERIFICATION_EVIDENCE'
+    | 'OPPORTUNITY_ATTACHMENT'
+    | 'MATCHING_ATTACHMENT' = 'HOMEWORK_MEDIA',
 ): Promise<string> {
   const contentType = baseType(file.type) || 'application/octet-stream';
   const policy = await call(() =>

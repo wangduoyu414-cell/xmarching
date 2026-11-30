@@ -77,6 +77,11 @@ export function beijingInputToIso(value: string): string {
   return new Date(`${value}:00+08:00`).toISOString();
 }
 
+/** 北京时间的现在，datetime-local 的格式（YYYY-MM-DDTHH:mm），用来比较表单里填的时间 */
+export function beijingNowInput(): string {
+  return new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 16);
+}
+
 /** 几天后的同一时刻，按北京时间给 datetime-local 用 */
 export function beijingInputAfter(days: number, hour = 20): string {
   const d = new Date(Date.now() + 8 * 3_600_000 + days * 86_400_000);
