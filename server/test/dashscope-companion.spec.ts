@@ -2,6 +2,7 @@ import { validateCompanion } from '../src/config/companion';
 import { AiSource, CompanionProviders } from '../src/infra/companion-provider';
 import { DashscopeCompanion } from '../src/infra/dashscope-companion';
 import { Env } from '../src/config/env';
+import { CONTENT_PACK_LANGUAGES, ContentPackProviders } from '../src/infra/content-pack-provider';
 const source: AiSource = {
   type: 'LESSON',
   id: 'lesson-1',
@@ -17,6 +18,13 @@ const options = {
   model: 'test-enabled-model',
 };
 const input = { question: '如何开始？', sources: [source], courseOnly: true, scopeMatched: true };
+const newsInput = {
+  eventId: 'event-1',
+  eventNames: { en: 'Test event' },
+  results: 1,
+  works: 0,
+  facts: [{ id: 'result-1', type: 'RESULT', title: 'Published team', place: 1, score: '90' }],
+};
 const reply = (value: unknown, finish = 'stop') =>
   Response.json({
     choices: [{ finish_reason: finish, message: { content: JSON.stringify(value) } }],
@@ -116,5 +124,45 @@ test('draft generation uses the selected adapter and OFF refuses instead of simu
   expect(providers.cards).toBe(providers.model);
   await expect(
     new CompanionProviders({ get: () => 'OFF' } as unknown as Env).model.generate(input),
+  ).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+});
+test('news requires a complete eight-language draft and known facts, without paid retries', async () => {
+  const newsDrafts = Object.fromEntries(
+    CONTENT_PACK_LANGUAGES.map((lang) => [lang, 'Draft ' + lang]),
+  );
+  const adapter = new DashscopeCompanion(options, async (_url, init) => {
+    const request = JSON.parse(String(init?.body));
+    expect(request.max_tokens).toBe(6000);
+    expect(JSON.parse(request.messages[1].content).facts).toEqual(newsInput.facts);
+    return reply({ newsDrafts, sourceIds: ['event-1', 'result-1'] });
+  });
+  expect(await adapter.news(newsInput, CONTENT_PACK_LANGUAGES)).toEqual({
+    provider: 'DASHSCOPE',
+    newsDrafts,
+  });
+  for (const output of [
+    { newsDrafts: { en: 'Only one language' }, sourceIds: ['event-1'] },
+    { newsDrafts, sourceIds: ['private-unprovided-person'] },
+  ]) {
+    const send = jest.fn(async () => reply(output));
+    await expect(
+      new DashscopeCompanion(options, send).news(newsInput, CONTENT_PACK_LANGUAGES),
+    ).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+    expect(send).toHaveBeenCalledTimes(1);
+  }
+});
+test('news has an independent default-OFF production switch and validates shared model credentials', async () => {
+  const defaults: Record<string, string> = { NODE_ENV: 'production' };
+  validateCompanion(defaults, []);
+  expect(defaults.CONTENT_PACK_AI_MODE).toBe('OFF');
+  expect(new ContentPackProviders({ get: () => 'OFF' } as unknown as Env).enabled).toBe(false);
+  const errors: string[] = [];
+  validateCompanion(
+    { NODE_ENV: 'production', COMPANION_MODE: 'OFF', CONTENT_PACK_AI_MODE: 'DASHSCOPE' },
+    errors,
+  );
+  expect(errors).toContain('COMPANION_API_KEY: required for DASHSCOPE');
+  await expect(
+    new ContentPackProviders({ get: () => 'OFF' } as unknown as Env).news.draft(newsInput),
   ).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
 });

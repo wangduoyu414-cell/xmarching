@@ -1,5 +1,7 @@
 # xmarching 后端
 
+赛事八语新闻复用百炼文本协议，单独配置 `CONTENT_PACK_AI_MODE=DASHSCOPE` 和 `COMPANION_API_KEY/BASE_URL/MODEL`；后台 `ai.drafts.news` 控制是否起草。生产默认 OFF（仍生成可人工编辑的内容包），演示种子固定 MOCK。仅发送已公开赛事、成绩/作品/照片标题，不传个人署名或媒体地址；完整八语稿和已知引用校验后只保存 DRAFT，由运营核对发布。不开自动付费重试，真实模型文案质量仍需账号验收。
+
 P0～P5 后端本地交付。NestJS 12、Prisma 7、MySQL 8、Redis 7、BullMQ 6；TypeScript strict。官网和管理界面由前端实现。功能、使用方式和验证证据见 [全后端交接](../docs/handoff/backend-complete.md)；正式平台联调按商户及应用资料逐项办理。支付宝和微信支付适配见下文，当前默认线下收款。
 
 ## 本地运行

@@ -10,6 +10,8 @@ import { Sessions } from '../src/domain/auth/sessions';
 import { FeatureFlag } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
 import { ContentPacks } from '../src/domain/ecosystem/content-packs';
+import { CONTENT_PACK_LANGUAGES, ContentPackProviders } from '../src/infra/content-pack-provider';
+import { DashscopeCompanion } from '../src/infra/dashscope-companion';
 import { participationResumeItems } from '../src/domain/ecosystem/content-pack-sources';
 describe('post-event content pack and private participation cards', () => {
   let app: INestApplication, db: Db, contract: ResponseContract, flags: FeatureFlag[];
@@ -278,9 +280,45 @@ describe('post-event content pack and private participation cards', () => {
     }
   });
   test('auto draft, human publication, receipt privacy and withdrawal', async () => {
+    const model = new DashscopeCompanion(
+      {
+        baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        apiKey: 'test-only',
+        model: 'test-only',
+      },
+      async (_url, init) => {
+        const sent = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+        if (sent.event.id === event) {
+          expect(sent.facts).toEqual(
+            expect.arrayContaining([
+              { id: result, type: 'RESULT', title: '参演队', place: 1, score: '90' },
+            ]),
+          );
+          expect(sent.facts.some((f: { type: string }) => f.type === 'CREDIT')).toBe(false);
+        }
+      return globalThis.Response.json({
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: {
+                content: JSON.stringify({
+                  newsDrafts: Object.fromEntries(
+                    CONTENT_PACK_LANGUAGES.map((lang) => [lang, 'Draft for review ' + lang]),
+                  ),
+                  sourceIds: [sent.event.id],
+                }),
+              },
+            },
+          ],
+        });
+      },
+    );
+    jest
+      .spyOn(app.get(ContentPackProviders).news, 'draft')
+      .mockImplementation((input) => model.news(input, CONTENT_PACK_LANGUAGES));
     await app.get(ContentPacks).generateDue();
     let pack = (await http(admin, 'get', `events/${event}/content-pack`).expect(200)).body.data;
-    expect(pack).toMatchObject({ status: 'DRAFT', provider: 'MOCK', aiGenerated: true });
+    expect(pack).toMatchObject({ status: 'DRAFT', provider: 'DASHSCOPE', aiGenerated: true });
     expect(Object.keys(pack.newsDrafts)).toHaveLength(8);
     expect(pack.items.map((i: { type: string }) => i.type)).toEqual(
       expect.arrayContaining(['RESULT', 'WORK', 'PARTICIPATION_CARD', 'CREDIT']),

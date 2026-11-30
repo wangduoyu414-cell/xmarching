@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { Env } from '../config/env';
+import { BizException } from '../common/errors/biz.exception';
+import { DashscopeCompanion } from './dashscope-companion';
 export const CONTENT_PACK_LANGUAGES = [
   'zh-CN',
   'zh-TW',
@@ -15,10 +18,28 @@ export interface ContentPackDraftProvider {
     eventNames: Record<string, string>;
     results: number;
     works: number;
+    facts: { id: string; type: string; title: string; place?: number; score?: string }[];
   }): Promise<{ provider: string; newsDrafts: Record<string, string> }>;
 }
 @Injectable()
 export class ContentPackProviders {
+  readonly enabled: boolean;
+  constructor(env: Env) {
+    this.enabled = env.get('CONTENT_PACK_AI_MODE') !== 'OFF';
+    if (env.get('CONTENT_PACK_AI_MODE') === 'DASHSCOPE') {
+      const model = new DashscopeCompanion({
+        baseUrl: env.get('COMPANION_BASE_URL'),
+        apiKey: env.get('COMPANION_API_KEY'),
+        model: env.get('COMPANION_MODEL'),
+      });
+      this.news = { draft: (input) => model.news(input, CONTENT_PACK_LANGUAGES) };
+    } else if (env.get('CONTENT_PACK_AI_MODE') === 'OFF')
+      this.news = {
+        draft: async () => {
+          throw new BizException('UPSTREAM_UNAVAILABLE');
+        },
+      };
+  }
   readonly news: ContentPackDraftProvider = {
     draft: async ({ eventNames, results, works }) => {
       const lines: Record<string, string> = {

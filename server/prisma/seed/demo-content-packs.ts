@@ -1,5 +1,6 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { ContentPackProviders } from '../../src/infra/content-pack-provider';
+import type { Env } from '../../src/config/env';
 import { demoId } from './demo-assets';
 export async function seedContentPacksDemo(db: PrismaClient) {
   if (
@@ -9,11 +10,12 @@ export async function seedContentPacksDemo(db: PrismaClient) {
     return;
   const event = await db.event.findUnique({ where: { slug: 'demo-europe-marching-2026' } });
   if (!event) return;
-  const draft = await new ContentPackProviders().news.draft({
+  const draft = await new ContentPackProviders({ get: () => 'MOCK' } as unknown as Env).news.draft({
     eventId: event.id,
     eventNames: event.name as Record<string, string>,
     results: 0,
     works: 0,
+    facts: [],
   });
   await db.contentPack.upsert({
     where: { eventId: event.id },

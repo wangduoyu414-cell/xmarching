@@ -28,7 +28,7 @@ FR-48～57、本次 CARD 摘要去重及演示补齐已交付，分别见 FR 状
 | 运营每日摘要 | 汇总、调度、收件人和静默时间 | EMAIL/WECOM 真实投递及未知结果核对仍待接入；`ops-digests.ts` OpsDigestAdapter 只回 MOCK。不能拿已有 SMTP 模块代替此链路。 |
 | 企业微信客服 | 带 scene_param 的场景链接和后台 | “进入会话”事件的真实接入，客服收到商品/课程编号的流程未完成；当前只有 `customer-service-links.ts`。 |
 | 看片会 AI 视频初评 | 投稿/专家时间点点评和草稿工作流 | `community-providers.ts` clinic 返回固定模拟提示，没有分析视频；需真实视频模型适配及专家核验。 |
-| 赛事八语 AI 新闻 | 内容包编排、人工改稿与发布 | `content-pack-provider.ts` 仍是八语固定模拟文案；真实生成/事实约束未接，不属于已完成的百炼伴学适配。 |
+| 赛事八语 AI 新闻 | 百炼生成适配、公开事实与八语/引用校验、人工改稿发布已完成 | 代码/本地协议与流程通过，9 条规则/协议、1 条端到端、编译/lint，`news-live-{unit-final,e2e,build-final,lint-final}.log`；生产独立开关默认 OFF，待账号验文案质量。测试期间官网刷新任务无可用目标，缓存刷新未验。 |
 
 ## 已有真实适配但尚未真实验收
 

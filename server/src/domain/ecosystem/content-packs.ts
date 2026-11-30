@@ -144,17 +144,39 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
       const event = await this.event(tx, eventId);
       if (event.endAt > new Date()) throw new BizException('INVALID_STATE_TRANSITION');
       const old = await tx.contentPack.findUnique({ where: { eventId } });
-      if (old) return { event, old, items: [], ai: false };
+      if (old) return { event, old, items: [], facts: [], ai: false };
       const sources = await contentPackSources(tx, eventId, 'zh-CN', this.graph, this.presentation),
         policy = await this.policies.forScope(tx, 'ai.drafts', {
           scopeType: 'PLATFORM',
           scopeId: 'PLATFORM',
         });
+      const items = sources.filter((s) => s.type !== 'NEWS').slice(0, 200);
+      const results = await tx.eventResult.findMany({
+        where: {
+          id: { in: items.filter((s) => s.type === 'RESULT').map((s) => s.targetId) },
+          published: true,
+        },
+        select: { id: true, place: true, totalScore: true },
+      });
       return {
         event,
         old,
-        items: sources.filter((s) => s.type !== 'NEWS').slice(0, 200),
-        ai: policy.value.fields?.some((f) => f.key === 'news' && f.value === 'true') ?? false,
+        items,
+        facts: items
+          .filter((s) => ['RESULT', 'WORK', 'GALLERY'].includes(s.type))
+          .map((s) => {
+            const result =
+              s.type === 'RESULT' ? results.find((r) => r.id === s.targetId) : undefined;
+            return {
+              id: s.targetId,
+              type: s.type,
+              title: s.title,
+              ...(result ? { place: result.place, score: result.totalScore.toString() } : {}),
+            };
+          }),
+        ai:
+          this.provider.enabled &&
+          (policy.value.fields?.some((f) => f.key === 'news' && f.value === 'true') ?? false),
       };
     };
     const prepared = p
@@ -170,6 +192,7 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
           eventNames: prepared.event.name as Record<string, string>,
           results: prepared.items.filter((s) => s.type === 'RESULT').length,
           works: prepared.items.filter((s) => s.type === 'WORK').length,
+          facts: prepared.facts,
         })
       : {
           provider: 'MANUAL',
@@ -190,6 +213,11 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
         items = prepared.items.filter((i) =>
           available.some((s) => s.type === i.type && s.targetId === i.targetId),
         );
+      if (
+        draft.provider === 'DASHSCOPE' &&
+        prepared.facts.some((f) => !available.some((s) => s.type === f.type && s.targetId === f.id))
+      )
+        throw new BizException('VERSION_CONFLICT');
       const row = await tx.contentPack.create({
         data: {
           eventId,

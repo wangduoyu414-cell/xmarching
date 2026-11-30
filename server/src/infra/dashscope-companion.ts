@@ -1,5 +1,6 @@
 import { BizException } from '../common/errors/biz.exception';
 import type { AiSource, CompanionProvider } from './companion-provider';
+import type { ContentPackDraftProvider } from './content-pack-provider';
 const unavailable = () => new BizException('UPSTREAM_UNAVAILABLE');
 type Result = Awaited<ReturnType<CompanionProvider['generate']>>;
 export function companionRefusal(provider: string, status: 'OUT_OF_SCOPE' | 'NO_EVIDENCE'): Result {
@@ -19,12 +20,12 @@ export class DashscopeCompanion implements CompanionProvider {
     private readonly options: { baseUrl: string; apiKey: string; model: string },
     private readonly send: typeof fetch = fetch,
   ) {}
-  private async json(instruction: string, data: unknown) {
+  private async json(instruction: string, data: unknown, maxTokens = 1600) {
     try {
       const response = await this.send(this.options.baseUrl + '/chat/completions', {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(maxTokens > 1600 ? 30000 : 15000),
         headers: {
           Authorization: 'Bearer ' + this.options.apiKey,
           'Content-Type': 'application/json',
@@ -32,7 +33,7 @@ export class DashscopeCompanion implements CompanionProvider {
         body: JSON.stringify({
           model: this.options.model,
           stream: false,
-          max_tokens: 1600,
+          max_tokens: maxTokens,
           enable_thinking: false,
           response_format: { type: 'json_object' },
           messages: [
@@ -137,6 +138,57 @@ export class DashscopeCompanion implements CompanionProvider {
       provider: 'DASHSCOPE',
       summary: result.summary.trim(),
       keyPoints: result.keyPoints as string[],
+    };
+  }
+  async news(
+    input: Parameters<ContentPackDraftProvider['draft']>[0],
+    languages: readonly string[],
+  ) {
+    const facts = input.facts.slice(0, 200).map((f) => ({
+      id: f.id,
+      type: f.type,
+      title: f.title.slice(0, 200),
+      ...(f.place !== undefined ? { place: f.place } : {}),
+      ...(f.score !== undefined ? { score: f.score } : {}),
+    }));
+    const result = await this.json(
+      '编写赛后新闻草稿，供运营审定，绝不直接发布。只使用赛事名称和给定已公开条目；条目数量是本次收集数，不是赛事总数。不得虚构观众人数、引语、场地、日期、冠军头衔或未提供的成绩。没有资料的细节省略。每种语言写一段简短新闻（约 50–100 词或对应长度），不得含 HTML、网址。JSON 字段 newsDrafts 必须恰含以下八个语言键：' +
+        languages.join(',') +
+        '；sourceIds 列出实际使用的赛事或条目 id，至少一个。',
+      {
+        event: {
+          id: input.eventId,
+          names: Object.fromEntries(
+            languages.map((lang) => [lang, (input.eventNames[lang] ?? '').slice(0, 200)]),
+          ),
+        },
+        collectedResults: input.results,
+        collectedWorks: input.works,
+        facts,
+      },
+      6000,
+    );
+    const drafts = result.newsDrafts;
+    if (!drafts || typeof drafts !== 'object' || Array.isArray(drafts)) throw unavailable();
+    const newsDrafts = drafts as Record<string, unknown>;
+    if (
+      Object.keys(newsDrafts).length !== languages.length ||
+      languages.some(
+        (lang) =>
+          typeof newsDrafts[lang] !== 'string' ||
+          !(newsDrafts[lang] as string).trim() ||
+          (newsDrafts[lang] as string).length > 2000,
+      ) ||
+      !Array.isArray(result.sourceIds) ||
+      !result.sourceIds.length ||
+      result.sourceIds.some((id) => id !== input.eventId && !facts.some((f) => f.id === id))
+    )
+      throw unavailable();
+    return {
+      provider: 'DASHSCOPE',
+      newsDrafts: Object.fromEntries(
+        languages.map((lang) => [lang, (newsDrafts[lang] as string).trim()]),
+      ),
     };
   }
 }
