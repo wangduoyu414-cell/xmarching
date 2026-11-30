@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile, statfs } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,8 @@ const exec = promisify(execFile);
 export type CloudRenderInput = { bytes: Buffer; offsetMs: number; gain: number };
 /** Production uses the distribution-maintained binaries; portable tools are development only. */
 export function cloudBinary(tool: 'ffmpeg' | 'ffprobe'): string {
-  if (process.env.NODE_ENV === 'production') return '/usr/bin/' + tool;
+  if (process.env.NODE_ENV === 'production' || existsSync('/usr/bin/' + tool))
+    return '/usr/bin/' + tool;
   const binary: unknown = createRequire(__filename)(tool + '-static');
   return typeof binary === 'string' ? binary : (binary as { path: string }).path;
 }
