@@ -45,6 +45,7 @@ import { Opportunities } from './domain/ecosystem/opportunities';
 import { MatchingAccess } from './domain/ecosystem/matching-access';
 import { Matching } from './domain/ecosystem/matching';
 import { MatchingDeals } from './domain/ecosystem/matching-deals';
+import { CommunityContentFeed } from './domain/ecosystem/community-feed';
 import { CommunityOverview } from './domain/ecosystem/community-overview';
 import { LearningOrders } from './domain/courses/learning-orders';
 import { LearningCommerce } from './domain/courses/learning-commerce';
@@ -448,6 +449,7 @@ import { CommunityProviders } from './infra/community-providers';
     CommunityModeration,
     CommunityProgress,
     CommunityOverview,
+    CommunityContentFeed,
     EcosystemActivity,
     SchoolAccess,
     EcosystemSchools,

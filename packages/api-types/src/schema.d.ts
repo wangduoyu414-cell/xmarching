@@ -1031,6 +1031,22 @@ export interface paths {
         patch: operations["PlanClaimsAdminController_editTeamAnnual"];
         trace?: never;
     };
+    "/api/v1/community/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlanCommunityPublicController_getContentFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/community/overview": {
         parameters: {
             query?: never;
@@ -18907,6 +18923,62 @@ export interface components {
         };
         ShareTargetDtoListResponse: {
             data: components["schemas"]["ShareTargetDto"][];
+        };
+        FeedCoverDto: {
+            id: string;
+            url: string;
+            width: number | null;
+            height: number | null;
+            alt: string;
+            /** @enum {string} */
+            kind: "IMAGE" | "VIDEO";
+            durationSeconds: number | null;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        FeedAuthorDto: {
+            displayName: string;
+            persona: string | null;
+            verified: boolean;
+            sectionCode: string | null;
+        };
+        FeedStatsDto: {
+            answers: number;
+            useful: number;
+            /** @description 无浏览计数来源时为 null */
+            views: number | null;
+        };
+        TopAnswerDto: {
+            excerpt: string;
+            displayName: string;
+            persona: string | null;
+            verified: boolean;
+            accepted: boolean;
+            usefulCount: number;
+        };
+        ContentFeedItemDto: {
+            /** @enum {string} */
+            type: "QUESTION" | "SHOW" | "RESULT" | "OPPORTUNITY" | "GEAR" | "CARD" | "CLINIC";
+            id: string;
+            title: string;
+            excerpt: string;
+            cover: components["schemas"]["FeedCoverDto"] | null;
+            author: components["schemas"]["FeedAuthorDto"] | null;
+            stats: components["schemas"]["FeedStatsDto"];
+            topAnswer: components["schemas"]["TopAnswerDto"] | null;
+            webHref: string;
+            /** @description 有学堂详情则直达，否则使用现有官网详情地址 */
+            learnHref: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ContentFeedDto: {
+            items: components["schemas"]["ContentFeedItemDto"][];
+            hasMore: boolean;
+            nextCursor: string | null;
+        };
+        ContentFeedDtoResponse: {
+            data: components["schemas"]["ContentFeedDto"];
         };
         CommunityPhaseDto: {
             /** @enum {string} */
@@ -39972,6 +40044,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnualReviewDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_getContentFeed: {
+        parameters: {
+            query?: {
+                tab?: "recommended" | "latest" | "following";
+                type?: "QUESTION" | "SHOW" | "RESULT" | "OPPORTUNITY" | "GEAR" | "CARD" | "CLINIC";
+                cursor?: string;
+                lang?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentFeedDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

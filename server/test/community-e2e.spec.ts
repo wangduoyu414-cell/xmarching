@@ -335,6 +335,76 @@ describe('community publishing and governance', () => {
       await app?.close();
     }
   });
+  test('FR-48 unified feed paginates visible questions and isolates following, private and moderated content', async () => {
+    const q1 = ulid(),
+      q2 = ulid(),
+      hidden = ulid(),
+      privateId = ulid(),
+      a1 = ulid(),
+      a2 = ulid();
+    const stamp = new Date('2090-01-01T00:00:00Z');
+    const post = (id: string, type: string, user: string, parentId: string | null = null) => ({
+      id,
+      type,
+      authorUserId: user,
+      parentId,
+      spaceId: square,
+      title: '内容流测试',
+      body: '回答要点，保留中文标点。',
+      personaSnapshot: {},
+      structured: {},
+      fileIds: [],
+      visibility: 'PUBLIC',
+      status: 'PUBLISHED',
+      createdAt: stamp,
+    });
+    await db.client.communityPost.createMany({
+      data: [
+        post(q1, 'QUESTION', users[0]),
+        post(q2, 'QUESTION', users[4]),
+        { ...post(hidden, 'QUESTION', users[0]), status: 'HIDDEN' },
+        { ...post(privateId, 'QUESTION', users[0]), spaceId: privateSpace, visibility: 'PRIVATE' },
+        { ...post(a1, 'ANSWER', users[2], q1), usefulCount: 2 },
+        { ...post(a2, 'ANSWER', users[1], q1), usefulCount: 20 },
+      ],
+    });
+    await db.client.communityPost.update({ where: { id: q1 }, data: { acceptedAnswerId: a1 } });
+    const first = await http(
+      null,
+      'get',
+      'community/feed?tab=latest&type=QUESTION&pageSize=1',
+    ).expect(200);
+    expect(first.headers['cache-control']).toBe('public, max-age=15');
+    const next = await http(
+      null,
+      'get',
+      'community/feed?tab=latest&type=QUESTION&pageSize=1&cursor=' + first.body.data.nextCursor,
+    ).expect(200);
+    const items = [first.body.data.items[0], next.body.data.items[0]];
+    expect(items.map((x) => x.id).sort()).toEqual([q1, q2].sort());
+    const answer = items.find((x) => x.id === q1).topAnswer;
+    expect(answer).toMatchObject({ accepted: true, usefulCount: 2, verified: true });
+    expect(items.find((x) => x.id === q1).stats.answers).toBe(2);
+    expect(items.find((x) => x.id === q2).author.displayName).toBe('社**');
+    await db.client.communityPost.update({ where: { id: a1 }, data: { status: 'HIDDEN' } });
+    const changed = await http(null, 'get', 'community/feed?type=QUESTION').expect(200);
+    expect(
+      changed.body.data.items.find((x: { id: string }) => x.id === q1).topAnswer,
+    ).toMatchObject({ accepted: false, usefulCount: 20 });
+    await db.client.follow.create({
+      data: { id: ulid(), userId: users[3], targetType: 'POST', targetId: q1 },
+    });
+    const following = await http(users[3], 'get', 'community/feed?tab=following').expect(200);
+    expect(following.headers['cache-control']).toBe('private, no-store');
+    expect(following.body.data.items.map((x: { id: string }) => x.id)).toEqual([q1]);
+    await http(null, 'get', 'community/feed?tab=following').expect(401);
+    await http(null, 'get', 'community/feed?cursor=invalid').expect(400);
+    await http(null, 'get', 'community/feed?type=SECRET').expect(400);
+    const mixed = await http(users[4], 'get', 'community/feed').expect(200);
+    expect(
+      mixed.body.data.items.some((x: { id: string }) => [hidden, privateId].includes(x.id)),
+    ).toBe(false);
+  });
   test('pre-reviews new authors, ranks three personas and records acceptance exactly once', async () => {
     await db.client.team.update({
       where: { id: team },

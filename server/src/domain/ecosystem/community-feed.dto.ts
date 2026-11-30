@@ -1,0 +1,72 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ImageDto } from '../auth/user-response.dto';
+
+export const FEED_TYPES = [
+  'QUESTION',
+  'SHOW',
+  'RESULT',
+  'OPPORTUNITY',
+  'GEAR',
+  'CARD',
+  'CLINIC',
+] as const;
+export type FeedType = (typeof FEED_TYPES)[number];
+export class ContentFeedQueryDto {
+  @ApiPropertyOptional({ enum: ['recommended', 'latest', 'following'], default: 'recommended' })
+  @IsIn(['recommended', 'latest', 'following'])
+  tab: 'recommended' | 'latest' | 'following' = 'recommended';
+  @ApiPropertyOptional({ enum: FEED_TYPES }) @IsOptional() @IsIn(FEED_TYPES) type?: FeedType;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) cursor?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) lang?: string;
+  @ApiPropertyOptional({ type: 'integer', default: 20, minimum: 1, maximum: 50 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize = 20;
+}
+export class FeedAuthorDto {
+  @ApiProperty() displayName!: string;
+  @ApiProperty({ type: String, nullable: true }) persona!: string | null;
+  @ApiProperty() verified!: boolean;
+  @ApiProperty({ type: String, nullable: true }) sectionCode!: string | null;
+}
+export class TopAnswerDto {
+  @ApiProperty() excerpt!: string;
+  @ApiProperty() displayName!: string;
+  @ApiProperty({ type: String, nullable: true }) persona!: string | null;
+  @ApiProperty() verified!: boolean;
+  @ApiProperty() accepted!: boolean;
+  @ApiProperty({ type: 'integer', minimum: 0 }) usefulCount!: number;
+}
+export class FeedCoverDto extends ImageDto {
+  @ApiProperty({ enum: ['IMAGE', 'VIDEO'] }) kind!: 'IMAGE' | 'VIDEO';
+  @ApiProperty({ type: Number, nullable: true }) durationSeconds!: number | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) expiresAt?: string;
+}
+export class FeedStatsDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) answers!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) useful!: number;
+  @ApiProperty({ type: 'integer', nullable: true, description: '无浏览计数来源时为 null' }) views!:
+    number | null;
+}
+export class ContentFeedItemDto {
+  @ApiProperty({ enum: FEED_TYPES }) type!: FeedType;
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() excerpt!: string;
+  @ApiProperty({ type: () => FeedCoverDto, nullable: true }) cover!: FeedCoverDto | null;
+  @ApiProperty({ type: () => FeedAuthorDto, nullable: true }) author!: FeedAuthorDto | null;
+  @ApiProperty({ type: () => FeedStatsDto }) stats!: FeedStatsDto;
+  @ApiProperty({ type: () => TopAnswerDto, nullable: true }) topAnswer!: TopAnswerDto | null;
+  @ApiProperty() webHref!: string;
+  @ApiProperty({ description: '有学堂详情则直达，否则使用现有官网详情地址' }) learnHref!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+export class ContentFeedDto {
+  @ApiProperty({ type: () => ContentFeedItemDto, isArray: true }) items!: ContentFeedItemDto[];
+  @ApiProperty() hasMore!: boolean;
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}

@@ -12853,6 +12853,20 @@
       "description": "FR-47: current user organization entry list",
       "implementation": "implemented",
       "operationId": "PlanOrganizationsPublicController_getMeOrgMemberships"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/community/feed",
+      "response": "ContentFeedDto",
+      "body": null,
+      "group": "community",
+      "audience": "public",
+      "shape": "object",
+      "query": "ContentFeedQueryDto",
+      "permission": null,
+      "description": "FR-48 unified community content feed",
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_getContentFeed"
     }
   ]
 }

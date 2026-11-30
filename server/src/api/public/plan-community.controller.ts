@@ -1,3 +1,6 @@
+import { Response } from 'express';
+import { CommunityContentFeed } from '../../domain/ecosystem/community-feed';
+import { ContentFeedDto, ContentFeedQueryDto } from '../../domain/ecosystem/community-feed.dto';
 import {
   Body,
   Controller,
@@ -10,6 +13,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { ApiExtension, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { auditActor, TransactionalAudit } from '../../common/audit';
@@ -65,8 +69,28 @@ export class PlanCommunityPublicController {
     private readonly progress: CommunityProgress,
     private readonly idem: Idempotency,
     private readonly overview: CommunityOverview,
+    private readonly contentFeed: CommunityContentFeed,
     private readonly settings: Settings,
   ) {}
+  @Get('community/feed')
+  @Public()
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_getContentFeed',
+    summary: 'GET /community/feed',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(ContentFeedDto)
+  async getContentFeed(
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Query() query: ContentFeedQueryDto,
+  ) {
+    query.lang = await this.settings.language(req);
+    const data = await this.contentFeed.read(req.principal, query);
+    res.setHeader('Vary', 'Cookie, Authorization, Accept-Language');
+    res.setHeader('Cache-Control', req.principal ? 'private, no-store' : 'public, max-age=15');
+    return data;
+  }
   @Get('community/overview')
   @Public()
   @Header('Cache-Control', 'no-store')

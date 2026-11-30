@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-48 社区内容流
+
+- 新增公开 GET /community/feed，tab=recommended/latest/following、七种 type、lang、pageSize（1–50）和不透明 cursor；统一卡片含作者当前身份/认证、图片或视频封面、真实计数、最佳回答及官网/学堂链接。无浏览统计给 null；无学堂详情的类型使用现有官网详情链接。推荐当前采用已审核内容按创建时间混排，latest 同序；following 仅登录可用，复用关注的帖子、分区、乐团、人物、机构、装备及赛事。
+- 按各模块开关、公开状态、现有空间权限和未成年人机会规则过滤；采纳回答优先，其次有用最多，隐藏回答不返回，认证撤销/过期即时生效。游标绑定 tab/type，按 createdAt/id/type 稳定翻页；每次最多扫描四批，隐私过滤可产生短页，继续使用 nextCursor。匿名 Cache-Control 15 秒并 Vary Cookie/Authorization/Accept-Language，登录 no-store。无迁移，OpenAPI/api-types 同步。
+
 ## 2026-11-30 · FR-47 我的机构入口
 
 - 新增登录态 GET /me/org-memberships，返回 MyOrgMembershipDto[]：orgId、按 lang 的 name、slug、ImageDto/null 的 logo、role、status、claimStatus、实时 membershipStatus，以及 locale/isFallback。只列本人有效 OWNER/ADMIN/STAFF 成员关系和有效 ORG_ADMIN 范围角色（映射 ADMIN，OWNER 优先）；排除待邀请/已撤销成员、过期范围角色及已删除/合并机构；成员可见未发布或会籍已到期的机构。status 为有效成员状态 ACTIVE；不授予额外管理权，沿用 organizations 开关与 no-store。
