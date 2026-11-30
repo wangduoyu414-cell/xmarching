@@ -11,6 +11,7 @@ import { CommunityProgress } from '../src/domain/ecosystem/community-progress';
 import { CommunityModeration } from '../src/domain/ecosystem/moderation';
 import { AutomationRule, FeatureFlag } from '../src/generated/prisma/client';
 import { Db } from '../src/infra/prisma';
+import { CommunityProviders } from '../src/infra/community-providers';
 import { ResponseContract } from './support/openapi-contract';
 
 describe('community publishing and governance', () => {
@@ -483,6 +484,24 @@ describe('community publishing and governance', () => {
     expect(post.body).toBe('室外排练：容易抢拍，怎么练？（练习）');
     expect(post.status).toBe('PENDING_REVIEW');
     await http(null, 'get', 'posts/' + question).expect(404);
+    const pendingScan = jest
+      .spyOn(app.get(CommunityProviders).safety, 'inspect')
+      .mockResolvedValue({
+        provider: 'ALIYUN',
+        verdict: 'REVIEW',
+        reason: 'SCAN_PENDING',
+        pending: true,
+      });
+    try {
+      await scan();
+      expect(
+        (await db.client.moderationCase.findUniqueOrThrow({ where: { id: post.moderationCaseId } }))
+          .machineVerdict,
+      ).toBeNull();
+      await http(null, 'get', 'posts/' + question).expect(404);
+    } finally {
+      pendingScan.mockRestore();
+    }
     await scan();
     expect(
       (await http(admin, 'get', 'moderation/cases/' + post.moderationCaseId).expect(200)).body.data,

@@ -1,3 +1,4 @@
+import { AliyunSafety } from './infra/aliyun-safety';
 import { CloudBand } from './domain/courses/cloud-band';
 import { CloudBandPublicController } from './api/public/cloud-band.controller';
 import { CloudBandAdminController } from './api/admin/cloud-band.controller';
@@ -473,6 +474,7 @@ import { CommunityProviders } from './infra/community-providers';
     Elections,
     Knowledge,
     CommunityProviders,
+    AliyunSafety,
     Community,
     Clinics,
     Gear,

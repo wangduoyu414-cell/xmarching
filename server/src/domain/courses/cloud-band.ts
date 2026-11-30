@@ -31,10 +31,11 @@ export class CloudBand implements OnApplicationBootstrap {
     private readonly providers: Providers,
     private readonly jobs: Jobs,
     private readonly redis: RedisStore,
-  ) {}
+  ) {
+    this.jobs.register('cloud-band.process', () => this.process());
+  }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT === 'true') return;
-    this.jobs.register('cloud-band.process', () => this.process());
     await this.jobs.schedule('cloud-band.process', 60000);
   }
   private run<T>(p: Principal, write: boolean, fn: (tx: GraphTx) => Promise<T>) {

@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { Env } from '../config/env';
+import { AliyunSafety } from './aliyun-safety';
 
 export interface ContentSafetyProvider {
   inspect(input: {
@@ -10,6 +12,7 @@ export interface ContentSafetyProvider {
     provider: string;
     verdict: 'PASS' | 'REVIEW' | 'BLOCK';
     reason: string;
+    pending?: boolean;
   }>;
 }
 export interface DigestDeliveryProvider {
@@ -32,6 +35,13 @@ export interface ClinicDraftProvider {
 }
 @Injectable()
 export class CommunityProviders {
+  constructor(env: Env, safety: AliyunSafety) {
+    if (env.get('CONTENT_SAFETY_MODE') === 'ALIYUN') this.safety = safety;
+    else if (env.get('CONTENT_SAFETY_MODE') === 'OFF')
+      this.safety = {
+        inspect: async () => ({ provider: 'OFF', verdict: 'REVIEW', reason: 'SAFETY_OFF' }),
+      };
+  }
   readonly clinic: ClinicDraftProvider = {
     draft: async ({ anchors }) => ({
       provider: 'MOCK',

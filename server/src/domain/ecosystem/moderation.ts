@@ -478,6 +478,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         text: row.original.normalize('NFKC'),
         imageIds: target.fileIds ?? [],
       });
+      if (result.pending) continue;
       await db.$transaction(async (tx) => {
         await lockConfiguration(tx);
         if (!(await tx.featureFlag.findUnique({ where: { key } }))?.enabled) return;
@@ -504,7 +505,11 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           await this.decideTx(
             tx,
             c.id,
-            { decision: 'APPROVE', reason: '模拟内容安全检测通过', version: c.version },
+            {
+              decision: 'APPROVE',
+              reason: result.provider === 'MOCK' ? '模拟内容安全检测通过' : '内容安全检测通过',
+              version: c.version,
+            },
             systemActor,
           );
         }

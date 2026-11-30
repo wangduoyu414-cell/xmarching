@@ -14,6 +14,9 @@ importers:
       '@alicloud/dysmsapi20180501':
         specifier: 1.0.10
         version: 1.0.10(supports-color@8.1.1)
+      '@alicloud/green20220302':
+        specifier: 3.6.10
+        version: 3.6.10(supports-color@8.1.1)
       '@alicloud/openapi-core':
         specifier: 1.0.8
         version: 1.0.8(supports-color@8.1.1)
@@ -252,8 +255,14 @@ packages:
   '@alicloud/gateway-pop@0.0.6':
     resolution: {integrity: sha512-KF4I+JvfYuLKc3fWeWYIZ7lOVJ9jRW0sQXdXidZn1DKZ978ncfGf7i0LBfONGk4OxvNb/HD3/0yYhkgZgPbKtA==}
 
+  '@alicloud/gateway-pop@0.0.8':
+    resolution: {integrity: sha512-2vYabazWDmIHgJFOBmYGK7Nrii9dDdbw4Xnl1cehVyB5Ce99RZzjbwYN05DMhr20mOJVbM7N04DyLQucwBJZUA==}
+
   '@alicloud/gateway-spi@0.0.8':
     resolution: {integrity: sha512-KM7fu5asjxZPmrz9sJGHJeSU+cNQNOxW+SFmgmAIrITui5hXL2LB+KNRuzWmlwPjnuA2X3/keq9h6++S9jcV5g==}
+
+  '@alicloud/green20220302@3.6.10':
+    resolution: {integrity: sha512-NNZr8r9F7mHNUhJ2F8ORn8cT771TTIJbkoLsezm1KML6syQOl48VtcPoUadH4hFgkWl4enGzaEaO6fNHxD7XFQ==}
 
   '@alicloud/openapi-core@1.0.8':
     resolution: {integrity: sha512-xs8LdgMDcEUqv13kZ4nl+Vd+Fc1mixTF0g1lm5QSrNWDaLUUD5vqpuMtvUZnKNnq9PITfUQ+8KunAvNQJpFo8g==}
@@ -5166,12 +5175,40 @@ snapshots:
       - supports-color
       - utf-8-validate
 
+  '@alicloud/gateway-pop@0.0.8(supports-color@8.1.1)':
+    dependencies:
+      '@alicloud/credentials': 2.4.7(supports-color@8.1.1)
+      '@alicloud/darabonba-array': 0.1.2(supports-color@8.1.1)
+      '@alicloud/darabonba-encode-util': 0.0.2
+      '@alicloud/darabonba-map': 0.0.1(supports-color@8.1.1)
+      '@alicloud/darabonba-signature-util': 0.0.4(supports-color@8.1.1)
+      '@alicloud/darabonba-string': 1.0.3(supports-color@8.1.1)
+      '@alicloud/endpoint-util': 0.0.1(supports-color@8.1.1)
+      '@alicloud/gateway-spi': 0.0.8(supports-color@8.1.1)
+      '@alicloud/openapi-util': 0.3.3(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-util': 1.4.11(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - bufferutil
+      - supports-color
+      - utf-8-validate
+
   '@alicloud/gateway-spi@0.0.8(supports-color@8.1.1)':
     dependencies:
       '@alicloud/credentials': 2.4.7(supports-color@8.1.1)
       '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  '@alicloud/green20220302@3.6.10(supports-color@8.1.1)':
+    dependencies:
+      '@alicloud/gateway-pop': 0.0.8(supports-color@8.1.1)
+      '@alicloud/openapi-core': 1.0.8(supports-color@8.1.1)
+      '@darabonba/typescript': 1.0.5(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - bufferutil
+      - supports-color
+      - utf-8-validate
 
   '@alicloud/openapi-core@1.0.8(supports-color@8.1.1)':
     dependencies:

@@ -54,12 +54,12 @@
 
 6. **阿里云内容安全**
    - **申请/字段**：认证账号开通内容审核增强版的文本、图片、视频（录音需要时含音频）；最小权限 RAM AccessKeyId/Secret、服务区域/Endpoint、业务审核服务或策略标识。[服务接入](https://help.aliyun.com/zh/document_detail/477720.html)。
-   - **回调/配置**：目前 MOCK，待真实适配；同步调用/结果查询无需本站回调，选择异步推送则另接原生验签路由，当前没有可填地址。后台“审核与治理” `/ecosystem/moderation` 与运营台。
-   - **实测**：WP0.2 文本、图片、视频各一次进入审核队列；WP2.2 的新用户审核、举报隐藏、申诉恢复沿用原规则。
+   - **回调/配置**：真实适配代码完成，当前仍 MOCK、未调用真实账号。配置 `CONTENT_SAFETY_MODE=ALIYUN`、`SAFETY_ACCESS_KEY_ID/SECRET`、`SAFETY_REGION=cn-shanghai`；文本/图片/视频/音频服务分别由 `SAFETY_TEXT/IMAGE/VIDEO/AUDIO_SERVICE` 指定，默认 `ugc_moderation_byllm_pro` / `baselineCheck` / `videoDetection` / `audio_media_detection`。使用上海固定官方 Endpoint，文件需有供应商可访问的临时 HTTPS 地址。同步结果与任务查询无需回调，勿填项目 MOCK 回调。密钥在服务环境配置，后台“审核与治理” `/ecosystem/moderation` 与运营台处理人工复核；生产默认 OFF，不能 MOCK。
+   - **实测**：WP0.2 文本、图片、视频、音频分别用无风险/风险样本核对；音视频待结果期间不得通过，错误/超时留人工审核。WP2.2 核对新用户审核、举报隐藏、申诉恢复；WP2.13 核对待审聊天只在通过且仍有权限时投递。超过 4000 字符或 4 个文件转人工审核；原文/临时 URL 不写入供应商任务表，任务状态保存 30 天。
 
 7. **国内大模型**
    - **申请/字段**：企业 API 账号、API Key、区域匹配的 Base URL、已开通的模型 ID、工作空间及额度；可选百炼国内 API，不能用个人聊天/Coding 套餐替代。账号与 Endpoint 必须同区。[API Key](https://help.aliyun.com/zh/model-studio/get-api-key/)、[地址](https://help.aliyun.com/zh/model-studio/base-url)。
-   - **回调/配置**：百炼文本伴学/知识卡草稿适配已完成，无需回调；`COMPANION_MODE=DASHSCOPE`、`COMPANION_API_KEY`、`COMPANION_BASE_URL`、`COMPANION_MODEL`（选支持 JSON Object 与关闭思考的模型）。仅允许 `https://dashscope.aliyuncs.com/compatible-mode/v1` 或北京业务空间专属地址；不接受国际 Endpoint。开发/测试默认 MOCK，生产默认 OFF；完整校验后走现有 SSE，故障不伪装为模拟成功，不自动重试付费请求。当前未配置真实账号，内容安全适配仍待完成，启用前须一起验收。后台“AI 转老师” `/ecosystem/companion`、规则 `/ecosystem/policies` 配课程范围与用量。
+   - **回调/配置**：百炼文本伴学/知识卡草稿适配已完成，无需回调；`COMPANION_MODE=DASHSCOPE`、`COMPANION_API_KEY`、`COMPANION_BASE_URL`、`COMPANION_MODEL`（选支持 JSON Object 与关闭思考的模型）。仅允许 `https://dashscope.aliyuncs.com/compatible-mode/v1` 或北京业务空间专属地址；不接受国际 Endpoint。开发/测试默认 MOCK，生产默认 OFF；完整校验后走现有 SSE，故障不伪装为模拟成功，不自动重试付费请求。当前未配置真实账号；内容安全真实适配也已补，启用前须一起验收。后台“AI 转老师” `/ecosystem/companion`、规则 `/ecosystem/policies` 配课程范围与用量。
    - **实测**：WP2.10 课外问题拒答、转老师入口、AI 标识；WP5.2 引用回到当前可见且有效的课程/知识来源。
 
 8. **微信服务号**

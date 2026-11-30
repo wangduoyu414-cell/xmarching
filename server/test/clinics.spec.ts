@@ -1,3 +1,5 @@
+import { Env } from '../src/config/env';
+import { AliyunSafety } from '../src/infra/aliyun-safety';
 import { CommunityProviders } from '../src/infra/community-providers';
 import { communityAnchor } from '../src/domain/ecosystem/community-rules';
 import { clinicRoomUsers } from '../src/domain/ecosystem/clinic-live';
@@ -18,7 +20,10 @@ test('clinic rooms keep a standalone audience and only invited expert staff', ()
 });
 
 test('clinic draft adapter labels simulated feedback and keeps anchors within the submitted clip', async () => {
-  const result = await new CommunityProviders().clinic.draft({
+  const result = await new CommunityProviders(
+    { get: () => 'MOCK' } as unknown as Env,
+    {} as AliyunSafety,
+  ).clinic.draft({
     requestId: 'test',
     workId: 'work',
     questions: 'private question',

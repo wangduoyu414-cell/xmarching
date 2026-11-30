@@ -945,11 +945,63 @@ export class Im implements OnApplicationBootstrap {
       { timeout: 30000, isolationLevel: 'ReadCommitted' },
     );
   }
+  private async resumeSafety() {
+    const db = this.access.graph.db.client;
+    const rows = await db.imMessage.findMany({
+      where: {
+        status: 'PENDING_REVIEW',
+        expiresAt: { gt: new Date() },
+        safety: { path: '$.pending', equals: true },
+      },
+      take: 20,
+      orderBy: { createdAt: 'asc' },
+    });
+    for (const m of rows) {
+      try {
+        await this.access.canSend(db, m.senderId, m);
+      } catch (error) {
+        if (!(error instanceof BizException)) throw error;
+        await db.imMessage.updateMany({
+          where: { id: m.id, version: m.version, status: 'PENDING_REVIEW' },
+          data: { status: 'BLOCKED', reason: error.code, version: { increment: 1 } },
+        });
+        continue;
+      }
+      const result = await this.safety.safety.inspect({
+        requestId: m.id,
+        text: m.text,
+        imageIds: m.fileId && m.kind === 'IMAGE' ? [m.fileId] : [],
+        attachments: m.fileId ? [{ fileId: m.fileId, kind: m.kind }] : [],
+      });
+      if (result.pending) continue;
+      // A moderator's intervening decision/recall wins. Dispatch rechecks permissions before delivery.
+      await db.imMessage.updateMany({
+        where: {
+          id: m.id,
+          version: m.version,
+          status: 'PENDING_REVIEW',
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          safety: result,
+          status:
+            result.verdict === 'PASS'
+              ? 'QUEUED'
+              : result.verdict === 'BLOCK'
+                ? 'BLOCKED'
+                : 'PENDING_REVIEW',
+          reason: result.verdict === 'PASS' ? null : 'CONTENT_SAFETY',
+          version: { increment: 1 },
+        },
+      });
+    }
+  }
   async dispatch() {
     if (
       !(await this.access.graph.db.client.featureFlag.findUnique({ where: { key: 'im' } }))?.enabled
     )
       return { processed: 0 };
+    await this.resumeSafety();
     const rows = await this.access.graph.db.client.imMessage.findMany({
       where: { status: 'QUEUED', expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'asc' },

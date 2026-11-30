@@ -1,3 +1,4 @@
+import { CommunityProviders } from '../src/infra/community-providers';
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
@@ -334,6 +335,48 @@ describe('IM policies, current membership and confidential access', () => {
       if (secret === undefined) delete process.env.IM_CALLBACK_SECRET;
       else process.env.IM_CALLBACK_SECRET = secret;
       await app?.close();
+    }
+  });
+  test('pending vendor review waits and resumes delivery only after a passing result', async () => {
+    const c = (await http(adult, 'post', 'im/conversations', { userId: minor }).expect(200)).body
+      .data;
+    if (c.status === 'PENDING')
+      await http(minor, 'patch', 'im/conversations/' + c.id, {
+        action: 'ACCEPT',
+        version: c.version,
+      }).expect(200);
+    const provider = app.get(CommunityProviders).safety;
+    const inspect = jest.spyOn(provider, 'inspect').mockResolvedValue({
+      provider: 'ALIYUN',
+      verdict: 'REVIEW',
+      reason: 'SCAN_PENDING',
+      pending: true,
+    });
+    try {
+      const m = (
+        await http(adult, 'post', 'im/messages', {
+          conversationId: c.id,
+          kind: 'TEXT',
+          text: '检测中消息',
+        }).expect(200)
+      ).body.data;
+      expect(m.status).toBe('PENDING_REVIEW');
+      await app.get(Im).dispatch();
+      expect((await db.client.imMessage.findUniqueOrThrow({ where: { id: m.id } })).status).toBe(
+        'PENDING_REVIEW',
+      );
+      inspect.mockResolvedValue({
+        provider: 'ALIYUN',
+        verdict: 'PASS',
+        reason: 'NO_RISK_DETECTED',
+      });
+      await app.get(Im).dispatch();
+      expect((await db.client.imMessage.findUniqueOrThrow({ where: { id: m.id } })).status).toBe(
+        'SENT',
+      );
+      await db.client.imMessage.deleteMany({ where: { id: m.id } });
+    } finally {
+      inspect.mockRestore();
     }
   });
   test('FR-50 summaries exclude blocked messages and read cursors preserve newly delivered unread messages', async () => {
