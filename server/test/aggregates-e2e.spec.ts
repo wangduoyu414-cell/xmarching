@@ -121,6 +121,110 @@ describe('P1 home and sitemap aggregates', () => {
       await cleanup.$disconnect();
     }
   });
+  test('FR-53 content doors only expose public current-week questions and playable free lessons', async () => {
+    const course = ulid(),
+      lesson = ulid(),
+      user = ulid(),
+      question = ulid();
+    const flags = await db.client.featureFlag.findMany({
+      where: { key: { in: ['learning', 'community'] } },
+    });
+    const general = await db.client.space.findUniqueOrThrow({ where: { code: 'general' } });
+    try {
+      await db.client.featureFlag.updateMany({
+        where: { key: { in: ['learning', 'community'] } },
+        data: { enabled: true },
+      });
+      await db.client.user.create({
+        data: {
+          id: user,
+          nickname: 'Home fixture',
+          status: 'ACTIVE',
+          isMinor: false,
+          locale: 'zh-CN',
+          registerChannel: 'EMAIL',
+          registeredIp: '127.0.0.1',
+        },
+      });
+      await db.client.communityPost.create({
+        data: {
+          id: question,
+          spaceId: general.id,
+          type: 'QUESTION',
+          authorUserId: user,
+          title: '本周练习',
+          body: '公开问题',
+          personaSnapshot: {},
+          structured: {},
+          fileIds: [],
+          visibility: 'PUBLIC',
+          status: 'PUBLISHED',
+          usefulCount: 999999,
+        },
+      });
+      await db.client.course.create({
+        data: {
+          id: course,
+          slug: 'home-' + course,
+          title: text,
+          track: 'PERCUSSION',
+          level: 'BEGINNER',
+          access: 'LOGIN',
+          learnAccess: 'FREE',
+          status: 'PUBLISHED',
+          publishedAt: new Date(Date.now() - 1000),
+        },
+      });
+      await db.client.lesson.create({
+        data: {
+          id: lesson,
+          courseId: course,
+          title: text,
+          video: { provider: 'MOCK', status: 'READY', durationSec: 30 },
+          freePreview: true,
+        },
+      });
+      const future = await event({
+        startAt: new Date(Date.now() + 60000),
+        registrationClosesAt: new Date(Date.now() + 30000),
+      });
+      const doors = (await api.get('/api/v1/home').expect(200)).body.data.contentDoors;
+      expect(doors.nextEvent.id).toBe(future.id);
+      expect(doors.recommendedLesson).toMatchObject({
+        id: lesson,
+        durationSec: 30,
+        learnHref: '/learn/lessons/' + lesson,
+      });
+      expect(doors.hotQuestions[0].id).toBe(question);
+      await db.client.communityPost.update({
+        where: { id: question },
+        data: { visibility: 'PRIVATE' },
+      });
+      await db.client.course.update({ where: { id: course }, data: { learnAccess: 'PAID' } });
+      const hidden = (await api.get('/api/v1/home').expect(200)).body.data.contentDoors;
+      expect(hidden.recommendedLesson).toBeNull();
+      expect(hidden.hotQuestions.map((q: { id: string }) => q.id)).not.toContain(question);
+      const org = await db.client.tabConfig.findUniqueOrThrow({ where: { persona: 'ORG_MEMBER' } });
+      expect((org.tabs as { path: string }[])[0].path).toBe('/learn/org');
+      const performer = await db.client.tabConfig.findUniqueOrThrow({
+        where: { persona: 'PERFORMER' },
+      });
+      expect(
+        (performer.tabs as { key: string; path: string }[]).find((t) => t.key === 'opportunities')
+          ?.path,
+      ).toBe('/learn/opportunities');
+    } finally {
+      await db.client.communityPost.deleteMany({ where: { id: question } });
+      await db.client.lesson.deleteMany({ where: { id: lesson } });
+      await db.client.course.deleteMany({ where: { id: course } });
+      await db.client.user.deleteMany({ where: { id: user } });
+      for (const flag of flags)
+        await db.client.featureFlag.update({
+          where: { key: flag.key },
+          data: { enabled: flag.enabled },
+        });
+    }
+  });
   test('home applies section limits, localized cards, news pinning and learning chronology', async () => {
     const pinned = await article({ pinned: true, publishedAt: new Date('2001-01-01T00:00:00Z') });
     const recent = await article();

@@ -1,3 +1,4 @@
+import { HomeContent } from './home-content';
 import { Votes } from '../voting/votes';
 import { Rankings } from '../results/rankings';
 import { campaignPhase } from '../review/public-review';
@@ -27,10 +28,14 @@ export class SiteAggregates {
     private readonly votes: Votes,
     private readonly rankings: Rankings,
     private readonly presentation: ContentPresentation,
+    private readonly content: HomeContent,
   ) {}
   async home(lang: string, authenticated: boolean) {
     // Banners are evaluated on every request so a cached home never outlives their window.
-    const banners = await this.catalog.banners(lang);
+    const [banners, contentDoors] = await Promise.all([
+      this.catalog.banners(lang),
+      this.content.read(lang),
+    ]);
     // Read the configured image outside the content cache so removing it takes effect immediately.
     const configured = await this.db.client.siteSetting.findUnique({ where: { key: 'homeHero' } });
     const value = configured?.value as unknown as HomeHeroSettingDto | undefined;
@@ -116,7 +121,7 @@ export class SiteAggregates {
           : [],
       };
     };
-    if (authenticated) return { banners, hero, ...(await load()) };
+    if (authenticated) return { banners, hero, contentDoors, ...(await load()) };
     const clock = sha256(
       JSON.stringify([
         await this.events.clockKey(),
@@ -132,7 +137,7 @@ export class SiteAggregates {
       60,
       load,
     );
-    return { banners, hero, ...content };
+    return { banners, hero, contentDoors, ...content };
   }
   private async articleClock() {
     const now = Date.now();

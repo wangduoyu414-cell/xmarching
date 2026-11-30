@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-53 首页内容与默认入口
+
+- GET /home 增 contentDoors：nextEvent（下一场已发布赛事及报名截止）、recommendedLesson（当前匿名可播放的免费课时，按北京日期轮换）、hotQuestions（北京本周一 00:00 至今的公开问题，按有用数取前三，附最佳回答）。无可用赛事/课时为 null，关闭 learning/community 时对应内容为空；权限、撤下及开关每次读取生效，不复用首页内容缓存。OpenAPI/api-types 同步。
+- 迁移 72 仅把未被编辑的 ORG_MEMBER 原始底栏“需求”改为 /learn/org；PERFORMER 的 /learn/opportunities 原已正确，运营修改过的配置保留。新增本机脚本 dev-experience-preview.ts，补 12 组已回答问题、2 个带封面节目、3 条机会与 3 张知识卡，均标记演示；重跑不覆盖修改，不在北京执行，无新依赖。
+
 ## 2026-11-30 · FR-51 学堂搜索
 
 - GET /search 增 scope=learn，type 支持 COURSE/LESSON/QUESTION/TEAM/PERSON/ORG/GEAR；默认 scope=web 的现有搜索不变。学堂搜索直接查当前可见内容，避免把本团问题及受限课时写入公开索引；模块关闭、人物隐私/未成年、课时未就绪和无权限均在结果与计数前过滤，响应 no-store。

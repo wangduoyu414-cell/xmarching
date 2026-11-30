@@ -27713,6 +27713,40 @@ export interface components {
         DashboardDtoResponse: {
             data: components["schemas"]["DashboardDto"];
         };
+        HomeNextEventDto: {
+            id: string;
+            slug: string;
+            name: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string | null;
+            href: string;
+        };
+        HomeRecommendedLessonDto: {
+            id: string;
+            title: string;
+            courseSlug: string;
+            courseTitle: string;
+            cover: components["schemas"]["ImageDto"] | null;
+            durationSec: number | null;
+            learnHref: string;
+        };
+        HomeQuestionDto: {
+            id: string;
+            title: string;
+            excerpt: string;
+            usefulCount: number;
+            answerCount: number;
+            topAnswer: components["schemas"]["TopAnswerDto"] | null;
+            webHref: string;
+            learnHref: string;
+        };
+        HomeContentDoorsDto: {
+            nextEvent: components["schemas"]["HomeNextEventDto"] | null;
+            recommendedLesson: components["schemas"]["HomeRecommendedLessonDto"] | null;
+            hotQuestions: components["schemas"]["HomeQuestionDto"][];
+        };
         HomeHeroPerformerDto: {
             x: number;
             y: number;
@@ -27885,6 +27919,7 @@ export interface components {
             endAt: string;
         };
         HomeViewDto: {
+            contentDoors: components["schemas"]["HomeContentDoorsDto"];
             hero: components["schemas"]["HomeHeroDto"] | null;
             banners: components["schemas"]["BannerItemDto"][];
             upcomingEvents: components["schemas"]["EventCardDto"][];

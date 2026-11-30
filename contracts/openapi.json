@@ -271036,6 +271036,161 @@
           "data"
         ]
       },
+      "HomeNextEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registrationClosesAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "href": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "startAt",
+          "registrationClosesAt",
+          "href"
+        ]
+      },
+      "HomeRecommendedLessonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "courseSlug": {
+            "type": "string"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "durationSec": {
+            "type": "number",
+            "nullable": true
+          },
+          "learnHref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "courseSlug",
+          "courseTitle",
+          "cover",
+          "durationSec",
+          "learnHref"
+        ]
+      },
+      "HomeQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "usefulCount": {
+            "type": "integer"
+          },
+          "answerCount": {
+            "type": "integer"
+          },
+          "topAnswer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopAnswerDto"
+              }
+            ]
+          },
+          "webHref": {
+            "type": "string"
+          },
+          "learnHref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "usefulCount",
+          "answerCount",
+          "topAnswer",
+          "webHref",
+          "learnHref"
+        ]
+      },
+      "HomeContentDoorsDto": {
+        "type": "object",
+        "properties": {
+          "nextEvent": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeNextEventDto"
+              }
+            ]
+          },
+          "recommendedLesson": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeRecommendedLessonDto"
+              }
+            ]
+          },
+          "hotQuestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeQuestionDto"
+            }
+          }
+        },
+        "required": [
+          "nextEvent",
+          "recommendedLesson",
+          "hotQuestions"
+        ]
+      },
       "HomeHeroPerformerDto": {
         "type": "object",
         "properties": {
@@ -271736,6 +271891,9 @@
       "HomeViewDto": {
         "type": "object",
         "properties": {
+          "contentDoors": {
+            "$ref": "#/components/schemas/HomeContentDoorsDto"
+          },
           "hero": {
             "nullable": true,
             "type": "object",
@@ -271810,6 +271968,7 @@
           }
         },
         "required": [
+          "contentDoors",
           "hero",
           "banners",
           "upcomingEvents",

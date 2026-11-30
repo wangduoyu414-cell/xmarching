@@ -1,3 +1,4 @@
+import { HomeContentDoorsDto } from './home-content.dto';
 import { RankingEntryDto } from '../results/ranking.dto';
 import { WorkCardDto } from '../review/review.dto';
 import { ApiProperty } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ export class HomeVoteDto {
   @ApiProperty({ type: String, format: 'date-time' }) endAt!: Date;
 }
 export class HomeViewDto {
+  @ApiProperty({ type: HomeContentDoorsDto }) contentDoors!: HomeContentDoorsDto;
   @ApiProperty({ type: HomeHeroDto, nullable: true }) hero!: HomeHeroDto | null;
   @ApiProperty({ type: [BannerItemDto] }) banners!: BannerItemDto[];
   @ApiProperty({ type: [EventCardDto] }) upcomingEvents!: EventCardDto[];
