@@ -1,5 +1,9 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 社区知识卡摘要去重
+
+- community/feed 的 CARD 卡片优先返回知识卡摘要，仅在摘要为空时回退来源摘录，避免摘要和正文同一句重复。接口结构、OpenAPI 与迁移不变。
+
 ## 2026-11-30 · TRTC 房间凭据
 
 - LiveJoinDto 增可选 privateMapKey，userSig 最大长度由 200 扩至 1024。RTC_PROVIDER=TRTC 时由固定版官方 tls-sig-api-v2 1.0.2 在服务端签发 UserSig 与绑定字符串 roomId 的权限票据；观众只接收、获准连麦者可发音视频、老师/助教可共享屏幕，有效期至多 300 秒且不超过排期结束。连麦后重新调用 join 获取票据；SDK 使用字符串房间号及对应 privateMapKey，不把房间号转数字。

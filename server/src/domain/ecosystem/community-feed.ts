@@ -536,7 +536,7 @@ export class CommunityContentFeed {
           const source = await this.sources.cardSource(tx, row);
           if (!source) return null;
           item.title = row.title;
-          item.excerpt = source.excerpt;
+          item.excerpt = row.summary.trim() || source.excerpt;
           item.author = author(source.authorName);
           item.webHref = prefix + '/community/cards/' + row.slug;
         } else {
