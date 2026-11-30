@@ -1,18 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, Play, Radio, Send, Video } from 'lucide-react';
+import { CritiquePlayer } from '@xmarching/community-ui';
+import { Radio, Send } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { siteHref, useMe } from '@/lib/session';
-
-function fmtMs(ms: number): string {
-  const sec = Math.max(0, Math.floor(ms / 1000));
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-}
 
 /**
  * 学堂看片会参与页（WP2.4 / FR-57）：
@@ -203,12 +199,10 @@ function SubmissionCard({
     questions: string;
     canReview: boolean;
     reviewCount: number;
+    anchors?: { startMs: number; endMs?: number | null; set?: string | null }[];
   };
 }) {
   const queryClient = useQueryClient();
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [playUrl, setPlayUrl] = useState<string | null>(null);
-  const [loadingPlay, setLoadingPlay] = useState(false);
   const [body, setBody] = useState('');
   const [anchorSec, setAnchorSec] = useState('0');
   const [skillTag, setSkillTag] = useState('');
@@ -254,80 +248,23 @@ function SubmissionCard({
     },
   });
 
-  const loadPlay = async () => {
-    setLoadingPlay(true);
-    try {
-      const data = await call(() =>
-        api.GET('/api/v1/clinic-submissions/{id}/play', {
-          params: { path: { id: submission.id } },
-        }),
-      );
-      setPlayUrl(data.url);
-    } finally {
-      setLoadingPlay(false);
-    }
-  };
-
   return (
     <article className="card space-y-4 p-4 text-sm">
       <div className="flex items-start justify-between gap-3">
         <p className="whitespace-pre-line font-medium text-ink">{submission.questions}</p>
-        <span className="shrink-0 font-num text-xs text-muted">{submission.reviewCount} 条点评</span>
+        <span className="shrink-0 font-num text-xs text-muted">
+          {submission.reviewCount} 条点评
+        </span>
       </div>
 
-      {playUrl ? (
-        <video
-          ref={videoRef}
-          src={playUrl}
-          controls
-          playsInline
-          onTimeUpdate={() => {
-            if (videoRef.current) setAnchorSec(String(Math.floor(videoRef.current.currentTime)));
-          }}
-          className="aspect-video w-full rounded-[3px] bg-navy-deep"
-        />
-      ) : (
-        <button
-          type="button"
-          disabled={loadingPlay}
-          onClick={() => void loadPlay()}
-          className="flex h-36 w-full flex-col items-center justify-center rounded-[3px] border border-line bg-surface text-navy"
-        >
-          <Video aria-hidden="true" className="size-6" />
-          <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold">
-            <Play aria-hidden="true" className="size-3.5" />
-            {loadingPlay ? '加载中…' : '播放送审视频'}
-          </span>
-        </button>
-      )}
-
-      {(comments.data?.items.length ?? 0) > 0 && (
-        <ul className="divide-y divide-line">
-          {comments.data!.items.map((c) => (
-            <li key={c.id} className="py-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-ink">{c.personaSnapshot.displayName}</span>
-                {c.anchor && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (videoRef.current) {
-                        videoRef.current.currentTime = c.anchor!.startMs / 1000;
-                        void videoRef.current.play().catch(() => {});
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 rounded-[3px] bg-surface px-2 py-0.5 font-num text-navy"
-                  >
-                    <Clock aria-hidden="true" className="size-3" />
-                    {fmtMs(c.anchor.startMs)}
-                  </button>
-                )}
-              </div>
-              <p className="mt-1 whitespace-pre-line text-sm text-ink">{c.body}</p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CritiquePlayer
+        submissionId={submission.id}
+        anchors={submission.anchors}
+        comments={comments.data?.items ?? []}
+        layout="stacked"
+        compact
+        onTimeSecChange={(sec) => setAnchorSec(String(sec))}
+      />
 
       {submission.canReview && (
         <div className="space-y-2 border-t border-line pt-3">
@@ -359,7 +296,9 @@ function SubmissionCard({
             placeholder="写下对应时间点的动作、音准或队形点评…"
             className="block w-full rounded-[3px] border border-line bg-surface px-3 py-2 text-sm"
           />
-          {postCritique.isError && <p className="text-xs text-zhu">{errorText(postCritique.error)}</p>}
+          {postCritique.isError && (
+            <p className="text-xs text-zhu">{errorText(postCritique.error)}</p>
+          )}
           <button
             type="button"
             disabled={!body.trim() || postCritique.isPending}

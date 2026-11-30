@@ -3,7 +3,7 @@ export type EmptyIllustration = 'search' | 'orders' | 'favorites' | 'registratio
 type Illustration = EmptyIllustration | 'lost' | 'paused' | 'success';
 
 /**
- * 系统插画：日场素材（public/art/empty）有的用新图；订单、收藏还没有新图，先用 11 月的插画。
+ * 系统插画：全部统一为日场素材（public/art/empty/*.webp）。
  */
 const SOURCES: Record<Illustration, string> = {
   search: '/art/empty/no-results.webp',
@@ -12,8 +12,8 @@ const SOURCES: Record<Illustration, string> = {
   lost: '/art/empty/not-found.webp',
   paused: '/art/empty/maintenance.webp',
   success: '/art/empty/success.webp',
-  orders: '/brand/system/orders.webp',
-  favorites: '/brand/system/favorites.webp',
+  orders: '/art/empty/no-orders.webp',
+  favorites: '/art/empty/no-favorites.webp',
 };
 
 export function SystemIllustration({

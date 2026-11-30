@@ -34,3 +34,12 @@ export {
   type SharePosterButtonProps,
   type SharePosterLabels,
 } from './SharePosterModal';
+export {
+  AnchorChip,
+  CritiquePlayer,
+  formatAnchorMs,
+  SkillTagChips,
+  type ClinicAnchor,
+  type CritiqueCommentItem,
+  type CritiquePlayerLabels,
+} from './CritiquePlayer';
