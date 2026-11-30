@@ -21,7 +21,11 @@ export function EvidencePicker({
   files: Uploaded[];
   onChange: (files: Uploaded[]) => void;
   /** 证明材料用 VERIFICATION_EVIDENCE；投递附件、需求单附件各有自己的用途 */
-  purpose?: 'VERIFICATION_EVIDENCE' | 'OPPORTUNITY_ATTACHMENT' | 'MATCHING_ATTACHMENT';
+  purpose?:
+    | 'VERIFICATION_EVIDENCE'
+    | 'OPPORTUNITY_ATTACHMENT'
+    | 'MATCHING_ATTACHMENT'
+    | 'ORG_PRODUCT_IMAGE';
   label?: string;
   max?: number;
 }) {
