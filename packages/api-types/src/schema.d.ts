@@ -2,6 +2,22 @@
 // 更新：pnpm api:types
 
 export interface paths {
+    "/api/admin/v1/community/commercial/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CommercialAdminController_retention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/events": {
         parameters: {
             query?: never;
@@ -1058,6 +1074,22 @@ export interface paths {
         get: operations["PlanCommunityPublicController_getContentFeed"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/commercial/{id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlanCommunityPublicController_commercialFeedback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18426,6 +18458,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CommercialRetentionRowDto: {
+            cohortWeek: string;
+            exposed: boolean;
+            day: number;
+            users: number;
+            returned: number;
+            rate: number;
+        };
+        CommercialRetentionDto: {
+            seasonYear: number;
+            offered: number;
+            shown: number;
+            hidden: number;
+            useful: number;
+            methodology: string;
+            rows: components["schemas"]["CommercialRetentionRowDto"][];
+        };
+        CommercialRetentionDtoResponse: {
+            data: components["schemas"]["CommercialRetentionDto"];
+        };
         MyEventTeamDto: {
             id: string;
             name: string;
@@ -19048,6 +19100,13 @@ export interface components {
         ShareTargetDtoListResponse: {
             data: components["schemas"]["ShareTargetDto"][];
         };
+        FeedCommercialDto: {
+            /** @enum {string} */
+            kind: "BRAND" | "SPONSORED";
+            orgName: string;
+            orgSlug: string;
+            deliveryId: string;
+        };
         FeedCoverDto: {
             id: string;
             url: string;
@@ -19081,8 +19140,9 @@ export interface components {
             usefulCount: number;
         };
         ContentFeedItemDto: {
+            commercial: components["schemas"]["FeedCommercialDto"] | null;
             /** @enum {string} */
-            type: "QUESTION" | "SHOW" | "RESULT" | "OPPORTUNITY" | "GEAR" | "CARD" | "CLINIC";
+            type: "QUESTION" | "SHOW" | "RESULT" | "OPPORTUNITY" | "GEAR" | "CARD" | "CLINIC" | "COMMERCIAL";
             id: string;
             title: string;
             excerpt: string;
@@ -19097,12 +19157,17 @@ export interface components {
             createdAt: string;
         };
         ContentFeedDto: {
+            browseId: string | null;
             items: components["schemas"]["ContentFeedItemDto"][];
             hasMore: boolean;
             nextCursor: string | null;
         };
         ContentFeedDtoResponse: {
             data: components["schemas"]["ContentFeedDto"];
+        };
+        CommercialFeedbackDto: {
+            /** @enum {string} */
+            action: "IMPRESSION" | "HIDE" | "USEFUL";
         };
         CommunityPhaseDto: {
             /** @enum {string} */
@@ -33140,6 +33205,108 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    CommercialAdminController_retention: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommercialRetentionDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     MyEventsController_list: {
         parameters: {
             query?: {
@@ -40435,6 +40602,9 @@ export interface operations {
     PlanCommunityPublicController_getContentFeed: {
         parameters: {
             query?: {
+                browseId?: string;
+                spaceCode?: string;
+                sectionCode?: string;
                 tab?: "recommended" | "latest" | "following";
                 type?: "QUESTION" | "SHOW" | "RESULT" | "OPPORTUNITY" | "GEAR" | "CARD" | "CLINIC";
                 cursor?: string;
@@ -40453,6 +40623,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContentFeedDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanCommunityPublicController_commercialFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommercialFeedbackDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOkDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

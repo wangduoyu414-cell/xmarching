@@ -9,6 +9,7 @@ import { FeatureFlagInputDto } from './identity.dto';
 import { lockConfiguration } from '../site/configuration';
 
 export const FEATURE_LABELS: Record<FeatureKey, string> = {
+  commercial: '社区商业位',
   identity: '身份与范围角色',
   policies: '分层设置',
   schools: '学校与入团',

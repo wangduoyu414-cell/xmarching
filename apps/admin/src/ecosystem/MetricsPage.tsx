@@ -1,3 +1,4 @@
+import { CommercialMetricsPanel } from './CommercialMetricsPanel';
 import { ScopedMetricsPanel } from './ScopedMetricsPanel';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -272,6 +273,7 @@ export function MetricsPage() {
       </Space>
       <Card title="乐团 / 学校 / 机构赛季数据" style={{ marginTop: 24 }}>
         <ScopedMetricsPanel />
+        <CommercialMetricsPanel />
       </Card>
       {computing && <ComputeDay onClose={() => setComputing(false)} />}
     </PageContainer>

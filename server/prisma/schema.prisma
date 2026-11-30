@@ -4679,3 +4679,35 @@ model IndustryReport {
   @@index([status,year])
   @@map("industry_reports")
 }
+
+model CommercialBrowse {
+  id String @id @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  context String @db.VarChar(250)
+  seasonYear Int @map("season_year")
+  organicCount Int @default(0) @map("organic_count")
+  sinceCommercial Int @default(0) @map("since_commercial")
+  offeredCount Int @default(0) @map("offered_count")
+  nextCursor String? @map("next_cursor") @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  @@index([userId, seasonYear, createdAt])
+  @@map("commercial_browses")
+}
+model CommercialDelivery {
+  id String @id @db.Char(26)
+  browseId String @map("browse_id") @db.Char(26)
+  userId String @map("user_id") @db.Char(26)
+  orgId String @map("org_id") @db.Char(26)
+  postId String @map("post_id") @db.Char(26)
+  day String @db.Char(10)
+  offeredAt DateTime @default(now()) @map("offered_at") @db.DateTime(3)
+  shownAt DateTime? @map("shown_at") @db.DateTime(3)
+  feedback String? @db.VarChar(20)
+  feedbackAt DateTime? @map("feedback_at") @db.DateTime(3)
+  @@unique([userId, orgId, day])
+  @@index([postId, shownAt])
+  @@index([browseId])
+  @@index([userId, feedbackAt])
+  @@map("commercial_deliveries")
+}

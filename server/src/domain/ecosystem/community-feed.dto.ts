@@ -14,6 +14,9 @@ export const FEED_TYPES = [
 ] as const;
 export type FeedType = (typeof FEED_TYPES)[number];
 export class ContentFeedQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) browseId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) spaceCode?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
   @ApiPropertyOptional({ enum: ['recommended', 'latest', 'following'], default: 'recommended' })
   @IsIn(['recommended', 'latest', 'following'])
   tab: 'recommended' | 'latest' | 'following' = 'recommended';
@@ -52,8 +55,20 @@ export class FeedStatsDto {
   @ApiProperty({ type: 'integer', nullable: true, description: '无浏览计数来源时为 null' }) views!:
     number | null;
 }
+export class FeedCommercialDto {
+  @ApiProperty({ enum: ['BRAND', 'SPONSORED'] }) kind!: 'BRAND' | 'SPONSORED';
+  @ApiProperty() orgName!: string;
+  @ApiProperty() orgSlug!: string;
+  @ApiProperty() deliveryId!: string;
+}
+export class CommercialFeedbackDto {
+  @ApiProperty({ enum: ['IMPRESSION', 'HIDE', 'USEFUL'] })
+  @IsIn(['IMPRESSION', 'HIDE', 'USEFUL'])
+  action!: 'IMPRESSION' | 'HIDE' | 'USEFUL';
+}
 export class ContentFeedItemDto {
-  @ApiProperty({ enum: FEED_TYPES }) type!: FeedType;
+  @ApiProperty({ type: FeedCommercialDto, nullable: true }) commercial!: FeedCommercialDto | null;
+  @ApiProperty({ enum: [...FEED_TYPES, 'COMMERCIAL'] }) type!: FeedType | 'COMMERCIAL';
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty() excerpt!: string;
@@ -66,6 +81,7 @@ export class ContentFeedItemDto {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 export class ContentFeedDto {
+  @ApiProperty({ type: String, nullable: true }) browseId!: string | null;
   @ApiProperty({ type: () => ContentFeedItemDto, isArray: true }) items!: ContentFeedItemDto[];
   @ApiProperty() hasMore!: boolean;
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;

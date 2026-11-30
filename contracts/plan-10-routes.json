@@ -12923,6 +12923,34 @@
       "description": "FR-52 current team events and checklist progress",
       "implementation": "implemented",
       "operationId": "MyEventsController_list"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/community/commercial/{id}/feedback",
+      "response": "PlanOkDto",
+      "body": "CommercialFeedbackDto",
+      "group": "community",
+      "audience": "user",
+      "shape": "object",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_commercialFeedback"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/community/commercial/retention",
+      "response": "CommercialRetentionDto",
+      "body": null,
+      "group": "community",
+      "audience": "admin",
+      "shape": "object",
+      "query": "CommercialRetentionQueryDto",
+      "permission": "ecosystem_operations:read",
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "CommercialAdminController_retention"
     }
   ]
 }

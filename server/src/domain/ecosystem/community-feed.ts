@@ -1,3 +1,4 @@
+import { CommercialFeed } from './commercial-feed';
 import { Injectable } from '@nestjs/common';
 import { BizException } from '../../common/errors/biz.exception';
 import { requestLocale, resolveText } from '../../common/i18n';
@@ -65,6 +66,7 @@ const before = (c: Cursor | null, type: FeedType) =>
 export class CommunityContentFeed {
   constructor(
     private readonly access: CommunityAccess,
+    private readonly commercial: CommercialFeed,
     private readonly opportunities: Opportunities,
     private readonly sources: CompanionSources,
     private readonly presentation: ContentPresentation,
@@ -138,6 +140,8 @@ export class CommunityContentFeed {
                 bounds,
                 {
                   type: 'QUESTION',
+                  isBrandContent: false,
+                  sponsorOrgId: null,
                   status: 'PUBLISHED',
                   parentId: null,
                   ...(q.tab === 'following'
@@ -292,6 +296,7 @@ export class CommunityContentFeed {
         const item: ContentFeedItemDto = {
           ...r,
           createdAt: r.createdAt.toISOString(),
+          commercial: null,
           title: '',
           excerpt: '',
           cover: null,
@@ -464,7 +469,11 @@ export class CommunityContentFeed {
           item.topAnswer = summary.topAnswer;
           item.stats.answers = summary.answers;
         }
-      return { items, hasMore: more, nextCursor: more && last ? encodeCursor(last, q) : null };
+      return this.commercial.insert(tx, p, q, {
+        items,
+        hasMore: more,
+        nextCursor: more && last ? encodeCursor(last, q) : null,
+      });
     });
   }
 }

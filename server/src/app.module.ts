@@ -1,3 +1,6 @@
+import { CommercialRetention } from './domain/ecosystem/commercial-retention';
+import { CommercialAdminController } from './api/admin/commercial.controller';
+import { CommercialFeed } from './domain/ecosystem/commercial-feed';
 import { HomeContent } from './domain/site/home-content';
 import { LearningSearch } from './domain/search/learning-search';
 import { MyEvents } from './domain/ecosystem/my-events';
@@ -308,6 +311,7 @@ import { CommunityProviders } from './infra/community-providers';
 
 @Module({
   controllers: [
+    CommercialAdminController,
     MyEventsController,
     AssessmentsPublicController,
     AssessmentsAdminController,
@@ -442,6 +446,8 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    CommercialRetention,
+    CommercialFeed,
     HomeContent,
     LearningSearch,
     MyEvents,

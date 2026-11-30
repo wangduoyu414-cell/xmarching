@@ -1,3 +1,5 @@
+import { CommercialFeed } from '../../domain/ecosystem/commercial-feed';
+import { CommercialFeedbackDto } from '../../domain/ecosystem/community-feed.dto';
 import { Response } from 'express';
 import { CommunityContentFeed } from '../../domain/ecosystem/community-feed';
 import { ContentFeedDto, ContentFeedQueryDto } from '../../domain/ecosystem/community-feed.dto';
@@ -70,6 +72,7 @@ export class PlanCommunityPublicController {
     private readonly idem: Idempotency,
     private readonly overview: CommunityOverview,
     private readonly contentFeed: CommunityContentFeed,
+    private readonly commercial: CommercialFeed,
     private readonly settings: Settings,
   ) {}
   @Get('community/feed')
@@ -90,6 +93,19 @@ export class PlanCommunityPublicController {
     res.setHeader('Vary', 'Cookie, Authorization, Accept-Language');
     res.setHeader('Cache-Control', req.principal ? 'private, no-store' : 'public, max-age=15');
     return data;
+  }
+  @Post('community/commercial/:id/feedback')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'PlanCommunityPublicController_commercialFeedback' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(PlanOkDto)
+  commercialFeedback(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: CommercialFeedbackDto,
+  ) {
+    return this.commercial.feedback(req.principal!, id, input);
   }
   @Get('community/overview')
   @Public()

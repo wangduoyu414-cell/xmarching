@@ -8,6 +8,7 @@ export const FEATURE_DEFAULTS = {
   claims: false,
   learning: false,
   community: false,
+  commercial: false,
   organizations: false,
   gear: false,
   matching: false,

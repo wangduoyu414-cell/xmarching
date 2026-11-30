@@ -9,6 +9,7 @@ export const ecosystemCatalog = {
     claims: false,
     learning: false,
     community: false,
+    commercial: false,
     organizations: false,
     gear: false,
     matching: false,

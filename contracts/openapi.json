@@ -1,6 +1,138 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/admin/v1/community/commercial/retention": {
+      "get": {
+        "operationId": "CommercialAdminController_retention",
+        "parameters": [
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 2000,
+              "maximum": 2200,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommercialRetentionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "Commercial feed"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/me/events": {
       "get": {
         "operationId": "MyEventsController_list",
@@ -12104,6 +12236,30 @@
         "operationId": "PlanCommunityPublicController_getContentFeed",
         "parameters": [
           {
+            "name": "browseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "spaceCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "tab",
             "required": false,
             "in": "query",
@@ -12265,6 +12421,158 @@
           }
         },
         "security": [],
+        "summary": "",
+        "tags": [
+          "Plan · community · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/community/commercial/{id}/feedback": {
+      "post": {
+        "operationId": "PlanCommunityPublicController_commercialFeedback",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommercialFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
         "summary": "",
         "tags": [
           "Plan · community · public"
@@ -231121,6 +231429,91 @@
       }
     },
     "schemas": {
+      "CommercialRetentionRowDto": {
+        "type": "object",
+        "properties": {
+          "cohortWeek": {
+            "type": "string"
+          },
+          "exposed": {
+            "type": "boolean"
+          },
+          "day": {
+            "type": "number"
+          },
+          "users": {
+            "type": "number"
+          },
+          "returned": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "cohortWeek",
+          "exposed",
+          "day",
+          "users",
+          "returned",
+          "rate"
+        ]
+      },
+      "CommercialRetentionDto": {
+        "type": "object",
+        "properties": {
+          "seasonYear": {
+            "type": "number"
+          },
+          "offered": {
+            "type": "number"
+          },
+          "shown": {
+            "type": "number"
+          },
+          "hidden": {
+            "type": "number"
+          },
+          "useful": {
+            "type": "number"
+          },
+          "methodology": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommercialRetentionRowDto"
+            }
+          }
+        },
+        "required": [
+          "seasonYear",
+          "offered",
+          "shown",
+          "hidden",
+          "useful",
+          "methodology",
+          "rows"
+        ]
+      },
+      "CommercialRetentionDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommercialRetentionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "MyEventTeamDto": {
         "type": "object",
         "properties": {
@@ -233802,6 +234195,33 @@
           "data"
         ]
       },
+      "FeedCommercialDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BRAND",
+              "SPONSORED"
+            ]
+          },
+          "orgName": {
+            "type": "string"
+          },
+          "orgSlug": {
+            "type": "string"
+          },
+          "deliveryId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "orgName",
+          "orgSlug",
+          "deliveryId"
+        ]
+      },
       "FeedCoverDto": {
         "type": "object",
         "properties": {
@@ -233932,6 +234352,15 @@
       "ContentFeedItemDto": {
         "type": "object",
         "properties": {
+          "commercial": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeedCommercialDto"
+              }
+            ]
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -233941,7 +234370,8 @@
               "OPPORTUNITY",
               "GEAR",
               "CARD",
-              "CLINIC"
+              "CLINIC",
+              "COMMERCIAL"
             ]
           },
           "id": {
@@ -233996,6 +234426,7 @@
           }
         },
         "required": [
+          "commercial",
           "type",
           "id",
           "title",
@@ -234012,6 +234443,10 @@
       "ContentFeedDto": {
         "type": "object",
         "properties": {
+          "browseId": {
+            "type": "string",
+            "nullable": true
+          },
           "items": {
             "type": "array",
             "items": {
@@ -234027,6 +234462,7 @@
           }
         },
         "required": [
+          "browseId",
           "items",
           "hasMore",
           "nextCursor"
@@ -234046,6 +234482,22 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "CommercialFeedbackDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "IMPRESSION",
+              "HIDE",
+              "USEFUL"
+            ]
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "CommunityPhaseDto": {

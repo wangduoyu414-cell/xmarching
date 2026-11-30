@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-54 社区商业位
+
+- 新开关 commercial 默认关闭；仅当前成年登录用户的 recommended 流在明确 spaceCode/sectionCode 上下文投放已发布品牌帖子。自然问题剔除品牌帖子，按原顺序输出；每 8 条自然内容后最多插一条 COMMERCIAL，每次浏览最多 3 条，同品牌同用户北京自然日最多一次。pageSize 指自然内容数，卡片另含 commercial(kind/orgName/orgSlug/deliveryId)，链接使用现有机构详情。匿名和未成年人不投放。
+- 首次请求不传 browseId，后续同时带响应 browseId 与 nextCursor，最长 2 小时；串号、上下文变更、倒退/重复游标拒绝，重新浏览不绕过每日上限。保守地在下发时预占额度，前台实际可见（建议至少一半、持续 1 秒）再 POST /community/commercial/{deliveryId}/feedback，action=IMPRESSION/HIDE/USEFUL；重复上报不累加，HIDE 优先，同品牌对本人静默 30 天。下发与展示分开统计，不将请求量当曝光。
+- 最近 30 天至少 20 次展示、隐藏率 ≥20% 且有用率 <5% 的内容降至每四天一天可投；不改自然排名。后台指标页新增 GET /api/admin/v1/community/commercial/retention：按赛季、首访北京周与首日是否展示分组，只计完整经历第 7/30 天的样本及其当天服务端回访；观察性对比，不推断因果。迁移 73 新增浏览及投放记录，注销清除；OpenAPI/api-types 已同步。
+
 ## 2026-11-30 · FR-53 首页内容与默认入口
 
 - GET /home 增 contentDoors：nextEvent（下一场已发布赛事及报名截止）、recommendedLesson（当前匿名可播放的免费课时，按北京日期轮换）、hotQuestions（北京本周一 00:00 至今的公开问题，按有用数取前三，附最佳回答）。无可用赛事/课时为 null，关闭 learning/community 时对应内容为空；权限、撤下及开关每次读取生效，不复用首页内容缓存。OpenAPI/api-types 同步。
