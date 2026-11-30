@@ -54,6 +54,10 @@ import { Im } from './domain/ecosystem/im';
 import { ImAccess } from './domain/ecosystem/im-access';
 import { ImProviders } from './infra/im-provider';
 import { ImPreview } from './infra/im-preview';
+import { WecomKf } from './infra/wecom-kf';
+import { CustomerServiceEvents } from './domain/content/customer-service-events';
+import { WecomCallbackController } from './api/wecom-callback.controller';
+import { AdminCustomerServiceEventsController } from './api/admin/customer-service-events.controller';
 import { PlanImPublicController } from './api/public/plan-im.controller';
 import { PlanImAdminController } from './api/admin/plan-im.controller';
 import { Live } from './domain/ecosystem/live';
@@ -455,6 +459,8 @@ import { CommunityProviders } from './infra/community-providers';
     MembershipsController,
     AdminMembershipLevelsController,
     AdminMembershipsController,
+    WecomCallbackController,
+    AdminCustomerServiceEventsController,
     UserFilesController,
     AdminFilesController,
     RegistrationsController,
@@ -587,6 +593,8 @@ import { CommunityProviders } from './infra/community-providers';
     ImAccess,
     ImProviders,
     ImPreview,
+    WecomKf,
+    CustomerServiceEvents,
     OrgCenter,
     Enrollments,
     PublicEvents,

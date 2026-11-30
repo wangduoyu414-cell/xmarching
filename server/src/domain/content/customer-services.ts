@@ -1,4 +1,4 @@
-import { serviceLink } from './customer-service-links';
+import { serviceLink, parseServiceScene } from './customer-service-links';
 import { BizException } from '../../common/errors/biz.exception';
 import { Principal } from '../auth/sessions';
 import { EcosystemPolicies, policyMinor } from '../ecosystem/policies';
@@ -30,6 +30,17 @@ export class CustomerServices {
         (await this.policies.forDomain(tx, 'cs.softPrompt', user.id)).value.boolean === true;
       return this.list(q.scene, lang, tx, q.targetId, allowed);
     });
+  }
+  async context(serviceId: string, raw: string) {
+    const service = await this.db.client.customerService.findFirst({
+      where: { id: serviceId, enabled: true, deletedAt: null },
+    });
+    if (!service?.sceneParamTemplate) throw new BizException('NOT_FOUND');
+    const value = parseServiceScene(service.sceneParamTemplate, raw);
+    if (!(service.scenes as string[]).some((s) => s === 'GENERAL' || s === value.scene))
+      throw new BizException('NOT_FOUND');
+    if (value.targetId) await this.target(this.db.client, value.scene, value.targetId);
+    return value;
   }
   private async target(tx: Prisma.TransactionClient, scene: string, id: string) {
     const published = {

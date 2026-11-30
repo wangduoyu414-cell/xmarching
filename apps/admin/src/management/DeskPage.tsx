@@ -248,6 +248,49 @@ export function DeskPage({ node }: { node: MenuNode }) {
   );
   let panel;
   if (path === '/settings/social') panel = <SocialDesk />;
+  else if (path === '/settings/customer-services')
+    panel = (
+      <Tabs
+        items={[
+          {
+            key: 'services',
+            label: pick(['客服设置', 'Service settings']),
+            children: <ResourceTable resource={resources[path]} />,
+          },
+          {
+            key: 'events',
+            label: pick(['咨询来源', 'Conversation context']),
+            children: (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  message={pick([
+                    '显示近 30 天的场景和对象编号。无欢迎语资格时只保留来源；投递待核对不会自动重发。',
+                    'Shows 30 days of context. When a welcome message is unavailable, only context is recorded; uncertain delivery is not resent.',
+                  ])}
+                />
+                <ResourceTable
+                  resource={{
+                    list: 'customer-service-events',
+                    columns: [
+                      'createdAt',
+                      'serviceId',
+                      'kfId',
+                      'customerId',
+                      'scene',
+                      'targetId',
+                      'status',
+                      'errorCode',
+                    ],
+                  }}
+                />
+              </>
+            ),
+          },
+        ]}
+      />
+    );
   else if (path === '/settings/site') panel = <SettingsDesk />;
   else if (path === '/settings/currencies') panel = <FxDesk />;
   else if (path === '/review/results') panel = <ResultsDesk />;

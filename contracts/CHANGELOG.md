@@ -1,5 +1,12 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · 企业微信客服原生事件
+
+- 迁移 81 增客服消息游标与咨询来源记录；原客服链接/scene_param 保持不变。新增原生 GET/POST `/api/internal/wecom/callback`（安全模式 SHA1/AES 验签解密）和后台 `GET /customer-service-events`，后台客服页增“咨询来源”页签。
+- `WECOM_CS_MODE=OFF/LIVE` 默认 OFF，按配置的 open_kfid→现有客服记录映射读取原生事件；按后台模板解析 scene_param，再确认对象仍公开。只存场景、对象编号及加密客户 ID，普通聊天内容不存；来源保留 30 天，回调 token 到期清空。
+- 获取消息按 has_more/next_cursor 推进，包括空页；消息号去重。原生 welcome_code 存在且未过期时，发送一次包含来源编号的欢迎语；无资格/已过期为 CONTEXT_ONLY，客服可查后台。响应未知为 UNCERTAIN，不重发；后续失败事件更新 FAILED。不能把有回调等同于欢迎语必达。
+- 新固定依赖 fast-xml-parser 5.12.1（package/lock 同步）；原生协议与本机流程通过，真实企业账号/客户端未验，未部署北京。
+
 ## 2026-11-30 · 保密文件实际预览
 
 - 原 `GET /im/messages/{id}/file` 在禁下载时返回 PRIVATE_PREVIEW、previewMime 和 60 秒预览地址，新增需登录的 `GET /im/messages/{id}/preview?token=...`，支持单字节范围。令牌绑定用户、消息版本和保护设置；每次读取重新检查当前成员、频道和消息权限。无原文件 URL；普通允许下载文件行为不变。

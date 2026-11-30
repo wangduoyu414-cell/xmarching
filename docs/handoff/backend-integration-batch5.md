@@ -2,6 +2,8 @@
 
 2026-11-30。本机 API `http://localhost:3000/api/v1`；本轮不部署北京。沿用 Demo approved（老师）、Demo minor（学生）；普通成年账号凭据在 `server/.local/credentials/fr46-demo-accounts.json`，不复制到聊天或 Git。
 
+客服链接前台无需改：企业微信“进入会话”事件已接，后台客服页可查来源和编号。真实通道默认关闭；欢迎语受微信资格和 20 秒时效限制，无资格时仅后台留来源，前台不承诺“客服一定收到自动消息”。迁移 81 仅本机，真实客户端验收见账号清单。
+
 即时通讯补充：真实腾讯适配已接但本机继续 MOCK。将来 SDK 接入时 `TIMCustomElem.MsgContent.Data` 为 `{type:"xmarching.message",id,hash}`，收到后刷新现有消息/未读接口，不把供应商历史当作正文来源。消息新增 SENDING/UNCERTAIN（投递中/待核对）；后者不会自动重发，收到原生确认再恢复 SENT。发送仍走现有审核接口，SDK 直接发送被拒。
 
 保密附件已改为实际水印预览：`/im/messages/{id}/file` 返回 PRIVATE_PREVIEW、previewMime 和 60 秒链接，读取链接仍须当前用户 Cookie；过期或 API 重启后重新取 file。图片为 PNG、PDF 为清理动作后的带水印 PDF，音频也返回带水印画面的 MP4，按 previewMime 选查看器；跨本机端口的 PDF 可带凭据 fetch 后用 Blob 显示。禁止下载/转发时不展示按钮；原文件地址不返回，但不能承诺防截屏或浏览器另存。PDF 上限 100 页、音视频 10 分钟，转换忙返回 503 PREVIEW_BUSY，超限返回文件错误；不轮询重跑转换。真实 iOS 微信、长视频质量待联调。

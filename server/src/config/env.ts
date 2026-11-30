@@ -8,6 +8,7 @@ import { validateRtc } from './rtc';
 import { validateCompanion } from './companion';
 import { validateOpsDigest } from './ops-digest';
 import { validateIm } from './im';
+import { validateWecom } from './wecom';
 
 const required = [
   'DATABASE_URL',
@@ -318,6 +319,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     if (env.SWAGGER_ENABLED === 'true') errors.push('SWAGGER_ENABLED must be false in production');
   }
   validateIm(env, errors);
+  validateWecom(env, errors);
   if (errors.length) throw new Error(`Configuration invalid:\n${errors.join('\n')}`);
   return env;
 }

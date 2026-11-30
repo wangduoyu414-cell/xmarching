@@ -1779,6 +1779,34 @@ model Expert {
   @@map("experts")
 }
 
+model CustomerServiceCursor {
+  kfId           String    @id @map("kf_id") @db.VarChar(64)
+  cursor         String?   @db.VarChar(64)
+  tokenCipher    String?   @map("token_cipher") @db.Text
+  tokenExpiresAt DateTime? @map("token_expires_at") @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("customer_service_cursors")
+}
+
+model CustomerServiceEvent {
+  id            String   @id @db.Char(26)
+  vendorEventId String   @unique @map("vendor_event_id") @db.VarChar(128)
+  serviceId     String   @map("service_id") @db.Char(26)
+  kfId          String   @map("kf_id") @db.VarChar(64)
+  customerCipher String  @map("customer_cipher") @db.Text
+  scene         String   @db.VarChar(20)
+  targetId      String?  @map("target_id") @db.Char(26)
+  lang          String   @db.VarChar(35)
+  status        String   @db.VarChar(20)
+  errorCode     String?  @map("error_code") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  expiresAt     DateTime @map("expires_at") @db.DateTime(3)
+
+  @@index([createdAt])
+  @@map("customer_service_events")
+}
+
 model CustomerService {
   serviceUrl String? @map("service_url") @db.VarChar(2048)
   sceneParamTemplate String? @map("scene_param_template") @db.VarChar(128)

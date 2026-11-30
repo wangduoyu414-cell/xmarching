@@ -1,4 +1,30 @@
 import { BizException } from '../../common/errors/biz.exception';
+import { CS_SCENES } from './customer-services.dto';
+export function parseServiceScene(template: string, input: string) {
+  const fields: string[] = [];
+  const regex = template
+    .split(/(\{(?:scene|targetId|lang)\})/)
+    .map((part) => {
+      const field = /^\{(scene|targetId|lang)\}$/.exec(part)?.[1];
+      if (!field) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      fields.push(field);
+      return field === 'scene'
+        ? '([A-Z]+)'
+        : field === 'targetId'
+          ? '([0-9A-HJKMNP-TV-Z]{26}|)'
+          : '([a-zA-Z-]{2,35})';
+    })
+    .join('');
+  const decoded = input.includes('%') ? decodeURIComponent(input) : input;
+  if (Buffer.byteLength(encodeURIComponent(decoded)) > 128) throw invalid();
+  const match = new RegExp('^' + regex + '$').exec(decoded);
+  if (!match) throw invalid();
+  const values = Object.fromEntries(fields.map((field, i) => [field, match[i + 1]]));
+  const scene = values.scene || 'GENERAL',
+    lang = values.lang || 'zh-CN';
+  if (!(CS_SCENES as readonly string[]).includes(scene)) throw invalid();
+  return { scene, lang, targetId: values.targetId || undefined };
+}
 const invalid = () =>
   new BizException('VALIDATION_FAILED', 400, [
     {
