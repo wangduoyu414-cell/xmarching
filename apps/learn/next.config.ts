@@ -13,7 +13,7 @@ const config: NextConfig = {
   basePath: '/learn',
   distDir: process.env.XMARCHING_LEARN_BUILD_DIR || '.next',
   output: 'standalone',
-  transpilePackages: ['@xmarching/api-types', '@xmarching/timeline'],
+  transpilePackages: ['@xmarching/api-types', '@xmarching/community-ui', '@xmarching/timeline'],
   poweredByHeader: false,
   async rewrites() {
     return {

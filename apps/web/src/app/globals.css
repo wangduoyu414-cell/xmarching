@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source '../../../../packages/community-ui/src';
 
 /*
  * 日场（docs/09-附-日场视觉样张.html）：白底，字标蓝作墨；旗面四色用中国传统色命名，同时是四个声部的颜色：

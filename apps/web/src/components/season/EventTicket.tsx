@@ -1,3 +1,4 @@
+import { SponsorBadge } from '@xmarching/community-ui';
 import { clsx } from 'clsx';
 import { ExternalLink, MapPin } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -110,6 +111,15 @@ export function EventTicket({
           <p className="mt-1 text-sm text-muted">
             {t('event.organizerLine', { organizer: event.organizer })}
           </p>
+        )}
+        {event.sponsor && (
+          <div className="mt-2">
+            <SponsorBadge
+              sponsor={event.sponsor}
+              labelText={t('sponsor.label')}
+              orgBaseHref={`/${locale.toLowerCase()}/orgs`}
+            />
+          </div>
         )}
         <details className="ticket-fold mt-4 border-t border-dashed border-line text-sm">
           <summary className="cursor-pointer py-2 font-semibold text-navy">

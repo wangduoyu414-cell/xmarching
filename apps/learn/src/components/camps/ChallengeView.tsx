@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { SponsorBadge } from '@xmarching/community-ui';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { StampDrop } from '@/components/checkin/StampDrop';
@@ -57,6 +58,15 @@ export function ChallengeView({ id }: { id: string }) {
               {DATE.format(new Date(c.startAt))} 至 {DATE.format(new Date(c.endAt))}
               {open ? '' : ' · 已结束'}
             </p>
+            {c.sponsor && (
+              <SponsorBadge
+                variant="bar"
+                sponsor={c.sponsor}
+                isMinor={me.isMinor}
+                noteText="赞助方不参与挑战规则与评选"
+                className="mt-3"
+              />
+            )}
             <div className="card mt-4 px-4 py-4">
               <p className="title text-base">规则</p>
               <p className="mt-2 whitespace-pre-line leading-relaxed">{c.rules}</p>

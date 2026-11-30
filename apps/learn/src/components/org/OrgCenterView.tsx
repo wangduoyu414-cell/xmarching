@@ -51,12 +51,18 @@ export function OrgCenterView({ orgId, tab }: { orgId: string; tab: OrgTab }) {
       call(() => api.GET('/api/v1/org-center/{orgId}', { params: { path: { orgId } } })),
     enabled: Boolean(me),
   });
+  const myOrgs = useQuery({
+    queryKey: ['my-orgs'],
+    queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
+    enabled: Boolean(me),
+  });
+  const backHref = (myOrgs.data?.length ?? 0) > 1 ? '/org?list=1' : '/';
   if (loading) return <Skeleton />;
   if (!me) return <LoginCard body="登录后进入机构中心。" />;
   if (center.isError)
     return (
       <main>
-        <AppBar title="机构中心" back="/org" />
+        <AppBar title="机构中心" back={backHref} />
         <ErrorState error={center.error} retry={() => void center.refetch()} />
       </main>
     );
@@ -66,7 +72,7 @@ export function OrgCenterView({ orgId, tab }: { orgId: string; tab: OrgTab }) {
   const sub = c.subscription;
   return (
     <main className="pb-10">
-      <AppBar title="机构中心" back="/org" />
+      <AppBar title="机构中心" back={backHref} />
       <header className="px-4 pt-4">
         <p className="title text-[1.375rem] leading-snug">{name}</p>
         <p className="mt-1 text-sm text-muted">

@@ -1595,5 +1595,9 @@
       "VERIFIED_TRUST_1": "During the cooling-off period only verified users with trust level 1+ can post about results.",
       "ADULTS": "During the cooling-off period only adults can post about results."
     }
+  },
+  "sponsor": {
+    "label": "Sponsor",
+    "note": "Sponsors do not influence editorial content or judging."
   }
 }

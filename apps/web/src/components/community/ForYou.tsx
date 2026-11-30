@@ -29,6 +29,7 @@ export function ForYou() {
       <p className="flex items-center justify-between gap-3">
         <span className="font-serif font-bold text-navy">{t('forYou')}</span>
         {/* 关注流在学堂（同域另一个应用），整页跳转 */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
         <a
           href="/learn/community?tab=following"
           className="text-sm text-navy underline underline-offset-4"

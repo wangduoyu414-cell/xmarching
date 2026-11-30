@@ -1595,5 +1595,9 @@
       "VERIFIED_TRUST_1": "In der Abkühlphase dürfen nur verifizierte Nutzer ab Vertrauensstufe 1 über Ergebnisse posten.",
       "ADULTS": "In der Abkühlphase dürfen nur Erwachsene über Ergebnisse posten."
     }
+  },
+  "sponsor": {
+    "label": "Sponsor",
+    "note": "Sponsoren nehmen keinen Einfluss auf Inhalte oder Bewertung."
   }
 }

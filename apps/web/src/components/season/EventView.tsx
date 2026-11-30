@@ -1,3 +1,4 @@
+import { SponsorBadge } from '@xmarching/community-ui';
 import { CalendarDays, Download, ExternalLink, Landmark, MapPin, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -262,6 +263,16 @@ export function EventView({
             </dl>
             {event.venue.address && (
               <p className="mt-1.5 pl-6 text-xs text-faint md:text-sm">{event.venue.address}</p>
+            )}
+            {event.sponsor && (
+              <SponsorBadge
+                variant="bar"
+                sponsor={event.sponsor}
+                labelText={tAll('sponsor.label')}
+                noteText={tAll('sponsor.note')}
+                orgBaseHref={`/${locale.toLowerCase()}/orgs`}
+                className="mt-4 max-w-xl"
+              />
             )}
             <div className="mt-6 flex flex-wrap items-start gap-3">
               <FollowEventButton eventId={event.id} />

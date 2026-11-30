@@ -1,3 +1,4 @@
+import { SponsorBadge } from '@xmarching/community-ui';
 import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
@@ -43,7 +44,11 @@ export default async function YearbookPage({ params }: Props) {
   const year = parseYear(raw);
   const book = year ? await getYearbook(locale, year) : null;
   if (!book || !year || book.status !== 'PUBLISHED') notFound();
-  const [t, format] = await Promise.all([getTranslations('yearbook'), getFormatter()]);
+  const [t, ts, format] = await Promise.all([
+    getTranslations('yearbook'),
+    getTranslations('sponsor'),
+    getFormatter(),
+  ]);
 
   const sections: { key: 'events' | 'shows' | 'teams' | 'results'; items: Entry[] }[] = [
     { key: 'events', items: book.events },
@@ -73,6 +78,16 @@ export default async function YearbookPage({ params }: Props) {
             {t('pdf')}
           </a>
         </div>
+        {book.sponsor && (
+          <SponsorBadge
+            variant="bar"
+            sponsor={book.sponsor}
+            labelText={ts('label')}
+            noteText={ts('note')}
+            orgBaseHref={`/${locale.toLowerCase()}/orgs`}
+            className="mt-5"
+          />
+        )}
 
         {book.metrics.length > 0 && (
           <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">

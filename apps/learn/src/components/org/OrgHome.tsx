@@ -3,6 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
@@ -18,15 +20,23 @@ const MEMBERSHIP: Record<string, string> = {
 
 /**
  * 我的机构（09 §2.1 `/learn/org`）：认领或入驻后成为机构成员，从这里进机构中心。
- * 只有一个机构时直接列出，点进去；还没有机构的，去官网机构页认领或入驻。
+ * 只属于 1 个有效机构时自动直达机构中心，省去一次点选；还没有机构的，去官网机构页认领或入驻。
  */
-export function OrgHome() {
+export function OrgHome({ forceList = false }: { forceList?: boolean }) {
   const { me, loading } = useMe();
+  const router = useRouter();
   const list = useQuery({
     queryKey: ['my-orgs'],
     queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
     enabled: Boolean(me),
   });
+  const activeOrgs = (list.data ?? []).filter((o) => o.status === 'ACTIVE');
+  const autoTarget = !forceList && activeOrgs.length === 1 ? activeOrgs[0]!.orgId : null;
+
+  useEffect(() => {
+    if (autoTarget) router.replace(`/org/${autoTarget}`);
+  }, [autoTarget, router]);
+
   return (
     <main className="pb-10">
       <AppBar title="我的机构" />
@@ -34,7 +44,7 @@ export function OrgHome() {
         <Skeleton />
       ) : !me ? (
         <LoginCard body="登录后进入机构中心：接需求、报价、管产品和会员。" />
-      ) : list.isPending ? (
+      ) : list.isPending || autoTarget ? (
         <Skeleton rows={2} />
       ) : list.isError ? (
         <ErrorState error={list.error} retry={() => void list.refetch()} />

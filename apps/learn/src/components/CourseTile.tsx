@@ -1,3 +1,4 @@
+import { SponsorBadge } from '@xmarching/community-ui';
 import Link from 'next/link';
 import type { CourseCard } from '@/lib/client';
 import {
@@ -54,6 +55,9 @@ export function CourseTile({
             .filter(Boolean)
             .join(' · ')}
         </span>
+        {course.sponsor && (
+          <SponsorBadge sponsor={course.sponsor} interactive={false} className="mt-1" />
+        )}
         {progress != null && (
           <span className="mt-2 flex items-center gap-2 text-xs text-muted">
             <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface">

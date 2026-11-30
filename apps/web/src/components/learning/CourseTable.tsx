@@ -1,4 +1,5 @@
-import { useTranslations } from 'next-intl';
+import { SponsorBadge } from '@xmarching/community-ui';
+import { useLocale, useTranslations } from 'next-intl';
 import type { CourseCard, CourseCatalog } from '@/lib/types';
 import { SectionTitle } from '../ui/SectionTitle';
 
@@ -12,6 +13,8 @@ const TRACK_ART: Record<string, string> = {
 
 function CourseCell({ course }: { course: CourseCard | undefined }) {
   const t = useTranslations('learning');
+  const ts = useTranslations('sponsor');
+  const locale = useLocale();
   if (!course) return <span className="text-sm text-faint">{t('coursePreparing')}</span>;
   const minutes = Math.round(course.durationSec / 60);
   return (
@@ -26,6 +29,15 @@ function CourseCell({ course }: { course: CourseCard | undefined }) {
           .filter(Boolean)
           .join(' · ')}
       </span>
+      {course.sponsor && (
+        <span className="mt-1.5 block">
+          <SponsorBadge
+            sponsor={course.sponsor}
+            labelText={ts('label')}
+            orgBaseHref={`/${locale.toLowerCase()}/orgs`}
+          />
+        </span>
+      )}
     </span>
   );
 }

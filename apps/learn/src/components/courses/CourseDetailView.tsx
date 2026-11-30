@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { SponsorBadge } from '@xmarching/community-ui';
 import { clsx } from 'clsx';
 import {
   Check,
@@ -27,7 +28,7 @@ import {
   minutes,
   TRACK_TONE,
 } from '@/lib/learn';
-import { loginHref, siteHref } from '@/lib/session';
+import { loginHref, siteHref, useMe } from '@/lib/session';
 
 export const LESSON_KIND: Record<
   NonNullable<LessonItem['kind']>,
@@ -42,6 +43,7 @@ export const LESSON_KIND: Record<
 
 /** 课程详情（09 §4.2）：体系 → 课程 → 阶段 → 课时；阶段按规则解锁，每门课前一两节可以试看 */
 export function CourseDetailView({ slug }: { slug: string }) {
+  const { me } = useMe();
   const course = useQuery({
     queryKey: ['course', slug],
     queryFn: () => call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug } } })),
@@ -97,6 +99,15 @@ export function CourseDetailView({ slug }: { slug: string }) {
         <p className="mt-1 text-sm text-faint">
           {[`${data.lessonCount} 课时`, minutes(data.durationSec)].filter(Boolean).join(' · ')}
         </p>
+        {data.sponsor && (
+          <SponsorBadge
+            variant="bar"
+            sponsor={data.sponsor}
+            isMinor={Boolean(me?.isMinor)}
+            noteText="赞助方不参与课程编辑与评价"
+            className="mt-3"
+          />
+        )}
         {data.teacher && (
           <div className="mt-4 flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-navy ring-offset-2 ring-offset-white">

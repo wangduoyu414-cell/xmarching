@@ -11,8 +11,8 @@ export function isWorkbench(pathname: string): boolean {
   return WORKBENCH.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** 播放器、首次进入流程和聊天会话要整屏，不显示底栏 */
-const FULL_SCREEN = ['/lessons/', '/start', '/messages/c/', '/messages/p/', '/search'];
+/** 播放器、直播间、首次进入流程和聊天会话要整屏，不显示底栏 */
+const FULL_SCREEN = ['/lessons/', '/live/', '/start', '/messages/c/', '/messages/p/', '/search'];
 
 export function hidesTabBar(pathname: string): boolean {
   return FULL_SCREEN.some((prefix) => pathname.startsWith(prefix));

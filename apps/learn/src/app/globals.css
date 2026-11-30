@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source '../../../../packages/community-ui/src';
 
 /*
  * 学堂沿用官网的日场（docs/09-附-日场视觉样张.html）：白底，字标蓝作墨；

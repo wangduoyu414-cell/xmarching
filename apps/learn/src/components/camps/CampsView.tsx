@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SponsorBadge } from '@xmarching/community-ui';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
@@ -175,6 +176,9 @@ function Challenges({ me }: { me: Me | null | undefined }) {
                 <span className="text-sm text-muted">
                   {KIND[c.kind] ?? c.kind} · {DATE.format(new Date(c.endAt))} 结束
                 </span>
+                {c.sponsor && (
+                  <SponsorBadge sponsor={c.sponsor} interactive={false} className="mt-1" />
+                )}
               </span>
               <ChevronRight aria-hidden="true" className="size-5 text-faint" />
             </Link>

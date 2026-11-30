@@ -67,6 +67,15 @@ export function RequestDetail({ id }: { id: string }) {
     onSuccess: refresh,
   });
 
+  const openAttachment = useMutation({
+    mutationFn: async (fileId: string) => {
+      const file = await call(() =>
+        api.GET('/api/v1/requests/{id}/files/{fileId}', { params: { path: { id, fileId } } }),
+      );
+      if (file.url) window.open(file.url, '_blank', 'noopener,noreferrer');
+    },
+  });
+
   if (loading) return <Skeleton />;
   if (!me) return <LoginCard body="登录后查看需求单。" />;
   if (request.isError)
@@ -132,16 +141,16 @@ export function RequestDetail({ id }: { id: string }) {
               <dt className="w-24 shrink-0 text-muted">附件</dt>
               <dd className="flex flex-wrap gap-3">
                 {r.attachments.map((f, i) => (
-                  <a
+                  <button
                     key={f}
-                    href={`/api/v1/requests/${r.id}/files/${f}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-navy underline underline-offset-2"
+                    type="button"
+                    disabled={openAttachment.isPending}
+                    onClick={() => openAttachment.mutate(f)}
+                    className="inline-flex items-center gap-1 text-navy underline underline-offset-2 disabled:opacity-50"
                   >
                     <Paperclip aria-hidden="true" className="size-3.5" />
                     附件 {i + 1}
-                  </a>
+                  </button>
                 ))}
               </dd>
             </div>
@@ -309,6 +318,14 @@ function QuoteRow({
       router.push(`/deals/${deal.id}`);
     },
   });
+  const openQuoteFile = useMutation({
+    mutationFn: async (fileId: string) => {
+      const file = await call(() =>
+        api.GET('/api/v1/quotes/{id}/files/{fileId}', { params: { path: { id: q.id, fileId } } }),
+      );
+      if (file.url) window.open(file.url, '_blank', 'noopener,noreferrer');
+    },
+  });
   const current = q.status === 'SUBMITTED' || q.status === 'SHORTLISTED';
   return (
     <li className="card-flat px-4 py-3 text-sm">
@@ -338,16 +355,16 @@ function QuoteRow({
       {q.attachments.length > 0 && (
         <p className="mt-2 flex flex-wrap gap-3 text-xs">
           {q.attachments.map((f, i) => (
-            <a
+            <button
               key={f}
-              href={`/api/v1/quotes/${q.id}/files/${f}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-navy underline underline-offset-2"
+              type="button"
+              disabled={openQuoteFile.isPending}
+              onClick={() => openQuoteFile.mutate(f)}
+              className="inline-flex items-center gap-1 text-navy underline underline-offset-2 disabled:opacity-50"
             >
               <Paperclip aria-hidden="true" className="size-3.5" />
               附件 {i + 1}
-            </a>
+            </button>
           ))}
         </p>
       )}

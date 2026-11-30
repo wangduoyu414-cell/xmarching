@@ -12,7 +12,7 @@ const learnOrigin = process.env.LEARN_ORIGIN ?? 'http://localhost:3081';
 const config: NextConfig = {
   distDir: process.env.XMARCHING_WEB_BUILD_DIR || '.next',
   output: 'standalone',
-  transpilePackages: ['@xmarching/api-types', '@xmarching/image-editor'],
+  transpilePackages: ['@xmarching/api-types', '@xmarching/community-ui', '@xmarching/image-editor'],
   poweredByHeader: false,
   async rewrites() {
     // afterFiles：先匹配本应用自己的路由（如 /api/revalidate），没有再转发给后端

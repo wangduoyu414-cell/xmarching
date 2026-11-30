@@ -1,8 +1,9 @@
-import { CheckCircle2, MessageSquare, Play, ShieldCheck, ThumbsUp } from 'lucide-react';
+import { IdentityBar } from '@xmarching/community-ui';
+import { CheckCircle2, MessageSquare, Play, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { FEED_TYPE_LABEL, type FeedItem, when } from '@/lib/community';
-import { appPath, PERSONA_LABEL } from '@/lib/learn';
+import { appPath } from '@/lib/learn';
 import { CommercialFrame } from './CommercialFrame';
 
 /** 视频时长 m:ss */
@@ -10,9 +11,6 @@ function duration(sec: number | null): string | null {
   if (!sec) return null;
   return `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 }
-
-const persona = (p: string | null) =>
-  p ? (PERSONA_LABEL[p as keyof typeof PERSONA_LABEL] ?? '') : '';
 
 /** 学堂里有的页面（问答、机会）站内跳转；节目、成绩、装备、知识卡在官网，整页跳转 */
 export function ItemLink({
@@ -51,19 +49,20 @@ export function FeedCard({ item }: { item: FeedItem }) {
         </ItemLink>
         {item.topAnswer ? (
           <div className="mt-2 border-l-2 border-teng pl-2.5 text-sm leading-relaxed text-muted">
-            <p className="flex flex-wrap items-center gap-x-1.5 text-xs">
-              <span className="font-semibold text-ink">{item.topAnswer.displayName}</span>
-              {persona(item.topAnswer.persona) && <span>{persona(item.topAnswer.persona)}</span>}
-              {item.topAnswer.verified && (
-                <ShieldCheck aria-label="已认证" className="size-3.5 text-navy" />
-              )}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <IdentityBar
+                size="sm"
+                displayName={item.topAnswer.displayName}
+                persona={item.topAnswer.persona}
+                verified={item.topAnswer.verified}
+              />
               {item.topAnswer.accepted && (
-                <span className="inline-flex items-center gap-0.5 font-semibold text-lv-deep">
+                <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-lv-deep">
                   <CheckCircle2 aria-hidden="true" className="size-3.5" />
                   已采纳
                 </span>
               )}
-            </p>
+            </div>
             <p className="mt-0.5 line-clamp-2">{item.topAnswer.excerpt}</p>
           </div>
         ) : (
@@ -71,14 +70,14 @@ export function FeedCard({ item }: { item: FeedItem }) {
             <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{item.excerpt}</p>
           )
         )}
-        <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-faint">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-faint">
           {item.author && (
-            <span className="inline-flex items-center gap-0.5">
-              <span className="font-semibold text-muted">{item.author.displayName}</span>
-              {item.author.verified && (
-                <ShieldCheck aria-label="已认证" className="size-3.5 text-navy" />
-              )}
-            </span>
+            <IdentityBar
+              size="sm"
+              displayName={item.author.displayName}
+              persona={item.author.persona}
+              verified={item.author.verified}
+            />
           )}
           <span>{when(item.createdAt)}</span>
           {item.type === 'QUESTION' && (
@@ -101,7 +100,7 @@ export function FeedCard({ item }: { item: FeedItem }) {
               去投递
             </ItemLink>
           )}
-        </p>
+        </div>
       </div>
       {item.cover && (
         <ItemLink

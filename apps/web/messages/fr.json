@@ -1595,5 +1595,9 @@
       "VERIFIED_TRUST_1": "Pendant la période d’apaisement, seuls les utilisateurs vérifiés de niveau de confiance 1+ peuvent publier sur les résultats.",
       "ADULTS": "Pendant la période d’apaisement, seuls les adultes peuvent publier sur les résultats."
     }
+  },
+  "sponsor": {
+    "label": "Parrainage",
+    "note": "Les sponsors n’influencent ni le contenu éditorial ni le jury."
   }
 }

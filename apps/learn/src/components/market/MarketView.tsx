@@ -245,6 +245,7 @@ function LicenseRow({ l }: { l: License }) {
         }),
       );
       setQr(await runPayment(payment, refresh));
+      if (payment.action === 'NONE') refresh();
     },
   });
   const cancel = useMutation({
@@ -256,6 +257,15 @@ function LicenseRow({ l }: { l: License }) {
         }),
       ),
     onSuccess: refresh,
+  });
+  const download = useMutation({
+    mutationFn: async () => {
+      const file = await call(() =>
+        api.GET('/api/v1/licenses/{id}/download', { params: { path: { id: l.id } } }),
+      );
+      if (!file.url) throw new Error('下载链接暂时不可用');
+      window.open(file.url, '_blank', 'noopener,noreferrer');
+    },
   });
   return (
     <li className="card-flat px-4 py-3 text-sm">
@@ -295,21 +305,25 @@ function LicenseRow({ l }: { l: License }) {
           </>
         )}
         {l.status === 'ACTIVE' && (
-          <a
-            href={`/api/v1/licenses/${l.id}/download`}
-            className="inline-flex items-center gap-1 font-semibold text-navy"
+          <button
+            type="button"
+            disabled={download.isPending}
+            onClick={() => download.mutate()}
+            className="inline-flex h-9 items-center gap-1 font-semibold text-navy disabled:opacity-50"
           >
             <Download aria-hidden="true" className="size-4" />
-            下载
-          </a>
+            {download.isPending ? '准备下载…' : '下载授权文件'}
+          </button>
         )}
       </div>
       {qr && (
         // eslint-disable-next-line @next/next/no-img-element -- 付款二维码是本地生成的 data URL
         <img src={qr} alt="付款二维码" className="mt-2 size-48" />
       )}
-      {(pay.isError || cancel.isError) && (
-        <p className="mt-1 text-xs text-zhu">{errorText(pay.error ?? cancel.error)}</p>
+      {(pay.isError || cancel.isError || download.isError) && (
+        <p className="mt-1 text-xs text-zhu">
+          {errorText(pay.error ?? cancel.error ?? download.error)}
+        </p>
       )}
     </li>
   );

@@ -61,19 +61,28 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
             <ul className="divide-y divide-line border-y border-line">
               {items.map((item) => {
                 const active = isActive(pathname, item.href);
+                const directLearn = item.href === '/learning' && Boolean(me);
+                const linkClass = clsx(
+                  'flex items-baseline gap-4 py-3.5 text-base font-medium',
+                  active ? 'text-accent' : 'text-ink',
+                );
                 return (
                   <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setOpen(false)}
-                      aria-current={active ? 'page' : undefined}
-                      className={clsx(
-                        'flex items-baseline gap-4 py-3.5 text-base font-medium',
-                        active ? 'text-accent' : 'text-ink',
-                      )}
-                    >
-                      {item.label}
-                    </Link>
+                    {directLearn ? (
+                      // eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用直达学堂
+                      <a href="/learn" onClick={() => setOpen(false)} className={linkClass}>
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                        aria-current={active ? 'page' : undefined}
+                        className={linkClass}
+                      >
+                        {item.label}
+                      </Link>
+                    )}
                   </li>
                 );
               })}

@@ -1595,5 +1595,9 @@
       "VERIFIED_TRUST_1": "Durante el periodo de calma solo usuarios verificados con nivel de confianza 1+ pueden publicar sobre resultados.",
       "ADULTS": "Durante el periodo de calma solo los adultos pueden publicar sobre resultados."
     }
+  },
+  "sponsor": {
+    "label": "Patrocinio",
+    "note": "Los patrocinadores no influyen en el contenido ni en el jurado."
   }
 }

@@ -121,6 +121,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
               />
             </form>
             {/* 提问在学堂完成（要填声部、水平、场景），学堂是同域的另一个应用，整页跳转 */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
             <a href="/learn/community/ask" className="btn btn-navy h-11 shrink-0">
               <PenLine aria-hidden="true" className="size-4" />
               {t('ask')}
@@ -240,6 +241,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
             <section className="border-t border-line pt-4 text-sm text-muted">
               <p>{t('joinSub')}</p>
               {/* 学堂是同域的另一个应用，整页跳转 */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
               <a
                 href="/learn/community"
                 className="mt-2 inline-flex items-center gap-1 font-semibold text-navy"

@@ -42,7 +42,10 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
     queryKey: ['deal', id],
     queryFn: () => call(() => api.GET('/api/v1/deals/{id}', { params: { path: { id } } })),
     enabled: Boolean(me),
-    refetchInterval: (q) => (q.state.data?.status === 'AWAITING_PAYMENT' ? 4000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.status === 'AWAITING_PAYMENT' || q.state.data?.status === 'CONFIRMED'
+        ? 4000
+        : false,
   });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['deal', id] });
@@ -58,6 +61,7 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
         }),
       );
       setQr(await runPayment(payment, refresh));
+      if (payment.action === 'NONE') refresh();
     },
   });
   const simple = useMutation({
@@ -81,6 +85,14 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
     onSuccess: () => {
       setDisputing(false);
       refresh();
+    },
+  });
+  const openFile = useMutation({
+    mutationFn: async (fileId: string) => {
+      const file = await call(() =>
+        api.GET('/api/v1/deals/{id}/files/{fileId}', { params: { path: { id, fileId } } }),
+      );
+      if (file.url) window.open(file.url, '_blank', 'noopener,noreferrer');
     },
   });
   const [disputing, setDisputing] = useState(false);
@@ -159,16 +171,16 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
               {d.attachmentIds.length > 0 && (
                 <p className="mt-1 flex flex-wrap gap-3 text-xs">
                   {d.attachmentIds.map((f, i) => (
-                    <a
+                    <button
                       key={f}
-                      href={`/api/v1/deals/${d.id}/files/${f}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-navy underline underline-offset-2"
+                      type="button"
+                      disabled={openFile.isPending}
+                      onClick={() => openFile.mutate(f)}
+                      className="inline-flex items-center gap-1 text-navy underline underline-offset-2 disabled:opacity-50"
                     >
                       <Paperclip aria-hidden="true" className="size-3.5" />
                       交付文件 {i + 1}
-                    </a>
+                    </button>
                   ))}
                 </p>
               )}
@@ -210,6 +222,11 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
           !d.cancelRequestedBy && <Deliver deal={d} onDone={refresh} />}
         {!asProvider && d.status === (platform ? 'PAID_HELD' : 'AWARDED') && (
           <p className="mt-4 text-sm text-muted">等对方交付；对方标记“已交付”后，你再验收确认。</p>
+        )}
+        {platform && d.status === 'CONFIRMED' && (
+          <p className="mt-4 text-sm text-muted">
+            已确认验收，平台正在结算分账，完成后会在这里开放评价与署名入口。
+          </p>
         )}
         {/* 只撮合：交付后双方各自确认，两边都确认才算完成 */}
         {!platform && d.status === 'DELIVERED' && (

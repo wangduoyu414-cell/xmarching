@@ -78,7 +78,11 @@ export function EvidencePicker({
           <input
             ref={input}
             type="file"
-            accept="image/*,application/pdf"
+            accept={
+              purpose === 'MARKET_ASSET'
+                ? 'application/pdf,.pdf,.glb,model/gltf-binary'
+                : 'image/*,application/pdf'
+            }
             multiple
             disabled={progress !== null}
             onChange={(event) => void add(event.target.files)}
