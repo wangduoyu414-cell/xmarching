@@ -1,3 +1,5 @@
+import { questionSummaries } from './community-summary';
+import { TopAnswerDto } from './community-feed.dto';
 import { Injectable } from '@nestjs/common';
 import { requestLocale, resolveText } from '../../common/i18n';
 import { ulid } from 'ulid';
@@ -288,6 +290,12 @@ export class Community {
             select: { targetId: true, kind: true },
           })
         : [];
+    const summaries = await questionSummaries(
+      tx,
+      this.access,
+      p,
+      rows.filter((r) => r.type === 'QUESTION'),
+    );
     return Promise.all(
       rows.map((r) =>
         this.postView(
@@ -296,6 +304,7 @@ export class Community {
           r,
           lang,
           reactions.filter((v) => v.targetId === r.id).map((v) => v.kind),
+          summaries.get(r.id)?.topAnswer ?? null,
         ),
       ),
     );
@@ -306,6 +315,7 @@ export class Community {
     r: CommunityPost,
     lang?: string,
     viewerReactions?: string[],
+    topAnswer?: TopAnswerDto | null,
   ) {
     viewerReactions ??=
       p?.typ === 'user'
@@ -321,6 +331,11 @@ export class Community {
             })
           ).map((v) => v.kind)
         : [];
+    if (topAnswer === undefined)
+      topAnswer =
+        r.type === 'QUESTION'
+          ? ((await questionSummaries(tx, this.access, p, [r])).get(r.id)?.topAnswer ?? null)
+          : null;
     const own = p?.typ === 'user' && p.id === r.authorUserId;
     const isAdmin = p?.typ === 'admin';
     const files = await tx.file.findMany({
@@ -435,6 +450,7 @@ export class Community {
       ...(r.expertCheckedAt ? { expertCheckedAt: r.expertCheckedAt.toISOString() } : {}),
       usefulCount: r.usefulCount,
       viewerReactions,
+      topAnswer,
       answerCount:
         r.type === 'QUESTION'
           ? await tx.communityPost.count({ where: { AND: [where, { parentId: r.id }] } })

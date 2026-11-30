@@ -12895,6 +12895,20 @@
       "description": "FR-50 message read state",
       "implementation": "implemented",
       "operationId": "PlanImPublicController_markRead"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/questions",
+      "response": "CommunityPostDto",
+      "body": null,
+      "group": "community",
+      "audience": "public",
+      "shape": "page",
+      "query": "CommunityQueryDto",
+      "permission": null,
+      "description": "FR-49 question list",
+      "implementation": "implemented",
+      "operationId": "PlanCommunityPublicController_questions"
     }
   ]
 }

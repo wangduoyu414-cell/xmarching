@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-49 问题列表回答摘要
+
+- CommunityPostDto 增 topAnswer（excerpt/displayName/persona/verified/accepted/usefulCount，可空），空间列表、旧关注流 /feed、问题详情及相似问题统一返回；非问题为 null。复用 FR-48 的选择规则：当前可见且已发布的采纳回答优先，否则有用数最高，隐藏/撤回不露出，作者认证实时校验。
+- 新增公开 GET /questions，沿用 CommunityQueryDto、权限与分页，只返回 QUESTION；无迁移，OpenAPI/api-types 同步。
+
 ## 2026-11-30 · FR-50 聊天预览与未读
 
 - ImChannelDto/ImConversationDto 增 lastMessage（id/text/kind/senderName/createdAt，可空）和 unreadCount，仅统计已送达、未过期、非本人发出的消息；撤回、拦截、待审不进预览。待接受/已屏蔽会话不给预览或未读，保密频道预览文字为“保密消息”，沿用水印；后台只读元数据，不返回用户消息预览。

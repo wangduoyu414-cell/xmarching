@@ -129,6 +129,18 @@ export class PlanCommunityPublicController {
   ) {
     return this.community.list(req.principal, query, code);
   }
+  @Get('questions')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'PlanCommunityPublicController_questions',
+    summary: 'GET /questions',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CommunityPostDto, { page: true })
+  questions(@Req() req: HttpRequest, @Query() query: CommunityQueryDto) {
+    return this.community.list(req.principal, { ...query, type: 'QUESTION' });
+  }
   @Get('questions/similar')
   @Public()
   @Header('Cache-Control', 'no-store')

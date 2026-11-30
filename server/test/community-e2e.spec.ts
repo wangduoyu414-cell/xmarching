@@ -335,7 +335,7 @@ describe('community publishing and governance', () => {
       await app?.close();
     }
   });
-  test('FR-48 unified feed paginates visible questions and isolates following, private and moderated content', async () => {
+  test('FR-48 and FR-49 unified feed paginates visible questions and isolates following, private and moderated content', async () => {
     const q1 = ulid(),
       q2 = ulid(),
       hidden = ulid(),
@@ -351,7 +351,14 @@ describe('community publishing and governance', () => {
       spaceId: square,
       title: '内容流测试',
       body: '回答要点，保留中文标点。',
-      personaSnapshot: {},
+      personaSnapshot: {
+        userId: user,
+        persona: 'STUDENT',
+        verificationStatus: 'SELF_DECLARED',
+        displayName: '测试昵称',
+        scopeRoles: [],
+        capturedAt: stamp.toISOString(),
+      },
       structured: {},
       fileIds: [],
       visibility: 'PUBLIC',
@@ -397,6 +404,16 @@ describe('community publishing and governance', () => {
     const following = await http(users[3], 'get', 'community/feed?tab=following').expect(200);
     expect(following.headers['cache-control']).toBe('private, no-store');
     expect(following.body.data.items.map((x: { id: string }) => x.id)).toEqual([q1]);
+    for (const path of ['questions', 'spaces/general/posts']) {
+      const response = await http(null, 'get', path + '?q=内容流测试').expect(200);
+      expect(
+        response.body.data.items.find((x: { id: string }) => x.id === q1).topAnswer,
+      ).toMatchObject({ accepted: false, usefulCount: 20 });
+    }
+    const oldFeed = await http(users[3], 'get', 'feed').expect(200);
+    expect(
+      oldFeed.body.data.items.find((x: { id: string }) => x.id === q1).topAnswer,
+    ).toMatchObject({ accepted: false, usefulCount: 20 });
     await http(null, 'get', 'community/feed?tab=following').expect(401);
     await http(null, 'get', 'community/feed?cursor=invalid').expect(400);
     await http(null, 'get', 'community/feed?type=SECRET').expect(400);

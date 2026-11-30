@@ -1,3 +1,4 @@
+import { TopAnswerDto } from './community-feed.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -249,6 +250,7 @@ export class CommunityPostPatchDto extends PartialType(CommunityPostInputDto) {
 }
 
 export class CommunityPostDto extends PlanRecordDto {
+  @ApiProperty({ type: () => TopAnswerDto, nullable: true }) topAnswer!: TopAnswerDto | null;
   @ApiProperty({ type: () => EntityTagDto, isArray: true }) entityTags!: EntityTagDto[];
   @ApiProperty({ type: () => PlanFileDto, isArray: true }) images!: PlanFileDto[];
   @ApiPropertyOptional({ type: String }) moderationCaseId?: string;
