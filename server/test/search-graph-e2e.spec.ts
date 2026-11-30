@@ -59,10 +59,10 @@ describe('archive search and managed synonyms', () => {
     search = app.get(Search);
     Object.defineProperty(search, 'prefix', { value: 'test_content_graph_' + suffix + '_' });
     flags = await db.client.featureFlag.findMany({
-      where: { key: { in: ['graph', 'organizations'] } },
+      where: { key: { in: ['graph', 'organizations', 'learning', 'community', 'gear'] } },
     });
     await db.client.featureFlag.updateMany({
-      where: { key: { in: ['graph', 'organizations'] } },
+      where: { key: { in: ['graph', 'organizations', 'learning', 'community', 'gear'] } },
       data: { enabled: true },
     });
     await db.client.admin.create({
@@ -209,6 +209,121 @@ describe('archive search and managed synonyms', () => {
     for (const index of (await search.client.getIndexes({ limit: 1000 })).results)
       if (index.uid.startsWith(search.prefix))
         await search.client.deleteIndex(index.uid).waitTask();
+  });
+  test('FR-51 learning search covers seven types and filters private, minor and inaccessible content before counts', async () => {
+    const course = ulid(),
+      lesson = ulid(),
+      locked = ulid(),
+      question = ulid(),
+      hidden = ulid(),
+      gear = ulid(),
+      category = ulid();
+    const general = await db.client.space.findUniqueOrThrow({ where: { code: 'general' } });
+    try {
+      await db.client.course.create({
+        data: {
+          id: course,
+          slug: 'learn-' + suffix,
+          title: { 'zh-CN': needle + ' 课程' },
+          track: 'PERCUSSION',
+          level: 'BEGINNER',
+          access: 'LOGIN',
+          learnAccess: 'FREE',
+          status: 'PUBLISHED',
+          publishedAt: new Date(Date.now() - 1000),
+        },
+      });
+      await db.client.lesson.createMany({
+        data: [
+          {
+            id: lesson,
+            courseId: course,
+            title: { 'zh-CN': needle + ' 课时' },
+            video: { provider: 'MOCK', status: 'READY', videoId: 'preview' },
+          },
+          {
+            id: locked,
+            courseId: course,
+            title: { 'zh-CN': needle + ' 草稿课时' },
+            video: { provider: 'MOCK', status: 'UPLOADING' },
+          },
+        ],
+      });
+      await db.client.communityPost.createMany({
+        data: [question, hidden].map((id) => ({
+          id,
+          spaceId: general.id,
+          authorUserId: userId,
+          type: 'QUESTION',
+          title: needle + ' 问题',
+          body: '公开讨论',
+          personaSnapshot: {},
+          structured: {},
+          fileIds: [],
+          status: id === hidden ? 'HIDDEN' : 'PUBLISHED',
+          visibility: 'PUBLIC',
+        })),
+      });
+      await db.client.gearCategory.create({
+        data: {
+          id: category,
+          code: 'LRN' + category,
+          name: { 'zh-CN': '搜索测试' },
+          enabled: true,
+        },
+      });
+      await db.client.gearModel.create({
+        data: {
+          id: gear,
+          slug: 'learn-' + suffix,
+          name: { 'zh-CN': needle + ' 装备' },
+          categoryCode: 'LRN' + category,
+          specs: {},
+          imageFileIds: [],
+          status: 'PUBLISHED',
+        },
+      });
+      const get = async (type?: string) => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/search')
+          .query({ scope: 'learn', q: needle, type, lang: 'zh-CN' })
+          .expect(200);
+        contract.assert('get', '/api/v1/search', res);
+        return res.body.data;
+      };
+      const initial = await get();
+      expect(Object.keys(initial.facets.types).sort()).toEqual(
+        ['COURSE', 'LESSON', 'QUESTION', 'TEAM', 'PERSON', 'ORG', 'GEAR'].sort(),
+      );
+      for (const id of [minorId, privateId, hidden, locked])
+        expect(initial.items.map((r: { id: string }) => r.id)).not.toContain(id);
+      expect(initial.items.find((r: { id: string }) => r.id === lesson).learnHref).toBe(
+        '/learn/lessons/' + lesson,
+      );
+      expect(initial.items.find((r: { id: string }) => r.id === question).learnHref).toBe(
+        '/learn/community/q/' + question,
+      );
+      await db.client.course.update({ where: { id: course }, data: { learnAccess: 'PAID' } });
+      expect((await get('LESSON')).total).toBe(0);
+      await db.client.communityPost.update({
+        where: { id: question },
+        data: { visibility: 'PRIVATE' },
+      });
+      expect((await get('QUESTION')).total).toBe(0);
+      await db.client.featureFlag.update({ where: { key: 'gear' }, data: { enabled: false } });
+      expect((await get('GEAR')).total).toBe(0);
+      await request(app.getHttpServer())
+        .get('/api/v1/search')
+        .query({ scope: 'web', q: needle, type: 'LESSON' })
+        .expect(400);
+    } finally {
+      await db.client.communityPost.deleteMany({ where: { id: { in: [question, hidden] } } });
+      await db.client.lesson.deleteMany({ where: { courseId: course } });
+      await db.client.course.deleteMany({ where: { id: course } });
+      await db.client.gearModel.deleteMany({ where: { id: gear } });
+      await db.client.gearCategory.deleteMany({ where: { id: category } });
+      await db.client.featureFlag.update({ where: { key: 'gear' }, data: { enabled: true } });
+    }
   });
   test('four types honor privacy, account policy, offline teams and flags even before index removal', async () => {
     await search.rebuild();

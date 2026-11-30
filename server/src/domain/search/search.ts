@@ -516,7 +516,12 @@ export class Search implements OnApplicationBootstrap {
     return { ids: result.hits.map((h) => h.entityId), total: result.totalHits ?? 0 };
   }
   async query(q: SearchQueryDto, lang: string) {
-    const { result, open, close } = await this.find(q, lang),
+    if (q.type && !(SEARCH_TYPES as readonly string[]).includes(q.type))
+      throw new BizException('VALIDATION_FAILED');
+    const { result, open, close } = await this.find(
+        { ...q, type: q.type as SearchType | undefined },
+        lang,
+      ),
       locales = await this.db.client.locale.findMany(),
       categories = await this.db.client.articleCategory.findMany();
     const visible = new Map<string, SearchDocument>();

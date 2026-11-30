@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-11-30 · FR-51 学堂搜索
+
+- GET /search 增 scope=learn，type 支持 COURSE/LESSON/QUESTION/TEAM/PERSON/ORG/GEAR；默认 scope=web 的现有搜索不变。学堂搜索直接查当前可见内容，避免把本团问题及受限课时写入公开索引；模块关闭、人物隐私/未成年、课时未就绪和无权限均在结果与计数前过滤，响应 no-store。
+- SearchItemDto 增可选 learnHref：课程、课时、问题直达学堂详情；乐团/人物/机构/装备暂无学堂公开详情，当前回落现有官网详情，前台可据此承接。关键词按空格/标点分词、按命中数排序；每类最多 300 个数据库匹配候选，超过时 truncated=true，请缩小关键词，total/facets 指当前可见候选数。无迁移或新依赖，OpenAPI/api-types 同步。
+
 ## 2026-11-30 · FR-52 我的赛事
 
 - 新增登录态 GET /me/events（page/pageSize/lang），按当前有效队员、带团/学校管理角色取报名赛事；每个乐团/赛事使用最近一次报名状态，未结束赛事优先、历史倒序。返回赛事时间、乐团、报名 id/status、下个截止时间及清单 total/completed/skipped/nextItem，不返回联系人、报价、备注等报名私密字段。

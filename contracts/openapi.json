@@ -179956,6 +179956,19 @@
             }
           },
           {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "web",
+              "type": "string",
+              "enum": [
+                "web",
+                "learn"
+              ]
+            }
+          },
+          {
             "name": "type",
             "required": false,
             "in": "query",
@@ -179969,7 +179982,11 @@
                 "TEAM",
                 "SHOW",
                 "PERSON",
-                "ORG"
+                "ORG",
+                "COURSE",
+                "LESSON",
+                "QUESTION",
+                "GEAR"
               ]
             }
           },
@@ -274924,8 +274941,16 @@
               "TEAM",
               "SHOW",
               "PERSON",
-              "ORG"
+              "ORG",
+              "COURSE",
+              "LESSON",
+              "QUESTION",
+              "GEAR"
             ]
+          },
+          "learnHref": {
+            "type": "string",
+            "description": "学堂详情链接；暂无学堂详情的公开档案使用现有官网地址"
           },
           "id": {
             "type": "string"
@@ -275006,6 +275031,10 @@
       "SearchResultDto": {
         "type": "object",
         "properties": {
+          "truncated": {
+            "type": "boolean",
+            "description": "仅 scope=learn：候选超过每类 300 条时为 true，建议缩小关键词；total/facets 为当前可见候选数"
+          },
           "items": {
             "type": "array",
             "items": {

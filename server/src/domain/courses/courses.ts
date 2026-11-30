@@ -29,7 +29,7 @@ import { COURSE_LEVELS, CourseQueryDto, LessonProgressInputDto } from './course.
 /** One live playback per account: a new play credential replaces the previous device's. */
 const COMPLETE_RATIO = 0.9;
 
-const publishedCourse = (): Prisma.CourseWhereInput => ({
+export const publishedCourse = (): Prisma.CourseWhereInput => ({
   status: 'PUBLISHED',
   deletedAt: null,
   publishedAt: { lte: new Date() },

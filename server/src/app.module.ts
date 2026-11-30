@@ -1,3 +1,4 @@
+import { LearningSearch } from './domain/search/learning-search';
 import { MyEvents } from './domain/ecosystem/my-events';
 import { MyEventsController } from './api/public/my-events.controller';
 import { IndustryReports } from './domain/ecosystem/industry-reports';
@@ -440,6 +441,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
   ],
   providers: [
+    LearningSearch,
     MyEvents,
     IndustryReports,
     Elections,

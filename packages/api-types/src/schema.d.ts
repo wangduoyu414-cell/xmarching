@@ -28631,7 +28631,9 @@ export interface components {
         };
         SearchItemDto: {
             /** @enum {string} */
-            type: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT" | "TEAM" | "SHOW" | "PERSON" | "ORG";
+            type: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT" | "TEAM" | "SHOW" | "PERSON" | "ORG" | "COURSE" | "LESSON" | "QUESTION" | "GEAR";
+            /** @description 学堂详情链接；暂无学堂详情的公开档案使用现有官网地址 */
+            learnHref?: string;
             id: string;
             slug: string;
             title: string;
@@ -28652,6 +28654,8 @@ export interface components {
             };
         };
         SearchResultDto: {
+            /** @description 仅 scope=learn：候选超过每类 300 条时为 true，建议缩小关键词；total/facets 为当前可见候选数 */
+            truncated?: boolean;
             items: components["schemas"]["SearchItemDto"][];
             total: number;
             page: number;
@@ -143938,7 +143942,8 @@ export interface operations {
                 pageSize?: number;
                 lang?: string;
                 q: string;
-                type?: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT" | "TEAM" | "SHOW" | "PERSON" | "ORG";
+                scope?: "web" | "learn";
+                type?: "ARTICLE" | "EVENT" | "PRODUCT" | "EXPERT" | "TEAM" | "SHOW" | "PERSON" | "ORG" | "COURSE" | "LESSON" | "QUESTION" | "GEAR";
                 category?: string;
             };
             header?: never;

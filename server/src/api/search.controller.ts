@@ -1,3 +1,4 @@
+import { LearningSearch } from '../domain/search/learning-search';
 import { Controller, Get, Header, HttpCode, Post, Query, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Public, AdminAudience, RequirePermissions } from '../common/security';
@@ -13,6 +14,7 @@ export class SearchController {
   constructor(
     private readonly search: Search,
     private readonly settings: Settings,
+    private readonly learning: LearningSearch,
   ) {}
   @Get()
   @ApiOperation({
@@ -22,7 +24,10 @@ export class SearchController {
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(SearchResultDto)
   async query(@Query() q: SearchQueryDto, @Req() req: HttpRequest) {
-    return this.search.query(q, await this.settings.language(req));
+    const lang = await this.settings.language(req);
+    return q.scope === 'learn'
+      ? this.learning.query(req.principal, q, lang)
+      : this.search.query(q, lang);
   }
 }
 @ApiTags('Search administration')
