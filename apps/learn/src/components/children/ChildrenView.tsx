@@ -27,7 +27,16 @@ const METRICS: {
   { key: 'completedLessons', label: '学完', unit: '课时' },
   { key: 'homeworkSubmitted', label: '交作业', unit: '次' },
 ];
-const DATE = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' });
+/** 周报的起止是北京时间的日历日期（YYYY-MM-DD），原样显示，不按看的人所在时区换算 */
+function calendarDay(date: string): string {
+  const [, month, day] = date.split('-');
+  return `${Number(month)}/${Number(day)}`;
+}
+const BEIJING_DAY = new Intl.DateTimeFormat('zh-CN', {
+  month: 'numeric',
+  day: 'numeric',
+  timeZone: 'Asia/Shanghai',
+});
 
 /**
  * 家长视图（09 §4.9）：每个孩子本周的练习和出勤；需要家长同意的事一键同意或拒绝；
@@ -95,7 +104,7 @@ function Children({ me }: { me: Me }) {
                 </p>
                 <p className="mt-1 text-sm text-muted">{request.summary}</p>
                 <p className="mt-1 text-xs text-faint">
-                  {DATE.format(new Date(request.expiresAt))} 前处理
+                  {BEIJING_DAY.format(new Date(request.expiresAt))} 前处理
                 </p>
                 <div className="mt-3 flex gap-2">
                   <button
@@ -169,7 +178,10 @@ function ChildCard({ id, nickname, status }: { id: string; nickname: string; sta
   );
 }
 
-/** 本周：只显示后端有可信来源的计数，加上老师点评等的摘要 */
+/**
+ * 周报：北京时间上一个完整周（周一到周日）。只显示后端有可信来源的计数（学习时长没有可靠来源，不显示），
+ * 加上老师点评的摘要（只有文字，没有录音和画面标注）。
+ */
 export function ChildWeekly({ id }: { id: string }) {
   const weekly = useQuery({
     queryKey: ['child-weekly', id],
@@ -177,29 +189,48 @@ export function ChildWeekly({ id }: { id: string }) {
       call(() => api.GET('/api/v1/me/children/{id}/weekly', { params: { path: { id } } })),
   });
   if (!weekly.data) return null;
-  const shown = METRICS.filter((m) => weekly.data.availableMetrics.includes(m.key));
+  const w = weekly.data;
+  const shown = METRICS.filter((m) => w.availableMetrics.includes(m.key));
+  const review = w.teacherReviewSummary;
   return (
     <>
+      <p className="mt-4 text-xs font-semibold text-faint">
+        上周 {calendarDay(w.weekFrom)}–{calendarDay(w.weekTo)}
+      </p>
       {shown.length > 0 && (
-        <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
+        <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
           {shown.map((m) => (
             <div key={m.key} className="rounded-[3px] bg-surface px-1 py-2">
               <dt className="text-xs text-muted">{m.label}</dt>
               <dd className="mt-0.5 font-num text-lg font-semibold text-navy">
-                {weekly.data[m.key]}
+                {w[m.key]}
                 <span className="ml-0.5 text-xs font-normal text-faint">{m.unit}</span>
               </dd>
             </div>
           ))}
         </dl>
       )}
-      {weekly.data.summary && (
-        <p className="mt-3 text-sm leading-relaxed text-muted">{weekly.data.summary}</p>
+      {review && review.reviewedHomework > 0 && (
+        <div className="mt-3 rounded-[3px] bg-surface px-3 py-2.5 text-sm">
+          <p className="font-semibold">
+            老师点评了 <span className="font-num">{review.reviewedHomework}</span> 份作业
+            {review.latestReviewedAt && (
+              <span className="ml-1.5 text-xs font-normal text-faint">
+                最近一次 {BEIJING_DAY.format(new Date(review.latestReviewedAt))}
+              </span>
+            )}
+          </p>
+          {review.latestFeedback && (
+            <p className="mt-1 line-clamp-3 leading-relaxed text-muted">
+              “{review.latestFeedback}”
+            </p>
+          )}
+        </div>
       )}
-      <p className="mt-2 text-xs text-faint">
-        本周 {DATE.format(new Date(weekly.data.weekFrom))}–
-        {DATE.format(new Date(weekly.data.weekTo))}
-      </p>
+      {/* 摘要是给通知等纯文字场景用的，和上面的数字、点评重复；什么都没有时才显示 */}
+      {w.summary && !shown.length && !review?.reviewedHomework && (
+        <p className="mt-3 text-sm leading-relaxed text-muted">{w.summary}</p>
+      )}
     </>
   );
 }
