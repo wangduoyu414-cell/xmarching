@@ -153,7 +153,20 @@
     "heroPlate": "Saison {year} · X-Formation · Illustration",
     "jinbaoRole": "Die Ausschreibung nennt Jinbao und Drum Corps Asia unter den Veranstaltern sowie Xmarching Arts International als Mitorganisator.",
     "entryAcademy": "Onlinekurse, Fortbildungen und Studienreisen",
-    "entryCommunity": "Shows, Abstimmungen, Ranglisten und Preisträger"
+    "entryCommunity": "Shows, Abstimmungen, Ranglisten und Preisträger",
+    "door": {
+      "nextEvent": "Als Nächstes",
+      "daysLeft": "{days, plural, =0 {Beginnt heute} one {Beginnt in # Tag} other {Beginnt in # Tagen}}",
+      "registrationCloses": "Anmeldung bis {date}",
+      "todayLesson": "Übung des Tages",
+      "minutes": "{minutes, plural, other {# Min.}}",
+      "hotQuestion": "Diese Woche gefragt",
+      "featuredExpert": "Experte im Fokus",
+      "fallbackEvent": "Veranstaltungen der Saison ansehen",
+      "fallbackLesson": "In der Akademie üben",
+      "fallbackQuestion": "Sehen, worüber gesprochen wird",
+      "fallbackExpert": "Die Experten kennenlernen"
+    }
   },
   "status": {
     "NOT_OPEN": "Anmeldung noch nicht geöffnet",
@@ -1059,7 +1072,11 @@
       "TEAM": "Ensembles",
       "SHOW": "Shows",
       "PERSON": "Personen",
-      "ORG": "Organisationen"
+      "ORG": "Organisationen",
+      "QUESTION": "Fragen",
+      "GEAR": "Ausrüstung",
+      "COURSE": "Kurse",
+      "LESSON": "Lektionen"
     },
     "resultCount": "{count} Treffer für „{q}“",
     "empty": "Keine Treffer für „{q}“. Versuchen Sie einen anderen Suchbegriff.",
@@ -1394,7 +1411,33 @@
     "review": "Saisonrückblick",
     "reviewSub": "Show-Videos, Abstimmungen und Ranglisten",
     "join": "In der Akademie mitdiskutieren",
-    "joinSub": "Fragen, Antworten, Clinics und Ansprüche laufen in der Akademie"
+    "joinSub": "Fragen, Antworten, Clinics und Ansprüche laufen in der Akademie",
+    "recommended": "Empfohlen",
+    "latest": "Neueste",
+    "all": "Alle",
+    "searchPlaceholder": "Fragen, Ensembles, Shows, Ausrüstung suchen",
+    "ask": "Frage stellen",
+    "filters": "Bereiche",
+    "forYou": "Für dich",
+    "forYouMore": "Alles Gefolgte ansehen",
+    "brandContent": "Markeninhalt",
+    "sponsored": "Gesponsert",
+    "notInterested": "Kein Interesse",
+    "hiddenNote": "Ausgeblendet. Du siehst weniger davon.",
+    "more": "Mehr",
+    "end": "Du bist auf dem neuesten Stand.",
+    "emptyFeed": "Noch nichts da. Versuch einen anderen Bereich.",
+    "apply": "Bewerben",
+    "views": "{count, plural, one {# Aufruf} other {# Aufrufe}}",
+    "type": {
+      "QUESTION": "Fragen",
+      "SHOW": "Shows",
+      "RESULT": "Ergebnisse",
+      "OPPORTUNITY": "Chancen",
+      "GEAR": "Ausrüstung",
+      "CARD": "Wissen",
+      "CLINIC": "Kliniken"
+    }
   },
   "qa": {
     "title": "Fragen & Antworten",

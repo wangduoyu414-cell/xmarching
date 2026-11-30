@@ -153,7 +153,20 @@
     "heroPlate": "{year}シーズン · X隊形 · イラスト",
     "jinbaoRole": "大会規程では津宝と Drum Corps Asia が運営団体に名を連ね、Xmarching は協力団体として記載されています。",
     "entryAcademy": "オンライン講座、研修と研学",
-    "entryCommunity": "演目、投票、ランキング、受賞"
+    "entryCommunity": "演目、投票、ランキング、受賞",
+    "door": {
+      "nextEvent": "次の大会",
+      "daysLeft": "{days, plural, =0 {本日開始} other {あと # 日}}",
+      "registrationCloses": "申込締切 {date}",
+      "todayLesson": "今日の練習",
+      "minutes": "{minutes, plural, other {# 分}}",
+      "hotQuestion": "今週の話題",
+      "featuredExpert": "今月の専門家",
+      "fallbackEvent": "今シーズンの大会を見る",
+      "fallbackLesson": "アカデミーで練習を始める",
+      "fallbackQuestion": "みんなの話題を見る",
+      "fallbackExpert": "連盟の専門家を知る"
+    }
   },
   "status": {
     "NOT_OPEN": "申込受付前",
@@ -1059,7 +1072,11 @@
       "TEAM": "楽団",
       "SHOW": "ショー",
       "PERSON": "人物",
-      "ORG": "団体"
+      "ORG": "団体",
+      "QUESTION": "Q&A",
+      "GEAR": "機材",
+      "COURSE": "コース",
+      "LESSON": "レッスン"
     },
     "resultCount": "「{q}」の検索結果：{count} 件",
     "empty": "「{q}」に一致する内容は見つかりませんでした。別のキーワードでお試しください。",
@@ -1394,7 +1411,33 @@
     "review": "シーズン振り返り",
     "reviewSub": "ショー動画、投票、ランキング",
     "join": "学堂で議論に参加",
-    "joinSub": "質問、回答、映像講評、認証は学堂で行います"
+    "joinSub": "質問、回答、映像講評、認証は学堂で行います",
+    "recommended": "おすすめ",
+    "latest": "新着",
+    "all": "すべて",
+    "searchPlaceholder": "質問・楽団・演目・機材を検索",
+    "ask": "質問する",
+    "filters": "セクション",
+    "forYou": "あなたに関係あること",
+    "forYouMore": "フォロー中を見る",
+    "brandContent": "ブランドコンテンツ",
+    "sponsored": "協賛",
+    "notInterested": "興味なし",
+    "hiddenNote": "非表示にしました。今後この種の内容は減ります。",
+    "more": "もっと見る",
+    "end": "すべて見ました。",
+    "emptyFeed": "まだ内容がありません。別のセクションをどうぞ。",
+    "apply": "応募する",
+    "views": "{count, plural, other {閲覧 # 回}}",
+    "type": {
+      "QUESTION": "Q&A",
+      "SHOW": "演目",
+      "RESULT": "成績",
+      "OPPORTUNITY": "募集",
+      "GEAR": "機材",
+      "CARD": "ナレッジ",
+      "CLINIC": "講評会"
+    }
   },
   "qa": {
     "title": "Q&A",

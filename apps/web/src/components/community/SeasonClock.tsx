@@ -11,9 +11,12 @@ const DAY = 86_400_000;
 export async function SeasonClock({
   overview,
   today,
+  variant = 'full',
 }: {
   overview: CommunityOverview;
   today: string;
+  /** line：手机上只要一行（阶段和下一个关键日期），点进赛季页看完整时钟 */
+  variant?: 'full' | 'line';
 }) {
   const [t, format] = await Promise.all([getTranslations('community'), getFormatter()]);
   const year = overview.year;
@@ -29,6 +32,26 @@ export async function SeasonClock({
     ? Math.round((Date.parse(`${next.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY)
     : null;
   const todayX = at(today);
+  const status = (
+    <>
+      {overview.phase ? t('phaseNow', { phase: overview.phase.name }) : null}
+      {overview.phase && next && days !== null ? ' · ' : null}
+      {next && days !== null ? t('daysTo', { label: next.label, days }) : null}
+    </>
+  );
+
+  if (variant === 'line')
+    return (
+      <Link
+        href="/season"
+        className="card-flat flex flex-col gap-0.5 px-4 py-3 text-sm hover:text-navy"
+      >
+        <span className="font-serif font-bold text-navy">
+          {t('clock')} · <span className="font-num">{year}</span>
+        </span>
+        <span className="text-muted">{status}</span>
+      </Link>
+    );
 
   return (
     <section aria-labelledby="season-clock" className="card px-5 py-5 md:px-7">
@@ -36,11 +59,7 @@ export async function SeasonClock({
         <h2 id="season-clock" className="font-serif text-lg font-bold text-navy">
           {t('clock')} · <span className="font-num">{year}</span>
         </h2>
-        <p className="text-sm text-muted">
-          {overview.phase ? t('phaseNow', { phase: overview.phase.name }) : null}
-          {overview.phase && next && days !== null ? ' · ' : null}
-          {next && days !== null ? t('daysTo', { label: next.label, days }) : null}
-        </p>
+        <p className="text-sm text-muted">{status}</p>
       </div>
       <div className="relative mt-6 h-14">
         {/* 场地条：12 段码线，每段一个月 */}

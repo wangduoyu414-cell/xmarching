@@ -4,6 +4,10 @@ import {
   CalendarDays,
   Clapperboard,
   Contact,
+  Drum,
+  GraduationCap,
+  MessagesSquare,
+  PlayCircle,
   ShoppingBag,
   UserRound,
   UsersRound,
@@ -22,6 +26,10 @@ export const SEARCH_TYPES: SearchType[] = [
   'SHOW',
   'PERSON',
   'ORG',
+  'QUESTION',
+  'GEAR',
+  'COURSE',
+  'LESSON',
   'ARTICLE',
   'PRODUCT',
   'EXPERT',
@@ -32,6 +40,10 @@ export const TYPE_ICON: Record<SearchType, LucideIcon> = {
   SHOW: Clapperboard,
   PERSON: Contact,
   ORG: Building2,
+  QUESTION: MessagesSquare,
+  GEAR: Drum,
+  COURSE: GraduationCap,
+  LESSON: PlayCircle,
   ARTICLE: BookOpen,
   PRODUCT: ShoppingBag,
   EXPERT: UserRound,
@@ -44,6 +56,11 @@ const HREF: Record<SearchType, ((item: SearchItem) => string) | null> = {
   SHOW: (item) => `/shows/${item.id}`,
   PERSON: (item) => `/people/${item.slug || item.id}`,
   ORG: (item) => `/orgs/${item.slug}`,
+  QUESTION: (item) => `/community/questions/${item.id}`,
+  GEAR: (item) => `/gear/${item.slug || item.id}`,
+  // 课程和课时在学堂（同域另一个应用），用接口给的学堂链接
+  COURSE: (item) => item.learnHref ?? `/learning`,
+  LESSON: (item) => item.learnHref ?? `/learning`,
   ARTICLE: (item) => `/learning/${item.slug}`,
   PRODUCT: (item) => `/shop/${item.slug}`,
 };
@@ -106,7 +123,12 @@ export function SearchHit({ item, showType = true }: { item: SearchItem; showTyp
   );
   return (
     <li>
-      {href ? (
+      {href?.startsWith('/learn/') ? (
+        // 学堂是同域的另一个应用，整页跳转
+        <a href={href} className={className}>
+          {content}
+        </a>
+      ) : href ? (
         <Link href={href} className={className}>
           {content}
         </Link>

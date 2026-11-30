@@ -153,7 +153,20 @@
     "heroPlate": "{year} 赛季 · X 队形 · 插画",
     "jinbaoRole": "当届章程列津宝公司和亚洲行进鼓乐联盟为承办单位，Xmarching 国际行进艺术联盟为协办单位。",
     "entryAcademy": "在线课程、培训与研学",
-    "entryCommunity": "节目、投票、榜单与获奖"
+    "entryCommunity": "节目、投票、榜单与获奖",
+    "door": {
+      "nextEvent": "下一场",
+      "daysLeft": "{days, plural, =0 {今天开始} other {还有 # 天}}",
+      "registrationCloses": "报名截止 {date}",
+      "todayLesson": "今日练习",
+      "minutes": "{minutes, plural, other {# 分钟}}",
+      "hotQuestion": "本周热议",
+      "featuredExpert": "本月专家",
+      "fallbackEvent": "看本赛季全部赛事",
+      "fallbackLesson": "进入学堂开始练习",
+      "fallbackQuestion": "看看大家在讨论什么",
+      "fallbackExpert": "认识联盟的专家"
+    }
   },
   "status": {
     "NOT_OPEN": "报名未开放",
@@ -1059,7 +1072,11 @@
       "TEAM": "乐团",
       "SHOW": "节目",
       "PERSON": "人物",
-      "ORG": "机构"
+      "ORG": "机构",
+      "QUESTION": "问答",
+      "GEAR": "装备",
+      "COURSE": "课程",
+      "LESSON": "课时"
     },
     "resultCount": "找到 {count} 条与“{q}”有关的结果",
     "empty": "没有找到与“{q}”有关的内容，换个关键词试试。",
@@ -1394,7 +1411,33 @@
     "review": "赛季回顾",
     "reviewSub": "节目视频、投票与榜单",
     "join": "在学堂参与讨论",
-    "joinSub": "提问、回答、看片会和认领都在学堂完成"
+    "joinSub": "提问、回答、看片会和认领都在学堂完成",
+    "recommended": "推荐",
+    "latest": "最新",
+    "all": "全部",
+    "searchPlaceholder": "搜问题、乐团、节目、装备",
+    "ask": "提问",
+    "filters": "内容分区",
+    "forYou": "与你有关",
+    "forYouMore": "看我的关注",
+    "brandContent": "品牌内容",
+    "sponsored": "赞助",
+    "notInterested": "不感兴趣",
+    "hiddenNote": "已隐藏，之后会少给你看这类内容。",
+    "more": "更多",
+    "end": "这些都看完了。",
+    "emptyFeed": "这里还没有内容，换个分区看看。",
+    "apply": "去投递",
+    "views": "{count, plural, other {# 次浏览}}",
+    "type": {
+      "QUESTION": "问答",
+      "SHOW": "节目",
+      "RESULT": "成绩",
+      "OPPORTUNITY": "机会",
+      "GEAR": "装备",
+      "CARD": "知识",
+      "CLINIC": "看片会"
+    }
   },
   "qa": {
     "title": "问答",

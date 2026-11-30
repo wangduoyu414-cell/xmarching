@@ -18,6 +18,8 @@ import type {
   PostList,
   Space,
   CommunityOverview,
+  ContentFeed,
+  FeedType,
   Disclosure,
   OrgCategory,
   OrgList,
@@ -572,6 +574,24 @@ export async function getDisclosures(
 }
 
 /** 社区首页（09 §3.5、FR-23）：赛季阶段、关键日期、本季真实计数、年鉴是否发布 */
+/**
+ * 社区内容流（FR-48）：公开可读、按语言、可缓存；“关注”要登录，由客户端带 Cookie 取。
+ * browseId 和 cursor 一起保证翻页稳定。
+ */
+export function getCommunityFeed(
+  locale: string,
+  q: { tab?: 'recommended' | 'latest'; type?: FeedType; cursor?: string; browseId?: string },
+): Promise<ContentFeed | null> {
+  const params = new URLSearchParams({ pageSize: '20' });
+  for (const [k, v] of Object.entries(q)) if (v) params.set(k, v);
+  return archive(
+    apiGet<ContentFeed>(`/community/feed?${params}`, locale, {
+      tags: ['community'],
+      revalidate: 60,
+    }),
+  );
+}
+
 export function getCommunityOverview(locale: string): Promise<CommunityOverview | null> {
   return archive(
     apiGet<CommunityOverview>('/community/overview', locale, {

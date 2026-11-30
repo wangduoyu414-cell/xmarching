@@ -2,7 +2,7 @@ import { PageSkeleton } from '@/components/brand/PageSkeleton';
 import { Suspense } from 'react';
 import { setRequestLocale } from 'next-intl/server';
 import { EducationGlimpse } from '@/components/home/EducationGlimpse';
-import { FiveEntries } from '@/components/home/FiveEntries';
+import { ContentDoors } from '@/components/home/ContentDoors';
 import { FocusCarousel } from '@/components/home/FocusCarousel';
 import { HallGlimpse } from '@/components/home/HallGlimpse';
 import { LatestNews } from '@/components/home/LatestNews';
@@ -50,7 +50,7 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
     <>
       <StandHero year={year} hero={home.hero} />
       <FocusCarousel banners={home.banners} />
-      <FiveEntries year={year} />
+      <ContentDoors year={year} doors={home.contentDoors} expert={home.featuredExperts[0]} />
       <UpcomingEvents
         events={events}
         recent={recent}

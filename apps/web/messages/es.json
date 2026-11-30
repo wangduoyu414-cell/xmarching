@@ -153,7 +153,20 @@
     "heroPlate": "Temporada {year} · formación en X · ilustración",
     "jinbaoRole": "El reglamento incluye a Jinbao y Drum Corps Asia entre los organizadores, y a Xmarching Arts International como coorganizador.",
     "entryAcademy": "Cursos en línea, formación y viajes de estudio",
-    "entryCommunity": "Espectáculos, votaciones, clasificaciones y premios"
+    "entryCommunity": "Espectáculos, votaciones, clasificaciones y premios",
+    "door": {
+      "nextEvent": "Próximo",
+      "daysLeft": "{days, plural, =0 {Empieza hoy} one {Empieza en # día} other {Empieza en # días}}",
+      "registrationCloses": "Inscripción hasta el {date}",
+      "todayLesson": "Práctica de hoy",
+      "minutes": "{minutes, plural, other {# min}}",
+      "hotQuestion": "Lo más comentado",
+      "featuredExpert": "Experto destacado",
+      "fallbackEvent": "Ver los eventos de la temporada",
+      "fallbackLesson": "Empieza a practicar en la Academia",
+      "fallbackQuestion": "Mira de qué se habla",
+      "fallbackExpert": "Conoce a los expertos"
+    }
   },
   "status": {
     "NOT_OPEN": "Inscripción no abierta",
@@ -1059,7 +1072,11 @@
       "TEAM": "Bandas",
       "SHOW": "Espectáculos",
       "PERSON": "Personas",
-      "ORG": "Organizaciones"
+      "ORG": "Organizaciones",
+      "QUESTION": "Preguntas",
+      "GEAR": "Equipamiento",
+      "COURSE": "Cursos",
+      "LESSON": "Lecciones"
     },
     "resultCount": "{count, plural, one {# resultado} other {# resultados}} para «{q}»",
     "empty": "No hay resultados para «{q}». Prueba con otra palabra.",
@@ -1394,7 +1411,33 @@
     "review": "Resumen de temporada",
     "reviewSub": "Vídeos, votaciones y clasificaciones",
     "join": "Participa en la Academia",
-    "joinSub": "Preguntas, respuestas, clínicas y reclamaciones se hacen en la Academia"
+    "joinSub": "Preguntas, respuestas, clínicas y reclamaciones se hacen en la Academia",
+    "recommended": "Recomendado",
+    "latest": "Lo último",
+    "all": "Todo",
+    "searchPlaceholder": "Busca preguntas, bandas, espectáculos, equipo",
+    "ask": "Preguntar",
+    "filters": "Secciones",
+    "forYou": "Para ti",
+    "forYouMore": "Ver lo que sigues",
+    "brandContent": "Contenido de marca",
+    "sponsored": "Patrocinado",
+    "notInterested": "No me interesa",
+    "hiddenNote": "Oculto. Verás menos contenido así.",
+    "more": "Más",
+    "end": "Ya lo has visto todo.",
+    "emptyFeed": "Aún no hay nada. Prueba otra sección.",
+    "apply": "Postularse",
+    "views": "{count, plural, one {# visita} other {# visitas}}",
+    "type": {
+      "QUESTION": "Preguntas",
+      "SHOW": "Espectáculos",
+      "RESULT": "Resultados",
+      "OPPORTUNITY": "Oportunidades",
+      "GEAR": "Equipamiento",
+      "CARD": "Conocimiento",
+      "CLINIC": "Clínicas"
+    }
   },
   "qa": {
     "title": "Preguntas",

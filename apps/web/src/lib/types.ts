@@ -52,6 +52,10 @@ export type OrgList = ResponseData<'/api/v1/orgs', 'get'>;
 export type OrgCategory = ResponseData<'/api/v1/org-categories', 'get'>[number];
 export type Disclosure = ResponseData<'/api/v1/disclosures', 'get'>[number];
 export type CommunityOverview = ResponseData<'/api/v1/community/overview', 'get'>;
+/** 社区内容流（FR-48）：统一卡片，商业卡带 commercial 标注（FR-54） */
+export type ContentFeed = ResponseData<'/api/v1/community/feed', 'get'>;
+export type FeedItem = ContentFeed['items'][number];
+export type FeedType = Exclude<FeedItem['type'], 'COMMERCIAL'>;
 
 export type ProductCategory = ResponseData<'/api/v1/product-categories', 'get'>[number];
 export type ProductList = ResponseData<'/api/v1/products', 'get'>;

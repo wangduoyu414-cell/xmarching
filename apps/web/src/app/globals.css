@@ -245,6 +245,13 @@
     box-shadow: var(--shadow-card);
   }
 
+  /* 平卡：内容流、列表里的一行，不要顶线（一屏十几张时顶线太密） */
+  .card-flat {
+    border-radius: var(--radius-card);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
+  }
+
   /* 三角旗标签：分类、状态；移入轻摆 */
   .flag-tag {
     display: inline-flex;

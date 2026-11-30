@@ -26,6 +26,8 @@ const GROUP_SIZE = 5;
 const BROWSE: Partial<Record<SearchType, string>> = {
   EVENT: '/season',
   TEAM: '/teams',
+  QUESTION: '/community/questions',
+  GEAR: '/gear',
   ARTICLE: '/learning',
   PRODUCT: '/shop',
   EXPERT: '/experts',

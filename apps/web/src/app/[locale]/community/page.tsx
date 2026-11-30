@@ -1,26 +1,32 @@
-import {
-  ArrowUpRight,
-  BookOpen,
-  Building2,
-  Clapperboard,
-  Drum,
-  Megaphone,
-  MessagesSquare,
-  Trophy,
-  UsersRound,
-} from 'lucide-react';
+import { ArrowUpRight, PenLine, Search } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { FeedCard } from '@/components/community/FeedCard';
+import { ForYou } from '@/components/community/ForYou';
 import { SeasonClock } from '@/components/community/SeasonClock';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getCommunityOverview } from '@/lib/api';
+import { getCommunityFeed, getCommunityOverview } from '@/lib/api';
 import { alternateLanguages } from '@/lib/seo';
+import type { FeedType } from '@/lib/types';
 
-type Props = { params: Promise<{ locale: AppLocale }> };
+type Param = string | string[] | undefined;
+type Props = {
+  params: Promise<{ locale: AppLocale }>;
+  searchParams: Promise<Record<string, Param>>;
+};
+
+const FEED_TYPES: FeedType[] = [
+  'QUESTION',
+  'SHOW',
+  'RESULT',
+  'OPPORTUNITY',
+  'GEAR',
+  'CARD',
+  'CLINIC',
+];
+const one = (v: Param) => (Array.isArray(v) ? v[0] : v) || undefined;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -38,103 +44,212 @@ function beijingToday(): string {
 }
 
 /**
- * 社区首页（09 §3.5）：社区的前门。赛季时钟、本季真实计数、档案馆入口；
- * 问答、看片会、机会、装备榜随社区和装备模块开放后加入。提问、回答等参与在学堂完成。
+ * 社区首页（09 §3.5，按“打开就是内容”改版）：顶部搜索和“提问”，下面一排分区标签，
+ * 点哪个就在同一页换成哪类内容（地址跟着变，可以分享）。电脑右侧放赛季时钟、本季概况和档案馆。
+ * 信息流有尽头（09 §8.5）；商业内容由内容流按规则插入并标注（FR-54）。提问、回答在学堂完成。
  */
-export default async function CommunityPage({ params }: Props) {
+export default async function CommunityPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, tq, to, tg, format, overview] = await Promise.all([
+  const sp = await searchParams;
+  const tab = one(sp.tab) === 'latest' ? 'latest' : 'recommended';
+  const type = FEED_TYPES.find((x) => x === one(sp.type));
+  const [t, tg, format, overview, feed] = await Promise.all([
     getTranslations('community'),
-    getTranslations('qa'),
-    getTranslations('opportunity'),
     getTranslations('gear'),
     getFormatter(),
     getCommunityOverview(locale),
+    getCommunityFeed(locale, { tab, type, cursor: one(sp.cursor), browseId: one(sp.browseId) }),
   ]);
   if (!overview) notFound();
 
-  const counts = [
-    { key: 'activeTeams', value: overview.counts.activeTeams },
-    { key: 'shows', value: overview.counts.shows },
-    { key: 'answeredQuestions', value: overview.counts.answeredQuestions },
-    { key: 'newOrgs', value: overview.counts.newOrgs },
-  ] as const;
-  const entries = [
-    { href: '/teams', icon: UsersRound, title: t('teams'), sub: t('teamsSub') },
-    { href: '/orgs', icon: Building2, title: t('orgs'), sub: t('orgsSub') },
+  const query = (q: { tab?: string; type?: string; cursor?: string; browseId?: string }) => {
+    const s = new URLSearchParams();
+    for (const [k, v] of Object.entries(q))
+      if (v && !(k === 'tab' && v === 'recommended')) s.set(k, v);
+    const str = s.toString();
+    return `/community${str ? `?${str}` : ''}`;
+  };
+  // 数字只用真实数据，没有就不显示（09 §8.5）
+  const counts = (
+    [
+      ['activeTeams', overview.counts.activeTeams],
+      ['shows', overview.counts.shows],
+      ['answeredQuestions', overview.counts.answeredQuestions],
+      ['newOrgs', overview.counts.newOrgs],
+    ] as const
+  ).filter(([, v]) => v != null && v > 0);
+  const archive = [
+    { href: '/teams', icon: 'tenors', title: t('teams') },
+    { href: '/orgs', icon: 'marimba', title: t('orgs') },
+    { href: '/gear', icon: 'snare', title: tg('title') },
     ...(overview.yearbookPublished
       ? [
           {
             href: `/community/yearbook/${overview.year}`,
-            icon: BookOpen,
+            icon: 'flag',
             title: t('yearbook', { year: overview.year }),
-            sub: t('yearbookSub'),
           },
         ]
       : []),
-    { href: '/community/questions', icon: MessagesSquare, title: tq('title'), sub: tq('sub') },
-    { href: '/community/opportunities', icon: Megaphone, title: to('title'), sub: to('sub') },
-    { href: '/gear', icon: Drum, title: tg('title'), sub: tg('sub') },
-    { href: '/experts', icon: Trophy, title: t('experts'), sub: t('expertsSub') },
-    { href: '/review', icon: Clapperboard, title: t('review'), sub: t('reviewSub') },
+    { href: '/experts', icon: 'mace', title: t('experts') },
+    { href: '/review', icon: 'cymbals', title: t('review') },
   ];
+  const chip = (active: boolean) =>
+    active ? 'border-navy bg-navy text-white' : 'border-line bg-card text-ink hover:border-navy';
 
   return (
     <>
-      <PageHeader title={t('title')} en="Community" subtitle={t('sub')} />
-      <div className="container-content space-y-12 py-10 md:py-14">
-        <SeasonClock overview={overview} today={beijingToday()} />
+      <section className="border-b border-line bg-white">
+        <div className="container-content flex flex-wrap items-end justify-between gap-4 py-6">
+          <div>
+            <h1 className="font-serif text-3xl font-bold text-navy">{t('title')}</h1>
+            <p className="mt-1 text-sm text-muted">{t('sub')}</p>
+          </div>
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <form action={`/${locale}/search`} className="relative min-w-0 flex-1 sm:w-80">
+              <Search
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint"
+              />
+              <input
+                name="q"
+                type="search"
+                aria-label={t('searchPlaceholder')}
+                placeholder={t('searchPlaceholder')}
+                className="h-11 w-full rounded-[3px] border border-line bg-card pl-9 pr-3 text-sm"
+              />
+            </form>
+            {/* 提问在学堂完成（要填声部、水平、场景），学堂是同域的另一个应用，整页跳转 */}
+            <a href="/learn/community/ask" className="btn btn-navy h-11 shrink-0">
+              <PenLine aria-hidden="true" className="size-4" />
+              {t('ask')}
+            </a>
+          </div>
+        </div>
+      </section>
 
-        <section>
-          <SectionTitle title={t('counts')} en="This season" />
-          <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {counts.map((c) => (
-              <div key={c.key} className="card px-5 py-4">
-                <dt className="text-sm text-muted">{t(c.key)}</dt>
-                <dd className="mt-1 font-num text-3xl font-semibold text-navy">
-                  {c.value == null ? (
-                    <span className="text-xl text-faint" title={t('noData')}>
-                      —
-                    </span>
-                  ) : (
-                    format.number(c.value)
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+      <nav
+        aria-label={t('filters')}
+        className="sticky top-16 z-20 border-b border-line bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85"
+      >
+        <div className="container-content flex items-center gap-2 overflow-x-auto py-3">
+          {(['recommended', 'latest'] as const).map((x) => (
+            <Link
+              key={x}
+              href={query({ tab: x, type })}
+              aria-current={tab === x ? 'page' : undefined}
+              className={`shrink-0 border-b-2 px-1 py-1.5 text-sm font-semibold ${tab === x ? 'border-zhu text-navy' : 'border-transparent text-muted hover:text-navy'}`}
+            >
+              {t(x)}
+            </Link>
+          ))}
+          <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-line" />
+          <Link
+            href={query({ tab })}
+            aria-current={!type ? 'page' : undefined}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${chip(!type)}`}
+          >
+            {t('all')}
+          </Link>
+          {FEED_TYPES.map((x) => (
+            <Link
+              key={x}
+              href={query({ tab, type: x })}
+              aria-current={type === x ? 'page' : undefined}
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${chip(type === x)}`}
+            >
+              {t(`type.${x}`)}
+            </Link>
+          ))}
+        </div>
+      </nav>
 
-        <section>
-          <SectionTitle title={t('explore')} en="Archive" />
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {entries.map((e) => (
-              <li key={e.href}>
-                <Link
-                  href={e.href}
-                  className="card flex h-full items-start gap-4 px-5 py-5 transition-shadow hover:shadow-lift"
-                >
-                  <e.icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-navy" />
-                  <span className="min-w-0">
-                    <span className="block font-serif text-lg font-bold text-ink">{e.title}</span>
-                    <span className="mt-1 block text-sm text-muted">{e.sub}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="container-content py-8">
+        {/* 手机上内容优先：赛季时钟只留一行，平板以上显示完整时钟 */}
+        <div className="md:hidden">
+          <SeasonClock overview={overview} today={beijingToday()} variant="line" />
+        </div>
+        <div className="hidden md:block">
+          <SeasonClock overview={overview} today={beijingToday()} />
+        </div>
+        <div className="mt-4 grid gap-8 md:mt-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0 space-y-3">
+            <ForYou />
+            {feed?.items.length ? (
+              feed.items.map((item) => <FeedCard key={`${item.type}-${item.id}`} item={item} />)
+            ) : (
+              <p className="rounded-[4px] bg-surface px-5 py-8 text-center text-sm text-muted">
+                {t('emptyFeed')}
+              </p>
+            )}
+            {feed?.hasMore && feed.nextCursor ? (
+              <Link
+                href={query({
+                  tab,
+                  type,
+                  cursor: feed.nextCursor,
+                  browseId: feed.browseId ?? undefined,
+                })}
+                className="btn btn-ghost mx-auto mt-4 flex w-fit"
+              >
+                {t('more')}
+              </Link>
+            ) : (
+              feed &&
+              feed.items.length > 0 && (
+                <p className="pt-4 text-center text-sm text-faint">{t('end')}</p>
+              )
+            )}
+          </div>
 
-        <section className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-8">
-          <p className="text-sm text-muted">{t('joinSub')}</p>
-          {/* 学堂是同一域名下的另一个应用，跨应用要整页跳转 */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 同上 */}
-          <a href="/learn/community" className="btn btn-navy">
-            {t('join')}
-            <ArrowUpRight aria-hidden="true" className="size-4" />
-          </a>
-        </section>
+          <aside className="space-y-6 lg:sticky lg:top-36 lg:self-start">
+            {counts.length > 0 && (
+              <section>
+                <h2 className="font-serif font-bold text-navy">{t('counts')}</h2>
+                <dl className="mt-2 grid grid-cols-2 gap-2">
+                  {counts.map(([key, value]) => (
+                    <div key={key} className="rounded-[4px] bg-surface px-3 py-2">
+                      <dt className="text-xs text-muted">{t(key)}</dt>
+                      <dd className="font-num text-xl font-semibold text-navy">
+                        {format.number(value!)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+            <section>
+              <h2 className="font-serif font-bold text-navy">{t('explore')}</h2>
+              <ul className="mt-2 space-y-1">
+                {archive.map((a) => (
+                  <li key={a.href}>
+                    <Link
+                      href={a.href}
+                      className="flex items-center gap-3 rounded-[3px] px-2 py-2 text-sm text-ink hover:bg-surface hover:text-navy"
+                    >
+                      <svg aria-hidden="true" className="size-6 shrink-0 text-navy">
+                        <use href={`/art/instrument-icons.svg#${a.icon}`} />
+                      </svg>
+                      {a.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="border-t border-line pt-4 text-sm text-muted">
+              <p>{t('joinSub')}</p>
+              {/* 学堂是同域的另一个应用，整页跳转 */}
+              <a
+                href="/learn/community"
+                className="mt-2 inline-flex items-center gap-1 font-semibold text-navy"
+              >
+                {t('join')}
+                <ArrowUpRight aria-hidden="true" className="size-4" />
+              </a>
+            </section>
+          </aside>
+        </div>
       </div>
     </>
   );

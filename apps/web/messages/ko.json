@@ -153,7 +153,20 @@
     "heroPlate": "{year} 시즌 · X 대형 · 일러스트",
     "jinbaoRole": "대회 규정에는 진바오와 Drum Corps Asia가 주관 단체로, Xmarching이 협력 단체로 기재되어 있습니다.",
     "entryAcademy": "온라인 강좌, 연수와 탐방",
-    "entryCommunity": "공연, 투표, 순위와 수상"
+    "entryCommunity": "공연, 투표, 순위와 수상",
+    "door": {
+      "nextEvent": "다음 대회",
+      "daysLeft": "{days, plural, =0 {오늘 시작} other {# 일 남음}}",
+      "registrationCloses": "신청 마감 {date}",
+      "todayLesson": "오늘의 연습",
+      "minutes": "{minutes, plural, other {#분}}",
+      "hotQuestion": "이번 주 인기",
+      "featuredExpert": "이달의 전문가",
+      "fallbackEvent": "이번 시즌 대회 보기",
+      "fallbackLesson": "아카데미에서 연습 시작",
+      "fallbackQuestion": "지금 이야기되는 주제 보기",
+      "fallbackExpert": "연맹 전문가 만나기"
+    }
   },
   "status": {
     "NOT_OPEN": "신청 전",
@@ -1059,7 +1072,11 @@
       "TEAM": "악단",
       "SHOW": "공연",
       "PERSON": "인물",
-      "ORG": "기관"
+      "ORG": "기관",
+      "QUESTION": "질문과 답변",
+      "GEAR": "장비",
+      "COURSE": "강좌",
+      "LESSON": "레슨"
     },
     "resultCount": "‘{q}’ 검색 결과 {count}건",
     "empty": "‘{q}’에 대한 결과가 없습니다. 다른 검색어로 시도해 보세요.",
@@ -1394,7 +1411,33 @@
     "review": "시즌 리뷰",
     "reviewSub": "쇼 영상, 투표, 순위",
     "join": "학당에서 토론 참여",
-    "joinSub": "질문, 답변, 영상 리뷰, 인증은 학당에서 진행합니다"
+    "joinSub": "질문, 답변, 영상 리뷰, 인증은 학당에서 진행합니다",
+    "recommended": "추천",
+    "latest": "최신",
+    "all": "전체",
+    "searchPlaceholder": "질문, 악단, 공연, 장비 검색",
+    "ask": "질문하기",
+    "filters": "섹션",
+    "forYou": "나와 관련된 소식",
+    "forYouMore": "팔로우 전체 보기",
+    "brandContent": "브랜드 콘텐츠",
+    "sponsored": "후원",
+    "notInterested": "관심 없음",
+    "hiddenNote": "숨겼습니다. 이런 콘텐츠를 덜 보여 드릴게요.",
+    "more": "더 보기",
+    "end": "모두 확인했어요.",
+    "emptyFeed": "아직 콘텐츠가 없어요. 다른 섹션을 보세요.",
+    "apply": "지원하기",
+    "views": "{count, plural, other {조회 #회}}",
+    "type": {
+      "QUESTION": "질문과 답변",
+      "SHOW": "공연",
+      "RESULT": "성적",
+      "OPPORTUNITY": "기회",
+      "GEAR": "장비",
+      "CARD": "지식",
+      "CLINIC": "영상 클리닉"
+    }
   },
   "qa": {
     "title": "Q&A",

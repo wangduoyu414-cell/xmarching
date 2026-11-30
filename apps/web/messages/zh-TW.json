@@ -153,7 +153,20 @@
     "heroPlate": "{year} 賽季 · X 隊形 · 插畫",
     "jinbaoRole": "當屆章程列津寶公司和亞洲行進鼓樂聯盟為承辦單位，Xmarching 國際行進藝術聯盟為協辦單位。",
     "entryAcademy": "線上課程、培訓與研學",
-    "entryCommunity": "節目、投票、榜單與獲獎"
+    "entryCommunity": "節目、投票、榜單與獲獎",
+    "door": {
+      "nextEvent": "下一場",
+      "daysLeft": "{days, plural, =0 {今天開始} other {還有 # 天}}",
+      "registrationCloses": "報名截止 {date}",
+      "todayLesson": "今日練習",
+      "minutes": "{minutes, plural, other {# 分鐘}}",
+      "hotQuestion": "本週熱議",
+      "featuredExpert": "本月專家",
+      "fallbackEvent": "看本賽季全部賽事",
+      "fallbackLesson": "進入學堂開始練習",
+      "fallbackQuestion": "看看大家在討論什麼",
+      "fallbackExpert": "認識聯盟的專家"
+    }
   },
   "status": {
     "NOT_OPEN": "報名未開放",
@@ -1059,7 +1072,11 @@
       "TEAM": "樂團",
       "SHOW": "節目",
       "PERSON": "人物",
-      "ORG": "機構"
+      "ORG": "機構",
+      "QUESTION": "問答",
+      "GEAR": "裝備",
+      "COURSE": "課程",
+      "LESSON": "課時"
     },
     "resultCount": "找到 {count} 筆與「{q}」有關的結果",
     "empty": "沒有找到與「{q}」有關的內容，換個關鍵字試試。",
@@ -1394,7 +1411,33 @@
     "review": "賽季回顧",
     "reviewSub": "節目影片、投票與榜單",
     "join": "在學堂參與討論",
-    "joinSub": "提問、回答、看片會和認領都在學堂完成"
+    "joinSub": "提問、回答、看片會和認領都在學堂完成",
+    "recommended": "推薦",
+    "latest": "最新",
+    "all": "全部",
+    "searchPlaceholder": "搜問題、樂團、節目、裝備",
+    "ask": "提問",
+    "filters": "內容分區",
+    "forYou": "與你有關",
+    "forYouMore": "看我的關注",
+    "brandContent": "品牌內容",
+    "sponsored": "贊助",
+    "notInterested": "不感興趣",
+    "hiddenNote": "已隱藏，之後會少給你看這類內容。",
+    "more": "更多",
+    "end": "這些都看完了。",
+    "emptyFeed": "這裡還沒有內容，換個分區看看。",
+    "apply": "去投遞",
+    "views": "{count, plural, other {# 次瀏覽}}",
+    "type": {
+      "QUESTION": "問答",
+      "SHOW": "節目",
+      "RESULT": "成績",
+      "OPPORTUNITY": "機會",
+      "GEAR": "裝備",
+      "CARD": "知識",
+      "CLINIC": "看片會"
+    }
   },
   "qa": {
     "title": "問答",
