@@ -125,6 +125,9 @@ importers:
       pino:
         specifier: 10.4.0
         version: 10.4.0
+      prisma:
+        specifier: 7.10.1
+        version: 7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -143,6 +146,9 @@ importers:
       tls-sig-api-v2:
         specifier: 1.0.2
         version: 1.0.2
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
       ulid:
         specifier: 3.0.2
         version: 3.0.2
@@ -201,9 +207,6 @@ importers:
       prettier:
         specifier: 3.9.10
         version: 3.9.10
-      prisma:
-        specifier: 7.10.1
-        version: 7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       supertest:
         specifier: 7.3.1
         version: 7.3.1(supports-color@8.1.1)
@@ -213,9 +216,6 @@ importers:
       ts-node:
         specifier: 10.9.2
         version: 10.9.2(@types/node@26.6.6)(typescript@5.9.3)
-      tsx:
-        specifier: 4.23.15
-        version: 4.23.15
       typescript:
         specifier: 5.9.3
         version: 5.9.3

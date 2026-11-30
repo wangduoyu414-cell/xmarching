@@ -6,8 +6,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=xmarching-pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir /pnpm/store --network-concurrency 8 --fetch-timeout 300000
 COPY . .
-# Portable media tools are for local tests; runtime uses Debian ffmpeg/ffprobe.
-RUN pnpm build && rm -rf node_modules/.pnpm/ffmpeg-static@* node_modules/.pnpm/ffprobe-static@*
+# Runtime keeps migration/seed tools, but not compiler, tests or portable media binaries.
+RUN pnpm build && CI=true pnpm prune --prod
 
 FROM node:24.22.1-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates fontconfig fonts-noto-cjk ffmpeg && rm -rf /var/lib/apt/lists/*

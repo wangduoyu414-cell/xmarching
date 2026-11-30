@@ -17,6 +17,8 @@ docker compose --env-file server/.env -f deploy/docker-compose.yml up --build -d
 
 Docker Desktop 的命令若尚未进入当前终端 PATH，可先执行 `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"`。
 
+发布镜像编译后只保留生产依赖；Prisma CLI 和 tsx 属于运行依赖，供迁移和首次初始化使用。FFmpeg/ffprobe 使用镜像内系统工具，本机测试用的静态二进制不进入发布镜像。
+
 初始化脚本只在 `.env` 不存在时生成随机开发密钥，权限 0600，不打印密钥。初始管理员用户名在 `ADMIN_BOOTSTRAP_USERNAME`，密码在本机 `.env` 的 `ADMIN_BOOTSTRAP_PASSWORD`；首次登录必须改密。不要提交 `.env`。
 
 服务入口：API `http://localhost:3000/api/v1/health`；Swagger `http://localhost:3000/api/docs`；测试邮箱 `http://localhost:8025`。本地容器端口仅绑定 127.0.0.1，未向公网发布。MySQL 宿主机端口为 3307（容器内部 3306），避免占用本机已有实例。MinIO 仅用于本地开发，从固定的上游安全修复提交构建；首次启动需要下载 Go 工具链和编译，耗时较长。源码和许可证见 `deploy/minio/Dockerfile`，不作为生产部署方案。
