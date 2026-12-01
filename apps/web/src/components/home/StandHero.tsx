@@ -12,7 +12,7 @@ type Point = [x: number, y: number];
 /** d 打击乐（朱红）、b 铜管（藤黄）、g 旗舞（石青）：圆点按声部着色 */
 type Section = 'd' | 'b' | 'g';
 
-/** 插画坐标系：public/art/scenes/x-field.webp（1600 × 893）缩到 900 × 502 */
+/** 实景主图坐标系：public/art/scenes/x-field.webp（1600 × 893）缩到 900 × 502 */
 const W = 900;
 const H = 502;
 
@@ -22,52 +22,43 @@ const line = (from: Point, to: Point, count: number): Point[] =>
     Math.round(from[1] + ((to[1] - from[1]) * i) / (count - 1)),
   ]);
 
-/** 插画里 X 队形的队员：交点是鼓线，四条臂是铜管（各两列），外端是旗队。位置是示意，按插画目测 */
+/** 日场实景 X 队形的队员：交点是行进打击乐组，四条斜臂是铜管队列，四角外端是双色旗舞队员 */
 const PERFORMERS: { at: Point; section: Section }[] = [
   ...[
-    ...line([444, 150], [520, 205], 5),
-    ...line([468, 138], [545, 190], 5),
-    ...line([640, 205], [795, 150], 6),
-    ...line([655, 228], [805, 175], 5),
-    ...line([358, 318], [510, 272], 6),
-    ...line([385, 350], [500, 300], 4),
-    ...line([615, 300], [760, 398], 6),
-    ...line([650, 285], [770, 350], 4),
+    ...line([252, 184], [376, 232], 10),
+    ...line([524, 232], [650, 184], 10),
+    ...line([160, 360], [378, 282], 8),
+    ...line([520, 282], [746, 368], 8),
   ].map((at) => ({ at, section: 'b' as const })),
   ...(
     [
-      [528, 232],
-      [552, 246],
-      [576, 226],
-      [598, 250],
-      [622, 238],
-      [548, 268],
-      [574, 272],
-      [600, 272],
+      [450, 224],
+      [412, 250],
+      [451, 258],
+      [486, 250],
     ] as Point[]
   ).map((at) => ({ at, section: 'd' as const })),
   ...(
     [
-      [372, 165],
-      [348, 212],
-      [380, 240],
-      [316, 320],
-      [588, 140],
-      [646, 140],
-      [832, 198],
-      [775, 272],
-      [802, 405],
+      [232, 188],
+      [250, 178],
+      [652, 178],
+      [668, 188],
+      [102, 385],
+      [142, 352],
+      [765, 352],
+      [800, 392],
     ] as Point[]
   ).map((at) => ({ at, section: 'g' as const })),
 ];
 
-/** SET 1 插画原位；SET 2 一笔圆（按透视压扁，右上留缺口）；SET 3 三排横队（远排窄、近排宽）。
- * 几何常数按内置插画的 900×502 参照系写，换图后按新图的宽高等比换算 */
+/** SET 1 实景原位；SET 2 一笔圆（按透视压扁，右上留缺口）；SET 3 三排横队（远排窄、近排宽）。
+ * 几何常数按内置实景主图的 900×502 参照系写，换图后按新图的宽高等比换算 */
 function formations(s1: Point[], w: number, h: number): Point[][] {
   const kx = w / W;
   const ky = h / H;
   const count = s1.length;
-  const [cx, cy, rx, ry, from, to] = [580 * kx, 268 * ky, 230 * kx, 108 * ky, -50, 280];
+  const [cx, cy, rx, ry, from, to] = [450 * kx, 278 * ky, 250 * kx, 105 * ky, -50, 280];
   const angle = ([x, y]: Point) => {
     const a = (Math.atan2((y - cy) / ry, (x - cx) / rx) * 180) / Math.PI;
     return (((a - from) % 360) + 360) % 360;
@@ -80,9 +71,9 @@ function formations(s1: Point[], w: number, h: number): Point[][] {
       s2[index] = [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
     });
   const rows: [y: number, left: number, right: number][] = [
-    [205 * ky, 400 * kx, 760 * kx],
-    [275 * ky, 340 * kx, 820 * kx],
-    [350 * ky, 280 * kx, 880 * kx],
+    [210 * ky, 250 * kx, 650 * kx],
+    [280 * ky, 190 * kx, 710 * kx],
+    [360 * ky, 130 * kx, 770 * kx],
   ];
   const byDepth = s1.map(([x, y], index) => [y, x, index] as const).sort((a, b) => a[0] - b[0]);
   const s3: Point[] = new Array(count);
@@ -102,10 +93,10 @@ const DOT: Record<Section, string> = { d: 'fill-zhu', b: 'fill-teng-deep', g: 'f
 type LensSpot = { at: Point; scale: number; mark: Point };
 type Lens = 'all' | 'drums' | 'brass' | 'guard';
 const LENSES: Record<Lens, LensSpot> = {
-  all: { at: [450, 251], scale: 1, mark: [578, 245] },
-  drums: { at: [576, 248], scale: 2.2, mark: [576, 248] },
-  brass: { at: [432, 300], scale: 2, mark: [432, 300] },
-  guard: { at: [800, 285], scale: 2, mark: [806, 262] },
+  all: { at: [450, 251], scale: 1, mark: [451, 254] },
+  drums: { at: [450, 252], scale: 2.35, mark: [451, 254] },
+  brass: { at: [275, 320], scale: 2.15, mark: [270, 320] },
+  guard: { at: [790, 365], scale: 2.15, mark: [800, 382] },
 };
 
 /** 一幅主画面：图、坐标系、队员、镜头。后台配置了就用后台的（FR-24），否则用内置的 X 队形插画 */

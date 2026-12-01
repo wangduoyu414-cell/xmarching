@@ -1,6 +1,5 @@
 import { ArrowRight } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import { localPath } from '@/i18n/href';
 import { Link } from '@/i18n/navigation';
 import type { ExpertCard, HomeView } from '@/lib/types';
@@ -14,9 +13,8 @@ function daysUntil(iso: string): number {
 }
 
 /**
- * 内容门（替代原来的“五个入口”）：每格一张自家插画 + 一条真实内容，点内容直达，
- * 下面一行再进栏目。没有数据时退回到栏目说明，不显示空数字（09 §8.5）。
- * 插画来自日场素材包（乐器、人物半身像），和整站画风一致；移入时整项向前一步（齐步走）。
+ * 首页五扇内容门：统一采用 16:10 日场纪实摄影画幅 + 顶部 2px 群青线 + 01–05 码线编号，
+ * 每格承载一条真实动态内容（点标题进板块、点条目直达详情），无数据时优雅退回栏目导语。
  */
 export function ContentDoors({
   year,
@@ -36,9 +34,10 @@ export function ContentDoors({
 
   const items: {
     key: string;
+    index: string;
     title: string;
     en: string;
-    art: ReactNode;
+    photo: string;
     kicker?: string;
     main: { text: string; href: string; external?: boolean } | null;
     meta?: string;
@@ -47,9 +46,10 @@ export function ContentDoors({
   }[] = [
     {
       key: 'events',
+      index: '01',
       title: t('nav.events'),
       en: `Season ${year}`,
-      art: <Art src="/art/instruments/flag.webp" />,
+      photo: '/art/doors/events.webp',
       kicker: event ? t('home.door.nextEvent') : undefined,
       main: event ? { text: event.name, href: localPath(event.href) } : null,
       meta: event
@@ -71,9 +71,10 @@ export function ContentDoors({
     },
     {
       key: 'academy',
+      index: '02',
       title: t('nav.academy'),
       en: 'Academy',
-      art: <Art src="/art/instruments/snare.webp" />,
+      photo: '/art/doors/academy.webp',
       kicker: lesson ? t('home.door.todayLesson') : undefined,
       main: lesson ? { text: lesson.title, href: lesson.learnHref, external: true } : null,
       meta: lesson
@@ -93,26 +94,10 @@ export function ContentDoors({
     },
     {
       key: 'community',
+      index: '03',
       title: t('nav.community'),
       en: 'Community',
-      art: (
-        // 手机上插画栏只有 64px 宽，三个头像缩小、叠得更紧
-        <span aria-hidden="true" className="flex h-16 items-center sm:items-end">
-          {['students/01', 'teachers/02', 'students/04'].map((p, i) => (
-            // eslint-disable-next-line @next/next/no-img-element -- 静态插画头像
-            <img
-              key={p}
-              src={`/art/avatars/${p}.webp`}
-              alt=""
-              width={44}
-              height={44}
-              loading="lazy"
-              decoding="async"
-              className={`size-8 rounded-full bg-paper object-cover ring-2 ring-paper sm:size-11 ${i ? '-ml-4 sm:-ml-3' : ''}`}
-            />
-          ))}
-        </span>
-      ),
+      photo: '/art/doors/community.webp',
       kicker: question ? t('home.door.hotQuestion') : undefined,
       main: question ? { text: question.title, href: localPath(question.webHref) } : null,
       meta: question ? t('qa.answers', { count: question.answerCount }) : undefined,
@@ -121,9 +106,10 @@ export function ContentDoors({
     },
     {
       key: 'experts',
+      index: '04',
       title: t('nav.experts'),
       en: 'Hall of Fame',
-      art: <Art src="/art/instruments/mace.webp" />,
+      photo: '/art/doors/experts.webp',
       kicker: expert ? t('home.door.featuredExpert') : undefined,
       main: expert ? { text: expert.name, href: `/experts/${expert.id}` } : null,
       meta: expert?.title || undefined,
@@ -132,9 +118,10 @@ export function ContentDoors({
     },
     {
       key: 'about',
+      index: '05',
       title: t('nav.about'),
       en: 'About Us',
-      art: <Art src="/art/scenes/parade.webp" round />,
+      photo: '/art/doors/about.webp',
       main: null,
       fallback: t('home.entryAbout'),
       more: '/about',
@@ -143,14 +130,35 @@ export function ContentDoors({
 
   return (
     <section className="container-content py-10 md:py-14">
-      <Reveal as="ol" className="grid gap-y-6 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-5 lg:gap-0">
+      <Reveal
+        as="ol"
+        className="grid gap-y-6 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-5 lg:gap-x-5 lg:gap-y-0"
+      >
         {items.map((d) => (
-          <li
-            key={d.key}
-            className="flex gap-4 sm:block lg:border-l lg:border-navy/15 lg:px-5 lg:first:border-l-0 lg:first:pl-0"
-          >
-            <div className="w-16 shrink-0 sm:w-auto">{d.art}</div>
-            <div className="min-w-0 flex-1 sm:mt-4">
+          <li key={d.key} className="group/door flex items-start gap-4 sm:flex-col sm:gap-0">
+            <Link
+              href={d.more}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="relative aspect-[16/10] w-28 shrink-0 overflow-hidden rounded-card border-t-2 border-navy bg-navy/5 shadow-card ring-1 ring-line sm:w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- 静态纪实摄影门头图，本地预压 WebP */}
+              <img
+                src={d.photo}
+                alt=""
+                width={640}
+                height={400}
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover transition-transform duration-500 ease-march group-hover/door:scale-[1.04]"
+              />
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-navy/25 to-transparent" />
+              <span className="pointer-events-none absolute left-2 top-2 rounded-[2px] bg-navy/85 px-1.5 py-0.5 font-num text-[10px] font-semibold tracking-[0.14em] text-white backdrop-blur-[2px]">
+                {d.index}
+              </span>
+            </Link>
+
+            <div className="min-w-0 flex-1 sm:mt-3.5 sm:w-full">
               <Link
                 href={d.more}
                 className="group inline-flex items-baseline gap-2 text-navy transition-transform duration-200 ease-march hover:translate-x-1"
@@ -175,19 +183,19 @@ export function ContentDoors({
                     // 学堂是同域的另一个应用，整页跳转
                     <a
                       href={d.main.href}
-                      className="mt-0.5 block font-semibold leading-snug text-ink hover:text-navy hover:underline"
+                      className="mt-0.5 block text-sm font-semibold leading-snug text-ink hover:text-navy hover:underline"
                     >
                       <span className="line-clamp-2">{d.main.text}</span>
                     </a>
                   ) : (
                     <Link
                       href={d.main.href}
-                      className="mt-0.5 block font-semibold leading-snug text-ink hover:text-navy hover:underline"
+                      className="mt-0.5 block text-sm font-semibold leading-snug text-ink hover:text-navy hover:underline"
                     >
                       <span className="line-clamp-2">{d.main.text}</span>
                     </Link>
                   )}
-                  {d.meta && <span className="mt-1 block text-sm text-muted">{d.meta}</span>}
+                  {d.meta && <span className="mt-1 block text-xs text-muted">{d.meta}</span>}
                 </>
               ) : (
                 <span className="mt-2 block text-sm leading-relaxed text-muted">{d.fallback}</span>
@@ -197,21 +205,5 @@ export function ContentDoors({
         ))}
       </Reveal>
     </section>
-  );
-}
-
-function Art({ src, round = false }: { src: string; round?: boolean }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- 静态插画，来自日场素材包
-    <img
-      src={src}
-      alt=""
-      aria-hidden="true"
-      width={64}
-      height={64}
-      loading="lazy"
-      decoding="async"
-      className={round ? 'size-16 rounded-full object-cover' : 'h-16 w-auto object-contain'}
-    />
   );
 }
