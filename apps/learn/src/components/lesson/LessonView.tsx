@@ -142,7 +142,7 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
         {hasSidebar && (
           <aside
             aria-label="课程目录与要领"
-            className="mt-6 space-y-4 px-4 lg:sticky lg:top-16 lg:mt-0 lg:px-0"
+            className="mt-6 space-y-4 px-4 lg:sticky lg:top-[7.5rem] lg:mt-0 lg:px-0"
           >
             {tocLessons.length > 0 && slug && (
               <CourseToc

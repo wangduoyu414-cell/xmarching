@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useSyncExternalStore } from 'react';
 import { api, call, isUnauthenticated, type Me } from './client';
 
 /**
@@ -35,6 +36,22 @@ export function useMe() {
   return { me: query.data ?? null, loading: query.isPending, error: query.error };
 }
 
+/** 统一退出：同时清除官网与学堂共用的登录会话，并回到官网首页 */
+export function useLogout() {
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    try {
+      await call(() => api.POST('/api/v1/auth/logout'));
+    } catch {
+      // 会话可能已失效，照样清理本地状态
+    } finally {
+      setSignedInHint(false);
+      queryClient.clear();
+      if (typeof window !== 'undefined') window.location.href = siteHref('/');
+    }
+  }, [queryClient]);
+}
+
 /** 学堂内的路径加上 /learn，给官网的登录页当回跳地址 */
 export function learnPath(path: string): string {
   return '/learn' + (path === '/' ? '' : path);
@@ -47,5 +64,26 @@ export function loginHref(path: string): string {
 
 /** 官网页面（简体中文） */
 export function siteHref(path: string): string {
-  return '/zh-cn' + path;
+  return '/zh-cn' + (path === '/' ? '' : path);
+}
+
+/** 管理后台入口：优先读环境变量，否则按当前域名推导 */
+export function adminHref(): string {
+  const configured = process.env.NEXT_PUBLIC_ADMIN_ORIGIN;
+  if (configured) return configured.replace(/\/$/, '');
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname } = window.location;
+    if (hostname === 'xmarching.wangduoyu.online') return 'https://xmarching-admin.wangduoyu.online';
+    if (hostname === 'localhost' || hostname === '127.0.0.1')
+      return `${protocol}//${hostname}:3002`;
+    return `${protocol}//${hostname.replace(/^www\./, '').replace(/^([^.]+)/, '$1-admin')}`;
+  }
+  return 'https://xmarching-admin.wangduoyu.online';
+}
+
+const noopSubscribe = () => () => {};
+const defaultAdminHref = () => 'https://xmarching-admin.wangduoyu.online';
+
+export function useAdminHref(): string {
+  return useSyncExternalStore(noopSubscribe, adminHref, defaultAdminHref);
 }

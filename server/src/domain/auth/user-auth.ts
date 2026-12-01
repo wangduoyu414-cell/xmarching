@@ -344,11 +344,19 @@ export class UserAuth {
     let loginKey: string | undefined;
     if (input.method === 'PASSWORD') {
       if (!input.identifier || !input.password) throw new BizException('VALIDATION_FAILED');
-      const t = await this.codes.target(
-        input.identifier.type === 'PHONE' ? 'SMS' : 'EMAIL',
-        input.identifier.phone,
-        input.identifier.email,
-      );
+      const t =
+        input.identifier.type === 'USERNAME'
+          ? await (async () => {
+              const uname = input.identifier!.username?.trim().toLowerCase();
+              if (!uname || !/^[a-z0-9_.-]{2,50}$/.test(uname))
+                throw new BizException('VALIDATION_FAILED');
+              return { channel: 'EMAIL' as const, value: `${uname}@xmarching.local` };
+            })()
+          : await this.codes.target(
+              input.identifier.type === 'PHONE' ? 'SMS' : 'EMAIL',
+              input.identifier.phone,
+              input.identifier.email,
+            );
       proof = t;
       const key = 'user-login:' + sha256(t.value),
         ipKey = 'user-login-ip:' + sha256(req.ip ?? '');

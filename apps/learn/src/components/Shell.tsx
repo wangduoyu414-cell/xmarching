@@ -67,14 +67,14 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div
       className={clsx(
-        'min-h-dvh w-full',
+        'min-h-dvh w-full lg:pt-16',
         !hidesTabBar(pathname) && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0',
         !noSidebar && 'lg:pl-56 xl:pl-60',
       )}
     >
       <div
         className={clsx(
-          'mx-auto min-h-dvh w-full min-w-0',
+          'mx-auto min-h-dvh w-full min-w-0 lg:min-h-[calc(100dvh-4rem)]',
           isWorkbench(pathname) ? 'max-w-6xl' : 'max-w-[36rem]',
           wide ? 'lg:max-w-6xl' : 'lg:max-w-3xl',
           !noSidebar && 'lg:px-4 xl:px-6',

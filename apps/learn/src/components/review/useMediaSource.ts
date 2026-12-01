@@ -16,7 +16,7 @@ export function useMediaSource(
   useEffect(() => {
     const src = hlsUrl ?? url;
     if (!element || !src) return;
-    if (!hlsUrl || nativeHls(element)) {
+    if (!hlsUrl || !/\.m3u8(?:$|\?)/i.test(hlsUrl) || nativeHls(element)) {
       // 用 setAttribute：hook 的参数不直接改属性（React 编译器的规则）
       element.setAttribute('src', src);
       return;

@@ -62,7 +62,8 @@
     "share": "分享本頁",
     "copied": "連結已複製",
     "rules": "社區公約",
-    "disclosure": "利益關係說明"
+    "disclosure": "利益關係說明",
+    "adminConsole": "管理後台"
   },
   "home": {
     "pastEvents": "本季賽事回顧",
@@ -291,7 +292,13 @@
     "newPassword": "新密碼",
     "resetCodeSent": "如果此手機號碼或電子郵件已註冊，您會收到驗證碼。",
     "resetSubmit": "重設密碼",
-    "backToLogin": "返回登入"
+    "backToLogin": "返回登入",
+    "enterAcademy": "進入學堂",
+    "adminConsole": "管理後台",
+    "byAccount": "帳號 / 電子郵件",
+    "accountLabel": "帳號或電子郵件",
+    "accountPlaceholder": "輸入使用者名稱（如 admin）或電子郵件",
+    "invalidAccount": "請輸入有效的帳號或電子郵件"
   },
   "form": {
     "optional": "選填",

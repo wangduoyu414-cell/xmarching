@@ -4,13 +4,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { AppBar } from '@/components/AppBar';
 import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
-import { siteHref, useMe } from '@/lib/session';
+import { siteHref, useAdminHref, useLogout, useMe } from '@/lib/session';
 
 /**
  * 我的（09 §4.8）：身份切换、我的学习，以及回官网的账号、订单与报名。
@@ -21,7 +20,8 @@ export function MeView() {
   const personas = usePersonas(me);
   const learning = useMyLearning(me);
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const doLogout = useLogout();
+  const adminUrl = useAdminHref();
   const primary = primaryPersona(personas.data);
   const switchTo = useMutation({
     mutationFn: (persona: Persona) =>
@@ -37,17 +37,7 @@ export function MeView() {
     },
   });
   const logout = useMutation({
-    mutationFn: () => call(() => api.POST('/api/v1/auth/logout')),
-    onSettled: () => {
-      try {
-        localStorage.removeItem('xm_signed_in');
-      } catch {
-        // 忽略
-      }
-      // 清掉缓存的个人数据，回到未登录的首页
-      queryClient.clear();
-      router.replace('/');
-    },
+    mutationFn: () => doLogout(),
   });
 
   if (loading) return <Skeleton rows={4} />;
@@ -237,6 +227,7 @@ export function MeView() {
             ['订单', siteHref('/me/orders')],
             ['会员', siteHref('/me/membership')],
             ['账号与安全', siteHref('/me/security')],
+            ['管理后台', adminUrl],
           ].map(([label, href]) => (
             <li key={href}>
               <a

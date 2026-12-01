@@ -6,6 +6,7 @@ import { call, client, type AdminMe } from '../api';
 import { useAuth } from '../auth';
 import { CaptchaUnavailableError, getCaptchaTicket } from '../captcha';
 import { LogoMark } from '../components/Logo';
+import { WEB_ORIGIN } from '../config';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import './auth-pages.css';
@@ -142,6 +143,21 @@ export function LoginPage() {
               <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
                 {t('login.submit')}
               </Button>
+              <div
+                style={{
+                  marginTop: 18,
+                  paddingTop: 14,
+                  borderTop: '1px solid #eef2f6',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  gap: 16,
+                  fontSize: 13,
+                }}
+              >
+                <a href={`${WEB_ORIGIN}/zh-cn`}>{t('common.viewSite')}</a>
+                <span style={{ color: '#cbd5e1' }}>·</span>
+                <a href={`${WEB_ORIGIN}/learn`}>{t('common.viewAcademy')}</a>
+              </div>
             </Form>
           )}
         </div>

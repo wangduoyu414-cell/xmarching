@@ -184,6 +184,7 @@ export function TextField({
   label,
   type = 'text',
   autoComplete,
+  placeholder,
   optional,
   hint,
   disabled,
@@ -193,6 +194,7 @@ export function TextField({
   label: ReactNode;
   type?: string;
   autoComplete?: string;
+  placeholder?: string;
   optional?: boolean;
   hint?: ReactNode;
   disabled?: boolean;
@@ -210,6 +212,7 @@ export function TextField({
         id={id}
         type={type}
         autoComplete={autoComplete}
+        placeholder={placeholder}
         disabled={disabled}
         max={max}
         aria-invalid={Boolean(error)}

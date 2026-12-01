@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Dialog } from 'radix-ui';
 import { useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { adminOrigin } from '@/lib/admin-origin';
 import { useMe, useSession } from '@/lib/session';
 import type { SiteLocale } from '@/lib/types';
 import { DrillX } from '../brand/DrillX';
@@ -61,7 +62,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
             <ul className="divide-y divide-line border-y border-line">
               {items.map((item) => {
                 const active = isActive(pathname, item.href);
-                const directLearn = item.href === '/learning' && Boolean(me);
+                const directLearn = item.href === '/learning';
                 const linkClass = clsx(
                   'flex items-baseline gap-4 py-3.5 text-base font-medium',
                   active ? 'text-accent' : 'text-ink',
@@ -135,6 +136,13 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               >
                 {ta('myAccount')} · {me.nickname}
               </Link>
+              <a
+                href={adminOrigin()}
+                onClick={() => setOpen(false)}
+                className="rounded border border-line px-4 py-2.5 text-center text-sm font-medium text-ink hover:border-navy"
+              >
+                {ta('adminConsole')}
+              </a>
               <button
                 type="button"
                 onClick={async () => {
@@ -148,13 +156,22 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               </button>
             </div>
           ) : (
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className="mt-8 rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
-            >
-              {t('login')}
-            </Link>
+            <div className="mt-8 grid gap-3">
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
+              >
+                {t('login')}
+              </Link>
+              <a
+                href={adminOrigin()}
+                onClick={() => setOpen(false)}
+                className="rounded border border-line px-4 py-2.5 text-center text-sm font-medium text-muted hover:border-navy hover:text-navy"
+              >
+                {ta('adminConsole')}
+              </a>
+            </div>
           )}
         </Dialog.Content>
       </Dialog.Portal>

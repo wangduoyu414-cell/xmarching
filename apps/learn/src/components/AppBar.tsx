@@ -1,9 +1,10 @@
 'use client';
 
-import { ChevronLeft } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { siteHref } from '@/lib/session';
 
 /** 页顶栏：返回、标题、右侧操作。返回优先回上一页，直接打开时回到 fallback。 */
 export function AppBar({
@@ -17,7 +18,7 @@ export function AppBar({
 }) {
   const router = useRouter();
   return (
-    <header className="sticky top-0 z-30 flex h-12 items-center gap-1 border-b border-line bg-white/95 px-2 backdrop-blur">
+    <header className="sticky top-0 z-30 flex h-12 items-center gap-1 border-b border-line bg-white/95 px-2 backdrop-blur lg:top-16 lg:bg-paper/95">
       {back ? (
         <button
           type="button"
@@ -32,6 +33,15 @@ export function AppBar({
       )}
       <h1 className="title min-w-0 flex-1 truncate text-[1.0625rem]">{title}</h1>
       {right}
+      {!back && (
+        <a
+          href={siteHref('/')}
+          className="ml-1 inline-flex items-center gap-0.5 rounded-[3px] border border-line bg-surface/70 px-2 py-1 text-xs font-medium text-navy lg:hidden"
+        >
+          官网
+          <ArrowUpRight aria-hidden="true" className="size-3" />
+        </a>
+      )}
     </header>
   );
 }

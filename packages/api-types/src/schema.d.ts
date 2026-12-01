@@ -32847,9 +32847,10 @@ export interface components {
         };
         IdentifierDto: {
             /** @enum {string} */
-            type: "PHONE" | "EMAIL";
+            type: "PHONE" | "EMAIL" | "USERNAME";
             phone?: components["schemas"]["PhoneDto"];
             email?: string;
+            username?: string;
         };
         UserLoginDto: {
             /** @enum {string} */

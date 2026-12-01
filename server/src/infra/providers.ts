@@ -250,6 +250,23 @@ export class Providers {
     };
     if (env.get('STORAGE_PROVIDER') === 'OSS') this.storage = new AliyunOss(env);
     // MOCK state lives in works.video; it must survive application restarts.
+    const showcaseVideoCache = new Map<string, number>();
+    const hasShowcaseMp4 = async (id: string): Promise<boolean> => {
+      const cached = showcaseVideoCache.get(id);
+      if (cached && cached > Date.now()) return true;
+      try {
+        await this.s3.send(
+          new HeadObjectCommand({
+            Bucket: env.get('STORAGE_PUBLIC_BUCKET'),
+            Key: `showcase-videos/${id}.mp4`,
+          }),
+        );
+        showcaseVideoCache.set(id, Date.now() + 300_000);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     this.vod = {
       importMedia: async (input) => input.requestId,
       importedMedia: async ({ jobId }) =>
@@ -272,10 +289,16 @@ export class Providers {
       signSnapshotUrl: (url) => url,
       getVideoInfo: async (id) => ({
         status: /^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) ? 'READY' : 'FAILED',
-        durationSec: 4,
+        durationSec: (await hasShowcaseMp4(id)) ? 10 : 4,
       }),
       signPlayUrl: async (id, ttl) => {
         if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new BizException('NOT_FOUND');
+        if (await hasShowcaseMp4(id)) {
+          return {
+            hlsUrl: this.storage.publicUrl(`showcase-videos/${id}.mp4`),
+            expiresAt: new Date(Date.now() + ttl * 1000),
+          };
+        }
         const expires = Math.floor(Date.now() / 1000) + ttl;
         const url = `${env.get('APP_BASE_URL').replace(/\/$/, '')}/api/internal/mock-video/${id}/index.m3u8?expires=${expires}&signature=${mockVideoSignature(env, id, expires)}`;
         return {

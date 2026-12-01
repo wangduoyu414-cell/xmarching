@@ -62,7 +62,8 @@
     "share": "Partager cette page",
     "copied": "Lien copié",
     "rules": "Charte",
-    "disclosure": "Transparence"
+    "disclosure": "Transparence",
+    "adminConsole": "Console d’administration"
   },
   "home": {
     "pastEvents": "Épreuves passées de la saison",
@@ -291,7 +292,13 @@
     "newPassword": "Nouveau mot de passe",
     "resetCodeSent": "Si ce numéro ou cet e-mail est enregistré, vous recevrez un code.",
     "resetSubmit": "Réinitialiser",
-    "backToLogin": "Retour à la connexion"
+    "backToLogin": "Retour à la connexion",
+    "enterAcademy": "Accéder à l’Académie",
+    "adminConsole": "Console d’administration",
+    "byAccount": "Identifiant / E-mail",
+    "accountLabel": "Identifiant ou e-mail",
+    "accountPlaceholder": "Saisissez votre identifiant (ex. admin) ou e-mail",
+    "invalidAccount": "Veuillez saisir un identifiant ou un e-mail valide"
   },
   "form": {
     "optional": "Facultatif",

@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowUpRight,
   Bell,
   CalendarCheck,
   ChevronRight,
@@ -29,7 +30,7 @@ import {
   usePersonas,
 } from '@/lib/learn';
 import { liveWindow, useLiveList } from '@/lib/live';
-import { loginHref, useMe } from '@/lib/session';
+import { loginHref, siteHref, useMe } from '@/lib/session';
 
 const TEACHING: PersonaKind[] = [
   'TEACHER',
@@ -56,12 +57,19 @@ export function HomeView() {
 
   return (
     <main className="pb-10">
-      <header className="flex h-14 items-center justify-between px-4">
+      <header className="flex h-14 items-center justify-between px-4 lg:h-12">
         <span className="lg:hidden">
           <Wordmark />
         </span>
         <span className="hidden text-sm font-medium text-muted lg:inline">{greeting()}</span>
-        <span className="flex items-center">
+        <span className="flex items-center gap-1 lg:hidden">
+          <a
+            href={siteHref('/')}
+            className="inline-flex items-center gap-0.5 rounded-[3px] border border-line bg-white px-2.5 py-1 text-xs font-medium text-navy"
+          >
+            官网
+            <ArrowUpRight aria-hidden="true" className="size-3" />
+          </a>
           <Link
             href="/search"
             aria-label="搜索课程、问答和乐团"

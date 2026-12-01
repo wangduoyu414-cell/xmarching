@@ -10,6 +10,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, useRouter } from '@/i18n/navigation';
 import { isValidEmail, isValidPhone, returnTo } from '@/lib/account-rules';
+import { adminOrigin } from '@/lib/admin-origin';
 import { getCaptchaTicket } from '@/lib/captcha';
 import { api, call } from '@/lib/client';
 import { saveRegisterTicket, takeFlash, type FlashKey } from '@/lib/flash';
@@ -33,7 +34,10 @@ async function login(body: {
   phone?: PhoneValue;
   email?: string;
   code?: string;
-  identifier?: { type: 'PHONE'; phone: PhoneValue } | { type: 'EMAIL'; email: string };
+  identifier?:
+    | { type: 'PHONE'; phone: PhoneValue }
+    | { type: 'EMAIL'; email: string }
+    | { type: 'USERNAME'; username: string };
   password?: string;
 }) {
   try {
@@ -60,8 +64,8 @@ export function LoginForm({ from }: { from: string }) {
   const router = useRouter();
   const errorText = useErrorText();
   const { signedIn } = useSession();
-  const [mode, setMode] = useState<Mode>('code');
-  const [channel, setChannel] = useState<Channel>('SMS');
+  const [mode, setMode] = useState<Mode>('password');
+  const [channel, setChannel] = useState<Channel>('EMAIL');
   const [formError, setFormError] = useState<string | null>(null);
   const [flash, setFlashState] = useState<FlashKey | null>(null);
 
@@ -89,14 +93,22 @@ export function LoginForm({ from }: { from: string }) {
               path: ['phone', 'number'],
               message: tf('invalidPhone'),
             });
-          if (channel === 'EMAIL' && !isValidEmail(values.email))
-            ctx.addIssue({ code: 'custom', path: ['email'], message: tf('invalidEmail') });
+          if (channel === 'EMAIL') {
+            if (mode === 'password') {
+              const validAccount =
+                isValidEmail(values.email) || /^[A-Za-z0-9_.-]{2,50}$/.test(values.email);
+              if (!validAccount)
+                ctx.addIssue({ code: 'custom', path: ['email'], message: t('invalidAccount') });
+            } else if (!isValidEmail(values.email)) {
+              ctx.addIssue({ code: 'custom', path: ['email'], message: tf('invalidEmail') });
+            }
+          }
           if (mode === 'code' && !/^\d{6}$/.test(values.code))
             ctx.addIssue({ code: 'custom', path: ['code'], message: tf('invalidCode') });
           if (mode === 'password' && !values.password)
             ctx.addIssue({ code: 'custom', path: ['password'], message: tf('required') });
         }),
-    [channel, mode, tf],
+    [channel, mode, t, tf],
   );
 
   const form = useForm<Values>({
@@ -143,7 +155,11 @@ export function LoginForm({ from }: { from: string }) {
         : {
             method: 'PASSWORD',
             identifier:
-              channel === 'SMS' ? { type: 'PHONE', phone: values.phone } : { type: 'EMAIL', email },
+              channel === 'SMS'
+                ? { type: 'PHONE', phone: values.phone }
+                : email.includes('@')
+                  ? { type: 'EMAIL', email }
+                  : { type: 'USERNAME', username: email },
             password: values.password,
           };
     try {
@@ -169,8 +185,8 @@ export function LoginForm({ from }: { from: string }) {
   });
 
   const tabs: { value: Mode; label: string }[] = [
-    { value: 'code', label: t('codeLogin') },
     { value: 'password', label: t('passwordLogin') },
+    { value: 'code', label: t('codeLogin') },
   ];
 
   return (
@@ -205,13 +221,28 @@ export function LoginForm({ from }: { from: string }) {
           label={t('loginBy')}
           value={channel}
           onChange={(value) => switchTo({ channel: value })}
-          options={[
-            { value: 'SMS', label: t('byPhone') },
-            { value: 'EMAIL', label: t('byEmail') },
-          ]}
+          options={
+            mode === 'password'
+              ? [
+                  { value: 'EMAIL', label: t('byAccount') },
+                  { value: 'SMS', label: t('byPhone') },
+                ]
+              : [
+                  { value: 'SMS', label: t('byPhone') },
+                  { value: 'EMAIL', label: t('byEmail') },
+                ]
+          }
         />
         {channel === 'SMS' ? (
           <PhoneFields name="phone" label={t('phone')} />
+        ) : mode === 'password' ? (
+          <TextField
+            name="email"
+            type="text"
+            autoComplete="username"
+            label={t('accountLabel')}
+            placeholder={t('accountPlaceholder')}
+          />
         ) : (
           <TextField name="email" type="email" autoComplete="email" label={t('email')} />
         )}
@@ -248,6 +279,11 @@ export function LoginForm({ from }: { from: string }) {
             {t('goRegister')}
           </Link>
         </p>
+        <div className="border-t border-line pt-4 text-center text-xs text-muted">
+          <a href={adminOrigin()} className="font-medium text-navy hover:underline">
+            {t('adminConsole')} →
+          </a>
+        </div>
       </form>
     </FormProvider>
   );

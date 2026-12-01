@@ -62,7 +62,8 @@
     "share": "Compartir esta página",
     "copied": "Enlace copiado",
     "rules": "Normas",
-    "disclosure": "Transparencia"
+    "disclosure": "Transparencia",
+    "adminConsole": "Panel de administración"
   },
   "home": {
     "pastEvents": "Eventos de esta temporada",
@@ -291,7 +292,13 @@
     "newPassword": "Contraseña nueva",
     "resetCodeSent": "Si este teléfono o correo está registrado, recibirás un código.",
     "resetSubmit": "Restablecer contraseña",
-    "backToLogin": "Volver a iniciar sesión"
+    "backToLogin": "Volver a iniciar sesión",
+    "enterAcademy": "Ir a la Academia",
+    "adminConsole": "Panel de administración",
+    "byAccount": "Usuario / Correo",
+    "accountLabel": "Usuario o correo electrónico",
+    "accountPlaceholder": "Ingresa tu usuario (ej. admin) o correo",
+    "invalidAccount": "Ingresa un usuario o correo válido"
   },
   "form": {
     "optional": "Opcional",

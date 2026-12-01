@@ -62,7 +62,8 @@
     "share": "페이지 공유",
     "copied": "링크를 복사했습니다",
     "rules": "커뮤니티 규약",
-    "disclosure": "이해관계 고지"
+    "disclosure": "이해관계 고지",
+    "adminConsole": "관리자 콘솔"
   },
   "home": {
     "pastEvents": "이번 시즌 지난 대회",
@@ -291,7 +292,13 @@
     "newPassword": "새 비밀번호",
     "resetCodeSent": "가입된 휴대폰 번호나 이메일이면 인증번호를 받게 됩니다.",
     "resetSubmit": "비밀번호 재설정",
-    "backToLogin": "로그인으로 돌아가기"
+    "backToLogin": "로그인으로 돌아가기",
+    "enterAcademy": "아카데미 입장",
+    "adminConsole": "관리자 콘솔",
+    "byAccount": "계정 / 이메일",
+    "accountLabel": "아이디 또는 이메일",
+    "accountPlaceholder": "아이디(예: admin) 또는 이메일 입력",
+    "invalidAccount": "유효한 아이디 또는 이메일을 입력하세요"
   },
   "form": {
     "optional": "선택",

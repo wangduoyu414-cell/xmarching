@@ -22,6 +22,7 @@ export const en: Record<keyof typeof zh, string> = {
   'common.restored': 'Restored',
   'common.backHome': 'Back to dashboard',
   'common.viewSite': 'View website',
+  'common.viewAcademy': 'Open Academy',
   'common.logout': 'Sign out',
   'common.accountSecurity': 'Account security',
   'common.language': 'Language',

@@ -62,7 +62,8 @@
     "share": "Seite teilen",
     "copied": "Link kopiert",
     "rules": "Regeln",
-    "disclosure": "Offenlegung"
+    "disclosure": "Offenlegung",
+    "adminConsole": "Admin-Konsole"
   },
   "home": {
     "pastEvents": "Vergangene Veranstaltungen dieser Saison",
@@ -291,7 +292,13 @@
     "newPassword": "Neues Passwort",
     "resetCodeSent": "Wenn diese Telefonnummer oder E-Mail-Adresse registriert ist, erhalten Sie einen Code.",
     "resetSubmit": "Passwort zurücksetzen",
-    "backToLogin": "Zurück zur Anmeldung"
+    "backToLogin": "Zurück zur Anmeldung",
+    "enterAcademy": "Akademie öffnen",
+    "adminConsole": "Admin-Konsole",
+    "byAccount": "Benutzername / E-Mail",
+    "accountLabel": "Benutzername oder E-Mail",
+    "accountPlaceholder": "Benutzername (z. B. admin) oder E-Mail eingeben",
+    "invalidAccount": "Bitte gültigen Benutzernamen oder E-Mail eingeben"
   },
   "form": {
     "optional": "Optional",

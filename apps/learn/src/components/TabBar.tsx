@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Wordmark } from '@/components/AppBar';
 import { hidesSidebar, hidesTabBar } from '@/components/Shell';
 import { api, call } from '@/lib/client';
 import { useImUnread } from '@/lib/im';
@@ -38,7 +37,7 @@ import {
   usePersonas,
   useTabs,
 } from '@/lib/learn';
-import { loginHref, siteHref, useMe } from '@/lib/session';
+import { loginHref, useAdminHref, useLogout, useMe } from '@/lib/session';
 import { canManage, useScopes, workScopes } from '@/lib/teach';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -69,6 +68,8 @@ function isNavActive(pathname: string, path: string): boolean {
 export function TabBar() {
   const pathname = usePathname();
   const { me } = useMe();
+  const logout = useLogout();
+  const adminUrl = useAdminHref();
   const personas = usePersonas(me);
   const primary = primaryPersona(personas.data)?.persona;
   const tabs = useTabs(me, primary).data ?? DEFAULT_TABS;
@@ -177,10 +178,24 @@ export function TabBar() {
       {!hideDesktop && (
         <aside
           aria-label="学堂侧栏导航"
-          className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-56 lg:flex-col lg:border-r lg:border-line lg:bg-white xl:w-60"
+          className="hidden lg:fixed lg:bottom-0 lg:left-0 lg:top-16 lg:z-40 lg:flex lg:w-56 lg:flex-col lg:border-r lg:border-line lg:bg-white xl:w-60"
         >
-          <div className="flex h-14 items-center justify-between border-b border-line px-4">
-            <Wordmark />
+          <div className="flex h-12 items-center justify-between border-b border-line bg-surface/40 px-4">
+            <span className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-3 w-3.5 bg-navy [clip-path:polygon(0_0,100%_0,75%_50%,100%_100%,0_100%)]"
+              />
+              <span className="title text-sm text-navy">学堂工作区</span>
+            </span>
+            {primary && (
+              <Link
+                href="/me"
+                className="rounded-[2px] border border-line bg-white px-1.5 py-0.5 text-[11px] font-medium text-muted hover:border-navy hover:text-navy"
+              >
+                {PERSONA_LABEL[primary]}
+              </Link>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto px-3 py-4">
@@ -287,41 +302,61 @@ export function TabBar() {
 
           <div className="border-t border-line p-3">
             {me ? (
-              <Link
-                href="/me"
-                className="flex items-center gap-2.5 rounded-[3px] px-2 py-2 transition-colors hover:bg-surface"
-              >
-                <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-surface text-xs font-bold text-navy ring-1 ring-navy/30">
-                  {me.avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
-                    <img src={me.avatar.url} alt="" className="size-full object-cover" />
-                  ) : (
-                    [...me.nickname][0]
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-ink">
-                    {me.nickname}
+              <div className="space-y-1.5">
+                <Link
+                  href="/me"
+                  className="flex items-center gap-2.5 rounded-[3px] px-2 py-1.5 transition-colors hover:bg-surface"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-surface text-xs font-bold text-navy ring-1 ring-navy/30">
+                    {me.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
+                      <img src={me.avatar.url} alt="" className="size-full object-cover" />
+                    ) : (
+                      [...me.nickname][0]
+                    )}
                   </span>
-                  {primary && (
-                    <span className="block truncate text-xs text-muted">
-                      {PERSONA_LABEL[primary]}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-ink">
+                      {me.nickname}
                     </span>
-                  )}
-                </span>
-              </Link>
+                    {primary && (
+                      <span className="block truncate text-xs text-muted">
+                        {PERSONA_LABEL[primary]}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <a
+                    href={adminUrl}
+                    className="flex items-center justify-center gap-1 rounded-[3px] border border-line px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:border-navy hover:text-navy"
+                  >
+                    <span>管理后台</span>
+                    <ArrowUpRight aria-hidden="true" className="size-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="rounded-[3px] border border-line px-2 py-1.5 text-xs font-medium text-zhu transition-colors hover:border-zhu/40 hover:bg-zhu-soft/40"
+                  >
+                    退出登录
+                  </button>
+                </div>
+              </div>
             ) : (
-              <a href={loginHref(pathname)} className="btn btn-flag btn-sm w-full">
-                登录学堂
-              </a>
+              <div className="space-y-1.5">
+                <a href={loginHref(pathname)} className="btn btn-flag btn-sm w-full">
+                  登录学堂
+                </a>
+                <a
+                  href={adminUrl}
+                  className="flex items-center justify-between rounded-[3px] px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-navy"
+                >
+                  <span>进入管理后台</span>
+                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                </a>
+              </div>
             )}
-            <a
-              href={siteHref('/')}
-              className="mt-1.5 flex items-center justify-between rounded-[3px] px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-navy"
-            >
-              <span>返回 XMarching 官网</span>
-              <ArrowUpRight aria-hidden="true" className="size-3.5" />
-            </a>
           </div>
         </aside>
       )}

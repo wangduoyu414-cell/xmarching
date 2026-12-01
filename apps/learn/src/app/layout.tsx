@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { GlobalHeader } from '@/components/GlobalHeader';
 import { Shell } from '@/components/Shell';
 import { TabBar } from '@/components/TabBar';
 import { Providers } from './providers';
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="zh-CN">
       <body className="min-h-dvh bg-paper font-sans text-ink">
         <Providers>
+          <GlobalHeader />
           <Shell>{children}</Shell>
           <TabBar />
         </Providers>

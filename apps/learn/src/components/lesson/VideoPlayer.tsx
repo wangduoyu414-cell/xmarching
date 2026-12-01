@@ -27,7 +27,8 @@ export function VideoPlayer({
     if (!el) return;
     let destroy: (() => void) | undefined;
     let cancelled = false;
-    if (nativeHls(el)) el.src = src;
+    const isHls = /\.m3u8(?:$|\?)/i.test(src);
+    if (!isHls || nativeHls(el)) el.src = src;
     else
       void import('hls.js').then(({ default: Hls }) => {
         if (cancelled) return;

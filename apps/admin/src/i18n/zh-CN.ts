@@ -20,6 +20,7 @@ export const zh = {
   'common.restored': '已恢复',
   'common.backHome': '返回工作台',
   'common.viewSite': '查看官网',
+  'common.viewAcademy': '进入学堂',
   'common.logout': '退出登录',
   'common.accountSecurity': '账号安全',
   'common.language': '界面语言',

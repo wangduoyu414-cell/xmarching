@@ -1,11 +1,12 @@
 import {
   GlobalOutlined,
   LogoutOutlined,
+  ReadOutlined,
   SafetyCertificateOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { ProLayout, type MenuDataItem } from '@ant-design/pro-components';
-import { Dropdown, Tooltip } from 'antd';
+import { Dropdown } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from './auth';
 import { LogoMark } from './components/Logo';
@@ -44,11 +45,22 @@ export function AdminLayout() {
         sider: { colorMenuBackground: '#ffffff' },
       }}
       actionsRender={() => [
-        <Tooltip key="site" title={t('common.viewSite')}>
-          <a href={WEB_ORIGIN} target="_blank" rel="noreferrer" aria-label={t('common.viewSite')}>
-            <GlobalOutlined />
-          </a>
-        </Tooltip>,
+        <a
+          key="site"
+          href={`${WEB_ORIGIN}/zh-cn`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
+        >
+          <GlobalOutlined />
+          <span>{t('common.viewSite')}</span>
+        </a>,
+        <a
+          key="learn"
+          href={`${WEB_ORIGIN}/learn`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
+        >
+          <ReadOutlined />
+          <span>{t('common.viewAcademy')}</span>
+        </a>,
         <a
           key="lang"
           onClick={() => setLocale(locale === 'zh-CN' ? 'en' : 'zh-CN')}
@@ -66,6 +78,17 @@ export function AdminLayout() {
             menu={{
               items: [
                 {
+                  key: 'site',
+                  icon: <GlobalOutlined />,
+                  label: t('common.viewSite'),
+                },
+                {
+                  key: 'learn',
+                  icon: <ReadOutlined />,
+                  label: t('common.viewAcademy'),
+                },
+                { type: 'divider' },
+                {
                   key: 'security',
                   icon: <SafetyCertificateOutlined />,
                   label: t('common.accountSecurity'),
@@ -74,6 +97,8 @@ export function AdminLayout() {
                 { key: 'logout', icon: <LogoutOutlined />, label: t('common.logout') },
               ],
               onClick: async ({ key }) => {
+                if (key === 'site') window.location.href = `${WEB_ORIGIN}/zh-cn`;
+                if (key === 'learn') window.location.href = `${WEB_ORIGIN}/learn`;
                 if (key === 'security') navigate('/account/security');
                 if (key === 'logout') {
                   await logout();

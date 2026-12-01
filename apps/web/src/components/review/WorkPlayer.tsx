@@ -29,7 +29,8 @@ export function WorkPlayer({
   useEffect(() => {
     const element = video.current;
     if (!element || !source) return;
-    if (element.canPlayType('application/vnd.apple.mpegurl')) {
+    const isHls = /\.m3u8(?:$|\?)/i.test(source);
+    if (!isHls || element.canPlayType('application/vnd.apple.mpegurl')) {
       element.src = source;
       return;
     }

@@ -62,7 +62,8 @@
     "share": "Share this page",
     "copied": "Link copied",
     "rules": "Community Rules",
-    "disclosure": "Disclosures"
+    "disclosure": "Disclosures",
+    "adminConsole": "Admin Console"
   },
   "home": {
     "pastEvents": "Past events this season",
@@ -291,7 +292,13 @@
     "newPassword": "New password",
     "resetCodeSent": "If this phone number or email is registered, you will receive a code.",
     "resetSubmit": "Reset password",
-    "backToLogin": "Back to sign in"
+    "backToLogin": "Back to sign in",
+    "enterAcademy": "Open Academy",
+    "adminConsole": "Admin Console",
+    "byAccount": "Username / Email",
+    "accountLabel": "Username or email",
+    "accountPlaceholder": "Enter username (e.g. admin) or email",
+    "invalidAccount": "Enter a valid username or email"
   },
   "form": {
     "optional": "Optional",

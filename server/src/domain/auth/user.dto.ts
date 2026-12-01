@@ -51,13 +51,20 @@ export class VerifyDto {
   @ApiProperty() @Matches(/^\d{6}$/) code!: string;
 }
 export class IdentifierDto {
-  @ApiProperty({ enum: ['PHONE', 'EMAIL'] }) @IsIn(['PHONE', 'EMAIL']) type!: 'PHONE' | 'EMAIL';
+  @ApiProperty({ enum: ['PHONE', 'EMAIL', 'USERNAME'] })
+  @IsIn(['PHONE', 'EMAIL', 'USERNAME'])
+  type!: 'PHONE' | 'EMAIL' | 'USERNAME';
   @ApiPropertyOptional({ type: PhoneDto })
   @IsOptional()
   @ValidateNested()
   @Type(() => PhoneDto)
   phone?: PhoneDto;
   @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_.-]{2,50}$/)
+  username?: string;
 }
 export class UserLoginDto {
   @ApiProperty({ enum: ['SMS_CODE', 'EMAIL_CODE', 'PASSWORD'] })
