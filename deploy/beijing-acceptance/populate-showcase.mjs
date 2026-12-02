@@ -650,6 +650,12 @@ async function main() {
       });
     }
 
+    await db.region.upsert({
+      where: { code: 'CN-TJ' },
+      update: { enabled: true },
+      create: { code: 'CN-TJ', name: '天津', parentCode: 'CN', enabled: true },
+    });
+
     const schoolId = scId('school:baodi-marching');
     await db.school.upsert({
       where: { id: schoolId },
@@ -1949,6 +1955,11 @@ async function main() {
     ];
 
     for (const sub of clinicSubmissions) {
+      await db.work.update({
+        where: { id: cs.workId },
+        data: { showId: cs.showId },
+      });
+
       await db.clinicSubmission.upsert({
         where: { sessionId_workId: { sessionId: clinicSessionId, workId: sub.workId } },
         update: {
