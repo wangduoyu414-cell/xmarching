@@ -1839,7 +1839,7 @@ async function main() {
       await db.lessonTimeline.upsert({
         where: { lessonId: lId },
         update: {
-          format: packed.format,
+          format: packed.format ?? 'XM_TIMELINE_V1',
           cues,
           data,
           durationSec: packed.durationSec,
@@ -1849,7 +1849,7 @@ async function main() {
         create: {
           id: tlId,
           lessonId: lId,
-          format: packed.format,
+          format: packed.format ?? 'XM_TIMELINE_V1',
           cues,
           data,
           durationSec: packed.durationSec,
