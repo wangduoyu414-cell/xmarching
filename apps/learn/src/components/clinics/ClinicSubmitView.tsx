@@ -205,6 +205,8 @@ function SubmissionCard({
   const queryClient = useQueryClient();
   const [body, setBody] = useState('');
   const [anchorSec, setAnchorSec] = useState('0');
+  const [anchorDirty, setAnchorDirty] = useState(false);
+  const [playerSec, setPlayerSec] = useState(0);
   const [skillTag, setSkillTag] = useState('');
 
   const comments = useQuery({
@@ -263,19 +265,37 @@ function SubmissionCard({
         comments={comments.data?.items ?? []}
         layout="stacked"
         compact
-        onTimeSecChange={(sec) => setAnchorSec(String(sec))}
+        onTimeSecChange={(sec) => {
+          setPlayerSec(sec);
+          if (!anchorDirty) setAnchorSec(String(sec));
+        }}
       />
 
       {submission.canReview && (
         <div className="space-y-2 border-t border-line pt-3">
           <div className="grid grid-cols-2 gap-2">
             <label className="text-xs font-semibold">
-              时间锚点（秒）
+              <span className="flex items-center justify-between gap-2">
+                <span>时间锚点（秒）</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnchorSec(String(playerSec));
+                    setAnchorDirty(false);
+                  }}
+                  className="font-normal text-navy underline underline-offset-2 hover:text-zhu"
+                >
+                  取当前播放时间 ({playerSec}s)
+                </button>
+              </span>
               <input
                 type="number"
                 min={0}
                 value={anchorSec}
-                onChange={(e) => setAnchorSec(e.target.value)}
+                onChange={(e) => {
+                  setAnchorDirty(true);
+                  setAnchorSec(e.target.value);
+                }}
                 className="mt-1 block h-9 w-full rounded-[3px] border border-line bg-surface px-2 font-normal"
               />
             </label>

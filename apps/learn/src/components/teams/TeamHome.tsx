@@ -51,7 +51,7 @@ export function TeamHome({ membership }: { membership: Membership }) {
             {membership.sectionCode ? ` · ${sectionLabel(membership.sectionCode)}` : ''}
           </p>
           <a
-            href={siteHref(`/zh-cn/teams/${team.slug}`)}
+            href={siteHref(`/teams/${team.slug}`)}
             className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-navy"
           >
             本团公开主页

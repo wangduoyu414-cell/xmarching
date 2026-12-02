@@ -31,7 +31,7 @@ export function MarketView() {
   const list = (items.data?.items ?? []).filter((i) => kind === 'ALL' || i.kind === kind);
   return (
     <main className="pb-10">
-      <AppBar title="作品市场" />
+      <AppBar title="作品市场" back="/me" />
       {loading ? (
         <Skeleton />
       ) : !me ? (

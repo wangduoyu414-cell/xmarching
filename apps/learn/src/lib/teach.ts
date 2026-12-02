@@ -67,9 +67,11 @@ export function workScopes(roles: ScopeRole[]): WorkScope[] {
   return out;
 }
 
-/** 有学校、乐团或区域的管理角色时，工作台给出“学校与乐团管理”的入口 */
+/** 有学校、乐团或区域的管理角色（含教练）时，工作台给出“学校与乐团管理”的入口 */
 export function canManage(roles: ScopeRole[]): boolean {
-  return roles.some((r) => ['REGION_ADMIN', 'SCHOOL_ADMIN', 'TEAM_ADMIN'].includes(r.role));
+  return roles.some((r) =>
+    ['REGION_ADMIN', 'SCHOOL_ADMIN', 'TEAM_ADMIN', 'TEAM_COACH'].includes(r.role),
+  );
 }
 
 /** 北京时间的 datetime-local 值（YYYY-MM-DDTHH:mm）转成带时区的时间 */

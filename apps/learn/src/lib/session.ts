@@ -57,14 +57,45 @@ export function learnPath(path: string): string {
   return '/learn' + (path === '/' ? '' : path);
 }
 
-/** 登录、注册都在官网；登录后回到学堂当前页 */
-export function loginHref(path: string): string {
-  return `/zh-cn/login?from=${encodeURIComponent(learnPath(path))}`;
+const SITE_LOCALES = new Set(['zh-cn', 'zh-tw', 'en', 'ja', 'ko', 'es', 'fr', 'de']);
+
+function readSiteLocaleCookie(): string {
+  if (typeof document === 'undefined') return 'zh-cn';
+  const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=([^;]+)/);
+  const raw = match ? decodeURIComponent(match[1]!).trim().toLowerCase() : '';
+  return SITE_LOCALES.has(raw) ? raw : 'zh-cn';
 }
 
-/** 官网页面（简体中文） */
-export function siteHref(path: string): string {
-  return '/zh-cn' + (path === '/' ? '' : path);
+const defaultSiteLocale = () => 'zh-cn';
+
+/** 当前官网语言前缀（SSR 默认 zh-cn，客户端同步读取 NEXT_LOCALE Cookie） */
+export function useSiteLocale(): string {
+  return useSyncExternalStore(noopSubscribe, readSiteLocaleCookie, defaultSiteLocale);
+}
+
+/** 登录、注册都在官网；登录后回到学堂当前页 */
+export function loginHref(path: string, locale?: string): string {
+  const prefix = locale ?? readSiteLocaleCookie();
+  return `/${prefix}/login?from=${encodeURIComponent(learnPath(path))}`;
+}
+
+/** 官网页面（保留用户当前语言前缀） */
+export function siteHref(path: string, locale?: string): string {
+  const prefix = locale ?? readSiteLocaleCookie();
+  return `/${prefix}` + (path === '/' ? '' : path);
+}
+
+/** 仅管理员验收账号在消费端菜单中可见管理后台快捷入口，避免向普通学员和未成年人暴露 */
+export function canSeeAdminEntry(
+  me: Pick<Me, 'nickname' | 'email' | 'isMinor'> | null | undefined,
+): boolean {
+  if (!me || me.isMinor) return false;
+  const email = me.email?.address?.toLowerCase() ?? '';
+  return (
+    me.nickname.toLowerCase() === 'admin' ||
+    email === 'admin@xmarching.local' ||
+    (email.startsWith('ad') && email.endsWith('@xmarching.local'))
+  );
 }
 
 /** 管理后台入口：优先读环境变量，否则按当前域名推导 */

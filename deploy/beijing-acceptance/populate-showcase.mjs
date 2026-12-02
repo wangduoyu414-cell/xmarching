@@ -53,7 +53,7 @@ const VIDEO_DIR = args.videoDir
 const requireServer = createRequire(join(SERVER_DIR, 'package.json'));
 const dotenv = requireServer('dotenv');
 const argon2 = requireServer('argon2');
-const { PutObjectCommand } = requireServer('@aws-sdk/client-s3');
+const { PutBucketPolicyCommand, PutObjectCommand } = requireServer('@aws-sdk/client-s3');
 const { imageSize } = requireServer('image-size');
 
 if (existsSync(join(SERVER_DIR, '.env'))) {
@@ -333,6 +333,33 @@ async function main() {
     // -------------------------------------------------------------------------
     // 3. Helper to upload public WebP photos and showcase MP4 videos to MinIO
     // -------------------------------------------------------------------------
+    // Ensure public bucket policy allows anonymous GET for showcase-videos/* as well as standard prefixes
+    if (env.get('STORAGE_PROVIDER') === 'MOCK') {
+      const publicPrefixes = [
+        'avatar',
+        'content_image',
+        'banner_image',
+        'qr_code',
+        'document',
+        'showcase-videos',
+      ];
+      await providers.s3.send(
+        new PutBucketPolicyCommand({
+          Bucket: publicBucket,
+          Policy: JSON.stringify({
+            Version: '2012-10-17',
+            Statement: [
+              {
+                Effect: 'Allow',
+                Principal: '*',
+                Action: ['s3:GetObject'],
+                Resource: publicPrefixes.map((p) => `arn:aws:s3:::${publicBucket}/${p}/*`),
+              },
+            ],
+          }),
+        }),
+      );
+    }
     async function uploadPublicImage(relPath, zhAlt, enAlt, purpose = 'CONTENT_IMAGE') {
       const full = join(ART_DIR, relPath);
       if (!existsSync(full)) return null;
@@ -400,16 +427,6 @@ async function main() {
         new PutObjectCommand({
           Bucket: publicBucket,
           Key: objectKey,
-          Body: bytes,
-          ContentType: 'video/mp4',
-          CacheControl: 'public, max-age=604800',
-        }),
-      );
-      // Also store a readable alias key under showcase-videos/<filename> for direct inspection/embeds
-      await providers.s3.send(
-        new PutObjectCommand({
-          Bucket: publicBucket,
-          Key: `showcase-videos/${filename}`,
           Body: bytes,
           ContentType: 'video/mp4',
           CacheControl: 'public, max-age=604800',
@@ -738,7 +755,7 @@ async function main() {
 
     // ScopeRoles for admin (/teach + /manage)
     const scopes = [
-      [scId('scope:team-teacher'), 'TEACHER', 'TEAM', team.id, '乐团排练指导教师'],
+      [scId('scope:team-teacher'), 'TEAM_COACH', 'TEAM', team.id, '乐团排练指导教师'],
       [scId('scope:team-admin'), 'TEAM_ADMIN', 'TEAM', team.id, '乐团负责人'],
       [scId('scope:school-admin'), 'SCHOOL_ADMIN', 'SCHOOL', schoolId, '学校艺术中心管理员'],
     ];
@@ -1086,7 +1103,7 @@ async function main() {
         id: scId('gear-cat:main'),
         code: 'MARCHING_INSTRUMENTS',
         name: ltext('行进乐器与视觉道具', 'Marching Instruments & Visual Gear'),
-        sort: 1,
+        enabled: true,
       },
     });
     const gearSpecs = [
@@ -1096,11 +1113,19 @@ async function main() {
       ['carbon-6ft-guard-flag', '6 英尺碳纤配重旗杆与真丝旗', '6ft Carbon Weighted Guard Flag', 'COLOR_GUARD', img.gearFlag],
     ];
     const createdGearIds = [];
+    const sectionLabel = { PERCUSSION: '打击乐', BRASS: '铜管', COLOR_GUARD: '旗舞' };
     for (const [slug, zh, en, sec, coverId] of gearSpecs) {
+      // 与 server/prisma/seed/demo-gear.ts 一致：specs 是 [{ key, value }] 数组
+      const specs = [
+        { key: '品牌', value: 'XMarching × Jinbao' },
+        { key: '声部', value: sectionLabel[sec] ?? sec },
+        { key: '赛季', value: '2026' },
+      ];
       const gm = await db.gearModel.upsert({
         where: { slug },
         update: {
           name: ltext(zh, en),
+          specs,
           categoryCode: 'MARCHING_INSTRUMENTS',
           sectionCode: sec,
           imageFileIds: coverId ? [coverId] : [],
@@ -1114,7 +1139,7 @@ async function main() {
           sectionCode: sec,
           brandOrgId: org.id,
           name: ltext(zh, en),
-          specs: { brand: 'XMarching × Jinbao', section: sec, season: '2026' },
+          specs,
           imageFileIds: coverId ? [coverId] : [],
           status: 'PUBLISHED',
         },
@@ -1153,11 +1178,17 @@ async function main() {
       ['marching-rehearsal-kit', '行进乐手随行训练装备包（含节拍卡与护具）', 'Marching Rehearsal Kit & Instrument Cradle', 19800, img.merchKit],
       ['season-2026-enamel-pins', '2026 赛季声部徽章纪念礼盒', '2026 Section Enamel Pin Collector Set', 9800, img.awardsCover ?? img.merchApparel],
     ];
+    // 与 server/prisma/seed/demo.ts 一致：规格值带 code，SKU 用 { SIZE: code } 与 'SIZE=code'
+    const productSpecs = [
+      { code: 'SIZE', name: ltext('规格', 'Size'), values: [{ code: 'STD', name: ltext('标准款', 'Standard') }] },
+    ];
     for (const [slug, zh, en, priceCents, coverId] of merchItems) {
       const prod = await db.product.upsert({
         where: { slug },
         update: {
           name: ltext(zh, en),
+          specs: productSpecs,
+          badges: ['NEW'],
           images: coverId ? [coverId] : [],
           minPriceBase: priceCents,
           status: 'ON_SALE',
@@ -1173,28 +1204,22 @@ async function main() {
             '<p>Official 2026 XMarching season merchandise with Day-Field navy and gold trim.</p>',
           ),
           images: coverId ? [coverId] : [],
-          badges: [ltext('2026 赛季限定', '2026 Season')],
-          specs: [{ name: ltext('规格', 'Size'), values: [ltext('标准款', 'Standard')] }],
+          badges: ['NEW'],
+          specs: productSpecs,
           minPriceBase: priceCents,
           status: 'ON_SALE',
           seo: {},
           createdBy: adminUser.id,
         },
       });
+      // 每个商品一条标准款 SKU；按商品查找，避免截断后的 skuCode 在不同商品间撞车
+      const skuCode = `XM2026-${slug.toUpperCase()}`;
+      const skuData = { skuCode, priceBase: priceCents, stock: 50, enabled: true, specValues: { SIZE: 'STD' }, specKey: 'SIZE=STD' };
+      const existingSku = await db.productSku.findFirst({ where: { productId: prod.id } });
       await db.productSku.upsert({
-        where: { skuCode: `XM2026-${slug.slice(0, 12).toUpperCase()}` },
-        update: { priceBase: priceCents, stock: 50, enabled: true },
-        create: {
-          id: scId('sku:' + slug),
-          productId: prod.id,
-          skuCode: `XM2026-${slug.slice(0, 12).toUpperCase()}`,
-          specValues: { size: '标准款' },
-          specKey: 'size:标准款',
-          priceBase: priceCents,
-          priceOverrides: {},
-          stock: 50,
-          enabled: true,
-        },
+        where: { id: existingSku?.id ?? scId('sku:' + slug) },
+        update: skuData,
+        create: { id: scId('sku:' + slug), productId: prod.id, priceOverrides: {}, ...skuData },
       });
     }
 
@@ -1581,7 +1606,7 @@ async function main() {
         update: {
           title: ltext(c.zh, c.en),
           summary: ltext(c.summaryZh, c.summaryEn),
-          access: 'PUBLIC',
+          access: 'LOGIN',
           learnAccess: 'FREE',
           status: 'PUBLISHED',
           publishedAt: nowDate,
@@ -1600,7 +1625,7 @@ async function main() {
           description: ltext(c.summaryZh, c.summaryEn),
           coverFileId: c.cover,
           teacherId: expert.id,
-          access: 'PUBLIC',
+          access: 'LOGIN',
           learnAccess: 'FREE',
           learningSystem: 'XMarching 标准课程体系',
           status: 'PUBLISHED',
@@ -1672,7 +1697,7 @@ async function main() {
       update: {
         title: ltext('3D 互动跟练实验室：八拍步法与队列变换', '3D Interactive Drill & Movement Lab'),
         coverFileId: img.doorAcademy ?? img.fieldCover,
-        access: 'PUBLIC',
+        access: 'LOGIN',
         learnAccess: 'FREE',
         status: 'PUBLISHED',
         publishedAt: nowDate,
@@ -1694,7 +1719,7 @@ async function main() {
         ),
         coverFileId: img.doorAcademy ?? img.fieldCover,
         teacherId: expert.id,
-        access: 'PUBLIC',
+        access: 'LOGIN',
         learnAccess: 'FREE',
         learningSystem: 'XMarching 3D 互动实训',
         avatarId: 'drummer-01',
@@ -1755,26 +1780,29 @@ async function main() {
             actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
           })),
           narration: [{ from: 0, to: 8, text: { 'zh-CN': '保持上身挺拔，脚跟先落，对齐码线' } }],
+          practice: [{ from: 0, to: 32, type: 'follow_along' }],
         },
-        ...(k === 'quiz'
-          ? {
-              quizzes: [
-                {
-                  at: 8,
-                  prompt: { 'zh-CN': '第 1 拍迈出的是哪一只脚？' },
-                  options: [{ 'zh-CN': '左脚' }, { 'zh-CN': '右脚' }],
-                  answer: 0,
-                },
-              ],
-            }
-          : {}),
       };
-      const cues = [
-        { atSec: 0, label: '预备拍就位', beat: 0 },
-        { atSec: 5, label: '第 1 拍左脚起动', beat: 8 },
-        { atSec: 12, label: '队形抵达 B 点', beat: 24 },
-      ];
-      const packed = timelineContent('XM_TIMELINE_V1', cues, 20, data);
+      // 与 server/scripts/dev-batch5-preview.ts 相同的格式：timelineContent(cues, data)，
+      // cue 用 atMs/durationMs/kind，自测题放在 QUIZ cue 的 payload 里（data 不允许额外字段）。
+      const cues =
+        k === 'quiz'
+          ? [
+              {
+                atMs: 0,
+                durationMs: 20000,
+                kind: 'QUIZ',
+                label: '八拍预备拍节奏自测',
+                payload: [
+                  { key: 'question', value: '听完预备四拍后，第 1 拍迈出的是哪一只脚？' },
+                  { key: 'options', value: '["左脚","右脚"]' },
+                  { key: 'correctIndex', value: '0' },
+                  { key: 'explanation', value: '行进步法统一左脚起步。此自测答案公开，仅用于练习。' },
+                ],
+              },
+            ]
+          : [];
+      const packed = { cues, data, ...timelineContent(cues, data) };
 
       await db.lesson.upsert({
         where: { id: lId },
@@ -1783,7 +1811,7 @@ async function main() {
           stageId: labStageId,
           kind,
           title: ltext(titleZh, titleZh),
-          durationSec: 20,
+          durationSec: packed.durationSec,
           freePreview: true,
           timelineId: tlId,
           tips: ['可拖动 3D 场景旋转观察步幅与队形间距', '点击下方倍速按钮切换 0.5x 慢速跟练'],
@@ -1799,7 +1827,7 @@ async function main() {
           title: ltext(titleZh, titleZh),
           summary: ltext('互动三维时间轴实训课时', 'Interactive 3D timeline lesson'),
           video: { status: 'EMPTY' },
-          durationSec: 20,
+          durationSec: packed.durationSec,
           freePreview: true,
           timelineId: tlId,
           tips: ['可拖动 3D 场景旋转观察步幅与队形间距', '点击下方倍速按钮切换 0.5x 慢速跟练'],
@@ -1811,9 +1839,9 @@ async function main() {
       await db.lessonTimeline.upsert({
         where: { lessonId: lId },
         update: {
-          format: 'XM_TIMELINE_V1',
-          cues: packed.cues,
-          data: packed.data,
+          format: packed.format,
+          cues,
+          data,
           durationSec: packed.durationSec,
           checksum: packed.checksum,
           status: 'PUBLISHED',
@@ -1821,9 +1849,9 @@ async function main() {
         create: {
           id: tlId,
           lessonId: lId,
-          format: 'XM_TIMELINE_V1',
-          cues: packed.cues,
-          data: packed.data,
+          format: packed.format,
+          cues,
+          data,
           durationSec: packed.durationSec,
           checksum: packed.checksum,
           status: 'PUBLISHED',
@@ -1844,7 +1872,7 @@ async function main() {
         date: new Date(now + 4 * 86_400_000),
         expertPersonIds: [adminPerson.id],
         audience: 'PUBLIC',
-        status: 'OPEN',
+        status: 'PUBLISHED',
       },
       create: {
         id: clinicSessionId,
@@ -1853,7 +1881,7 @@ async function main() {
         mode: 'ASYNC',
         expertPersonIds: [adminPerson.id],
         audience: 'PUBLIC',
-        status: 'OPEN',
+        status: 'PUBLISHED',
       },
     });
 
@@ -1864,26 +1892,29 @@ async function main() {
         showId: showMap['dawn'],
         questions: '请专家重点点评斜线推进第 2 秒至第 8 秒区间内，中段队员的排面直线与间隔控制。',
         anchors: [
-          { atSec: 2, label: '斜线起步对齐点' },
-          { atSec: 5, label: '中段穿插间距检查' },
-          { atSec: 8, label: '定拍收势对齐' },
+          { startMs: 2000, set: '斜线起步对齐点' },
+          { startMs: 5000, set: '中段穿插间距检查' },
+          { startMs: 8000, set: '定拍收势对齐' },
         ],
         comments: [
           {
             id: scId('clinic:comment:diag-1'),
-            atSec: 2,
+            startMs: 2000,
+            set: '起步对齐',
             body: '【00:02 起步】外侧两位铜管队员第 1 拍步幅略大，建议统一用 22.5 英寸标准 8-to-5 步伐起步，避免斜线前端拉长。',
             tags: ['DRILL_ALIGNMENT', 'STEP_SIZE'],
           },
           {
             id: scId('clinic:comment:diag-2'),
-            atSec: 5,
+            startMs: 5000,
+            set: '中段穿插',
             body: '【00:05 中段】整体肩线保持得很好，目光保持平视前方参照点，不要低头看地面码线。',
             tags: ['POSTURE', 'DRILL_ALIGNMENT'],
           },
           {
             id: scId('clinic:comment:diag-3'),
-            atSec: 8,
+            startMs: 8000,
+            set: '定拍收势',
             body: '【00:08 定拍】最后两拍刹停非常干脆，铜管号口高度一致性达到决赛水准！',
             tags: ['HORN_CARRIAGE'],
           },
@@ -1895,19 +1926,21 @@ async function main() {
         showId: showMap['jinmen'],
         questions: '打击乐八拍横向蟹行步合练中，小鼓组左右手重音高度与横向移动稳定性如何进一步提升？',
         anchors: [
-          { atSec: 3, label: '横向交叉步起始' },
-          { atSec: 7, label: '强奏齐击定拍' },
+          { startMs: 3000, set: '横向交叉步起始' },
+          { startMs: 7000, set: '强奏齐击定拍' },
         ],
         comments: [
           {
             id: scId('clinic:comment:drum-1'),
-            atSec: 3,
+            startMs: 3000,
+            set: '蟹行步',
             body: '【00:03 蟹行步】前脚掌发力很稳，注意 3 号鼓手腰部随横移轻微起伏，核心再收紧 10% 鼓面会更平。',
             tags: ['CRAB_STEP', 'BATTERY'],
           },
           {
             id: scId('clinic:comment:drum-2'),
-            atSec: 7,
+            startMs: 7000,
+            set: '强奏定拍',
             body: '【00:07 强奏定拍】6 支小鼓起槌高度非常整齐，弱拍回弹控制在 3 英寸以内，声学颗粒感极佳！',
             tags: ['STICK_HEIGHT', 'UNISON'],
           },
@@ -1939,11 +1972,18 @@ async function main() {
         },
       });
       for (const c of sub.comments) {
+        const anchorJson = { startMs: c.startMs, set: c.set };
+        const personaJson = {
+          persona: 'TEACHER',
+          displayName: '陈明远（主指导）',
+          verificationStatus: 'VERIFIED',
+        };
         await db.comment.upsert({
           where: { id: c.id },
           update: {
             body: c.body,
-            anchor: { atSec: c.atSec },
+            anchor: anchorJson,
+            personaSnapshot: personaJson,
             skillTags: c.tags,
             visibility: 'PUBLIC',
             status: 'PUBLISHED',
@@ -1953,9 +1993,9 @@ async function main() {
             targetType: 'WORK',
             targetId: sub.workId,
             authorUserId: primaryUser.id,
-            personaSnapshot: { persona: 'TEACHER', displayName: '陈明远（主指导）', verified: true },
+            personaSnapshot: personaJson,
             body: c.body,
-            anchor: { atSec: c.atSec },
+            anchor: anchorJson,
             skillTags: c.tags,
             visibility: 'PUBLIC',
             clinicSessionId,
@@ -2212,7 +2252,7 @@ async function main() {
         status: 'REPLAY_READY',
         replayLessonId,
         replayVideoId: vod.V17 ?? null,
-        presentation: {},
+        presentation: { kind: 'NONE', positionSeconds: 0, playing: false },
         quizzes: [],
         createdBy: primaryUser.id,
       },
@@ -2242,7 +2282,7 @@ async function main() {
         startAt: new Date(now + 2 * 86_400_000),
         endAt: new Date(now + 2 * 86_400_000 + 5400_000),
         status: 'SCHEDULED',
-        presentation: {},
+        presentation: { kind: 'NONE', positionSeconds: 0, playing: false },
         quizzes: [],
         createdBy: primaryUser.id,
       },
@@ -2389,25 +2429,26 @@ async function main() {
       });
     }
 
-    // Streak Challenge + Open Opportunity
+    // Festival Challenge + Open Opportunity
     await db.challenge.upsert({
       where: { id: scId('challenge:120bpm-glide-7days') },
       update: {
-        status: 'ACTIVE',
+        kind: 'FESTIVAL',
+        status: 'OPEN',
         startAt: new Date(now - 2 * 86_400_000),
         endAt: new Date(now + 12 * 86_400_000),
       },
       create: {
         id: scId('challenge:120bpm-glide-7days'),
         title: '7 天 120 BPM 8-to-5 滑步与双击等高跟练打卡赛',
-        kind: 'STREAK',
+        kind: 'FESTIVAL',
         rules: '每日完成一节学堂核心视频课或 3D 跟练打卡，连续 7 天点亮 2026 赛季训练印章。',
         scopeType: 'PLATFORM',
         scopeId: 'PLATFORM',
         sectionCode: 'PERCUSSION',
         startAt: new Date(now - 2 * 86_400_000),
         endAt: new Date(now + 12 * 86_400_000),
-        status: 'ACTIVE',
+        status: 'OPEN',
       },
     });
 

@@ -14,7 +14,7 @@ async function run(){
     await client.send(new PutBucketLifecycleConfigurationCommand({Bucket:name,LifecycleConfiguration:{Rules:[...rules.filter(r=>r.ID!=='xmarching-pending'),{ID:'xmarching-pending',Filter:{Prefix:'pending/'},Status:'Enabled',Expiration:{Days:1}}]}}));
   }
   const bucket=process.env.STORAGE_PUBLIC_BUCKET;
-  const prefixes=['avatar','content_image','banner_image','qr_code','document'];
+  const prefixes=['avatar','content_image','banner_image','qr_code','document','showcase-videos'];
   // Pending uploads are never anonymously readable, even in the public bucket.
   await client.send(new PutBucketPolicyCommand({Bucket:bucket,Policy:JSON.stringify({Version:'2012-10-17',Statement:[{Effect:'Allow',Principal:'*',Action:['s3:GetObject'],Resource:prefixes.map(prefix=>`arn:aws:s3:::${bucket}/${prefix}/*`)}]})}));
   console.log('Local storage ready: published public prefixes; private pending area with one-day expiry');

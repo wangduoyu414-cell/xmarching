@@ -25,12 +25,14 @@ export interface DrillStageController {
   dispose: () => void;
 }
 
+/** 与官网/学堂日场声部四色严格对齐：朱红打击乐、藤黄铜管、石青旗舞、石绿指挥 */
 const SECTION_COLOR: Record<string, number> = {
-  PERCUSSION: 0x2c6fa8,
-  BRASS: 0xf2b33d,
-  GUARD: 0xd9452f,
-  CONDUCTOR: 0x1a3a5c,
-  PIT: 0x3f8a4f,
+  PERCUSSION: 0xd6402e,
+  BRASS: 0xe09b2d,
+  GUARD: 0x2f64b5,
+  CONDUCTOR: 0x2e8b57,
+  CONDUCTING: 0x2e8b57,
+  PIT: 0x1a3a5c,
 };
 
 function clamp01(x: number): number {
@@ -435,11 +437,32 @@ export function createAvatarStage(
     }
   };
 
+  let raf = 0;
+  let last = performance.now();
+  let disposed = false;
+  let interacting = false;
+
+  const schedule = () => {
+    if (disposed || raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  };
+
   controls.addEventListener('start', () => {
-    if (camMode === 'free') return;
-    camMode = 'free';
-    camEase = null;
-    onCameraFree?.();
+    interacting = true;
+    if (camMode !== 'free') {
+      camMode = 'free';
+      camEase = null;
+      onCameraFree?.();
+    }
+    schedule();
+  });
+  controls.addEventListener('change', () => {
+    schedule();
+  });
+  controls.addEventListener('end', () => {
+    interacting = false;
+    schedule();
   });
 
   const resize = () => {
@@ -448,15 +471,13 @@ export function createAvatarStage(
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    schedule();
   };
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   ro?.observe(container);
 
-  let raf = 0;
-  let last = performance.now();
-  let disposed = false;
-
   const frame = (now: number) => {
+    raf = 0;
     if (disposed) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -468,6 +489,7 @@ export function createAvatarStage(
         goTo(want);
       }
     }
+    let keepAnimating = interacting;
     if (camEase) {
       camEase.k = Math.min(1, camEase.k + dt / 0.55);
       const k =
@@ -482,21 +504,26 @@ export function createAvatarStage(
       camera.position.setFromSpherical(sphC).add(TARGET);
       camera.lookAt(TARGET);
       if (camEase.k >= 1) camEase = null;
+      else keepAnimating = true;
     } else if (controls.enabled) {
-      controls.update();
+      if (controls.update()) keepAnimating = true;
     } else {
       camera.lookAt(TARGET);
     }
     renderer.render(scene, camera);
-    raf = requestAnimationFrame(frame);
+    if (keepAnimating) schedule();
   };
-  raf = requestAnimationFrame(frame);
+  schedule();
 
   return {
     setBeat: (beat: number) => {
       currentBeat = Math.max(0, beat);
+      schedule();
     },
-    setCamera,
+    setCamera: (mode: AvatarCameraMode) => {
+      setCamera(mode);
+      schedule();
+    },
     dispose: () => {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -693,10 +720,30 @@ export function createDrillStage(
     }
   };
 
+  let raf = 0;
+  let last = performance.now();
+  let disposed = false;
+  let interacting = false;
+
+  const schedule = () => {
+    if (disposed || raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  };
+
   controls.addEventListener('start', () => {
+    interacting = true;
     camK = 1;
     camMode = 'free';
     onCameraFree?.();
+    schedule();
+  });
+  controls.addEventListener('change', () => {
+    schedule();
+  });
+  controls.addEventListener('end', () => {
+    interacting = false;
+    schedule();
   });
 
   const resize = () => {
@@ -705,15 +752,13 @@ export function createDrillStage(
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    schedule();
   };
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   ro?.observe(container);
 
-  let raf = 0;
-  let last = performance.now();
-  let disposed = false;
-
   const frame = (now: number) => {
+    raf = 0;
     if (disposed) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -728,6 +773,7 @@ export function createDrillStage(
       a.legs[1].rotation.x = -amp * Math.sin(Math.PI * currentBeat);
     });
 
+    let keepAnimating = interacting;
     const focus = actors[Math.min(Math.max(0, mySpot), actors.length - 1)];
     if (focus) {
       const p = focus.mesh.position;
@@ -739,8 +785,10 @@ export function createDrillStage(
         const h = focus.mesh.rotation.y;
         const fx = Math.sin(h);
         const fz = Math.cos(h);
-        camera.position.lerp(new THREE.Vector3(p.x - fx * 4.5, 3.0, p.z - fz * 4.5), 0.14);
+        const desired = new THREE.Vector3(p.x - fx * 4.5, 3.0, p.z - fz * 4.5);
+        camera.position.lerp(desired, 0.14);
         camera.lookAt(p.x + fx * 5, 1.15, p.z + fz * 5);
+        if (camera.position.distanceTo(desired) > 0.02) keepAnimating = true;
       }
     } else {
       ring.visible = false;
@@ -751,21 +799,27 @@ export function createDrillStage(
       if (camK < 1) {
         camK = Math.min(1, camK + dt / 0.55);
         camera.position.lerpVectors(camFrom, camTo, 1 - Math.pow(1 - camK, 3));
+        if (camK < 1) keepAnimating = true;
       }
-      controls.update();
+      if (controls.update()) keepAnimating = true;
     }
     renderer.render(scene, camera);
-    raf = requestAnimationFrame(frame);
+    if (keepAnimating) schedule();
   };
-  raf = requestAnimationFrame(frame);
+  schedule();
 
   return {
     setBeat: (beat: number) => {
       currentBeat = Math.max(0, beat);
+      schedule();
     },
-    setCamera,
+    setCamera: (mode: DrillCameraMode) => {
+      setCamera(mode);
+      schedule();
+    },
     setMySpot: (index: number) => {
       mySpot = index;
+      schedule();
     },
     dispose: () => {
       disposed = true;

@@ -24,7 +24,11 @@ export function useChangeLocale() {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
-  const change = (locale: AppLocale) => startTransition(() => router.replace(pathname, { locale }));
+  const change = (locale: AppLocale) =>
+    startTransition(() => {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(search ? `${pathname}${search}` : pathname, { locale });
+    });
   return { change, pending };
 }
 

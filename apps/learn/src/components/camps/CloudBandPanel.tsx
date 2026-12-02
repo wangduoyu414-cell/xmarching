@@ -36,6 +36,7 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [note, setNote] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
   const [uploadErr, setUploadErr] = useState('');
   const [durationSec, setDurationSec] = useState('15');
   const [edits, setEdits] = useState<Record<string, { offsetMs: string; gain: string }>>({});
@@ -77,9 +78,15 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
   const handleUpload = async (file: File) => {
     if (!rightsConfirmed) return;
     setUploading(true);
+    setUploadPct(0);
     setUploadErr('');
     try {
-      const fileId = await uploadMedia(file, 'CLOUD_BAND_MEDIA', () => {});
+      const fileId = await uploadMedia(
+        file,
+        file.name,
+        (ratio) => setUploadPct(Math.round(ratio * 100)),
+        'CLOUD_BAND_MEDIA',
+      );
       await call(() =>
         api.POST('/api/v1/cloud-band-tracks', {
           params: { header: { 'Idempotency-Key': idempotencyKey() } },
@@ -97,6 +104,7 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
       setUploadErr(errorText(err));
     } finally {
       setUploading(false);
+      setUploadPct(0);
     }
   };
 
@@ -201,7 +209,11 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
           className="btn btn-flag btn-sm disabled:opacity-50"
         >
           <Upload aria-hidden="true" className="size-4" />
-          {uploading ? '上传并提交中…' : '选择音视频上传分轨'}
+          {uploading
+            ? uploadPct > 0
+              ? `上传中 ${uploadPct}%…`
+              : '上传并提交中…'
+            : '选择音视频上传分轨'}
         </button>
         {uploadErr && <p className="text-xs text-zhu">{uploadErr}</p>}
       </div>

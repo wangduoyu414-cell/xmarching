@@ -33,10 +33,14 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
   // 打击乐 8 拍本机评测状态
   const [rhythmActive, setRhythmActive] = useState(false);
   const [rhythmStatus, setRhythmStatus] = useState('');
+  const [rhythmBeat, setRhythmBeat] = useState<{ phase: 'COUNTIN' | 'PLAY'; beat: number } | null>(
+    null,
+  );
   const [rhythmResult, setRhythmResult] = useState<{
     score: number;
     beatCount: number;
-    meanOffsetMs: number;
+    hitCount: number;
+    meanAbsOffsetMs: number;
   } | null>(null);
 
   useEffect(() => {
@@ -50,6 +54,34 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
     queryFn: () => call(() => api.GET('/api/v1/me/assessment-consents')),
     enabled: Boolean(me),
     retry: false,
+  });
+
+  const guardians = useQuery({
+    queryKey: ['guardian-bindings'],
+    queryFn: () => call(() => api.GET('/api/v1/me/guardian-bindings')),
+    enabled: Boolean(me?.isMinor),
+    retry: false,
+  });
+
+  const guardianRequests = useQuery({
+    queryKey: ['guardian-requests'],
+    queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
+    enabled: Boolean(me?.isMinor),
+    retry: false,
+  });
+
+  const askGuardian = useMutation({
+    mutationFn: ({ kind, guardianUserId }: { kind: 'CAMERA' | 'RAW_AUDIO'; guardianUserId: string }) =>
+      call(() =>
+        api.POST('/api/v1/me/guardian-requests', {
+          params: { header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { kind, guardianUserId },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['guardian-requests'] });
+      void queryClient.invalidateQueries({ queryKey: ['assessment-consents'] });
+    },
   });
 
   const history = useQuery({
@@ -116,6 +148,15 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
   const canRunCamera = Boolean(camConsent?.enabled && camConsent.accepted && !camBlockedMinor);
   const audioBlockedMinor = Boolean(
     audioConsent?.guardianRequired && !audioConsent.guardianApproved,
+  );
+  const approvedGuardian = (Array.isArray(guardians.data) ? guardians.data : []).find(
+    (g) => g.status === 'APPROVED',
+  );
+  const pendingCamReq = (guardianRequests.data ?? []).some(
+    (r) => r.kind === 'CAMERA' && r.status === 'PENDING',
+  );
+  const pendingAudioReq = (guardianRequests.data ?? []).some(
+    (r) => r.kind === 'RAW_AUDIO' && r.status === 'PENDING',
   );
 
   // 本地摄像头 6 秒姿态跟练采样（纯离屏画布分析，不上传任何画面帧）
@@ -192,10 +233,11 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
     }
   };
 
-  // 本地 Web Audio 8 拍打击乐节拍评测（默认仅计算数值偏差，不上传原始音频）
+  // 本地 Web Audio 4 拍预备 + 8 拍打击乐节拍评测（内置节拍器脉冲音，要求 ≥4 次有效击拍，避免静音误判高分）
   const runRhythmCheck = async () => {
     setRhythmStatus('');
     setRhythmResult(null);
+    setRhythmBeat(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setRhythmStatus('当前浏览器不支持麦克风音频分析，请在真机或桌面浏览器中授权麦克风。');
       return;
@@ -204,34 +246,72 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       streamRef.current = stream;
       setRhythmActive(true);
-      setRhythmStatus('请跟着 8 拍（80 BPM）匀速轻击桌面或练习垫…');
+      setRhythmStatus('预备拍 1–4 即将响起，请在第 5 声起跟随 8 拍（80 BPM）匀速轻击练习垫…');
 
       const audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
       const src = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
       src.connect(analyser);
       const buf = new Uint8Array(analyser.fftSize);
 
+      const playClick = (accent: boolean) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = accent ? 1568 : 1046;
+        const now = audioCtx.currentTime;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(accent ? 0.28 : 0.16, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      };
+
       const beatIntervalMs = 750; // 80 BPM
+      const countInBeats = 4;
+      const playBeats = 8;
+      const countInMs = beatIntervalMs * countInBeats;
+      const totalMs = beatIntervalMs * (countInBeats + playBeats);
       const start = performance.now();
       const offsets: number[] = [];
-      let lastPeakAt = 0;
+      let lastPeakAt = -1000;
+      let lastSoundedBeat = -1;
 
       await new Promise<void>((resolve) => {
         const timer = window.setInterval(() => {
           const elapsed = performance.now() - start;
-          analyser.getByteTimeDomainData(buf);
-          let peak = 0;
-          for (let i = 0; i < buf.length; i += 1) {
-            peak = Math.max(peak, Math.abs(buf[i]! - 128));
+          const beatIdx = Math.floor(elapsed / beatIntervalMs);
+          if (beatIdx !== lastSoundedBeat && beatIdx < countInBeats + playBeats) {
+            lastSoundedBeat = beatIdx;
+            if (beatIdx < countInBeats) {
+              playClick(beatIdx === 0);
+              setRhythmBeat({ phase: 'COUNTIN', beat: beatIdx + 1 });
+            } else {
+              const pBeat = beatIdx - countInBeats + 1;
+              playClick(pBeat === 1 || pBeat === 5);
+              setRhythmBeat({ phase: 'PLAY', beat: pBeat });
+              if (pBeat === 1) setRhythmStatus('开始采样！请跟着节拍器稳定敲击 8 拍…');
+            }
           }
-          if (peak > 16 && elapsed - lastPeakAt > 350) {
-            lastPeakAt = elapsed;
-            const nearestBeat = Math.round(elapsed / beatIntervalMs) * beatIntervalMs;
-            offsets.push(Math.round(elapsed - nearestBeat));
+
+          if (elapsed >= countInMs - 120) {
+            const playElapsed = elapsed - countInMs;
+            analyser.getByteTimeDomainData(buf);
+            let peak = 0;
+            for (let i = 0; i < buf.length; i += 1) {
+              peak = Math.max(peak, Math.abs(buf[i]! - 128));
+            }
+            if (peak > 18 && playElapsed - lastPeakAt > 360) {
+              lastPeakAt = playElapsed;
+              const nearestBeat = Math.round(playElapsed / beatIntervalMs) * beatIntervalMs;
+              offsets.push(Math.round(playElapsed - nearestBeat));
+            }
           }
-          if (elapsed >= beatIntervalMs * 8) {
+
+          if (elapsed >= totalMs) {
             window.clearInterval(timer);
             resolve();
           }
@@ -242,16 +322,35 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
       streamRef.current = null;
       await audioCtx.close();
       setRhythmActive(false);
+      setRhythmBeat(null);
 
-      const meanOffsetMs = offsets.length
-        ? Math.round(offsets.reduce((s, v) => s + v, 0) / offsets.length)
-        : 0;
-      const absErr = Math.abs(meanOffsetMs);
-      const score = Math.max(60, Math.min(98, Math.round(96 - absErr * 0.25)));
-      setRhythmResult({ score, beatCount: 8, meanOffsetMs });
-      setRhythmStatus('8 拍节奏采样完成（仅计算本机数值，未保存原录音）。');
+      if (offsets.length < 4) {
+        setRhythmStatus(
+          `仅检测到 ${offsets.length} 次有效击拍（至少需 4 次），请靠近麦克风跟随节拍器重新敲击。`,
+        );
+        return;
+      }
+
+      const meanAbsOffsetMs = Math.round(
+        offsets.reduce((s, v) => s + Math.abs(v), 0) / offsets.length,
+      );
+      const hitRatio = Math.min(1, offsets.length / playBeats);
+      const score = Math.max(
+        40,
+        Math.min(99, Math.round((98 - meanAbsOffsetMs * 0.28) * (0.65 + 0.35 * hitRatio))),
+      );
+      setRhythmResult({
+        score,
+        beatCount: playBeats,
+        hitCount: offsets.length,
+        meanAbsOffsetMs,
+      });
+      setRhythmStatus(
+        `8 拍评测完成：命中 ${offsets.length}/8 拍，平均绝对偏差 ${meanAbsOffsetMs}ms（未保存原录音）。`,
+      );
     } catch {
       setRhythmActive(false);
+      setRhythmBeat(null);
       setRhythmStatus('未获取到麦克风权限或当前设备无可用麦克风。');
     }
   };
@@ -262,7 +361,7 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
         <div>
           <h3 className="title text-base text-navy">本机自测（摄像头 / 打击乐 8 拍）</h3>
           <p className="mt-0.5 text-xs text-muted">
-            检测全部在设备本地完成，仅上报得分与指标（标为 CLIENT_REPORTED）。
+            检测全部在本机浏览器完成，不上传视频帧或原录音，仅保存本机测算得分与指标。
           </p>
         </div>
         <div role="tablist" className="flex gap-1.5">
@@ -305,9 +404,30 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
               </p>
               <p className="mt-1 leading-relaxed text-muted">{camConsent.notice}</p>
               {camBlockedMinor ? (
-                <p className="mt-1.5 font-semibold text-zhu">
-                  未成年账号需要先由家长在“我的孩子”中开启摄像头授权，方可进行本机姿态检测。
-                </p>
+                <div className="mt-1.5 space-y-2">
+                  <p className="font-semibold text-zhu">
+                    未成年账号需要先由家长同意摄像头授权，方可进行本机姿态检测。
+                  </p>
+                  {pendingCamReq ? (
+                    <p className="text-muted">已向家长发出授权申请，请家长在“我的孩子”中同意。</p>
+                  ) : approvedGuardian ? (
+                    <button
+                      type="button"
+                      disabled={askGuardian.isPending}
+                      onClick={() =>
+                        askGuardian.mutate({
+                          kind: 'CAMERA',
+                          guardianUserId: approvedGuardian.guardianUserId,
+                        })
+                      }
+                      className="btn btn-navy btn-sm"
+                    >
+                      {askGuardian.isPending ? '发送申请中…' : '向家长申请开启摄像头授权'}
+                    </button>
+                  ) : (
+                    <p className="text-muted">请先在“我的”页面邀请家长绑定后再申请授权。</p>
+                  )}
+                </div>
               ) : !camConsent.enabled ? (
                 <p className="mt-1.5 text-muted">当前站点/乐团策略暂未开放摄像头跟练授权。</p>
               ) : (
@@ -388,9 +508,28 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
               </p>
               <p className="mt-1 leading-relaxed text-muted">{audioConsent.notice}</p>
               {audioBlockedMinor ? (
-                <p className="mt-1.5 font-semibold text-teng-deep">
-                  未成年账号未获家长开启原始录音权限时，仅上报节拍数值，不保存原录音。
-                </p>
+                <div className="mt-1.5 space-y-2">
+                  <p className="font-semibold text-teng-deep">
+                    未成年账号未获家长开启原始录音权限时，仅上报节拍数值，不保存原录音。
+                  </p>
+                  {pendingAudioReq ? (
+                    <p className="text-muted">已向家长发出录音授权申请，等待家长同意。</p>
+                  ) : approvedGuardian ? (
+                    <button
+                      type="button"
+                      disabled={askGuardian.isPending}
+                      onClick={() =>
+                        askGuardian.mutate({
+                          kind: 'RAW_AUDIO',
+                          guardianUserId: approvedGuardian.guardianUserId,
+                        })
+                      }
+                      className="btn btn-ghost btn-sm"
+                    >
+                      {askGuardian.isPending ? '发送申请中…' : '向家长申请开启录音授权'}
+                    </button>
+                  ) : null}
+                </div>
               ) : !audioConsent.enabled ? (
                 <p className="mt-1.5 text-muted">
                   当前策略默认不保存原始录音，仅在本机分析并上报节拍数值。
@@ -416,6 +555,22 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
             </div>
           )}
 
+          {rhythmBeat && (
+            <div className="flex items-center gap-3 rounded-[3px] border border-navy/20 bg-surface px-3 py-2 text-xs">
+              <span
+                className={clsx(
+                  'rounded-[2px] px-2 py-0.5 font-semibold text-white',
+                  rhythmBeat.phase === 'COUNTIN' ? 'bg-teng-deep' : 'bg-zhu',
+                )}
+              >
+                {rhythmBeat.phase === 'COUNTIN' ? '预备拍' : '采样中'}
+              </span>
+              <span className="font-num text-base font-bold text-navy">
+                第 {rhythmBeat.beat} / {rhythmBeat.phase === 'COUNTIN' ? 4 : 8} 拍
+              </span>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -424,7 +579,7 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
               className="btn btn-flag btn-sm disabled:opacity-50"
             >
               <Mic aria-hidden="true" className="size-4" />
-              {rhythmActive ? '8 拍采集中…' : '开始本机 8 拍打击乐评测'}
+              {rhythmActive ? '跟拍采集中…' : '开始本机 8 拍打击乐评测'}
             </button>
             {rhythmResult && (
               <button
@@ -434,10 +589,14 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
                   report.mutate({
                     kind: 'RHYTHM',
                     score: rhythmResult.score,
-                    completion: 100,
+                    completion: Math.min(
+                      100,
+                      Math.round((rhythmResult.hitCount / rhythmResult.beatCount) * 100),
+                    ),
                     metrics: [
                       { key: 'beatCount', value: String(rhythmResult.beatCount) },
-                      { key: 'meanOffsetMs', value: String(Math.round(rhythmResult.meanOffsetMs)) },
+                      { key: 'hitCount', value: String(rhythmResult.hitCount) },
+                      { key: 'meanOffsetMs', value: String(rhythmResult.meanAbsOffsetMs) },
                     ],
                   })
                 }
@@ -445,7 +604,7 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
               >
                 {report.isPending
                   ? '保存中…'
-                  : `记录本次得分（${rhythmResult.score} 分 · 偏差 ${rhythmResult.meanOffsetMs}ms）`}
+                  : `记录本次得分（${rhythmResult.score} 分 · 平均偏差 ${rhythmResult.meanAbsOffsetMs}ms）`}
               </button>
             )}
           </div>
@@ -456,7 +615,7 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
       {report.isSuccess && (
         <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-lv-deep">
           <CheckCircle2 aria-hidden="true" className="size-4" />
-          已保存本机自测记录（CLIENT_REPORTED）
+          已保存本机测算记录
         </p>
       )}
       {(report.isError || updateConsent.isError) && (
@@ -476,7 +635,18 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
                   <b className="font-num text-navy">{item.score} 分</b> ·{' '}
                   {item.kind === 'POSE' ? '姿态跟练' : '打击乐 8 拍'} ·{' '}
                   <span className="text-muted">
-                    {item.metrics.map((m) => `${m.key}=${m.value}`).join(' / ')}
+                    {item.metrics
+                      .map((m) => {
+                        const label: Record<string, string> = {
+                          durationSeconds: '时长(秒)',
+                          sampleCount: '采样帧数',
+                          beatCount: '总拍数',
+                          hitCount: '命中拍数',
+                          meanOffsetMs: '平均偏差(ms)',
+                        };
+                        return `${label[m.key] ?? m.key} ${m.value}`;
+                      })
+                      .join(' · ')}
                   </span>
                 </span>
                 <button

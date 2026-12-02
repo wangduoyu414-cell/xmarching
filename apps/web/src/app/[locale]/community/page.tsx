@@ -109,7 +109,10 @@ export default async function CommunityPage({ params, searchParams }: Props) {
             <p className="mt-1 text-sm text-muted">{t('sub')}</p>
           </div>
           <div className="flex w-full items-center gap-2 sm:w-auto">
-            <form action={`/${locale}/search`} className="relative min-w-0 flex-1 sm:w-80">
+            <form
+              action={`/${locale.toLowerCase()}/search`}
+              className="relative min-w-0 flex-1 sm:w-80"
+            >
               <Search
                 aria-hidden="true"
                 className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint"

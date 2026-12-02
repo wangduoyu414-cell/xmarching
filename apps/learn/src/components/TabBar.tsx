@@ -3,7 +3,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import {
-  ArrowUpRight,
   BookOpen,
   Briefcase,
   Building2,
@@ -37,7 +36,7 @@ import {
   usePersonas,
   useTabs,
 } from '@/lib/learn';
-import { loginHref, useAdminHref, useLogout, useMe } from '@/lib/session';
+import { useMe } from '@/lib/session';
 import { canManage, useScopes, workScopes } from '@/lib/teach';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -68,8 +67,6 @@ function isNavActive(pathname: string, path: string): boolean {
 export function TabBar() {
   const pathname = usePathname();
   const { me } = useMe();
-  const logout = useLogout();
-  const adminUrl = useAdminHref();
   const personas = usePersonas(me);
   const primary = primaryPersona(personas.data)?.persona;
   const tabs = useTabs(me, primary).data ?? DEFAULT_TABS;
@@ -296,65 +293,6 @@ export function TabBar() {
                     );
                   })}
                 </ul>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-line p-3">
-            {me ? (
-              <div className="space-y-1.5">
-                <Link
-                  href="/me"
-                  className="flex items-center gap-2.5 rounded-[3px] px-2 py-1.5 transition-colors hover:bg-surface"
-                >
-                  <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-surface text-xs font-bold text-navy ring-1 ring-navy/30">
-                    {me.avatar ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
-                      <img src={me.avatar.url} alt="" className="size-full object-cover" />
-                    ) : (
-                      [...me.nickname][0]
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink">
-                      {me.nickname}
-                    </span>
-                    {primary && (
-                      <span className="block truncate text-xs text-muted">
-                        {PERSONA_LABEL[primary]}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <a
-                    href={adminUrl}
-                    className="flex items-center justify-center gap-1 rounded-[3px] border border-line px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:border-navy hover:text-navy"
-                  >
-                    <span>管理后台</span>
-                    <ArrowUpRight aria-hidden="true" className="size-3" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void logout()}
-                    className="rounded-[3px] border border-line px-2 py-1.5 text-xs font-medium text-zhu transition-colors hover:border-zhu/40 hover:bg-zhu-soft/40"
-                  >
-                    退出登录
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <a href={loginHref(pathname)} className="btn btn-flag btn-sm w-full">
-                  登录学堂
-                </a>
-                <a
-                  href={adminUrl}
-                  className="flex items-center justify-between rounded-[3px] px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-navy"
-                >
-                  <span>进入管理后台</span>
-                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                </a>
               </div>
             )}
           </div>

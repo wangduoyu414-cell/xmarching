@@ -13,7 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
 import { Link, useRouter } from '@/i18n/navigation';
-import { adminOrigin } from '@/lib/admin-origin';
+import { adminOrigin, canSeeAdminEntry } from '@/lib/admin-origin';
 import type { Me } from '@/lib/client';
 import { useMe, useSession } from '@/lib/session';
 
@@ -92,15 +92,17 @@ export function UserMenu() {
             <ShieldCheck className="size-4 text-muted" aria-hidden="true" />
             {t('security')}
           </DropdownMenu.Item>
-          <DropdownMenu.Item
-            className={itemClass}
-            onSelect={() => {
-              window.location.href = adminOrigin();
-            }}
-          >
-            <Settings className="size-4 text-muted" aria-hidden="true" />
-            {t('adminConsole')}
-          </DropdownMenu.Item>
+          {canSeeAdminEntry(me) && (
+            <DropdownMenu.Item
+              className={itemClass}
+              onSelect={() => {
+                window.location.href = adminOrigin();
+              }}
+            >
+              <Settings className="size-4 text-muted" aria-hidden="true" />
+              {t('adminConsole')}
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item
             className={itemClass}

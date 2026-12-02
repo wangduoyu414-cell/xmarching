@@ -34,7 +34,7 @@ const read = () => call(() => client.GET('/api/admin/v1/settings/{key}', { param
 export function HomeHeroPage() {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
-    { message } = App.useApp();
+    { message, modal } = App.useApp();
   const { token } = theme.useToken(),
     cache = useQueryClient(),
     error = useApiErrorHandler();
@@ -123,7 +123,7 @@ export function HomeHeroPage() {
       setBusy(false);
     }
   };
-  const upload = async (file: File) => {
+  const doUpload = async (file: File) => {
     setBusy(true);
     try {
       const uploaded = await uploadFile(file, 'CONTENT_IMAGE');
@@ -156,6 +156,22 @@ export function HomeHeroPage() {
     } finally {
       setBusy(false);
     }
+  };
+  const upload = async (file: File) => {
+    if (draft && draft.performers.length > 0) {
+      modal.confirm({
+        title: pick(['替换主图将清空现有标定坐标', 'Replacing image will clear existing markers']),
+        content: pick([
+          `当前已标定 ${draft.performers.length} 个乐手点位与镜头焦点，替换主图后会全部重置，是否继续？`,
+          `This will clear ${draft.performers.length} calibrated performer markers and lens targets. Continue?`,
+        ]),
+        okText: pick(['确认替换', 'Replace']),
+        cancelText: pick(['取消', 'Cancel']),
+        onOk: () => doUpload(file),
+      });
+      return false;
+    }
+    await doUpload(file);
     return false;
   };
   if (q.isPending) return <Skeleton active />;

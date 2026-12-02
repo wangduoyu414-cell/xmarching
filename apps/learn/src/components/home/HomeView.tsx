@@ -7,9 +7,11 @@ import {
   CalendarCheck,
   ChevronRight,
   KeyRound,
+  MessageSquare,
   PlayCircle,
   Radio,
   Search,
+  Tent,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -30,7 +32,7 @@ import {
   usePersonas,
 } from '@/lib/learn';
 import { liveWindow, useLiveList } from '@/lib/live';
-import { loginHref, siteHref, useMe } from '@/lib/session';
+import { loginHref, siteHref, useMe, useSiteLocale } from '@/lib/session';
 
 const TEACHING: PersonaKind[] = [
   'TEACHER',
@@ -47,6 +49,7 @@ const TEACHING: PersonaKind[] = [
  */
 export function HomeView() {
   const { me, loading, error } = useMe();
+  const siteLocale = useSiteLocale();
   const personas = usePersonas(me);
   const router = useRouter();
   const noPersona = Boolean(me) && personas.isSuccess && personas.data.length === 0;
@@ -64,7 +67,7 @@ export function HomeView() {
         <span className="hidden text-sm font-medium text-muted lg:inline">{greeting()}</span>
         <span className="flex items-center gap-1 lg:hidden">
           <a
-            href={siteHref('/')}
+            href={siteHref('/', siteLocale)}
             className="inline-flex items-center gap-0.5 rounded-[3px] border border-line bg-white px-2.5 py-1 text-xs font-medium text-navy"
           >
             官网
@@ -181,6 +184,28 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
           </Link>
         </div>
       </section>
+
+      {/* 手机端高频学习快捷入口（<1024px 补足桌面侧栏的伴学、学习营、直播与打卡入口） */}
+      <nav aria-label="快捷入口" className="mt-3 px-4 lg:hidden">
+        <ul className="grid grid-cols-4 gap-2">
+          {[
+            { href: '/companion', label: 'AI 伴学', icon: MessageSquare },
+            { href: '/camps', label: '集训营', icon: Tent },
+            { href: '/live', label: '直播课', icon: Radio },
+            { href: '/checkin', label: '打卡印章', icon: CalendarCheck },
+          ].map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="card-flat flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-xs font-semibold text-navy transition-colors hover:bg-surface"
+              >
+                <item.icon aria-hidden="true" className="size-4 text-navy" />
+                <span>{item.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {activeLive && (
         <section className="mt-4 px-4">

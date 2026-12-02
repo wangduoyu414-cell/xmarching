@@ -22,43 +22,58 @@ const Timeline3DPlayer = dynamic(
 
 const SAMPLE_TIMELINE_JSON = JSON.stringify(
   {
-    format: 'XM_TIMELINE_V1',
+    lesson: 'studio-sample-drill',
     bpm: 100,
-    beatsPerBar: 4,
-    totalBeats: 16,
+    meter: '4/4',
+    avatar: 'drummer-01',
     field: { width: 24, depth: 16, unit: 'm' },
     sets: [
-      { id: 'A', label: '开场展开', startBeat: 0, endBeat: 8 },
-      { id: 'B', label: '中线汇聚', startBeat: 8, endBeat: 16 },
+      { id: 'A', count: 0 },
+      { id: 'B', count: 8 },
+      { id: 'C', count: 16 },
+    ],
+    segments: [
+      {
+        from: 0,
+        to: 8,
+        type: 'exercise',
+        id: 'march_in_place',
+        cue: { 'zh-CN': '前八拍保持步幅与队形间距' },
+        camera: [{ at: 0, preset: 'front' }],
+      },
+      {
+        from: 8,
+        to: 16,
+        type: 'exercise',
+        id: 'march_in_place',
+        cue: { 'zh-CN': '后八拍向中线收拢并在第 16 拍定格' },
+        camera: [{ at: 8, preset: 'top' }],
+      },
     ],
     tracks: {
       performers: [
         {
           id: 'p1',
-          label: '小鼓 1 号',
           section: 'PERCUSSION',
-          avatar: 'drummer-01',
-          keyframes: [
-            { beat: 0, x: -4, z: 2, facingDeg: 0, pose: 'ready' },
-            { beat: 8, x: -2, z: -1, facingDeg: 0, pose: 'march' },
-            { beat: 16, x: 0, z: -2, facingDeg: 0, pose: 'halt' },
-          ],
+          positions: { A: [-4, 2], B: [-2, -1], C: [0, -2] },
+          actions: [{ from: 0, to: 16, clip: 'march_in_place' }],
         },
         {
           id: 'p2',
-          label: '铜管 1 号',
           section: 'BRASS',
-          avatar: 'brass-01',
-          keyframes: [
-            { beat: 0, x: 4, z: 2, facingDeg: 0, pose: 'ready' },
-            { beat: 8, x: 2, z: -1, facingDeg: 0, pose: 'march' },
-            { beat: 16, x: 2, z: -2, facingDeg: 0, pose: 'halt' },
-          ],
+          positions: { A: [4, 2], B: [2, -1], C: [2, -2] },
+          actions: [{ from: 0, to: 16, clip: 'march_in_place' }],
+        },
+        {
+          id: 'p3',
+          section: 'GUARD',
+          positions: { A: [-6, -2], B: [-4, 1], C: [-2, 2] },
+          actions: [{ from: 0, to: 16, clip: 'march_in_place' }],
         },
       ],
       narration: [
-        { beat: 0, text: '前八拍保持步幅与队形间距。' },
-        { beat: 8, text: '后八拍向中线收拢并在第 16 拍定格。' },
+        { from: 0, to: 8, text: { 'zh-CN': '前八拍保持步幅与队形间距。' } },
+        { from: 8, to: 16, text: { 'zh-CN': '后八拍向中线收拢并在第 16 拍定格。' } },
       ],
     },
   },
@@ -85,7 +100,7 @@ export function StudioView() {
   const creator = list.find((c) => c.id === creatorId) ?? list[0];
   return (
     <main className="pb-10">
-      <AppBar title="创作中心" />
+      <AppBar title="创作中心" back="/me" />
       {creators.isPending ? (
         <Skeleton rows={2} />
       ) : creators.isError ? (

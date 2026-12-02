@@ -1,0 +1,1010 @@
+{
+  "schemaVersion": 2,
+  "project": {
+    "code": "XMARCH",
+    "title": "XMarching 官网与学堂演示物料",
+    "root": "../..",
+    "bible": "bible.md",
+    "runs": "runs.jsonl",
+    "reviewDir": "review",
+    "defaults": {
+      "imageModel": "antigravity-image-generator",
+      "videoModel": "muse"
+    },
+    "notes": "实体引用（uses）按提示词关键词自动生成，改设定前用 impact 查询后请人工复核。"
+  },
+  "entities": [
+    {
+      "id": "ENT_SHOW_UNIFORM",
+      "version": 1,
+      "kind": "wardrobe",
+      "name": "演出制服",
+      "promptPhrase": "深海军蓝配朱红细金边的现代行进制服，白色羽饰军帽（无文字、无标志）",
+      "origin": "项目风格"
+    },
+    {
+      "id": "ENT_UNIFORM_POLO",
+      "version": 1,
+      "kind": "wardrobe",
+      "name": "团训服",
+      "promptPhrase": "纯深海军蓝无字短袖训练衫与深色长裤",
+      "origin": "项目风格"
+    },
+    {
+      "id": "ENT_SNARE_1412",
+      "version": 1,
+      "kind": "instrument",
+      "name": "14×12 行进小鼓",
+      "promptPhrase": "深蓝漆面腔体、镀铬压圈与白色高张力鼓皮的行进小鼓（背架或三脚立架承托，鼓面水平）",
+      "origin": "领域事实（未核实来源）"
+    },
+    {
+      "id": "ENT_TENORS",
+      "version": 1,
+      "kind": "instrument",
+      "name": "行进多音鼓",
+      "promptPhrase": "四音连体行进多音鼓，铝合金背架承托",
+      "origin": "领域事实（未核实来源）"
+    },
+    {
+      "id": "ENT_TRUMPET_BB",
+      "version": 1,
+      "kind": "instrument",
+      "name": "镀银前置号口小号",
+      "promptPhrase": "镀银大口径前置号口行进小号，号口水平略微上仰",
+      "origin": "领域事实（未核实来源）"
+    },
+    {
+      "id": "ENT_FLAG_SILK",
+      "version": 1,
+      "kind": "prop",
+      "name": "旗舞大旗",
+      "promptPhrase": "约 6 英尺直杆配朱红与藤黄真丝大旗面",
+      "origin": "项目风格 + 领域事实（未核实来源）"
+    },
+    {
+      "id": "ENT_FIELD_DAY",
+      "version": 1,
+      "kind": "environment",
+      "name": "日场体育场",
+      "promptPhrase": "北方晴朗日光下的现代体育场，天然草坪与清晰白色码线，看台干净无横幅",
+      "origin": "项目风格"
+    },
+    {
+      "id": "ENT_HALL",
+      "version": 1,
+      "kind": "environment",
+      "name": "阳光排练厅",
+      "promptPhrase": "挑高排练厅，落地高窗侧光，浅色木地板贴蓝色码线胶带，素净墙面",
+      "origin": "项目风格"
+    }
+  ],
+  "assets": [
+    {
+      "id": "V01",
+      "kind": "video",
+      "family": "视频A组·品牌宣传与栏目导览视频",
+      "title": "2026 赛季主宣传片：《同拍·破晓（One Beat at Dawn）》",
+      "slot": "官网首页焦点轮播视频入口、`/season` 赛季专题页导览、`/learn/live` 赛事直播间开场暖场片",
+      "path": "docs/showcase-videos/V01-season-2026-promo.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 60,
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_SNARE_1412@1",
+        "ENT_TENORS@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "电影级体育纪录片宣传短片，16:9横屏，晴朗清晨金色侧逆光（5400K日场阳光），中国现代大型体育场天然绿茵球场与白色码线，无任何文字与标志。镜头从低角度特写一双白色行进礼仪鞋按120拍精准滑步踏上白色码线开始，平滑切至中景侧逆光：一排年轻的中国高中与大学行进乐团铜管乐手（身穿深海军蓝与朱红细金滚边现代行进制服、头戴白色羽饰军帽）整齐划一地将镀银行进小号与中音号瞬间抬至水平吹奏位，金属号口反射温暖晨光；随后航拍镜头从看台高位稳健拉升，俯瞰整支60人行进乐团在翠绿球场中央列成对称锐利的X形阵列，中心是白色鼓皮的行进小鼓与多音鼓声部，外围旗舞队员同步抛起朱红与金黄渐变真丝大旗。Arri Alexa Mini LF电影摄影机质感，自然景深，动作干脆整齐、庄重昂扬，真实物理光影，禁止卡通感、禁止夜景灯光、禁止画面出现任何文字字母或水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s`（可拆 3 个 5s 镜头拼接）· `24fps` · `120 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V02",
+      "kind": "video",
+      "family": "视频A组·品牌宣传与栏目导览视频",
+      "title": "学堂官方导览短片：《从第一拍到全场齐步》",
+      "slot": "官网 `/learning` 学堂介绍页主视频位、学堂 `/learn` 欢迎页演示视频",
+      "path": "docs/showcase-videos/V02-academy-intro.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 4,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_SNARE_1412@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "高审美教育纪实短片，16:9横屏，明亮通透的自然日光透过落地高窗洒入现代音乐学院排练大厅，浅色木地板贴着蓝色行进点位胶带，整面墙落地镜。前半段中景：一位二十多岁扎高马尾、穿深蓝配朱红条纹运动训练服的中国女打击乐青年教练站在排练鼓架前，微笑着用鼓槌打拍示范，四名穿统一白色与深蓝团训服的中国中学生专注跟随节拍在练习小鼓上等高双击；后半段平滑摇镜至排练厅另一侧：几名铜管组学生对照平板支架上的队形拍点谱，按地面点位胶带同步迈出整齐的8步5码滑步。Fujifilm GFX电影感纪实摄影，柔和真实的日光漫反射，肤质与器乐细节真实自然，青春专注且专业克制，画面无任何文字、字幕或水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps` · `100 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V03",
+      "kind": "video",
+      "family": "视频A组·品牌宣传与栏目导览视频",
+      "title": "实训基地与师资研学短片：《日场实训·名师传习》",
+      "slot": "官网 `/education`（建团指南与实训基地）、`/about/bases/[slug]` 基地详情页",
+      "path": "docs/showcase-videos/V03-training-base-documentary.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 20,
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_TRUMPET_BB@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "建筑与人文纪实摄影风格视频，16:9横屏，晴朗午后自然光。开场镜头缓慢推进穿过宽敞明亮的中国行进艺术实训基地器乐陈列走廊，两侧整齐摆放着成排镀银大号、行进小鼓与马林巴木琴，金属与实木表面泛着细腻光泽；随后切至阶梯研学教室与室内大排练场：一位气质儒雅沉稳的五十岁中国资深行进编导专家手持指挥棒站在队形沙盘白板前（白板上仅有几何圆点与箭头线条，无任何文字），向台下二十余位背着笔记本的青年学校乐团指导老师拆解队形变换路线，青年老师们点头记录并起身实操手势。索尼电影机自然光纪实拍摄，影调干净沉稳，真实可信，无任何文字、标语或乱码。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps`",
+      "status": "delivered"
+    },
+    {
+      "id": "V04",
+      "kind": "video",
+      "family": "视频B组·比赛实况与节目档案展演视频",
+      "title": "室外全编制金奖节目：《晨光破晓（Dawn Over the Field）》看台高位实况",
+      "slot": "节目页 `/shows/[id]` 主视频、赛季回顾投票作品 1（`work:0`）、赛事页赛后 48h 内容包精选视频",
+      "path": "docs/showcase-videos/V04-show-dawn-highcam.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 72,
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_SNARE_1412@1",
+        "ENT_TENORS@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "专业行进管乐锦标赛看台主摄像机（Press-box High Cam）实况录像，16:9横屏，晴朗日场上午自然阳光，标准绿茵体育场带清晰白色码线与刻度。画面俯拍一支72人中国青年行进乐团正在演奏高潮段落：深蓝与金色礼服的铜管声部从两侧斜线高速交叉穿插（Pass-through drill），在132拍快节奏下严丝合缝地汇合成中央巨大的对称菱形阵列，步幅与间距极度整齐；阵型后方行进打击乐组（6台小鼓、3台多音鼓、5台不同尺寸大鼓）横向一字排开同步推进，场地前缘前场打击乐区摆放马林巴与颤音琴，两侧12名旗舞队员同步挥舞朱红与石青色弧形丝绸大旗完成整齐划一的大风车旋转与定拍造型。真实赛事转播级70mm长焦稳定跟拍，真实阳光投射修长整齐的人影，极高真实度，无任何记分牌文字、无横幅字样、无水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps` · `132 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V05",
+      "kind": "video",
+      "family": "视频B组·比赛实况与节目档案展演视频",
+      "title": "室内打击乐剧场金奖节目：《鼓动津门（Pulse of Percussion）》",
+      "slot": "赛季回顾投票作品 2（`work:1`）、打击乐专题页与社区推荐流视频帖",
+      "path": "docs/showcase-videos/V05-show-indoor-percussion.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 16,
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_TENORS@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "现代体育馆室内行进打击乐展演（Indoor Marching Percussion）实况视频，16:9横屏，明亮干净的顶部体育馆漫射日场照明（非昏暗夜店彩灯）。体育馆木地板铺设素雅的深灰蓝几何地胶（无任何文字图案），16名穿深蓝与银灰现代剪裁演出服的中国青年打击乐手背负白色与深蓝渐变鼓腔的行进小鼓及四音多音鼓，边做螃蟹步（Crab step）横向快速平移走位，边以极高整齐度完成密集的鼓槌齐奏与视觉挥槌造型（Stick visual）；前景两台实木马林巴木琴乐手手持四根毛线槌快速滚奏。斯坦尼康中景横向平滑移动镜头，鼓槌起落高度完全一致，极具律动与力量美感，真实纪录片画质，无任何文字与标志。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps` · `128 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V06",
+      "kind": "video",
+      "family": "视频B组·比赛实况与节目档案展演视频",
+      "title": "室外旗舞与铜管展演节目：《风起长空（Silk & Brass）》",
+      "slot": "赛季回顾投票作品 3（`work:2`）、旗舞声部专题展示",
+      "path": "docs/showcase-videos/V06-show-silk-and-brass.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 8,
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "日场行进艺术展演场上中景实拍（Field-level Multi-cam），16:9横屏，午后温暖通透的斜射阳光，绿茵赛场。前景8名身穿石青与纯白流线型演出服的中国青年旗舞队员排成弧线，在阳光下同步完成一次高难度的45度角丝绸旗高抛与单手稳健接杆动作，朱红与藤黄双色真丝旗面在半空中舒展透光；中景后方两排穿深海军蓝制服的铜管乐手（行进圆号与长号）同步单膝跪地后起身齐奏，镀银管体闪耀。85mm中长焦浅景深纪实抓拍，高速快门清晰凝固丝绸飘动纹理与青年队员自信专注的神情，真实摄影质感，无文字无水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps` · `120 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V07",
+      "kind": "video",
+      "family": "视频B组·比赛实况与节目档案展演视频",
+      "title": "中学组标准队列展演：《少年行进曲（Youth in Stride）》",
+      "slot": "赛季回顾投票作品 4（`work:3`）、校园建团案例展示",
+      "path": "docs/showcase-videos/V07-show-school-parade-field.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 48,
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_SNARE_1412@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "中国重点中学春季校园行进艺术节实拍视频，16:9横屏，明媚晴朗的上午阳光，现代中学标准红色跑道与绿茵操场，远处是干净现代的教学楼与绿树（建筑墙面无任何文字标牌）。一支48名中国初中生组成的校园行进管乐团身穿整洁的白上衣配深蓝长裤礼服、斜挎金色绶带，在一名学生主指挥手持指挥杖的带领下，迈着标准稳健的滑步沿操场直道整齐向前推进，小号、萨克斯、小鼓与大鼓声部队列横平竖直，看台边老师与家长微笑鼓掌。手持稳定器跟拍，阳光青春、真实亲切且秩序井然，无任何文字或横幅标语。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps` · `116 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V08",
+      "kind": "video",
+      "family": "视频C组·学堂视频课程与标准动作教学示范",
+      "title": "行进步法核心课：《8 步 5 码滑步（Glide Step）重心与脚尖控制》",
+      "slot": "学堂课程 `demo-learning-introduction` / 步法基础课时视频、官网首页“今日练习”推荐课时",
+      "path": "docs/showcase-videos/V08-lesson-glide-step.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "专业行进艺术教学示范视频，16:9横屏，30帧流畅清晰，明亮洁净的室内运动木地板排练室，地面贴有每隔62.5厘米一格的深蓝色步幅刻度胶带，背景为浅色吸音墙面与落地镜，无任何文字。一名身穿深蓝修身运动长裤、白色训练T恤与白色训练鞋的中国青年男教练，从画面左侧向右侧做标准慢速“8步5码行进滑步（Roll/Glide Step）”侧面全景与腿部中景教学示范：脚跟轻柔先着地、脚尖高高勾起（约45度角），随后脚掌平顺滚过地面，膝盖自然伸直不弹跳，上半身如端水般绝对平稳垂直。固定三脚架侧面平视机位，光线均匀干净，动作如教科书般标准清晰，便于学员观察脚踝与重心移动，无字幕无水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `30fps` · `100 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V09",
+      "kind": "video",
+      "family": "视频C组·学堂视频课程与标准动作教学示范",
+      "title": "行进打击乐核心课：《小鼓双击等高与腕部弹性控制》",
+      "slot": "学堂打击乐课程标准视频课时",
+      "path": "docs/showcase-videos/V09-lesson-snare-stick-control.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_SNARE_1412@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "专业打击乐在线课程实拍教学视频，16:9横屏，30帧，柔和明亮的摄影棚级自然采光排练室，浅暖灰极简背景。正面略俯30度近景固定机位：一位穿深蓝色立领训练服的中国女打击乐讲师站在安装于金属立架上的14英寸深蓝鼓腔高张力行进小鼓前，采用标准传统握法（左手传统握、右手匹配握），用白色胡桃木行进鼓槌在白色凯夫拉鼓皮中央按96拍稳定演示“八拍单击接双击（8-on-a-hand & Double Beat）”基础练习。左右手起槌高度精确控制在同一水平面，手腕放松自然回弹，手指包裹清晰可见。微距级85mm镜头高清实拍，木槌纹理与鼓腔金属张力杆细节毕现，无任何文字、Logo或特效。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `30fps` · `96 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V10",
+      "kind": "video",
+      "family": "视频C组·学堂视频课程与标准动作教学示范",
+      "title": "行进铜管核心课：《号口仰角 10° 持号稳定与呼吸起奏》",
+      "slot": "学堂管乐课程标准视频课时",
+      "path": "docs/showcase-videos/V10-lesson-brass-horn-carriage.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "专业行进管乐教学示范视频，16:9横屏，30帧，阳光充足的现代排练厅窗边。四分之三侧面半身固定机位：一位穿深蓝团训Polo衫的中国青年铜管男教师手握一支镀银降B调行进小号，先处于标准立正预备位（号身垂直贴于胸前，双肘自然张开呈有力三角形），随后按四拍预备拍干脆利落地将小号推举至标准高于水平线10度角的吹奏位，做深沉平稳的腹式吸气示范并原地踏步吹奏长音，肩膀下沉不耸肩，号口纹丝不动。画面干净通透，金属号身与手部持握姿势一目了然，无任何文字或水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `30fps` · `108 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V11",
+      "kind": "video",
+      "family": "视频C组·学堂视频课程与标准动作教学示范",
+      "title": "旗舞视觉核心课：《Drop Spin 连续垂直旋转与换手握点》",
+      "slot": "学堂旗舞课程标准视频课时",
+      "path": "docs/showcase-videos/V11-lesson-guard-drop-spins.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_FLAG_SILK@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "行进旗舞（Color Guard）标准教学示范视频，16:9横屏，30帧，挑高宽敞的阳光室内体育馆，木地板与浅白背景墙。正面全身固定机位（上下留足旗杆旋转空间）：一位扎利落丸子头、穿深蓝与白色修身训练服的中国青年女教练手持一根6英尺标准配重旗杆（配朱红与金黄斜拼真丝旗面），在身体正前方肚脐高度的旋转点（Tab point）按112拍稳定连续演示8次标准垂直旋转（Drop Spins），双手大拇指朝向与上下换手握杆动作清晰连贯，旗面顺滑展开不缠杆，最后在第9拍干脆利落地双手斜向定杆收势（Stop at angle）。自然日光照明，高速快门无拖影，无任何文字与标志。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `30fps` · `112 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V12",
+      "kind": "video",
+      "family": "视频C组·学堂视频课程与标准动作教学示范",
+      "title": "行进指挥核心课：《主指挥预备拍起拍与全场收拍定音》",
+      "slot": "学堂指挥与编导课程标准视频课时",
+      "path": "docs/showcase-videos/V12-lesson-drum-major-conducting.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "行进乐团主指挥（Drum Major）教学示范视频，16:9横屏，30帧，晴朗日场绿茵球场边指挥台视角。正面中景固定机位（背景为柔和虚化的绿茵草坪与白色码线）：一位戴白色防滑礼仪手套、穿挺括深海军蓝指挥制服的中国青年指挥讲师，双手从胸前预备位平稳抬起，清晰有力地打出120拍标准四四拍（4/4）行进指挥图式——一拍果断下击、二拍内收、三拍外展、四拍上提呼吸预备，最后双手画圆握拳干净收拍（Cut-off）。白色手套轨迹在深蓝制服与绿茵背景衬托下极其醒目易学，神情庄重自信，无任何文字或水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `30fps` · `120 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V13",
+      "kind": "video",
+      "family": "视频D组·看片会投稿与学生作业点评视频",
+      "title": "看片会异步投稿 1：《高中管乐团春训斜线推进合练片段（供专家时间点点评）》",
+      "slot": "官网 `/community/clinics/[id]` 与学堂 `/learn/clinics/[id]` 的 `CritiquePlayer` 主播放视频",
+      "path": "docs/showcase-videos/V13-clinic-submission-diagonal.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 24,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_SNARE_1412@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "真实校园行进乐团日常排练录像（看台固定三脚架机位实拍感），16:9横屏，多云偏晴的自然白昼光线，中国普通高中标准绿茵足球场。24名穿日常深蓝校服运动裤与白色T恤的中国高中生手持小号、长号与行进小鼓排成两条斜线，在第3秒听场边节拍器口令同步迈步向前方右侧斜推，行进至第7秒中段时队形保持整体推进但中间两名队员间距略微拉宽的真实排练状态，第10秒全队踏上码线定拍立定并抬号齐奏。画面具有100%真实的学校老师架相机拍摄排练素材质感，固定机位不晃动，无剪辑花字、无任何横幅文字或水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `12s` · `24fps` · `120 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V14",
+      "kind": "video",
+      "family": "视频D组·看片会投稿与学生作业点评视频",
+      "title": "看片会异步投稿 2：《打击乐声部八拍横向移位排练实录》",
+      "slot": "看片会第二条典型问题投稿演示",
+      "path": "docs/showcase-videos/V14-clinic-submission-drumline.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 6,
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_TENORS@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "真实校园打击乐声部分部排练固定机位实拍视频，16:9横屏，明亮的学校室外篮球场旁树荫日场自然光。6名穿统一深蓝训练T恤的中国高中鼓队学生（4名背负行进小鼓、2名背负四音多音鼓）排成一横排，面前放着节拍器音箱，按116拍一边向右侧做八拍交叉横向蟹行步（Crab step），一边整齐敲击行进节奏型，在第8拍干脆并脚定住并齐收鼓槌。真实单机位排练记录质感，自然环境光影，无任何文字与标志。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `12s` · `24fps` · `116 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V15",
+      "kind": "video",
+      "family": "视频D组·看片会投稿与学生作业点评视频",
+      "title": "学生手机竖屏录像作业：《个人八拍原地踏步与鼓垫单击作业》",
+      "slot": "学堂 `/learn/homework/[id]` 学生提交录像作业 & 老师工作台 `/learn/teach/submissions/[id]` 逐拍画圈/箭头批注演示",
+      "path": "docs/showcase-videos/V15-homework-student-vertical.mp4",
+      "aspect": "9:16",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_SNARE_1412@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "真实手机竖屏固定支架自拍练习作业视频，9:16竖屏，明亮整洁的现代学校音乐练习室一角（白墙与木地板，拍到全身头顶至脚尖）。一名十四五岁阳光整洁的中国初中男生穿着深蓝色校服运动装与白色运动鞋，面前立着一个黑色静音橡胶练习鼓垫（Practice pad），手持鼓槌按80拍先立正数四拍预备拍，随后边做标准原地高抬脚尖踏步（Mark time），边在鼓垫上整齐敲击八拍单击练习。手机广角自然景深，画面稳定清晰，完美留出腿部抬脚高度与手腕角度供老师画圈批注，无任何贴纸、美颜滤镜或文字水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "**`9:16` 竖屏** · `10s` · `30fps` · `80 BPM`",
+      "status": "delivered"
+    },
+    {
+      "id": "V16a",
+      "kind": "video",
+      "family": "视频E组·云合奏、大师直播回放与社区纪实短视频",
+      "title": "云乐团分轨演示：《同拍挑战 · 小鼓与小号双轨合奏样片》",
+      "slot": "学堂挑战详情 `/learn/challenges/[id]` 云合奏（`CloudBandPanel` 分轨与合成试听）",
+      "path": "docs/showcase-videos/V16a-cloudband-track-snare.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_SNARE_1412@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "干净明亮的个人音乐琴房固定机位实拍，16:9横屏，自然窗光。一位穿深蓝连帽卫衣的中国青年乐手戴着有线监听耳机，站在练习小鼓前，先对镜头点头示意准备就绪，随后按120拍精准演奏一段8小节轻快利落的行进小鼓节奏段落，最后干净收槌静止。真实居家/琴房合奏打卡质感，无文字无水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `10s` · `30fps` · `120 BPM`（可分别出左轨小鼓单人、右轨小号单人各 1 条 10s 视频，后端 `cloud-band-renderer` 会用 FFmpeg 自动合成双分屏成片！）",
+      "status": "delivered"
+    },
+    {
+      "id": "V16b",
+      "kind": "video",
+      "family": "视频E组·云合奏、大师直播回放与社区纪实短视频",
+      "title": "云乐团分轨演示：《同拍挑战 · 小鼓与小号双轨合奏样片》",
+      "slot": "学堂挑战详情 `/learn/challenges/[id]` 云合奏（`CloudBandPanel` 分轨与合成试听）",
+      "path": "docs/showcase-videos/V16b-cloudband-track-trumpet.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_TRUMPET_BB@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "干净明亮的个人音乐琴房固定机位实拍，16:9横屏，自然窗光。一位穿白色T恤外套深蓝衬衫的中国青年铜管乐手戴着监听耳机，手持镀银小号面向镜头略偏15度，按120拍与节拍同步抬号吹奏一段昂扬明亮的8小节进行曲旋律，气息饱满稳定，最后利落收号。真实合奏打卡质感，无文字无水印。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `10s` · `30fps` · `120 BPM`（可分别出左轨小鼓单人、右轨小号单人各 1 条 10s 视频，后端 `cloud-band-renderer` 会用 FFmpeg 自动合成双分屏成片！）",
+      "status": "delivered"
+    },
+    {
+      "id": "V17",
+      "kind": "video",
+      "family": "视频E组·云合奏、大师直播回放与社区纪实短视频",
+      "title": "大师直播公开课回放：《冬训第一课：15 分钟统一全团起拍与呼吸》",
+      "slot": "学堂 `/learn/live/[id]`（已结束回放场次 `000000000028F378CEF4A1C90E` 关联回放课时）",
+      "path": "docs/showcase-videos/V17-live-replay-masterclass.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 1,
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "专业在线音乐大师直播课实录画面，16:9横屏，明亮温馨的现代排练直播间，背景整齐陈列一面行进小鼓、一支镀银圆号与木质吸音格栅墙。中近景主机位：一位三十五岁左右佩戴轻便领夹麦、身穿深海军蓝立领夹克的中国行进乐团资深指导老师面向镜头亲切自然地讲解起拍呼吸要领，一边做双手向上引导吸气与果断下拍的示范手势，一边拿起手边的鼓槌在谱架旁轻敲节拍点拨重点。双灯位柔和商业直播布光，4K超清画质，眼神交流自然真实，无直播间弹幕贴图、无任何文字或台标。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `15s` · `24fps`",
+      "status": "delivered"
+    },
+    {
+      "id": "V18",
+      "kind": "video",
+      "family": "视频E组·云合奏、大师直播回放与社区纪实短视频",
+      "title": "社区纪实短视频：《上场前三分钟：系紧帽带，踏入晨光》",
+      "slot": "官网 `/community` 与学堂 `/learn/community` 推荐内容流置顶视频动态帖",
+      "path": "docs/showcase-videos/V18-community-tunnel-walkout.mp4",
+      "aspect": "16:9",
+      "model": "muse",
+      "subjectCount": 4,
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "极具情绪感染力的行进乐团赛前纪实短片，16:9横屏，清晨体育场入场通道（Tunnel）内外强烈的明暗阳光交界。镜头跟随几名身穿深海军蓝与金色滚边盛装礼服的中国青年行进乐手背影：他们互相帮忙整理肩章、系紧白色羽饰军帽帽带、手指轻按小号活塞做最后热身，随后肩并肩稳步走出通道阴影，踏入阳光灿烂、绿草如茵的开阔赛场，迎面晨光在镜头边缘形成温暖自然的光学眩光。35mm大光圈手持纪实跟拍，真实青春热血而克制庄重，无任何文字与标志。",
+        "source": "docs/11 手册版 2026-11-30；Muse 实际提交文本未知（Muse 侧曾为 V04 等重做）"
+      },
+      "handbookSpec": "`16:9` · `10s` · `24fps`",
+      "status": "delivered"
+    },
+    {
+      "id": "P01",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "官网首屏主画面 （含",
+      "path": "apps/web/public/art/scenes/x-field.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_SNARE_1412@1",
+        "ENT_TENORS@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "看台高机位（约 35° 俯角）实拍中国现代大学/中学阳光体育场，50 余名身着深海军蓝配朱红细金边制服的中国行进乐团成员在鲜绿天然草坪与清晰白色码线上精准列成对称 **X 队形**（交叉中心为白色鼓皮行进小鼓与多音鼓组，四条斜臂为镀银铜管声部，四角外端为手持朱红/藤黄/石青丝绸旗的旗舞队员），自然清晨侧逆光拉出修长影子",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P01-V",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "手机竖版首屏/海报备选",
+      "path": "apps/web/public/art/scenes/x-field-portrait.webp",
+      "aspect": "4:5",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "同上日场体育场 X 队形竖构图，上方三分之一留给通透晴空、看台屋檐与校园绿树",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P02",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "官网焦点轮播 1（赛事）& 赛事封面",
+      "path": "apps/web/public/art/demo/banner-championship.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "晴朗金晨体育场场上低仰角广角合成摄影：深蓝制服铜管声部成弧线齐步推进、镀银大号与小号仰角齐鸣，前景右侧朱红金黄大旗迎风舒展，左侧留出深色阴影渐变供白色大标题阅读",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P03",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "官网焦点轮播 2（师资研学与夏令营",
+      "path": "apps/web/public/art/demo/banner-camp.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "阳光充沛的实训基地室外草坪排练场，资深中国编导老师手持点位板站在前方指导三十余名穿统一深蓝训练衫的青年师生分组对练，明快纪实摄影",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P04",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "赛季页与回顾页海报底图 （及竖版",
+      "path": "apps/web/public/brand/season-wide.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "建筑与人文大片：银白色现代折面体育馆穹顶在晴朗蓝天下熠熠生辉，环馆红色塑胶跑道上一支盛装中国行进乐团举先导旗与铜管鼓列整齐行进，色调高雅克制",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P05",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "学堂首屏主图 & 基地封面",
+      "path": "apps/web/public/art/scenes/practice-hall.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_TRUMPET_BB@1",
+        "ENT_FIELD_DAY@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "现代音乐学院挑高阳光排练厅纪实摄影：落地高窗洒入暖阳，木地板贴蓝色码线胶带，四名中国青少年鼓手与铜管学员在青年教练带领下对镜合练，真实自然",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P06",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "赛后颁奖与荣誉报道主图",
+      "path": "apps/web/public/art/scenes/awards.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SHOW_UNIFORM@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "日场体育场颁奖礼台纪实摄影：盛装列队的中国青少年行进乐团前，队长双手接过黄铜金质奖杯，阳光照亮镀银乐器与自信笑容，庄重荣耀",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "P07",
+      "kind": "image",
+      "family": "核心主视觉",
+      "slot": "城市巡游与关于我们场景图",
+      "path": "apps/web/public/art/scenes/parade.webp",
+      "aspect": "16:9",
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_TRUMPET_BB@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "梧桐树影婆娑的中国现代城市林荫大道日场巡游纪实摄影：整齐的深蓝配白裤行进乐团迈步奏乐前行，鼓列与铜管纵深感极强",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "D01",
+      "kind": "image",
+      "family": "首页五门",
+      "slot": "01 赛事",
+      "path": "apps/web/public/art/doors/events.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FLAG_SILK@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "晨光绿茵球场 50 码白线特写，一面深海军蓝镶朱红与细金边的先导队旗斜插迎风舒展，背景看台与草坪柔美浅景深虚化",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "D02",
+      "kind": "image",
+      "family": "首页五门",
+      "slot": "02 学堂",
+      "path": "apps/web/public/art/doors/academy.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_HALL@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "阳光排练室里一排深蓝金属漆面高张力行进小鼓微距斜侧景，一双白色胡桃木鼓槌悬停在凯夫拉鼓皮上方准备起拍，旁侧谱架放着节拍器",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "D03",
+      "kind": "image",
+      "family": "首页五门",
+      "slot": "03 社区",
+      "path": "apps/web/public/art/doors/community.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "球场边休息区温暖抓拍：三位穿团训服的中国青年指导老师与乐手围在铺开的队形点位图纸（几何圆点线稿，无文字）与镀银小号旁比划讨论，真实人情味",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "D04",
+      "kind": "image",
+      "family": "首页五门",
+      "slot": "04 名人堂",
+      "path": "apps/web/public/art/doors/experts.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [],
+      "prompt": {
+        "version": 1,
+        "text": "大师静物肖像摄影：胡桃木指挥谱台上横放一支精致镀银雕花主指挥杖（配金色穗绳）、一双洁白礼仪手套与无字五线谱手稿，侧窗暖光雕塑感",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "D05",
+      "kind": "image",
+      "family": "首页五门",
+      "slot": "05 关于我们",
+      "path": "apps/web/public/art/doors/about.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_TRUMPET_BB@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "实训基地器乐厅建筑纵深摄影：成排擦拭锃亮的镀银苏萨号、行进圆号与马林巴木琴沐浴在斜射晨光中，彰显联盟深厚积淀",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "C01",
+      "kind": "image",
+      "family": "课程封面",
+      "slot": "行进打击乐",
+      "path": "apps/web/public/art/courses/percussion.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_TENORS@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "三名中国青年鼓手背负深蓝行进小鼓与多音鼓在阳光球场侧面近景齐奏，鼓槌等高起落、肌肉线条与金属鼓腔极具力量感",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "C02",
+      "kind": "image",
+      "family": "课程封面",
+      "slot": "行进管乐与步法",
+      "path": "apps/web/public/art/courses/brass.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_UNIFORM_POLO@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "四名穿深蓝团训装的中国青年小号与中音号乐手在晨光码线上同步迈出标准滑步、仰角 10° 吹奏，镀银管体高光通透",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "C03",
+      "kind": "image",
+      "family": "课程封面",
+      "slot": "旗舞与视觉艺术",
+      "path": "apps/web/public/art/courses/guard.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FLAG_SILK@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "阳光绿茵场上两名中国青年女旗舞队员同步跃起舒展朱红与藤黄渐变真丝大旗，丝绸逆光半透明流动",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "C04",
+      "kind": "image",
+      "family": "课程封面",
+      "slot": "行进指挥与编导",
+      "path": "apps/web/public/art/courses/conducting.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "看台指挥台背侧面视角：青年主指挥戴白手套执指挥杖定拍致礼，前方阳光草坪上整支乐团扇形列阵静候起拍",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "G01",
+      "kind": "image",
+      "family": "装备库产品",
+      "slot": "装备库：14×12 高张力行进小鼓",
+      "path": "apps/web/public/art/demo/gear-snare.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SNARE_1412@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "工业产品摄影：浅暖灰影棚台面上放置深海蓝碳纤维漆面 14×12 英寸高张力行进小鼓，配铝合金压铸圈、镀铬张力杆、白色凯夫拉鼓皮与一双行进鼓槌",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "G02",
+      "kind": "image",
+      "family": "装备库产品",
+      "slot": "装备库：降B调镀银专业行进小号",
+      "path": "apps/web/public/art/demo/gear-trumpet.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_TRUMPET_BB@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "工业产品摄影：镀银大口径行进小号与中音号置于深蓝丝绒托架上，活塞与号口镜面反光细腻",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "G03",
+      "kind": "image",
+      "family": "装备库产品",
+      "slot": "装备库：四音行进多音鼓组（Quads",
+      "path": "apps/web/public/art/demo/gear-tenors.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_TENORS@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "工业产品摄影：四音连体行进多音鼓（6/10/12/13 英寸）配轻量化铝合金背架与尼龙槌头鼓槌，结构精确",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "G04",
+      "kind": "image",
+      "family": "装备库产品",
+      "slot": "装备库：比赛级碳纤维旗杆与真丝旗",
+      "path": "apps/web/public/art/demo/gear-flag.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FLAG_SILK@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "产品实拍：黑色碳纤维 6 英尺配重旗杆搭配铺展开的朱红、藤黄、石青手工渐变真丝弧形旗面",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "M01",
+      "kind": "image",
+      "family": "文创商城",
+      "slot": "文创商城：赛季纪念重磅卫衣与 T 恤",
+      "path": "apps/web/public/art/demo/merch-apparel.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_UNIFORM_POLO@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "品牌服饰静物平铺摄影（Flat-lay）：深海军蓝重磅连帽卫衣与米白纯棉训练 T 恤叠放于木质长凳上，袖口精致金黄刺绣线条（无字母文字），极简高级运动风",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "delivered"
+    },
+    {
+      "id": "M02",
+      "kind": "image",
+      "family": "文创商城",
+      "slot": "文创商城：声部金属珐琅徽章礼盒",
+      "path": "apps/web/public/art/demo/merch-pins.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_SNARE_1412@1",
+        "ENT_TRUMPET_BB@1",
+        "ENT_FLAG_SILK@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "微距商业静物摄影：深蓝色特种纸礼盒内镶嵌四枚黄铜镀金烤漆器乐造型小徽章（小鼓、小号、指挥杖、旗帜纯图形徽章，无文字）",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "idea"
+    },
+    {
+      "id": "M03",
+      "kind": "image",
+      "family": "文创商城",
+      "slot": "文创商城：平衡指挥练习杖与槌袋",
+      "path": "apps/web/public/art/demo/merch-baton.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [],
+      "prompt": {
+        "version": 1,
+        "text": "商业静物摄影：黑色牛津布专业行进鼓槌挂袋展开，内装多副白蜡木鼓槌、毛线马林巴槌与一支金属练习指挥杖",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "idea"
+    },
+    {
+      "id": "M04",
+      "kind": "image",
+      "family": "文创商城",
+      "slot": "文创商城：赛场保温杯与机能双肩包",
+      "path": "apps/web/public/art/demo/merch-bag.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "户外球场看台石阶实拍：深海军蓝防水机能训练双肩包与磨砂不锈钢运动保温随行杯置于晨光看台上，背景绿茵场虚化",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "idea"
+    },
+    {
+      "id": "Q01",
+      "kind": "image",
+      "family": "社区配图",
+      "slot": "社区问答/知识卡/看片会配图",
+      "path": "apps/web/public/art/demo/community-drill.webp",
+      "aspect": null,
+      "model": "antigravity-image-generator",
+      "uses": [
+        "ENT_FIELD_DAY@1"
+      ],
+      "prompt": {
+        "version": 1,
+        "text": "绿茵码线低角度实拍：几双白色训练鞋踩在贴有彩色圆点标记贴的草坪码线上练习 8 步 5 码等距步幅，旁侧放着节拍器与点位本",
+        "source": "docs/11 §四 画面定义；实际生成提示词在生图子代理记录里，未合并"
+      },
+      "status": "idea"
+    }
+  ]
+}

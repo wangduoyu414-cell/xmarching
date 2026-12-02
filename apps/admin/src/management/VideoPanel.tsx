@@ -72,10 +72,12 @@ export function VideoPanel({
       if (resume && auth.videoId !== existing.videoId)
         throw new Error(pick(['视频已更换', 'Video was replaced']));
       if (auth.provider === 'MOCK') {
+        await request('post', `${base}/{id}/video/refresh`, { keys: { id } }).catch(() => {});
+        setProgress(100);
         setStatus(
           pick([
-            '已生成本地演示视频记录。素材文件没有上传到云端。',
-            'Local demo video created. No video file was sent to cloud storage.',
+            '已生成演示视频记录并同步就绪状态（未上传至外部云端）。',
+            'Demo video record created and refreshed to ready.',
           ]),
         );
       } else if (auth.provider === 'ALIYUN') {

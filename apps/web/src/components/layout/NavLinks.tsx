@@ -22,7 +22,6 @@ export function NavLinks({ items, label }: { items: NavItem[]; label: string }) 
       <ul className="flex h-full items-center gap-0.5 xl:gap-1.5">
         {items.map((item) => {
           const active = isActive(pathname, item.href);
-          const directLearn = item.href === '/learning';
           const className = clsx(
             'group relative flex h-full items-center whitespace-nowrap px-2 text-[15px] transition-colors xl:px-3',
             active ? 'font-semibold text-navy' : 'font-medium text-ink hover:text-navy',
@@ -40,22 +39,14 @@ export function NavLinks({ items, label }: { items: NavItem[]; label: string }) 
           );
           return (
             <li key={item.href} className="h-full">
-              {directLearn ? (
-                // eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用（多区部署）直达学堂
-                <a href="/learn" className={className}>
-                  {item.label}
-                  {flag}
-                </a>
-              ) : (
-                <Link
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={className}
-                >
-                  {item.label}
-                  {flag}
-                </Link>
-              )}
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={className}
+              >
+                {item.label}
+                {flag}
+              </Link>
             </li>
           );
         })}

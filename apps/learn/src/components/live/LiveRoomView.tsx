@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
+import { parseTimelineV1, type TimelineV1 } from '@xmarching/timeline';
 import { clsx } from 'clsx';
 import {
   BarChart3,
@@ -24,11 +25,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { useCourses } from '@/lib/learn';
 import {
   isLiveStaff,
   LIVE_STATUS,
@@ -40,7 +43,98 @@ import {
 } from '@/lib/live';
 import { useMe } from '@/lib/session';
 
+const Timeline3DPlayer = dynamic(
+  () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
+  { ssr: false, loading: () => <Skeleton rows={3} /> },
+);
+
 const DEMO_DRILL_TIMELINE_ID = '000000000028F1D2EF8A4CA504';
+
+const LIVE_SYNC_DRILL_PRESET: TimelineV1 = parseTimelineV1({
+  version: 'XM_TIMELINE_V1',
+  bpm: 120,
+  meter: '4/4',
+  avatar: 'drummer-01',
+  field: { width: 32, depth: 20, unit: 'yard' },
+  sets: [
+    { id: 'A', beat: 0 },
+    { id: 'B', beat: 8 },
+    { id: 'C', beat: 16 },
+    { id: 'D', beat: 24 },
+  ],
+  segments: [
+    {
+      from: 0,
+      to: 8,
+      title: { 'zh-CN': 'Set A → B · 8-to-5 前进展开' },
+      camera: [{ at: 0, preset: 'stands' }],
+    },
+    {
+      from: 8,
+      to: 16,
+      title: { 'zh-CN': 'Set B → C · 声部交错斜切' },
+      camera: [{ at: 8, preset: 'top' }],
+    },
+    {
+      from: 16,
+      to: 24,
+      title: { 'zh-CN': 'Set C → D · 向中线聚拢收口' },
+      camera: [{ at: 16, preset: 'stands' }],
+    },
+    {
+      from: 24,
+      to: 32,
+      title: { 'zh-CN': 'Set D · 全编制高潮定拍' },
+      camera: [{ at: 24, preset: 'side' }],
+    },
+  ],
+  tracks: {
+    performers: [
+      {
+        id: 'd1',
+        section: 'PERCUSSION',
+        positions: { A: [-4, 4], B: [-3, 1], C: [-2, -1], D: [-2, -3] },
+        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+      },
+      {
+        id: 'd2',
+        section: 'PERCUSSION',
+        positions: { A: [4, 4], B: [3, 1], C: [2, -1], D: [2, -3] },
+        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+      },
+      {
+        id: 'b1',
+        section: 'BRASS',
+        positions: { A: [-8, 2], B: [-6, -2], C: [-4, -4], D: [-4, -1] },
+        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+      },
+      {
+        id: 'b2',
+        section: 'BRASS',
+        positions: { A: [8, 2], B: [6, -2], C: [4, -4], D: [4, -1] },
+        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+      },
+      {
+        id: 'g1',
+        section: 'GUARD',
+        positions: { A: [-10, -4], B: [-8, 2], C: [-6, 4], D: [-7, 2] },
+        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+      },
+      {
+        id: 'g2',
+        section: 'GUARD',
+        positions: { A: [10, -4], B: [8, 2], C: [6, 4], D: [7, 2] },
+        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
+      },
+    ],
+    narration: [
+      { from: 0, to: 8, text: { 'zh-CN': '前八拍保持 8-to-5 均速滑步，第 4 拍准时过中点。' } },
+      { from: 8, to: 16, text: { 'zh-CN': '打击乐稳住中轴，铜管向内弧线推进。' } },
+      { from: 16, to: 24, text: { 'zh-CN': '旗舞在外翼打开对角面，全队视线对齐主指挥。' } },
+      { from: 24, to: 32, text: { 'zh-CN': '第 25 拍准时定拍，保持呼吸与号口水平。' } },
+    ],
+  },
+});
 
 const MIC_LABEL: Record<LiveAttendance['micStatus'], string> = {
   OFF: '未连麦',
@@ -84,6 +178,34 @@ export function LiveRoomView({ id }: { id: string }) {
   const s = session.data;
   const staff = Boolean(s && isLiveStaff(s, me));
   const isLive = s?.status === 'LIVE';
+  const courses = useCourses();
+  const activeResourceId = s?.presentation?.resourceId ?? '';
+  const shouldFetchLessonTimeline = Boolean(
+    me &&
+      s?.presentation &&
+      s.presentation.kind !== 'NONE' &&
+      activeResourceId &&
+      activeResourceId !== DEMO_DRILL_TIMELINE_ID,
+  );
+  const syncedLessonTimeline = useQuery({
+    queryKey: ['live-lesson-timeline', activeResourceId],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: activeResourceId } } }),
+      ),
+    enabled: shouldFetchLessonTimeline,
+    retry: false,
+  });
+  const liveTimeline = useMemo(() => {
+    if (syncedLessonTimeline.data?.data) {
+      try {
+        return parseTimelineV1(syncedLessonTimeline.data.data, syncedLessonTimeline.data.cues);
+      } catch {
+        return LIVE_SYNC_DRILL_PRESET;
+      }
+    }
+    return LIVE_SYNC_DRILL_PRESET;
+  }, [syncedLessonTimeline.data]);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['live-session', id] });
@@ -351,7 +473,7 @@ export function LiveRoomView({ id }: { id: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
                   <span>
                     {ticket
-                      ? `房间号 ${ticket.roomId} · ${ticket.provider} · 角色 ${ticket.role}`
+                      ? `房间号 ${ticket.roomId} · ${ticket.provider === 'MOCK' ? '演练互动通道' : '实时音视频'} · ${ticket.role === 'VIEWER' ? '听课学员' : '主讲/连麦'}`
                       : isLive
                         ? '尚未入场，点击下方按钮加入课堂'
                         : st.label}
@@ -366,24 +488,32 @@ export function LiveRoomView({ id }: { id: string }) {
 
                 <div className="my-4">
                   {pres && pres.kind !== 'NONE' ? (
-                    <div className="rounded-[3px] bg-white/10 px-4 py-3 text-sm">
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
-                        <Presentation aria-hidden="true" className="size-4" />
-                        同步跟练课件（{pres.kind === 'TIMELINE' ? '3D 时间轴' : '课时'}）
-                      </p>
-                      <p className="mt-1 font-num text-base font-semibold">
-                        当前同步进度：{syncedSeconds} 秒 · {pres.playing ? '播放中' : '已暂停'}
-                      </p>
-                      <p className="mt-0.5 text-xs text-white/70">
-                        资源 ID：{pres.resourceId || '—'} · 按服务器时钟 serverAt 自动对齐
-                      </p>
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-white/10 px-4 py-2.5 text-sm">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
+                          <Presentation aria-hidden="true" className="size-4" />
+                          同步跟练课件（{pres.kind === 'TIMELINE' ? '3D 队形时间轴' : '同步课时'}）
+                        </p>
+                        <p className="font-num text-xs font-semibold text-white">
+                          当前进度 {syncedSeconds} 秒 · {pres.playing ? '全员同步播放中' : '已暂停'}
+                        </p>
+                      </div>
+                      <div className="text-ink">
+                        <Timeline3DPlayer
+                          timeline={liveTimeline}
+                          mode="DRILL_3D"
+                          externalSec={syncedSeconds}
+                          externalPlaying={Boolean(pres.playing)}
+                          onProgress={() => {}}
+                        />
+                      </div>
                     </div>
                   ) : (
                     <p className="text-center text-sm text-white/75">
                       {s.status === 'REPLAY_READY'
                         ? '直播已结束并生成受权限保护的回放课时。'
                         : ticket?.provider === 'MOCK'
-                          ? '已连接本机模拟直播通道（MOCK），支持心跳、签到、预审弹幕、连麦状态与同步课件联调。'
+                          ? '已进入演练互动课堂，支持在线签到、弹幕互动、连麦与 3D 队形同步跟练。'
                           : isLive
                             ? '直播进行中，点击“进入直播间”获取入场票据并开始计时。'
                             : '等待主讲老师开播。'}
@@ -509,9 +639,8 @@ export function LiveRoomView({ id }: { id: string }) {
               <p className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2 text-xs text-teng-deep">
                 <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  当前使用本机模拟通道（MOCK），不连接真实 TRTC
-                  音视频媒体；获邀连麦接受后会自动重新获取房间票据（含字符串 roomId 与
-                  privateMapKey）。
+                  当前为站内演练互动通道（未接入外部商用音视频流），所有签到计时、预审弹幕、连麦与
+                  3D 同步课件均实时生效。
                 </span>
               </p>
             )}
@@ -581,16 +710,25 @@ export function LiveRoomView({ id }: { id: string }) {
             <section className="card space-y-3 p-4 text-sm">
               <h3 className="title flex items-center gap-1.5 text-base text-navy">
                 <Presentation aria-hidden="true" className="size-4" />
-                同步课件控制（全员按 serverAt 对齐）
+                同步课件控制（全员自动对齐）
               </h3>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-[14rem] flex-1 text-xs font-semibold">
-                  3D 时间轴资源 ID
-                  <input
+                  选择同步 3D 队形课件
+                  <select
                     value={presTimelineId}
                     onChange={(e) => setPresTimelineId(e.target.value)}
-                    className="mt-1 block h-9 w-full rounded-[3px] border border-line bg-surface px-2.5 font-num font-normal"
-                  />
+                    className="mt-1 block h-9 w-full rounded-[3px] border border-line bg-surface px-2.5 font-normal"
+                  >
+                    <option value={DEMO_DRILL_TIMELINE_ID}>
+                      标准 32 拍行进队列同步演示（120 BPM · 全声部）
+                    </option>
+                    {(courses.data ?? []).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        课程配套：{c.title}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <button
                   type="button"

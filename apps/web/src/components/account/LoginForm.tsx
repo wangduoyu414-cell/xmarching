@@ -10,7 +10,6 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, useRouter } from '@/i18n/navigation';
 import { isValidEmail, isValidPhone, returnTo } from '@/lib/account-rules';
-import { adminOrigin } from '@/lib/admin-origin';
 import { getCaptchaTicket } from '@/lib/captcha';
 import { api, call } from '@/lib/client';
 import { saveRegisterTicket, takeFlash, type FlashKey } from '@/lib/flash';
@@ -279,11 +278,6 @@ export function LoginForm({ from }: { from: string }) {
             {t('goRegister')}
           </Link>
         </p>
-        <div className="border-t border-line pt-4 text-center text-xs text-muted">
-          <a href={adminOrigin()} className="font-medium text-navy hover:underline">
-            {t('adminConsole')} →
-          </a>
-        </div>
       </form>
     </FormProvider>
   );

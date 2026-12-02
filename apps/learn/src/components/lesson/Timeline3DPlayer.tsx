@@ -145,11 +145,12 @@ export function Timeline3DPlayer({
     };
   }, [timeline, isDrill, webglFailed]);
 
-  // 高帧率节拍时钟驱动 3D 姿势/队形与节拍器
+  // 高帧率节拍时钟驱动 3D 姿势/队形与节拍器（3D 舞台 60fps 渲染，React UI 仅节流 ~10Hz / 整拍更新）
   useEffect(() => {
     if (!playing || isLiveSynced) return;
     let raf = 0;
     let last = performance.now();
+    let lastUiSync = last;
     const step = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -167,14 +168,18 @@ export function Timeline3DPlayer({
       beatRef.current = next;
       avatarCtrl.current?.setBeat(next);
       drillCtrl.current?.setBeat(next);
-      setBeat(next);
 
       const bIdx = Math.floor(next + 1e-6);
-      if (bIdx !== lastBeatIndex.current) {
+      const beatChanged = bIdx !== lastBeatIndex.current;
+      if (beatChanged) {
         lastBeatIndex.current = bIdx;
         const beatObj = timeline.sheet.beats[Math.min(bIdx, timeline.sheet.beats.length - 1)];
         if (metro) click((beatObj?.count ?? 1) === 1);
         if (bIdx > 0 && bIdx % 8 === 0) onProgress(secAt(bIdx));
+      }
+      if (beatChanged || now - lastUiSync >= 90) {
+        lastUiSync = now;
+        setBeat(next);
       }
       raf = requestAnimationFrame(step);
     };
@@ -258,10 +263,10 @@ export function Timeline3DPlayer({
                       drillCtrl.current?.setCamera(cam.key);
                     }}
                     className={clsx(
-                      'rounded-full px-3 py-1 text-xs font-semibold shadow-sm transition-colors',
+                      'min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors',
                       drillCam === cam.key
                         ? 'bg-navy text-white'
-                        : 'bg-white/90 text-ink hover:bg-white',
+                        : 'bg-white/95 text-ink hover:bg-white',
                     )}
                   >
                     {cam.label}
@@ -276,10 +281,10 @@ export function Timeline3DPlayer({
                       avatarCtrl.current?.setCamera(cam.key);
                     }}
                     className={clsx(
-                      'rounded-full px-3 py-1 text-xs font-semibold shadow-sm transition-colors',
+                      'min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors',
                       avatarCam === cam.key
                         ? 'bg-navy text-white'
-                        : 'bg-white/90 text-ink hover:bg-white',
+                        : 'bg-white/95 text-ink hover:bg-white',
                     )}
                   >
                     {cam.label}
@@ -320,13 +325,41 @@ export function Timeline3DPlayer({
                   drillCtrl.current?.setMySpot(idx);
                 }}
                 className={clsx(
-                  'rounded-[3px] px-2.5 py-1 font-num font-semibold',
+                  'min-h-9 rounded-[3px] px-3 py-1.5 font-num font-semibold',
                   mySpot === idx ? 'bg-navy text-white' : 'border border-line bg-white text-ink',
                 )}
               >
                 {pf.id.toUpperCase()} · {pf.section}
               </button>
             ))}
+          </div>
+        )}
+
+        {/* Set 关键队形快捷跳转 */}
+        {timeline.sets.length > 1 && !isLiveSynced && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-white px-4 py-2 text-xs">
+            <span className="font-semibold text-muted">关键队形：</span>
+            {timeline.sets.map((s) => {
+              const active = Math.abs(shownBeat - s.count) < 0.75;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false);
+                    seekBeat(s.count);
+                  }}
+                  className={clsx(
+                    'min-h-8 rounded-[3px] px-2.5 py-1 font-num font-semibold transition-colors',
+                    active
+                      ? 'bg-teng text-navy'
+                      : 'border border-line bg-surface/60 text-navy hover:border-navy',
+                  )}
+                >
+                  Set {s.id} · 第 {s.count + 1} 拍
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -416,8 +449,10 @@ export function Timeline3DPlayer({
             </button>
           </div>
           <p className="text-xs text-faint">
-            拖动 3D 画面可自由旋转视角；场地尺寸 {timeline.field.width} × {timeline.field.depth}{' '}
-            {timeline.field.unit}。
+            {(!isDrill && avatarCam === 'mirror') || (isDrill && drillCam === 'me')
+              ? '当前为跟练锁定视角，切换其他视角后可拖动旋转 3D 画面；'
+              : '拖动 3D 画面可自由旋转视角；'}
+            场地尺寸 {timeline.field.width} × {timeline.field.depth} {timeline.field.unit}。
           </p>
         </div>
       </div>

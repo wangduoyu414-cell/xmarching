@@ -16,22 +16,30 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { api, call } from '@/lib/client';
-import { loginHref, siteHref, useAdminHref, useLogout, useMe } from '@/lib/session';
+import {
+  canSeeAdminEntry,
+  loginHref,
+  siteHref,
+  useAdminHref,
+  useLogout,
+  useMe,
+  useSiteLocale,
+} from '@/lib/session';
 
 const SITE_NAV = [
-  { href: siteHref('/'), label: '首页', active: false },
-  { href: siteHref('/season'), label: '赛事', active: false },
-  { href: '/learn', label: '学堂', active: true },
-  { href: siteHref('/community'), label: '社区', active: false },
-  { href: siteHref('/experts'), label: '名人堂', active: false },
-  { href: siteHref('/shop'), label: '文创', active: false },
-  { href: siteHref('/about'), label: '关于我们', active: false },
+  { path: '/', label: '首页', active: false },
+  { path: '/season', label: '赛事', active: false },
+  { path: '/learn', label: '学堂', active: true },
+  { path: '/community', label: '社区', active: false },
+  { path: '/experts', label: '名人堂', active: false },
+  { path: '/shop', label: '文创', active: false },
+  { path: '/about', label: '关于我们', active: false },
 ] as const;
 
 /**
  * 桌面端全局统一顶栏（≥1024px）：
  * 与官网 SiteHeader 保持 1:1 日场视觉与主导航结构，使“学堂”成为官网自然延伸的工作区，
- * 而不是脱离主站的孤立应用；同时提供统一的登录、个人中心、管理后台与退出出口。
+ * 而不是脱离主站的孤立应用；同时提供统一的登录、个人中心与退出出口。
  */
 export function GlobalHeader() {
   const pathname = usePathname();
@@ -39,6 +47,8 @@ export function GlobalHeader() {
   const logout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
   const adminUrl = useAdminHref();
+  const siteLocale = useSiteLocale();
+  const showAdmin = canSeeAdminEntry(me);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -68,8 +78,12 @@ export function GlobalHeader() {
 
   return (
     <header className="hidden lg:fixed lg:inset-x-0 lg:top-0 lg:z-50 lg:block lg:border-b lg:border-line lg:bg-paper/95 lg:backdrop-blur lg:supports-[backdrop-filter]:bg-paper/85">
-      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-4 px-5 xl:px-8">
-        <a href={siteHref('/')} aria-label="XMarching 国际行进艺术联盟" className="shrink-0">
+      <div className="mx-auto flex h-16 max-w-[75rem] items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
+        <a
+          href={siteHref('/', siteLocale)}
+          aria-label="XMarching 国际行进艺术联盟"
+          className="shrink-0"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- 同一域名下共用官网静态字标 */}
           <img
             src="/brand/logo.png"
@@ -99,7 +113,7 @@ export function GlobalHeader() {
                     </Link>
                   ) : (
                     <a
-                      href={item.href}
+                      href={siteHref(item.path, siteLocale)}
                       className="group relative flex h-full items-center whitespace-nowrap px-2.5 text-[15px] font-medium text-ink transition-colors hover:text-navy xl:px-3"
                     >
                       {item.label}
@@ -183,7 +197,7 @@ export function GlobalHeader() {
                   </Link>
                   <a
                     role="menuitem"
-                    href={siteHref('/me')}
+                    href={siteHref('/me', siteLocale)}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
                   >
@@ -192,22 +206,24 @@ export function GlobalHeader() {
                   </a>
                   <a
                     role="menuitem"
-                    href={siteHref('/me/security')}
+                    href={siteHref('/me/security', siteLocale)}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
                   >
                     <ShieldCheck aria-hidden="true" className="size-4 text-muted" />
                     账号与安全
                   </a>
-                  <a
-                    role="menuitem"
-                    href={adminUrl}
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
-                  >
-                    <Settings aria-hidden="true" className="size-4 text-muted" />
-                    管理后台
-                  </a>
+                  {showAdmin && (
+                    <a
+                      role="menuitem"
+                      href={adminUrl}
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
+                    >
+                      <Settings aria-hidden="true" className="size-4 text-muted" />
+                      管理后台
+                    </a>
+                  )}
                   <div className="my-1 h-px bg-line" />
                   <button
                     type="button"
@@ -226,7 +242,7 @@ export function GlobalHeader() {
             </div>
           ) : (
             <a
-              href={loginHref(pathname)}
+              href={loginHref(pathname, siteLocale)}
               className="ml-2 whitespace-nowrap rounded-[3px] border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white"
             >
               登录

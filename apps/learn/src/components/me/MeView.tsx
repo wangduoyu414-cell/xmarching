@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -9,7 +9,15 @@ import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
-import { siteHref, useAdminHref, useLogout, useMe } from '@/lib/session';
+import {
+  canSeeAdminEntry,
+  siteHref,
+  useAdminHref,
+  useLogout,
+  useMe,
+  useSiteLocale,
+} from '@/lib/session';
+import { canManage, useScopes, workScopes } from '@/lib/teach';
 
 /**
  * 我的（09 §4.8）：身份切换、我的学习，以及回官网的账号、订单与报名。
@@ -19,10 +27,25 @@ export function MeView() {
   const { me, loading } = useMe();
   const personas = usePersonas(me);
   const learning = useMyLearning(me);
+  const scopes = useScopes(me);
+  const myOrgs = useQuery({
+    queryKey: ['my-orgs'],
+    queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
+    enabled: Boolean(me),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
   const queryClient = useQueryClient();
   const doLogout = useLogout();
   const adminUrl = useAdminHref();
+  const siteLocale = useSiteLocale();
+  const showAdmin = canSeeAdminEntry(me);
   const primary = primaryPersona(personas.data);
+  const hasTeach =
+    workScopes(scopes.data ?? []).length > 0 ||
+    (primary && ['TEACHER', 'COACH', 'EXPERT', 'JUDGE'].includes(primary.persona));
+  const hasManage = canManage(scopes.data ?? []);
+  const hasOrg = (myOrgs.data?.length ?? 0) > 0 || primary?.persona === 'ORG_MEMBER';
   const switchTo = useMutation({
     mutationFn: (persona: Persona) =>
       call(() =>
@@ -114,7 +137,30 @@ export function MeView() {
         {switchTo.isError && <p className="mt-2 text-sm text-zhu">{errorText(switchTo.error)}</p>}
       </section>
 
-      {primary?.persona === 'STUDENT' && <GuardianInvite userId={me.id} />}
+      {(me.isMinor || primary?.persona === 'STUDENT') && <GuardianInvite userId={me.id} />}
+
+      {(hasTeach || hasManage || hasOrg) && (
+        <section className="mt-6 px-4 lg:hidden">
+          <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
+          <ul className="card-flat divide-y divide-line">
+            {([
+              hasTeach ? (['教师工作台', '/teach'] as [string, string]) : null,
+              hasManage ? (['学校与乐团管理', '/manage'] as [string, string]) : null,
+              hasOrg ? (['机构中心', '/org'] as [string, string]) : null,
+            ].filter((x): x is [string, string] => x !== null)).map(([label, href]) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
+                  >
+                    {label}
+                    <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-6 px-4">
         <h2 className="title mb-2 text-[1.0625rem]">我的学习</h2>
@@ -174,14 +220,13 @@ export function MeView() {
       </section>
 
       <section className="mt-6 px-4">
-        <h2 className="title mb-2 text-[1.0625rem]">对接与市场</h2>
+        <h2 className="title mb-2 text-[1.0625rem]">伴学与共练</h2>
         <ul className="card-flat divide-y divide-line">
           {[
-            ['机会与投递', '/opportunities?tab=applied'],
-            ['需求单', '/requests'],
-            ['我的机构', '/org'],
-            ['作品市场', '/market'],
-            ['创作中心', '/studio'],
+            ['AI 伴学助手', '/companion'],
+            ['真人接力答疑', '/me/companion-handoffs'],
+            ['学习营与挑战', '/camps'],
+            ['直播课表', '/live'],
           ].map(([label, href]) => (
             <li key={href}>
               <Link
@@ -195,6 +240,31 @@ export function MeView() {
           ))}
         </ul>
       </section>
+
+      {!me.isMinor && (
+        <section className="mt-6 px-4">
+          <h2 className="title mb-2 text-[1.0625rem]">对接与市场</h2>
+          <ul className="card-flat divide-y divide-line">
+            {[
+              ['机会与投递', '/opportunities?tab=applied'],
+              ['需求单', '/requests'],
+              ['我的机构', '/org'],
+              ['作品市场', '/market'],
+              ['创作中心', '/studio'],
+            ].map(([label, href]) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
+                >
+                  {label}
+                  <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-6 px-4">
         <h2 className="title mb-2 text-[1.0625rem]">学堂设置</h2>
@@ -222,12 +292,12 @@ export function MeView() {
         <h2 className="title mb-2 text-[1.0625rem]">账号与官网</h2>
         <ul className="card-flat divide-y divide-line">
           {[
-            ['资料与头像', siteHref('/me/profile')],
-            ['报名记录', siteHref('/me/registrations')],
-            ['订单', siteHref('/me/orders')],
-            ['会员', siteHref('/me/membership')],
-            ['账号与安全', siteHref('/me/security')],
-            ['管理后台', adminUrl],
+            ['资料与头像', siteHref('/me/profile', siteLocale)],
+            ['报名记录', siteHref('/me/registrations', siteLocale)],
+            ['订单', siteHref('/me/orders', siteLocale)],
+            ['会员', siteHref('/me/membership', siteLocale)],
+            ['账号与安全', siteHref('/me/security', siteLocale)],
+            ...(showAdmin ? ([['管理后台', adminUrl]] as const) : []),
           ].map(([label, href]) => (
             <li key={href}>
               <a

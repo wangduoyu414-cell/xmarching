@@ -94,6 +94,7 @@ const sections = [
     icon: <GlobalOutlined />,
     paths: [
       '/settings/site',
+      '/settings/home-hero',
       '/settings/social',
       '/settings/locales',
       '/settings/countries',

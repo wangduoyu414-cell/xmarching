@@ -54,7 +54,7 @@ export function CheckInView({ initial }: { initial?: string }) {
 
   return (
     <main className="pb-8">
-      <AppBar title="打卡" />
+      <AppBar title="打卡" back="/" />
       {loading ? (
         <Skeleton rows={3} />
       ) : !me ? (

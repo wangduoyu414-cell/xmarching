@@ -1021,7 +1021,7 @@ async function main() {
         title: '冬季锦标赛赛前队形与打击乐对齐公开问诊（第 4 期）',
         date: new Date(now + 6 * 86_400_000),
         audience: 'PUBLIC',
-        status: 'OPEN',
+        status: 'PUBLISHED',
       },
       create: {
         id: showcaseId('clinic:winter-2026-drill'),
@@ -1030,7 +1030,7 @@ async function main() {
         mode: 'ASYNC',
         expertPersonIds: [],
         audience: 'PUBLIC',
-        status: 'OPEN',
+        status: 'PUBLISHED',
       },
     });
 
@@ -1038,21 +1038,22 @@ async function main() {
       where: { id: showcaseId('challenge:120bpm-glide-7days') },
       update: {
         title: '7 天 120 BPM 8-to-5 滑步与双击等高跟练打卡赛',
-        status: 'ACTIVE',
+        kind: 'FESTIVAL',
+        status: 'OPEN',
         startAt: new Date(now - 2 * 86_400_000),
         endAt: new Date(now + 12 * 86_400_000),
       },
       create: {
         id: showcaseId('challenge:120bpm-glide-7days'),
         title: '7 天 120 BPM 8-to-5 滑步与双击等高跟练打卡赛',
-        kind: 'STREAK',
+        kind: 'FESTIVAL',
         rules: '每日上传 30 秒节拍器跟练视频或完成学堂核心课打卡，连续 7 天点亮赛季训练印章。',
         scopeType: 'PLATFORM',
         scopeId: 'PLATFORM',
         sectionCode: 'PERCUSSION',
         startAt: new Date(now - 2 * 86_400_000),
         endAt: new Date(now + 12 * 86_400_000),
-        status: 'ACTIVE',
+        status: 'OPEN',
       },
     });
 

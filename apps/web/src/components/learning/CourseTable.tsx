@@ -11,45 +11,58 @@ const TRACK_ART: Record<string, string> = {
   DRILL_DESIGN: '/art/courses/conducting.webp',
 };
 
-function CourseCell({ course }: { course: CourseCard | undefined }) {
+function CourseCell({ courses }: { courses: CourseCard[] }) {
   const t = useTranslations('learning');
   const ts = useTranslations('sponsor');
   const locale = useLocale();
-  if (!course) return <span className="text-sm text-faint">{t('coursePreparing')}</span>;
-  const minutes = Math.round(course.durationSec / 60);
+  if (!courses.length) return <span className="text-sm text-faint">{t('coursePreparing')}</span>;
   return (
-    <span className="block">
-      <span className="block font-semibold leading-snug text-navy">{course.title}</span>
-      <span className="mt-1 block text-xs text-muted">
-        {[
-          course.teacher?.name,
-          t('courseLessons', { count: course.lessonCount }),
-          minutes > 0 ? t('courseMinutes', { count: minutes }) : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </span>
-      {course.sponsor && (
-        <span className="mt-1.5 block">
-          <SponsorBadge
-            sponsor={course.sponsor}
-            labelText={ts('label')}
-            orgBaseHref={`/${locale.toLowerCase()}/orgs`}
-          />
-        </span>
-      )}
-    </span>
+    <div className="space-y-3">
+      {courses.map((course) => {
+        const minutes = Math.round(course.durationSec / 60);
+        return (
+          <div key={course.id}>
+            <a
+              href={`/learn/courses/${encodeURIComponent(course.slug)}`}
+              className="group block rounded-[3px] transition-colors hover:text-accent"
+            >
+              <span className="block font-semibold leading-snug text-navy group-hover:text-accent group-hover:underline">
+                {course.title}
+              </span>
+              <span className="mt-1 block text-xs text-muted">
+                {[
+                  course.teacher?.name,
+                  t('courseLessons', { count: course.lessonCount }),
+                  minutes > 0 ? t('courseMinutes', { count: minutes }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </a>
+            {course.sponsor && (
+              <span className="mt-1.5 block">
+                <SponsorBadge
+                  sponsor={course.sponsor}
+                  labelText={ts('label')}
+                  orgBaseHref={`/${locale.toLowerCase()}/orgs`}
+                />
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 /**
  * 学堂课程表（11 月调整“在线学习”）：行是课程方向（行进、打击乐、旗舞、行进编导），列是初级、中级、高级。
- * 课程在学堂里学；学堂上线前这里只展示课程表，没上架的格子写“筹备中”。
+ * 点击上架课程直接进入学堂对应课程页；没上架的格子写“筹备中”。
  */
 export function CourseTable({ catalog }: { catalog: CourseCatalog }) {
   const t = useTranslations('learning');
-  const find = (track: string, level: string) =>
-    catalog.courses.find((course) => course.track.code === track && course.level === level);
+  const matching = (track: string, level: string) =>
+    catalog.courses.filter((course) => course.track.code === track && course.level === level);
   return (
     <section className="bg-card py-12 md:py-16">
       <div className="container-content">
@@ -92,7 +105,7 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog }) {
                     <span className="w-10 shrink-0 text-xs font-semibold text-faint md:hidden">
                       {t(`level.${level}`)}
                     </span>
-                    <CourseCell course={find(track.code, level)} />
+                    <CourseCell courses={matching(track.code, level)} />
                   </span>
                 ))}
               </li>

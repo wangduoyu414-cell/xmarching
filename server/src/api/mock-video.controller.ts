@@ -33,6 +33,9 @@ export class MockVideoController {
     const work = await this.db.client.work.findFirst({
       where: { deletedAt: null, video: { path: '$.videoId', equals: id } },
     });
+    const lesson = await this.db.client.lesson.findFirst({
+      where: { deletedAt: null, video: { path: '$.videoId', equals: id } },
+    });
     const homework = await this.db.client.homeworkSubmission.findFirst({
       where: {
         videoId: id,
@@ -42,8 +45,9 @@ export class MockVideoController {
       },
       select: { id: true },
     });
-    if ((!work || (work.video as { status: string }).status !== 'READY') && !homework)
-      throw new BizException('NOT_FOUND');
+    const readyWork = Boolean(work && (work.video as { status: string }).status === 'READY');
+    const readyLesson = Boolean(lesson && (lesson.video as { status: string }).status === 'READY');
+    if (!readyWork && !readyLesson && !homework) throw new BizException('NOT_FOUND');
     const content = await readFile(join(process.cwd(), 'assets', 'mock-video', asset));
     res.setHeader('Cache-Control', 'private, no-store');
     if (asset === 'index.m3u8')

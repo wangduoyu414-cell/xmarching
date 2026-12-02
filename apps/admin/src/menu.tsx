@@ -35,152 +35,184 @@ export const MENU: MenuNode[] = [
     name: ['社区生态', 'Ecosystem'],
     icon: <TeamOutlined />,
     children: [
-      {path:'/ecosystem/industry-reports',name:['行业报告','Industry reports'],permission:'ecosystem_operations:read'},
-      {path: '/ecosystem/elections', name: ['年度评选', 'Annual elections'], permission: 'ecosystem_knowledge:read'},
       {
-        path: '/ecosystem/knowledge',
-        name: ['知识卡与专题', 'Knowledge and topics'],
-        permission: 'ecosystem_knowledge:read',
+        path: '/ecosystem-group/learning',
+        name: ['学堂与直播', 'Learning & live'],
+        children: [
+          {
+            path: '/ecosystem/live',
+            name: ['直播排期与出勤', 'Live sessions and attendance'],
+            permission: 'ecosystem_live:read',
+          },
+          {
+            path: '/ecosystem/companion',
+            name: ['AI 转老师', 'AI handoffs'],
+            permission: 'ecosystem_companion:read',
+          },
+          {
+            path: '/ecosystem/im',
+            name: ['频道与聊天', 'Channels and chat'],
+            permission: 'ecosystem_im:read',
+          },
+          {
+            path: '/ecosystem/schools',
+            name: ['学校与监护', 'Schools and guardians'],
+            permission: 'ecosystem_schools:read',
+          },
+          {
+            path: '/ecosystem/alumni',
+            name: ['毕业与校友', 'Graduation and alumni'],
+            permission: 'ecosystem_schools:read',
+          },
+          {
+            path: '/ecosystem/gear',
+            name: ['装备库与装备墙', 'Equipment library and team gear'],
+            permission: 'ecosystem_gear:read',
+          },
+        ],
       },
       {
-        path: '/ecosystem/market',
-        name: ['创作者市场', 'Creator market'],
-        permission: 'ecosystem_market:read',
+        path: '/ecosystem-group/community',
+        name: ['社区与内容', 'Community & content'],
+        children: [
+          {
+            path: '/ecosystem/community',
+            name: ['社区与问答', 'Community and questions'],
+            permission: 'ecosystem_community:read',
+          },
+          {
+            path: '/ecosystem/knowledge',
+            name: ['知识卡与专题', 'Knowledge and topics'],
+            permission: 'ecosystem_knowledge:read',
+          },
+          {
+            path: '/ecosystem/terms',
+            name: ['术语与搜索', 'Terms and search'],
+            permission: 'ecosystem_community:read',
+          },
+          {
+            path: '/ecosystem/graph',
+            name: ['人物与节目档案', 'People and shows'],
+            permission: 'ecosystem_graph:read',
+          },
+          {
+            path: '/ecosystem/yearbook',
+            name: ['年度回顾与年鉴', 'Annual reviews and yearbook'],
+            permission: 'ecosystem_claims:read',
+          },
+          {
+            path: '/ecosystem/elections',
+            name: ['年度评选', 'Annual elections'],
+            permission: 'ecosystem_knowledge:read',
+          },
+          {
+            path: '/ecosystem/industry-reports',
+            name: ['行业报告', 'Industry reports'],
+            permission: 'ecosystem_operations:read',
+          },
+        ],
       },
       {
-        path: '/ecosystem/alumni',
-        name: ['毕业与校友', 'Graduation and alumni'],
-        permission: 'ecosystem_schools:read',
+        path: '/ecosystem-group/commerce',
+        name: ['赛期与交易', 'Season & market'],
+        children: [
+          {
+            path: '/ecosystem/event-operations',
+            name: ['赛期值守与直播', 'Event operations'],
+            permission: 'ecosystem_season:read',
+          },
+          {
+            path: '/ecosystem/content-packs',
+            name: ['赛后内容包', 'Content packs'],
+            permission: 'ecosystem_season:read',
+          },
+          {
+            path: '/ecosystem/inquiries',
+            name: ['成绩问询', 'Results inquiries'],
+            permission: 'ecosystem_season:read',
+          },
+          {
+            path: '/ecosystem/checklists',
+            name: ['赛季清单', 'Season checklists'],
+            permission: 'ecosystem_matching:read',
+          },
+          {
+            path: '/ecosystem/opportunities',
+            name: ['机会与投递', 'Opportunities and applications'],
+            permission: 'ecosystem_matching:read',
+          },
+          {
+            path: '/ecosystem/matching',
+            name: ['需求对接与评价', 'Requests and reviews'],
+            permission: 'ecosystem_matching:read',
+          },
+          {
+            path: '/ecosystem/market',
+            name: ['创作者市场', 'Creator market'],
+            permission: 'ecosystem_market:read',
+          },
+          {
+            path: '/ecosystem/settlements',
+            name: ['平台收款与结算', 'Payments and settlements'],
+            permission: 'ecosystem_matching:read',
+          },
+          {
+            path: '/ecosystem/org-membership',
+            name: ['机构会员与产品', 'Organization membership and products'],
+            permission: 'ecosystem_organizations:read',
+          },
+          {
+            path: '/ecosystem/organizations',
+            name: ['机构档案', 'Organizations'],
+            permission: 'ecosystem_organizations:read',
+          },
+        ],
       },
       {
-        path: '/ecosystem/event-operations',
-        name: ['赛期值守与直播', 'Event operations'],
-        permission: 'ecosystem_season:read',
-      },
-      {
-        path: '/ecosystem/settlements',
-        name: ['平台收款与结算', 'Payments and settlements'],
-        permission: 'ecosystem_matching:read',
-      },
-      {
-        path: '/ecosystem/resume-certificates',
-        name: ['履历与记录证明', 'Resume certificates'],
-        permission: 'ecosystem_graph:read',
-      },
-      {
-        path: '/ecosystem/content-packs',
-        name: ['赛后内容包', 'Content packs'],
-        permission: 'ecosystem_season:read',
-      },
-      {
-        path: '/ecosystem/inquiries',
-        name: ['成绩问询', 'Results inquiries'],
-        permission: 'ecosystem_season:read',
-      },
-      {
-        path: '/ecosystem/companion',
-        name: ['AI 转老师', 'AI handoffs'],
-        permission: 'ecosystem_companion:read',
-      },
-      {
-        path: '/ecosystem/im',
-        name: ['频道与聊天', 'Channels and chat'],
-        permission: 'ecosystem_im:read',
-      },
-      {
-        path: '/ecosystem/live',
-        name: ['直播排期与出勤', 'Live sessions and attendance'],
-        permission: 'ecosystem_live:read',
-      },
-      {
-        path: '/ecosystem/checklists',
-        name: ['赛季清单', 'Season checklists'],
-        permission: 'ecosystem_matching:read',
-      },
-      {
-        path: '/ecosystem/opportunities',
-        name: ['机会与投递', 'Opportunities and applications'],
-        permission: 'ecosystem_matching:read',
-      },
-      {
-        path: '/ecosystem/matching',
-        name: ['需求对接与评价', 'Requests and reviews'],
-        permission: 'ecosystem_matching:read',
-      },
-      {
-        path: '/ecosystem/org-membership',
-        name: ['机构会员与产品', 'Organization membership and products'],
-        permission: 'ecosystem_organizations:read',
-      },
-      {
-        path: '/ecosystem/gear',
-        name: ['装备库与装备墙', 'Equipment library and team gear'],
-        permission: 'ecosystem_gear:read',
-      },
-      {
-        path: '/ecosystem/community',
-        name: ['社区与问答', 'Community and questions'],
-        permission: 'ecosystem_community:read',
-      },
-      {
-        path: '/ecosystem/moderation',
-        name: ['审核与治理', 'Moderation and governance'],
-        permission: 'ecosystem_moderation:read',
-      },
-      {
-        path: '/ecosystem/claims',
-        name: ['认证与认领', 'Verification and claims'],
-        permission: 'ecosystem_claims:read',
-      },
-      {
-        path: '/ecosystem/yearbook',
-        name: ['年度回顾与年鉴', 'Annual reviews and yearbook'],
-        permission: 'ecosystem_claims:read',
-      },
-      {
-        path: '/ecosystem/terms',
-        name: ['术语与搜索', 'Terms and search'],
-        permission: 'ecosystem_community:read',
-      },
-      {
-        path: '/ecosystem/graph',
-        name: ['人物与节目档案', 'People and shows'],
-        permission: 'ecosystem_graph:read',
-      },
-      {
-        path: '/ecosystem/organizations',
-        name: ['机构档案', 'Organizations'],
-        permission: 'ecosystem_organizations:read',
-      },
-      {
-        path: '/ecosystem/schools',
-        name: ['学校与监护', 'Schools and guardians'],
-        permission: 'ecosystem_schools:read',
-      },
-      {
-        path: '/ecosystem/identity',
-        name: ['身份与范围角色', 'Identity & scope roles'],
-        permission: 'ecosystem_foundation:read',
-      },
-      {
-        path: '/ecosystem/settings',
-        name: ['功能与界面配置', 'Features & navigation'],
-        permission: 'ecosystem_foundation:read',
-      },
-      {
-        path: '/ecosystem/operations',
-        name: ['运营台', 'Operations'],
-        permission: 'ecosystem_operations:read',
-      },
-      {
-        path: '/ecosystem/metrics',
-        name: ['生态数据', 'Ecosystem metrics'],
-        permission: 'ecosystem_operations:read',
-      },
-      {
-        path: '/ecosystem/policies',
-        name: ['策略中心', 'Policy center'],
-        permission: 'ecosystem_foundation:read',
+        path: '/ecosystem-group/governance',
+        name: ['身份与治理', 'Identity & governance'],
+        children: [
+          {
+            path: '/ecosystem/identity',
+            name: ['身份与范围角色', 'Identity & scope roles'],
+            permission: 'ecosystem_foundation:read',
+          },
+          {
+            path: '/ecosystem/claims',
+            name: ['认证与认领', 'Verification and claims'],
+            permission: 'ecosystem_claims:read',
+          },
+          {
+            path: '/ecosystem/resume-certificates',
+            name: ['履历与记录证明', 'Resume certificates'],
+            permission: 'ecosystem_graph:read',
+          },
+          {
+            path: '/ecosystem/moderation',
+            name: ['审核与治理', 'Moderation and governance'],
+            permission: 'ecosystem_moderation:read',
+          },
+          {
+            path: '/ecosystem/settings',
+            name: ['功能与界面配置', 'Features & navigation'],
+            permission: 'ecosystem_foundation:read',
+          },
+          {
+            path: '/ecosystem/policies',
+            name: ['策略中心', 'Policy center'],
+            permission: 'ecosystem_foundation:read',
+          },
+          {
+            path: '/ecosystem/operations',
+            name: ['运营台', 'Operations'],
+            permission: 'ecosystem_operations:read',
+          },
+          {
+            path: '/ecosystem/metrics',
+            name: ['生态数据', 'Ecosystem metrics'],
+            permission: 'ecosystem_operations:read',
+          },
+        ],
       },
     ],
   },

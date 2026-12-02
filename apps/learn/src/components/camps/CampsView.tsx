@@ -70,7 +70,7 @@ export function CampsView() {
 
   return (
     <main className="pb-8">
-      <AppBar title="学习营" />
+      <AppBar title="学习营" back="/" />
       {me && myCamps.length > 0 && (
         <Section title="我的学习营">
           <ul className="space-y-2">

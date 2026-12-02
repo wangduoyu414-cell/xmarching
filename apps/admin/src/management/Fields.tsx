@@ -750,6 +750,15 @@ export function Field({
       PERSON: 'people',
       TEAM: 'teams',
       ORG: 'orgs',
+      COURSE: 'courses',
+      LESSON: 'lessons',
+      WORK: 'works',
+      SHOW: 'shows',
+      MUSIC: 'music',
+      CAMP: 'camps',
+      GEAR_MODEL: 'gear-models',
+      SCHOOL: 'schools',
+      LIVE_SESSION: 'live-sessions',
     };
     control =
       name === 'targetId' && context.template ? (
@@ -764,7 +773,16 @@ export function Field({
       ) : res[kind] ? (
         <ReferenceSelect resource={res[kind]} labelText={l} value={value} onChange={onChange} />
       ) : (
-        <Input id={id} disabled />
+        <Input
+          id={id}
+          value={typeof value === 'string' ? value : ''}
+          placeholder={
+            kind
+              ? pick([`输入 ${kind} 资源 ID`, `Enter ${kind} resource ID`])
+              : pick(['先选择类型，或输入资源 ID', 'Select type first or enter resource ID'])
+          }
+          onChange={(e) => onChange?.(e.target.value)}
+        />
       );
   } else if (name === 'ownerSource' || name === 'targetSource')
     control = (
