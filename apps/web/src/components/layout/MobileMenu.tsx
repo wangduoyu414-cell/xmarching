@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Dialog } from 'radix-ui';
 import { useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
-import { adminOrigin, canSeeAdminEntry } from '@/lib/admin-origin';
 import { useMe, useSession } from '@/lib/session';
 import type { SiteLocale } from '@/lib/types';
 import { DrillX } from '../brand/DrillX';
@@ -128,15 +127,6 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               >
                 {ta('myAccount')} · {me.nickname}
               </Link>
-              {canSeeAdminEntry(me) && (
-                <a
-                  href={adminOrigin()}
-                  onClick={() => setOpen(false)}
-                  className="rounded border border-line px-4 py-2.5 text-center text-sm font-medium text-ink hover:border-navy"
-                >
-                  {ta('adminConsole')}
-                </a>
-              )}
               <button
                 type="button"
                 onClick={async () => {

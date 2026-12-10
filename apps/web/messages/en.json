@@ -62,8 +62,7 @@
     "share": "Share this page",
     "copied": "Link copied",
     "rules": "Community Rules",
-    "disclosure": "Disclosures",
-    "adminConsole": "Admin Console"
+    "disclosure": "Disclosures"
   },
   "home": {
     "pastEvents": "Past events this season",
@@ -294,7 +293,6 @@
     "resetSubmit": "Reset password",
     "backToLogin": "Back to sign in",
     "enterAcademy": "Open Academy",
-    "adminConsole": "Admin Console",
     "byAccount": "Username / Email",
     "accountLabel": "Username or email",
     "accountPlaceholder": "Enter username (e.g. admin) or email",

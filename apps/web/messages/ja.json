@@ -62,8 +62,7 @@
     "share": "このページを共有",
     "copied": "リンクをコピーしました",
     "rules": "コミュニティ規約",
-    "disclosure": "利害関係開示",
-    "adminConsole": "管理コンソール"
+    "disclosure": "利害関係開示"
   },
   "home": {
     "pastEvents": "今季の大会記録",
@@ -294,7 +293,6 @@
     "resetSubmit": "パスワードを再設定",
     "backToLogin": "ログインに戻る",
     "enterAcademy": "アカデミーへ",
-    "adminConsole": "管理コンソール",
     "byAccount": "アカウント / メール",
     "accountLabel": "ユーザー名またはメール",
     "accountPlaceholder": "ユーザー名（例: admin）またはメールを入力",

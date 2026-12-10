@@ -62,8 +62,7 @@
     "share": "Compartir esta página",
     "copied": "Enlace copiado",
     "rules": "Normas",
-    "disclosure": "Transparencia",
-    "adminConsole": "Panel de administración"
+    "disclosure": "Transparencia"
   },
   "home": {
     "pastEvents": "Eventos de esta temporada",
@@ -294,7 +293,6 @@
     "resetSubmit": "Restablecer contraseña",
     "backToLogin": "Volver a iniciar sesión",
     "enterAcademy": "Ir a la Academia",
-    "adminConsole": "Panel de administración",
     "byAccount": "Usuario / Correo",
     "accountLabel": "Usuario o correo electrónico",
     "accountPlaceholder": "Ingresa tu usuario (ej. admin) o correo",

@@ -62,8 +62,7 @@
     "share": "分享本页",
     "copied": "链接已复制",
     "rules": "社区公约",
-    "disclosure": "利益关系说明",
-    "adminConsole": "管理后台"
+    "disclosure": "利益关系说明"
   },
   "home": {
     "pastEvents": "本季赛事回顾",
@@ -294,7 +293,6 @@
     "resetSubmit": "重置密码",
     "backToLogin": "返回登录",
     "enterAcademy": "进入学堂",
-    "adminConsole": "管理后台",
     "byAccount": "账号 / 邮箱",
     "accountLabel": "账号或邮箱",
     "accountPlaceholder": "输入用户名（如 admin）或邮箱",

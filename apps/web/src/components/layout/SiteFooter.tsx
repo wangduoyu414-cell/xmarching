@@ -6,7 +6,6 @@ import { Logo } from '../ui/Logo';
 
 import { SharePage } from './SharePage';
 import { SocialAccounts } from '../about/SocialAccounts';
-import { AdminPortalLink } from './AdminPortalLink';
 
 const PARADE_COLORS = [
   'var(--color-brass)',
@@ -192,7 +191,6 @@ export function SiteFooter({
                 {t('legal')}
               </Link>
             )}
-            <AdminPortalLink label={t('adminConsole')} className="hover:text-white" />
           </div>
         </div>
       </div>
