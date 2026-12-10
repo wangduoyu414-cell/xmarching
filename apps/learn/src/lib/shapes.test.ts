@@ -69,3 +69,36 @@ describe('anchorActive', () => {
     expect(anchorActive(anchor, 2501)).toBe(false);
   });
 });
+
+describe('formatShape 随手画路径的长度上限', () => {
+  const pathOf = (count: number, at: (i: number) => [number, number]) =>
+    ({ kind: 'path', points: Array.from({ length: count }, (_, i) => at(i)) }) as Shape;
+  const kept = (text: string) => {
+    const shape = parseShape(text);
+    if (shape?.kind !== 'path') throw new Error(`不是路径：${text}`);
+    return shape.points;
+  };
+
+  it.each([25, 48, 80])('%i 个三位数坐标点：抽稀到 24 点、不超过 200 字、首尾保留', (count) => {
+    const path = pathOf(count, (i) => [100 + i * 10, 900 - i * 8]);
+    const text = formatShape(path);
+    const points = kept(text);
+    expect(text.length).toBeLessThanOrEqual(200);
+    expect(points).toHaveLength(24);
+    expect(points[0]).toEqual([100, 900]);
+    expect(points.at(-1)).toEqual([100 + (count - 1) * 10, 900 - (count - 1) * 8]);
+  });
+
+  it('24 个贴边的四位数坐标点：继续抽稀到不超过 200 字，首尾保留', () => {
+    const path = pathOf(24, (i) => [1000, i % 2 ? 1000 : 1000 - i]);
+    const text = formatShape(path);
+    expect(text.length).toBeLessThanOrEqual(200);
+    expect(kept(text)[0]).toEqual([1000, 1000]);
+    expect(kept(text).at(-1)).toEqual([1000, 1000]);
+  });
+
+  it('不超过 24 点且不超长时原样保留每个点', () => {
+    const path = pathOf(24, (i) => [10 + i, 20 + i]);
+    expect(kept(formatShape(path))).toEqual((path as { points: [number, number][] }).points);
+  });
+});

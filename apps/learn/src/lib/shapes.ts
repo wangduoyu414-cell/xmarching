@@ -39,12 +39,28 @@ export function formatShape(shape: Shape): string {
     case 'arrow':
     case 'line':
       return `${shape.kind} ${clamp(shape.x1)} ${clamp(shape.y1)} ${clamp(shape.x2)} ${clamp(shape.y2)}`;
-    case 'path': {
-      // 点太多时均匀抽稀，保证不超过 200 字
-      const step = Math.max(1, Math.ceil(shape.points.length / 24));
-      const kept = shape.points.filter((_, i) => i % step === 0 || i === shape.points.length - 1);
-      return `path ${kept.map(([x, y]) => `${clamp(x)} ${clamp(y)}`).join(' ')}`;
-    }
+    case 'path':
+      return formatPath(shape.points);
+  }
+}
+
+const MAX_PATH_POINTS = 24;
+const MAX_SHAPE_CHARS = 200;
+
+/** 点太多或数字太长时均匀抽稀（首尾两点必留），保证不超过 24 个点、200 字（后端按 200 字校验） */
+function formatPath(points: [number, number][]): string {
+  const text = (kept: [number, number][]) =>
+    `path ${kept.map(([x, y]) => `${clamp(x)} ${clamp(y)}`).join(' ')}`;
+  for (let count = Math.min(points.length, MAX_PATH_POINTS); ; count--) {
+    const kept =
+      count >= points.length
+        ? points
+        : Array.from(
+            { length: count },
+            (_, i) => points[Math.round((i * (points.length - 1)) / (count - 1))],
+          );
+    const out = text(kept);
+    if (out.length <= MAX_SHAPE_CHARS || count <= 2) return out;
   }
 }
 
