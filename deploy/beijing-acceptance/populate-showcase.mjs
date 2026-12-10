@@ -2045,8 +2045,8 @@ async function main() {
 
     for (const sub of clinicSubmissions) {
       await db.work.update({
-        where: { id: cs.workId },
-        data: { showId: cs.showId },
+        where: { id: sub.workId },
+        data: { showId: sub.showId },
       });
 
       await db.clinicSubmission.upsert({
