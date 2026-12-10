@@ -323,6 +323,10 @@ export class ContentCatalog {
         delete result[key];
     }
     if (type === 'WORK') delete result.showId;
+    // liveSessionId is a server-managed replay link (set when a LIVE_REPLAY lesson is
+    // created), not part of AdminLessonDto or LessonInputDto; keep it internal like the
+    // COURSE fields above so the admin response matches the declared contract.
+    if (type === 'LESSON') delete result.liveSessionId;
     if (type === 'TEAM') {
       delete result.mergedIntoId;
       delete result.schoolId;
