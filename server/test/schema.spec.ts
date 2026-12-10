@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-test('schema matches the P0 tables and the payment, marketing and learning/season migrations', () => {
+test('schema matches the P0 tables and every migration that followed', () => {
   const source = readFileSync(
     resolve(__dirname, '../../docs/03-后端执行计划/02-数据模型.md'),
     'utf8',
@@ -43,15 +43,21 @@ test('schema matches the P0 tables and the payment, marketing and learning/seaso
     'lesson_progress',
   ]);
   const documentedTables = sections.map((section) => section.match(/^\w+/)![0]);
-  expect(models.map((model) => model.dbName).sort()).toEqual(
-    [
-      ...documentedTables,
-      ...addedTables,
-      ...marketingTables,
-      'marketing_signals',
-      ...revampTables,
-    ].sort(),
-  );
+  const migrationsDir = resolve(__dirname, '../prisma/migrations');
+  const migratedTables = readdirSync(migrationsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+    .flatMap((dir) =>
+      [
+        ...readFileSync(resolve(migrationsDir, dir, 'migration.sql'), 'utf8').matchAll(
+          /^CREATE TABLE (?:IF NOT EXISTS )?`?(\w+)`?/gm,
+        ),
+      ].map((m) => m[1]),
+    );
+  expect(new Set(migratedTables).size).toBe(migratedTables.length);
+  for (const table of documentedTables) expect(migratedTables).toContain(table);
+  expect(models.map((model) => model.dbName).sort()).toEqual([...migratedTables].sort());
   expect(sections).toHaveLength(61);
   for (const section of sections) {
     const table = section.match(/^\w+/)![0];

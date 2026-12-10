@@ -123,6 +123,7 @@ test('Appendix C defaults and Appendix D events are complete without enabling ne
       'assessment.storage',
       'market.commerce',
       'knowledge.review',
+      'cloudBand.limits',
     ].sort(),
   );
   expect(new Set(keys).size).toBe(keys.length);

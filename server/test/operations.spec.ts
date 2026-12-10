@@ -119,12 +119,16 @@ describe('P5 operational boundaries', () => {
       admin: delegates[1],
       notificationDelivery: delegates[2],
       userIdentity: delegates[3],
+      enrollment: { findMany: async () => [] },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
     } as unknown as PrismaClient;
+    const originalKinds = ['membership', 'admin', 'notificationDelivery', 'userIdentity'] as const;
     const dry = await reencrypt(db, env);
-    expect(Object.values(dry).map((v) => v.outdated)).toEqual([1, 1, 1, 1]);
+    expect(originalKinds.map((k) => dry[k].outdated)).toEqual([1, 1, 1, 1]);
     expect(updates.every((fn) => fn.mock.calls.length === 0)).toBe(true);
     const applied = await reencrypt(db, env, true);
-    expect(Object.values(applied).map((v) => v.updated)).toEqual([1, 1, 1, 1]);
+    expect(originalKinds.map((k) => applied[k].updated)).toEqual([1, 1, 1, 1]);
     expect(rows[0].idNumberKeyVersion).toBe(2);
     expect(
       rows.map((r, i) =>
@@ -136,9 +140,8 @@ describe('P5 operational boundaries', () => {
       'synthetic-notification',
       'synthetic-oauth-refresh',
     ]);
-    expect(Object.values(await reencrypt(db, env, true)).map((v) => v.updated)).toEqual([
-      0, 0, 0, 0,
-    ]);
+    const second = await reencrypt(db, env, true);
+    expect(originalKinds.map((k) => second[k].updated)).toEqual([0, 0, 0, 0]);
     rows[0].idNumberCipher = source[0].split(':')[1];
     rows[0].idNumberKeyVersion = 1;
     const concurrent = encrypt('newer-user-edit', env);

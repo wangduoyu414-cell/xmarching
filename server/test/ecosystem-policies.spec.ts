@@ -21,8 +21,8 @@ const range = (start: string, end: string): PolicyValueDto => ({
   timezone: 'Asia/Shanghai',
 });
 
-test('all 56 catalog defaults pass their own field constraints, and malformed values fail', () => {
-  expect(POLICY_CATALOG).toHaveLength(56);
+test('all 69 catalog defaults pass their own field constraints, and malformed values fail', () => {
+  expect(POLICY_CATALOG).toHaveLength(69);
   for (const def of POLICY_CATALOG) {
     expect(() => validatePolicy(def, def.minor)).not.toThrow();
     expect(() => validatePolicy(def, def.adult)).not.toThrow();

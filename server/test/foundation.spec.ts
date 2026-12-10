@@ -119,8 +119,9 @@ describe('P0 foundation', () => {
     expect(canonical({ b: [{ y: 2, x: 1 }], a: 1 })).toBe(canonical({ a: 1, b: [{ x: 1, y: 2 }] }));
     expect(randomUUID()).toMatch(/^[a-f0-9-]{36}$/);
   });
-  test('seed configuration: all 23 settings, 7 roles and restricted grants', () => {
-    expect(Object.keys(DEFAULT_SETTINGS)).toHaveLength(23);
+  test('seed configuration: all 24 settings, 7 roles and restricted grants', () => {
+    expect(Object.keys(DEFAULT_SETTINGS)).toHaveLength(24);
+    expect(Object.keys(DEFAULT_SETTINGS)).toContain('homeHero');
     expect(ROLES).toHaveLength(7);
     for (const r of ROLES.filter((r) => r.code !== 'SUPER_ADMIN'))
       expect(r.permissions).not.toContain('admin:manage');
