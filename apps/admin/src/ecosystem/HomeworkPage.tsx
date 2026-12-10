@@ -363,7 +363,11 @@ export function HomeworkPage() {
       <Tabs
         defaultActiveKey="homework"
         items={[
-          { key: 'teaching-reports', label: pick(['学期汇报', 'Teaching reports']), children: <TeachingReportsPanel /> },
+          {
+            key: 'teaching-reports',
+            label: pick(['学期汇报', 'Teaching reports']),
+            children: <TeachingReportsPanel />,
+          },
           {
             key: 'homework',
             label: pick(['布置作业', 'Assignments']),

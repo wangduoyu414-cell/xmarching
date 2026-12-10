@@ -91,7 +91,9 @@ export function CampsPage() {
                     rules: ['挑战规则', 'Challenge rules'],
                   },
                 }}
-                rowChildren={c => c.kind === 'CLOUD_BAND' && <CloudBandPanel challengeId={String(c.id)} />}
+                rowChildren={(c) =>
+                  c.kind === 'CLOUD_BAND' && <CloudBandPanel challengeId={String(c.id)} />
+                }
               />
             ),
           },
