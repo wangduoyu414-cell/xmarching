@@ -13,7 +13,7 @@ xmarching 国际行进艺术联盟的官方网站（8 种语言，PC 与手机�
 
 ## 本地运行
 
-需要 Node.js 22.12 以上、pnpm 11（`npm install -g pnpm@11`）和 Docker Desktop。
+需要 Node.js 22.12 以上、pnpm 11（`npm install -g pnpm@11`）和 Docker Desktop。跑门禁（`node scripts/gate.mjs`）要用 Node.js 24.9 以上，原因见 [docs/handoff/agent-plan/README.md](docs/handoff/agent-plan/README.md) §4.1。
 
 1. **启动后端和依赖服务**：按 [server/README.md](server/README.md) 操作。启动后接口在 http://localhost:3000，接口文档在 http://localhost:3000/api/docs ，测试邮箱在 http://localhost:8025 。
 2. **安装前端依赖**（在项目根目录）：
