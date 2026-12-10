@@ -1,11 +1,14 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@xmarching/api-types';
 import { BookOpen, Bot, Send, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { companionLessonOptions, defaultCompanionLessonId } from '@/lib/companion-options';
+import { useMyLearning } from '@/lib/learn';
 import { siteHref, useMe } from '@/lib/session';
 
 interface Citation {
@@ -32,20 +35,29 @@ const QUICK_PROMPTS = [
   { label: '本周回顾', text: '回顾本周预备拍练习' },
 ];
 
-const DEFAULT_DEMO_LESSONS = [
-  { id: '000000000001B3D61DFCCD9DD2', title: '单人八拍示范（本机演示）' },
-  { id: '000000000004877EE6C822A130', title: '四人队形转换（本机演示）' },
-  { id: '0000000000163077B9E5C692A2', title: '预备拍自测（本机演示）' },
-];
+/** 服务端 AI 没有接通（503 UPSTREAM_UNAVAILABLE，正式环境默认关闭 AI 时即如此） */
+class CompanionOfflineError extends Error {}
+
+const isOffline = (err: unknown) =>
+  err instanceof CompanionOfflineError ||
+  (err instanceof ApiError && (err.status === 503 || err.code === 'UPSTREAM_UNAVAILABLE'));
 
 /**
  * AI 伴学与带引用问答（WP2.10 / WP5.2 / FR-56）：
- * 调用 POST /api/v1/companion/messages（SSE 流式：START/DELTA/CITATIONS/HANDOFF/DONE），
- * 明确标注 AI 身份与引用来源，支持一键转交老师（POST /api/v1/companion/handoff）。
+ * - 关联具体课时：POST /api/v1/companion/messages（SSE 流式：START/DELTA/CITATIONS/HANDOFF/DONE），
+ *   支持一键转交老师（POST /api/v1/companion/handoff）；
+ * - 不关联课时（通用问答）：POST /api/v1/knowledge/ask（普通 JSON），不能转交老师。
+ * 明确标注 AI 身份与引用来源。
  */
 export function CompanionView({ initialLessonId }: { initialLessonId?: string }) {
   const { me, loading } = useMe();
-  const [lessonId, setLessonId] = useState(initialLessonId || DEFAULT_DEMO_LESSONS[0]!.id);
+  const queryClient = useQueryClient();
+  const learning = useMyLearning(me);
+  const lessonOptions = companionLessonOptions(learning.data, initialLessonId);
+  // null = 还没选：在学课程加载完之前先按默认项显示，第一次发问或手动切换后固定下来
+  const [chosenLessonId, setChosenLessonId] = useState<string | null>(initialLessonId || null);
+  const lessonId = chosenLessonId ?? defaultCompanionLessonId(lessonOptions, initialLessonId);
+  const [offline, setOffline] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
@@ -72,15 +84,58 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
     },
   });
 
+  /** 切换关联课时（含通用问答）：重置会话，避免把课时会话与通用会话的 sessionId 混发 */
+  const switchLesson = (next: string) => {
+    if (next === lessonId) return;
+    setChosenLessonId(next);
+    setSessionId(null);
+    setTurns([]);
+    setStreamErr('');
+    handoff.reset();
+  };
+
+  /** 通用问答：普通 JSON 接口，一次返回回答与引用 */
+  const askGeneral = async (message: string) => {
+    const turn = await call(() =>
+      api.POST('/api/v1/knowledge/ask', {
+        params: { header: { 'Idempotency-Key': idempotencyKey() } },
+        body: { message, ...(sessionId ? { sessionId } : {}) },
+      }),
+    );
+    setSessionId(turn.sessionId);
+    setTurns((prev) => {
+      const copy = [...prev];
+      const last = copy[copy.length - 1];
+      if (last && last.role === 'assistant') {
+        copy[copy.length - 1] = {
+          ...last,
+          text: turn.answer,
+          citations: turn.citations.map((c) => ({
+            title: c.title,
+            author: c.authorName,
+            href: c.href,
+          })),
+        };
+      }
+      return copy;
+    });
+    void queryClient.invalidateQueries({ queryKey: ['companion-usage'] });
+  };
+
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || streaming) return;
+    if (!trimmed || streaming || offline) return;
+    if (chosenLessonId === null) setChosenLessonId(lessonId);
     setStreamErr('');
     setInput('');
     setStreaming(true);
     setTurns((prev) => [...prev, { role: 'user', text: trimmed }, { role: 'assistant', text: '' }]);
 
     try {
+      if (!lessonId) {
+        await askGeneral(trimmed);
+        return;
+      }
       const res = await fetch('/api/v1/companion/messages', {
         method: 'POST',
         credentials: 'include',
@@ -98,6 +153,7 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
         }),
       });
       if (!res.ok || !res.body) {
+        if (res.status === 503) throw new CompanionOfflineError();
         const errBody = await res.text().catch(() => '');
         throw new Error(errBody || `请求失败（HTTP ${res.status}）`);
       }
@@ -178,7 +234,18 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
         }
       }
     } catch (err) {
-      setStreamErr(err instanceof Error ? err.message : '伴学服务暂不可用，请稍后重试。');
+      if (isOffline(err)) {
+        setOffline(true);
+        // 去掉还没有内容的回答气泡，改由输入框上方的提示说明
+        setTurns((prev) => {
+          const last = prev[prev.length - 1];
+          return last && last.role === 'assistant' && !last.text ? prev.slice(0, -1) : prev;
+        });
+      } else if (err instanceof ApiError) {
+        setStreamErr(errorText(err));
+      } else {
+        setStreamErr(err instanceof Error ? err.message : '伴学服务暂不可用，请稍后重试。');
+      }
     } finally {
       setStreaming(false);
     }
@@ -214,22 +281,17 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex items-center gap-2 font-semibold text-navy">
+          <label className="flex min-w-0 items-center gap-2 font-semibold text-navy">
             <span>关联课时：</span>
             <select
               value={lessonId}
-              onChange={(e) => {
-                setLessonId(e.target.value);
-                setSessionId(null);
-              }}
-              className="h-9 rounded-[3px] border border-line bg-white px-2.5 font-normal text-ink"
+              disabled={streaming}
+              onChange={(e) => switchLesson(e.target.value)}
+              className="h-9 min-w-0 max-w-[15rem] rounded-[3px] border border-line bg-white px-2.5 font-normal text-ink"
             >
-              {initialLessonId && !DEFAULT_DEMO_LESSONS.some((l) => l.id === initialLessonId) && (
-                <option value={initialLessonId}>当前课时（{initialLessonId.slice(-6)}）</option>
-              )}
-              {DEFAULT_DEMO_LESSONS.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title}
+              {lessonOptions.map((option) => (
+                <option key={option.value || 'general'} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
@@ -241,7 +303,7 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
             <button
               key={qp.label}
               type="button"
-              disabled={streaming}
+              disabled={streaming || offline}
               onClick={() => void sendMessage(qp.text)}
               className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:border-navy disabled:opacity-50"
             >
@@ -309,6 +371,11 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
           )}
         </div>
 
+        {offline && (
+          <p className="card-flat px-4 py-3 text-xs leading-relaxed text-muted">
+            AI 伴学暂时没有接通，可以先在课时页向老师提问。
+          </p>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -325,7 +392,7 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
           />
           <button
             type="submit"
-            disabled={!input.trim() || streaming}
+            disabled={!input.trim() || streaming || offline}
             className="btn btn-flag btn-sm h-11 px-4 disabled:opacity-50"
           >
             <Send aria-hidden="true" className="size-4" />
@@ -334,7 +401,10 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
         </form>
         {streamErr && <p className="text-xs text-zhu">{streamErr}</p>}
 
-        {sessionId && (
+        {sessionId && !lessonId && (
+          <p className="text-xs text-faint">选择具体课时后，可以把对话转交本课老师。</p>
+        )}
+        {sessionId && lessonId && (
           <section className="card-flat space-y-2.5 p-4 text-sm">
             <p className="flex items-center gap-1.5 font-semibold text-navy">
               <UserCheck aria-hidden="true" className="size-4" />
