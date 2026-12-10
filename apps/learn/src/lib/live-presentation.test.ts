@@ -3,6 +3,7 @@ import {
   courseSlugForSession,
   DEMO_PRESENTATION_OPTION,
   isPresActive,
+  LIVE_DEMO_TIMELINE,
   LIVE_TIMELINE_UNAVAILABLE,
   presentationOptions,
   studentTimelineSource,
@@ -94,5 +95,15 @@ describe('studentTimelineSource', () => {
       fetchLessonId: null,
       notice: LIVE_TIMELINE_UNAVAILABLE,
     });
+  });
+});
+
+describe('LIVE_DEMO_TIMELINE：直播间内置演示队形', () => {
+  // 模块加载时就解析；以前四段都没写 type，解析器一抛错整个直播间就 500
+  it('能被解析：32 拍、4 个 Set、6 名队员、每 8 拍一段旁白', () => {
+    expect(LIVE_DEMO_TIMELINE.totalBeats).toBe(32);
+    expect(LIVE_DEMO_TIMELINE.sets.map((set) => set.id)).toEqual(['A', 'B', 'C', 'D']);
+    expect(LIVE_DEMO_TIMELINE.performers).toHaveLength(6);
+    expect(LIVE_DEMO_TIMELINE.narration).toHaveLength(4);
   });
 });

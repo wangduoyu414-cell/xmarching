@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
-import { parseTimelineV1, type TimelineV1 } from '@xmarching/timeline';
+import { parseTimelineV1 } from '@xmarching/timeline';
 import { clsx } from 'clsx';
 import {
   BarChart3,
@@ -45,6 +45,7 @@ import {
   courseSlugForSession,
   DEMO_PRESENTATION_VALUE,
   isPresActive,
+  LIVE_DEMO_TIMELINE,
   presentationOptions,
   studentTimelineSource,
 } from '@/lib/live-presentation';
@@ -55,92 +56,6 @@ const Timeline3DPlayer = dynamic(
   () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
   { ssr: false, loading: () => <Skeleton rows={3} /> },
 );
-
-const LIVE_SYNC_DRILL_PRESET: TimelineV1 = parseTimelineV1({
-  version: 'XM_TIMELINE_V1',
-  bpm: 120,
-  meter: '4/4',
-  avatar: 'drummer-01',
-  field: { width: 32, depth: 20, unit: 'yard' },
-  sets: [
-    { id: 'A', beat: 0 },
-    { id: 'B', beat: 8 },
-    { id: 'C', beat: 16 },
-    { id: 'D', beat: 24 },
-  ],
-  segments: [
-    {
-      from: 0,
-      to: 8,
-      title: { 'zh-CN': 'Set A → B · 8-to-5 前进展开' },
-      camera: [{ at: 0, preset: 'stands' }],
-    },
-    {
-      from: 8,
-      to: 16,
-      title: { 'zh-CN': 'Set B → C · 声部交错斜切' },
-      camera: [{ at: 8, preset: 'top' }],
-    },
-    {
-      from: 16,
-      to: 24,
-      title: { 'zh-CN': 'Set C → D · 向中线聚拢收口' },
-      camera: [{ at: 16, preset: 'stands' }],
-    },
-    {
-      from: 24,
-      to: 32,
-      title: { 'zh-CN': 'Set D · 全编制高潮定拍' },
-      camera: [{ at: 24, preset: 'side' }],
-    },
-  ],
-  tracks: {
-    performers: [
-      {
-        id: 'd1',
-        section: 'PERCUSSION',
-        positions: { A: [-4, 4], B: [-3, 1], C: [-2, -1], D: [-2, -3] },
-        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
-      },
-      {
-        id: 'd2',
-        section: 'PERCUSSION',
-        positions: { A: [4, 4], B: [3, 1], C: [2, -1], D: [2, -3] },
-        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
-      },
-      {
-        id: 'b1',
-        section: 'BRASS',
-        positions: { A: [-8, 2], B: [-6, -2], C: [-4, -4], D: [-4, -1] },
-        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
-      },
-      {
-        id: 'b2',
-        section: 'BRASS',
-        positions: { A: [8, 2], B: [6, -2], C: [4, -4], D: [4, -1] },
-        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
-      },
-      {
-        id: 'g1',
-        section: 'GUARD',
-        positions: { A: [-10, -4], B: [-8, 2], C: [-6, 4], D: [-7, 2] },
-        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
-      },
-      {
-        id: 'g2',
-        section: 'GUARD',
-        positions: { A: [10, -4], B: [8, 2], C: [6, 4], D: [7, 2] },
-        actions: [{ from: 0, to: 32, clip: 'march_in_place' }],
-      },
-    ],
-    narration: [
-      { from: 0, to: 8, text: { 'zh-CN': '前八拍保持 8-to-5 均速滑步，第 4 拍准时过中点。' } },
-      { from: 8, to: 16, text: { 'zh-CN': '打击乐稳住中轴，铜管向内弧线推进。' } },
-      { from: 16, to: 24, text: { 'zh-CN': '旗舞在外翼打开对角面，全队视线对齐主指挥。' } },
-      { from: 24, to: 32, text: { 'zh-CN': '第 25 拍准时定拍，保持呼吸与号口水平。' } },
-    ],
-  },
-});
 
 const MIC_LABEL: Record<LiveAttendance['micStatus'], string> = {
   OFF: '未连麦',
@@ -216,10 +131,10 @@ export function LiveRoomView({ id }: { id: string }) {
       try {
         return parseTimelineV1(syncedLessonTimeline.data.data, syncedLessonTimeline.data.cues);
       } catch {
-        return LIVE_SYNC_DRILL_PRESET;
+        return LIVE_DEMO_TIMELINE;
       }
     }
-    return LIVE_SYNC_DRILL_PRESET;
+    return LIVE_DEMO_TIMELINE;
   }, [syncedLessonTimeline.data]);
 
   const refresh = () => {
