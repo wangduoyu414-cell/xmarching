@@ -767,6 +767,17 @@ describe('community publishing and governance', () => {
         assignedBy: admin,
       },
     });
+    const squareCanModerate = async (actor: string | null) =>
+      (
+        (await http(actor, 'get', 'spaces?pageSize=100').expect(200)).body.data.items as {
+          id: string;
+          canModerate: boolean;
+        }[]
+      ).find((s) => s.id === square)?.canModerate;
+    expect(await squareCanModerate(users[1])).toBe(true);
+    expect(await squareCanModerate(users[0])).toBe(false);
+    expect(await squareCanModerate(users[4])).toBe(false);
+    expect(await squareCanModerate(null)).toBe(false);
     const pending = (
       await http(users[0], 'post', 'posts', {
         spaceId: square,
@@ -795,6 +806,7 @@ describe('community publishing and governance', () => {
       data: { validTo: new Date(Date.now() - 1000) },
     });
     await http(users[1], 'get', 'spaces/' + square + '/moderation-cases').expect(403);
+    expect(await squareCanModerate(users[1])).toBe(false);
   });
   test('three qualified reports hide content; authorized appeal restores it without stale decisions', async () => {
     const target = (

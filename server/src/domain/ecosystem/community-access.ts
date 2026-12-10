@@ -3,7 +3,12 @@ import { BizException } from '../../common/errors/biz.exception';
 import { CommunityPost, Prisma, Space } from '../../generated/prisma/client';
 import { Principal } from '../auth/sessions';
 import { communityNumbers } from './community-rules';
-import { certifiedCommunityUser, spaceMembership, spaceScopeActive } from './community-scope';
+import {
+  certifiedCommunityUser,
+  hasActiveSpaceSanction,
+  spaceMembership,
+  spaceScopeActive,
+} from './community-scope';
 import { GraphAccess, GraphTx } from './graph-access';
 import { EcosystemIdentity } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
@@ -111,25 +116,7 @@ export class CommunityAccess {
       throw new BizException('POLICY_DENIED');
   }
   async unsanctioned(tx: GraphTx, userId: string, spaceId?: string) {
-    if (
-      await tx.sanction.count({
-        where: {
-          userId,
-          revokedAt: null,
-          level: { in: ['LIMIT', 'MUTE', 'BAN'] },
-          AND: [
-            { OR: [{ until: null }, { until: { gt: new Date() } }] },
-            {
-              OR: [
-                { scopeType: 'PLATFORM' },
-                ...(spaceId ? [{ scopeType: 'SPACE', scopeId: spaceId }] : []),
-              ],
-            },
-          ],
-        },
-      })
-    )
-      throw new BizException('FORBIDDEN');
+    if (await hasActiveSpaceSanction(tx, userId, spaceId)) throw new BizException('FORBIDDEN');
   }
   async replyTo(tx: GraphTx, p: Principal, authorId: string, space?: Space) {
     if (p.id === authorId) return;

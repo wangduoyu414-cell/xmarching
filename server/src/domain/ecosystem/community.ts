@@ -19,7 +19,13 @@ import {
   questionTerms,
   questionMatchScore,
 } from './community-rules';
-import { certifiedCommunityUser, spaceMembership, spaceScopeActive } from './community-scope';
+import {
+  certifiedCommunityUser,
+  effectiveModeratorSpaceIds,
+  isEffectiveSpaceModerator,
+  spaceMembership,
+  spaceScopeActive,
+} from './community-scope';
 import {
   CommunityAnswerInputDto,
   CommunityPostInputDto,
@@ -48,7 +54,12 @@ export class Community {
     private readonly providers: Providers,
     private readonly orgBilling: OrgBilling,
   ) {}
-  private async spaceView(tx: GraphTx, p: Principal | undefined, s: Space) {
+  private async spaceView(
+    tx: GraphTx,
+    p: Principal | undefined,
+    s: Space,
+    moderatorSpaceIds?: ReadonlySet<string>,
+  ) {
     let canWrite = false;
     if (p?.typ === 'user') {
       try {
@@ -58,6 +69,9 @@ export class Community {
         if (!(e instanceof BizException)) throw e;
       }
     }
+    const canModerate = moderatorSpaceIds
+      ? moderatorSpaceIds.has(s.id)
+      : await isEffectiveSpaceModerator(tx, p?.typ === 'user' ? p.id : undefined, s);
     return {
       ...schoolRecord(s),
       code: s.code,
@@ -69,6 +83,7 @@ export class Community {
       sort: s.sort,
       status: s.status,
       canWrite,
+      canModerate,
       ...(s.sectionCode ? { sectionCode: s.sectionCode } : {}),
       moderatorCount: await tx.scopeRole.count({
         where: {
@@ -86,11 +101,15 @@ export class Community {
       const all = (await this.access.spaces(tx, p)).filter(
         (s) => (!q.q || s.name.includes(q.q)) && (!q.status || s.status === q.status),
       );
+      const moderatorSpaceIds = await effectiveModeratorSpaceIds(
+        tx,
+        p?.typ === 'user' ? p.id : undefined,
+      );
       return pageResult(
         await Promise.all(
           all
             .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-            .map((s) => this.spaceView(tx, p, s)),
+            .map((s) => this.spaceView(tx, p, s, moderatorSpaceIds)),
         ),
         all.length,
         q,

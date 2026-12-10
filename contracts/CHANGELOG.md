@@ -1,5 +1,9 @@
 # 接口与数据规格变更记录
 
+## 2026-12-10 · 分区返回 canModerate（B16-S）
+
+- SpaceDto 新增必填字段 `canModerate: boolean`：当前请求用户在该分区有有效的 SPACE/MODERATOR 角色、且分区审核接口（`GET/POST /api/v1/spaces/{spaceId}/moderation-cases…`）会放行时为 true，否则 false，未登录一律 false。判定与审核接口共用 `isEffectiveSpaceModerator` / `effectiveModeratorSpaceIds`（`server/src/domain/ecosystem/community-scope.ts`）。纯加法，不改其他字段与行为。注：本次按 §4.4 重新导出契约时，`contracts/openapi.json` 一并补同步了 dev 上已存在但未导出的 username 登录字段（注册登录 type 增加 USERNAME 枚举与 username 字段，schema.d.ts 此前已有），无接口行为变化。
+
 ## 2026-11-30 · 平台收款与创作者真实交易
 
 - 迁移 83 为支付保存不可变的收款主体/产品快照及实际渠道费用，新增原生进件关联和按原支付单结算记录。独立 `WX_PLATFORM_MODE` / `ALIPAY_PLATFORM_MODE` 默认 OFF；真实模式仅使用获批收付通/直付通，MOCK 联调保持。

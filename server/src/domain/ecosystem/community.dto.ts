@@ -93,6 +93,7 @@ export class SpacePatchDto extends PartialType(SpaceInputDto) {
 export class SpaceDto extends PlanRecordDto {
   @ApiPropertyOptional({ type: String }) sectionCode?: string;
   @ApiProperty({ type: Boolean }) canWrite!: boolean;
+  @ApiProperty({ type: Boolean }) canModerate!: boolean;
   @ApiProperty({ type: 'integer', minimum: 0 }) moderatorCount!: number;
   @ApiProperty({ type: 'string', maxLength: 200 })
   code!: string;

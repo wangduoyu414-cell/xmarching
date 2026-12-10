@@ -20,9 +20,8 @@ import { lockConfiguration } from '../site/configuration';
 import { CommunityAccess } from './community-access';
 import { communityText, cooldownReview, resultsMention } from './community-rules';
 import { discussionEvents } from './results-rules';
-import { certifiedCommunityUser, spaceMembership } from './community-scope';
+import { certifiedCommunityUser, isEffectiveSpaceModerator } from './community-scope';
 import { GraphTx } from './graph-access';
-import { activeRoles } from './identity';
 import {
   AppealInputDto,
   ModerationDecisionInputDto,
@@ -659,20 +658,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     if (p.typ !== 'user' || !(await certifiedCommunityUser(tx, p.id)))
       throw new BizException('FORBIDDEN');
     const space = await this.access.space(tx, p, spaceId);
-    if (
-      !(await spaceMembership(tx, space, p.id)) ||
-      !(await tx.scopeRole.count({
-        where: {
-          userId: p.id,
-          role: 'MODERATOR',
-          scopeType: 'SPACE',
-          scopeId: space.id,
-          ...activeRoles(),
-        },
-      }))
-    )
-      throw new BizException('FORBIDDEN');
-    await this.access.unsanctioned(tx, p.id, space.id);
+    if (!(await isEffectiveSpaceModerator(tx, p.id, space))) throw new BizException('FORBIDDEN');
   }
   moderatorCases(p: Principal, spaceId: string, q: PlanListQueryDto) {
     return this.access.run(p, false, async (tx) => {

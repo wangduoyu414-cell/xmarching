@@ -19829,6 +19829,7 @@ export interface components {
             updatedAt: string;
             sectionCode?: string;
             canWrite: boolean;
+            canModerate: boolean;
             moderatorCount: number;
             code: string;
             name: string;

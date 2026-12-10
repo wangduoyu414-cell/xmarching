@@ -242413,6 +242413,9 @@
           "canWrite": {
             "type": "boolean"
           },
+          "canModerate": {
+            "type": "boolean"
+          },
           "moderatorCount": {
             "type": "integer",
             "minimum": 0
@@ -242477,6 +242480,7 @@
           "createdAt",
           "updatedAt",
           "canWrite",
+          "canModerate",
           "moderatorCount",
           "code",
           "name",
@@ -296709,13 +296713,17 @@
             "type": "string",
             "enum": [
               "PHONE",
-              "EMAIL"
+              "EMAIL",
+              "USERNAME"
             ]
           },
           "phone": {
             "$ref": "#/components/schemas/PhoneDto"
           },
           "email": {
+            "type": "string"
+          },
+          "username": {
             "type": "string"
           }
         },
