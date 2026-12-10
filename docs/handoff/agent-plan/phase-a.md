@@ -517,3 +517,10 @@
 ## 发现（执行中追加，不要删）
 
 - （格式：日期 · 卡号 · agent · 发现内容 · 建议）
+- 2026-12-10 · A0-6 · Claude · 没有用卡里建议的 keyed state：它会让翻回原页时旧勾选重新出现，而且 `setSelected` 不是稳定引用，会多出一条 exhaustive-deps 警告（9 → 10）。改用 React 文档推荐的“渲染期比较前值后清空”（`e8bcef1`）。
+- 2026-12-10 · A2 · Claude · `session.ts` 里的 `noopSubscribe` 与 `useSyncExternalStore` 仍被 `useSiteLocale()` 使用，所以保留，没有按卡删除（`9929059`）。
+- 2026-12-10 · A5 · Claude · “暂停”改为暂停**当前**课件，没有按卡切回 `NONE`，否则老师一暂停，学生画面就跳回演示队形。演示队形目前以 `NONE` 加播放状态表达，已提 FR-58，请后端加 `kind: 'DEMO'`（`b657ddc`）。
+- 2026-12-10 · A0-7 · pi · 后台课时接口多返回的 `liveSessionId` 选择“服务端不返回”，没有补进 DTO。总控核对过：后台 `Fields.tsx`、`CommunityPage.tsx`、`EventOperationsPage.tsx` 和学堂 `ClinicSubmitView.tsx` 用的是活动、门诊的同名字段，与课时无关，没有消费者受影响（`ff08e72`）。
+- 2026-12-10 · A0-4 · dsh＋Claude · dsh 写特征测试时发现，`formatShape` 的抽稀会留下 25 个点，三位数坐标时正好 204 字，超过后端每条 200 字的限制，老师画一笔稍长的线，整条点评就存不上。已修（`3a4507d`），并补了 5 个测试。
+- 2026-12-10 · A9 · pi · `populate-showcase.mjs` 的门诊灌入循环引用了未声明的 `cs`（`fa7efbf` 引入），脚本跑到这里就会抛 ReferenceError，展示数据只灌一半。已派追加修复，**D2 开工前必须合入**。另外，口令校验发生在加载 `server/.env` 之前，两个口令只能从 shell 环境传入。
+- 2026-12-10 · A0-8/A10 · Claude · 本机 Docker 未运行，磁盘只剩约 1.8 GiB，所以 server.e2e、A9 本地库验证、浏览器冒烟都没做。基线只收紧了能跑的部分（`beadffa`），e2e 一项仍沿用 12-09 的结果。
