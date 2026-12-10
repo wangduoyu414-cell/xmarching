@@ -1,9 +1,19 @@
 #!/usr/bin/env node
 /**
- * XMarching 全站真实感素材（摄影图 + 19 条 Muse MP4 视频）+ 统一验收账号（admin / 2026）一键幂等灌入脚本
+ * XMarching 全站真实感素材（摄影图 + 19 条 Muse MP4 视频）+ 统一验收账号一键幂等灌入脚本
  *
  * 支持在本地开发机或北京验收站 api 容器内运行：
- *   node populate-showcase.mjs --allow-acceptance --art-dir /tmp/showcase-art --video-dir /tmp/showcase-videos
+ *   SHOWCASE_ADMIN_PASSWORD=… SHOWCASE_MEMBER_PASSWORD=… node populate-showcase.mjs \
+ *     --allow-acceptance --art-dir /tmp/showcase-art --video-dir /tmp/showcase-videos
+ *
+ * 口令安全约束：
+ *   - 脚本不内置任何口令。后台管理员口令取自环境变量 SHOWCASE_ADMIN_PASSWORD，公开站演示用户
+ *     口令取自 SHOWCASE_MEMBER_PASSWORD；两者都必须至少 16 位，不得是常见弱口令或由常见弱口令
+ *     重复拼接而成，且两者不得相同。启动时先校验，任一缺失或不合规即拒绝运行（不连库、不写数据），
+ *     提示中不回显口令值；
+ *   - 已存在的后台管理员默认不重置口令，也不动两步验证、登录锁定、账号状态与删除标记；仅显式
+ *     传入 --reset-admin-password 时才重置其口令（同时清零失败次数、解除锁定并要求首次登录改密）；
+ *   - 新建后台管理员首次登录须改密；脚本所有输出都不打印口令。
  *
  * 安全约束：
  *   - 默认拒绝在非本机库运行，必须显式传入 --allow-acceptance；
@@ -25,10 +35,17 @@ const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function parseArgs(argv) {
-  const out = { allowAcceptance: false, artDir: '', videoDir: '', serverDir: '' };
+  const out = {
+    allowAcceptance: false,
+    resetAdminPassword: false,
+    artDir: '',
+    videoDir: '',
+    serverDir: '',
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--allow-acceptance') out.allowAcceptance = true;
+    else if (a === '--reset-admin-password') out.resetAdminPassword = true;
     else if (a === '--art-dir') out.artDir = argv[++i] ?? '';
     else if (a === '--video-dir') out.videoDir = argv[++i] ?? '';
     else if (a === '--server-dir') out.serverDir = argv[++i] ?? '';
@@ -37,6 +54,59 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2));
+
+// 口令校验：必须在加载服务端模块、创建任何数据库连接之前完成；提示中绝不回显口令值。
+const SHOWCASE_PASSWORD_MIN_LENGTH = 16;
+const SHOWCASE_WEAK_TOKENS = ['2026', 'admin', 'password', '12345678'];
+
+function isWeakShowcasePassword(password) {
+  const normalized = password.toLowerCase();
+  if (SHOWCASE_WEAK_TOKENS.includes(normalized)) return true;
+  const compact = normalized.replace(/[^a-z0-9]/g, '');
+  if (!compact) return false;
+  for (const token of SHOWCASE_WEAK_TOKENS) {
+    const repeated = token.repeat(Math.ceil(compact.length / token.length));
+    if (compact.length > token.length && compact === repeated.slice(0, compact.length)) {
+      return true;
+    }
+  }
+  return new RegExp(`^(${SHOWCASE_WEAK_TOKENS.join('|')})+$`).test(compact);
+}
+
+function validateShowcasePasswords() {
+  const adminPassword = process.env.SHOWCASE_ADMIN_PASSWORD ?? '';
+  const memberPassword = process.env.SHOWCASE_MEMBER_PASSWORD ?? '';
+  const problems = [];
+  const entries = [
+    ['SHOWCASE_ADMIN_PASSWORD', adminPassword],
+    ['SHOWCASE_MEMBER_PASSWORD', memberPassword],
+  ];
+  for (const [name, value] of entries) {
+    if (!value) {
+      problems.push(`缺少环境变量 ${name}`);
+    } else if (value.length < SHOWCASE_PASSWORD_MIN_LENGTH) {
+      problems.push(`${name} 长度不足 ${SHOWCASE_PASSWORD_MIN_LENGTH} 位`);
+    } else if (isWeakShowcasePassword(value)) {
+      problems.push(`${name} 是常见弱口令，或由常见弱口令重复拼接而成`);
+    }
+  }
+  if (adminPassword && memberPassword && adminPassword === memberPassword) {
+    problems.push('SHOWCASE_ADMIN_PASSWORD 与 SHOWCASE_MEMBER_PASSWORD 不能相同');
+  }
+  if (problems.length > 0) {
+    console.error('拒绝运行：展示脚本口令校验未通过，未连接数据库、未写入任何数据。');
+    for (const problem of problems) console.error(`- ${problem}`);
+    console.error(
+      `请设置至少 ${SHOWCASE_PASSWORD_MIN_LENGTH} 位的非弱口令环境变量后再运行` +
+        '（后台管理员与公开站演示用户须分别设置，且不得相同）。',
+    );
+    process.exit(1);
+  }
+  return { adminPassword, memberPassword };
+}
+
+const { adminPassword, memberPassword } = validateShowcasePasswords();
+
 const SERVER_DIR = args.serverDir
   ? resolve(args.serverDir)
   : existsSync('/app/server/package.json')
@@ -115,36 +185,52 @@ async function main() {
   let tmpDir;
   try {
     // -------------------------------------------------------------------------
-    // 1. Unified admin / 2026 credentials (BOTH Admin portal & Public Web/Learn)
+    // 1. 后台管理员（Admin）：口令只取自环境变量；已有管理员默认不重置
     // -------------------------------------------------------------------------
-    const passwordHash = await argon2.hash('2026', { type: argon2.argon2id });
-
     const superRole = await db.role.findFirst({ where: { code: 'SUPER_ADMIN' } });
-    const adminUser = await db.admin.upsert({
+    const existingAdmin = await db.admin.findUnique({
       where: { username: 'admin' },
-      update: {
-        passwordHash,
-        displayName: 'XMarching 管理员',
-        email: 'admin@xmarching.local',
-        status: 'ACTIVE',
-        mustChangePassword: false,
-        totpEnabled: false,
-        totpSecretCipher: null,
-        failedLoginCount: 0,
-        lockedUntil: null,
-        deletedAt: null,
-      },
-      create: {
-        id: scId('admin:root'),
-        username: 'admin',
-        passwordHash,
-        displayName: 'XMarching 管理员',
-        email: 'admin@xmarching.local',
-        status: 'ACTIVE',
-        mustChangePassword: false,
-        totpEnabled: false,
-      },
+      select: { id: true },
     });
+    let adminUser;
+    let adminAccountStatus;
+    if (existingAdmin && args.resetAdminPassword) {
+      // 显式重置：只更新口令、强制改密标记与锁定状态；不动两步验证、状态与删除标记。
+      const adminPasswordHash = await argon2.hash(adminPassword, { type: argon2.argon2id });
+      adminUser = await db.admin.update({
+        where: { username: 'admin' },
+        data: {
+          passwordHash: adminPasswordHash,
+          mustChangePassword: true,
+          failedLoginCount: 0,
+          lockedUntil: null,
+        },
+      });
+      adminAccountStatus = '后台管理员已存在，口令已按 --reset-admin-password 重置，首次登录须改密';
+    } else if (existingAdmin) {
+      // 已存在且未要求重置：只更新展示名，不动口令、两步验证、锁定、状态与删除标记。
+      adminUser = await db.admin.update({
+        where: { username: 'admin' },
+        data: { displayName: 'XMarching 管理员' },
+      });
+      adminAccountStatus = '后台管理员已存在，未重置口令';
+    } else {
+      // 新建管理员：口令取自环境变量，首次登录须改密。
+      const adminPasswordHash = await argon2.hash(adminPassword, { type: argon2.argon2id });
+      adminUser = await db.admin.create({
+        data: {
+          id: scId('admin:root'),
+          username: 'admin',
+          passwordHash: adminPasswordHash,
+          displayName: 'XMarching 管理员',
+          email: 'admin@xmarching.local',
+          status: 'ACTIVE',
+          mustChangePassword: true,
+          totpEnabled: false,
+        },
+      });
+      adminAccountStatus = '后台管理员已新建，首次登录须改密';
+    }
     if (superRole) {
       await db.adminRole.upsert({
         where: { adminId_roleId: { adminId: adminUser.id, roleId: superRole.id } },
@@ -153,7 +239,10 @@ async function main() {
       });
     }
 
-    // Unified public frontend/academy user: username "admin" (mapped via admin@xmarching.local), password "2026"
+    // -------------------------------------------------------------------------
+    // 1b. 公开站演示用户：口令只取自 SHOWCASE_MEMBER_PASSWORD，与后台口令彼此独立
+    // -------------------------------------------------------------------------
+    const memberPasswordHash = await argon2.hash(memberPassword, { type: argon2.argon2id });
     const existingAdminMember = await db.user.findUnique({
       where: { verifiedEmailKey: 'admin@xmarching.local' },
     });
@@ -170,7 +259,7 @@ async function main() {
         phone: '13800002026',
         verifiedPhoneKey: '+8613800002026',
         phoneVerifiedAt: nowDate,
-        passwordHash,
+        passwordHash: memberPasswordHash,
         isMinor: false,
         birthDate: new Date('1990-06-15T00:00:00.000Z'),
         occupation: '乐团总指导 / 联盟管理员',
@@ -191,7 +280,7 @@ async function main() {
         phone: '13800002026',
         verifiedPhoneKey: '+8613800002026',
         phoneVerifiedAt: nowDate,
-        passwordHash,
+        passwordHash: memberPasswordHash,
         isMinor: false,
         birthDate: new Date('1990-06-15T00:00:00.000Z'),
         occupation: '乐团总指导 / 联盟管理员',
@@ -217,7 +306,7 @@ async function main() {
         email: 'brass@xmarching.local',
         verifiedEmailKey: 'brass@xmarching.local',
         emailVerifiedAt: nowDate,
-        passwordHash,
+        passwordHash: memberPasswordHash,
         isMinor: false,
         status: 'ACTIVE',
       },
@@ -228,7 +317,7 @@ async function main() {
         email: 'brass@xmarching.local',
         verifiedEmailKey: 'brass@xmarching.local',
         emailVerifiedAt: nowDate,
-        passwordHash,
+        passwordHash: memberPasswordHash,
         isMinor: false,
         birthDate: new Date('2004-09-01T00:00:00.000Z'),
         occupation: '行进铜管声部长',
@@ -2491,6 +2580,7 @@ async function main() {
         {
           ok: true,
           adminUsername: 'admin',
+          adminAccountStatus,
           frontendUsername: 'admin',
           frontendEmail: 'admin@xmarching.local',
           vodProvider,

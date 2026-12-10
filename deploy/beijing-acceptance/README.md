@@ -65,3 +65,22 @@ sudo -n env RELEASE_ID="$release" bash "$base/source/deploy/backup-mysql.sh" \
 | 备份 | 数据库快照 `xmarching-20261108T182724Z-1390523.sql.gz` 已在独立库还原，核对 16 项成功迁移、68 张表、5 篇已发布文章、3 条启用关联和 1 个合成用户。媒体归档 `xmarching-media-20261108T182812Z.tar.gz` 中的 14 个对象逐一通过长度和 SHA-256 校验。当时两份归档均位于北京机 `/srv/xmarching/backups`；11 月 29 日旧数据库快照已由最近 3 份替代，媒体归档保留。异机容灾由正式运营方落实。 |
 
 首次部署曾保留旧镜像压缩包 `1212720981e0-images.tar.gz`；它已于 2026-11-29 清理，不能再作为恢复来源。现有恢复资料和容量以上方维护记录为准。
+
+## 展示数据脚本（populate-showcase.mjs）
+
+`populate-showcase.mjs` 为一键幂等灌入脚本，不内置任何口令。运行前须分别设置两个环境变量（本文不记录口令值）：
+
+- `SHOWCASE_ADMIN_PASSWORD`：后台管理员口令；
+- `SHOWCASE_MEMBER_PASSWORD`：公开站演示用户口令（与后台管理员彼此独立）。
+
+校验规则：两个变量都必须设置，长度至少 16 位，不得使用常见弱口令，也不得是「常见弱口令重复拼接」而成的值（如同一弱口令连写多遍），且两者不得相同。启动时先校验，任一缺失或不合规即拒绝运行并以非零码退出，不连接数据库、不写入任何数据，提示中不回显口令值。
+
+已有后台管理员 `admin` 的处置：默认不重置口令，只更新展示名，不动两步验证、登录锁定、账号状态与删除标记；新建管理员则用 `SHOWCASE_ADMIN_PASSWORD` 并要求首次登录改密。只有显式传入 `--reset-admin-password` 时，才会用 `SHOWCASE_ADMIN_PASSWORD` 重置已存在管理员的口令、清零连续登录失败次数、解除锁定并要求首次登录改密；该开关仍不动两步验证、账号状态与删除标记。脚本输出只报告管理员是新建、已存在未重置或已按开关重置，不打印口令。
+
+```sh
+SHOWCASE_ADMIN_PASSWORD='…' SHOWCASE_MEMBER_PASSWORD='…' \
+  node deploy/beijing-acceptance/populate-showcase.mjs \
+    --art-dir /tmp/showcase-art --video-dir /tmp/showcase-videos
+# 需要重置已有后台管理员口令时，在上面命令末尾追加：--reset-admin-password
+# 非本机库另须负责人明确授权后显式追加：--allow-acceptance
+```
