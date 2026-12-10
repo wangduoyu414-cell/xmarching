@@ -26,12 +26,14 @@ import {
 import { regionName } from '@/lib/region';
 import { useMe } from '@/lib/session';
 import { QuoteThread } from './QuoteThread';
+import { useConfirm } from '@xmarching/community-ui';
 
 /**
  * 我发的一张需求单：需求内容、报价、比价表下载、入围、定标；报价期内可以结束或取消。
  * 定标时选“只撮合”或“平台代收”，金额按报价锁定。
  */
 export function RequestDetail({ id }: { id: string }) {
+  const confirm = useConfirm();
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const categories = useCategories();
@@ -182,8 +184,15 @@ export function RequestDetail({ id }: { id: string }) {
               <button
                 type="button"
                 disabled={act.isPending}
-                onClick={() => {
-                  if (window.confirm('结束报价？之后不再接受新报价，可以在已有报价里定标。'))
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: '结束报价？',
+                      body: '之后不再接受新报价，可以在已有报价里定标。',
+                      confirmText: '结束报价',
+                      tone: 'danger',
+                    })
+                  )
                     act.mutate('close');
                 }}
                 className="btn btn-ghost btn-sm"
@@ -195,8 +204,17 @@ export function RequestDetail({ id }: { id: string }) {
               <button
                 type="button"
                 disabled={act.isPending}
-                onClick={() => {
-                  if (window.confirm('取消这张需求单？报价方会收到通知。')) act.mutate('cancel');
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: '取消这张需求单？',
+                      body: '报价方会收到通知。',
+                      confirmText: '取消需求',
+                      cancelText: '再想想',
+                      tone: 'danger',
+                    })
+                  )
+                    act.mutate('cancel');
                 }}
                 className="h-9 px-2 text-sm text-muted"
               >

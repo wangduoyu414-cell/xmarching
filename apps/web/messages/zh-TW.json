@@ -1242,7 +1242,8 @@
     "browse": "看培訓與研學",
     "people": "{count} 人",
     "cancel": "取消報名",
-    "cancelConfirm": "確定取消這次報名嗎？取消後名額會釋出。"
+    "cancelConfirm": "確定取消這次報名嗎？取消後名額會釋出。",
+    "keep": "保留報名"
   },
   "verify": {
     "title": "紀錄核驗",
@@ -1679,5 +1680,9 @@
     "viewSummary": "賽季成績問詢彙總",
     "totalAnswered": "共 {total} 則問詢，已答覆 {answered} 則",
     "noItems": "該場賽事暫無公開摘要條目。"
+  },
+  "confirm": {
+    "ok": "確認",
+    "cancel": "取消"
   }
 }

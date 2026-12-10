@@ -1242,7 +1242,8 @@
     "browse": "Voir les formations et voyages d’études",
     "people": "{count, plural, one {# personne} other {# personnes}}",
     "cancel": "Annuler l’inscription",
-    "cancelConfirm": "Annuler cette inscription ? Les places seront libérées."
+    "cancelConfirm": "Annuler cette inscription ? Les places seront libérées.",
+    "keep": "Garder l’inscription"
   },
   "verify": {
     "title": "Vérification d'un enregistrement",
@@ -1679,5 +1680,9 @@
     "viewSummary": "Synthèse des demandes",
     "totalAnswered": "{answered} demandes traitées sur {total}",
     "noItems": "Aucun point public pour cet événement."
+  },
+  "confirm": {
+    "ok": "Confirmer",
+    "cancel": "Annuler"
   }
 }

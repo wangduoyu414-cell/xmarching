@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { uploadMedia } from '@/lib/homework';
 import { useMe } from '@/lib/session';
+import { useConfirm } from '@xmarching/community-ui';
 
 const TRACK_STATUS: Record<string, string> = {
   SUBMITTED: '已提交',
@@ -30,6 +31,7 @@ const MIX_STATUS: Record<string, string> = {
  * - 所有音视频均直接走权限受控的 /{id}/media 接口播放，绝不通过通用文件签名公开传播。
  */
 export function CloudBandPanel({ challengeId }: { challengeId: string }) {
+  const confirm = useConfirm();
   const { me } = useMe();
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -348,8 +350,15 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
                       <button
                         type="button"
                         disabled={withdraw.isPending}
-                        onClick={() => {
-                          if (window.confirm('撤回这条分轨？已合成的旧成片将自动作废。')) {
+                        onClick={async () => {
+                          if (
+                            await confirm({
+                              title: '撤回这条分轨？',
+                              body: '已合成的旧成片将自动作废。',
+                              confirmText: '撤回分轨',
+                              tone: 'danger',
+                            })
+                          ) {
                             withdraw.mutate({ id: tr.id, version: tr.version });
                           }
                         }}

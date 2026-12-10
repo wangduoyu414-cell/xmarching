@@ -15,6 +15,7 @@ import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { StatusStamp } from '../brand/StatusStamp';
 import { canCancelEntry, ENTRY_STAMP } from './entry-status';
+import { useConfirm } from '@xmarching/community-ui';
 
 /** 赛事报名：每条报名是一张票根，状态是印章（docs/04 §5.3） */
 function EventRegistrations() {
@@ -102,6 +103,7 @@ function EventRegistrations() {
 
 /** 培训、研学的活动报名（11 月调整“我的报名”活动页签）：点标题回到活动文章，待审核、待缴费的可以取消 */
 function ActivityEnrollments() {
+  const confirm = useConfirm();
   const errorText = useErrorText();
   const t = useTranslations('registration');
   const te = useTranslations('enroll');
@@ -119,7 +121,15 @@ function ActivityEnrollments() {
   });
 
   const cancel = async (no: string) => {
-    if (!window.confirm(te('cancelConfirm'))) return;
+    if (
+      !(await confirm({
+        title: te('cancelConfirm'),
+        confirmText: te('cancel'),
+        cancelText: te('keep'),
+        tone: 'danger',
+      }))
+    )
+      return;
     setBusy(no);
     setMessage(null);
     try {

@@ -1242,7 +1242,8 @@
     "browse": "研修と研学を見る",
     "people": "{count} 名",
     "cancel": "申込を取り消す",
-    "cancelConfirm": "この申込を取り消しますか？取り消すと枠が空きます。"
+    "cancelConfirm": "この申込を取り消しますか？取り消すと枠が空きます。",
+    "keep": "申込を続ける"
   },
   "verify": {
     "title": "記録の確認",
@@ -1679,5 +1680,9 @@
     "viewSummary": "シーズン結果照会まとめ",
     "totalAnswered": "照会 {total} 件中 {answered} 件回答済",
     "noItems": "公開要約項目はありません。"
+  },
+  "confirm": {
+    "ok": "確認",
+    "cancel": "キャンセル"
   }
 }

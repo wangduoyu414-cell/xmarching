@@ -2,6 +2,8 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
+import { ConfirmProvider } from '@xmarching/community-ui';
+import { useTranslations } from 'next-intl';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { CurrencyCode, SiteView } from '@/lib/types';
 import { CurrencyProvider } from '../CurrencyProvider';
@@ -24,6 +26,7 @@ export function AppProviders({
   defaultCurrency: CurrencyCode;
   children: ReactNode;
 }) {
+  const t = useTranslations('confirm');
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -42,7 +45,9 @@ export function AppProviders({
     <QueryClientProvider client={queryClient}>
       <SiteContext.Provider value={site}>
         <CurrencyProvider currencies={site.currencies} defaultCurrency={defaultCurrency}>
-          {children}
+          <ConfirmProvider labels={{ confirm: t('ok'), cancel: t('cancel') }}>
+            {children}
+          </ConfirmProvider>
         </CurrencyProvider>
       </SiteContext.Provider>
     </QueryClientProvider>

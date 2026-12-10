@@ -49,6 +49,7 @@ import {
   studentTimelineSource,
 } from '@/lib/live-presentation';
 import { useMe } from '@/lib/session';
+import { useConfirm } from '@xmarching/community-ui';
 
 const Timeline3DPlayer = dynamic(
   () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
@@ -160,6 +161,7 @@ const MIC_LABEL: Record<LiveAttendance['micStatus'], string> = {
  * - 随堂测交互、回放课时自动跳转、老师出勤列表与课后汇总（/attendance & /summary）
  */
 export function LiveRoomView({ id }: { id: string }) {
+  const confirm = useConfirm();
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const session = useLiveSession(id, me, true);
@@ -605,8 +607,15 @@ export function LiveRoomView({ id }: { id: string }) {
                 <button
                   type="button"
                   disabled={transition.isPending}
-                  onClick={() => {
-                    if (window.confirm('结束这场直播？结束后系统将整理回放课时。')) {
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: '结束这场直播？',
+                        body: '结束后系统将整理回放课时。',
+                        confirmText: '结束直播',
+                        tone: 'danger',
+                      })
+                    ) {
                       transition.mutate('end');
                     }
                   }}

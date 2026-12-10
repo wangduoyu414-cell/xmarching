@@ -18,6 +18,7 @@ import {
   ROLE,
   SUBSCRIPTION_STATUS,
 } from '@/lib/org';
+import { useConfirm } from '@xmarching/community-ui';
 
 /** 产品：名称、介绍、价格（可不填）、图片；“N 支乐团在用”来自装备墙 */
 export function Products({ orgId }: { orgId: string }) {
@@ -102,6 +103,7 @@ function ProductForm({
   product: OrgProduct | null;
   onDone: () => void;
 }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const key = useRef(idempotencyKey());
   const [name, setName] = useState(product ? i18nName(product.name) : '');
@@ -228,8 +230,16 @@ function ProductForm({
           <button
             type="button"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm('删除这个产品？装备墙上的记录不受影响。')) remove.mutate();
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: '删除这个产品？',
+                  body: '装备墙上的记录不受影响。',
+                  confirmText: '删除',
+                  tone: 'danger',
+                })
+              )
+                remove.mutate();
             }}
             className="h-9 px-2 text-muted"
           >
@@ -269,6 +279,7 @@ export function Members({ orgId }: { orgId: string }) {
 }
 
 function MemberRow({ m, orgId }: { m: OrgMember; orgId: string }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(m.title ?? '');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['org-members', orgId] });
@@ -323,8 +334,11 @@ function MemberRow({ m, orgId }: { m: OrgMember; orgId: string }) {
         <button
           type="button"
           disabled={revoke.isPending}
-          onClick={() => {
-            if (window.confirm('把这位成员移出机构？')) revoke.mutate();
+          onClick={async () => {
+            if (
+              await confirm({ title: '把这位成员移出机构？', confirmText: '移出', tone: 'danger' })
+            )
+              revoke.mutate();
           }}
           className="h-9 px-1 text-muted underline underline-offset-2"
         >

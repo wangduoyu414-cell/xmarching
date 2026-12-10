@@ -6,6 +6,7 @@ import { GraduationCap, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { useConfirm } from '@xmarching/community-ui';
 
 const DAY_FMT = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
@@ -20,6 +21,7 @@ const DAY_FMT = new Intl.DateTimeFormat('zh-CN', {
  * 误操作可按版本撤销恢复原角色。
  */
 export function GraduationPanel({ teamId }: { teamId: string }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [lastShowId, setLastShowId] = useState('');
@@ -212,11 +214,14 @@ export function GraduationPanel({ teamId }: { teamId: string }) {
                 <button
                   type="button"
                   disabled={!selected.size || !reason.trim() || graduate.isPending}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        `确认为选中的 ${selected.size} 位成员办理毕业并转为校友？之后可撤销。`,
-                      )
+                      await confirm({
+                        title: `确认为选中的 ${selected.size} 位成员办理毕业并转为校友？`,
+                        body: '之后可撤销。',
+                        confirmText: '确认毕业',
+                        tone: 'danger',
+                      })
                     ) {
                       graduate.mutate();
                     }

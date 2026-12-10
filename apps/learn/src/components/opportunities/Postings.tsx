@@ -19,6 +19,7 @@ import {
 import { useRegions } from '@/lib/region';
 import { useMe } from '@/lib/session';
 import { beijingInputToIso, beijingNowInput, useScopes, workScopes } from '@/lib/teach';
+import { useConfirm } from '@xmarching/community-ui';
 
 /**
  * 我发布的机会：审核中、招募中、已结束；点开看投递，逐个“入围”“录用”“婉拒”。
@@ -51,6 +52,7 @@ export function Postings({ items }: { items: Opportunity[] }) {
 }
 
 function Posting({ o }: { o: Opportunity }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const close = useMutation({
@@ -100,8 +102,15 @@ function Posting({ o }: { o: Opportunity }) {
           <button
             type="button"
             disabled={close.isPending}
-            onClick={() => {
-              if (window.confirm('提前结束招募？结束后不能再投递，已投递的仍可以处理。'))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: '提前结束招募？',
+                  body: '结束后不能再投递，已投递的仍可以处理。',
+                  confirmText: '结束招募',
+                  tone: 'danger',
+                })
+              )
                 close.mutate();
             }}
             className="h-8 text-xs text-muted underline underline-offset-2"

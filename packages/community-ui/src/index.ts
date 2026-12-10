@@ -43,3 +43,11 @@ export {
   type CritiqueCommentItem,
   type CritiquePlayerLabels,
 } from './CritiquePlayer';
+export { ConfirmProvider, ConfirmSheet } from './ConfirmDialog';
+export {
+  useConfirm,
+  type ConfirmFn,
+  type ConfirmLabels,
+  type ConfirmOptions,
+  type ConfirmTone,
+} from './useConfirm';

@@ -1242,7 +1242,8 @@
     "browse": "연수와 탐방 보기",
     "people": "{count}명",
     "cancel": "신청 취소",
-    "cancelConfirm": "이 신청을 취소할까요? 취소하면 자리가 다시 열립니다."
+    "cancelConfirm": "이 신청을 취소할까요? 취소하면 자리가 다시 열립니다.",
+    "keep": "신청 유지"
   },
   "verify": {
     "title": "기록 확인",
@@ -1679,5 +1680,9 @@
     "viewSummary": "시즌 성적 문의 요약",
     "totalAnswered": "전체 {total}건 중 {answered}건 답변 완료",
     "noItems": "공개 요약 항목이 없습니다."
+  },
+  "confirm": {
+    "ok": "확인",
+    "cancel": "취소"
   }
 }

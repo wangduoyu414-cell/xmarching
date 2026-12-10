@@ -23,6 +23,7 @@ import { regionName } from '@/lib/region';
 import { siteHref, useMe } from '@/lib/session';
 import { Browse } from './Browse';
 import { Postings } from './Postings';
+import { useConfirm } from '@xmarching/community-ui';
 
 export type Tab = 'browse' | 'applied' | 'posted';
 
@@ -299,6 +300,7 @@ function MyApplications({ me }: { me: Me }) {
 }
 
 function ApplicationRow({ a, o, me }: { a: Application; o?: Opportunity; me: Me }) {
+  const askConfirm = useConfirm();
   const queryClient = useQueryClient();
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['my-applications'] });
   const withdraw = useMutation({
@@ -358,8 +360,16 @@ function ApplicationRow({ a, o, me }: { a: Application; o?: Opportunity; me: Me 
         <button
           type="button"
           disabled={withdraw.isPending}
-          onClick={() => {
-            if (window.confirm('撤回这次投递？撤回后不能再投同一个机会。')) withdraw.mutate();
+          onClick={async () => {
+            if (
+              await askConfirm({
+                title: '撤回这次投递？',
+                body: '撤回后不能再投同一个机会。',
+                confirmText: '撤回投递',
+                tone: 'danger',
+              })
+            )
+              withdraw.mutate();
           }}
           className="mt-1 h-8 text-xs text-muted underline underline-offset-2"
         >

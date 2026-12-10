@@ -12,6 +12,7 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { type Deal, DEAL_STATUS, MODE, money } from '@/lib/matching';
 import { payMethod, runPayment } from '@/lib/pay';
 import { useMe } from '@/lib/session';
+import { useConfirm } from '@xmarching/community-ui';
 
 const TIME = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric',
@@ -36,6 +37,7 @@ const FLOW: Deal['status'][] = [
  * `as=provider` 是服务方从机构中心进来时看的操作。
  */
 export function DealView({ id, asProvider }: { id: string; asProvider: boolean }) {
+  const confirm = useConfirm();
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const deal = useQuery({
@@ -205,8 +207,14 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
               <button
                 type="button"
                 disabled={simple.isPending}
-                onClick={() => {
-                  if (window.confirm('确认已收到并验收？确认后平台会把款项结算给对方。'))
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: '确认已收到并验收？',
+                      body: '确认后平台会把款项结算给对方。',
+                      confirmText: '确认收货',
+                    })
+                  )
                     simple.mutate('confirm');
                 }}
                 className="btn btn-flag"
@@ -237,8 +245,14 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
               <button
                 type="button"
                 disabled={simple.isPending}
-                onClick={() => {
-                  if (window.confirm('确认这次合作已经完成？双方都确认后，成交记为完成。'))
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: '确认这次合作已经完成？',
+                      body: '双方都确认后，成交记为完成。',
+                      confirmText: '确认已完成',
+                    })
+                  )
                     simple.mutate('confirm');
                 }}
                 className="btn btn-flag"
@@ -272,8 +286,16 @@ export function DealView({ id, asProvider }: { id: string; asProvider: boolean }
               <button
                 type="button"
                 disabled={simple.isPending}
-                onClick={() => {
-                  if (window.confirm('取消这次成交？')) simple.mutate('cancel');
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: '取消这次成交？',
+                      confirmText: '取消成交',
+                      cancelText: '再想想',
+                      tone: 'danger',
+                    })
+                  )
+                    simple.mutate('cancel');
                 }}
                 className="text-muted underline underline-offset-4"
               >

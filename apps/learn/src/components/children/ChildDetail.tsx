@@ -11,6 +11,7 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { stamp, todayKey } from '@/lib/im';
 import { useMe } from '@/lib/session';
 import { ChildWeekly } from './ChildrenView';
+import { useConfirm } from '@xmarching/community-ui';
 
 /** 家长这一层能设的单选项（摄像头、免打扰时段等复杂设置在各自的页面里） */
 const ITEMS = ecosystemCatalog.policies.filter(
@@ -245,6 +246,7 @@ function Contacts({ childId }: { childId: string }) {
 }
 
 function Unbind({ bindingId, nickname }: { bindingId: string; nickname: string }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const queryClient = useQueryClient();
   const unbind = useMutation({
@@ -265,11 +267,14 @@ function Unbind({ bindingId, nickname }: { bindingId: string; nickname: string }
       <button
         type="button"
         disabled={unbind.isPending}
-        onClick={() => {
+        onClick={async () => {
           if (
-            window.confirm(
-              `解除和${nickname}的绑定？解除后看不到周报和待办，需要孩子重新出示二维码才能再绑定。`,
-            )
+            await confirm({
+              title: `解除和${nickname}的绑定？`,
+              body: '解除后看不到周报和待办，需要孩子重新出示二维码才能再绑定。',
+              confirmText: '解除绑定',
+              tone: 'danger',
+            })
           )
             unbind.mutate();
         }}

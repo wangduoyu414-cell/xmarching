@@ -8,6 +8,7 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { type Credit, CREDIT_ROLE, CREDIT_STATUS, DAY } from '@/lib/records';
 import { sectionLabel } from '@/lib/learn';
 import { siteHref, useMe } from '@/lib/session';
+import { useConfirm } from '@xmarching/community-ui';
 
 /**
  * 署名确认（09 §5.2）：乐团把你写进演职员表后，你选“确认”“不是我”或“有误”。
@@ -105,6 +106,7 @@ export function CreditsView() {
 type Action = 'confirm' | 'reject' | 'dispute';
 
 function Decide({ credit }: { credit: Credit }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
@@ -146,8 +148,14 @@ function Decide({ credit }: { credit: Credit }) {
         <button
           type="button"
           disabled={decide.isPending}
-          onClick={() => {
-            if (window.confirm('确定这条署名不是你？乐团会收到通知。'))
+          onClick={async () => {
+            if (
+              await confirm({
+                title: '确定这条署名不是你？',
+                body: '乐团会收到通知。',
+                confirmText: '不是我',
+              })
+            )
               decide.mutate({ action: 'reject', reason: '不是我' });
           }}
           className="h-9 px-2 text-sm text-muted"

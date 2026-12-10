@@ -29,6 +29,7 @@ import {
 import { imErrorText } from '@/lib/im';
 import { PERSONA_LABEL, sectionLabel } from '@/lib/learn';
 import { siteHref, useMe } from '@/lib/session';
+import { useConfirm } from '@xmarching/community-ui';
 
 /**
  * 问题（参与视图，09 §2.2 `/learn/community/q/[id]`）：结构化背景、回答按“采纳在前、有用数在后”，
@@ -384,6 +385,7 @@ function Actions({
 }
 
 function Remove({ post, onRemoved }: { post: Post; onRemoved: () => void }) {
+  const confirm = useConfirm();
   const remove = useMutation({
     mutationFn: () =>
       call(() =>
@@ -398,11 +400,14 @@ function Remove({ post, onRemoved }: { post: Post; onRemoved: () => void }) {
       <button
         type="button"
         disabled={remove.isPending}
-        onClick={() => {
+        onClick={async () => {
           if (
-            window.confirm(
-              post.type === 'QUESTION' ? '删除这个问题？回答也会一起看不到。' : '删除这条回答？',
-            )
+            await confirm({
+              title: post.type === 'QUESTION' ? '删除这个问题？' : '删除这条回答？',
+              body: post.type === 'QUESTION' ? '回答也会一起看不到。' : undefined,
+              confirmText: '删除',
+              tone: 'danger',
+            })
           )
             remove.mutate();
         }}

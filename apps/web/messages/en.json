@@ -1242,7 +1242,8 @@
     "browse": "Browse training and study tours",
     "people": "{count, plural, one {# person} other {# people}}",
     "cancel": "Cancel registration",
-    "cancelConfirm": "Cancel this registration? Your places will be released."
+    "cancelConfirm": "Cancel this registration? Your places will be released.",
+    "keep": "Keep registration"
   },
   "verify": {
     "title": "Record verification",
@@ -1679,5 +1680,9 @@
     "viewSummary": "Season Inquiry Summary",
     "totalAnswered": "{answered} of {total} inquiries answered",
     "noItems": "No public summary items for this event."
+  },
+  "confirm": {
+    "ok": "Confirm",
+    "cancel": "Cancel"
   }
 }

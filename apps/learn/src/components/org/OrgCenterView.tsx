@@ -27,6 +27,7 @@ import { ANALYTICS, DAY, i18nName, type OrgCenter, ROLE, SUBSCRIPTION_STATUS } f
 import { regionName } from '@/lib/region';
 import { useMe } from '@/lib/session';
 import { Members, Membership, Products } from './OrgAdmin';
+import { useConfirm } from '@xmarching/community-ui';
 
 const TABS = [
   ['overview', '概览'],
@@ -485,6 +486,7 @@ function QuoteForm({ request, orgId }: { request: MatchingRequest; orgId: string
 }
 
 function OrgQuotes({ orgId }: { orgId: string }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const list = useQuery({
     queryKey: ['org-quotes', orgId],
@@ -544,8 +546,14 @@ function OrgQuotes({ orgId }: { orgId: string }) {
                 <button
                   type="button"
                   disabled={withdraw.isPending}
-                  onClick={() => {
-                    if (window.confirm('撤回这份报价？'))
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: '撤回这份报价？',
+                        confirmText: '撤回报价',
+                        tone: 'danger',
+                      })
+                    )
                       withdraw.mutate({ id: q.id, version: q.version });
                   }}
                   className="h-8 text-muted underline underline-offset-2"
@@ -610,8 +618,14 @@ function OrgQuotes({ orgId }: { orgId: string }) {
                         <button
                           type="button"
                           disabled={withdraw.isPending}
-                          onClick={() => {
-                            if (window.confirm('撤回这份报价？'))
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: '撤回这份报价？',
+                                confirmText: '撤回报价',
+                                tone: 'danger',
+                              })
+                            )
                               withdraw.mutate({ id: q.id, version: q.version });
                           }}
                           className="text-muted underline underline-offset-2"

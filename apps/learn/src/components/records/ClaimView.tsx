@@ -9,6 +9,7 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { type Claim, CLAIM_EVIDENCE, CLAIM_STATUS, CLAIM_SUBJECT, DAY } from '@/lib/records';
 import { useMe } from '@/lib/session';
 import { EvidencePicker, type Uploaded } from './Evidence';
+import { useConfirm } from '@xmarching/community-ui';
 
 export type ClaimTarget = { type: 'TEAM' | 'PERSON' | 'ORG'; id: string; name?: string };
 
@@ -152,6 +153,7 @@ function MyClaims() {
 }
 
 function ClaimRow({ claim }: { claim: Claim }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const withdraw = useMutation({
     mutationFn: () =>
@@ -190,8 +192,16 @@ function ClaimRow({ claim }: { claim: Claim }) {
         <button
           type="button"
           disabled={withdraw.isPending}
-          onClick={() => {
-            if (window.confirm('撤回这条认领？之后可以重新提交。')) withdraw.mutate();
+          onClick={async () => {
+            if (
+              await confirm({
+                title: '撤回这条认领？',
+                body: '之后可以重新提交。',
+                confirmText: '撤回',
+                tone: 'danger',
+              })
+            )
+              withdraw.mutate();
           }}
           className="mt-1 h-8 text-xs text-muted underline underline-offset-2"
         >

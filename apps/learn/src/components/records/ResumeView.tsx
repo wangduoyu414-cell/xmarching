@@ -20,6 +20,7 @@ import {
   type Visibility,
 } from '@/lib/records';
 import { useMe } from '@/lib/session';
+import { useConfirm } from '@xmarching/community-ui';
 
 /**
  * 我的履历（09 §3.8、§4.8）：自动汇集的记录，每条带来源，可以逐条选谁能看；
@@ -315,6 +316,7 @@ function ExportResult({ item }: { item: { downloadPath: string; verifyUrl: strin
 
 /** 导出记录：随时可以收回，收回后核验页显示失效 */
 function Exports() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const list = useQuery({
     queryKey: ['resume-exports'],
@@ -351,8 +353,15 @@ function Exports() {
                 <button
                   type="button"
                   disabled={revoke.isPending}
-                  onClick={() => {
-                    if (window.confirm('收回后，扫这张履历卡的核验码会显示“已失效”。'))
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: '收回这张履历卡？',
+                        body: '收回后，扫这张履历卡的核验码会显示“已失效”。',
+                        confirmText: '收回',
+                        tone: 'danger',
+                      })
+                    )
                       revoke.mutate(x.id);
                   }}
                   className="text-muted"

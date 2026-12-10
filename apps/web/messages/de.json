@@ -1242,7 +1242,8 @@
     "browse": "Fortbildungen und Studienreisen",
     "people": "{count, plural, one {# Person} other {# Personen}}",
     "cancel": "Anmeldung stornieren",
-    "cancelConfirm": "Diese Anmeldung stornieren? Die Plätze werden wieder frei."
+    "cancelConfirm": "Diese Anmeldung stornieren? Die Plätze werden wieder frei.",
+    "keep": "Anmeldung behalten"
   },
   "verify": {
     "title": "Nachweis prüfen",
@@ -1679,5 +1680,9 @@
     "viewSummary": "Saison-Anfragen",
     "totalAnswered": "{answered} von {total} Anfragen beantwortet",
     "noItems": "Keine öffentlichen Zusammenfassungspunkte."
+  },
+  "confirm": {
+    "ok": "Bestätigen",
+    "cancel": "Abbrechen"
   }
 }

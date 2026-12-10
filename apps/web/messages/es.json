@@ -1242,7 +1242,8 @@
     "browse": "Ver formación y viajes de estudio",
     "people": "{count, plural, one {# persona} other {# personas}}",
     "cancel": "Cancelar inscripción",
-    "cancelConfirm": "¿Cancelar esta inscripción? Las plazas quedarán libres."
+    "cancelConfirm": "¿Cancelar esta inscripción? Las plazas quedarán libres.",
+    "keep": "Mantener inscripción"
   },
   "verify": {
     "title": "Verificación de registro",
@@ -1679,5 +1680,9 @@
     "viewSummary": "Resumen de consultas",
     "totalAnswered": "{answered} de {total} consultas respondidas",
     "noItems": "Sin puntos publicados para este evento."
+  },
+  "confirm": {
+    "ok": "Confirmar",
+    "cancel": "Cancelar"
   }
 }
