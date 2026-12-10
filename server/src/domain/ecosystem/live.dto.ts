@@ -164,6 +164,12 @@ export class LiveRecordingStatusDto {
   @ApiProperty({ type: 'integer', minimum: 0 }) partsReady!: number;
   @ApiPropertyOptional({ maxLength: 100 }) errorCode?: string;
 }
+export class LivePersonDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  name!: string;
+}
 export class LiveSessionDto extends PlanRecordDto {
   @ApiPropertyOptional({
     type: () => LiveRecordingStatusDto,
@@ -177,8 +183,12 @@ export class LiveSessionDto extends PlanRecordDto {
   title!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   hostUserId!: string;
+  @ApiProperty({ type: () => LivePersonDto })
+  host!: LivePersonDto;
   @ApiProperty({ type: 'string', maxLength: 64, isArray: true })
   assistantIds!: string[];
+  @ApiProperty({ type: () => LivePersonDto, isArray: true })
+  assistants!: LivePersonDto[];
   @ApiProperty({ type: () => LiveAudienceScopeDto })
   audienceScope!: LiveAudienceScopeDto;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
@@ -253,6 +263,8 @@ export class LiveAttendanceDto {
   sessionId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  userName!: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   joinedAt!: string;
   @ApiProperty({ type: 'boolean' })

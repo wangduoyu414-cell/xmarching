@@ -261776,6 +261776,23 @@
           "playing"
         ]
       },
+      "LivePersonDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "userId",
+          "name"
+        ]
+      },
       "LiveAudienceScopeDto": {
         "type": "object",
         "properties": {
@@ -261847,11 +261864,20 @@
             "type": "string",
             "maxLength": 64
           },
+          "host": {
+            "$ref": "#/components/schemas/LivePersonDto"
+          },
           "assistantIds": {
             "type": "array",
             "items": {
               "type": "string",
               "maxLength": 64
+            }
+          },
+          "assistants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LivePersonDto"
             }
           },
           "audienceScope": {
@@ -261904,7 +261930,9 @@
           "presentation",
           "title",
           "hostUserId",
+          "host",
           "assistantIds",
+          "assistants",
           "audienceScope",
           "startAt",
           "endAt",
@@ -262272,6 +262300,10 @@
             "type": "string",
             "maxLength": 64
           },
+          "userName": {
+            "type": "string",
+            "maxLength": 200
+          },
           "joinedAt": {
             "type": "string",
             "maxLength": 200,
@@ -262293,6 +262325,7 @@
           "id",
           "sessionId",
           "userId",
+          "userName",
           "joinedAt",
           "checkedIn"
         ]

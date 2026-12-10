@@ -18,7 +18,7 @@ import { lockConfiguration } from '../site/configuration';
 import { GraphAccess, GraphTx } from './graph-access';
 import { activeRoles, parseInstant } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
-import { schoolName, schoolRecord } from './school-access';
+import { memberDisplayName, schoolName, schoolRecord } from './school-access';
 import { analyticsEnabled, recordActivity } from './activity-facts';
 import { liveAudience, liveAudienceWhere, LiveScope } from './live-access';
 import { liveSeconds, liveWindow } from './live-rules';
@@ -31,15 +31,48 @@ import {
   LiveMicInputDto,
   LivePresentationInputDto,
   LiveModerationDto,
+  LivePersonDto,
 } from './live.dto';
 import { PlanVersionDto } from './shared.dto';
 import { clinicLiveAudience, clinicLiveStaff, clinicRoomCompatible } from './clinic-live';
 import { LiveRecordings, RecordingEvent } from './live-recordings';
 import { recordingRobot } from '../../infra/trtc-recording';
-const attendanceView = (r: LiveAttendance) => ({
+export interface LiveNameUser {
+  id: string;
+  nickname: string;
+  birthDate: Date | null;
+  isMinor: boolean;
+  status?: string;
+}
+/** Display name for live staff/attendees: minors keep only the first character (memberDisplayName); missing or non-ACTIVE accounts read as disabled. */
+export function liveDisplayName(user: LiveNameUser | null | undefined): string {
+  if (!user || (user.status && user.status !== 'ACTIVE')) return '已停用用户';
+  return memberDisplayName(user);
+}
+export function livePerson(
+  userId: string,
+  users: ReadonlyMap<string, LiveNameUser>,
+): LivePersonDto {
+  return { userId, name: liveDisplayName(users.get(userId)) };
+}
+/** Batch-load the ACTIVE users needed for display names; callers pass every id on the page so list views query once. */
+export async function loadLiveUsers(
+  tx: GraphTx,
+  ids: Iterable<string>,
+): Promise<Map<string, LiveNameUser>> {
+  const unique = [...new Set(ids)].filter(Boolean);
+  if (!unique.length) return new Map();
+  const rows = await tx.user.findMany({
+    where: { id: { in: unique }, status: 'ACTIVE' },
+    select: { id: true, nickname: true, birthDate: true, isMinor: true },
+  });
+  return new Map(rows.map((u) => [u.id, u]));
+}
+const attendanceView = (r: LiveAttendance, users: ReadonlyMap<string, LiveNameUser>) => ({
   id: r.id,
   sessionId: r.sessionId,
   userId: r.userId,
+  userName: liveDisplayName(users.get(r.userId)),
   joinedAt: r.joinedAt.toISOString(),
   lastSeenAt: r.lastSeenAt.toISOString(),
   presentSeconds: r.presentSeconds,
@@ -146,7 +179,14 @@ export class Live implements OnApplicationBootstrap {
   private version(r: LiveSession, v: number) {
     if (r.version !== v) throw new BizException('VERSION_CONFLICT');
   }
-  private async view(tx: GraphTx, p: Principal, r: LiveSession) {
+  private async view(
+    tx: GraphTx,
+    p: Principal,
+    r: LiveSession,
+    users?: ReadonlyMap<string, LiveNameUser>,
+  ) {
+    const names =
+      users ?? (await loadLiveUsers(tx, [r.hostUserId, ...(r.assistantIds as string[])]));
     const staff = await this.staff(tx, p, r);
     const course = r.courseId
       ? await tx.course.findFirst({
@@ -177,7 +217,9 @@ export class Live implements OnApplicationBootstrap {
       ...schoolRecord(r),
       title: r.title,
       hostUserId: r.hostUserId,
+      host: livePerson(r.hostUserId, names),
       assistantIds: r.assistantIds,
+      assistants: (r.assistantIds as string[]).map((userId) => livePerson(userId, names)),
       audienceScope: { scopeType: r.scopeType, scopeId: r.scopeId },
       startAt: r.startAt.toISOString(),
       endAt: r.endAt.toISOString(),
@@ -232,7 +274,11 @@ export class Live implements OnApplicationBootstrap {
         }),
         tx.liveSession.count({ where }),
       ]);
-      return pageResult(await Promise.all(rows.map((r) => this.view(tx, p, r))), total, q);
+      const users = await loadLiveUsers(
+        tx,
+        rows.flatMap((r) => [r.hostUserId, ...(r.assistantIds as string[])]),
+      );
+      return pageResult(await Promise.all(rows.map((r) => this.view(tx, p, r, users))), total, q);
     });
   }
   async save(
@@ -513,20 +559,19 @@ export class Live implements OnApplicationBootstrap {
             context: { surface: 'LEARN' },
           });
       }
-      return attendanceView(
-        await tx.liveAttendance.update({
-          where: { id: old.id },
-          data: {
-            presentSeconds: seconds,
-            lastSeenAt: now,
-            checkedIn: old.checkedIn || mode === 'check-in',
-            followAlongCompletion: input.followAlongCompletion,
-            quizResults: results,
-            ...(mode === 'leave' ? { leftAt: now, micStatus: 'OFF' } : {}),
-            version: { increment: 1 },
-          },
-        }),
-      );
+      const row = await tx.liveAttendance.update({
+        where: { id: old.id },
+        data: {
+          presentSeconds: seconds,
+          lastSeenAt: now,
+          checkedIn: old.checkedIn || mode === 'check-in',
+          followAlongCompletion: input.followAlongCompletion,
+          quizResults: results,
+          ...(mode === 'leave' ? { leftAt: now, micStatus: 'OFF' } : {}),
+          version: { increment: 1 },
+        },
+      });
+      return attendanceView(row, await loadLiveUsers(tx, [row.userId]));
     });
   }
   async attendanceList(p: Principal, id: string, q: LiveQueryDto) {
@@ -543,7 +588,15 @@ export class Live implements OnApplicationBootstrap {
         }),
         tx.liveAttendance.count({ where }),
       ]);
-      return pageResult(rows.map(attendanceView), total, q);
+      const users = await loadLiveUsers(
+        tx,
+        rows.map((r) => r.userId),
+      );
+      return pageResult(
+        rows.map((r) => attendanceView(r, users)),
+        total,
+        q,
+      );
     });
   }
   async mic(p: Principal, id: string, input: LiveMicInputDto, actor: AuditActor) {
@@ -604,7 +657,7 @@ export class Live implements OnApplicationBootstrap {
         { micStatus: a.micStatus },
         { micStatus: row.micStatus, userId: who },
       );
-      return attendanceView(row);
+      return attendanceView(row, await loadLiveUsers(tx, [row.userId]));
     });
     if (['STOP', 'ACCEPT', 'REMOVE'].includes(input.action))
       await this.applyRtc({ sessionId: id, userId: result.userId });

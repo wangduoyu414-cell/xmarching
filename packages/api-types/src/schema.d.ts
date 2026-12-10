@@ -24277,6 +24277,10 @@ export interface components {
             playing: boolean;
             serverAt?: string;
         };
+        LivePersonDto: {
+            userId: string;
+            name: string;
+        };
         LiveAudienceScopeDto: {
             /** @enum {string} */
             scopeType: "PLATFORM" | "SCHOOL" | "TEAM" | "CAMP";
@@ -24296,7 +24300,9 @@ export interface components {
             presentation: components["schemas"]["LivePresentationDto"];
             title: string;
             hostUserId: string;
+            host: components["schemas"]["LivePersonDto"];
             assistantIds: string[];
+            assistants: components["schemas"]["LivePersonDto"][];
             audienceScope: components["schemas"]["LiveAudienceScopeDto"];
             /** Format: date-time */
             startAt: string;
@@ -24395,6 +24401,7 @@ export interface components {
             id: string;
             sessionId: string;
             userId: string;
+            userName: string;
             /** Format: date-time */
             joinedAt: string;
             checkedIn: boolean;

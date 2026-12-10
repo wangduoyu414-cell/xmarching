@@ -1,5 +1,9 @@
 # 接口与数据规格变更记录
 
+## 2026-12-10 · 直播场次带主讲、助教与在线成员显示名（FR-60）
+
+- `LiveSessionDto` 新增必填 `host: LivePersonDto` 与 `assistants: LivePersonDto[]`（与 `assistantIds` 同序、同长度、一一对应）；`LiveAttendanceDto` 新增必填 `userName`；新增共用的 `LivePersonDto`（`userId`、`name` 必填）。纯加法，`hostUserId`、`assistantIds`、`userId` 不变。显示名统一用 `school-access.ts` 的 `memberDisplayName()`（未成年人只显示首字加 `**`），查不到用户或用户不是 ACTIVE 时显示“已停用用户”。覆盖公开端与后台端的场次列表/详情/创建/修改/开始/结束/取消/同步课件，以及出勤列表、连麦、签到、心跳、离开；列表接口一次批量查出本页涉及的用户再组装。学堂与后台前端由总控另行接入。
+
 ## 2026-12-10 · 分区返回 canModerate（B16-S）
 
 - SpaceDto 新增必填字段 `canModerate: boolean`：当前请求用户在该分区有有效的 SPACE/MODERATOR 角色、且分区审核接口（`GET/POST /api/v1/spaces/{spaceId}/moderation-cases…`）会放行时为 true，否则 false，未登录一律 false。判定与审核接口共用 `isEffectiveSpaceModerator` / `effectiveModeratorSpaceIds`（`server/src/domain/ecosystem/community-scope.ts`）。纯加法，不改其他字段与行为。注：本次按 §4.4 重新导出契约时，`contracts/openapi.json` 一并补同步了 dev 上已存在但未导出的 username 登录字段（注册登录 type 增加 USERNAME 枚举与 username 字段，schema.d.ts 此前已有），无接口行为变化。

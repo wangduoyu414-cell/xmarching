@@ -25,12 +25,13 @@ describe('live session attendance, moderation and private replay', () => {
     admin = ulid(),
     role = ulid(),
     teacher = ulid(),
+    assistant = ulid(),
     member = ulid(),
     stranger = ulid(),
     team = ulid(),
     course = ulid(),
     lesson = ulid();
-  const users = [teacher, member, stranger],
+  const users = [teacher, assistant, member, stranger],
     cookies: Record<string, string[]> = {},
     keys = ['live', 'learning'],
     ua = 'live-' + run;
@@ -89,7 +90,14 @@ describe('live session attendance, moderation and private replay', () => {
       await db.client.user.create({
         data: {
           id,
-          nickname: 'Live participant',
+          nickname:
+            id === teacher
+              ? 'Live teacher'
+              : id === assistant
+                ? 'Live assistant'
+                : id === member
+                  ? 'Live member'
+                  : 'Live stranger',
           status: 'ACTIVE',
           isMinor: id === member,
           birthDate: new Date(id === member ? '2012-01-01' : '1990-01-01'),
@@ -148,6 +156,16 @@ describe('live session attendance, moderation and private replay', () => {
         id: ulid(),
         teamId: team,
         userId: member,
+        role: 'MEMBER',
+        status: 'CONFIRMED',
+        joinMethod: 'INVITE',
+      },
+    });
+    await db.client.teamMember.create({
+      data: {
+        id: ulid(),
+        teamId: team,
+        userId: assistant,
         role: 'MEMBER',
         status: 'CONFIRMED',
         joinMethod: 'INVITE',
@@ -225,7 +243,7 @@ describe('live session attendance, moderation and private replay', () => {
     const created = await http(admin, 'post', 'live-sessions', {
       title: 'Live workflow',
       hostUserId: teacher,
-      assistantIds: [],
+      assistantIds: [assistant],
       audienceScope: { scopeType: 'TEAM', scopeId: team },
       courseId: course,
       startAt: new Date(Date.now() - 60000).toISOString(),
@@ -236,6 +254,10 @@ describe('live session attendance, moderation and private replay', () => {
       quizzes: [{ id: 'beat', question: '4/4?', options: ['3', '4'], correctIndex: 1 }],
     }).expect(200);
     const id = created.body.data.id;
+    expect(created.body.data).toMatchObject({
+      host: { userId: teacher, name: 'Live teacher' },
+      assistants: [{ userId: assistant, name: 'Live assistant' }],
+    });
     await http(null, 'get', `live/${id}`).expect(401);
     await http(stranger, 'get', `live/${id}`).expect(403);
     expect(
@@ -244,6 +266,10 @@ describe('live session attendance, moderation and private replay', () => {
       ),
     ).toBe(false);
     const detail = (await http(member, 'get', `live/${id}`).expect(200)).body.data;
+    expect(detail).toMatchObject({
+      host: { userId: teacher, name: 'Live teacher' },
+      assistants: [{ userId: assistant, name: 'Live assistant' }],
+    });
     expect(detail.quizzes[0]).not.toHaveProperty('correctIndex');
     await http(member, 'post', `live/${id}/start`, { version: detail.version }).expect(403);
     await http(teacher, 'post', `live/${id}/start`, { version: detail.version }).expect(200);
@@ -364,6 +390,7 @@ describe('live session attendance, moderation and private replay', () => {
     ).body.data;
     expect(checked).toMatchObject({
       checkedIn: true,
+      userName: 'L**',
       quizResults: [{ id: 'beat', answerIndex: 1, correct: true }],
     });
     expect(checked.presentSeconds).toBeGreaterThanOrEqual(65);
@@ -385,9 +412,16 @@ describe('live session attendance, moderation and private replay', () => {
     const own = (await http(member, 'get', `live/${id}/attendance`).expect(200)).body.data.items;
     expect(own).toHaveLength(1);
     expect(own[0].quizResults[0].correct).toBe(true);
-    expect(
-      (await http(admin, 'get', `live-sessions/${id}/attendance`).expect(200)).body.data.items,
-    ).toHaveLength(2);
+    expect(own[0].userName).toBe('L**');
+    const allAttendance = (await http(admin, 'get', `live-sessions/${id}/attendance`).expect(200))
+      .body.data.items;
+    expect(allAttendance).toHaveLength(2);
+    expect(allAttendance.find((r: { userId: string }) => r.userId === member)?.userName).toBe(
+      'L**',
+    );
+    expect(allAttendance.find((r: { userId: string }) => r.userId === teacher)?.userName).toBe(
+      'Live teacher',
+    );
     const message = (
       await http(member, 'post', `live/${id}/messages`, { text: '老师好' }).expect(200)
     ).body.data;
