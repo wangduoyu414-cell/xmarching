@@ -104,7 +104,8 @@ export function adminHref(): string {
   if (configured) return configured.replace(/\/$/, '');
   if (typeof window !== 'undefined') {
     const { protocol, hostname } = window.location;
-    if (hostname === 'xmarching.wangduoyu.online') return 'https://xmarching-admin.wangduoyu.online';
+    if (hostname === 'xmarching.wangduoyu.online')
+      return 'https://xmarching-admin.wangduoyu.online';
     if (hostname === 'localhost' || hostname === '127.0.0.1')
       return `${protocol}//${hostname}:3002`;
     return `${protocol}//${hostname.replace(/^www\./, '').replace(/^([^.]+)/, '$1-admin')}`;

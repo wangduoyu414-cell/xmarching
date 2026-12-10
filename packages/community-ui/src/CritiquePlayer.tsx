@@ -277,7 +277,11 @@ export function CritiquePlayer({
             poster={poster}
             onError={() => setErr(true)}
             onTimeUpdate={() => {
-              if (onTimeSecChange && videoRef.current && Number.isFinite(videoRef.current.currentTime)) {
+              if (
+                onTimeSecChange &&
+                videoRef.current &&
+                Number.isFinite(videoRef.current.currentTime)
+              ) {
                 onTimeSecChange(Math.floor(videoRef.current.currentTime));
               }
             }}

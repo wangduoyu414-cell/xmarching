@@ -132,7 +132,9 @@ export function TeamGearPanel({
             >
               <option value="">请选择一件装备…</option>
               {initialGearId && !options.some((o) => o.id === initialGearId) && (
-                <option value={initialGearId}>已从官网装备页带入（{initialGearId.slice(-6)}）</option>
+                <option value={initialGearId}>
+                  已从官网装备页带入（{initialGearId.slice(-6)}）
+                </option>
               )}
               {options.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -221,10 +223,7 @@ export function TeamGearPanel({
                       status: active ? 'RETIRED' : 'IN_USE',
                     })
                   }
-                  className={clsx(
-                    'btn btn-sm',
-                    active ? 'btn-ghost' : 'btn-navy',
-                  )}
+                  className={clsx('btn btn-sm', active ? 'btn-ghost' : 'btn-navy')}
                 >
                   {active ? '标为退役' : '恢复在用'}
                 </button>
@@ -237,7 +236,9 @@ export function TeamGearPanel({
           还没有登记本团在用装备。添加后会同步出现在官网乐团页的“在用装备墙”和装备页的“我们也在用”。
         </p>
       )}
-      {toggleStatus.isError && <p className="mt-2 text-xs text-zhu">{errorText(toggleStatus.error)}</p>}
+      {toggleStatus.isError && (
+        <p className="mt-2 text-xs text-zhu">{errorText(toggleStatus.error)}</p>
+      )}
     </Section>
   );
 }

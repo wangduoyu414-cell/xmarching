@@ -9,13 +9,7 @@ import { notFound } from 'next/navigation';
 import { EventContentPack, EventLive } from '@/components/season/EventExtras';
 import { EventView } from '@/components/season/EventView';
 import type { AppLocale } from '@/i18n/routing';
-import {
-  getCustomerServices,
-  getDisclosures,
-  getEvent,
-  getEventResults,
-  getSite,
-} from '@/lib/api';
+import { getCustomerServices, getDisclosures, getEvent, getEventResults, getSite } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };

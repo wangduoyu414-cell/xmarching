@@ -37,7 +37,15 @@ export function ParticipationCardsView() {
   });
 
   const updateVisibility = useMutation({
-    mutationFn: ({ id, version, visibility }: { id: string; version: number; visibility: Visibility }) =>
+    mutationFn: ({
+      id,
+      version,
+      visibility,
+    }: {
+      id: string;
+      version: number;
+      visibility: Visibility;
+    }) =>
       call(() =>
         api.PATCH('/api/v1/participation-cards/{id}', {
           params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },

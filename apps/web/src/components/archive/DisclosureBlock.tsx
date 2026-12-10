@@ -18,10 +18,7 @@ export async function DisclosureBlock({
   const t = await getTranslations('archive');
 
   return (
-    <section
-      aria-label={t('disclosure')}
-      className={`card px-5 py-4 ${className}`.trim()}
-    >
+    <section aria-label={t('disclosure')} className={`card px-5 py-4 ${className}`.trim()}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-serif text-lg font-bold text-navy">
           <Info className="size-5 shrink-0" aria-hidden="true" />

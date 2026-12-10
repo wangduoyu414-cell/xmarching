@@ -28,13 +28,7 @@ const DATE = new Intl.DateTimeFormat('zh-CN', {
 });
 
 /** 乐团：入团申请、邀请码、成员与声部、本团装备墙（WP1.3 / WP2.5） */
-export function TeamPanel({
-  teamId,
-  initialGearId,
-}: {
-  teamId: string;
-  initialGearId?: string;
-}) {
+export function TeamPanel({ teamId, initialGearId }: { teamId: string; initialGearId?: string }) {
   return (
     <div className="grid gap-x-6 lg:grid-cols-2">
       <div>

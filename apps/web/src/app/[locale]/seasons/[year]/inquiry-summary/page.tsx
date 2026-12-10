@@ -43,11 +43,7 @@ export default async function SeasonInquirySummaryPage({ params }: Props) {
 
   return (
     <>
-      <PageHeader
-        title={t('title', { year })}
-        en={`Season ${year}`}
-        subtitle={t('sub')}
-      />
+      <PageHeader title={t('title', { year })} en={`Season ${year}`} subtitle={t('sub')} />
       <div className="container-content py-10 md:py-14">
         <Link
           href={{ pathname: '/season', query: { year } }}

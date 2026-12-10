@@ -66,15 +66,17 @@ export default async function ClinicsPage({ params }: Props) {
                       {clinic.title}
                     </Link>
                   </h2>
-                  {clinic.sponsor && typeof clinic.sponsor === 'object' && 'orgName' in clinic.sponsor && (
-                    <SponsorBadge
-                      variant="compact"
-                      interactive={false}
-                      sponsor={clinic.sponsor as SponsorInfo}
-                      labelText={ts('label')}
-                      className="mt-3"
-                    />
-                  )}
+                  {clinic.sponsor &&
+                    typeof clinic.sponsor === 'object' &&
+                    'orgName' in clinic.sponsor && (
+                      <SponsorBadge
+                        variant="compact"
+                        interactive={false}
+                        sponsor={clinic.sponsor as SponsorInfo}
+                        labelText={ts('label')}
+                        className="mt-3"
+                      />
+                    )}
                 </div>
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                   <Link

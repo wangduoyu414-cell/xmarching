@@ -39,9 +39,7 @@ export function SceneCsButton({
         <ExternalLink className="size-3.5 text-muted" aria-hidden="true" />
       </a>
       {showSoftPrompt && (
-        <p className="text-xs leading-relaxed text-muted">
-          {item.autoReply || t('sceneHint')}
-        </p>
+        <p className="text-xs leading-relaxed text-muted">{item.autoReply || t('sceneHint')}</p>
       )}
     </div>
   );

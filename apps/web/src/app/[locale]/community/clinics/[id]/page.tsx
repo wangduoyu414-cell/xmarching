@@ -43,9 +43,7 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
   ]);
   if (!clinic) notFound();
 
-  const filtered = skillTag
-    ? await getClinicSubmissions(locale, id, skillTag)
-    : allSubmissions;
+  const filtered = skillTag ? await getClinicSubmissions(locale, id, skillTag) : allSubmissions;
 
   // 收集全部有效点评中出现过的技能标签供顶部筛选
   const tagCounts = new Map<string, number>();
@@ -57,10 +55,9 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
   const skillTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
 
   const commentsBySub = await Promise.all(
-    filtered.map(async (sub) => [
-      sub.id,
-      await getWorkClinicComments(locale, sub.workId, clinic.id),
-    ] as const),
+    filtered.map(
+      async (sub) => [sub.id, await getWorkClinicComments(locale, sub.workId, clinic.id)] as const,
+    ),
   );
   const commentMap = new Map(commentsBySub);
 

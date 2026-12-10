@@ -182,10 +182,10 @@ export function LiveRoomView({ id }: { id: string }) {
   const activeResourceId = s?.presentation?.resourceId ?? '';
   const shouldFetchLessonTimeline = Boolean(
     me &&
-      s?.presentation &&
-      s.presentation.kind !== 'NONE' &&
-      activeResourceId &&
-      activeResourceId !== DEMO_DRILL_TIMELINE_ID,
+    s?.presentation &&
+    s.presentation.kind !== 'NONE' &&
+    activeResourceId &&
+    activeResourceId !== DEMO_DRILL_TIMELINE_ID,
   );
   const syncedLessonTimeline = useQuery({
     queryKey: ['live-lesson-timeline', activeResourceId],

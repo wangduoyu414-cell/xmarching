@@ -71,7 +71,13 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
   });
 
   const askGuardian = useMutation({
-    mutationFn: ({ kind, guardianUserId }: { kind: 'CAMERA' | 'RAW_AUDIO'; guardianUserId: string }) =>
+    mutationFn: ({
+      kind,
+      guardianUserId,
+    }: {
+      kind: 'CAMERA' | 'RAW_AUDIO';
+      guardianUserId: string;
+    }) =>
       call(() =>
         api.POST('/api/v1/me/guardian-requests', {
           params: { header: { 'Idempotency-Key': idempotencyKey() } },

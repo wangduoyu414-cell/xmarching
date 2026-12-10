@@ -157,7 +157,10 @@ export function VideoPlayer({
           ref={video}
           controls
           playsInline
-          className={clsx('size-full transition-transform duration-200', mirrored && '-scale-x-100')}
+          className={clsx(
+            'size-full transition-transform duration-200',
+            mirrored && '-scale-x-100',
+          )}
         />
         <span
           aria-hidden="true"

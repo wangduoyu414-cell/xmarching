@@ -143,11 +143,13 @@ export function MeView() {
         <section className="mt-6 px-4 lg:hidden">
           <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
           <ul className="card-flat divide-y divide-line">
-            {([
+            {[
               hasTeach ? (['教师工作台', '/teach'] as [string, string]) : null,
               hasManage ? (['学校与乐团管理', '/manage'] as [string, string]) : null,
               hasOrg ? (['机构中心', '/org'] as [string, string]) : null,
-            ].filter((x): x is [string, string] => x !== null)).map(([label, href]) => (
+            ]
+              .filter((x): x is [string, string] => x !== null)
+              .map(([label, href]) => (
                 <li key={href}>
                   <Link
                     href={href}

@@ -167,7 +167,7 @@ export function GlobalHeader() {
                     // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
                     <img src={me.avatar.url} alt="" className="size-full object-cover" />
                   ) : (
-                    [...me.nickname][0]?.toUpperCase() ?? <UserRound className="size-4" />
+                    ([...me.nickname][0]?.toUpperCase() ?? <UserRound className="size-4" />)
                   )}
                 </span>
                 <span className="max-w-28 truncate font-medium">{me.nickname}</span>
