@@ -170,7 +170,8 @@ export async function hasActiveSpaceSanction(
 /**
  * 当前用户有效担任版主的分区 id 集合，与 moderation.ts 的 moderator() 权限判定完全一致：
  * 已认证社区用户（certifiedCommunityUser）、分区范围仍有效（spaceScopeActive，
- * 即 spaceMembership 对版主的前置条件）、有有效的 SPACE/MODERATOR 角色，
+ * 即 spaceMembership 对版主的前置条件）、未被移出该分区（在该分区的 SpaceMember 记录
+ * 不是 REMOVED，与 spaceMembership 同口径）、有有效的 SPACE/MODERATOR 角色，
  * 且没有在该分区或全平台生效的 LIMIT/MUTE/BAN 制裁（原 unsanctioned）。
  * 调用方还须保证分区对用户可读（列表/详情已由 readSpace 过滤，审核接口先经 access.space 加载），
  * 未登录（userId 为空）一律得空集。一次查出全部版主分区，列表接口不应逐分区调用。
@@ -203,6 +204,12 @@ export async function effectiveModeratorSpaceIds(
   const ids = new Set<string>();
   for (const s of spaces)
     if (candidates.has(s.id) && (await spaceScopeActive(tx, s))) ids.add(s.id);
+  if (!ids.size) return ids;
+  const removed = await tx.spaceMember.findMany({
+    where: { userId, spaceId: { in: [...ids] }, status: 'REMOVED' },
+    select: { spaceId: true },
+  });
+  for (const m of removed) ids.delete(m.spaceId);
   if (!ids.size) return ids;
   const sanctions = await tx.sanction.findMany({
     where: { userId, revokedAt: null, level: { in: BLOCKING_SANCTION_LEVELS } },

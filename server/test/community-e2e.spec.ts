@@ -778,6 +778,14 @@ describe('community publishing and governance', () => {
     expect(await squareCanModerate(users[0])).toBe(false);
     expect(await squareCanModerate(users[4])).toBe(false);
     expect(await squareCanModerate(null)).toBe(false);
+    await db.client.spaceMember.create({
+      data: { id: ulid(), spaceId: square, userId: users[1], role: 'MEMBER', status: 'REMOVED' },
+    });
+    expect(await squareCanModerate(users[1])).toBe(false);
+    await http(users[1], 'get', 'spaces/' + square + '/moderation-cases').expect(403);
+    await db.client.spaceMember.deleteMany({
+      where: { spaceId: square, userId: users[1] },
+    });
     const pending = (
       await http(users[0], 'post', 'posts', {
         spaceId: square,

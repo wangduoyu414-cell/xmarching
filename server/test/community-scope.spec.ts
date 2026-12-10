@@ -38,12 +38,14 @@ function makeTx({
   roles = [role()],
   spaces = [platformSpace('SPACE_A'), platformSpace('SPACE_B')],
   sanctions = [] as Row[],
+  members = [] as Row[],
 }: {
   user?: Row | null;
   personas?: Row[];
   roles?: Row[];
   spaces?: unknown[];
   sanctions?: Row[];
+  members?: Row[];
 } = {}) {
   return {
     user: { findUnique: jest.fn().mockResolvedValue(user) },
@@ -59,6 +61,17 @@ function makeTx({
     space: { findMany: jest.fn().mockResolvedValue(spaces) },
     team: { findFirst: jest.fn().mockResolvedValue(null) },
     sanction: { findMany: jest.fn().mockResolvedValue(sanctions) },
+    spaceMember: {
+      findMany: jest.fn(async (args?: Row) => {
+        const where = (args?.where ?? {}) as Row;
+        const spaceIds = (where.spaceId as Row | undefined)?.in as string[] | undefined;
+        return members.filter(
+          (m) =>
+            (!where.status || m.status === where.status) &&
+            (!spaceIds || spaceIds.includes(m.spaceId as string)),
+        );
+      }),
+    },
   };
 }
 
@@ -174,6 +187,30 @@ describe('effectiveModeratorSpaceIds / isEffectiveSpaceModerator', () => {
       'SPACE_A',
       'SPACE_B',
     ]);
+  });
+  test('removed from the space (SpaceMember REMOVED) excludes only that space', async () => {
+    const tx = makeTx({
+      roles: [role(), role({ scopeId: 'SPACE_B' })],
+      members: [
+        { spaceId: 'SPACE_A', userId: USER, status: 'REMOVED' },
+        { spaceId: 'SPACE_B', userId: USER, status: 'ACTIVE' },
+      ],
+    }) as unknown as GraphTx;
+    expect([...(await effectiveModeratorSpaceIds(tx, USER, NOW))]).toEqual(['SPACE_B']);
+    expect(await isEffectiveSpaceModerator(tx, USER, platformSpace('SPACE_A'), NOW)).toBe(false);
+    expect(await isEffectiveSpaceModerator(tx, USER, platformSpace('SPACE_B'), NOW)).toBe(true);
+  });
+  test('no SpaceMember record or an ACTIVE record does not affect moderator status', async () => {
+    const noRecord = makeTx({ members: [] }) as unknown as GraphTx;
+    expect([...(await effectiveModeratorSpaceIds(noRecord, USER, NOW))]).toEqual(['SPACE_A']);
+    const activeRecord = makeTx({
+      members: [{ spaceId: 'SPACE_A', userId: USER, status: 'ACTIVE' }],
+    }) as unknown as GraphTx;
+    expect([...(await effectiveModeratorSpaceIds(activeRecord, USER, NOW))]).toEqual(['SPACE_A']);
+    const removedOnly = makeTx({
+      members: [{ spaceId: 'SPACE_A', userId: USER, status: 'REMOVED' }],
+    }) as unknown as GraphTx;
+    expect([...(await effectiveModeratorSpaceIds(removedOnly, USER, NOW))]).toEqual([]);
   });
   test('role for a space whose scope is gone does not count', async () => {
     const tx = makeTx({
