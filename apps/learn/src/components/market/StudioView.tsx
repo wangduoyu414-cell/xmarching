@@ -521,9 +521,16 @@ function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
     <div className="rounded-[4px] border border-line bg-surface/50 px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="font-semibold text-ink">3D 时间轴预演（XM_TIMELINE_V1）</p>
+          <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+            3D 时间轴预演（XM_TIMELINE_V1）
+            <span className="tag" style={{ ['--tag' as string]: 'var(--color-muted)' }}>
+              仅预览
+            </span>
+          </p>
           <p className="text-xs text-muted">
-            粘贴时间轴 JSON 或载入示例，上架前可先校验拍点与队形走位。
+            这里只做上架前的本地校验与预览，
+            <strong className="font-semibold text-ink">不会随作品保存</strong>
+            。作品文件请在上方上传（目前支持 PDF 拍点表、GLB 模型）。
           </p>
         </div>
         <button
