@@ -722,18 +722,16 @@ describe('learning access: codes, group seats, consent and payment receipts', ()
         refundRemark: 'Verified FX refund',
       },
     });
-    await app
-      .get(Payments)
-      ['applyMovement'](
-        'ALIPAY',
-        {
-          ...event,
-          status: 'REFUNDED',
-          transactionId: 'fx-refund:' + pay.id,
-          refundRequestNo: pay.id,
-        },
-        gateway,
-      );
+    await app.get(Payments)['applyMovement'](
+      'ALIPAY',
+      {
+        ...event,
+        status: 'REFUNDED',
+        transactionId: 'fx-refund:' + pay.id,
+        refundRequestNo: pay.id,
+      },
+      gateway,
+    );
     expect((await http(users[5], 'get', `learn-orders/${o.id}`).expect(200)).body.data.status).toBe(
       'REFUNDED',
     );

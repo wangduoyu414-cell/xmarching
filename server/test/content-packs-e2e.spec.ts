@@ -296,7 +296,7 @@ describe('post-event content pack and private participation cards', () => {
           );
           expect(sent.facts.some((f: { type: string }) => f.type === 'CREDIT')).toBe(false);
         }
-      return globalThis.Response.json({
+        return globalThis.Response.json({
           choices: [
             {
               finish_reason: 'stop',

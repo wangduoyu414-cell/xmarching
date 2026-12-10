@@ -73,7 +73,7 @@ export class CommercialRetention {
           rows: rows.map((r) => ({
             ...r,
             exposed: !!r.exposed,
-          day: Number(r.day),
+            day: Number(r.day),
             users: Number(r.users),
             returned: Number(r.returned),
             rate: Number(r.users)

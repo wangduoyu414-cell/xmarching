@@ -3,13 +3,11 @@ import { CompanionTurnDto } from '../../domain/ecosystem/companion.dto';
 import { CompanionEventDto } from '../../domain/ecosystem/live.dto';
 /** The MOCK streams stored excerpts. Real model token latency is a separate provider acceptance. */
 export function streamCompanion(res: Response, turn: CompanionTurnDto) {
-  res
-    .status(200)
-    .set({
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Accel-Buffering': 'no',
-    });
+  res.status(200).set({
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Accel-Buffering': 'no',
+  });
   res.flushHeaders();
   const send = (event: CompanionEventDto['event'], extra: Partial<CompanionEventDto> = {}) => {
     if (!res.destroyed)
