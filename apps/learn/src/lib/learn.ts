@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
 import {
   api,
   call,
@@ -138,13 +139,26 @@ export function minutes(sec: number | null | undefined): string {
     : `${m} 分钟`;
 }
 
-export function greeting(now = new Date()): string {
-  const h = now.getHours();
-  if (h < 5) return '夜深了';
-  if (h < 11) return '早上好';
-  if (h < 13) return '中午好';
-  if (h < 18) return '下午好';
+/** 按小时给问候语：<5 夜深了、<11 早上好、<13 中午好、<18 下午好、其余晚上好 */
+export function greetingForHour(hour: number): string {
+  if (hour < 5) return '夜深了';
+  if (hour < 11) return '早上好';
+  if (hour < 13) return '中午好';
+  if (hour < 18) return '下午好';
   return '晚上好';
+}
+
+export function greeting(now = new Date()): string {
+  return greetingForHour(now.getHours());
+}
+
+const noopSubscribe = () => () => {};
+const greetingNow = () => greetingForHour(new Date().getHours());
+const neutralGreeting = () => '你好';
+
+/** 服务端渲染中性的“你好”，浏览器挂载后按用户本地时间问候，避免容器时区与用户时区不同造成水合报错 */
+export function useGreeting(): string {
+  return useSyncExternalStore(noopSubscribe, greetingNow, neutralGreeting);
 }
 
 /** 声部代码给人看（四个声部：打击乐、铜管、旗舞、指挥；学习营按行进、打击乐等方向开班） */

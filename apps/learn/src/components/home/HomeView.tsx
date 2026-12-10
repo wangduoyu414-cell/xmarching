@@ -24,10 +24,10 @@ import { beijingToday, useDayCheckIns, useMemberships } from '@/lib/checkin';
 import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/client';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import {
-  greeting,
   PERSONA_LABEL,
   primaryPersona,
   useCourses,
+  useGreeting,
   useMyLearning,
   usePersonas,
 } from '@/lib/learn';
@@ -52,6 +52,7 @@ export function HomeView() {
   const siteLocale = useSiteLocale();
   const personas = usePersonas(me);
   const router = useRouter();
+  const hello = useGreeting();
   const noPersona = Boolean(me) && personas.isSuccess && personas.data.length === 0;
   // 第一次进入：先选身份（09 §2.5）
   useEffect(() => {
@@ -64,7 +65,7 @@ export function HomeView() {
         <span className="lg:hidden">
           <Wordmark />
         </span>
-        <span className="hidden text-sm font-medium text-muted lg:inline">{greeting()}</span>
+        <span className="hidden text-sm font-medium text-muted lg:inline">{hello}</span>
         <span className="flex items-center gap-1 lg:hidden">
           <a
             href={siteHref('/', siteLocale)}
@@ -160,6 +161,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
   const learning = useMyLearning(me);
   const courses = useCourses();
   const live = useLiveList(me);
+  const hello = useGreeting();
   const latest = [...(learning.data ?? [])].sort((a, b) =>
     b.lastWatchedAt.localeCompare(a.lastWatchedAt),
   )[0];
@@ -172,7 +174,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
   return (
     <>
       <section className="px-4 pt-1">
-        <p className="text-sm text-muted lg:hidden">{greeting()}</p>
+        <p className="text-sm text-muted lg:hidden">{hello}</p>
         <div className="mt-0.5 flex items-center gap-2">
           <p className="title truncate text-[1.5rem]">{me.nickname}</p>
           <Link
