@@ -9,14 +9,7 @@ import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
-import {
-  canSeeAdminEntry,
-  siteHref,
-  useAdminHref,
-  useLogout,
-  useMe,
-  useSiteLocale,
-} from '@/lib/session';
+import { siteHref, useLogout, useMe, useSiteLocale } from '@/lib/session';
 import { canManage, useScopes, workScopes } from '@/lib/teach';
 
 /**
@@ -37,9 +30,7 @@ export function MeView() {
   });
   const queryClient = useQueryClient();
   const doLogout = useLogout();
-  const adminUrl = useAdminHref();
   const siteLocale = useSiteLocale();
-  const showAdmin = canSeeAdminEntry(me);
   const primary = primaryPersona(personas.data);
   const hasTeach =
     workScopes(scopes.data ?? []).length > 0 ||
@@ -299,7 +290,6 @@ export function MeView() {
             ['订单', siteHref('/me/orders', siteLocale)],
             ['会员', siteHref('/me/membership', siteLocale)],
             ['账号与安全', siteHref('/me/security', siteLocale)],
-            ...(showAdmin ? ([['管理后台', adminUrl]] as const) : []),
           ].map(([label, href]) => (
             <li key={href}>
               <a

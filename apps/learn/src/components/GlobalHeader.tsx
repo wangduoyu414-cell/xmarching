@@ -2,29 +2,12 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import {
-  Bell,
-  ChevronDown,
-  LogOut,
-  Search,
-  Settings,
-  ShieldCheck,
-  User,
-  UserRound,
-} from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Search, ShieldCheck, User, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { api, call } from '@/lib/client';
-import {
-  canSeeAdminEntry,
-  loginHref,
-  siteHref,
-  useAdminHref,
-  useLogout,
-  useMe,
-  useSiteLocale,
-} from '@/lib/session';
+import { loginHref, siteHref, useLogout, useMe, useSiteLocale } from '@/lib/session';
 
 const SITE_NAV = [
   { path: '/', label: '首页', active: false },
@@ -46,9 +29,7 @@ export function GlobalHeader() {
   const { me } = useMe();
   const logout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
-  const adminUrl = useAdminHref();
   const siteLocale = useSiteLocale();
-  const showAdmin = canSeeAdminEntry(me);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -213,17 +194,6 @@ export function GlobalHeader() {
                     <ShieldCheck aria-hidden="true" className="size-4 text-muted" />
                     账号与安全
                   </a>
-                  {showAdmin && (
-                    <a
-                      role="menuitem"
-                      href={adminUrl}
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
-                    >
-                      <Settings aria-hidden="true" className="size-4 text-muted" />
-                      管理后台
-                    </a>
-                  )}
                   <div className="my-1 h-px bg-line" />
                   <button
                     type="button"
