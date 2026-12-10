@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import {
+  courseSlugForSession,
+  DEMO_PRESENTATION_OPTION,
+  isPresActive,
+  LIVE_TIMELINE_UNAVAILABLE,
+  presentationOptions,
+  studentTimelineSource,
+} from './live-presentation';
+
+const pres = (
+  kind: 'NONE' | 'TIMELINE' | 'LESSON',
+  positionSeconds = 0,
+  playing = false,
+  resourceId?: string,
+) => ({ kind, positionSeconds, playing, ...(resourceId ? { resourceId } : {}) });
+
+describe('courseSlugForSession', () => {
+  const courses = [
+    { id: 'C1', slug: 'drill-lab' },
+    { id: 'C2', slug: 'snare' },
+  ];
+  it('按课程 id 找到 slug', () => expect(courseSlugForSession(courses, 'C2')).toBe('snare'));
+  it('直播没绑课程或课程不在列表里：null', () => {
+    expect(courseSlugForSession(courses, undefined)).toBeNull();
+    expect(courseSlugForSession(courses, 'C9')).toBeNull();
+    expect(courseSlugForSession(undefined, 'C1')).toBeNull();
+  });
+});
+
+describe('presentationOptions', () => {
+  it('没有课程详情：只有演示队形', () => {
+    expect(presentationOptions(undefined)).toEqual([DEMO_PRESENTATION_OPTION]);
+  });
+  it('课程里没有带时间轴的课时：只有演示队形', () => {
+    expect(
+      presentationOptions([
+        { id: 'L1', title: '视频课', timelineId: null },
+        { id: 'L2', title: '测验' },
+      ]),
+    ).toEqual([DEMO_PRESENTATION_OPTION]);
+  });
+  it('有 2 个 3D 课时：演示队形 + 这两个课时（LESSON）', () => {
+    expect(
+      presentationOptions([
+        { id: 'L1', title: '视频课', timelineId: null },
+        { id: 'L2', title: '单人八拍', timelineId: 'T2' },
+        { id: 'L3', title: '四人队形', timelineId: 'T3' },
+      ]),
+    ).toEqual([
+      DEMO_PRESENTATION_OPTION,
+      { value: 'L2', label: '单人八拍', kind: 'LESSON' },
+      { value: 'L3', label: '四人队形', kind: 'LESSON' },
+    ]);
+  });
+});
+
+describe('isPresActive', () => {
+  it('没有 presentation 或“关闭课件”（NONE、0 秒、未播放）：不显示舞台', () => {
+    expect(isPresActive(null)).toBe(false);
+    expect(isPresActive(undefined)).toBe(false);
+    expect(isPresActive(pres('NONE', 0, false))).toBe(false);
+  });
+  it('演示队形播放中，或暂停在 ≥1 秒：显示舞台', () => {
+    expect(isPresActive(pres('NONE', 0, true))).toBe(true);
+    expect(isPresActive(pres('NONE', 1, false))).toBe(true);
+  });
+  it('同步课时或旧的时间轴：显示舞台', () => {
+    expect(isPresActive(pres('LESSON', 0, false, 'L2'))).toBe(true);
+    expect(isPresActive(pres('TIMELINE', 0, false, 'T2'))).toBe(true);
+  });
+});
+
+describe('studentTimelineSource', () => {
+  it('NONE：不请求、不提示', () => {
+    expect(studentTimelineSource(pres('NONE', 3, true))).toEqual({
+      fetchLessonId: null,
+      notice: null,
+    });
+    expect(studentTimelineSource(null)).toEqual({ fetchLessonId: null, notice: null });
+  });
+  it('LESSON：按课时 id 请求；请求失败时提示', () => {
+    expect(studentTimelineSource(pres('LESSON', 0, true, 'L2'))).toEqual({
+      fetchLessonId: 'L2',
+      notice: null,
+    });
+    expect(studentTimelineSource(pres('LESSON', 0, true, 'L2'), true)).toEqual({
+      fetchLessonId: 'L2',
+      notice: LIVE_TIMELINE_UNAVAILABLE,
+    });
+  });
+  it('TIMELINE（旧数据）：不请求，直接提示', () => {
+    expect(studentTimelineSource(pres('TIMELINE', 0, true, 'T2'))).toEqual({
+      fetchLessonId: null,
+      notice: LIVE_TIMELINE_UNAVAILABLE,
+    });
+  });
+});

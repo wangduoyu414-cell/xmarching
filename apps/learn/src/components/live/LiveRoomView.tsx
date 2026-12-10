@@ -41,14 +41,19 @@ import {
   SCOPE_LABEL,
   useLiveSession,
 } from '@/lib/live';
+import {
+  courseSlugForSession,
+  DEMO_PRESENTATION_VALUE,
+  isPresActive,
+  presentationOptions,
+  studentTimelineSource,
+} from '@/lib/live-presentation';
 import { useMe } from '@/lib/session';
 
 const Timeline3DPlayer = dynamic(
   () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
   { ssr: false, loading: () => <Skeleton rows={3} /> },
 );
-
-const DEMO_DRILL_TIMELINE_ID = '000000000028F1D2EF8A4CA504';
 
 const LIVE_SYNC_DRILL_PRESET: TimelineV1 = parseTimelineV1({
   version: 'XM_TIMELINE_V1',
@@ -163,7 +168,8 @@ export function LiveRoomView({ id }: { id: string }) {
   const [bulletText, setBulletText] = useState('');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [followPct, setFollowPct] = useState(0);
-  const [presTimelineId, setPresTimelineId] = useState(DEMO_DRILL_TIMELINE_ID);
+  // 老师端下拉的手动选择；null = 没选过，跟随正在同步的课时
+  const [presChoice, setPresChoice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const followRef = useRef(0);
   const quizRef = useRef<Record<string, number>>({});
@@ -179,23 +185,30 @@ export function LiveRoomView({ id }: { id: string }) {
   const staff = Boolean(s && isLiveStaff(s, me));
   const isLive = s?.status === 'LIVE';
   const courses = useCourses();
-  const activeResourceId = s?.presentation?.resourceId ?? '';
-  const shouldFetchLessonTimeline = Boolean(
-    me &&
-    s?.presentation &&
-    s.presentation.kind !== 'NONE' &&
-    activeResourceId &&
-    activeResourceId !== DEMO_DRILL_TIMELINE_ID,
-  );
+  // 老师端：本场直播绑定课程里带 3D 时间轴的课时（服务端只接受本课程的课时）
+  const courseSlug = courseSlugForSession(courses.data, s?.courseId);
+  const courseDetail = useQuery({
+    queryKey: ['course', courseSlug],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: courseSlug! } } })),
+    enabled: staff && Boolean(courseSlug),
+  });
+  const presOptions = presentationOptions(courseDetail.data?.lessons);
+  // 学员端：同步的是课时就按课时拉时间轴；拉不到或是旧的时间轴 id 时明确提示
+  const { fetchLessonId } = studentTimelineSource(s?.presentation);
   const syncedLessonTimeline = useQuery({
-    queryKey: ['live-lesson-timeline', activeResourceId],
+    queryKey: ['live-lesson-timeline', fetchLessonId],
     queryFn: () =>
       call(() =>
-        api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: activeResourceId } } }),
+        api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: fetchLessonId! } } }),
       ),
-    enabled: shouldFetchLessonTimeline,
+    enabled: Boolean(me && fetchLessonId),
     retry: false,
   });
+  const timelineNotice = studentTimelineSource(
+    s?.presentation,
+    syncedLessonTimeline.isError,
+  ).notice;
   const liveTimeline = useMemo(() => {
     if (syncedLessonTimeline.data?.data) {
       try {
@@ -432,18 +445,31 @@ export function LiveRoomView({ id }: { id: string }) {
   const approvedMessages = allMessages.filter((m) => m.status === 'APPROVED');
   const pendingMessages = allMessages.filter((m) => m.status === 'PENDING_REVIEW');
   const pres = s.presentation;
-  const syncedSeconds =
-    pres && pres.kind !== 'NONE'
-      ? Math.max(
-          0,
-          Math.round(
-            pres.positionSeconds +
-              (pres.playing && pres.serverAt
-                ? Math.max(0, (nowMs - Date.parse(pres.serverAt)) / 1000)
-                : 0),
-          ),
-        )
-      : 0;
+  const presActive = isPresActive(pres);
+  const syncedSeconds = presActive
+    ? Math.max(
+        0,
+        Math.round(
+          pres.positionSeconds +
+            (pres.playing && pres.serverAt
+              ? Math.max(0, (nowMs - Date.parse(pres.serverAt)) / 1000)
+              : 0),
+        ),
+      )
+    : 0;
+  // 老师端下拉当前项：没手动选过时跟随正在同步的课时，否则是演示队形
+  const presValue =
+    presChoice ??
+    (pres.kind === 'LESSON' && presOptions.some((o) => o.value === pres.resourceId)
+      ? pres.resourceId!
+      : DEMO_PRESENTATION_VALUE);
+  const presOption = presOptions.find((o) => o.value === presValue) ?? presOptions[0]!;
+  // 换了课件就从 0 秒开始，同一个课件接着当前进度
+  const presIsCurrent =
+    presOption.kind === 'LESSON'
+      ? pres.kind === 'LESSON' && pres.resourceId === presOption.value
+      : pres.kind === 'NONE';
+  const startSeconds = presIsCurrent ? syncedSeconds : 0;
 
   return (
     <main className="pb-12">
@@ -487,17 +513,26 @@ export function LiveRoomView({ id }: { id: string }) {
                 </div>
 
                 <div className="my-4">
-                  {pres && pres.kind !== 'NONE' ? (
+                  {presActive ? (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-white/10 px-4 py-2.5 text-sm">
                         <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
                           <Presentation aria-hidden="true" className="size-4" />
-                          同步跟练课件（{pres.kind === 'TIMELINE' ? '3D 队形时间轴' : '同步课时'}）
+                          同步跟练课件（
+                          {pres.kind === 'NONE'
+                            ? '演示队形'
+                            : pres.kind === 'TIMELINE'
+                              ? '3D 队形时间轴'
+                              : '同步课时'}
+                          ）
                         </p>
                         <p className="font-num text-xs font-semibold text-white">
                           当前进度 {syncedSeconds} 秒 · {pres.playing ? '全员同步播放中' : '已暂停'}
                         </p>
                       </div>
+                      {timelineNotice && (
+                        <p className="text-xs leading-relaxed text-white/75">{timelineNotice}</p>
+                      )}
                       <div className="text-ink">
                         <Timeline3DPlayer
                           timeline={liveTimeline}
@@ -716,30 +751,31 @@ export function LiveRoomView({ id }: { id: string }) {
                 <label className="min-w-[14rem] flex-1 text-xs font-semibold">
                   选择同步 3D 队形课件
                   <select
-                    value={presTimelineId}
-                    onChange={(e) => setPresTimelineId(e.target.value)}
+                    value={presOption.value}
+                    onChange={(e) => setPresChoice(e.target.value)}
                     className="mt-1 block h-9 w-full rounded-[3px] border border-line bg-surface px-2.5 font-normal"
                   >
-                    <option value={DEMO_DRILL_TIMELINE_ID}>
-                      标准 32 拍行进队列同步演示（120 BPM · 全声部）
-                    </option>
-                    {(courses.data ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        课程配套：{c.title}
+                    {presOptions.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.kind === 'LESSON' ? `课时：${o.label}` : o.label}
                       </option>
                     ))}
                   </select>
                 </label>
                 <button
                   type="button"
-                  disabled={updatePresentation.isPending || !presTimelineId.trim()}
+                  disabled={updatePresentation.isPending}
                   onClick={() =>
-                    updatePresentation.mutate({
-                      kind: 'TIMELINE',
-                      resourceId: presTimelineId.trim(),
-                      positionSeconds: syncedSeconds,
-                      playing: true,
-                    })
+                    updatePresentation.mutate(
+                      presOption.kind === 'LESSON'
+                        ? {
+                            kind: 'LESSON',
+                            resourceId: presOption.value,
+                            positionSeconds: startSeconds,
+                            playing: true,
+                          }
+                        : { kind: 'NONE', positionSeconds: startSeconds, playing: true },
+                    )
                   }
                   className="btn btn-flag btn-sm h-9"
                 >
@@ -748,14 +784,24 @@ export function LiveRoomView({ id }: { id: string }) {
                 </button>
                 <button
                   type="button"
-                  disabled={updatePresentation.isPending}
+                  disabled={updatePresentation.isPending || !presActive}
                   onClick={() =>
-                    updatePresentation.mutate({
-                      kind: pres?.kind ?? 'TIMELINE',
-                      resourceId: pres?.resourceId ?? presTimelineId.trim(),
-                      positionSeconds: syncedSeconds,
-                      playing: false,
-                    })
+                    // 暂停的是正在同步的课件（与下拉当前选的无关）；演示队形暂停时进度至少 1 秒，
+                    // 以免与“关闭课件”（NONE、0 秒、未播放）混淆
+                    updatePresentation.mutate(
+                      pres.kind === 'NONE'
+                        ? {
+                            kind: 'NONE',
+                            positionSeconds: Math.max(1, syncedSeconds),
+                            playing: false,
+                          }
+                        : {
+                            kind: pres.kind,
+                            resourceId: pres.resourceId,
+                            positionSeconds: syncedSeconds,
+                            playing: false,
+                          },
+                    )
                   }
                   className="btn btn-ghost btn-sm h-9"
                 >
@@ -776,6 +822,11 @@ export function LiveRoomView({ id }: { id: string }) {
                   关闭课件
                 </button>
               </div>
+              {presOptions.length === 1 && !courses.isLoading && !courseDetail.isLoading && (
+                <p className="text-xs text-muted">
+                  本场直播未绑定含 3D 时间轴的课程，只能同步演示队形。
+                </p>
+              )}
               {updatePresentation.isError && (
                 <p className="text-xs text-zhu">{errorText(updatePresentation.error)}</p>
               )}
