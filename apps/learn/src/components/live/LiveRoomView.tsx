@@ -23,6 +23,7 @@ import {
   UserCheck,
   UserX,
   Users,
+  VolumeX,
   X,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -34,10 +35,15 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { useCourses } from '@/lib/learn';
 import {
   isLiveStaff,
+  LIVE_AV_ENABLED,
   LIVE_STATUS,
   type LiveAttendance,
   type LiveJoin,
+  liveModeLabel,
+  liveReviewers,
+  liveRoleLabel,
   liveWindow,
+  micStatusText,
   SCOPE_LABEL,
   useLiveSession,
 } from '@/lib/live';
@@ -57,21 +63,14 @@ const Timeline3DPlayer = dynamic(
   { ssr: false, loading: () => <Skeleton rows={3} /> },
 );
 
-const MIC_LABEL: Record<LiveAttendance['micStatus'], string> = {
-  OFF: '未连麦',
-  REQUESTED: '举手申请中',
-  INVITED: '已获邀上麦',
-  ON: '连麦中',
-  REMOVED: '已移出',
-};
-
 /**
  * 完整互动直播间（WP2.9 / FR-56）：
  * - 入场 join（支持 MOCK 与 TRTC 字符串 roomId/privateMapKey；获邀接受连麦后自动重调 join 更新角色票据）
  * - 每 30 秒 heartbeat 上报跟练进度与随堂测作答，服务端累计在线时长
  * - 在线满 60 秒后可一键 check-in 签到（服务端校验时长与首次作答评分）
  * - 弹幕先审后发（学生发弹幕 → 老师审核通过/拒绝 → 仅展示 APPROVED 弹幕）
- * - 连麦控制（学生 REQUEST/ACCEPT/STOP；老师 INVITE/STOP/REMOVE/RESTORE）
+ * - 连麦控制（学生 REQUEST/ACCEPT/STOP；老师 INVITE/STOP）：学堂还没有音视频能力，LIVE_AV_ENABLED 为 false 时
+ *   整块不显示，直播间按“同步课堂（无音视频）”说明；老师移出/允许重进（REMOVE/RESTORE）照常
  * - 同步跟练课件（teacher PATCH presentation，客户端按 serverAt 校准当前秒数）
  * - 随堂测交互、回放课时自动跳转、老师出勤列表与课后汇总（/attendance & /summary）
  */
@@ -409,6 +408,18 @@ export function LiveRoomView({ id }: { id: string }) {
               <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-faint" />
               <span>{liveWindow(s.startAt, s.endAt)}（北京时间）</span>
             </p>
+            {!LIVE_AV_ENABLED && (
+              <div className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2.5 text-teng-deep">
+                <VolumeX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <p className="text-sm">
+                  <span className="font-semibold">同步课堂（无音视频）</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed">
+                    老师在现场上课，或另开视频会议时，用它同步 3D
+                    队形、签到、弹幕和小测；这里听不到老师的声音。
+                  </span>
+                </p>
+              </div>
+            )}
 
             {/* 模拟/TRTC 直播画布与同步课件校准栏 */}
             <div className="mt-4 overflow-hidden rounded-[4px] border border-line bg-navy-deep text-white">
@@ -416,15 +427,16 @@ export function LiveRoomView({ id }: { id: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
                   <span>
                     {ticket
-                      ? `房间号 ${ticket.roomId} · ${ticket.provider === 'MOCK' ? '演练互动通道' : '实时音视频'} · ${ticket.role === 'VIEWER' ? '听课学员' : '主讲/连麦'}`
+                      ? `房间号 ${ticket.roomId} · ${liveModeLabel(ticket.provider)} · ${liveRoleLabel(ticket.role)}`
                       : isLive
                         ? '尚未入场，点击下方按钮加入课堂'
                         : st.label}
                   </span>
                   {myAttendance && (
                     <span className="font-num">
-                      服务端计时 {myAttendance.presentSeconds}s ·{' '}
-                      {MIC_LABEL[myAttendance.micStatus]}
+                      服务端计时 {myAttendance.presentSeconds}s
+                      {micStatusText(myAttendance.micStatus) &&
+                        ` · ${micStatusText(myAttendance.micStatus)}`}
                     </span>
                   )}
                 </div>
@@ -464,11 +476,13 @@ export function LiveRoomView({ id }: { id: string }) {
                     <p className="text-center text-sm text-white/75">
                       {s.status === 'REPLAY_READY'
                         ? '直播已结束并生成受权限保护的回放课时。'
-                        : ticket?.provider === 'MOCK'
-                          ? '已进入演练互动课堂，支持在线签到、弹幕互动、连麦与 3D 队形同步跟练。'
-                          : isLive
-                            ? '直播进行中，点击“进入直播间”获取入场票据并开始计时。'
-                            : '等待主讲老师开播。'}
+                        : ticket && !LIVE_AV_ENABLED
+                          ? '已进入同步课堂：可以签到、发弹幕、做随堂测；老师开始同步后，这里显示 3D 队形。'
+                          : ticket?.provider === 'MOCK'
+                            ? '已进入演练互动课堂，支持在线签到、弹幕互动、连麦与 3D 队形同步跟练。'
+                            : isLive
+                              ? '直播进行中，点击“进入直播间”获取入场票据并开始计时。'
+                              : '等待主讲老师开播。'}
                     </p>
                   )}
                 </div>
@@ -541,10 +555,10 @@ export function LiveRoomView({ id }: { id: string }) {
                 </button>
               )}
 
-              {/* 学员连麦与签到操作 */}
+              {/* 学员连麦与签到操作（连麦只在有音视频能力时出现） */}
               {!staff && ticket && isLive && (
                 <>
-                  {myAttendance?.micStatus === 'INVITED' ? (
+                  {!LIVE_AV_ENABLED ? null : myAttendance?.micStatus === 'INVITED' ? (
                     <button
                       type="button"
                       disabled={micAction.isPending}
@@ -594,7 +608,7 @@ export function LiveRoomView({ id }: { id: string }) {
               )}
             </div>
 
-            {ticket?.provider === 'MOCK' && (
+            {LIVE_AV_ENABLED && ticket?.provider === 'MOCK' && (
               <p className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2 text-xs text-teng-deep">
                 <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span>
@@ -821,6 +835,7 @@ export function LiveRoomView({ id }: { id: string }) {
               <MessageSquare aria-hidden="true" className="size-4" />
               课堂弹幕（先审后发）
             </h3>
+            <p className="text-xs text-muted">由{liveReviewers(s)}审核，通过后大家都能看到。</p>
 
             {staff && pendingMessages.length > 0 && (
               <div className="space-y-2 rounded-[3px] border border-teng/50 bg-teng-soft/40 p-2.5 text-xs">
@@ -915,12 +930,13 @@ export function LiveRoomView({ id }: { id: string }) {
             )}
           </section>
 
-          {/* 老师成员出勤与连麦/移出控场 */}
+          {/* 老师端在线成员：出勤、移出；连麦控场只在有音视频能力时出现 */}
           {staff && (
             <section className="card space-y-3 p-4 text-sm">
               <h3 className="title flex items-center gap-1.5 text-base text-navy">
                 <Users aria-hidden="true" className="size-4" />
-                在线成员与连麦控场（{attendance.data?.items.length ?? 0}）
+                {LIVE_AV_ENABLED ? '在线成员与连麦控场' : '在线成员'}（
+                {attendance.data?.items.length ?? 0}）
               </h3>
               {(attendance.data?.items.length ?? 0) > 0 ? (
                 <ul className="max-h-72 divide-y divide-line overflow-y-auto text-xs">
@@ -931,13 +947,13 @@ export function LiveRoomView({ id }: { id: string }) {
                           学员 {a.userId.slice(-6)}
                         </span>
                         <span className="shrink-0 text-muted">
-                          {a.presentSeconds}s · {a.checkedIn ? '已签到' : '未签'} ·{' '}
-                          {MIC_LABEL[a.micStatus]}
+                          {a.presentSeconds}s · {a.checkedIn ? '已签到' : '未签'}
+                          {micStatusText(a.micStatus) && ` · ${micStatusText(a.micStatus)}`}
                         </span>
                       </div>
                       {isLive && (
                         <div className="flex flex-wrap gap-1.5">
-                          {a.micStatus !== 'REMOVED' && a.micStatus !== 'ON' && (
+                          {LIVE_AV_ENABLED && a.micStatus !== 'REMOVED' && a.micStatus !== 'ON' && (
                             <button
                               type="button"
                               disabled={micAction.isPending}
@@ -949,16 +965,19 @@ export function LiveRoomView({ id }: { id: string }) {
                               邀麦
                             </button>
                           )}
-                          {(a.micStatus === 'ON' || a.micStatus === 'INVITED') && (
-                            <button
-                              type="button"
-                              disabled={micAction.isPending}
-                              onClick={() => micAction.mutate({ action: 'STOP', userId: a.userId })}
-                              className="rounded-[3px] border border-line bg-white px-2 py-1 text-ink"
-                            >
-                              下麦
-                            </button>
-                          )}
+                          {LIVE_AV_ENABLED &&
+                            (a.micStatus === 'ON' || a.micStatus === 'INVITED') && (
+                              <button
+                                type="button"
+                                disabled={micAction.isPending}
+                                onClick={() =>
+                                  micAction.mutate({ action: 'STOP', userId: a.userId })
+                                }
+                                className="rounded-[3px] border border-line bg-white px-2 py-1 text-ink"
+                              >
+                                下麦
+                              </button>
+                            )}
                           {a.micStatus === 'REMOVED' ? (
                             <button
                               type="button"

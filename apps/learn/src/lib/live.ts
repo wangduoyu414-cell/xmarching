@@ -1,6 +1,7 @@
 /**
  * 学堂直播（09 §4.2、WP2.9 / FR-56）：直播课表与场次详情。
- * 时间一律按北京时间（Asia/Shanghai）展示；实时通道当前支持 MOCK 与 TRTC 两种结构。
+ * 时间一律按北京时间（Asia/Shanghai）展示。服务端入场票据有 MOCK 与 TRTC 两种结构，
+ * 但学堂还没有接入任何音视频 SDK，见 LIVE_AV_ENABLED。
  */
 import { useQuery } from '@tanstack/react-query';
 import type { ResponseData } from '@xmarching/api-types';
@@ -19,6 +20,60 @@ export const LIVE_STATUS: Record<LiveSession['status'], { label: string; tone: s
   ENDED: { label: '已结束', tone: 'var(--color-muted)' },
   CANCELLED: { label: '已取消', tone: 'var(--color-faint)' },
 };
+
+/**
+ * 学堂能不能收发音视频。现在没有接入 TRTC 等 SDK，所以是 false：无论服务端票据是 MOCK 还是 TRTC，
+ * 直播间都按“同步课堂（无音视频）”显示，不出现“实时音视频”、举手连麦/上麦和老师端连麦控场；
+ * 签到、弹幕、随堂测、同步课件照常。将来接入音视频时只改这一处，并补上推拉流实现（B11）。
+ */
+export const LIVE_AV_ENABLED: boolean = false;
+
+/** 直播间里的通道名称 */
+export function liveModeLabel(
+  provider: LiveJoin['provider'],
+  avEnabled: boolean = LIVE_AV_ENABLED,
+): string {
+  if (!avEnabled) return '同步课堂（无音视频）';
+  return provider === 'MOCK' ? '演练互动通道' : '实时音视频';
+}
+
+const ROLE_TEXT: Record<LiveJoin['role'], string> = {
+  HOST: '主讲',
+  ASSISTANT: '助教',
+  GUEST: '连麦学员',
+  VIEWER: '听课学员',
+};
+
+/** 入场身份。没有音视频就没有连麦，连麦嘉宾也按听课学员显示 */
+export function liveRoleLabel(
+  role: LiveJoin['role'],
+  avEnabled: boolean = LIVE_AV_ENABLED,
+): string {
+  return !avEnabled && role === 'GUEST' ? ROLE_TEXT.VIEWER : ROLE_TEXT[role];
+}
+
+export const MIC_LABEL: Record<LiveAttendance['micStatus'], string> = {
+  OFF: '未连麦',
+  REQUESTED: '举手申请中',
+  INVITED: '已获邀上麦',
+  ON: '连麦中',
+  REMOVED: '已移出',
+};
+
+/** 成员状态里的连麦一栏：没有音视频时只说“已移出”，其余不提连麦；返回 null 表示不显示 */
+export function micStatusText(
+  status: LiveAttendance['micStatus'],
+  avEnabled: boolean = LIVE_AV_ENABLED,
+): string | null {
+  if (status === 'REMOVED') return MIC_LABEL.REMOVED;
+  return avEnabled ? MIC_LABEL[status] : null;
+}
+
+/** 谁在审弹幕。直播数据里还没有主讲和助教的名字（FR-60），先说身份和人数 */
+export function liveReviewers(session: Pick<LiveSession, 'assistantIds'>): string {
+  const n = new Set(session.assistantIds).size;
+  return n > 0 ? `主讲老师和 ${n} 位助教` : '主讲老师';
+}
 
 export const SCOPE_LABEL: Record<LiveSession['audienceScope']['scopeType'], string> = {
   PLATFORM: '全站公开',
