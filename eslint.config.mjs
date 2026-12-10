@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/.next/**',
+      '**/.local/**',
       'apps/web/build/**',
       '**/next-env.d.ts',
       'server/**',

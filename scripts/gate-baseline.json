@@ -1,0 +1,135 @@
+{
+  "meta": {
+    "date": "2026-12-09",
+    "head": "fa7efbf",
+    "node": "v26.8.1",
+    "note": "初始基线：Claude 于 2026-12-09 按 HEAD fa7efbf 生成；im-preview 为负载下的不稳定用例，单独重跑通过，已从已知失败中剔除；server.e2e 基线按上述 8 组模式跑出（10 个测试文件），curriculum 4 个失败为契约不同步，见 phase-a A0-7"
+  },
+  "results": {
+    "front.typecheck": {
+      "ok": true
+    },
+    "front.eslint": {
+      "errors": {
+        "apps/admin/src/ecosystem/AlumniPage.tsx|react-hooks/set-state-in-effect": 1,
+        "apps/admin/src/ecosystem/OperationsPage.tsx|react-hooks/set-state-in-effect": 1
+      },
+      "warnings": 9
+    },
+    "front.prettier": {
+      "unformatted": [
+        "apps/admin/src/ecosystem/CampsPage.tsx",
+        "apps/admin/src/ecosystem/CloudBandPanel.tsx",
+        "apps/admin/src/ecosystem/ElectionsPage.tsx",
+        "apps/admin/src/ecosystem/HomeworkPage.tsx",
+        "apps/admin/src/ecosystem/IndustryReportsPage.tsx",
+        "apps/admin/src/ecosystem/TeachingReportsPanel.tsx",
+        "apps/learn/src/components/GlobalHeader.tsx",
+        "apps/learn/src/components/lesson/AssessmentPanel.tsx",
+        "apps/learn/src/components/lesson/VideoPlayer.tsx",
+        "apps/learn/src/components/live/LiveRoomView.tsx",
+        "apps/learn/src/components/manage/TeamGearPanel.tsx",
+        "apps/learn/src/components/manage/TeamPanel.tsx",
+        "apps/learn/src/components/me/MeView.tsx",
+        "apps/learn/src/components/me/ParticipationCardsView.tsx",
+        "apps/learn/src/lib/session.ts",
+        "apps/web/src/app/[locale]/community/clinics/[id]/page.tsx",
+        "apps/web/src/app/[locale]/community/clinics/page.tsx",
+        "apps/web/src/app/[locale]/events/[slug]/page.tsx",
+        "apps/web/src/app/[locale]/seasons/[year]/inquiry-summary/page.tsx",
+        "apps/web/src/components/SceneCsButton.tsx",
+        "apps/web/src/components/archive/DisclosureBlock.tsx",
+        "apps/web/src/lib/admin-origin.ts",
+        "packages/community-ui/src/CritiquePlayer.tsx"
+      ]
+    },
+    "front.tests": {
+      "perPackage": {
+        "@xmarching/web": {
+          "passed": 46,
+          "failed": 0,
+          "files": 9
+        },
+        "@xmarching/learn": {
+          "passed": 0,
+          "failed": 0,
+          "files": 0
+        },
+        "@xmarching/admin": {
+          "passed": 17,
+          "failed": 0,
+          "files": 4
+        },
+        "@xmarching/timeline": {
+          "passed": 6,
+          "failed": 0,
+          "files": 1
+        },
+        "@xmarching/api-types": {
+          "passed": 5,
+          "failed": 0,
+          "files": 1
+        },
+        "@xmarching/community-ui": {
+          "passed": 4,
+          "failed": 0,
+          "files": 1
+        }
+      },
+      "failures": []
+    },
+    "guards": {
+      "counts": {
+        "G01": 20,
+        "G02": 7,
+        "G03": 2,
+        "G04": 8,
+        "G05": 3,
+        "G06": 1,
+        "G07": 1,
+        "G08": 1,
+        "G09": 4,
+        "G10": 0,
+        "G11": 90,
+        "G12": 0,
+        "G13": 0
+      }
+    },
+    "server.eslint": {
+      "errors": {},
+      "warnings": 0
+    },
+    "server.prettier": {
+      "unformatted": [
+        "server/src/api/public/companion-stream.ts",
+        "server/src/domain/ecosystem/commercial-retention.ts",
+        "server/test/content-packs-e2e.spec.ts",
+        "server/test/learning-commerce-e2e.spec.ts"
+      ]
+    },
+    "server.unit": {
+      "passed": 286,
+      "failed": 5,
+      "suites": 88,
+      "failures": [
+        "test/ecosystem-policies.spec.ts › all 56 catalog defaults pass their own field constraints, and malformed values fail",
+        "test/foundation.spec.ts › P0 foundation seed configuration: all 23 settings, 7 roles and restricted grants",
+        "test/operations.spec.ts › P5 operational boundaries P5-3 encryption rotation covers identity, TOTP and queued payloads with dry-run and compare-and-swap",
+        "test/plan-contract.spec.ts › Appendix C defaults and Appendix D events are complete without enabling new features",
+        "test/schema.spec.ts › schema matches the P0 tables and the payment, marketing and learning/season migrations"
+      ]
+    },
+    "server.e2e": {
+      "passed": 25,
+      "failed": 4,
+      "suites": 10,
+      "failures": [
+        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress free, paid, flag and stage gates govern both timeline reads and playback progress",
+        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress legacy lesson editing cannot move a paid video into a legacy free-to-login course",
+        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress teacher unlock stays within the current roster and deletion removes private learning facts",
+        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress workshop creates stages, rejects skill cycles and publishes versioned timelines"
+      ],
+      "pattern": "assessments checkins cloud-band companion curriculum homework live market"
+    }
+  }
+}
