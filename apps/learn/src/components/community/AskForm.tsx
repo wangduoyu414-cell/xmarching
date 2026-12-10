@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useDeferredValue, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { LoginCard, Skeleton } from '@/components/States';
-import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { api, call, idempotencyKey } from '@/lib/client';
+import { ErrorNote } from '@/components/ErrorNote';
 import { isSquare, LEVELS, useSpaces } from '@/lib/community';
 import { useMe } from '@/lib/session';
 
@@ -174,7 +175,7 @@ export function AskForm({ initialSpace }: { initialSpace?: string }) {
             />
           </label>
         </div>
-        {ask.isError && <p className="text-sm text-zhu">{errorText(ask.error)}</p>}
+        {ask.isError && <ErrorNote error={ask.error} className="text-sm text-zhu" />}
         <button
           type="submit"
           disabled={!valid || ask.isPending}

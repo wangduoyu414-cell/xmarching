@@ -17,6 +17,7 @@ import { useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { ErrorNote } from '@/components/ErrorNote';
 import {
   CIRCLE_KIND,
   isSquare,
@@ -564,7 +565,7 @@ function Answer({ questionId, onDone }: { questionId: string; onDone: () => void
           placeholder="说说你的做法和理由；涉及示范的，可以写清第几拍。"
           className="mt-2 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base"
         />
-        {send.isError && <p className="mt-2 text-sm text-zhu">{errorText(send.error)}</p>}
+        {send.isError && <ErrorNote error={send.error} className="mt-2 text-sm text-zhu" />}
         <button
           type="submit"
           disabled={!body.trim() || send.isPending}
