@@ -73,6 +73,8 @@ sudo -n env RELEASE_ID="$release" bash "$base/source/deploy/backup-mysql.sh" \
 - `SHOWCASE_ADMIN_PASSWORD`：后台管理员口令；
 - `SHOWCASE_MEMBER_PASSWORD`：公开站演示用户口令（与后台管理员彼此独立）。
 
+口令必须从 shell 环境传入：校验发生在加载 `server/.env` 之前，写在 `server/.env` 里的同名变量不会被采用。建议用 `read -rs SHOWCASE_ADMIN_PASSWORD; export SHOWCASE_ADMIN_PASSWORD` 输入管理员口令（会员口令同理，把变量名换成 `SHOWCASE_MEMBER_PASSWORD`），避免口令留在 shell 历史里。
+
 校验规则：两个变量都必须设置，长度至少 16 位，不得使用常见弱口令，也不得是「常见弱口令重复拼接」而成的值（如同一弱口令连写多遍），且两者不得相同。启动时先校验，任一缺失或不合规即拒绝运行并以非零码退出，不连接数据库、不写入任何数据，提示中不回显口令值。
 
 已有后台管理员 `admin` 的处置：默认不重置口令，只更新展示名，不动两步验证、登录锁定、账号状态与删除标记；新建管理员则用 `SHOWCASE_ADMIN_PASSWORD` 并要求首次登录改密。只有显式传入 `--reset-admin-password` 时，才会用 `SHOWCASE_ADMIN_PASSWORD` 重置已存在管理员的口令、清零连续登录失败次数、解除锁定并要求首次登录改密；该开关仍不动两步验证、账号状态与删除标记。脚本输出只报告管理员是新建、已存在未重置或已按开关重置，不打印口令。
