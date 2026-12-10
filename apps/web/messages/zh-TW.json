@@ -295,7 +295,7 @@
     "enterAcademy": "進入學堂",
     "byAccount": "帳號 / 電子郵件",
     "accountLabel": "帳號或電子郵件",
-    "accountPlaceholder": "輸入使用者名稱（如 admin）或電子郵件",
+    "accountPlaceholder": "輸入使用者名稱或電子郵件",
     "invalidAccount": "請輸入有效的帳號或電子郵件"
   },
   "form": {

@@ -295,7 +295,7 @@
     "enterAcademy": "Akademie öffnen",
     "byAccount": "Benutzername / E-Mail",
     "accountLabel": "Benutzername oder E-Mail",
-    "accountPlaceholder": "Benutzername (z. B. admin) oder E-Mail eingeben",
+    "accountPlaceholder": "Benutzername oder E-Mail eingeben",
     "invalidAccount": "Bitte gültigen Benutzernamen oder E-Mail eingeben"
   },
   "form": {

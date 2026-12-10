@@ -295,7 +295,7 @@
     "enterAcademy": "Ir a la Academia",
     "byAccount": "Usuario / Correo",
     "accountLabel": "Usuario o correo electrónico",
-    "accountPlaceholder": "Ingresa tu usuario (ej. admin) o correo",
+    "accountPlaceholder": "Ingresa tu usuario o correo",
     "invalidAccount": "Ingresa un usuario o correo válido"
   },
   "form": {

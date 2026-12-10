@@ -295,7 +295,7 @@
     "enterAcademy": "アカデミーへ",
     "byAccount": "アカウント / メール",
     "accountLabel": "ユーザー名またはメール",
-    "accountPlaceholder": "ユーザー名（例: admin）またはメールを入力",
+    "accountPlaceholder": "ユーザー名またはメールを入力",
     "invalidAccount": "有効なユーザー名またはメールを入力してください"
   },
   "form": {

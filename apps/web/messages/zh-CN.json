@@ -295,7 +295,7 @@
     "enterAcademy": "进入学堂",
     "byAccount": "账号 / 邮箱",
     "accountLabel": "账号或邮箱",
-    "accountPlaceholder": "输入用户名（如 admin）或邮箱",
+    "accountPlaceholder": "输入用户名或邮箱",
     "invalidAccount": "请输入有效的账号或邮箱"
   },
   "form": {

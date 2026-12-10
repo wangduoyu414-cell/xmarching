@@ -295,7 +295,7 @@
     "enterAcademy": "Open Academy",
     "byAccount": "Username / Email",
     "accountLabel": "Username or email",
-    "accountPlaceholder": "Enter username (e.g. admin) or email",
+    "accountPlaceholder": "Enter your username or email",
     "invalidAccount": "Enter a valid username or email"
   },
   "form": {

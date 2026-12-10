@@ -295,7 +295,7 @@
     "enterAcademy": "아카데미 입장",
     "byAccount": "계정 / 이메일",
     "accountLabel": "아이디 또는 이메일",
-    "accountPlaceholder": "아이디(예: admin) 또는 이메일 입력",
+    "accountPlaceholder": "아이디 또는 이메일 입력",
     "invalidAccount": "유효한 아이디 또는 이메일을 입력하세요"
   },
   "form": {

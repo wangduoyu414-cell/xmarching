@@ -295,7 +295,7 @@
     "enterAcademy": "Accéder à l’Académie",
     "byAccount": "Identifiant / E-mail",
     "accountLabel": "Identifiant ou e-mail",
-    "accountPlaceholder": "Saisissez votre identifiant (ex. admin) ou e-mail",
+    "accountPlaceholder": "Saisissez votre identifiant ou e-mail",
     "invalidAccount": "Veuillez saisir un identifiant ou un e-mail valide"
   },
   "form": {
