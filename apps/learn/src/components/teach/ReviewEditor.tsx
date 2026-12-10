@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Eraser, MessageSquarePlus, Undo2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { AudioRecorder } from '@/components/homework/AudioRecorder';
 import { DrawLayer, TOOL_LABEL, type Tool } from '@/components/review/DrawLayer';
@@ -13,6 +14,14 @@ import { useMediaSource } from '@/components/review/useMediaSource';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { baseType, clock, HOMEWORK_KIND, SUBMISSION_STATUS, uploadMedia } from '@/lib/homework';
+import {
+  mediaMs,
+  nextToReview,
+  PLAYBACK_RATES,
+  type PlaybackRate,
+  savedRate,
+  saveRate,
+} from '@/lib/review-flow';
 import { useMe } from '@/lib/session';
 import { anchorActive, formatShape, type Shape } from '@/lib/shapes';
 
@@ -66,6 +75,18 @@ export function ReviewEditor({ id }: { id: string }) {
       ),
     enabled: Boolean(me),
   });
+  // 同一作业里还没点评的提交，用来找“下一份”。只取待点评的：服务端按交上来的时间倒序分页，
+  // 不加筛选时超过一页会漏掉最早交的
+  const queue = useQuery({
+    queryKey: ['submissions', 'manage', 'homework', homeworkId, 'SUBMITTED'],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/manage/homework-submissions', {
+          params: { query: { homeworkId: homeworkId!, status: 'SUBMITTED', pageSize: 100 } },
+        }),
+      ),
+    enabled: Boolean(me && homeworkId),
+  });
 
   // 播放
   const ref = useRef<HTMLMediaElement | null>(null);
@@ -90,6 +111,30 @@ export function ReviewEditor({ id }: { id: string }) {
     element.currentTime = at / 1000;
     setMs(at);
   };
+  // 慢放：只改播放速度，点评时间仍按媒体时间（mediaMs）记。选过的速度在本标签页里沿用到下一份。
+  // 首屏是骨架屏、不渲染速度按钮，这里直接读 sessionStorage 不会造成水合不一致
+  const [rate, setRate] = useState<number>(() =>
+    typeof window === 'undefined' ? 1 : savedRate(window.sessionStorage),
+  );
+  const setElementRate = (next: number) => {
+    const element = ref.current;
+    if (!element) return;
+    element.defaultPlaybackRate = next;
+    element.playbackRate = next;
+  };
+  const applyRate = (next: PlaybackRate) => {
+    setElementRate(next);
+    saveRate(window.sessionStorage, next);
+    setRate(next);
+  };
+  // 新片源加载时速度会回到默认值，补回老师选的速度
+  const keepRate = () => setElementRate(rate);
+  // 浏览器自带的速度菜单改了速度，按钮也跟着变
+  const syncRate = () => {
+    const next = ref.current?.playbackRate ?? 1;
+    saveRate(window.sessionStorage, next);
+    setRate(next);
+  };
 
   // 正在写的这条点评
   const [startMs, setStartMs] = useState<number | null>(null);
@@ -112,7 +157,7 @@ export function ReviewEditor({ id }: { id: string }) {
   const begin = () => {
     const element = ref.current;
     element?.pause();
-    setStartMs(Math.round((element?.currentTime ?? 0) * 1000));
+    setStartMs(mediaMs(element?.currentTime ?? 0));
   };
 
   const save = useMutation({
@@ -207,11 +252,13 @@ export function ReviewEditor({ id }: { id: string }) {
                 preload="metadata"
                 controls={startMs === null}
                 className="absolute inset-0 size-full"
-                onTimeUpdate={() => setMs((ref.current?.currentTime ?? 0) * 1000)}
-                onSeeked={() => setMs((ref.current?.currentTime ?? 0) * 1000)}
+                onTimeUpdate={() => setMs(mediaMs(ref.current?.currentTime ?? 0))}
+                onSeeked={() => setMs(mediaMs(ref.current?.currentTime ?? 0))}
+                onRateChange={syncRate}
                 onLoadedMetadata={() => {
                   const v = ref.current;
                   if (!v) return;
+                  keepRate();
                   setDuration(v.duration * 1000);
                   if (v instanceof HTMLVideoElement && v.videoWidth && v.videoHeight)
                     setAspect(v.videoWidth / v.videoHeight);
@@ -235,8 +282,12 @@ export function ReviewEditor({ id }: { id: string }) {
                 controls
                 preload="metadata"
                 className="w-full"
-                onTimeUpdate={() => setMs((ref.current?.currentTime ?? 0) * 1000)}
-                onLoadedMetadata={() => setDuration((ref.current?.duration ?? 0) * 1000)}
+                onTimeUpdate={() => setMs(mediaMs(ref.current?.currentTime ?? 0))}
+                onRateChange={syncRate}
+                onLoadedMetadata={() => {
+                  keepRate();
+                  setDuration((ref.current?.duration ?? 0) * 1000);
+                }}
               />
             </div>
           )}
@@ -264,10 +315,11 @@ export function ReviewEditor({ id }: { id: string }) {
           )}
 
           {ready && startMs === null && (
-            <div className="mx-4 mt-3 lg:mx-0">
+            <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 lg:mx-0">
               <button type="button" onClick={begin} className="btn btn-flag">
                 <MessageSquarePlus aria-hidden="true" className="size-5" />在 {clock(ms)} 这里点评
               </button>
+              <SpeedControl rate={rate} onChange={applyRate} />
             </div>
           )}
           {startMs !== null && kind === 'VIDEO' && (
@@ -344,7 +396,20 @@ export function ReviewEditor({ id }: { id: string }) {
           ) : (
             <p className="mt-2 text-sm text-muted">还没有点评。</p>
           )}
-          {s && <Verdict submissionId={id} submission={s} />}
+          {s && (
+            <Verdict
+              submissionId={id}
+              submission={s}
+              flow={
+                homeworkId && queue.isSuccess
+                  ? {
+                      nextId: nextToReview(queue.data.items, s),
+                      listHref: `/teach/homework/${homeworkId}`,
+                    }
+                  : null
+              }
+            />
+          )}
         </div>
       </div>
     </main>
@@ -515,10 +580,46 @@ function Composer(props: {
   );
 }
 
-/** 总评与评分；第一次提交可以退回重交（写明原因，学生能看到） */
+/** 播放速度：0.5× / 0.75× / 1×，慢放看清动作；点评时间仍按媒体时间记 */
+function SpeedControl({
+  rate,
+  onChange,
+}: {
+  rate: number;
+  onChange: (rate: PlaybackRate) => void;
+}) {
+  return (
+    <div role="group" aria-label="播放速度" className="flex items-center gap-1.5">
+      <span className="text-sm text-muted">速度</span>
+      {PLAYBACK_RATES.map((r) => (
+        <button
+          key={r}
+          type="button"
+          aria-pressed={rate === r}
+          onClick={() => onChange(r)}
+          className={clsx(
+            'h-9 min-w-11 rounded-[3px] px-2 font-num text-sm font-semibold',
+            rate === r
+              ? 'bg-navy text-white'
+              : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+          )}
+        >
+          {r}×
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 总评与评分；第一次提交可以退回重交（写明原因，学生能看到）。
+ * 能拿到同一作业的提交列表时，多一个“保存并批下一份”：按交上来的先后跳到下一份待点评，
+ * 没有下一份就回到作业页并提示已全部批完。
+ */
 function Verdict({
   submissionId,
   submission,
+  flow,
 }: {
   submissionId: string;
   submission: {
@@ -528,8 +629,11 @@ function Verdict({
     feedback?: string;
     attempt: number;
   };
+  flow: { nextId: string | null; listHref: string } | null;
 }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const [leaving, startLeaving] = useTransition();
   const [score, setScore] = useState(submission.grade != null ? String(submission.grade) : '');
   const [feedback, setFeedback] = useState(submission.feedback ?? '');
   const [returning, setReturning] = useState(false);
@@ -538,8 +642,9 @@ function Verdict({
     for (const key of ['submission', 'submissions', 'homework'])
       void queryClient.invalidateQueries({ queryKey: [key] });
   };
+  // 参数只用来区分是哪个按钮发起的，好让那个按钮显示“保存中…”
   const grade = useMutation({
-    mutationFn: () =>
+    mutationFn: (_by: 'save' | 'next') =>
       call(() =>
         api.POST('/api/v1/homework-submissions/{id}/grade', {
           params: { path: { id: submissionId }, header: { 'Idempotency-Key': idempotencyKey() } },
@@ -611,14 +716,46 @@ function Verdict({
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          disabled={!valid || grade.isPending}
-          onClick={() => grade.mutate()}
-          className="btn btn-flag disabled:opacity-50"
-        >
-          {grade.isPending ? '保存中…' : '保存评分'}
-        </button>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {flow && (
+            <button
+              type="button"
+              disabled={!valid || grade.isPending || leaving}
+              onClick={() =>
+                grade.mutate('next', {
+                  // 用替换而不是新开一页：连着批完，返回键仍回到来的地方，不用一份份退回去
+                  onSuccess: () =>
+                    startLeaving(() =>
+                      router.replace(
+                        flow.nextId
+                          ? `/teach/submissions/${flow.nextId}`
+                          : `${flow.listHref}?done=1`,
+                      ),
+                    ),
+                })
+              }
+              className="btn btn-ghost disabled:opacity-50"
+            >
+              {leaving
+                ? flow.nextId
+                  ? '正在打开下一份…'
+                  : '正在回到列表…'
+                : grade.isPending && grade.variables === 'next'
+                  ? '保存中…'
+                  : flow.nextId
+                    ? '保存并批下一份'
+                    : '保存并回到列表'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!valid || grade.isPending || leaving}
+            onClick={() => grade.mutate('save')}
+            className="btn btn-flag disabled:opacity-50"
+          >
+            {grade.isPending && grade.variables === 'save' ? '保存中…' : '保存评分'}
+          </button>
+        </div>
       </div>
       {returning && (
         <div className="mt-4 border-t border-line pt-4">
