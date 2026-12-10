@@ -2,7 +2,7 @@ import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, DatePicker, Input, Select, Space, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { components } from '@xmarching/api-types';
 import { ReferenceSelect } from '../management/Fields';
 import { request } from '../management/model';
@@ -23,6 +23,13 @@ export function AlumniPage() {
     [date, setDate] = useState(dayjs()),
     [reason, setReason] = useState(''),
     [busy, setBusy] = useState(false);
+  // 换团队、状态或页码时清空勾选：渲染期比较前后值（React 推荐写法），不在 effect 里 setState
+  const selKey = `${team}|${state}|${page}`;
+  const [selKeySeen, setSelKeySeen] = useState(selKey);
+  if (selKeySeen !== selKey) {
+    setSelKeySeen(selKey);
+    setSelected([]);
+  }
   const data = useQuery({
     queryKey: ['alumni', team, state, page],
     enabled: !!team,
@@ -32,9 +39,6 @@ export function AlumniPage() {
         query: { state, page, pageSize: 50 },
       }),
   });
-  useEffect(() => {
-    setSelected([]);
-  }, [team, state, page]);
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     try {

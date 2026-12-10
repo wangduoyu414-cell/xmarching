@@ -258,9 +258,14 @@ export function Inbox({ eventId }: { eventId?: string } = {}) {
       ),
   });
   const canWrite = can('ecosystem_operations:write');
-  useEffect(() => {
+  // 换页、改筛选或列表数据更新时清空勾选：渲染期比较前后值（React 推荐写法），不在 effect 里 setState。
+  // 数据按引用比较，与原来 effect 依赖 query.data 的触发时机一致（结构共享下内容不变就不清空）。
+  const selKey = `${page}|${source ?? ''}|${status}|${q}`;
+  const [selSeen, setSelSeen] = useState({ key: selKey, data: query.data });
+  if (selSeen.key !== selKey || selSeen.data !== query.data) {
+    setSelSeen({ key: selKey, data: query.data });
     setSelected([]);
-  }, [page, source, status, q, query.data]);
+  }
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
