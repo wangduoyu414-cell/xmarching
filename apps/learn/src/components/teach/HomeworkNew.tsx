@@ -79,7 +79,8 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
           },
         }),
       ),
-    onSuccess: (homework) => router.replace(`/teach/homework/${homework.id}`),
+    // created=1：详情页顶部提示已布置，并给“发到班级群”
+    onSuccess: (homework) => router.replace(`/teach/homework/${homework.id}?created=1`),
   });
   const valid = Boolean(title.trim()) && Boolean(due) && Boolean(teamId || campId);
 

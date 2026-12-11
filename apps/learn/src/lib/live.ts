@@ -361,11 +361,19 @@ export function assistantCandidates(
   return [...out.values()].sort((a, b) => a.rank - b.rank).map(({ rank: _rank, ...c }) => c);
 }
 
-/** 工作台直播标签用：最近 100 场（按开始时间倒序，未开始的排在最前），再按范围筛 */
-export function useLiveSchedule(me: Me | null | undefined) {
+/**
+ * 工作台直播标签用：服务端只取这个乐团或学习营的场次（FR-62），最近 100 场
+ * （按开始时间倒序，未开始的排在最前）。
+ */
+export function useLiveSchedule(me: Me | null | undefined, scope: LiveScope) {
   return useQuery({
-    queryKey: ['live-sessions', 'recent-100'],
-    queryFn: () => call(() => api.GET('/api/v1/live', { params: { query: { pageSize: 100 } } })),
+    queryKey: ['live-sessions', 'scope', scope.type, scope.id],
+    queryFn: () =>
+      call(() =>
+        api.GET('/api/v1/live', {
+          params: { query: { scopeType: scope.type, scopeId: scope.id, pageSize: 100 } },
+        }),
+      ),
     enabled: Boolean(me),
   });
 }

@@ -6,7 +6,10 @@ import Link from 'next/link';
 import { type CSSProperties, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { ClassNoticeButton } from '@/components/teach/ClassNoticeSheet';
+import type { Me } from '@/lib/client';
 import {
+  isLiveStaff,
   LIVE_STATUS,
   type LiveSession,
   liveHostName,
@@ -82,7 +85,7 @@ export function LiveListView() {
             <ul className="mt-3 space-y-3 px-4">
               {items.map((session) => (
                 <li key={session.id}>
-                  <LiveCard session={session} />
+                  <LiveCard session={session} me={me} />
                 </li>
               ))}
             </ul>
@@ -113,7 +116,7 @@ export function LiveListView() {
   );
 }
 
-function LiveCard({ session }: { session: LiveSession }) {
+function LiveCard({ session, me }: { session: LiveSession; me: Me | null | undefined }) {
   const st = LIVE_STATUS[session.status];
   const scope = SCOPE_LABEL[session.audienceScope.scopeType] ?? session.audienceScope.scopeType;
   const isLive = session.status === 'LIVE';
@@ -157,6 +160,14 @@ function LiveCard({ session }: { session: LiveSession }) {
           {isLive ? '进入直播间' : session.status === 'SCHEDULED' ? '查看排期' : '查看场次'}
           <ChevronRight aria-hidden="true" className="size-4" />
         </Link>
+        {/* 主讲、助教可以把开课时间发到班级群（B15） */}
+        {(isLive || session.status === 'SCHEDULED') && isLiveStaff(session, me) && (
+          <ClassNoticeButton
+            kind="LIVE"
+            path={`/live/${session.id}`}
+            data={{ title: session.title, startAt: session.startAt, endAt: session.endAt }}
+          />
+        )}
         {hasReplay && (
           <Link href={`/lessons/${session.replayLessonId}`} className="btn btn-ghost btn-sm">
             <PlayCircle aria-hidden="true" className="size-4" />

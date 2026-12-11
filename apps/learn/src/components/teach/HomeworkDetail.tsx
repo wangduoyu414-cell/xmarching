@@ -9,6 +9,7 @@ import { sectionLabel } from '@/lib/learn';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import { useMe } from '@/lib/session';
+import { ClassNoticeButton } from './ClassNoticeSheet';
 import { RowLink } from './TeachHome';
 
 const STATUS = {
@@ -28,8 +29,17 @@ const TIME = new Intl.DateTimeFormat('zh-CN', {
 /**
  * 一份作业：要求、截止、谁交了；点进去逐拍点评。到期前可以提前关闭。
  * allDone：从点评页“保存并回到列表”过来，顶部提示本作业已全部批完。
+ * created：刚布置完，顶部提示并给“发到班级群”（B15）。
  */
-export function HomeworkDetail({ id, allDone = false }: { id: string; allDone?: boolean }) {
+export function HomeworkDetail({
+  id,
+  allDone = false,
+  created = false,
+}: {
+  id: string;
+  allDone?: boolean;
+  created?: boolean;
+}) {
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const homework = useQuery({
@@ -67,6 +77,22 @@ export function HomeworkDetail({ id, allDone = false }: { id: string; allDone?: 
   // 取回之后以列表为准（期间又有人交了就不再说“全部批完”）
   const showAllDone =
     allDone && (pendingCount === 0 || (submissions.isFetching && !submissions.isFetchedAfterMount));
+  const group = h
+    ? [
+        h.campTitle ?? localText(h.teamName),
+        h.sectionCode ? `${sectionLabel(h.sectionCode)}声部` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const notice = h && h.status === 'OPEN' && (
+    <ClassNoticeButton
+      kind="HOMEWORK"
+      path={`/homework/${h.id}`}
+      data={{ title: h.title, group, dueAt: h.dueAt }}
+      tone={created ? 'navy' : 'ghost'}
+    />
+  );
   const back = h
     ? `/teach?${h.scopeType === 'CAMP' ? `camp=${h.scopeId}` : `team=${h.teamId ?? h.scopeId}`}`
     : '/teach';
@@ -92,6 +118,18 @@ export function HomeworkDetail({ id, allDone = false }: { id: string; allDone?: 
       ) : (
         h && (
           <>
+            {created && h.status === 'OPEN' && (
+              <div
+                role="status"
+                className="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[4px] bg-lv-soft px-3 py-2.5"
+              >
+                <p className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-lv-deep">
+                  <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
+                  作业已布置，学员在学堂里能看到。发到班级群提醒一下？
+                </p>
+                {notice}
+              </div>
+            )}
             <section className="px-4 pt-4">
               <p className="text-xs font-semibold text-faint">
                 {HOMEWORK_KIND[h.kind]}作业 · {h.campTitle ?? localText(h.teamName) ?? ''}
@@ -108,14 +146,17 @@ export function HomeworkDetail({ id, allDone = false }: { id: string; allDone?: 
                 </p>
               )}
               {h.status === 'OPEN' && (
-                <button
-                  type="button"
-                  disabled={close.isPending}
-                  onClick={() => close.mutate()}
-                  className="mt-3 h-9 text-sm font-semibold text-muted underline underline-offset-4"
-                >
-                  {close.isPending ? '关闭中…' : '提前关闭作业'}
-                </button>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {!created && notice}
+                  <button
+                    type="button"
+                    disabled={close.isPending}
+                    onClick={() => close.mutate()}
+                    className="h-9 text-sm font-semibold text-muted underline underline-offset-4"
+                  >
+                    {close.isPending ? '关闭中…' : '提前关闭作业'}
+                  </button>
+                </div>
               )}
               {close.isError && <p className="mt-2 text-sm text-zhu">{errorText(close.error)}</p>}
             </section>

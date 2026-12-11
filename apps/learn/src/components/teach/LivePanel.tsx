@@ -17,6 +17,7 @@ import {
   useLiveSchedule,
 } from '@/lib/live';
 import type { WorkScope } from '@/lib/teach';
+import { ClassNoticeButton } from './ClassNoticeSheet';
 
 /** 工作台链接里的范围参数：?team=ID 或 ?camp=ID */
 export function scopeQuery(scope: Pick<WorkScope, 'type' | 'id'>): string {
@@ -52,7 +53,7 @@ export function LivePanel({
 }) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const list = useLiveSchedule(me);
+  const list = useLiveSchedule(me, scope);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
 
   const cancel = useMutation({
@@ -110,6 +111,7 @@ export function LivePanel({
       <LiveRow
         session={s}
         me={me}
+        group={scope.name}
         canSchedule={canSchedule}
         fresh={s.id === highlight && s.status !== 'CANCELLED'}
         busy={cancel.isPending && cancel.variables?.id === s.id}
@@ -226,6 +228,7 @@ export function LivePanel({
 function LiveRow({
   session: s,
   me,
+  group,
   canSchedule,
   fresh,
   busy,
@@ -233,6 +236,8 @@ function LiveRow({
 }: {
   session: LiveSession;
   me: Me | null | undefined;
+  /** 乐团或学习营的名字，写进班级群通知 */
+  group: string;
   /** 服务端改、取消都要求主讲仍能管这个范围（成年、管理员或教练） */
   canSchedule: boolean;
   fresh: boolean;
@@ -285,6 +290,13 @@ function LiveRow({
           >
             进入直播间
           </Link>
+          {active && (isHost || isAssistant) && (
+            <ClassNoticeButton
+              kind="LIVE"
+              path={`/live/${s.id}`}
+              data={{ title: s.title, group, startAt: s.startAt, endAt: s.endAt }}
+            />
+          )}
           {editable && (
             <>
               <Link href={`/teach/live/${s.id}/edit`} className="btn btn-ghost btn-sm">
@@ -294,7 +306,7 @@ function LiveRow({
                 type="button"
                 onClick={onCancel}
                 disabled={busy}
-                className="h-9 px-2 text-sm font-semibold text-zhu disabled:opacity-50"
+                className="ml-auto h-9 px-2 text-sm font-semibold text-zhu disabled:opacity-50"
               >
                 {busy ? '正在取消…' : '取消这场'}
               </button>
