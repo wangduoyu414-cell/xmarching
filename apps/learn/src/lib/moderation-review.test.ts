@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DECISIONS,
   dueInfo,
+  escalatedText,
   excerpt,
   isEscalated,
   machineText,
@@ -9,6 +10,7 @@ import {
   reasonOk,
   sanctionSummary,
   sortCases,
+  waitedText,
 } from './moderation-review';
 
 const NOW = Date.parse('2026-12-10T08:00:00Z');
@@ -41,11 +43,28 @@ describe('dueInfo', () => {
 });
 
 describe('isEscalated', () => {
-  it('待审里写了理由的就是上报过的', () => {
-    expect(isEscalated({ status: 'OPEN', reason: '拿不准，请平台判断' })).toBe(true);
+  it('待审里记了上报时间的就是上报过的；只写了理由不算', () => {
+    expect(isEscalated({ status: 'OPEN', escalatedAt: at(-30) })).toBe(true);
     expect(isEscalated({ status: 'OPEN' })).toBe(false);
-    expect(isEscalated({ status: 'OPEN', reason: '  ' })).toBe(false);
-    expect(isEscalated({ status: 'DECIDED', reason: '内容正常' })).toBe(false);
+    expect(isEscalated({ status: 'OPEN', escalatedAt: null })).toBe(false);
+    expect(isEscalated({ status: 'DECIDED', escalatedAt: at(-30) })).toBe(false);
+  });
+});
+
+describe('等了多久、多久前上报', () => {
+  it('按分钟、小时、天说', () => {
+    expect(waitedText(at(-1), NOW)).toBe('已等 1 分钟');
+    expect(waitedText(at(-5 * 60), NOW)).toBe('已等 5 小时');
+    expect(waitedText(at(-3 * 24 * 60), NOW)).toBe('已等 3 天');
+    expect(escalatedText(at(-120), NOW)).toBe('2 小时前上报');
+    expect(escalatedText(new Date(NOW - 20_000).toISOString(), NOW)).toBe('刚上报');
+  });
+
+  it('时间读不出来、没有上报时间时不说；时钟略快也不出现负数', () => {
+    expect(waitedText('不是时间', NOW)).toBe('');
+    expect(escalatedText(undefined, NOW)).toBe('');
+    expect(escalatedText(null, NOW)).toBe('');
+    expect(waitedText(at(2), NOW)).toBe('已等 1 分钟');
   });
 });
 
@@ -53,7 +72,7 @@ describe('sortCases', () => {
   it('超时的在最前，已上报的放最后，不改原数组', () => {
     const items = [
       { id: 'b', status: 'OPEN' as const, slaDueAt: at(120) },
-      { id: 'e', status: 'OPEN' as const, slaDueAt: at(-600), reason: '拿不准，请平台判断' },
+      { id: 'e', status: 'OPEN' as const, slaDueAt: at(-600), escalatedAt: at(-60) },
       { id: 'c', status: 'OPEN' as const, slaDueAt: at(-30) },
       { id: 'a', status: 'OPEN' as const, slaDueAt: at(120) },
     ];
@@ -122,7 +141,7 @@ describe('moderationCount', () => {
   });
 
   it('已上报平台的超时不算版主超时，但不挡住后面没上报的', () => {
-    const escalated = { status: 'OPEN' as const, reason: '拿不准，请平台判断', slaDueAt: at(-50) };
+    const escalated = { status: 'OPEN' as const, escalatedAt: at(-20), slaDueAt: at(-50) };
     expect(moderationCount({ total: 1, items: [escalated] }, NOW)).toEqual({
       total: 1,
       overdue: false,

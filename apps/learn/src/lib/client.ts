@@ -199,3 +199,6 @@ export function errorAction(error: unknown): ErrorAction | null {
   if (reason && POLICY_REASON_TEXT[reason]) return null;
   return { href: '/me/privacy', label: '查看范围设置' };
 }
+
+/** 账号已停用或不存在时，服务端在名字处统一给这几个字（直播的主讲、助教，版主看到的发布人） */
+export const DISABLED_NAME = '已停用用户';

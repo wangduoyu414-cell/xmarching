@@ -3,17 +3,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type ResponseData } from '@xmarching/api-types';
 import { clsx } from 'clsx';
-import { CheckCircle2, Clock, ImageOff, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  ImageOff,
+  RefreshCw,
+  ShieldAlert,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useId, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { api, call, DISABLED_NAME, errorText, idempotencyKey } from '@/lib/client';
 import { type Space, useSpaces } from '@/lib/community';
 import {
   DECISIONS,
   dueInfo,
+  escalatedText,
   excerpt,
   isEscalated,
   machineText,
@@ -21,10 +30,12 @@ import {
   type ModDecision,
   REASON_MAX,
   reasonOk,
+  REPORTS_HOT,
   sanctionSummary,
   sortCases,
   TARGET_TEXT,
   TRIGGER_TEXT,
+  waitedText,
 } from '@/lib/moderation-review';
 import { useMe } from '@/lib/session';
 
@@ -338,6 +349,8 @@ function CaseCard({
   const choices = DECISIONS.filter((d) => !(escalated && d.key === 'ESCALATE'));
   const images = c.images.flatMap((img) => (img.url ? [{ id: img.id, url: img.url }] : []));
   const what = TARGET_TEXT[c.targetType] ?? '内容';
+  const waited = waitedText(c.createdAt, now);
+  const escalatedWhen = escalated ? escalatedText(c.escalatedAt, now) : '';
 
   return (
     <article
@@ -374,6 +387,33 @@ function CaseCard({
             </>
           )}
         </span>
+      </p>
+
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+        {c.author && (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
+            <span
+              className={clsx(
+                'truncate',
+                c.author.name !== DISABLED_NAME && 'font-semibold text-ink',
+              )}
+            >
+              {c.author.name}
+            </span>
+            {c.author.isMinor && (
+              <span className="tag" style={{ '--tag': 'var(--color-teng-deep)' } as CSSProperties}>
+                未成年
+              </span>
+            )}
+          </span>
+        )}
+        {c.reportCount > 0 && (
+          <span className={clsx(c.reportCount >= REPORTS_HOT && 'font-semibold text-zhu')}>
+            被举报 {c.reportCount} 次
+          </span>
+        )}
+        {waited && <span>{waited}</span>}
       </p>
 
       <p
@@ -439,7 +479,12 @@ function CaseCard({
       {(machine || escalated || history) && (
         <div className="mt-2.5 space-y-1 text-xs leading-relaxed">
           {machine && <p className="text-muted">{machine}</p>}
-          {escalated && <p className="text-teng-deep">上报理由：{c.reason}</p>}
+          {escalated && (
+            <p className="text-teng-deep">
+              上报理由：{c.reason}
+              {escalatedWhen && `（${escalatedWhen}）`}
+            </p>
+          )}
           {history && <p className="font-semibold text-zhu">{history}</p>}
         </div>
       )}

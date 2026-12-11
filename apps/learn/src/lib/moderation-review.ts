@@ -4,7 +4,8 @@
  * - 服务端只让分区版主“通过 / 隐藏 / 上报平台”（moderatorDecide 只放行 APPROVE、HIDE、ESCALATE）；
  *   警告、禁言、删除等处罚由平台运营在后台做。这里只放这三个按钮，免得点了才被拒。
  * - 每条的处理时限由服务端给（slaDueAt，按运营队列的优先级算），这里只负责标红和排序。
- * - 发布人的名字、是否未成年、被举报次数、进入待审的时间，接口还没有（FR-61），先不显示。
+ * - 发布人的名字和是否未成年、被举报次数、进入待审的时间、上报时间，由版主专用的返回给出（FR-61）；
+ *   发布人自己在“审核与申诉”里看不到举报数和这些信息。
  */
 import type { ResponseData } from '@xmarching/api-types';
 
@@ -80,12 +81,9 @@ export function reasonOk(text: string): boolean {
   return t.length > 0 && t.length <= REASON_MAX;
 }
 
-/**
- * 已上报平台：上报在服务端记成 requiresHuman=true 并写入理由，状态仍是 OPEN。
- * 待审中只有上报会写理由（机器检测、举报累计只改 requiresHuman），据此识别；FR-61 会给明确字段。
- */
-export function isEscalated(c: Pick<ModCase, 'status' | 'reason'>): boolean {
-  return c.status === 'OPEN' && Boolean(c.reason?.trim());
+/** 已上报平台：服务端记下上报时间（escalatedAt），状态仍是待审，等平台处理 */
+export function isEscalated(c: Pick<ModCase, 'status' | 'escalatedAt'>): boolean {
+  return c.status === 'OPEN' && Boolean(c.escalatedAt);
 }
 
 function span(ms: number): string {
@@ -94,6 +92,22 @@ function span(ms: number): string {
   const hours = Math.floor(min / 60);
   return hours < 48 ? `${hours} 小时` : `${Math.floor(hours / 24)} 天`;
 }
+
+/** 进入待审多久了（“已等 3 小时”）；时间不对就不说 */
+export function waitedText(createdAt: string, now = Date.now()): string {
+  const ms = now - Date.parse(createdAt);
+  return Number.isFinite(ms) ? `已等 ${span(Math.max(0, ms))}` : '';
+}
+
+/** 多久前上报的（“2 小时前上报”） */
+export function escalatedText(escalatedAt: string | null | undefined, now = Date.now()): string {
+  const ms = escalatedAt ? now - Date.parse(escalatedAt) : NaN;
+  if (!Number.isFinite(ms)) return '';
+  return ms < 60_000 ? '刚上报' : `${span(ms)}前上报`;
+}
+
+/** 有效举报不止一两次时提醒版主多看一眼 */
+export const REPORTS_HOT = 3;
 
 /** 离处理时限还有多久；到点就算超时 */
 export function dueInfo(slaDueAt: string, now = Date.now()): { overdue: boolean; text: string } {
@@ -105,7 +119,7 @@ export function dueInfo(slaDueAt: string, now = Date.now()): { overdue: boolean;
 }
 
 /** 还没上报的在前，按时限先后（超时的自然在最前）；已上报的放最后。不改原数组。 */
-export function sortCases<T extends Pick<ModCase, 'id' | 'status' | 'reason' | 'slaDueAt'>>(
+export function sortCases<T extends Pick<ModCase, 'id' | 'status' | 'escalatedAt' | 'slaDueAt'>>(
   items: readonly T[],
 ): T[] {
   return [...items].sort(
@@ -147,12 +161,12 @@ export function machineText(verdict: string | undefined): string | null {
 }
 
 /**
- * 首页、分区页的“待审 N”：只取最早的几条（列表按进入待审的先后排），总数来自服务端。
- * 这几条里有没上报、已超时的，就提示“有超时”。总数里含已上报、等平台处理的（FR-61 后分开数）。
+ * 首页、分区页的“待审 N”：只查还没上报的（escalated=false），取最早的几条（列表按进入待审的先后排），
+ * 总数来自服务端。这几条里有已超时的，就提示“有超时”。已上报、等平台处理的不算在内。
  */
 export function moderationCount(
   page:
-    | { total: number; items: readonly Pick<ModCase, 'status' | 'reason' | 'slaDueAt'>[] }
+    | { total: number; items: readonly Pick<ModCase, 'status' | 'escalatedAt' | 'slaDueAt'>[] }
     | undefined,
   now = Date.now(),
 ): { total: number; overdue: boolean } | null {

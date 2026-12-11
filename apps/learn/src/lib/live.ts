@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import type { ResponseData, Schemas } from '@xmarching/api-types';
-import { api, call, type Me } from './client';
+import { api, call, DISABLED_NAME, type Me } from './client';
 import { beijingInputToIso, type ManagedMember, type ScopeRole } from './teach';
 
 export type LiveSession = ResponseData<'/api/v1/live/{id}', 'get'>;
@@ -69,9 +69,6 @@ export function micStatusText(
   if (status === 'REMOVED') return MIC_LABEL.REMOVED;
   return avEnabled ? MIC_LABEL[status] : null;
 }
-
-/** 服务端查不到账号或账号已停用时给的名字（FR-60），这时只说身份 */
-const DISABLED_NAME = '已停用用户';
 
 /** 主讲老师的显示名（FR-60）；账号已停用时返回 null，界面上就不点名 */
 export function liveHostName(session: Pick<LiveSession, 'host'>): string | null {

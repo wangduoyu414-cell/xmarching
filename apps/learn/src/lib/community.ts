@@ -111,7 +111,8 @@ export function useModerationCounts(spaces: readonly Space[]) {
       queryFn: () =>
         call(() =>
           api.GET('/api/v1/spaces/{spaceId}/moderation-cases', {
-            params: { path: { spaceId: s.id }, query: { pageSize: 5 } },
+            // 只数还没上报的：已上报的等平台处理，不算“待你处理”
+            params: { path: { spaceId: s.id }, query: { pageSize: 5, escalated: false } },
           }),
         ),
       staleTime: 60_000,
