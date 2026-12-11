@@ -42,6 +42,8 @@ const DUE = new Intl.DateTimeFormat('zh-CN', {
 });
 
 export function isPastDue(dueAt: string, now = Date.now()): boolean {
+  // 无效日期返回 false：+new Date(坏字符串) 是 NaN，NaN <= now 为 false。
+  // 这是有意的（更安全）：坏数据不当成已过期，宁可先当未过期显示，也不误判成已截止。
   return +new Date(dueAt) <= now;
 }
 
@@ -50,7 +52,9 @@ export function dueText(dueAt: string, now = Date.now()): string {
   const due = new Date(dueAt);
   if (+due <= now) return `已截止（${DUE.format(due)}）`;
   const hours = (+due - now) / 3_600_000;
-  if (hours < 24) return `还剩 ${Math.max(1, Math.round(hours))} 小时 · ${DUE.format(due)} 截止`;
+  // 不足 24 小时封顶 23：23.6 小时四舍五入会成 24，但还没到“只写时刻”的分支，不说“还剩 24 小时”
+  if (hours < 24)
+    return `还剩 ${Math.min(23, Math.max(1, Math.round(hours)))} 小时 · ${DUE.format(due)} 截止`;
   return `${DUE.format(due)} 截止`;
 }
 

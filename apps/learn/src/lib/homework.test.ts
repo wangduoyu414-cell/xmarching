@@ -13,7 +13,7 @@ describe('isPastDue', () => {
     expect(isPastDue(DUE, DUE_MS + 1)).toBe(true);
   });
 
-  it('认不出的日期字符串当作“没过期”（NaN 比较为 false）', () => {
+  it('认不出的日期字符串当作“没过期”（有意为之：坏数据不当成过期、更安全；NaN 比较为 false）', () => {
     expect(isPastDue('不是时间', DUE_MS)).toBe(false);
   });
 });
@@ -30,9 +30,9 @@ describe('dueText', () => {
     expect(dueText(DUE, DUE_MS - 12 * HOUR)).toBe('还剩 12 小时 · 12月1日周二 20:00 截止');
     expect(dueText(DUE, DUE_MS - 90 * 60_000)).toBe('还剩 2 小时 · 12月1日周二 20:00 截止');
     expect(dueText(DUE, DUE_MS - 20 * 60_000)).toBe('还剩 1 小时 · 12月1日周二 20:00 截止');
-    // 23.6 小时四舍五入成 24，仍走“还剩”分支（现状）
+    // 23.6 小时四舍五入会成 24，但封顶 23，文案与不足 24 小时分支一致，不说“还剩 24 小时”
     expect(dueText(DUE, DUE_MS - (23 * HOUR + 36 * 60_000))).toBe(
-      '还剩 24 小时 · 12月1日周二 20:00 截止',
+      '还剩 23 小时 · 12月1日周二 20:00 截止',
     );
   });
 

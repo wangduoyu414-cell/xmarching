@@ -32,8 +32,9 @@ describe('北京时间输入框换算（C8 补缺：往返已在 live.test.ts �
     expect(beijingInputToIso('2026-12-01T08:00')).toBe('2026-12-01T00:00:00.000Z');
   });
 
-  it('带秒的输入会拼出无效日期并抛 RangeError（现状：调用方一律传分钟精度）', () => {
-    expect(() => beijingInputToIso('2026-12-01T20:00:30')).toThrow(RangeError);
+  it('带秒的输入按秒照常换算，不再抛 RangeError', () => {
+    expect(beijingInputToIso('2026-12-01T20:00:30')).toBe('2026-12-01T12:00:30.000Z');
+    expect(beijingInputToIso('2026-01-01T00:00:05')).toBe('2025-12-31T16:00:05.000Z');
   });
 
   afterEach(() => {

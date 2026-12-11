@@ -23,8 +23,10 @@ describe('daysFrom（向上取整，过期的算负数）', () => {
     expect(daysFrom(new Date(NOW + 3_600_000).toISOString(), NOW)).toBe(1);
   });
 
-  it('现在为 0；过去整天为负，零头也向上取整（-25 小时是 -1）', () => {
+  it('现在为 0（不返回 -0）；过去整天为负，零头也向上取整（-25 小时是 -1）', () => {
     expect(daysFrom(new Date(NOW).toISOString(), NOW)).toBe(0);
+    expect(Object.is(daysFrom(new Date(NOW - 3_600_000).toISOString(), NOW), -0)).toBe(false);
+    expect(daysFrom(new Date(NOW - 3_600_000).toISOString(), NOW)).toBe(0);
     expect(daysFrom(new Date(NOW - DAY).toISOString(), NOW)).toBe(-1);
     expect(daysFrom(new Date(NOW - 25 * 3_600_000).toISOString(), NOW)).toBe(-1);
     expect(daysFrom(new Date(NOW - 49 * 3_600_000).toISOString(), NOW)).toBe(-2);

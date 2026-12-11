@@ -82,9 +82,10 @@ export function deadlineText(iso: string): string {
   return `${p.m}月${p.d}日 ${p.time}`;
 }
 
-/** 还有几天（向上取整，过了算负数） */
+/** 还有几天（向上取整，过了算负数）；恰好在同一天返回 0，不返回 -0 */
 export function daysFrom(iso: string, now = Date.now()): number {
-  return Math.ceil((new Date(iso).getTime() - now) / 86_400_000);
+  const days = Math.ceil((new Date(iso).getTime() - now) / 86_400_000);
+  return days === 0 ? 0 : days;
 }
 
 /** 北京日历日期 YYYY-MM-DD → “12月5日”，以及离今天（北京）还有几天 */

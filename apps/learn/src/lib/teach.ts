@@ -113,9 +113,10 @@ export function leaveTeams(
   return out;
 }
 
-/** 北京时间的 datetime-local 值（YYYY-MM-DDTHH:mm）转成带时区的时间 */
+/** 北京时间的 datetime-local 值（YYYY-MM-DDTHH:mm[:ss]）转成带时区的时间；带秒的输入按秒换算，不再拼出无效日期 */
 export function beijingInputToIso(value: string): string {
-  return new Date(`${value}:00+08:00`).toISOString();
+  const withSeconds = /T\d{2}:\d{2}:\d{2}/.test(value) ? value : `${value}:00`;
+  return new Date(`${withSeconds}+08:00`).toISOString();
 }
 
 /** 北京时间的现在，datetime-local 的格式（YYYY-MM-DDTHH:mm），用来比较表单里填的时间 */
