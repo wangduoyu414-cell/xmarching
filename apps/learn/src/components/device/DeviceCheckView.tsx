@@ -97,7 +97,7 @@ function fmtMs(value: number): string {
 }
 function meanSdText(values: readonly number[]): string {
   const { mean, sd } = meanSd(values);
-  return mean === null ? '—' : `平均 ${fmtMs(mean)} ms，标准差 ${fmtMs(sd)} ms`;
+  return mean === null ? '—' : `平均 ${fmtMs(mean)} 毫秒，波动 ${fmtMs(sd)} 毫秒`;
 }
 
 function StepCard({
@@ -608,13 +608,15 @@ export function DeviceCheckView() {
         );
         if (!ok) {
           setCalibStatus('fail');
-          setCalibDetail(`测到了约 ${fmtMs(latencyMs)} ms，但存不进本机存储（可能开了隐私模式）。`);
+          setCalibDetail(
+            `测到了约 ${fmtMs(latencyMs)} 毫秒，但存不进本机存储（可能开了隐私模式）。`,
+          );
           return;
         }
         setSavedEpoch((v) => v + 1);
         setCalibStatus('pass');
         setCalibDetail(
-          `校准好：往返延迟约 ${fmtMs(latencyMs)} ms（${run.count}/8 声，离散 ${fmtMs(record.spreadMs)} ms，${run.mode === 'WORKLET' ? '收音：可用，精度较高' : '收音：精度普通'}）。已存本机，不上传。`,
+          `校准好：往返延迟约 ${fmtMs(latencyMs)} 毫秒（${run.count}/8 声，前后波动 ${fmtMs(record.spreadMs)} 毫秒，${run.mode === 'WORKLET' ? '收音：可用，精度较高' : '收音：精度普通'}）。已存本机，不上传。`,
         );
       }
     } catch {
@@ -675,13 +677,13 @@ export function DeviceCheckView() {
       );
       if (!ok) {
         setCalibStatus('fail');
-        setCalibDetail(`测到了约 ${fmtMs(latencyMs)} ms，但存不进本机存储（可能开了隐私模式）。`);
+        setCalibDetail(`测到了约 ${fmtMs(latencyMs)} 毫秒，但存不进本机存储（可能开了隐私模式）。`);
         return;
       }
       setSavedEpoch((v) => v + 1);
       setCalibStatus('pass');
       setCalibDetail(
-        `校准好：输出延迟约 ${fmtMs(latencyMs)} ms（跟上 ${valuesMs.length}/8 拍，离散 ${fmtMs(record.spreadMs)} ms）。已存本机。蓝牙耳机延迟大，评测和跟录建议换有线耳机。`,
+        `校准好：输出延迟约 ${fmtMs(latencyMs)} 毫秒（跟上 ${valuesMs.length}/8 拍，前后波动 ${fmtMs(record.spreadMs)} 毫秒）。已存本机。蓝牙耳机延迟大，评测和跟录建议换有线耳机。`,
       );
     } finally {
       tapSessionRef.current = null;
@@ -764,7 +766,7 @@ export function DeviceCheckView() {
   const calibDisplayStatus: Status = calibStatus === 'idle' && saved ? 'pass' : calibStatus;
   const calibDisplayDetail =
     calibStatus === 'idle' && saved
-      ? `已存本机：往返延迟约 ${fmtMs(saved.latencyMs)} ms（${saved.method === 'ECHO' ? '回声' : '跟拍点按'}，${saved.count} 次，离散 ${fmtMs(saved.spreadMs)} ms）。不满意可以重新校准。`
+      ? `已存本机：往返延迟约 ${fmtMs(saved.latencyMs)} 毫秒（${saved.method === 'ECHO' ? '回声' : '跟拍点按'}，${saved.count} 次，前后波动 ${fmtMs(saved.spreadMs)} 毫秒）。不满意可以重新校准。`
       : calibDetail;
 
   const loopDisplayStatus: Status =
@@ -1051,8 +1053,8 @@ export function DeviceCheckView() {
             )}
             {saved && (
               <p className="rounded-[3px] bg-surface px-3 py-2 text-xs text-muted">
-                已存本机（{ROUTE_LABEL[route]}）：约 {fmtMs(saved.latencyMs)} ms，离散{' '}
-                {fmtMs(saved.spreadMs)} ms，{saved.count} 次。
+                已存本机（{ROUTE_LABEL[route]}）：约 {fmtMs(saved.latencyMs)} 毫秒，前后波动{' '}
+                {fmtMs(saved.spreadMs)} 毫秒，{saved.count} 次。
               </p>
             )}
 
