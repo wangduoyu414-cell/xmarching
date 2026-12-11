@@ -16,6 +16,8 @@ export interface MenuNode {
   icon?: ReactNode;
   /** 看到这个菜单需要的权限码 */
   permission?: string;
+  /** 不在菜单里显示；叶子仍是真实页面，路由与旧链接保留 */
+  hideInMenu?: boolean;
   children?: MenuNode[];
 }
 
@@ -35,6 +37,7 @@ export const MENU: MenuNode[] = [
         path: '/ecosystem/operations',
         name: ['生态运营台', 'Ecosystem operations'],
         permission: 'ecosystem_operations:read',
+        hideInMenu: true,
       },
       {
         path: '/dashboard',
@@ -598,6 +601,7 @@ export function menuLeaves(nodes: MenuNode[] = MENU): MenuNode[] {
 /** 按权限过滤；子菜单全被过滤掉的分组也不显示 */
 export function visibleMenu(nodes: MenuNode[], can: (permission?: string) => boolean): MenuNode[] {
   return nodes.flatMap((node) => {
+    if (node.hideInMenu) return [];
     if (!node.children) return can(node.permission) ? [node] : [];
     const children = visibleMenu(node.children, can);
     return children.length ? [{ ...node, children }] : [];

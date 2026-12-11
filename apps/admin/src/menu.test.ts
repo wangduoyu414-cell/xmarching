@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU, menuLeaves } from './menu';
+import { MENU, menuLeaves, visibleMenu } from './menu';
 
 /**
  * C4 守卫：重组前全部叶子页面路径的冻结清单。
@@ -94,6 +94,11 @@ describe('menu (C4)', () => {
   it('一级菜单恰好 7 个域，每个域都有子菜单', () => {
     expect(MENU).toHaveLength(7);
     for (const domain of MENU) expect(domain.children?.length).toBeGreaterThan(0);
+  });
+  it('生态运营台不在菜单里显示，但页面与旧链接保留', () => {
+    const visible = menuLeaves(visibleMenu(MENU, () => true)).map((node) => node.path);
+    expect(visible).not.toContain('/ecosystem/operations');
+    expect(menuLeaves().map((node) => node.path)).toContain('/ecosystem/operations');
   });
   it('保留重组前全部叶子页面路径，不丢页、不增页', () => {
     const paths = menuLeaves().map((node) => node.path);

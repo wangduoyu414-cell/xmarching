@@ -9,9 +9,10 @@ describe('workbench feature guide', () => {
   it('gives every menu destination and personal account security exactly one home', () => {
     expect(paths(() => true).sort()).toEqual(
       [
+        // 生态运营台与首页重复：不进菜单、也不进使用指南（路由与旧链接保留）
         ...menuLeaves()
           .map((n) => n.path)
-          .filter((p) => p !== '/'),
+          .filter((p) => p !== '/' && p !== '/ecosystem/operations'),
         '/account/security',
       ].sort(),
     );
