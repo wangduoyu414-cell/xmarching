@@ -88635,7 +88635,7 @@ export interface operations {
                 q?: string;
                 status?: string;
                 region?: string;
-                scopeType?: string;
+                scopeType?: "PLATFORM" | "SCHOOL" | "TEAM" | "CAMP";
                 scopeId?: string;
                 year?: number;
                 targetType?: string;

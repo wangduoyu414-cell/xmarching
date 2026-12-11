@@ -27,6 +27,7 @@ import {
   LiveSessionPatchDto,
   LiveQuizInputDto,
   LiveQueryDto,
+  LiveListQueryDto,
   LiveAttendanceInputDto,
   LiveMicInputDto,
   LivePresentationInputDto,
@@ -251,7 +252,8 @@ export class Live implements OnApplicationBootstrap {
       ),
     };
   }
-  async list(p: Principal, q: LiveQueryDto, id?: string) {
+  async list(p: Principal, q: LiveQueryDto | LiveListQueryDto, id?: string) {
+    if (!!q.scopeType !== !!q.scopeId) throw new BizException('VALIDATION_FAILED');
     return this.run(p, false, async (tx) => {
       if (id) return this.view(tx, p, await this.readable(tx, p, id));
       const where: Prisma.LiveSessionWhereInput = {
@@ -259,6 +261,7 @@ export class Live implements OnApplicationBootstrap {
           p.typ === 'admin' ? {} : await liveAudienceWhere(tx, p.id),
           q.q ? { title: { contains: q.q } } : {},
           q.status ? { status: q.status } : {},
+          q.scopeType && q.scopeId ? { scopeType: q.scopeType, scopeId: q.scopeId } : {},
         ],
       };
       const [rows, total] = await Promise.all([

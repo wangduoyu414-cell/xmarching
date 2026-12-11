@@ -88964,7 +88964,13 @@
             "in": "query",
             "schema": {
               "maxLength": 200,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "SCHOOL",
+                "TEAM",
+                "CAMP"
+              ]
             }
           },
           {

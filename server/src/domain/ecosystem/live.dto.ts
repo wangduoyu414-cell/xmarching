@@ -74,6 +74,17 @@ export class LiveQuizResultDto {
 export class LiveQueryDto extends PlanListQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sessionId?: string;
 }
+export class LiveListQueryDto extends LiveQueryDto {
+  @ApiPropertyOptional({ enum: ['PLATFORM', 'SCHOOL', 'TEAM', 'CAMP'] })
+  @IsOptional()
+  @IsIn(['PLATFORM', 'SCHOOL', 'TEAM', 'CAMP'])
+  declare scopeType?: 'PLATFORM' | 'SCHOOL' | 'TEAM' | 'CAMP';
+  @ApiPropertyOptional({ type: 'string', maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  declare scopeId?: string;
+}
 export class LiveMicInputDto {
   @ApiProperty({ enum: ['REQUEST', 'INVITE', 'ACCEPT', 'STOP', 'REMOVE', 'RESTORE'] })
   @IsIn(['REQUEST', 'INVITE', 'ACCEPT', 'STOP', 'REMOVE', 'RESTORE'])

@@ -1,5 +1,9 @@
 # 接口与数据规格变更记录
 
+## 2026-12-10 · 直播列表按范围筛选（FR-62）
+
+- `GET /api/v1/live` 改用新增的 `LiveListQueryDto`（继承 `LiveQueryDto`）：可选查询参数 `scopeType` 收窄为枚举 `PLATFORM`、`SCHOOL`、`TEAM`、`CAMP`，`scopeId` 最长 64。两个参数须同时出现，只传一个返回 400 `VALIDATION_FAILED`；同时传时在现有关键词、状态条件上追加 `scopeType`、`scopeId` 相等筛选，仍受 `liveAudienceWhere` 可见范围约束（筛选只能缩小可见范围，不能放大），`total` 跟筛选走；都不传时行为不变，排序（`startAt` 倒序、`id` 倒序）与分页上限不变。出勤列表、弹幕列表和后台列表未换 DTO，不新增这两个参数的枚举形态。学堂前端接入由总控另行进行。
+
 ## 2026-12-10 · 版主待审列表带发布人、举报数和上报时间，可按是否已上报筛选（FR-61）
 
 - `ModerationCaseDto` 新增必填 `createdAt`（进入待审的时间）。新增子类 `ModeratorCaseDto`（分页 `ModeratorCaseDtoPageDto`，仅服务端内部组装）：必填 `author: { userId, name, isMinor } | null`（`name` 与直播共用 `school-access.ts` 的 `liveDisplayName()`，未成年人首字加 `**`、账号不存在或非 ACTIVE 显示“已停用用户”；无作者时为 null）、必填 `reportCount: number`（`community_reports` 中 `caseId` 指向本条的行数，不问是否 qualified）、`escalatedAt?: string | null`（未上报为 null）；不返回 `escalatedBy`。`ModeratorCaseDto` 只用于分区版主列表与版主 decide、以及后台的审核列表/详情/decide；作者本人的 `GET /api/v1/me/moderation-cases` 与 `GET /api/v1/me/moderation-cases/{id}` 仍返回基础 `ModerationCaseDto`，不含上述三字段。纯加法，其他字段、排序与分页不变。

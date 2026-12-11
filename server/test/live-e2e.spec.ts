@@ -265,6 +265,28 @@ describe('live session attendance, moderation and private replay', () => {
         (r: { id: string }) => r.id === id,
       ),
     ).toBe(false);
+    // FR-62: scope filter narrows to one audience scope and cannot widen it.
+    const scoped = (await http(member, 'get', `live?scopeType=TEAM&scopeId=${team}`).expect(200))
+      .body.data;
+    expect(scoped.items.some((r: { id: string }) => r.id === id)).toBe(true);
+    expect(
+      scoped.items.every(
+        (r: { audienceScope: { scopeType: string; scopeId: string } }) =>
+          r.audienceScope.scopeType === 'TEAM' && r.audienceScope.scopeId === team,
+      ),
+    ).toBe(true);
+    expect(scoped.total).toBeGreaterThanOrEqual(1);
+    expect(
+      (
+        await http(stranger, 'get', `live?scopeType=TEAM&scopeId=${team}`).expect(200)
+      ).body.data.items.some((r: { id: string }) => r.id === id),
+    ).toBe(false);
+    await http(member, 'get', 'live?scopeType=TEAM')
+      .expect(400)
+      .expect((res) => expect(res.body.error.code).toBe('VALIDATION_FAILED'));
+    await http(member, 'get', `live?scopeId=${team}`)
+      .expect(400)
+      .expect((res) => expect(res.body.error.code).toBe('VALIDATION_FAILED'));
     const detail = (await http(member, 'get', `live/${id}`).expect(200)).body.data;
     expect(detail).toMatchObject({
       host: { userId: teacher, name: 'Live teacher' },

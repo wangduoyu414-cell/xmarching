@@ -42,6 +42,7 @@ import {
   LiveAttendanceInputDto,
   LiveAttendanceDto,
   LiveQueryDto,
+  LiveListQueryDto,
   LiveMicInputDto,
   LiveMessageInputDto,
   LiveMessageDto,
@@ -69,7 +70,7 @@ export class PlanLivePublicController {
   @ApiOperation({ operationId: 'PlanLivePublicController_getLive', summary: 'GET /live' })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(LiveSessionDto, { page: true })
-  getLive(@Req() req: HttpRequest, @Query() query: LiveQueryDto) {
+  getLive(@Req() req: HttpRequest, @Query() query: LiveListQueryDto) {
     return this.live.list(req.principal!, query);
   }
   @Post('live')
