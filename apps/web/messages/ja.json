@@ -524,7 +524,17 @@
     "activitiesTitle": "研修と研学",
     "guideTitle": "マーチングバンドを立ち上げたい方へ",
     "guideText": "編成、楽器、練習場所、練習計画、連盟の研修拠点をまとめたバンド立ち上げガイドです。",
-    "guideCta": "ガイドを読む"
+    "guideCta": "ガイドを読む",
+    "heroTitle": "隊形に合わせて練習し、拍ごとの指導を受け、すべての練習を残す",
+    "heroCta": "学堂で無料トライアル",
+    "featureFormationTitle": "3Dフォーメーションで自分の位置を",
+    "featureFormationText": "自分のドットを拍ごとに追います。練習前に位置を確認し、練習中もその位置を保てます——どこへ行くか迷いません。",
+    "featureCoachTitle": "先生が拍を囲み、音声でコメント",
+    "featureCoachText": "練習動画を送ると、先生が問題のある拍を囲み、何をどう直すか音声で説明します。",
+    "featureCheckinTitle": "チェックインのスタンプ帳と出演カード",
+    "featureCheckinText": "練習のたびにスタンプが1つ押されます。帳面を集めると出演カードと交換できます——あなたの参加履歴はすべて残ります。",
+    "coursesComingSoon": "講座は随時公開中です。ぜひ学堂をのぞいてみてください。",
+    "beijingTime": "北京時間"
   },
   "membership": {
     "memberCard": "会員証",

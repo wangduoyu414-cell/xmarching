@@ -1,7 +1,8 @@
 import { CalendarDays, MapPin, Pin } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { businessDate } from '@/lib/format';
+import { timeZoneLabel } from './time-zone';
 import type { ArticleCard } from '@/lib/types';
 import { categoryTone } from '../brand/category-tone';
 import { FlagTag } from '../brand/FlagTag';
@@ -9,6 +10,7 @@ import { FlagTag } from '../brand/FlagTag';
 /** 文章卡片：封面、日期、分类、标题、摘要；培训和研学再显示活动时间和地点 */
 export function ArticleTile({ article }: { article: ArticleCard }) {
   const t = useTranslations('learning');
+  const locale = useLocale();
   const { activity } = article;
   return (
     <Link
@@ -56,7 +58,7 @@ export function ArticleTile({ article }: { article: ArticleCard }) {
                   businessDate(activity.startAt, activity.timezone ?? 'Asia/Shanghai')
                   ? ` – ${businessDate(activity.endAt, activity.timezone ?? 'Asia/Shanghai')}`
                   : ''}{' '}
-                · {activity.timezone ?? 'Asia/Shanghai'}
+                · {timeZoneLabel(activity.timezone ?? 'Asia/Shanghai', locale, t('beijingTime'))}
               </p>
             )}
             {activity.location && (

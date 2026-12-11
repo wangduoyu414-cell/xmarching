@@ -524,7 +524,17 @@
     "activitiesTitle": "培训与研学",
     "guideTitle": "想组建行进乐团？",
     "guideText": "建团指南：编制、器材、场地和训练安排，以及联盟的实训基地。",
-    "guideCta": "看建团指南"
+    "guideCta": "看建团指南",
+    "heroTitle": "跟着队形练、听老师逐拍点评，把每一次练习都留下来",
+    "heroCta": "进入学堂免费试练",
+    "featureFormationTitle": "3D 队形，找到我的位置",
+    "featureFormationText": "按你的点位跟走每一拍，练前对一遍位置，练时不掉队。",
+    "featureCoachTitle": "老师逐拍画圈，语音点评",
+    "featureCoachText": "交上练习录像，老师圈出问题拍，再用语音说清改哪里、怎么改。",
+    "featureCheckinTitle": "打卡印章册，攒下参演卡",
+    "featureCheckinText": "每次练习盖一个章，集满印章换参演卡，每一次到场都留得下来。",
+    "coursesComingSoon": "课程陆续上架中，先进学堂看看。",
+    "beijingTime": "北京时间"
   },
   "membership": {
     "memberCard": "联盟会员证",

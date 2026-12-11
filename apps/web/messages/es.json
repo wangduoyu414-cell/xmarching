@@ -524,7 +524,17 @@
     "activitiesTitle": "Formación y viajes de estudio",
     "guideTitle": "¿Quieres crear una banda de marcha?",
     "guideText": "La guía explica la plantilla, los instrumentos, los espacios, los planes de entrenamiento y los centros de formación de la Alianza.",
-    "guideCta": "Leer la guía"
+    "guideCta": "Leer la guía",
+    "heroTitle": "Practica la formación, recibe comentarios a cada tiempo y guarda cada ensayo",
+    "heroCta": "Entrar en la Academia gratis",
+    "featureFormationTitle": "Formación 3D: encuentra tu puesto",
+    "featureFormationText": "Sigue tu propio punto tiempo a tiempo: revisa tu posición antes de practicar y mantenla durante la práctica, sin adivinar.",
+    "featureCoachTitle": "El maestro marca el tiempo y lo explica con la voz",
+    "featureCoachText": "Envía tu grabación: el maestro rodea los tiempos con problemas y explica con su voz qué cambiar y cómo.",
+    "featureCheckinTitle": "Álbum de sellos y tarjetas de actuación",
+    "featureCheckinText": "Cada práctica suma un sello. Llena el álbum y canjea sellos por una tarjeta de actuación: cada asistencia queda guardada.",
+    "coursesComingSoon": "Los cursos se publican poco a poco; entra en la Academia y echa un vistazo.",
+    "beijingTime": "Hora de Pekín"
   },
   "membership": {
     "memberCard": "Carné de miembro",

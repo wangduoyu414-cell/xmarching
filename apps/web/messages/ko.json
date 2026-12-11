@@ -524,7 +524,17 @@
     "activitiesTitle": "연수와 탐방",
     "guideTitle": "마칭 밴드를 만들고 싶다면",
     "guideText": "편성, 악기, 연습 장소와 훈련 계획, 연맹 훈련 기지를 정리한 밴드 창단 가이드입니다.",
-    "guideCta": "가이드 보기"
+    "guideCta": "가이드 보기",
+    "heroTitle": "대형에 맞춰 연습하고, 박자별 지도를 받고, 모든 연습을 남기세요",
+    "heroCta": "학당 무료로 체험하기",
+    "featureFormationTitle": "3D 대형에서 내 자리 찾기",
+    "featureFormationText": "내 점을 박자에 맞춰 따라가세요. 연습 전에 위치를 확인하고 연습 중에도 제자리를 유지해 어디로 가야 할지 헤매지 않습니다.",
+    "featureCoachTitle": "선생님의 박자 표시와 음성 코멘트",
+    "featureCoachText": "연습 영상을 보내면 선생님이 문제가 있는 박자를 표시하고, 무엇을 어떻게 고쳐야 하는지 음성으로 설명합니다.",
+    "featureCheckinTitle": "출석 스탬프 앨범과 공연 카드",
+    "featureCheckinText": "연습할 때마다 스탬프가 하나씩 찍힙니다. 앨범을 채우면 스탬프를 공연 카드로 교환할 수 있습니다—모든 출석 기록이 남습니다.",
+    "coursesComingSoon": "강좌가 차례로 올라오고 있습니다. 학당에 들어와 먼저 둘러보세요.",
+    "beijingTime": "베이징 시간"
   },
   "membership": {
     "memberCard": "회원증",

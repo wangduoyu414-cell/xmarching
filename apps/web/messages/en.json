@@ -524,7 +524,17 @@
     "activitiesTitle": "Training and study tours",
     "guideTitle": "Starting a marching band?",
     "guideText": "The band guide covers line-ups, equipment, venues, training plans and the alliance's training bases.",
-    "guideCta": "Read the band guide"
+    "guideCta": "Read the band guide",
+    "heroTitle": "Practice the formation, get beat-by-beat coaching, and keep every rehearsal",
+    "heroCta": "Enter the Academy and try it free",
+    "featureFormationTitle": "3D formations: find your spot",
+    "featureFormationText": "Follow your own dot beat by beat — check your position before practice and hold it during, with no guessing.",
+    "featureCoachTitle": "Teachers circle the beat, then explain by voice",
+    "featureCoachText": "Submit a practice recording and your teacher circles the problem beats and explains in voice what to change and how.",
+    "featureCheckinTitle": "Check-in stamp album and performance cards",
+    "featureCheckinText": "Every practice earns a stamp. Fill the album to trade stamps for a performance card — every attendance is kept.",
+    "coursesComingSoon": "Courses are being added one by one — come into the Academy and take a look.",
+    "beijingTime": "Beijing time"
   },
   "membership": {
     "memberCard": "Membership card",

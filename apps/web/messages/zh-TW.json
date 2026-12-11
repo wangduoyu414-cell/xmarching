@@ -524,7 +524,17 @@
     "activitiesTitle": "培訓與研學",
     "guideTitle": "想組建行進樂團？",
     "guideText": "建團指南：編制、器材、場地和訓練安排，以及聯盟的實訓基地。",
-    "guideCta": "看建團指南"
+    "guideCta": "看建團指南",
+    "heroTitle": "跟著隊形練、聽老師逐拍點評，把每一次練習都留下來",
+    "heroCta": "進入學堂免費試練",
+    "featureFormationTitle": "3D 隊形，找到我的位置",
+    "featureFormationText": "按你的點位跟走每一拍，練前對一遍位置，練時不掉隊。",
+    "featureCoachTitle": "老師逐拍畫圈，語音點評",
+    "featureCoachText": "交上練習錄影，老師圈出問題拍，再用語音說清改哪裡、怎麼改。",
+    "featureCheckinTitle": "打卡印章冊，集滿參演卡",
+    "featureCheckinText": "每次練習蓋一個章，集滿印章換參演卡，每一次到場都留得下來。",
+    "coursesComingSoon": "課程陸續上架中，先進學堂看看。",
+    "beijingTime": "北京時間"
   },
   "membership": {
     "memberCard": "聯盟會員證",

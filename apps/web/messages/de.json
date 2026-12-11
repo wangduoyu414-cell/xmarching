@@ -524,7 +524,17 @@
     "activitiesTitle": "Fortbildungen und Studienreisen",
     "guideTitle": "Du willst eine Marching Band gründen?",
     "guideText": "Der Leitfaden behandelt Besetzung, Instrumente, Probenorte, Trainingspläne und die Trainingszentren der Allianz.",
-    "guideCta": "Zum Leitfaden"
+    "guideCta": "Zum Leitfaden",
+    "heroTitle": "Übe die Formation, erhalte Feedback Takt für Takt und halte jede Probe fest",
+    "heroCta": "Akademie kostenlos ausprobieren",
+    "featureFormationTitle": "3D-Formation: Deine Position finden",
+    "featureFormationText": "Folge deinem eigenen Punkt Takt für Takt – prüfe deine Position vor der Probe und halte sie währenddessen, ohne zu raten.",
+    "featureCoachTitle": "Lehrer kreisen den Takt ein und erklären per Sprache",
+    "featureCoachText": "Reiche eine Aufnahme ein: Die Lehrkraft kreist die problematischen Takte ein und erklärt per Sprache, was zu ändern ist und wie.",
+    "featureCheckinTitle": "Stempelalbum und Auftrittskarten",
+    "featureCheckinText": "Jede Probe bringt einen Stempel. Fülle das Album und tausche Stempel gegen eine Auftrittskarte – jede Anwesenheit bleibt erhalten.",
+    "coursesComingSoon": "Kurse werden nach und nach veröffentlicht – schau dich schon jetzt in der Akademie um.",
+    "beijingTime": "Pekinger Zeit"
   },
   "membership": {
     "memberCard": "Mitgliedsausweis",

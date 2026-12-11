@@ -1,7 +1,11 @@
 import { SponsorBadge } from '@xmarching/community-ui';
+import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { CourseCard, CourseCatalog } from '@/lib/types';
 import { SectionTitle } from '../ui/SectionTitle';
+
+// 学堂是同一域名下的另一个应用（/learn）：不带语言前缀，整页进入（同全站现有学堂入口写法），不用站内 Link 客户端切换
+const LEARN_HOME = '/learn';
 
 /** 课程方向配的课程封面插画（public/art/courses） */
 const TRACK_ART: Record<string, string> = {
@@ -15,7 +19,8 @@ function CourseCell({ courses }: { courses: CourseCard[] }) {
   const t = useTranslations('learning');
   const ts = useTranslations('sponsor');
   const locale = useLocale();
-  if (!courses.length) return <span className="text-sm text-faint">{t('coursePreparing')}</span>;
+  // 没有上架课程的格子留空：只展示已上架的课程，不满屏“筹备中”
+  if (!courses.length) return null;
   return (
     <div className="space-y-3">
       {courses.map((course) => {
@@ -56,13 +61,35 @@ function CourseCell({ courses }: { courses: CourseCard[] }) {
 }
 
 /**
- * 学堂课程表（11 月调整“在线学习”）：行是课程方向（行进、打击乐、旗舞、行进编导），列是初级、中级、高级。
- * 点击上架课程直接进入学堂对应课程页；没上架的格子写“筹备中”。
+ * 学堂课程目录：行是课程方向（行进、打击乐、旗舞、行进编导），列是初级、中级、高级。
+ * 只展示已上架课程的卡片，点击直接进入学堂对应课程页；整行都没有课程的方向不显示；
+ * 全部没有课程（或目录接口不可用）时显示一句“课程陆续上架中”和学堂入口。
  */
-export function CourseTable({ catalog }: { catalog: CourseCatalog }) {
+export function CourseTable({ catalog }: { catalog: CourseCatalog | null }) {
   const t = useTranslations('learning');
   const matching = (track: string, level: string) =>
-    catalog.courses.filter((course) => course.track.code === track && course.level === level);
+    catalog?.courses.filter((course) => course.track.code === track && course.level === level) ??
+    [];
+  const visibleTracks =
+    catalog?.tracks.filter((track) =>
+      catalog.levels.some((level) => matching(track.code, level).length > 0),
+    ) ?? [];
+  if (!catalog || visibleTracks.length === 0) {
+    return (
+      <section className="bg-card py-12 md:py-16">
+        <div className="container-content">
+          <SectionTitle title={t('coursesTitle')} en="Courses" />
+          <p className="-mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm leading-relaxed text-muted md:text-base">
+            {t('coursesComingSoon')}
+            <a href={LEARN_HOME} className="link-yard">
+              {t('heroCta')}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          </p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="bg-card py-12 md:py-16">
       <div className="container-content">
@@ -80,7 +107,7 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog }) {
             ))}
           </div>
           <ul className="divide-y divide-line">
-            {catalog.tracks.map((track) => (
+            {visibleTracks.map((track) => (
               <li
                 key={track.code}
                 className="grid md:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))]"
@@ -97,17 +124,22 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog }) {
                   )}
                   <span className="font-serif text-lg font-bold text-navy">{track.name}</span>
                 </span>
-                {catalog.levels.map((level) => (
-                  <span
-                    key={level}
-                    className="flex items-baseline gap-3 border-t border-line px-5 py-3 md:block md:border-l md:border-t-0 md:py-4"
-                  >
-                    <span className="w-10 shrink-0 text-xs font-semibold text-faint md:hidden">
-                      {t(`level.${level}`)}
+                {catalog.levels.map((level) => {
+                  const levelCourses = matching(track.code, level);
+                  return (
+                    <span
+                      key={level}
+                      className="flex items-baseline gap-3 border-t border-line px-5 py-3 md:block md:border-l md:border-t-0 md:py-4"
+                    >
+                      {levelCourses.length > 0 && (
+                        <span className="w-10 shrink-0 text-xs font-semibold text-faint md:hidden">
+                          {t(`level.${level}`)}
+                        </span>
+                      )}
+                      <CourseCell courses={levelCourses} />
                     </span>
-                    <CourseCell courses={matching(track.code, level)} />
-                  </span>
-                ))}
+                  );
+                })}
               </li>
             ))}
           </ul>

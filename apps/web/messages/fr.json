@@ -524,7 +524,17 @@
     "activitiesTitle": "Formations et voyages d’études",
     "guideTitle": "Vous voulez créer un orchestre de marche ?",
     "guideText": "Le guide présente l’effectif, les instruments, les lieux, les plans d’entraînement et les centres de formation de l’Alliance.",
-    "guideCta": "Lire le guide"
+    "guideCta": "Lire le guide",
+    "heroTitle": "Répétez la formation, recevez un retour mesure par mesure et gardez chaque répétition",
+    "heroCta": "Entrer dans l’Académie gratuitement",
+    "featureFormationTitle": "Formation 3D : retrouvez votre place",
+    "featureFormationText": "Suivez votre propre point mesure par mesure : vérifiez votre position avant de répéter et gardez-la pendant l’exercice, sans deviner.",
+    "featureCoachTitle": "Le professeur entoure la mesure et l’explique à la voix",
+    "featureCoachText": "Envoyez votre enregistrement : le professeur entoure les mesures problématiques et explique à la voix quoi changer et comment.",
+    "featureCheckinTitle": "Album de tampons et cartes de participation",
+    "featureCheckinText": "Chaque répétition ajoute un tampon. Remplissez l’album et échangez les tampons contre une carte de participation : chaque présence est conservée.",
+    "coursesComingSoon": "Les cours sont publiés progressivement — entrez dans l’Académie et jetez un œil.",
+    "beijingTime": "Heure de Pékin"
   },
   "membership": {
     "memberCard": "Carte de membre",

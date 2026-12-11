@@ -7,10 +7,10 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { categoryTone } from '@/components/brand/category-tone';
 import { EmptyState } from '@/components/brand/EmptyState';
 import { flagTone } from '@/components/brand/FlagTag';
+import { AcademyShowcase } from '@/components/learning/AcademyShowcase';
 import { ArticleTile } from '@/components/learning/ArticleTile';
 import { CourseTable } from '@/components/learning/CourseTable';
 import { SectionTitle } from '@/components/ui/SectionTitle';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getArticleCategories, getArticles, getCourseCatalog } from '@/lib/api';
@@ -43,9 +43,9 @@ function hrefFor(category: string | undefined, page = 1) {
 }
 
 /**
- * 学堂入口（11 月调整：学习交流与教育合并；10 号计划 WP1.7 的学堂介绍页 v1）：课程表（行进、打击乐、
- * 旗舞、行进编导，各分初中高级），培训与研学（文章，可在线报名），建团指南入口。
- * 新闻、公告只放在赛季页的“本届报道”。
+ * 学堂展示与转化页（C1）：首屏价值主张 + 三张体验卡 + 进入学堂免费试练（AcademyShowcase），
+ * 其后是只展示已上架课程的课程目录、培训与研学（文章，可在线报名）、建团指南入口。
+ * 新闻、公告只放在赛季页的“本届报道”。页面标题与 SEO 元数据仍沿用 nav.academy / academySub。
  */
 export default function LearningPage(props: Props) {
   return (
@@ -59,9 +59,8 @@ async function PageContent({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const query = await searchParams;
-  const [t, tn, categories, catalog] = await Promise.all([
+  const [t, categories, catalog] = await Promise.all([
     getTranslations('learning'),
-    getTranslations('nav'),
     getArticleCategories(locale),
     getCourseCatalog(locale).catch(() => null),
   ]);
@@ -87,8 +86,8 @@ async function PageContent({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={tn('academy')} en="Academy" subtitle={t('academySub')} />
-      {catalog && catalog.tracks.length > 0 && <CourseTable catalog={catalog} />}
+      <AcademyShowcase />
+      <CourseTable catalog={catalog} />
       <section id="activities" className="scroll-mt-20 bg-surface py-12 md:py-16">
         <div className="container-content">
           <SectionTitle title={t('activitiesTitle')} en="Training and study tours" />
