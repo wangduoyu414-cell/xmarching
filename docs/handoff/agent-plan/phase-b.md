@@ -781,3 +781,4 @@ B0、B13–B17 是 2026-12-10 根据体验评审新增的；同日 B5、B6、B8�
 - 2026-12-10 · B17 · Claude · 主讲失去管理身份后（不再是管理员、教练或营负责人，或被判为未成年），服务端连他自己的场次也不让改、取消、开播：`staff()` 对主讲还要再过 `manager()`。学堂按同一条件隐藏按钮，并写明原因。
 - 2026-12-10 · B17 · Claude · 学习营的助教暂时不能在学堂里选：学堂没有“列出营里成年成员”的接口。表单里提示请运营在后台直播页设置（`apps/admin/src/ecosystem/LivePage.tsx` 能设）。
 - 2026-12-10 · B17 · Claude · 卡片“允许改”只列了 `components/teach/` 和 `lib/live.ts`。排课、改课需要自己的页面，所以另加了 `app/teach/live/new`、`app/teach/live/[id]/edit` 两个路由，`app/teach/page.tsx` 也改为读 `tab`、`live` 参数，以便保存后回到“直播”标签。
+- 2026-12-10 · FR-61 · Claude · 学堂已接上（`e758a72`）。“已上报平台”改看 `escalatedAt`；首页“待审 N”的查询带 `escalated=false`，已上报的不再算进去（上面 B16-F 第三条解决）。迁移把旧的“待审且写了理由”回填为已上报，上报时间取 `updated_at`，是近似值。
