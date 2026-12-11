@@ -24,6 +24,7 @@ import {
   Switch,
   Table,
   Tabs,
+  Tag,
   Typography,
 } from 'antd';
 import type { components } from '@xmarching/api-types';
@@ -35,6 +36,13 @@ import { useAuth } from '../auth';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { formatDateTime } from '../utils';
+import {
+  appendProviderOpenNote,
+  FEATURE_REASON_MAX_LENGTH,
+  missingProvidersText,
+  needsProviderConfirm,
+  PROVIDER_OPEN_NOTE,
+} from './feature-flags';
 import { PERSONA_LABELS, useRetryKey } from './shared';
 
 type Schemas = components['schemas'];
@@ -59,6 +67,8 @@ function FeatureEditor({ row, onClose }: { row: Feature; onClose: () => void }) 
     cache = useQueryClient();
   const { message } = App.useApp();
   const { pick } = useI18n();
+  // 关着且硬依赖没接通时打开：理由自动补注，写进审计记录
+  const providerNoteNeeded = needsProviderConfirm(row);
   const save = async () => {
     let input: { reason: string };
     try {
@@ -66,7 +76,11 @@ function FeatureEditor({ row, onClose }: { row: Feature; onClose: () => void }) 
     } catch {
       return;
     }
-    const body = { enabled: !row.enabled, version: row.version, reason: input.reason.trim() },
+    const body = {
+        enabled: !row.enabled,
+        version: row.version,
+        reason: appendProviderOpenNote(input.reason, providerNoteNeeded),
+      },
       header = { 'Idempotency-Key': retryKey(body) };
     setBusy(true);
     try {
@@ -97,13 +111,32 @@ function FeatureEditor({ row, onClose }: { row: Feature; onClose: () => void }) 
       okText={pick(['保存', 'Save'])}
       cancelText={pick(['取消', 'Cancel'])}
     >
+      {providerNoteNeeded && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={pick([
+            '外部服务尚未接通。打开后学员仍看不到入口，直到服务接通；保存时理由会自动补一句“（外部服务未接通时打开）”。',
+            'The external service is not connected yet. Learners still will not see the entry until it is connected; saving will automatically add “（外部服务未接通时打开）” to the reason.',
+          ])}
+        />
+      )}
       <Form form={form} layout="vertical">
         <Form.Item
           name="reason"
           label={pick(['变更原因', 'Reason for change'])}
           rules={[{ required: true, whitespace: true }]}
         >
-          <Input.TextArea maxLength={200} showCount rows={3} />
+          <Input.TextArea
+            maxLength={
+              providerNoteNeeded
+                ? FEATURE_REASON_MAX_LENGTH - PROVIDER_OPEN_NOTE.length
+                : FEATURE_REASON_MAX_LENGTH
+            }
+            showCount
+            rows={3}
+          />
         </Form.Item>
       </Form>
     </Modal>
@@ -111,8 +144,28 @@ function FeatureEditor({ row, onClose }: { row: Feature; onClose: () => void }) 
 }
 function Features() {
   const { can } = useAuth(),
-    { pick } = useI18n();
+    { pick, locale } = useI18n();
+  const { modal } = App.useApp();
   const [editing, setEditing] = useState<Feature | null>(null);
+  // 关着且硬依赖（im 的 IM、companion 的 COMPANION）没接通时，点打开先二次确认；
+  // market/commercial 缺 PAYMENT 是软依赖，只在开关旁标注，不弹确认。
+  const handleToggle = (row: Feature) => {
+    if (!needsProviderConfirm(row)) {
+      setEditing(row);
+      return;
+    }
+    const missingText = missingProvidersText(row.missingProviders, locale) ?? '';
+    modal.confirm({
+      title: pick(['外部服务未接通，仍要开启？', 'External service not connected — enable anyway?']),
+      content: pick([
+        `外部服务未接通：${missingText}。打开后学员仍看不到入口，直到服务接通。`,
+        `External service not connected: ${missingText}. Learners still will not see the entry until it is connected.`,
+      ]),
+      okText: pick(['仍要开启', 'Enable anyway']),
+      cancelText: pick(['取消', 'Cancel']),
+      onOk: () => setEditing(row),
+    });
+  };
   const query = useQuery({
     queryKey: featureKey,
     queryFn: () => call(() => client.GET('/api/admin/v1/features')),
@@ -144,16 +197,27 @@ function Features() {
             {
               title: pick(['当前状态', 'Status']),
               key: 'state',
-              render: (_, row) => (
-                <Switch
-                  checked={row.enabled}
-                  disabled={!can('ecosystem_foundation:write')}
-                  checkedChildren={pick(['开启', 'On'])}
-                  unCheckedChildren={pick(['关闭', 'Off'])}
-                  aria-label={row.description}
-                  onChange={() => setEditing(row)}
-                />
-              ),
+              render: (_, row) => {
+                const missingText = missingProvidersText(row.missingProviders, locale);
+                return (
+                  <Space wrap>
+                    <Switch
+                      checked={row.enabled}
+                      disabled={!can('ecosystem_foundation:write')}
+                      checkedChildren={pick(['开启', 'On'])}
+                      unCheckedChildren={pick(['关闭', 'Off'])}
+                      aria-label={row.description}
+                      onChange={() => handleToggle(row)}
+                    />
+                    {missingText && (
+                      <Tag color="warning">
+                        {pick(['外部服务未接通：', 'External service not connected: '])}
+                        {missingText}
+                      </Tag>
+                    )}
+                  </Space>
+                );
+              },
             },
           ]}
         />
