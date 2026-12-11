@@ -368,6 +368,8 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
       }
     });
   };
+  // 既不能自测、AI 伴学也不可用时整块没有可展开的内容，不渲染（E2-F）
+  if (!canAssess && !companionOn) return null;
   return (
     <section ref={ref} className="mt-5 scroll-mt-14 lg:scroll-mt-[7.5rem]">
       <button
@@ -383,7 +385,11 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
         <span className="min-w-0 flex-1">
           <span className="block text-[0.9375rem] font-semibold">跟练工具</span>
           <span className="block text-xs text-muted">
-            {canAssess ? '姿态跟练、打击乐 8 拍自测、问 AI 伴学' : '问 AI 伴学、请老师答疑'}
+            {canAssess
+              ? companionOn
+                ? '姿态跟练、打击乐 8 拍自测、问 AI 伴学'
+                : '姿态跟练、打击乐 8 拍自测'
+              : '问 AI 伴学、请老师答疑'}
           </span>
         </span>
         <ChevronDown

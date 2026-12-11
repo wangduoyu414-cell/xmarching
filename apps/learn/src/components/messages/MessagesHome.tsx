@@ -44,56 +44,62 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
 
   return (
     <main className="pb-8">
-      <AppBar title="消息" right={tab === 'notices' && count > 0 ? <ReadAllButton /> : null} />
+      <AppBar
+        title="消息"
+        right={(imOn ? tab : 'notices') === 'notices' && count > 0 ? <ReadAllButton /> : null}
+      />
       {loading ? (
         <Skeleton />
       ) : !me ? (
         <LoginCard body="登录后能和乐团、老师聊天，收到报名、作业、审核结果等通知。" />
       ) : (
         <>
-          <div role="tablist" className="flex gap-2 px-4 pt-3">
-            {(
-              [
-                ['chat', '聊天'],
-                ['notices', '通知'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                onClick={() =>
-                  router.replace(key === 'chat' ? '/messages' : '/messages?tab=notices')
-                }
-                className={clsx(
-                  'inline-flex h-9 items-center gap-1.5 rounded-[3px] px-4 text-sm font-semibold',
-                  tab === key
-                    ? 'bg-navy text-white'
-                    : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
-                )}
-              >
-                {label}
-                {(key === 'notices' ? count : chatCount) > 0 && (
-                  <span className="rounded-full bg-zhu px-1.5 font-num text-xs leading-5 text-white">
-                    {Math.min(key === 'notices' ? count : chatCount, 99)}
-                    {(key === 'notices' ? count : chatCount) > 99 && '+'}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="mt-3">
-            {tab === 'chat' ? (
-              imOn ? (
-                <ChatList chat={chat} />
-              ) : (
-                <p className="px-4 py-8 text-center text-sm text-muted">聊天功能暂未开放</p>
-              )
-            ) : (
-              <NotificationList />
-            )}
-          </div>
+          {imOn ? (
+            <>
+              <div role="tablist" className="flex gap-2 px-4 pt-3">
+                {(
+                  [
+                    ['chat', '聊天'],
+                    ['notices', '通知'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() =>
+                      router.replace(key === 'chat' ? '/messages' : '/messages?tab=notices')
+                    }
+                    className={clsx(
+                      'inline-flex h-9 items-center gap-1.5 rounded-[3px] px-4 text-sm font-semibold',
+                      tab === key
+                        ? 'bg-navy text-white'
+                        : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                    )}
+                  >
+                    {label}
+                    {(key === 'notices' ? count : chatCount) > 0 && (
+                      <span className="rounded-full bg-zhu px-1.5 font-num text-xs leading-5 text-white">
+                        {Math.min(key === 'notices' ? count : chatCount, 99)}
+                        {(key === 'notices' ? count : chatCount) > 99 && '+'}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3">
+                {tab === 'chat' ? <ChatList chat={chat} /> : <NotificationList />}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="px-4 pt-3 text-xs text-muted">聊天功能暂未开放，这里先只显示通知。</p>
+              <div className="mt-3">
+                <NotificationList />
+              </div>
+            </>
+          )}
         </>
       )}
     </main>
