@@ -45,8 +45,8 @@ const isOffline = (err: unknown) =>
 /**
  * AI 伴学与带引用问答（WP2.10 / WP5.2 / FR-56）：
  * - 关联具体课时：POST /api/v1/companion/messages（SSE 流式：START/DELTA/CITATIONS/HANDOFF/DONE），
- *   支持一键转交老师（POST /api/v1/companion/handoff）；
- * - 不关联课时（通用问答）：POST /api/v1/knowledge/ask（普通 JSON），不能转交老师。
+ *   可以“请老师答疑”（POST /api/v1/companion/handoff，B12 统一叫法）；
+ * - 不关联课时（通用问答）：POST /api/v1/knowledge/ask（普通 JSON），不能请老师答疑。
  * 明确标注 AI 身份与引用来源。
  */
 export function CompanionView({ initialLessonId }: { initialLessonId?: string }) {
@@ -256,7 +256,7 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
     return (
       <main>
         <AppBar title="AI 伴学" back="/" />
-        <LoginCard body="登录后向 AI 伴学提问，系统将结合已核对的课程要领与知识卡给出带引用答复。" />
+        <LoginCard body="登录后可以问 AI 伴学。它根据课程要点和知识卡回答，并标出出处。" />
       </main>
     );
   }
@@ -270,7 +270,7 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
             <Bot aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy" />
             <p className="leading-relaxed text-muted">
               <b className="text-navy">AI 伴学助手（自动生成）</b>
-              ：仅基于你有权访问的课程要领与公开核对知识卡作答并附引用，资料不足时会明确说明；需要人工指导时可一键转交老师。
+              ：只根据你能看的课程要点和公开的知识卡回答，会标出出处；资料不够时会直说。想让老师指点，可以请老师答疑。
             </p>
           </div>
           {usage.data && (
@@ -402,17 +402,18 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
         {streamErr && <p className="text-xs text-zhu">{streamErr}</p>}
 
         {sessionId && !lessonId && (
-          <p className="text-xs text-faint">选择具体课时后，可以把对话转交本课老师。</p>
+          <p className="text-xs text-faint">选好具体的课时，才能请这门课的老师答疑。</p>
         )}
         {sessionId && lessonId && (
           <section className="card-flat space-y-2.5 p-4 text-sm">
             <p className="flex items-center gap-1.5 font-semibold text-navy">
               <UserCheck aria-hidden="true" className="size-4" />
-              需要带队老师进一步指导？
+              想请老师看看？
             </p>
             <div className="flex flex-wrap gap-2">
               <input
                 value={handoffReason}
+                aria-label="想请老师看什么"
                 onChange={(e) => setHandoffReason(e.target.value)}
                 maxLength={200}
                 className="h-9 min-w-[14rem] flex-1 rounded-[3px] border border-line bg-white px-3 text-xs"
@@ -423,13 +424,17 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
                 onClick={() => handoff.mutate()}
                 className="btn btn-navy btn-sm h-9 disabled:opacity-50"
               >
-                {handoff.isSuccess ? '已转交老师' : handoff.isPending ? '转交中…' : '一键转交老师'}
+                {handoff.isSuccess
+                  ? '已发给老师'
+                  : handoff.isPending
+                    ? '正在发给老师…'
+                    : '请老师答疑'}
               </button>
             </div>
             {handoff.isError && <p className="text-xs text-zhu">{errorText(handoff.error)}</p>}
             {handoff.isSuccess && (
               <p className="text-xs text-lv-deep">
-                已将本次对话上下文转交老师处理，老师回复后会发送通知。
+                已经把这段对话发给老师。老师回复后会通知你，也可以在“我的 → 请老师答疑”里看。
               </p>
             )}
           </section>

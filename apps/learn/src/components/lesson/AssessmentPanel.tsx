@@ -170,7 +170,7 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
     setCamStatus('');
     setPoseResult(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCamStatus('当前浏览器不支持本地摄像头接口，请在手机或桌面浏览器中打开并授权摄像头。');
+      setCamStatus('这个浏览器用不了摄像头。请换手机或电脑上的浏览器打开，并允许使用摄像头。');
       return;
     }
     try {

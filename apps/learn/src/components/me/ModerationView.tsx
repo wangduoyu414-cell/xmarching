@@ -218,7 +218,7 @@ function AppealForm({ caseId, onClose }: { caseId: string; onClose: () => void }
         rows={3}
         maxLength={2000}
         aria-label="申诉理由"
-        placeholder="说明为什么这样处理不合适，例如内容的上下文、被误判的词。每条只能申诉一次。"
+        placeholder="说明为什么这样处理不合适，例如这句话前后在说什么、哪个词被误判了。每条只能申诉一次。"
         className="block w-full rounded-[3px] bg-card px-3 py-2 text-base"
       />
       <div className="mt-2">

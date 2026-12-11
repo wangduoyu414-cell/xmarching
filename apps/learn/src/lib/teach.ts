@@ -41,6 +41,26 @@ export type WorkScope = {
 
 const TEAM_ROLES: ScopeRole['role'][] = ['TEAM_ADMIN', 'TEAM_COACH', 'SECTION_LEADER'];
 
+/** 教师工作台的标签；“出勤与作业”（daily）是默认 */
+export const TEACH_TAB_KEYS = ['daily', 'live', 'reports', 'graduation', 'handoffs'] as const;
+export type TeachTab = (typeof TEACH_TAB_KEYS)[number];
+
+/** 地址栏里的 tab 参数：认不出来的一律回到默认标签 */
+export function parseTeachTab(value: string | null | undefined): TeachTab {
+  return TEACH_TAB_KEYS.find((k) => k === value) ?? 'daily';
+}
+
+/**
+ * 工作台当前状态写进地址栏（B12）：`?team=ID` 或 `?camp=ID`，不是默认标签时再加 `&tab=`。
+ * 刷新、分享链接后还在同一个乐团、同一个标签。
+ */
+export function teachQuery(scope: Pick<WorkScope, 'type' | 'id'>, tab: TeachTab): string {
+  const q = new URLSearchParams();
+  q.set(scope.type === 'CAMP' ? 'camp' : 'team', scope.id);
+  if (tab !== 'daily') q.set('tab', tab);
+  return `?${q.toString()}`;
+}
+
 export function useScopes(me: Me | null | undefined) {
   return useQuery({
     queryKey: ['my-scopes'],

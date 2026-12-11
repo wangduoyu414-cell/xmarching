@@ -23,6 +23,7 @@ const SITE_NAV = [
  * 桌面端全局统一顶栏（≥1024px）：
  * 与官网 SiteHeader 保持 1:1 日场视觉与主导航结构，使“学堂”成为官网自然延伸的工作区，
  * 而不是脱离主站的孤立应用；同时提供统一的登录、个人中心与退出出口。
+ * 字标这一格和左侧栏同宽、同样左边距，竖着对齐；页头连底沿正好 4rem，和侧栏、正文的预留一致（B12）。
  */
 export function GlobalHeader() {
   const pathname = usePathname();
@@ -58,12 +59,12 @@ export function GlobalHeader() {
   const noticeCount = unread.data?.count ?? 0;
 
   return (
-    <header className="hidden lg:fixed lg:inset-x-0 lg:top-0 lg:z-50 lg:block lg:border-b lg:border-line lg:bg-paper/95 lg:backdrop-blur lg:supports-[backdrop-filter]:bg-paper/85">
-      <div className="mx-auto flex h-16 max-w-[75rem] items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
+    <header className="hidden lg:fixed lg:inset-x-0 lg:top-0 lg:z-50 lg:block lg:h-16 lg:border-b lg:border-line lg:bg-paper/95 lg:backdrop-blur lg:supports-[backdrop-filter]:bg-paper/85">
+      <div className="flex h-full items-center justify-between gap-4 pr-4 xl:pr-6">
         <a
           href={siteHref('/', siteLocale)}
           aria-label="XMarching 国际行进艺术联盟"
-          className="shrink-0"
+          className="flex h-full w-56 shrink-0 items-center px-4 xl:w-60"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- 同一域名下共用官网静态字标 */}
           <img
@@ -220,10 +221,10 @@ export function GlobalHeader() {
           )}
         </div>
       </div>
-      {/* 日场码线底沿 */}
+      {/* 日场码线底沿：藏青段和左侧栏同宽，藤黄段接在后面；压在底边框上，不占高度 */}
       <div
         aria-hidden="true"
-        className="h-[2px] w-full bg-[linear-gradient(90deg,var(--color-navy)_0%,var(--color-navy)_28%,var(--color-teng)_28%,var(--color-teng)_34%,transparent_34%)] opacity-80"
+        className="absolute -bottom-px left-0 h-[2px] w-[17rem] bg-[linear-gradient(90deg,var(--color-navy)_calc(100%_-_3rem),var(--color-teng)_calc(100%_-_3rem))] opacity-80 xl:w-[18rem]"
       />
     </header>
   );

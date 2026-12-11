@@ -1,94 +1,172 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ResponseData } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { MessageSquareReply, Send } from 'lucide-react';
-import { useState } from 'react';
+import Link from 'next/link';
+import { type ReactNode, useState } from 'react';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { useMe } from '@/lib/session';
 
-const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
-  PENDING: { label: '待分派', cls: 'text-teng-deep' },
-  ASSIGNED: { label: '待回复', cls: 'text-zhu' },
-  RESOLVED: { label: '已回复', cls: 'text-lv-deep' },
-  CANCELLED: { label: '已取消', cls: 'text-muted' },
+type Task = ResponseData<'/api/v1/me/companion-handoffs', 'get'>['items'][number];
+/** 我问老师的（学员视角）、学员问我的（被指派的老师视角） */
+type Side = 'asker' | 'teacher';
+
+const STATUS_LABEL: Record<Side, Record<string, { label: string; cls: string }>> = {
+  asker: {
+    PENDING: { label: '等老师接手', cls: 'text-teng-deep' },
+    ASSIGNED: { label: '老师在看', cls: 'text-navy' },
+    RESOLVED: { label: '老师已回复', cls: 'text-lv-deep' },
+    CANCELLED: { label: '已取消', cls: 'text-muted' },
+  },
+  teacher: {
+    PENDING: { label: '待分派', cls: 'text-teng-deep' },
+    ASSIGNED: { label: '待回复', cls: 'text-zhu' },
+    RESOLVED: { label: '已回复', cls: 'text-lv-deep' },
+    CANCELLED: { label: '已取消', cls: 'text-muted' },
+  },
 };
 
+function statusOf(side: Side, status: string) {
+  return STATUS_LABEL[side][status] ?? { label: status, cls: 'text-muted' };
+}
+
 /**
- * 教师伴学转交收件箱（WP2.10 / FR-56）：
- * GET /api/v1/me/companion-handoffs → GET /api/v1/companion/handoffs/{id} → POST /reply。
+ * 请老师答疑（WP2.10 / FR-56，B12 统一叫法）：
+ * GET /api/v1/me/companion-handoffs 同时返回“我问老师的”和“指派给我的”，按 teacherUserId 分开。
+ * 只有被指派的老师、且状态是“待回复”时才能回复（服务端同样这样限制）。
+ * - view="teacher"（教师工作台的标签）：只列学员问我的；
+ * - view="me"（“我的 → 请老师答疑”）：先列我问老师的，有学员问我的再另起一段。
  */
-export function CompanionHandoffsPanel() {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+export function CompanionHandoffsPanel({ view }: { view: 'teacher' | 'me' }) {
+  const { me } = useMe();
   const list = useQuery({
     queryKey: ['companion-handoffs'],
     queryFn: () =>
       call(() => api.GET('/api/v1/me/companion-handoffs', { params: { query: { pageSize: 50 } } })),
+    enabled: Boolean(me),
   });
 
   const items = list.data?.items ?? [];
-  const activeId = selectedId ?? items[0]?.id ?? null;
+  const toMe = items.filter((t) => me && t.teacherUserId === me.id);
+  const asked = items.filter((t) => !me || t.teacherUserId !== me.id);
+
+  if (!me || list.isPending)
+    return (
+      <div className="px-4 pt-4">
+        <Skeleton rows={2} />
+      </div>
+    );
+  if (list.isError)
+    return (
+      <div className="px-4 pt-4">
+        <ErrorState error={list.error} retry={() => void list.refetch()} />
+      </div>
+    );
+
+  if (view === 'teacher')
+    return (
+      <section className="px-4 pt-4">
+        <Heading title="学员请老师答疑">
+          学员在 AI 伴学里点了“请老师答疑”，这里能看到他们和 AI 的完整对话，直接回复就行。
+        </Heading>
+        {toMe.length ? (
+          <HandoffList side="teacher" items={toMe} />
+        ) : (
+          <Empty title="还没有学员请你答疑" body="学员在 AI 伴学里请你答疑时，会出现在这里。" />
+        )}
+      </section>
+    );
 
   return (
-    <section className="px-4 pt-4">
-      <h2 className="title flex items-center gap-1.5 text-[1.0625rem]">
-        <MessageSquareReply aria-hidden="true" className="size-4 text-navy" />
-        伴学转交答疑
-      </h2>
-      <p className="mt-0.5 text-xs text-muted">
-        学员在 AI 伴学里发起“转交老师”后，这里展示完整对话上下文，可直接回复指导意见。
-      </p>
-
-      {list.isPending ? (
-        <div className="mt-3">
-          <Skeleton rows={2} />
-        </div>
-      ) : list.isError ? (
-        <div className="mt-3">
-          <ErrorState error={list.error} retry={() => void list.refetch()} />
-        </div>
-      ) : !items.length ? (
-        <div className="mt-3">
-          <Empty title="暂无转交任务" body="学员向你转交伴学问题时，会出现在这里。" />
-        </div>
-      ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
-          <ul className="card-flat divide-y divide-line">
-            {items.map((t) => {
-              const st = STATUS_LABEL[t.status] ?? { label: t.status, cls: 'text-muted' };
-              const active = t.id === activeId;
-              return (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(t.id)}
-                    className={clsx(
-                      'block w-full border-l-2 px-4 py-3 text-left text-sm transition-colors',
-                      active
-                        ? 'border-l-navy bg-surface/75'
-                        : 'border-l-transparent hover:bg-surface/40',
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-semibold text-ink">{t.studentName}</span>
-                      <span className={clsx('shrink-0 text-xs font-semibold', st.cls)}>
-                        {st.label}
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-muted">{t.reason}</p>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {activeId && <HandoffDetail key={activeId} id={activeId} />}
-        </div>
+    <>
+      <section className="px-4 pt-4">
+        <Heading title="我问老师的">
+          在 AI 伴学里选好课时、点“请老师答疑”，对话会发给这门课的老师。老师回复后会通知你。
+        </Heading>
+        {asked.length ? (
+          <HandoffList side="asker" items={asked} />
+        ) : (
+          <Empty
+            title="还没有请老师答疑"
+            body="先问问 AI 伴学；它说不清楚的，再请老师看。"
+            action={
+              <Link href="/companion" className="btn btn-ghost btn-sm">
+                去问 AI 伴学
+              </Link>
+            }
+          />
+        )}
+      </section>
+      {toMe.length > 0 && (
+        <section className="px-4 pt-8">
+          <Heading title="学员问我的">学员请你答疑的问题，回复后学员会收到通知。</Heading>
+          <HandoffList side="teacher" items={toMe} />
+        </section>
       )}
-    </section>
+    </>
   );
 }
 
-function HandoffDetail({ id }: { id: string }) {
+function Heading({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <h2 className="title flex items-center gap-1.5 text-[1.0625rem]">
+        <MessageSquareReply aria-hidden="true" className="size-4 text-navy" />
+        {title}
+      </h2>
+      <p className="mt-0.5 text-xs text-muted">{children}</p>
+    </>
+  );
+}
+
+function HandoffList({ side, items }: { side: Side; items: Task[] }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const activeId = items.some((t) => t.id === selectedId) ? selectedId : (items[0]?.id ?? null);
+
+  return (
+    <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
+      <ul className="card-flat divide-y divide-line">
+        {items.map((t) => {
+          const st = statusOf(side, t.status);
+          const active = t.id === activeId;
+          return (
+            <li key={t.id}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedId(t.id)}
+                className={clsx(
+                  'block w-full border-l-2 px-4 py-3 text-left text-sm transition-colors',
+                  active
+                    ? 'border-l-navy bg-surface/75'
+                    : 'border-l-transparent hover:bg-surface/40',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-semibold text-ink">
+                    {side === 'teacher'
+                      ? t.studentName
+                      : t.teacherName
+                        ? `问${t.teacherName}`
+                        : '问老师'}
+                  </span>
+                  <span className={clsx('shrink-0 text-xs font-semibold', st.cls)}>{st.label}</span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs text-muted">{t.reason}</p>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {activeId && <HandoffDetail key={activeId} id={activeId} side={side} />}
+    </div>
+  );
+}
+
+function HandoffDetail({ id, side }: { id: string; side: Side }) {
   const queryClient = useQueryClient();
   const [replyText, setReplyText] = useState('');
 
@@ -118,25 +196,31 @@ function HandoffDetail({ id }: { id: string }) {
     return <ErrorState error={detail.error} retry={() => void detail.refetch()} />;
 
   const task = detail.data;
-  const st = STATUS_LABEL[task.status] ?? { label: task.status, cls: 'text-muted' };
+  const st = statusOf(side, task.status);
+  const asker = side === 'asker';
+  const canReply = !asker && task.status === 'ASSIGNED' && !task.reply;
 
   return (
     <div className="card space-y-4 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <div>
-          <p className="title text-base text-navy">{task.studentName} 的伴学求助</p>
-          <p className="mt-0.5 text-xs text-muted">转交原因：{task.reason}</p>
+          <p className="title text-base text-navy">
+            {asker ? '我的提问' : `${task.studentName} 的提问`}
+          </p>
+          <p className="mt-0.5 text-xs text-muted">想请老师看：{task.reason}</p>
         </div>
         <span className={clsx('text-xs font-semibold', st.cls)}>{st.label}</span>
       </div>
 
       {task.turns && task.turns.length > 0 && (
         <div className="space-y-2 rounded-[3px] bg-surface/60 p-3 text-xs">
-          <p className="font-semibold text-navy">历史对话上下文</p>
+          <p className="font-semibold text-navy">和 AI 伴学的对话</p>
           {task.turns.map((turn) => (
             <div key={turn.id} className="space-y-1.5 rounded-[3px] bg-white px-3 py-2">
               <p>
-                <span className="font-semibold text-navy">{task.studentName} 问：</span>
+                <span className="font-semibold text-navy">
+                  {asker ? '我问：' : `${task.studentName} 问：`}
+                </span>
                 <span className="whitespace-pre-line text-ink">{turn.question}</span>
               </p>
               <p>
@@ -150,10 +234,12 @@ function HandoffDetail({ id }: { id: string }) {
 
       {task.reply ? (
         <div className="rounded-[3px] border-l-2 border-lv bg-lv-soft/50 px-3.5 py-2.5">
-          <p className="text-xs font-semibold text-lv-deep">老师已回复</p>
+          <p className="text-xs font-semibold text-lv-deep">
+            {asker && task.teacherName ? `${task.teacherName}的回复` : '老师已回复'}
+          </p>
           <p className="mt-1 whitespace-pre-line text-ink">{task.reply}</p>
         </div>
-      ) : (
+      ) : canReply ? (
         <div className="space-y-2.5">
           <label className="block font-semibold text-navy">
             回复指导意见
@@ -162,7 +248,7 @@ function HandoffDetail({ id }: { id: string }) {
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               maxLength={2000}
-              placeholder="针对学员卡点写下清晰的节奏或动作纠偏建议…"
+              placeholder="针对学员卡住的地方，写下节奏或动作上怎么改…"
               className="mt-1.5 block w-full rounded-[3px] border border-line bg-surface px-3 py-2 text-sm font-normal"
             />
           </label>
@@ -177,6 +263,16 @@ function HandoffDetail({ id }: { id: string }) {
             {reply.isPending ? '发送中…' : '提交回复'}
           </button>
         </div>
+      ) : (
+        <p className="text-xs text-muted">
+          {task.status === 'CANCELLED'
+            ? '这条已取消。'
+            : asker
+              ? task.teacherName
+                ? `已经发给${task.teacherName}，回复后会通知你。`
+                : '还在找能回答的老师，有老师接手后会通知你。'
+              : '还没分派给你，分派后才能回复。'}
+        </p>
       )}
     </div>
   );

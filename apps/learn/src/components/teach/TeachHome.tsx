@@ -9,7 +9,16 @@ import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import type { Me } from '@/lib/client';
 import { canScheduleLive } from '@/lib/live';
 import { useMe } from '@/lib/session';
-import { canManage, ROLE_LABEL, useScopes, workScopes, type WorkScope } from '@/lib/teach';
+import {
+  canManage,
+  parseTeachTab,
+  ROLE_LABEL,
+  type TeachTab,
+  teachQuery,
+  useScopes,
+  workScopes,
+  type WorkScope,
+} from '@/lib/teach';
 import { AttendancePanel } from './AttendancePanel';
 import { CampPanel } from './CampPanel';
 import { CompanionHandoffsPanel } from './CompanionHandoffsPanel';
@@ -24,6 +33,7 @@ import { TeachingReportsPanel } from './TeachingReportsPanel';
  * 教师工作台（10 号计划 WP2.14、09 §2.1 `/learn/teach`）：电脑优先，手机也能处理。
  * 乐团：本周出勤（逐人）、待批请假、本团作业、待点评；学习营：名单、营内作业、待点评。
  * 两者都有“直播”标签（B17）：排直播、指定助教、修改和取消。成员、声部、邀请码在“学校与乐团管理”。
+ * 当前乐团和标签写在地址栏（`?team=…&tab=…`，B12），刷新、分享后不变；认不出来的参数回到默认。
  */
 export function TeachHome({
   initial,
@@ -37,8 +47,13 @@ export function TeachHome({
   const { me, loading } = useMe();
   const scopes = useScopes(me);
   const [picked, setPicked] = useState<string | null>(initial ?? null);
+  const [tab, setTab] = useState<TeachTab>(() => parseTeachTab(initialTab));
   const list = workScopes(scopes.data ?? []);
   const scope = list.find((s) => `${s.type}:${s.id}` === picked) ?? list[0];
+
+  /** 换乐团、换标签时改写地址栏，不新增历史记录，也不重新请求页面 */
+  const remember = (s: WorkScope, t: TeachTab) =>
+    window.history.replaceState(null, '', teachQuery(s, activeTabFor(s, t)));
 
   return (
     <main className="pb-8">
@@ -63,7 +78,10 @@ export function TeachHome({
                     key={key}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setPicked(key)}
+                    onClick={() => {
+                      setPicked(key);
+                      remember(s, tab);
+                    }}
                     className={clsx(
                       'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
                       active
@@ -92,7 +110,11 @@ export function TeachHome({
               scope={scope}
               me={me}
               canSchedule={canScheduleLive(scopes.data ?? [], scope, me)}
-              initialTab={initialTab}
+              tab={activeTabFor(scope, tab)}
+              onTab={(t) => {
+                setTab(t);
+                remember(scope, t);
+              }}
               highlight={highlight}
             />
           ) : (
@@ -114,15 +136,13 @@ export function TeachHome({
   );
 }
 
-type TeachTab = 'daily' | 'live' | 'reports' | 'graduation' | 'handoffs';
-
 const TEACH_TABS: Record<WorkScope['type'], { key: TeachTab; label: string }[]> = {
   TEAM: [
     { key: 'daily', label: '出勤与作业' },
     { key: 'live', label: '直播' },
     { key: 'reports', label: '学期汇报' },
     { key: 'graduation', label: '毕业与校友' },
-    { key: 'handoffs', label: '伴学转交' },
+    { key: 'handoffs', label: '请老师答疑' },
   ],
   CAMP: [
     { key: 'daily', label: '名单与作业' },
@@ -130,30 +150,27 @@ const TEACH_TABS: Record<WorkScope['type'], { key: TeachTab; label: string }[]> 
   ],
 };
 
+/** 换到学习营时，乐团才有的标签回到默认；换回乐团时恢复原来的标签 */
+function activeTabFor(scope: WorkScope, tab: TeachTab): TeachTab {
+  return TEACH_TABS[scope.type].some((t) => t.key === tab) ? tab : 'daily';
+}
+
 function ScopeBoard({
   scope,
   me,
   canSchedule,
-  initialTab,
+  tab: activeTab,
+  onTab,
   highlight,
 }: {
   scope: WorkScope;
   me: Me | null | undefined;
   canSchedule: boolean;
-  initialTab?: string;
+  tab: TeachTab;
+  onTab: (tab: TeachTab) => void;
   highlight?: string;
 }) {
-  const [tab, setTab] = useState<TeachTab>(() =>
-    initialTab === 'live' ||
-    initialTab === 'reports' ||
-    initialTab === 'graduation' ||
-    initialTab === 'handoffs'
-      ? initialTab
-      : 'daily',
-  );
   const tabs = TEACH_TABS[scope.type];
-  // 换到学习营时，乐团才有的标签回到默认
-  const activeTab = tabs.some((t) => t.key === tab) ? tab : 'daily';
 
   return (
     <>
@@ -169,7 +186,7 @@ function ScopeBoard({
                 type="button"
                 role="tab"
                 aria-selected={activeTab === t.key}
-                onClick={() => setTab(t.key)}
+                onClick={() => onTab(t.key)}
                 className={clsx(
                   'h-9 rounded-[3px] px-3 text-sm font-semibold transition-colors',
                   activeTab === t.key
@@ -191,7 +208,7 @@ function ScopeBoard({
       ) : activeTab === 'graduation' && scope.type === 'TEAM' ? (
         <GraduationPanel teamId={scope.id} />
       ) : activeTab === 'handoffs' && scope.type === 'TEAM' ? (
-        <CompanionHandoffsPanel />
+        <CompanionHandoffsPanel view="teacher" />
       ) : (
         <div className="grid gap-x-6 lg:grid-cols-2">
           <div>

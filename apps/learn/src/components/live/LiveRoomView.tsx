@@ -46,6 +46,7 @@ import {
   liveHostName,
   liveWindow,
   micStatusText,
+  onlineText,
   SCOPE_LABEL,
   useLiveSession,
 } from '@/lib/live';
@@ -443,7 +444,7 @@ export function LiveRoomView({ id }: { id: string }) {
                   </span>
                   {myAttendance && (
                     <span className="font-num">
-                      服务端计时 {myAttendance.presentSeconds}s
+                      已记在线 {onlineText(myAttendance.presentSeconds)}
                       {micStatusText(myAttendance.micStatus) &&
                         ` · ${micStatusText(myAttendance.micStatus)}`}
                     </span>
@@ -681,7 +682,7 @@ export function LiveRoomView({ id }: { id: string }) {
               ))}
               {!staff && ticket && (
                 <p className="text-xs text-muted">
-                  选择后将随 30 秒心跳或点击“签到”自动提交至服务端评分（以首次作答计入薄弱项统计）。
+                  选好后会自动交上去，最晚 30 秒；点“签到”会马上交。只算第一次选的答案。
                 </p>
               )}
             </section>

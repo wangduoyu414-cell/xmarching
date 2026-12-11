@@ -192,7 +192,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         <ul className="grid grid-cols-4 gap-2">
           {[
             { href: '/companion', label: 'AI 伴学', icon: MessageSquare },
-            { href: '/camps', label: '集训营', icon: Tent },
+            { href: '/camps', label: '学习营', icon: Tent },
             { href: '/live', label: '直播课', icon: Radio },
             { href: '/checkin', label: '打卡印章', icon: CalendarCheck },
           ].map((item) => (

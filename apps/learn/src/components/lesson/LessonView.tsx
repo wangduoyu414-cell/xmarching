@@ -126,8 +126,7 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
                     href={`/companion?lessonId=${encodeURIComponent(shown.id)}`}
                     className="btn btn-ghost btn-sm"
                   >
-                    <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学（带引用答疑 /
-                    转交老师）
+                    <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学 / 请老师答疑
                   </Link>
                 </div>
               )}

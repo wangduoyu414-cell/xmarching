@@ -70,6 +70,14 @@ export function micStatusText(
   return avEnabled ? MIC_LABEL[status] : null;
 }
 
+/** 直播间里“已记在线多久”：服务端按秒记，给学员看分和秒 */
+export function onlineText(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(s / 60);
+  if (m >= 60) return `${Math.floor(m / 60)} 小时 ${m % 60} 分`;
+  return m > 0 ? `${m} 分 ${s % 60} 秒` : `${s} 秒`;
+}
+
 /** 主讲老师的显示名（FR-60）；账号已停用时返回 null，界面上就不点名 */
 export function liveHostName(session: Pick<LiveSession, 'host'>): string | null {
   return session.host.name === DISABLED_NAME ? null : session.host.name;

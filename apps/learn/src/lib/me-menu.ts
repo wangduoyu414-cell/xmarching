@@ -26,7 +26,7 @@ export const ME_LINKS = {
   alumni: { label: '毕业与校友', href: '/me/alumni' },
   annual: { label: '年度回顾', href: '/me/annual-review', hint: ARCHIVE_HINTS.annual },
   companion: { label: 'AI 伴学助手', href: '/companion' },
-  handoffs: { label: '真人接力答疑', href: '/me/companion-handoffs' },
+  handoffs: { label: '请老师答疑', href: '/me/companion-handoffs' },
   camps: { label: '学习营与挑战', href: '/camps' },
   live: { label: '直播课表', href: '/live' },
   opportunities: { label: '机会与投递', href: '/opportunities?tab=applied' },

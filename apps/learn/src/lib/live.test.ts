@@ -18,6 +18,7 @@ import {
   liveRoleLabel,
   MIC_LABEL,
   micStatusText,
+  onlineText,
 } from './live';
 
 describe('B11：学堂没有音视频能力时，直播间如实说明', () => {
@@ -52,6 +53,21 @@ describe('B11：学堂没有音视频能力时，直播间如实说明', () => {
   it('开关打开后成员状态照旧显示连麦情况', () => {
     for (const status of ['OFF', 'REQUESTED', 'INVITED', 'ON', 'REMOVED'] as const)
       expect(micStatusText(status, true)).toBe(MIC_LABEL[status]);
+  });
+});
+
+describe('onlineText：已记在线时长写成分和秒（B12）', () => {
+  it('不到一分钟只写秒，满一分钟写分和秒，满一小时写小时和分', () => {
+    expect(onlineText(0)).toBe('0 秒');
+    expect(onlineText(59)).toBe('59 秒');
+    expect(onlineText(60)).toBe('1 分 0 秒');
+    expect(onlineText(1234)).toBe('20 分 34 秒');
+    expect(onlineText(3600 + 5 * 60 + 9)).toBe('1 小时 5 分');
+  });
+
+  it('负数和小数不出怪数', () => {
+    expect(onlineText(-3)).toBe('0 秒');
+    expect(onlineText(61.9)).toBe('1 分 1 秒');
   });
 });
 
