@@ -3,7 +3,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseTimelineV1, TimelineFormatError } from '@xmarching/timeline';
 import { clsx } from 'clsx';
-import { Bot, Check, Lock, X } from 'lucide-react';
+import {
+  Bot,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Dumbbell,
+  Lock,
+  X,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +31,7 @@ import {
   type LessonPlay,
 } from '@/lib/client';
 import { minutes } from '@/lib/learn';
+import { lessonOpen, neighborLessons } from '@/lib/lesson-nav';
 import { useMe } from '@/lib/session';
 import { AssessmentPanel } from './AssessmentPanel';
 import { VideoPlayer } from './VideoPlayer';
@@ -33,6 +43,8 @@ const Timeline3DPlayer = dynamic(
 
 /**
  * 课时页（09 §4.2）：视频课用加密播放凭证和动态水印；示范跟练、队形课与带拍点自测课走 3D 时间轴播放器（WebGL 降级为 2D 拍点表）。
+ * 手机和电脑同一个顺序（B4）：播放器 → 标题 → 上一节 / 下一节 → 要领与常见错误 → 收起的跟练工具。
+ * 电脑上课程目录在右侧栏，手机上在最后。
  */
 export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string }) {
   const { me, loading } = useMe();
@@ -84,6 +96,13 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
           <p className="mt-2 text-sm leading-relaxed text-muted">
             {data.accessReason ?? '先学完前面的课时，或者开通这门课。'}
           </p>
+          {/* 登录、开通会员、购买、阶段解锁的说明都在课程页顶部 */}
+          <Link
+            href={`/courses/${encodeURIComponent(courseSlug ?? data.course.slug)}`}
+            className="btn btn-navy btn-sm mt-4"
+          >
+            去课程页看看怎么解锁
+          </Link>
         </div>
       );
     if (data.kind === 'QUIZ' && !data.timelineId)
@@ -96,8 +115,8 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
   const slug = courseSlug ?? shown?.course.slug;
   const back = slug ? `/courses/${encodeURIComponent(slug)}` : '/courses';
   const tocLessons = course.data?.lessons ?? [];
-  const hasSidebar =
-    tocLessons.length > 0 || Boolean(shown && (shown.tips.length || shown.mistakes.length));
+  const hasSidebar = tocLessons.length > 0 && Boolean(slug);
+  const nav = neighborLessons(tocLessons, id);
 
   return (
     <main className="min-h-dvh bg-paper pb-10">
@@ -120,42 +139,26 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
               {shown.summary && (
                 <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
               )}
+              {nav && slug && <LessonNav nav={nav} slug={slug} />}
+              <Guidance tips={shown.tips} mistakes={shown.mistakes} />
               {me && (
-                <div className="mt-4">
-                  <Link
-                    href={`/companion?lessonId=${encodeURIComponent(shown.id)}`}
-                    className="btn btn-ghost btn-sm"
-                  >
-                    <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学 / 请老师答疑
-                  </Link>
-                </div>
+                <PracticeTools key={shown.id} lessonId={shown.id} canAssess={shown.accessAllowed} />
               )}
-              {me && shown.accessAllowed && <AssessmentPanel lessonId={shown.id} />}
-              <div className="lg:hidden">
-                <Guidance tips={shown.tips} mistakes={shown.mistakes} />
-              </div>
             </section>
           )}
         </div>
 
-        {hasSidebar && (
+        {hasSidebar && slug && (
           <aside
-            aria-label="课程目录与要领"
-            className="mt-6 space-y-4 px-4 lg:sticky lg:top-[7.5rem] lg:mt-0 lg:px-0"
+            aria-label="课程目录"
+            className="mt-6 px-4 lg:sticky lg:top-[7.5rem] lg:mt-0 lg:px-0"
           >
-            {tocLessons.length > 0 && slug && (
-              <CourseToc
-                courseTitle={course.data?.title ?? shown?.course.title ?? '课程目录'}
-                slug={slug}
-                lessons={tocLessons}
-                currentId={id}
-              />
-            )}
-            {shown && (
-              <div className="hidden lg:block">
-                <Guidance tips={shown.tips} mistakes={shown.mistakes} compact />
-              </div>
-            )}
+            <CourseToc
+              courseTitle={course.data?.title ?? shown?.course.title ?? '课程目录'}
+              slug={slug}
+              lessons={tocLessons}
+              currentId={id}
+            />
           </aside>
         )}
       </div>
@@ -190,7 +193,7 @@ function CourseToc({
       <ol className="max-h-[22rem] divide-y divide-line overflow-y-auto">
         {lessons.map((l, idx) => {
           const active = l.id === currentId;
-          const open = l.ready && l.accessAllowed !== false;
+          const open = lessonOpen(l);
           const k = LESSON_KIND[l.kind ?? 'VIDEO'];
           const inner = (
             <>
@@ -253,19 +256,163 @@ function CourseToc({
   );
 }
 
-/** 要领卡和常见错误（09 §4.2）：没开通这门课时接口给空数组，这里就不显示 */
-function Guidance({
-  tips,
-  mistakes,
-  compact = false,
+/**
+ * 上一节 / 下一节（B4）：按课程目录的顺序。进不去的课时带锁、写明“未解锁”或“准备中”，
+ * 点了去课程页，那里有登录、开通会员、购买等现成的开通引导；最后一节换成“回到课程”。
+ */
+function LessonNav({
+  nav,
+  slug,
 }: {
-  tips: string[];
-  mistakes: string[];
-  compact?: boolean;
+  nav: NonNullable<ReturnType<typeof neighborLessons<LessonItem>>>;
+  slug: string;
 }) {
+  const coursePath = `/courses/${encodeURIComponent(slug)}`;
+  return (
+    <nav aria-label="上一节和下一节" className="mt-5 grid grid-cols-2 gap-2">
+      {nav.prev ? (
+        <NavCell lesson={nav.prev} n={nav.index} dir="prev" slug={slug} />
+      ) : (
+        <span aria-hidden="true" />
+      )}
+      {nav.next ? (
+        <NavCell lesson={nav.next} n={nav.index + 2} dir="next" slug={slug} />
+      ) : (
+        <Link
+          href={coursePath}
+          className="card-flat flex min-h-14 flex-row-reverse items-center gap-2 px-3 py-2.5 text-right transition-colors hover:bg-surface/40"
+        >
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs text-faint">已是最后一节</span>
+            <span className="block truncate text-sm font-semibold text-navy">回到课程</span>
+          </span>
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+function NavCell({
+  lesson,
+  n,
+  dir,
+  slug,
+}: {
+  lesson: LessonItem;
+  n: number;
+  dir: 'prev' | 'next';
+  slug: string;
+}) {
+  const open = lessonOpen(lesson);
+  const word = dir === 'prev' ? '上一节' : '下一节';
+  const state = open ? `第 ${n} 节` : lesson.ready ? '未解锁' : '准备中';
+  const Icon = dir === 'prev' ? ChevronLeft : ChevronRight;
+  return (
+    <Link
+      href={
+        open
+          ? `/lessons/${lesson.id}?course=${encodeURIComponent(slug)}`
+          : `/courses/${encodeURIComponent(slug)}`
+      }
+      aria-label={
+        open ? `${word}：${lesson.title}` : `${word}：${lesson.title}（${state}，去课程页看看）`
+      }
+      className={clsx(
+        'card-flat flex min-h-14 items-center gap-2 px-3 py-2.5 transition-colors hover:bg-surface/40',
+        dir === 'next' && 'flex-row-reverse text-right',
+      )}
+    >
+      <Icon aria-hidden="true" className="size-5 shrink-0 text-faint" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-faint">
+          {word} · {state}
+        </span>
+        <span
+          className={clsx(
+            'mt-0.5 line-clamp-2 text-sm leading-snug font-semibold text-balance',
+            open ? 'text-ink' : 'text-faint',
+          )}
+        >
+          {!open && (
+            <Lock aria-hidden="true" className="mr-1 inline-block size-3.5 align-[-0.125em]" />
+          )}
+          {lesson.title}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * 跟练工具（B4）：默认收起，免得把要领挤到下面。第一次展开才加载自测面板，
+ * 摄像头、麦克风的隐私说明和同意在面板最上面；之后收起只是隐藏，不打断正在做的自测。
+ */
+function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLElement | null>(null);
+  const panelId = `lesson-tools-${lessonId}`;
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    setLoaded(true);
+    if (!next) return;
+    // 工具条在屏幕下半截时，展开后把它挪到顶栏下面，隐私说明就落在第一屏
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.45) {
+        el.scrollIntoView({ block: 'start' });
+      }
+    });
+  };
+  return (
+    <section ref={ref} className="mt-5 scroll-mt-14 lg:scroll-mt-[7.5rem]">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={toggle}
+        className="card-flat flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface/40"
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-navy">
+          <Dumbbell aria-hidden="true" className="size-[1.125rem]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9375rem] font-semibold">跟练工具</span>
+          <span className="block text-xs text-muted">
+            {canAssess ? '姿态跟练、打击乐 8 拍自测、问 AI 伴学' : '问 AI 伴学、请老师答疑'}
+          </span>
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={clsx('size-5 shrink-0 text-faint transition-transform', open && 'rotate-180')}
+        />
+      </button>
+      <div id={panelId} hidden={!open}>
+        {loaded && (
+          <>
+            <div className="mt-3">
+              <Link
+                href={`/companion?lessonId=${encodeURIComponent(lessonId)}`}
+                className="btn btn-ghost btn-sm"
+              >
+                <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学 / 请老师答疑
+              </Link>
+            </div>
+            {canAssess && <AssessmentPanel lessonId={lessonId} />}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** 要领卡和常见错误（09 §4.2）：没开通这门课时接口给空数组，这里就不显示 */
+function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
   if (!tips.length && !mistakes.length) return null;
   return (
-    <div className={clsx('space-y-3', !compact && 'mt-5')}>
+    <div className="mt-5 space-y-3">
       {tips.length > 0 && (
         <div className="card px-4 py-4">
           <h3 className="title text-base">要领</h3>
