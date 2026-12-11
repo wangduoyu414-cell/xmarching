@@ -10,7 +10,7 @@ import {
   type ProFormInstance,
 } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
-import { App, Button, Space, Tag, Tooltip, Typography } from 'antd';
+import { App, Button, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import dayjs from 'dayjs';
 import { useRef, useState } from 'react';
 import { call, client, MAX_PAGE_SIZE, type AdminDetail, type AdminListItem } from '../api';
@@ -49,6 +49,7 @@ export function useRoleOptions() {
 }
 
 export function AdminsPage() {
+  const { token } = theme.useToken();
   const { t } = useI18n();
   const { me } = useAuth();
   const { message, modal } = App.useApp();
@@ -237,7 +238,7 @@ export function AdminsPage() {
               row.id !== me?.id && (
                 <a
                   key="delete"
-                  style={{ color: '#C8283F' }}
+                  style={{ color: token.colorError }}
                   onClick={() =>
                     modal.confirm({
                       title: t('common.delete'),

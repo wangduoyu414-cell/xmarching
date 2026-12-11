@@ -11,7 +11,7 @@ import {
   type ProColumns,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { App, Button, Tag } from 'antd';
+import { App, Button, Tag, theme } from 'antd';
 import { useRef, useState } from 'react';
 import { call, client, MAX_PAGE_SIZE } from '../api';
 import { useAuth } from '../auth';
@@ -40,6 +40,7 @@ interface CategoryFormValues {
 
 /** 文章分类：新闻、公告属于“新闻资讯”，培训、研学属于“学习交流”（03 文档 D8） */
 export function ArticleCategoriesPage() {
+  const { token } = theme.useToken();
   const { t } = useI18n();
   const { can } = useAuth();
   const { modal, message } = App.useApp();
@@ -116,7 +117,7 @@ export function ArticleCategoriesPage() {
         <a key="edit" onClick={() => setEditing(row)}>
           {t('common.edit')}
         </a>,
-        <a key="delete" style={{ color: '#C8283F' }} onClick={() => remove(row)}>
+        <a key="delete" style={{ color: token.colorError }} onClick={() => remove(row)}>
           {t('common.delete')}
         </a>,
       ],

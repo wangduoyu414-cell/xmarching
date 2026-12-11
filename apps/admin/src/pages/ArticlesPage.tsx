@@ -6,7 +6,7 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
-import { App, Button, Space, Tooltip } from 'antd';
+import { App, Button, Space, Tooltip, theme } from 'antd';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { call, client, MAX_PAGE_SIZE } from '../api';
@@ -49,6 +49,7 @@ export function useArticleCategories() {
 
 /** 文章列表：新闻、公告、培训、研学（03 文档 D8） */
 export function ArticlesPage() {
+  const { token } = theme.useToken();
   const { t } = useI18n();
   const { can } = useAuth();
   const { modal, message } = App.useApp();
@@ -101,7 +102,7 @@ export function ArticlesPage() {
         <Space size={6}>
           {row.pinned && (
             <Tooltip title={t('articles.pinned')}>
-              <PushpinFilled style={{ color: '#C8283F' }} />
+              <PushpinFilled style={{ color: token.colorError }} />
             </Tooltip>
           )}
           {tab === 'active' ? (
@@ -227,7 +228,7 @@ export function ArticlesPage() {
           canWrite && (
             <a
               key="delete"
-              style={{ color: '#C8283F' }}
+              style={{ color: token.colorError }}
               onClick={() =>
                 confirmAct(
                   t('common.delete'),

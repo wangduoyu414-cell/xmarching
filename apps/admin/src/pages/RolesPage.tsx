@@ -11,7 +11,7 @@ import {
   type ProFormInstance,
 } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Tag } from 'antd';
+import { Alert, App, Button, Checkbox, Tag, theme } from 'antd';
 import { useRef, useState } from 'react';
 import { call, client, type Role } from '../api';
 import { useApiErrorHandler } from '../errors';
@@ -83,6 +83,7 @@ function PermissionPicker({
 }
 
 export function RolesPage() {
+  const { token } = theme.useToken();
   const { t } = useI18n();
   const { message, modal } = App.useApp();
   const handleError = useApiErrorHandler();
@@ -128,7 +129,7 @@ export function RolesPage() {
         !row.builtIn && (
           <a
             key="delete"
-            style={{ color: '#C8283F' }}
+            style={{ color: token.colorError }}
             onClick={() =>
               modal.confirm({
                 title: t('common.delete'),

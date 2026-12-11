@@ -11,7 +11,7 @@ import {
   type ProColumns,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { App, Button, Tag } from 'antd';
+import { App, Button, Tag, theme } from 'antd';
 import { useRef, useState } from 'react';
 import { call, client, MAX_PAGE_SIZE, type MembershipLevel } from '../api';
 import { useAuth } from '../auth';
@@ -36,6 +36,7 @@ interface LevelFormValues {
 
 /** 会员等级（03 文档 D7）：报名费折扣、有效期、是否需要审核。默认等级“普通会员” */
 export function MembershipLevelsPage() {
+  const { token } = theme.useToken();
   const { t, locale } = useI18n();
   const { can } = useAuth();
   const { modal, message } = App.useApp();
@@ -135,7 +136,7 @@ export function MembershipLevelsPage() {
               </a>,
               <a
                 key="delete"
-                style={{ color: '#C8283F' }}
+                style={{ color: token.colorError }}
                 onClick={() =>
                   modal.confirm({
                     title: t('common.delete'),
