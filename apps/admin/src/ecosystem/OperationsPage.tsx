@@ -493,7 +493,7 @@ function LegacyTodos() {
   ].filter(Boolean) as { path: string; title: string; value?: number }[];
   if (!dashboardAccess || !todos.length) return null;
   return (
-    <Card title="原业务待办" extra={<Link to="/dashboard">查看仪表盘</Link>}>
+    <Card title="业务待办" extra={<Link to="/dashboard">查看仪表盘</Link>}>
       {stats.isError && (
         <Alert
           type="error"
