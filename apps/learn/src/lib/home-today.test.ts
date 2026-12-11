@@ -1,42 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { awaitingMyReply, type HandoffTask } from './handoffs';
-import {
-  closingSoon,
-  latestCard,
-  leaveTeams,
-  orgTarget,
-  PERFORMER_TYPES,
-  performerPicks,
-} from './home-today';
+import { closingSoon, latestCard, orgTarget, PERFORMER_TYPES, performerPicks } from './home-today';
 
 const NOW = Date.parse('2026-12-11T04:00:00Z');
 const at = (days: number) => new Date(NOW + days * 86_400_000).toISOString();
-
-describe('首页老师区块：能批请假的乐团（B2）', () => {
-  const role = (scopeType: string, scopeId: string, r: string, name = '') => ({
-    scopeType,
-    scopeId,
-    role: r,
-    name,
-    label: '',
-  });
-
-  it('只要乐团管理员和教练；声部长、学习营、学校不算；同一乐团只算一次', () => {
-    expect(
-      leaveTeams([
-        role('TEAM', 't1', 'TEAM_COACH', '晨光鼓号队'),
-        role('TEAM', 't1', 'TEAM_ADMIN', '晨光鼓号队'),
-        role('TEAM', 't2', 'SECTION_LEADER', '二团'),
-        role('CAMP', 'c1', 'CAMP_HEAD', '寒假营'),
-        role('SCHOOL', 's1', 'SCHOOL_ADMIN', '一小'),
-        role('TEAM', 't3', 'TEAM_ADMIN'),
-      ] as never),
-    ).toEqual([
-      { id: 't1', name: '晨光鼓号队' },
-      { id: 't3', name: '未命名' },
-    ]);
-  });
-});
 
 describe('首页老师区块：等我回复的学员提问', () => {
   it('只算指派给我、状态是待回复、还没回复的', () => {

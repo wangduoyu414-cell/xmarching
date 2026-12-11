@@ -10,12 +10,12 @@ import { Section, Skeleton } from '@/components/States';
 import { api, call, disabledFeature, type Me } from '@/lib/client';
 import { useCommunityFeed } from '@/lib/community';
 import { awaitingMyReply, useHandoffs } from '@/lib/handoffs';
-import { closingSoon, latestCard, leaveTeams, orgTarget, performerPicks } from '@/lib/home-today';
+import { closingSoon, latestCard, orgTarget, performerPicks } from '@/lib/home-today';
 import { DAY as SHORT_DAY, useCategories } from '@/lib/matching';
 import { DAY, OPPORTUNITY_TYPE } from '@/lib/opportunities';
 import { regionName } from '@/lib/region';
 import { siteHref } from '@/lib/session';
-import { teachQuery, useScopes, workScopes } from '@/lib/teach';
+import { leaveTeams, teachQuery, useScopes, workScopes } from '@/lib/teach';
 
 /*
  * 学堂首页“今天”区块里按身份加的几块（B2）。

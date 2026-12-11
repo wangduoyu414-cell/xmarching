@@ -11,6 +11,7 @@ import { canScheduleLive } from '@/lib/live';
 import { useMe } from '@/lib/session';
 import {
   canManage,
+  leaveTeams,
   parseTeachTab,
   ROLE_LABEL,
   type TeachTab,
@@ -110,6 +111,7 @@ export function TeachHome({
               scope={scope}
               me={me}
               canSchedule={canScheduleLive(scopes.data ?? [], scope, me)}
+              canApproveLeave={leaveTeams(scopes.data ?? []).some((t) => t.id === scope.id)}
               tab={activeTabFor(scope, tab)}
               onTab={(t) => {
                 setTab(t);
@@ -159,6 +161,7 @@ function ScopeBoard({
   scope,
   me,
   canSchedule,
+  canApproveLeave,
   tab: activeTab,
   onTab,
   highlight,
@@ -166,6 +169,8 @@ function ScopeBoard({
   scope: WorkScope;
   me: Me | null | undefined;
   canSchedule: boolean;
+  /** 乐团管理员、教练才能批请假；声部长打开“待批请假”只会被服务端拒，不显示 */
+  canApproveLeave: boolean;
   tab: TeachTab;
   onTab: (tab: TeachTab) => void;
   highlight?: string;
@@ -215,7 +220,7 @@ function ScopeBoard({
             {scope.type === 'TEAM' ? (
               <>
                 <AttendancePanel teamId={scope.id} />
-                <LeaveInbox teamId={scope.id} />
+                {canApproveLeave && <LeaveInbox teamId={scope.id} />}
               </>
             ) : (
               <CampPanel campId={scope.id} />

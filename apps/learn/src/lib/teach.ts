@@ -94,6 +94,25 @@ export function canManage(roles: ScopeRole[]): boolean {
   );
 }
 
+/**
+ * 能批请假的乐团：乐团管理员和教练。
+ * 服务端（graph-access `teamAllowed`）只认这两种，声部长查请假会被拒。
+ * 工作台的“待批请假”和首页老师区块都按这个判断。
+ */
+export function leaveTeams(
+  roles: readonly Pick<ScopeRole, 'scopeType' | 'scopeId' | 'role' | 'name' | 'label'>[],
+): { id: string; name: string }[] {
+  const seen = new Set<string>();
+  const out: { id: string; name: string }[] = [];
+  for (const r of roles) {
+    if (r.scopeType !== 'TEAM' || !['TEAM_ADMIN', 'TEAM_COACH'].includes(r.role)) continue;
+    if (seen.has(r.scopeId)) continue;
+    seen.add(r.scopeId);
+    out.push({ id: r.scopeId, name: r.name || r.label || '未命名' });
+  }
+  return out;
+}
+
 /** 北京时间的 datetime-local 值（YYYY-MM-DDTHH:mm）转成带时区的时间 */
 export function beijingInputToIso(value: string): string {
   return new Date(`${value}:00+08:00`).toISOString();

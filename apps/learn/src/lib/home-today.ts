@@ -3,28 +3,9 @@
  * 每条规则都对着服务端的权限写，避免首页给出一个点进去必然被拒的入口。
  */
 import type { ResponseData } from '@xmarching/api-types';
-import type { ScopeRole } from './teach';
 
 type OpportunityItem = ResponseData<'/api/v1/opportunities', 'get'>['items'][number];
 type MyOrg = ResponseData<'/api/v1/me/org-memberships', 'get'>[number];
-
-/**
- * 能批请假的乐团：乐团管理员和教练。
- * 服务端（graph-access `teamAllowed`）只认这两种，声部长查请假会被拒。
- */
-export function leaveTeams(
-  roles: readonly Pick<ScopeRole, 'scopeType' | 'scopeId' | 'role' | 'name' | 'label'>[],
-): { id: string; name: string }[] {
-  const seen = new Set<string>();
-  const out: { id: string; name: string }[] = [];
-  for (const r of roles) {
-    if (r.scopeType !== 'TEAM' || !['TEAM_ADMIN', 'TEAM_COACH'].includes(r.role)) continue;
-    if (seen.has(r.scopeId)) continue;
-    seen.add(r.scopeId);
-    out.push({ id: r.scopeId, name: r.name || r.label || '未命名' });
-  }
-  return out;
-}
 
 /** 演员能投的机会：演出和乐团类。教练岗位、编导项目、二手装备、装备租赁不算。 */
 export const PERFORMER_TYPES: ReadonlySet<OpportunityItem['type']> = new Set([
