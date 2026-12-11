@@ -332,6 +332,10 @@ function prettierList(cwd, targets) {
     .filter((l) => l && !l.startsWith('[') && existsSync(join(cwd, l)))
     .map((l) => relative(ROOT, join(cwd, l)))
     .sort();
+  // --list-different 只在有文件没格式化时退出 1，并且会列出文件；退出 1 却一个文件都没列，
+  // 多半是命令没找到（pnpm 的 “Command "prettier" not found” 也是退出 1），不能当作“全部已格式化”
+  if (r.code === 1 && files.length === 0)
+    throw new Error('prettier 没有正常运行：\n' + tail(r.out, 30));
   return { unformatted: files };
 }
 
@@ -823,7 +827,16 @@ function run(cmd, cmdArgs, opts = {}) {
     cwd: opts.cwd ?? ROOT,
     encoding: 'utf8',
     maxBuffer: 512 * 1024 * 1024,
-    env: { ...process.env, PATH: GATE_PATH, FORCE_COLOR: '0', NO_COLOR: '1', CI: '1' },
+    // 门禁只检查、不改环境：pnpm 11 默认在 exec/run 前发现依赖“过期”就自动 install，
+    // 在代理的受限沙箱里这一步会装到一半，把 node_modules/.bin 弄没；这里改成只提示
+    env: {
+      ...process.env,
+      PATH: GATE_PATH,
+      FORCE_COLOR: '0',
+      NO_COLOR: '1',
+      CI: '1',
+      pnpm_config_verify_deps_before_run: 'warn',
+    },
   });
   return {
     code: r.status ?? 2,
