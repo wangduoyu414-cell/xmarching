@@ -68,6 +68,9 @@ importers:
       '@xmarching/image-editor':
         specifier: workspace:*
         version: link:../../packages/image-editor
+      '@xmarching/timeline':
+        specifier: workspace:*
+        version: link:../../packages/timeline
       ali-oss:
         specifier: 6.23.0
         version: 6.23.0(supports-color@10.2.2)

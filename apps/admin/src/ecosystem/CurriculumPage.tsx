@@ -5,8 +5,10 @@ import {
   App,
   Button,
   Card,
+  Col,
   Descriptions,
   Input,
+  Row as GridRow,
   Select,
   Slider,
   Space,
@@ -20,6 +22,7 @@ import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { FormSheet, ResourceTable } from '../management/Resources';
 import { display, fieldsFor, isRow, request, rowsOf, type Row } from '../management/model';
+import { Timeline3DPreview } from './Timeline3DPreview';
 
 const source = (r?: Row) =>
   JSON.stringify(
@@ -163,15 +166,22 @@ function TimelineEditor({
           </Button>
         </Space>
       )}
-      <Input.TextArea
-        aria-label={pick(['时间轴 JSON', 'Timeline JSON'])}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        readOnly={!can('ecosystem_learning:write')}
-        autoSize={{ minRows: 10, maxRows: 24 }}
-        spellCheck={false}
-      />
-      {!parsed && <Alert type="error" message={pick(['JSON 格式有误', 'Invalid JSON'])} />}
+      <GridRow gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <Input.TextArea
+            aria-label={pick(['时间轴 JSON', 'Timeline JSON'])}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            readOnly={!can('ecosystem_learning:write')}
+            autoSize={{ minRows: 10, maxRows: 24 }}
+            spellCheck={false}
+          />
+          {!parsed && <Alert type="error" message={pick(['JSON 格式有误', 'Invalid JSON'])} />}
+        </Col>
+        <Col xs={24} lg={12}>
+          <Timeline3DPreview text={text} />
+        </Col>
+      </GridRow>
       <Card size="small" title={pick(['按拍预览', 'Count preview'])}>
         <Typography.Text>
           {pick(['当前秒 / 拍：', 'Seconds / count: '])}
