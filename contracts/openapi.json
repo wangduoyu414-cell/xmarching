@@ -131353,6 +131353,14 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "escalated",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -131361,7 +131369,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModerationCaseDtoPageResponse"
+                  "$ref": "#/components/schemas/ModeratorCaseDtoPageResponse"
                 }
               }
             }
@@ -131531,7 +131539,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModerationCaseDtoResponse"
+                  "$ref": "#/components/schemas/ModeratorCaseDtoResponse"
                 }
               }
             }
@@ -132989,7 +132997,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModerationCaseDtoPageResponse"
+                  "$ref": "#/components/schemas/ModeratorCaseDtoPageResponse"
                 }
               }
             }
@@ -133119,7 +133127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModerationCaseDtoResponse"
+                  "$ref": "#/components/schemas/ModeratorCaseDtoResponse"
                 }
               }
             }
@@ -134443,7 +134451,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModerationCaseDtoResponse"
+                  "$ref": "#/components/schemas/ModeratorCaseDtoResponse"
                 }
               }
             }
@@ -268414,6 +268422,11 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
           "appealStatus": {
             "type": "string",
             "maxLength": 200
@@ -268435,6 +268448,7 @@
           "targetId",
           "trigger",
           "slaDueAt",
+          "createdAt",
           "version"
         ]
       },
@@ -268499,6 +268513,215 @@
           "data"
         ]
       },
+      "ModerationCaseAuthorDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "isMinor": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "name",
+          "isMinor"
+        ]
+      },
+      "ModeratorCaseDto": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanFileDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DECIDED",
+              "SUPERSEDED"
+            ]
+          },
+          "original": {
+            "type": "string"
+          },
+          "authorUserId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requiresHuman": {
+            "type": "boolean"
+          },
+          "targetVersion": {
+            "type": "integer"
+          },
+          "authorSanctions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SanctionDto"
+            }
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "targetType": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "targetId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "MACHINE",
+              "REPORT",
+              "RULE",
+              "KEYWORD",
+              "RESULTS_COOLDOWN",
+              "NEW_USER",
+              "MINOR_AUDIENCE"
+            ]
+          },
+          "machineVerdict": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "HIDE",
+              "REMOVE",
+              "WARN",
+              "MUTE",
+              "BAN",
+              "ESCALATE"
+            ]
+          },
+          "decidedBy": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "decidedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "slaDueAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time"
+          },
+          "appealStatus": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "author": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModerationCaseAuthorDto"
+              }
+            ]
+          },
+          "reportCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "escalatedAt": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "images",
+          "status",
+          "original",
+          "requiresHuman",
+          "targetVersion",
+          "authorSanctions",
+          "id",
+          "targetType",
+          "targetId",
+          "trigger",
+          "slaDueAt",
+          "createdAt",
+          "version",
+          "author",
+          "reportCount"
+        ]
+      },
+      "ModeratorCaseDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModeratorCaseDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "ModeratorCaseDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratorCaseDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ModerationDecisionInputDto": {
         "type": "object",
         "properties": {
@@ -268532,6 +268755,22 @@
           "decision",
           "reason",
           "version"
+        ]
+      },
+      "ModeratorCaseDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratorCaseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "AppealDtoPageDto": {

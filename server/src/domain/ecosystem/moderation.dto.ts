@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -11,7 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { PlanFileDto, PlanRecordDto } from './shared.dto';
+import { PlanFileDto, PlanListQueryDto, PlanRecordDto } from './shared.dto';
 
 export class CommunityReportInputDto {
   @ApiProperty({
@@ -186,10 +187,41 @@ export class ModerationCaseDto {
   decidedAt?: string;
   @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
   slaDueAt!: string;
+  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
+  createdAt!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   appealStatus?: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   version!: number;
+}
+
+export class ModerationCaseAuthorDto {
+  @ApiProperty({ type: 'string', maxLength: 64 })
+  userId!: string;
+  @ApiProperty({ type: 'string', maxLength: 200 })
+  name!: string;
+  @ApiProperty({ type: 'boolean' })
+  isMinor!: boolean;
+}
+
+// Moderator/admin view of a case. The author's own views (/me/moderation-cases) keep the base
+// ModerationCaseDto so a reported user never sees who published what, the report count, or
+// whether a moderator escalated it. `escalatedBy` is deliberately not exposed.
+export class ModeratorCaseDto extends ModerationCaseDto {
+  @ApiProperty({ type: () => ModerationCaseAuthorDto, nullable: true })
+  author!: ModerationCaseAuthorDto | null;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  reportCount!: number;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time', nullable: true })
+  escalatedAt?: string | null;
+}
+
+export class ModeratorCasesQueryDto extends PlanListQueryDto {
+  @ApiPropertyOptional({ type: Boolean })
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  escalated?: boolean;
 }
 
 export class ModerationDecisionInputDto {

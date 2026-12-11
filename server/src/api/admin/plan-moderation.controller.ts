@@ -22,8 +22,8 @@ import {
   AppealDto,
   CommunityReportDto,
   GovernanceStatsDto,
-  ModerationCaseDto,
   ModerationDecisionInputDto,
+  ModeratorCaseDto,
   ModerationKeywordDto,
   ModerationKeywordInputDto,
   ModerationKeywordPatchDto,
@@ -119,7 +119,7 @@ export class PlanModerationAdminController {
     summary: 'GET /moderation/cases',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(ModerationCaseDto, { page: true })
+  @ApiDataResponse(ModeratorCaseDto, { page: true })
   getModerationCases(@Req() req: HttpRequest, @Query() query: PlanListQueryDto) {
     return this.moderation.list(req.principal!, 'cases', query);
   }
@@ -131,7 +131,7 @@ export class PlanModerationAdminController {
     summary: 'GET /moderation/cases/:id',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(ModerationCaseDto)
+  @ApiDataResponse(ModeratorCaseDto)
   getModerationCasesId(@Req() req: HttpRequest, @Param('id') id: string) {
     return this.moderation.detail(req.principal!, 'cases', id);
   }
@@ -234,7 +234,7 @@ export class PlanModerationAdminController {
     summary: 'POST /moderation/cases/:id/decide',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(ModerationCaseDto)
+  @ApiDataResponse(ModeratorCaseDto)
   postModerationCasesIdDecide(
     @Req() req: HttpRequest,
     @Param('id') id: string,

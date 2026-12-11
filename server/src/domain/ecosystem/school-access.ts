@@ -267,3 +267,11 @@ export function memberDisplayName(
   if (!user) return '未关联账号';
   return policyMinor(user) ? (Array.from(user.nickname)[0] ?? '学') + '**' : user.nickname;
 }
+
+/** Display name for a user account: minors keep only the first character (memberDisplayName); missing or non-ACTIVE accounts read as disabled. Shared by live views and moderation views so both mask minors the same way. */
+export function liveDisplayName(
+  user: (Pick<User, 'nickname' | 'birthDate' | 'isMinor'> & { status?: string }) | null | undefined,
+): string {
+  if (!user || (user.status && user.status !== 'ACTIVE')) return '已停用用户';
+  return memberDisplayName(user);
+}

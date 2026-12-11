@@ -14,6 +14,8 @@ import {
   CommunityReportInputDto,
   ModerationCaseDto,
   ModerationDecisionInputDto,
+  ModeratorCaseDto,
+  ModeratorCasesQueryDto,
   SanctionDto,
 } from '../../domain/ecosystem/moderation.dto';
 import { PlanListQueryDto } from '../../domain/ecosystem/shared.dto';
@@ -98,11 +100,11 @@ export class PlanModerationPublicController {
     summary: '版主查看分区审核队列',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(ModerationCaseDto, { page: true })
+  @ApiDataResponse(ModeratorCaseDto, { page: true })
   spaceCases(
     @Req() req: HttpRequest,
     @Param('spaceId') spaceId: string,
-    @Query() q: PlanListQueryDto,
+    @Query() q: ModeratorCasesQueryDto,
   ) {
     return this.moderation.moderatorCases(req.principal!, spaceId, q);
   }
@@ -117,7 +119,7 @@ export class PlanModerationPublicController {
     summary: '版主通过、隐藏或上报分区内容',
   })
   @ApiExtension('x-implementation', 'implemented')
-  @ApiDataResponse(ModerationCaseDto)
+  @ApiDataResponse(ModeratorCaseDto)
   spaceDecision(
     @Req() req: HttpRequest,
     @Param('spaceId') spaceId: string,

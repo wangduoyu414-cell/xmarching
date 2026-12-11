@@ -25795,6 +25795,8 @@ export interface components {
             decidedAt?: string;
             /** Format: date-time */
             slaDueAt: string;
+            /** Format: date-time */
+            createdAt: string;
             appealStatus?: string;
             version: number;
         };
@@ -25810,6 +25812,52 @@ export interface components {
         ModerationCaseDtoResponse: {
             data: components["schemas"]["ModerationCaseDto"];
         };
+        ModerationCaseAuthorDto: {
+            userId: string;
+            name: string;
+            isMinor: boolean;
+        };
+        ModeratorCaseDto: {
+            images: components["schemas"]["PlanFileDto"][];
+            /** @enum {string} */
+            status: "OPEN" | "DECIDED" | "SUPERSEDED";
+            original: string;
+            authorUserId?: string;
+            reason?: string;
+            requiresHuman: boolean;
+            targetVersion: number;
+            authorSanctions: components["schemas"]["SanctionDto"][];
+            id: string;
+            targetType: string;
+            targetId: string;
+            /** @enum {string} */
+            trigger: "MACHINE" | "REPORT" | "RULE" | "KEYWORD" | "RESULTS_COOLDOWN" | "NEW_USER" | "MINOR_AUDIENCE";
+            machineVerdict?: string;
+            /** @enum {string} */
+            decision?: "APPROVE" | "HIDE" | "REMOVE" | "WARN" | "MUTE" | "BAN" | "ESCALATE";
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: date-time */
+            slaDueAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            appealStatus?: string;
+            version: number;
+            author: components["schemas"]["ModerationCaseAuthorDto"] | null;
+            reportCount: number;
+            /** Format: date-time */
+            escalatedAt?: string | null;
+        };
+        ModeratorCaseDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["ModeratorCaseDto"][];
+        };
+        ModeratorCaseDtoPageResponse: {
+            data: components["schemas"]["ModeratorCaseDtoPageDto"];
+        };
         ModerationDecisionInputDto: {
             /** @enum {string} */
             decision: "APPROVE" | "HIDE" | "REMOVE" | "WARN" | "MUTE" | "BAN" | "ESCALATE";
@@ -25817,6 +25865,9 @@ export interface components {
             /** Format: date-time */
             until?: string;
             version: number;
+        };
+        ModeratorCaseDtoResponse: {
+            data: components["schemas"]["ModeratorCaseDto"];
         };
         AppealDtoPageDto: {
             total: number;
@@ -113811,6 +113862,7 @@ export interface operations {
                 cursor?: string;
                 from?: string;
                 to?: string;
+                escalated?: boolean;
             };
             header?: never;
             path: {
@@ -113825,7 +113877,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModerationCaseDtoPageResponse"];
+                    "application/json": components["schemas"]["ModeratorCaseDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -113935,7 +113987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModerationCaseDtoResponse"];
+                    "application/json": components["schemas"]["ModeratorCaseDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -114709,7 +114761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModerationCaseDtoPageResponse"];
+                    "application/json": components["schemas"]["ModeratorCaseDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -114811,7 +114863,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModerationCaseDtoResponse"];
+                    "application/json": components["schemas"]["ModeratorCaseDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -115577,7 +115629,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModerationCaseDtoResponse"];
+                    "application/json": components["schemas"]["ModeratorCaseDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

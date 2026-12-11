@@ -198,6 +198,8 @@ model ModerationCase {
   reason         String?   @db.Text
   decidedBy      String?   @map("decided_by") @db.Char(26)
   decidedAt      DateTime? @map("decided_at") @db.DateTime(3)
+  escalatedAt    DateTime? @map("escalated_at") @db.DateTime(3)
+  escalatedBy    String?   @map("escalated_by") @db.Char(26)
   slaDueAt       DateTime  @map("sla_due_at") @db.DateTime(3)
   version        Int       @default(1)
   createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)

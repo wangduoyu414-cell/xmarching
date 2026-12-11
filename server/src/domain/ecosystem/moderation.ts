@@ -11,6 +11,7 @@ import {
   DealReview,
   ModerationCase,
   Prisma,
+  User,
 } from '../../generated/prisma/client';
 import { CommunityProviders } from '../../infra/community-providers';
 import { Providers } from '../../infra/providers';
@@ -27,10 +28,11 @@ import {
   ModerationDecisionInputDto,
   ModerationKeywordInputDto,
   ModerationKeywordPatchDto,
+  ModeratorCasesQueryDto,
 } from './moderation.dto';
 import { EcosystemOperations } from './operations';
 import { policyMinor } from './policies';
-import { schoolNotice, schoolRecord } from './school-access';
+import { liveDisplayName, schoolNotice, schoolRecord } from './school-access';
 import { PlanDecisionDto, PlanListQueryDto } from './shared.dto';
 
 export type ModerationSubject = {
@@ -85,6 +87,72 @@ export const opportunitySubject = (o: Opportunity): ModerationSubject => ({
         : o.status,
   authorUserId: o.createdBy,
 });
+
+export type ModerationAuthorUser = Pick<User, 'nickname' | 'birthDate' | 'isMinor'> & {
+  status?: string;
+};
+
+/** Moderator-facing author identity for a case. No author id means no author; a missing
+ * account still gets an entry (name reads as disabled, not a minor), and a non-ACTIVE
+ * account keeps its `isMinor` from `policyMinor()`. */
+export function moderationCaseAuthor(
+  authorUserId: string | null | undefined,
+  user: ModerationAuthorUser | null | undefined,
+): { userId: string; name: string; isMinor: boolean } | null {
+  if (!authorUserId) return null;
+  return {
+    userId: authorUserId,
+    name: liveDisplayName(user),
+    isMinor: user ? policyMinor(user) : false,
+  };
+}
+
+/** Batch-load every author on a page in one query (status included so disabled accounts
+ * can be told apart from missing ones). */
+export async function loadModerationAuthors(
+  tx: GraphTx,
+  ids: Iterable<string | null | undefined>,
+): Promise<Map<string, ModerationAuthorUser & { id: string }>> {
+  const unique = [...new Set([...ids].filter((id): id is string => !!id))];
+  if (!unique.length) return new Map();
+  const rows = await tx.user.findMany({
+    where: { id: { in: unique } },
+    select: { id: true, nickname: true, birthDate: true, isMinor: true, status: true },
+  });
+  return new Map(rows.map((u) => [u.id, u]));
+}
+
+/** Report counts for a page of cases in one grouped query, qualified or not. */
+export async function loadModerationReportCounts(
+  tx: GraphTx,
+  caseIds: Iterable<string>,
+): Promise<Map<string, number>> {
+  const unique = [...new Set([...caseIds].filter(Boolean))];
+  if (!unique.length) return new Map();
+  const rows = await tx.communityReport.groupBy({
+    by: ['caseId'],
+    where: { caseId: { in: unique } },
+    _count: true,
+  });
+  return new Map(rows.map((r) => [r.caseId, r._count]));
+}
+
+export function moderatorCaseWhere(
+  spaceId: string,
+  moderatorUserId: string,
+  q: { status?: string; escalated?: boolean },
+) {
+  return {
+    scopeId: spaceId,
+    authorUserId: { not: moderatorUserId },
+    status: q.status ?? 'OPEN',
+    ...(q.escalated === true
+      ? { escalatedAt: { not: null } }
+      : q.escalated === false
+        ? { escalatedAt: null }
+        : {}),
+  };
+}
 
 @Injectable()
 export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap {
@@ -534,7 +602,13 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     if (input.decision === 'ESCALATE') {
       return tx.moderationCase.update({
         where: { id },
-        data: { requiresHuman: true, reason, version: { increment: 1 } },
+        data: {
+          requiresHuman: true,
+          reason,
+          escalatedAt: new Date(),
+          escalatedBy: principal?.id ?? (actor.adminId || null),
+          version: { increment: 1 },
+        },
       });
     }
     if (
@@ -650,7 +724,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     return this.access.run(
       p,
       true,
-      async (tx) => this.caseView(tx, await this.decideTx(tx, id, input, actor)),
+      async (tx) => this.moderatorCaseView(tx, await this.decideTx(tx, id, input, actor)),
       true,
     );
   }
@@ -660,10 +734,10 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     const space = await this.access.space(tx, p, spaceId);
     if (!(await isEffectiveSpaceModerator(tx, p.id, space))) throw new BizException('FORBIDDEN');
   }
-  moderatorCases(p: Principal, spaceId: string, q: PlanListQueryDto) {
+  moderatorCases(p: Principal, spaceId: string, q: ModeratorCasesQueryDto) {
     return this.access.run(p, false, async (tx) => {
       await this.moderator(tx, p, spaceId);
-      const where = { scopeId: spaceId, authorUserId: { not: p.id }, status: q.status ?? 'OPEN' };
+      const where = moderatorCaseWhere(spaceId, p.id, q);
       const rows = await tx.moderationCase.findMany({
         where,
         take: q.pageSize,
@@ -671,7 +745,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         orderBy: { createdAt: 'asc' },
       });
       return pageResult(
-        await Promise.all(rows.map((c) => this.caseView(tx, c, true))),
+        await this.moderatorCaseViews(tx, rows, true),
         await tx.moderationCase.count({ where }),
         q,
       );
@@ -692,7 +766,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       if (!c) throw new BizException('NOT_FOUND');
       if (!['APPROVE', 'HIDE', 'ESCALATE'].includes(input.decision))
         throw new BizException('FORBIDDEN');
-      return this.caseView(tx, await this.decideTx(tx, id, input, actor, true, p), true);
+      return this.moderatorCaseView(tx, await this.decideTx(tx, id, input, actor, true, p), true);
     });
   }
   async caseView(tx: GraphTx, c: ModerationCase, scopeOnly = false) {
@@ -748,10 +822,43 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       ...(c.decidedBy ? { decidedBy: c.decidedBy } : {}),
       ...(c.decidedAt ? { decidedAt: c.decidedAt.toISOString() } : {}),
       slaDueAt: c.slaDueAt.toISOString(),
+      createdAt: c.createdAt.toISOString(),
       version: c.version,
       ...(appeal ? { appealStatus: appeal.status } : {}),
       authorSanctions: sanctions.map((s) => this.sanctionView(s)),
     };
+  }
+  async moderatorCaseView(
+    tx: GraphTx,
+    c: ModerationCase,
+    scopeOnly = false,
+    extras?: {
+      authors: Map<string, ModerationAuthorUser & { id: string }>;
+      reportCounts: Map<string, number>;
+    },
+  ) {
+    const base = await this.caseView(tx, c, scopeOnly);
+    const authors = extras?.authors ?? (await loadModerationAuthors(tx, [c.authorUserId]));
+    const reportCounts = extras?.reportCounts ?? (await loadModerationReportCounts(tx, [c.id]));
+    return {
+      ...base,
+      author: moderationCaseAuthor(c.authorUserId, authors.get(c.authorUserId ?? '')),
+      reportCount: reportCounts.get(c.id) ?? 0,
+      escalatedAt: c.escalatedAt ? c.escalatedAt.toISOString() : null,
+    };
+  }
+  async moderatorCaseViews(tx: GraphTx, rows: ModerationCase[], scopeOnly = false) {
+    const authors = await loadModerationAuthors(
+      tx,
+      rows.map((c) => c.authorUserId),
+    );
+    const reportCounts = await loadModerationReportCounts(
+      tx,
+      rows.map((c) => c.id),
+    );
+    return Promise.all(
+      rows.map((c) => this.moderatorCaseView(tx, c, scopeOnly, { authors, reportCounts })),
+    );
   }
   sanctionView(s: Prisma.SanctionGetPayload<object>) {
     return {
@@ -974,7 +1081,9 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           };
           const rows = await tx.moderationCase.findMany({ where, ...paging });
           return pageResult(
-            await Promise.all(rows.map((r) => this.caseView(tx, r))),
+            p.typ === 'admin'
+              ? await this.moderatorCaseViews(tx, rows)
+              : await Promise.all(rows.map((r) => this.caseView(tx, r))),
             await tx.moderationCase.count({ where }),
             q,
           );
@@ -1053,7 +1162,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           const row = await tx.moderationCase.findUnique({ where: { id } });
           if (!row || (p.typ === 'user' && row.authorUserId !== p.id))
             throw new BizException('NOT_FOUND');
-          return this.caseView(tx, row);
+          return p.typ === 'admin' ? this.moderatorCaseView(tx, row) : this.caseView(tx, row);
         }
         if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
         if (kind === 'sanctions')

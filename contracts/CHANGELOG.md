@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-12-10 · 版主待审列表带发布人、举报数和上报时间，可按是否已上报筛选（FR-61）
+
+- `ModerationCaseDto` 新增必填 `createdAt`（进入待审的时间）。新增子类 `ModeratorCaseDto`（分页 `ModeratorCaseDtoPageDto`，仅服务端内部组装）：必填 `author: { userId, name, isMinor } | null`（`name` 与直播共用 `school-access.ts` 的 `liveDisplayName()`，未成年人首字加 `**`、账号不存在或非 ACTIVE 显示“已停用用户”；无作者时为 null）、必填 `reportCount: number`（`community_reports` 中 `caseId` 指向本条的行数，不问是否 qualified）、`escalatedAt?: string | null`（未上报为 null）；不返回 `escalatedBy`。`ModeratorCaseDto` 只用于分区版主列表与版主 decide、以及后台的审核列表/详情/decide；作者本人的 `GET /api/v1/me/moderation-cases` 与 `GET /api/v1/me/moderation-cases/{id}` 仍返回基础 `ModerationCaseDto`，不含上述三字段。纯加法，其他字段、排序与分页不变。
+- 分区版主列表 `GET /api/v1/spaces/{spaceId}/moderation-cases` 新增可选查询参数 `escalated?: boolean`：`true` 只返回 `escalatedAt` 非空的，`false` 只返回为空的，不传时行为不变；`total` 跟筛选走。后台列表不加此参数。
+- 版主或运营点“上报平台”（ESCALATE）时，除原有 `reason` 外同时记录 `escalated_at` 与 `escalated_by`（再次上报更新为最新一次，APPROVE/HIDE 等决定不清除）；迁移 `20261210010000_moderation_escalation` 给 `moderation_cases` 加两列，并把存量中 `status='OPEN' AND reason IS NOT NULL` 的行回填 `escalated_at = updated_at`（回填行 `escalated_by` 为 null，历史上没有记录上报人）。学堂与后台前端由总控另行接入。
+
 ## 2026-12-10 · 直播场次带主讲、助教与在线成员显示名（FR-60）
 
 - `LiveSessionDto` 新增必填 `host: LivePersonDto` 与 `assistants: LivePersonDto[]`（与 `assistantIds` 同序、同长度、一一对应）；`LiveAttendanceDto` 新增必填 `userName`；新增共用的 `LivePersonDto`（`userId`、`name` 必填）。纯加法，`hostUserId`、`assistantIds`、`userId` 不变。显示名统一用 `school-access.ts` 的 `memberDisplayName()`（未成年人只显示首字加 `**`），查不到用户或用户不是 ACTIVE 时显示“已停用用户”。覆盖公开端与后台端的场次列表/详情/创建/修改/开始/结束/取消/同步课件，以及出勤列表、连麦、签到、心跳、离开；列表接口一次批量查出本页涉及的用户再组装。学堂与后台前端由总控另行接入。

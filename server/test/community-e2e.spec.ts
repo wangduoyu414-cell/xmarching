@@ -794,20 +794,119 @@ describe('community publishing and governance', () => {
         visibility: 'PUBLIC',
       }).expect(200)
     ).body.data;
+    await db.client.communityReport.createMany({
+      data: [
+        {
+          id: ulid(),
+          targetType: 'POST',
+          targetId: pending.id,
+          reporterUserId: users[2],
+          reason: 'FR-61 测试举报一',
+          caseId: pending.moderationCaseId,
+          qualified: false,
+        },
+        {
+          id: ulid(),
+          targetType: 'POST',
+          targetId: pending.id,
+          reporterUserId: users[3],
+          reason: 'FR-61 测试举报二',
+          caseId: pending.moderationCaseId,
+          qualified: true,
+        },
+      ],
+    });
     const queue = (
       await http(users[1], 'get', 'spaces/' + square + '/moderation-cases').expect(200)
     ).body.data;
     const c = queue.items.find((r: { id: string }) => r.id === pending.moderationCaseId);
+    expect(c.createdAt).toEqual(expect.any(String));
+    expect(c.author).toEqual({ userId: users[0], name: '社区用户0', isMinor: false });
+    expect(c.reportCount).toBe(2);
+    expect(c.escalatedAt).toBeNull();
+    expect(c).not.toHaveProperty('escalatedBy');
+    const mine = (
+      await http(users[0], 'get', 'me/moderation-cases?targetId=' + pending.id).expect(200)
+    ).body.data;
+    const mineCase = mine.items.find((r: { id: string }) => r.id === c.id);
+    expect(mineCase.createdAt).toEqual(expect.any(String));
+    expect(mineCase).not.toHaveProperty('author');
+    expect(mineCase).not.toHaveProperty('reportCount');
+    expect(mineCase).not.toHaveProperty('escalatedAt');
+    expect(mineCase).not.toHaveProperty('escalatedBy');
+    const mineDetail = (await http(users[0], 'get', 'me/moderation-cases/' + c.id).expect(200)).body
+      .data;
+    expect(mineDetail).not.toHaveProperty('author');
+    expect(mineDetail).not.toHaveProperty('reportCount');
+    expect(mineDetail).not.toHaveProperty('escalatedAt');
+    const adminCase = (await http(admin, 'get', 'moderation/cases/' + c.id).expect(200)).body.data;
+    expect(adminCase.author).toEqual({ userId: users[0], name: '社区用户0', isMinor: false });
+    expect(adminCase.reportCount).toBe(2);
+    expect(adminCase.escalatedAt).toBeNull();
+    expect(adminCase).not.toHaveProperty('escalatedBy');
     await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
       version: c.version,
       decision: 'BAN',
       reason: '不允许分区版主全站封禁',
     }).expect(403);
-    await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
-      version: c.version,
-      decision: 'APPROVE',
-      reason: '分区审核通过',
-    }).expect(200);
+    const escalated = (
+      await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
+        version: c.version,
+        decision: 'ESCALATE',
+        reason: '上报平台复核',
+      }).expect(200)
+    ).body.data;
+    expect(escalated.status).toBe('OPEN');
+    expect(escalated.escalatedAt).toEqual(expect.any(String));
+    expect(escalated.author).toEqual({ userId: users[0], name: '社区用户0', isMinor: false });
+    expect(escalated.reportCount).toBe(2);
+    expect(escalated).not.toHaveProperty('escalatedBy');
+    const storedEscalation = await db.client.moderationCase.findUniqueOrThrow({
+      where: { id: c.id },
+    });
+    expect(storedEscalation.escalatedBy).toBe(users[1]);
+    expect(storedEscalation.escalatedAt?.toISOString()).toBe(escalated.escalatedAt);
+    const queueAll = (
+      await http(users[1], 'get', 'spaces/' + square + '/moderation-cases?pageSize=100').expect(200)
+    ).body.data;
+    const queueEscalated = (
+      await http(
+        users[1],
+        'get',
+        'spaces/' + square + '/moderation-cases?escalated=true&pageSize=100',
+      ).expect(200)
+    ).body.data;
+    const queueFresh = (
+      await http(
+        users[1],
+        'get',
+        'spaces/' + square + '/moderation-cases?escalated=false&pageSize=100',
+      ).expect(200)
+    ).body.data;
+    expect(queueEscalated.items.map((r: { id: string }) => r.id)).toContain(c.id);
+    expect(queueEscalated.items.every((r: { escalatedAt: string | null }) => r.escalatedAt)).toBe(
+      true,
+    );
+    expect(queueFresh.items.map((r: { id: string }) => r.id)).not.toContain(c.id);
+    expect(
+      queueFresh.items.every((r: { escalatedAt: string | null }) => r.escalatedAt === null),
+    ).toBe(true);
+    expect(queueEscalated.total + queueFresh.total).toBe(queueAll.total);
+    const approved = (
+      await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
+        version: escalated.version,
+        decision: 'APPROVE',
+        reason: '分区审核通过',
+      }).expect(200)
+    ).body.data;
+    expect(approved.status).toBe('DECIDED');
+    expect(approved.escalatedAt).toBe(escalated.escalatedAt);
+    expect(approved).not.toHaveProperty('escalatedBy');
+    const storedDecision = await db.client.moderationCase.findUniqueOrThrow({
+      where: { id: c.id },
+    });
+    expect(storedDecision.escalatedBy).toBe(users[1]);
+    expect(storedDecision.escalatedAt?.toISOString()).toBe(escalated.escalatedAt);
     await http(users[1], 'get', 'spaces/' + privateSpace + '/moderation-cases').expect(404);
     await db.client.verification.updateMany({
       where: { applicantId: users[1] },

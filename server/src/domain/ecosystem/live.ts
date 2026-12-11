@@ -18,7 +18,7 @@ import { lockConfiguration } from '../site/configuration';
 import { GraphAccess, GraphTx } from './graph-access';
 import { activeRoles, parseInstant } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
-import { memberDisplayName, schoolName, schoolRecord } from './school-access';
+import { liveDisplayName, schoolName, schoolRecord } from './school-access';
 import { analyticsEnabled, recordActivity } from './activity-facts';
 import { liveAudience, liveAudienceWhere, LiveScope } from './live-access';
 import { liveSeconds, liveWindow } from './live-rules';
@@ -44,11 +44,7 @@ export interface LiveNameUser {
   isMinor: boolean;
   status?: string;
 }
-/** Display name for live staff/attendees: minors keep only the first character (memberDisplayName); missing or non-ACTIVE accounts read as disabled. */
-export function liveDisplayName(user: LiveNameUser | null | undefined): string {
-  if (!user || (user.status && user.status !== 'ACTIVE')) return '已停用用户';
-  return memberDisplayName(user);
-}
+export { liveDisplayName };
 export function livePerson(
   userId: string,
   users: ReadonlyMap<string, LiveNameUser>,
