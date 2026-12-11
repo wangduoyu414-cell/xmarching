@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { dueText, isPastDue } from './homework';
+
+// 截止时间统一取 2026-12-01 20:00（北京时间）= 2026-12-01T12:00:00.000Z，now 一律显式传入，不依赖本机时区与真实时间
+const DUE = '2026-12-01T12:00:00.000Z';
+const DUE_MS = Date.parse(DUE);
+const HOUR = 3_600_000;
+
+describe('isPastDue', () => {
+  it('截止前（含差 1ms）还没过期，恰到截止时刻算过期，之后也算过期', () => {
+    expect(isPastDue(DUE, DUE_MS - 1)).toBe(false);
+    expect(isPastDue(DUE, DUE_MS)).toBe(true);
+    expect(isPastDue(DUE, DUE_MS + 1)).toBe(true);
+  });
+
+  it('认不出的日期字符串当作“没过期”（NaN 比较为 false）', () => {
+    expect(isPastDue('不是时间', DUE_MS)).toBe(false);
+  });
+});
+
+describe('dueText', () => {
+  it('已过截止（恰到时刻也算）写“已截止（…）”，时刻按北京时间', () => {
+    expect(dueText('2026-11-30T12:00:00.000Z', Date.parse('2026-11-30T12:00:00.000Z'))).toBe(
+      '已截止（11月30日周一 20:00）',
+    );
+    expect(dueText(DUE, DUE_MS + HOUR)).toBe('已截止（12月1日周二 20:00）');
+  });
+
+  it('不足 24 小时写“还剩 X 小时”，不足 1 小时按 1 小时，四舍五入', () => {
+    expect(dueText(DUE, DUE_MS - 12 * HOUR)).toBe('还剩 12 小时 · 12月1日周二 20:00 截止');
+    expect(dueText(DUE, DUE_MS - 90 * 60_000)).toBe('还剩 2 小时 · 12月1日周二 20:00 截止');
+    expect(dueText(DUE, DUE_MS - 20 * 60_000)).toBe('还剩 1 小时 · 12月1日周二 20:00 截止');
+    // 23.6 小时四舍五入成 24，仍走“还剩”分支（现状）
+    expect(dueText(DUE, DUE_MS - (23 * HOUR + 36 * 60_000))).toBe(
+      '还剩 24 小时 · 12月1日周二 20:00 截止',
+    );
+  });
+
+  it('恰好 24 小时及以上只写截止时刻', () => {
+    expect(dueText(DUE, DUE_MS - 24 * HOUR)).toBe('12月1日周二 20:00 截止');
+    expect(dueText(DUE, DUE_MS - 30 * 24 * HOUR)).toBe('12月1日周二 20:00 截止');
+  });
+});

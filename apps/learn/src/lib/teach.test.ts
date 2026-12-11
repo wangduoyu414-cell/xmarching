@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { leaveTeams, parseTeachTab, TEACH_TAB_KEYS, teachQuery } from './teach';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  beijingInputAfter,
+  beijingInputToIso,
+  leaveTeams,
+  parseTeachTab,
+  TEACH_TAB_KEYS,
+  teachQuery,
+} from './teach';
 
 describe('教师工作台的地址栏状态（B12）', () => {
   it('认得的标签原样返回，认不出来、没传的回到“出勤与作业”', () => {
@@ -15,6 +22,39 @@ describe('教师工作台的地址栏状态（B12）', () => {
     expect(teachQuery({ type: 'TEAM', id: 't1' }, 'daily')).toBe('?team=t1');
     expect(teachQuery({ type: 'TEAM', id: 't1' }, 'live')).toBe('?team=t1&tab=live');
     expect(teachQuery({ type: 'CAMP', id: 'c 1' }, 'live')).toBe('?camp=c+1&tab=live');
+  });
+});
+
+describe('北京时间输入框换算（C8 补缺：往返已在 live.test.ts 覆盖，这里补直接换算与边界）', () => {
+  it('beijingInputToIso 按 +08:00 输出 UTC ISO，跨日（北京零点）回退到前一天 UTC', () => {
+    expect(beijingInputToIso('2026-12-01T20:00')).toBe('2026-12-01T12:00:00.000Z');
+    expect(beijingInputToIso('2026-01-01T00:00')).toBe('2025-12-31T16:00:00.000Z');
+    expect(beijingInputToIso('2026-12-01T08:00')).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('带秒的输入会拼出无效日期并抛 RangeError（现状：调用方一律传分钟精度）', () => {
+    expect(() => beijingInputToIso('2026-12-01T20:00:30')).toThrow(RangeError);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('beijingInputAfter 给“几天后同一刻”的输入框值（默认 20 点），按北京时间日期', () => {
+    // 2026-12-01T00:00Z = 北京 12 月 1 日 08:00
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'));
+    expect(beijingInputAfter(0)).toBe('2026-12-01T20:00');
+    expect(beijingInputAfter(2)).toBe('2026-12-03T20:00');
+    expect(beijingInputAfter(1, 9)).toBe('2026-12-02T09:00');
+  });
+
+  it('beijingInputAfter 在北京已跨日时按北京日期加天数', () => {
+    // 2026-12-01T16:30Z = 北京 12 月 2 日 00:30
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T16:30:00.000Z'));
+    expect(beijingInputAfter(1)).toBe('2026-12-03T20:00');
+    expect(beijingInputAfter(0, 8)).toBe('2026-12-02T08:00');
   });
 });
 
