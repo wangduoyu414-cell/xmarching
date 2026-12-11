@@ -179,14 +179,14 @@ function capsConclusion(caps: DeviceCapabilities | null): { status: Status; deta
     };
   const missing = [
     !caps.mediaRecorder ? '录音格式检测（MediaRecorder）' : null,
-    !caps.audioWorklet ? '新版收音（AudioWorklet，将退回旧式收音）' : null,
+    !caps.audioWorklet ? '精度较高的收音（将退回普通收音）' : null,
     !caps.webgl ? 'WebGL' : null,
   ].filter(Boolean);
   return missing.length > 0
     ? { status: 'fair', detail: `主要能力可用，但缺：${missing.join('、')}。` }
     : {
         status: 'pass',
-        detail: 'HTTPS、麦克风、声音播放和收音能力都在，可以继续往下测。',
+        detail: '安全连接、麦克风、声音播放和收音能力都在，可以继续往下测。',
       };
 }
 
@@ -884,7 +884,9 @@ export function DeviceCheckView() {
               </li>
               <li>
                 声音播放：{caps.audioContext ? '可用' : '不可用'}
-                {caps.audioWorklet ? '；新式收音可用' : '；新式收音不可用（校准会退回旧式）'}
+                {caps.audioWorklet
+                  ? '；收音：可用，精度较高'
+                  : '；收音：精度普通（校准会退回普通收音）'}
               </li>
               <li>WebGL：{caps.webgl ? '可用' : '不可用'}</li>
               {(caps.baseLatency !== null ||
