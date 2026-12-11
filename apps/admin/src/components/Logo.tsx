@@ -1,5 +1,5 @@
 /** 品牌标识：藏青方块里的白色 X（与官网一致） */
-export function LogoMark({ size = 28, color = '#1F4B6E' }: { size?: number; color?: string }) {
+export function LogoMark({ size = 28, color = '#1a3a5c' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="3" fill={color} />

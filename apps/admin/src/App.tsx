@@ -204,12 +204,12 @@ const router = createBrowserRouter([
   },
 ]);
 
-/** 品牌色与官网一致：藏青主色、强调红（协作文档 §2.1） */
+/** 品牌色与前台日场色板一致：藏青主色 --color-navy、强调红 --color-accent（apps/web globals.css） */
 const theme = {
   token: {
-    colorPrimary: '#1F4B6E',
-    colorLink: '#1F4B6E',
-    colorError: '#C8283F',
+    colorPrimary: '#1a3a5c',
+    colorLink: '#1a3a5c',
+    colorError: '#d6402e',
     borderRadius: 6,
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',

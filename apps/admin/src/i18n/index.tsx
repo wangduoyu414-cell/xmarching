@@ -15,10 +15,14 @@ export type Translate = (key: MessageKey, vars?: Record<string, string | number>
 const dictionaries: Record<AdminLocale, Record<MessageKey, string>> = { 'zh-CN': zh, en };
 const STORAGE_KEY = 'xm_admin_locale';
 
+/** 英文界面尚未翻译完成，默认关闭；仅 VITE_ADMIN_ENABLE_EN=true 时显示英文切换 */
+export const ADMIN_EN_ENABLED = import.meta.env.VITE_ADMIN_ENABLE_EN === 'true';
+
 function readStoredLocale(): AdminLocale {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'zh-CN' || stored === 'en') return stored;
+    // 英文开关关闭时，已存的英文偏好回到中文，不报错
+    if (stored === 'zh-CN' || (stored === 'en' && ADMIN_EN_ENABLED)) return stored;
   } catch {
     // 无痕模式等情况下读不到，用默认语言
   }
@@ -67,13 +71,14 @@ const I18nContext = createContext<I18nValue | null>(null);
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<AdminLocale>(current);
   const setLocale = useCallback((next: AdminLocale) => {
-    applyLocale(next);
+    const target = next === 'en' && !ADMIN_EN_ENABLED ? 'zh-CN' : next;
+    applyLocale(target);
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(STORAGE_KEY, target);
     } catch {
       // 记不住也不影响本次切换
     }
-    setLocaleState(next);
+    setLocaleState(target);
   }, []);
   const value = useMemo<I18nValue>(
     () => ({

@@ -11,7 +11,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from './auth';
 import { LogoMark } from './components/Logo';
 import { WEB_ORIGIN } from './config';
-import { useI18n } from './i18n';
+import { ADMIN_EN_ENABLED, useI18n } from './i18n';
 import { MENU, visibleMenu, type MenuNode } from './menu';
 
 export function AdminLayout() {
@@ -41,7 +41,7 @@ export function AdminLayout() {
       menuItemRender={(item, dom) => (item.path ? <Link to={item.path}>{dom}</Link> : dom)}
       onMenuHeaderClick={() => navigate('/')}
       token={{
-        header: { colorBgHeader: '#ffffff', colorHeaderTitle: '#1F4B6E' },
+        header: { colorBgHeader: '#ffffff', colorHeaderTitle: '#1a3a5c' },
         sider: { colorMenuBackground: '#ffffff' },
       }}
       actionsRender={() => [
@@ -61,13 +61,17 @@ export function AdminLayout() {
           <ReadOutlined />
           <span>{t('common.viewAcademy')}</span>
         </a>,
-        <a
-          key="lang"
-          onClick={() => setLocale(locale === 'zh-CN' ? 'en' : 'zh-CN')}
-          title={t('common.language')}
-        >
-          {locale === 'zh-CN' ? 'English' : '中文'}
-        </a>,
+        ...(ADMIN_EN_ENABLED
+          ? [
+              <a
+                key="lang"
+                onClick={() => setLocale(locale === 'zh-CN' ? 'en' : 'zh-CN')}
+                title={t('common.language')}
+              >
+                {locale === 'zh-CN' ? 'English' : '中文'}
+              </a>,
+            ]
+          : []),
       ]}
       avatarProps={{
         icon: <UserOutlined />,

@@ -1,7 +1,7 @@
 import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, Row, Space, Statistic, Tag } from 'antd';
+import { Alert, Button, Card, Col, Row, Space, Statistic, Tag, theme as antdTheme } from 'antd';
 import { Link } from 'react-router';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
@@ -13,6 +13,7 @@ import { FunctionGuide } from './FunctionGuide';
  * 待办数来自 GET /dashboard；其他事项在对应管理页面做好后再加入口。
  */
 export function DashboardPage() {
+  const { token } = antdTheme.useToken();
   const { me, can } = useAuth();
   const { t, pick } = useI18n();
   const dashboardAccess = can('dashboard:view');
@@ -98,7 +99,7 @@ export function DashboardPage() {
                         title={todo.title}
                         value={todo.value ?? '—'}
                         loading={stats.isLoading}
-                        valueStyle={todo.value ? { color: '#C8283F' } : undefined}
+                        valueStyle={todo.value ? { color: token.colorError } : undefined}
                       />
                     </Link>
                   </Col>

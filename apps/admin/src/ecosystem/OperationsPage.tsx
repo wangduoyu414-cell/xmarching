@@ -19,6 +19,7 @@ import {
   Tabs,
   Tag,
   Typography,
+  theme as antdTheme,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -440,6 +441,7 @@ export function Inbox({ eventId }: { eventId?: string } = {}) {
   );
 }
 function LegacyTodos() {
+  const { token } = antdTheme.useToken();
   const { can } = useAuth();
   const dashboardAccess = can('dashboard:view');
   const stats = useQuery({
@@ -510,7 +512,7 @@ function LegacyTodos() {
                 title={todo.title}
                 value={todo.value ?? '—'}
                 loading={stats.isLoading}
-                valueStyle={todo.value ? { color: '#C8283F' } : undefined}
+                valueStyle={todo.value ? { color: token.colorError } : undefined}
               />
             </Link>
           </Col>
