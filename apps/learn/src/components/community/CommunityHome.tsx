@@ -19,6 +19,7 @@ import {
 } from '@/lib/community';
 import { useMe } from '@/lib/session';
 import { FeedCard } from './FeedCard';
+import { ModeratorPanel, ModeratorStrip } from './ModerationEntry';
 
 const TABS: { key: FeedTab; label: string }[] = [
   { key: 'recommended', label: '推荐' },
@@ -60,6 +61,8 @@ export function CommunityHome({
 
   const sections = (spaces.data ?? []).filter((s) => isSquare(s) && s.sectionCode);
   const circles = (spaces.data ?? []).filter((s) => !isSquare(s));
+  // 我是版主的分区（B16）：有待审时在内容流上方提醒，桌面侧栏常驻
+  const moderated = (spaces.data ?? []).filter((s) => s.canModerate);
   // 没有能发帖的分区（未成年人、被禁言）就不放“提问”，免得点进去才知道不行
   const canAsk = !me || !spaces.data || spaces.data.some((s) => s.canWrite);
   const seen = new Set<string>();
@@ -162,6 +165,8 @@ export function CommunityHome({
             </div>
           </div>
 
+          {moderated.length > 0 && <ModeratorStrip spaces={moderated} />}
+
           {circles.length > 0 && !type && !section && tab !== 'latest' && (
             <section aria-label="我的圈子" className="px-4 pt-3 lg:hidden">
               <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
@@ -249,6 +254,8 @@ export function CommunityHome({
           aria-label="社区侧栏"
           className="hidden space-y-4 pr-4 pt-3 lg:sticky lg:top-16 lg:block"
         >
+          {moderated.length > 0 && <ModeratorPanel spaces={moderated} />}
+
           {canAsk && (
             <div className="card px-4 py-4">
               <p className="title text-base">遇到排练难题？</p>

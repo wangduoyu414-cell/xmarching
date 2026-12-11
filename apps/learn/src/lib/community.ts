@@ -2,7 +2,7 @@
  * 学堂里的社区参与（10 号计划 WP2.1–2.3、09 §4.4）：广场与关注流、提问、回答、采纳、有用、举报。
  * 官网的问答只读；写的动作都在学堂完成。未成年人能进哪些分区、能不能发，由后端按开关决定。
  */
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import type { ResponseData } from '@xmarching/api-types';
 import { api, call, type Me } from './client';
 
@@ -99,6 +99,25 @@ export function useSpaces(me: Me | null | undefined) {
 }
 
 export const isSquare = (s: Space) => s.kind === 'SQUARE_SECTION';
+
+/**
+ * 我能审的分区各有多少待审（B16）：每个分区一条请求、只取最早的 5 条，用 `moderationCount` 算显示。
+ * 审核页处理完会让这些查询失效，首页和分区页的数字跟着变。
+ */
+export function useModerationCounts(spaces: readonly Space[]) {
+  return useQueries({
+    queries: spaces.map((s) => ({
+      queryKey: ['moderation-cases', s.id, 'count'],
+      queryFn: () =>
+        call(() =>
+          api.GET('/api/v1/spaces/{spaceId}/moderation-cases', {
+            params: { path: { spaceId: s.id }, query: { pageSize: 5 } },
+          }),
+        ),
+      staleTime: 60_000,
+    })),
+  });
+}
 
 /** 我的圈子：学校、乐团、声部、学习营等内部讨论区的说明 */
 export const CIRCLE_KIND: Partial<Record<Space['kind'], string>> = {

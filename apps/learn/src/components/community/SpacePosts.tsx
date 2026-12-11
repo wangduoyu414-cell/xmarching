@@ -9,6 +9,7 @@ import { api, call } from '@/lib/client';
 import { CIRCLE_KIND, isSquare, type Post, STATUS_TEXT, useSpaces, when } from '@/lib/community';
 import { PERSONA_LABEL } from '@/lib/learn';
 import { useMe } from '@/lib/session';
+import { SpaceReviewEntry } from './ModerationEntry';
 
 /**
  * 一个讨论区（我的圈子）：乐团、学校、声部、学习营的通知和讨论，只有成员看得到；
@@ -60,6 +61,7 @@ export function SpacePosts({ code }: { code: string }) {
             {CIRCLE_KIND[space.kind] ? `${CIRCLE_KIND[space.kind]} · ` : ''}
             {space.tier === 'PUBLIC' ? '公开' : '只有成员看得到'}
           </p>
+          {space.canModerate && <SpaceReviewEntry space={space} />}
           {posts.isPending ? (
             <Skeleton rows={3} />
           ) : posts.isError ? (
