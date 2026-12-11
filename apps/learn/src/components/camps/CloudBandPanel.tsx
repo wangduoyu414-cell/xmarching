@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Film, Music, RefreshCw, Sliders, Upload, XCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { uploadMedia } from '@/lib/homework';
@@ -174,6 +175,11 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
         <p className="text-xs leading-relaxed text-muted">
           单轨限 60
           秒以内，上传后仅供本团负责人合成团内合奏，不会自动公开。撤回分轨将自动作废旧合奏成片。
+        </p>
+        <p className="text-xs">
+          <Link href="/device-check" className="font-semibold text-navy underline">
+            录之前先做一次设备自检
+          </Link>
         </p>
         <label className="flex items-start gap-2 rounded-[3px] bg-surface px-3 py-2.5 text-xs">
           <input

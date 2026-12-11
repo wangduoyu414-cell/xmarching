@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Dumbbell,
   Lock,
+  Wrench,
   X,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -368,8 +369,12 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
       }
     });
   };
-  // 既不能自测、AI 伴学也不可用时整块没有可展开的内容，不渲染（E2-F）
-  if (!canAssess && !companionOn) return null;
+  // 设备自检始终显示（不依赖任何开关），副标题按实际内容拼
+  const subtitle = [
+    ...(canAssess ? ['姿态跟练、打击乐 8 拍自测'] : []),
+    ...(companionOn ? ['问 AI 伴学、请老师答疑'] : []),
+    '设备自检',
+  ].join('、');
   return (
     <section ref={ref} className="mt-5 scroll-mt-14 lg:scroll-mt-[7.5rem]">
       <button
@@ -384,13 +389,7 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[0.9375rem] font-semibold">跟练工具</span>
-          <span className="block text-xs text-muted">
-            {canAssess
-              ? companionOn
-                ? '姿态跟练、打击乐 8 拍自测、问 AI 伴学'
-                : '姿态跟练、打击乐 8 拍自测'
-              : '问 AI 伴学、请老师答疑'}
-          </span>
+          <span className="block text-xs text-muted">{subtitle}</span>
         </span>
         <ChevronDown
           aria-hidden="true"
@@ -400,16 +399,20 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
       <div id={panelId} hidden={!open}>
         {loaded && (
           <>
-            {companionOn && (
-              <div className="mt-3">
+            <div className="mt-3 flex flex-wrap gap-2">
+              {companionOn && (
                 <Link
                   href={`/companion?lessonId=${encodeURIComponent(lessonId)}`}
                   className="btn btn-ghost btn-sm"
                 >
                   <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学 / 请老师答疑
                 </Link>
-              </div>
-            )}
+              )}
+              <Link href="/device-check" className="btn btn-ghost btn-sm">
+                <Wrench aria-hidden="true" className="size-4 text-navy" />
+                设备自检
+              </Link>
+            </div>
             {canAssess && <AssessmentPanel lessonId={lessonId} />}
           </>
         )}
