@@ -614,7 +614,7 @@ export function DeviceCheckView() {
         setSavedEpoch((v) => v + 1);
         setCalibStatus('pass');
         setCalibDetail(
-          `校准好：往返延迟约 ${fmtMs(latencyMs)} ms（${run.count}/8 声，离散 ${fmtMs(record.spreadMs)} ms，${run.mode === 'WORKLET' ? '新式收音' : '旧式收音'}）。已存本机，不上传。`,
+          `校准好：往返延迟约 ${fmtMs(latencyMs)} ms（${run.count}/8 声，离散 ${fmtMs(record.spreadMs)} ms，${run.mode === 'WORKLET' ? '收音：可用，精度较高' : '收音：精度普通'}）。已存本机，不上传。`,
         );
       }
     } catch {
