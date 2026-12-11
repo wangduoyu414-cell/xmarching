@@ -1,16 +1,16 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ResponseData } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { MessageSquareReply, Send } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { type HandoffTask, useHandoffs } from '@/lib/handoffs';
 import { useMe } from '@/lib/session';
 
-type Task = ResponseData<'/api/v1/me/companion-handoffs', 'get'>['items'][number];
+type Task = HandoffTask;
 /** 我问老师的（学员视角）、学员问我的（被指派的老师视角） */
 type Side = 'asker' | 'teacher';
 
@@ -42,12 +42,7 @@ function statusOf(side: Side, status: string) {
  */
 export function CompanionHandoffsPanel({ view }: { view: 'teacher' | 'me' }) {
   const { me } = useMe();
-  const list = useQuery({
-    queryKey: ['companion-handoffs'],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/me/companion-handoffs', { params: { query: { pageSize: 50 } } })),
-    enabled: Boolean(me),
-  });
+  const list = useHandoffs(me);
 
   const items = list.data?.items ?? [];
   const toMe = items.filter((t) => me && t.teacherUserId === me.id);

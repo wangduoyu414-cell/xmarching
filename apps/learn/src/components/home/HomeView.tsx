@@ -32,20 +32,14 @@ import {
   usePersonas,
 } from '@/lib/learn';
 import { liveWindow, useLiveList } from '@/lib/live';
+import { isTeaching } from '@/lib/persona-groups';
 import { loginHref, siteHref, useMe, useSiteLocale } from '@/lib/session';
-
-const TEACHING: PersonaKind[] = [
-  'TEACHER',
-  'COACH',
-  'CHOREOGRAPHER',
-  'ARRANGER',
-  'EXPERT',
-  'JUDGE',
-];
+import { EnthusiastToday, OrgToday, PerformerToday, TeacherWaiting } from './TodayBlocks';
 
 /**
- * 学堂首页（09 §4.1）：按主身份换第一屏。
- * 学员先看“接着学”和今天的练习；家长先看孩子；老师先看工作台；其余身份先看推荐课程。
+ * 学堂首页（09 §4.1）：按主身份换第一屏（B2：11 种身份都有自己的一块）。
+ * 学员先看“接着学”和今天的练习；家长先看孩子；教学组先看工作台和待批的事；
+ * 演员先看招募中的机会和参演卡；机构成员先看需求收件箱；爱好者先看社区问答。
  */
 export function HomeView() {
   const { me, loading, error } = useMe();
@@ -235,7 +229,10 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
           {latest?.lastLessonId && <ContinueCard item={latest} />}
           {persona === 'STUDENT' && <StudentToday me={me} />}
           {persona === 'PARENT' && <ParentToday />}
-          {TEACHING.includes(persona) && <TeacherToday />}
+          {isTeaching(persona) && <TeacherToday me={me} />}
+          {persona === 'PERFORMER' && <PerformerToday me={me} />}
+          {persona === 'ORG_MEMBER' && <OrgToday me={me} />}
+          {persona === 'ENTHUSIAST' && <EnthusiastToday me={me} />}
           {nextLive && !activeLive && (
             <Section
               title="直播课表"
@@ -464,8 +461,8 @@ function ParentToday() {
   );
 }
 
-/** 老师：待点评的作业，一键进工作台（WP2.14） */
-function TeacherToday() {
+/** 老师：待点评的作业，一键进工作台（WP2.14）；下面再列待批的请假、等你回复的学员提问（B2） */
+function TeacherToday({ me }: { me: Me }) {
   const pending = useQuery({
     queryKey: ['submissions', 'manage', 'SUBMITTED', 'count'],
     queryFn: () =>
@@ -490,6 +487,7 @@ function TeacherToday() {
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
       </Link>
+      <TeacherWaiting me={me} />
     </Section>
   );
 }
