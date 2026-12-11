@@ -14,7 +14,10 @@ import {
   REG_STATUS,
   useMyEvents,
 } from '@/lib/events';
+import { primaryPersona, usePersonas } from '@/lib/learn';
+import { eventsLeaderView } from '@/lib/persona-groups';
 import { siteHref, useMe } from '@/lib/session';
+import { useScopes } from '@/lib/teach';
 import { InquiriesPanel } from './InquiriesPanel';
 
 const LINKS = [
@@ -26,10 +29,19 @@ const LINKS = [
 /**
  * 学堂的“赛事”格（09 §4.6，FR-52）：我所在或管理的乐团报名了哪些赛事、下一个截止时间、
  * 赛季清单做到哪一步。点开看清单；赛事介绍、报名在官网。
+ * 截止提醒标红、清单“下一项”和成绩问询是领队要办的事，只给教学组和乐团管理员（B3）；
+ * 其他人只看日程和进度，截止时间写成普通灰字。
  */
 export function EventsHome() {
   const { me, loading } = useMe();
   const events = useMyEvents(me);
+  const personas = usePersonas(me);
+  const scopes = useScopes(me);
+  const lead = eventsLeaderView({
+    isMinor: me?.isMinor ?? true,
+    persona: primaryPersona(personas.data)?.persona,
+    roles: scopes.data,
+  });
   // 打开页面时的时间，用来分“进行中 / 已结束”和算剩余天数
   const [now] = useState(() => Date.now());
   const rows = events.data?.items ?? [];
@@ -47,7 +59,7 @@ export function EventsHome() {
         <Skeleton />
       ) : !me ? (
         <LoginCard body="登录后能看到你所在乐团报名的赛事、截止时间和赛季清单。" />
-      ) : events.isPending ? (
+      ) : events.isPending || personas.isPending || scopes.isPending ? (
         <Skeleton />
       ) : events.isError ? (
         <ErrorState error={events.error} retry={() => void events.refetch()} />
@@ -68,7 +80,7 @@ export function EventsHome() {
             <ul className="space-y-3 px-4 pt-4">
               {upcoming.map((e) => (
                 <li key={`${e.id}-${e.team.id}`}>
-                  <EventCard e={e} now={now} />
+                  <EventCard e={e} now={now} lead={lead} />
                 </li>
               ))}
             </ul>
@@ -79,7 +91,7 @@ export function EventsHome() {
               <ul className="mt-2 space-y-2 px-4">
                 {past.map((e) => (
                   <li key={`${e.id}-${e.team.id}`}>
-                    <EventCard e={e} now={now} past />
+                    <EventCard e={e} now={now} lead={lead} past />
                   </li>
                 ))}
               </ul>
@@ -87,7 +99,7 @@ export function EventsHome() {
           )}
         </>
       )}
-      {me && <InquiriesPanel events={rows} />}
+      {me && lead && <InquiriesPanel events={rows} />}
       <ul className="mx-4 mt-6 divide-y divide-line rounded-[4px] bg-white">
         {LINKS.map((link) => (
           <li key={link.href}>
@@ -104,11 +116,22 @@ export function EventsHome() {
   );
 }
 
-function EventCard({ e, now, past = false }: { e: MyEvent; now: number; past?: boolean }) {
+function EventCard({
+  e,
+  now,
+  lead,
+  past = false,
+}: {
+  e: MyEvent;
+  now: number;
+  /** 领队视图：截止提醒标红带闹钟、显示清单“下一项” */
+  lead: boolean;
+  past?: boolean;
+}) {
   const status = REG_STATUS[e.registration.status] ?? { label: '', tone: 'var(--color-faint)' };
   const days = daysFrom(e.startAt, now);
   const deadline = e.nextDeadline;
-  const urgent = deadline ? daysFrom(deadline.at, now) <= 3 : false;
+  const urgent = lead && deadline ? daysFrom(deadline.at, now) <= 3 : false;
   const list = e.checklist;
   const done = list ? list.completed + list.skipped : 0;
   return (
@@ -131,9 +154,9 @@ function EventCard({ e, now, past = false }: { e: MyEvent; now: number; past?: b
       </span>
       {!past && deadline && (
         <span
-          className={`mt-2 flex items-center gap-1.5 text-sm ${urgent ? 'font-semibold text-zhu' : 'text-ink'}`}
+          className={`mt-2 flex items-center gap-1.5 text-sm ${urgent ? 'font-semibold text-zhu' : lead ? 'text-ink' : 'text-muted'}`}
         >
-          <AlarmClock aria-hidden="true" className="size-4 shrink-0" />
+          {lead && <AlarmClock aria-hidden="true" className="size-4 shrink-0" />}
           <span className="truncate">
             {deadline.label} · {deadlineText(deadline.at)}
           </span>
@@ -159,7 +182,7 @@ function EventCard({ e, now, past = false }: { e: MyEvent; now: number; past?: b
               {done}/{list.total}
             </span>
           </span>
-          {list.nextItem && (
+          {lead && list.nextItem && (
             <span className="mt-1 block truncate text-xs text-muted">
               下一项：{list.nextItem.title}（{calendarLabel(list.nextItem.dueDate)}前）
             </span>

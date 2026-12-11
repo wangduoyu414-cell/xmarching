@@ -9,12 +9,15 @@ import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
+import { ME_GROUPS, ME_LINKS, type MeLink, MINOR_COMMON, minorMoreGroups } from '@/lib/me-menu';
+import { isTeaching } from '@/lib/persona-groups';
 import { siteHref, useLogout, useMe, useSiteLocale } from '@/lib/session';
 import { canManage, useScopes, workScopes } from '@/lib/teach';
 
 /**
  * 我的（09 §4.8）：身份切换、我的学习，以及回官网的账号、订单与报名。
- * 隐私设置、履历、成长档案、印章册随各自模块接入。
+ * 未成年人首屏只放 5 项，其余收进默认折叠的“更多成长档案”（B3）；
+ * 教学组把工作台入口放第一，其他身份保持原来的顺序。
  */
 export function MeView() {
   const { me, loading } = useMe();
@@ -32,9 +35,8 @@ export function MeView() {
   const doLogout = useLogout();
   const siteLocale = useSiteLocale();
   const primary = primaryPersona(personas.data);
-  const hasTeach =
-    workScopes(scopes.data ?? []).length > 0 ||
-    (primary && ['TEACHER', 'COACH', 'EXPERT', 'JUDGE'].includes(primary.persona));
+  const teachFirst = isTeaching(primary?.persona);
+  const hasTeach = workScopes(scopes.data ?? []).length > 0 || teachFirst;
   const hasManage = canManage(scopes.data ?? []);
   const hasOrg = (myOrgs.data?.length ?? 0) > 0 || primary?.persona === 'ORG_MEMBER';
   const switchTo = useMutation({
@@ -63,6 +65,138 @@ export function MeView() {
       </main>
     );
 
+  const identity = (inside: boolean) => (
+    <section className={inside ? 'mt-5' : 'mt-5 px-4'}>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className={inside ? 'text-sm font-semibold text-muted' : 'title text-[1.0625rem]'}>
+          身份
+        </h2>
+        <Link href="/start" className="text-sm font-semibold text-navy">
+          添加身份
+        </Link>
+      </div>
+      {personas.isPending ? (
+        <Skeleton rows={1} />
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {personas.data
+            ?.filter((p) => p.status !== 'REVOKED')
+            .map((persona) => {
+              const current = persona.id === primary?.id;
+              return (
+                <li key={persona.id}>
+                  <button
+                    type="button"
+                    aria-pressed={current}
+                    disabled={current || switchTo.isPending}
+                    onClick={() => switchTo.mutate(persona)}
+                    className={clsx(
+                      'h-10 rounded-[3px] px-3.5 text-sm font-semibold',
+                      current
+                        ? 'bg-navy text-white shadow-[inset_0_-2px_0_var(--color-teng)]'
+                        : 'bg-white text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
+                    )}
+                  >
+                    {PERSONA_LABEL[persona.persona]}
+                    {persona.status === 'VERIFIED' && (
+                      <span className="ml-1 text-xs opacity-80">已认证</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+      )}
+      <p className="mt-2 text-xs text-faint">点一下切换主身份，首页和底栏随之变化。</p>
+      {switchTo.isError && <p className="mt-2 text-sm text-zhu">{errorText(switchTo.error)}</p>}
+    </section>
+  );
+
+  // 显示条件和原来一样：未成年人或主身份是学员
+  const guardian = (me.isMinor || primary?.persona === 'STUDENT') && (
+    <GuardianInvite userId={me.id} />
+  );
+
+  const workbench = (hasTeach || hasManage || hasOrg) && (
+    <section className="mt-6 px-4 lg:hidden">
+      <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
+      <LinkList
+        links={[
+          hasTeach ? { label: '教师工作台', href: '/teach' } : null,
+          hasManage ? { label: '学校与乐团管理', href: '/manage' } : null,
+          hasOrg ? { label: '机构中心', href: '/org' } : null,
+        ].filter((x): x is MeLink => x !== null)}
+      />
+    </section>
+  );
+
+  const learningSection = (
+    <section className="mt-6 px-4">
+      <h2 className="title mb-2 text-[1.0625rem]">我的学习</h2>
+      {learning.data?.length ? (
+        <ul className="card-flat divide-y divide-line">
+          {learning.data.map((item) => (
+            <li key={item.course.id}>
+              <Link
+                href={`/courses/${item.course.slug}`}
+                className="flex items-center gap-3 px-4 py-3"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{item.course.title}</span>
+                  <span className="block text-xs text-faint">
+                    学完 {item.completedLessons}/{item.course.lessonCount} 课时 · 上次看到“
+                    {item.lastLessonTitle}”
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="card-flat px-4 py-4 text-sm text-muted">
+          还没有学习记录。
+          <Link href="/courses" className="font-semibold text-navy underline underline-offset-4">
+            去看看课程
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+
+  const account = (
+    <section className="mt-6 px-4">
+      <h2 className="title mb-2 text-[1.0625rem]">账号与官网</h2>
+      <ul className="card-flat divide-y divide-line">
+        {[
+          ['资料与头像', siteHref('/me/profile', siteLocale)],
+          ['报名记录', siteHref('/me/registrations', siteLocale)],
+          ['订单', siteHref('/me/orders', siteLocale)],
+          ['会员', siteHref('/me/membership', siteLocale)],
+          ['账号与安全', siteHref('/me/security', siteLocale)],
+        ].map(([label, href]) => (
+          <li key={href}>
+            <a
+              href={href}
+              className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
+            >
+              {label}
+              <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={() => logout.mutate()}
+        disabled={logout.isPending}
+        className="mt-6 h-12 w-full rounded-[3px] bg-white text-[0.9375rem] font-semibold text-zhu shadow-[inset_0_0_0_1px_var(--color-line)]"
+      >
+        退出登录
+      </button>
+    </section>
+  );
+
   return (
     <main>
       <AppBar title="我的" />
@@ -85,232 +219,75 @@ export function MeView() {
         </span>
       </section>
 
-      <section className="mt-5 px-4">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="title text-[1.0625rem]">身份</h2>
-          <Link href="/start" className="text-sm font-semibold text-navy">
-            添加身份
-          </Link>
-        </div>
-        {personas.isPending ? (
-          <Skeleton rows={1} />
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {personas.data
-              ?.filter((p) => p.status !== 'REVOKED')
-              .map((persona) => {
-                const current = persona.id === primary?.id;
-                return (
-                  <li key={persona.id}>
-                    <button
-                      type="button"
-                      aria-pressed={current}
-                      disabled={current || switchTo.isPending}
-                      onClick={() => switchTo.mutate(persona)}
-                      className={clsx(
-                        'h-10 rounded-[3px] px-3.5 text-sm font-semibold',
-                        current
-                          ? 'bg-navy text-white shadow-[inset_0_-2px_0_var(--color-teng)]'
-                          : 'bg-white text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-                      )}
-                    >
-                      {PERSONA_LABEL[persona.persona]}
-                      {persona.status === 'VERIFIED' && (
-                        <span className="ml-1 text-xs opacity-80">已认证</span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
-        )}
-        <p className="mt-2 text-xs text-faint">点一下切换主身份，首页和底栏随之变化。</p>
-        {switchTo.isError && <p className="mt-2 text-sm text-zhu">{errorText(switchTo.error)}</p>}
-      </section>
-
-      {(me.isMinor || primary?.persona === 'STUDENT') && <GuardianInvite userId={me.id} />}
-
-      {(hasTeach || hasManage || hasOrg) && (
-        <section className="mt-6 px-4 lg:hidden">
-          <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
-          <ul className="card-flat divide-y divide-line">
-            {[
-              hasTeach ? (['教师工作台', '/teach'] as [string, string]) : null,
-              hasManage ? (['学校与乐团管理', '/manage'] as [string, string]) : null,
-              hasOrg ? (['机构中心', '/org'] as [string, string]) : null,
-            ]
-              .filter((x): x is [string, string] => x !== null)
-              .map(([label, href]) => (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
-                  >
-                    {label}
-                    <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        </section>
+      {me.isMinor ? (
+        <>
+          {workbench}
+          {learningSection}
+          <section className="mt-6 px-4">
+            <h2 className="title mb-2 text-[1.0625rem]">常用</h2>
+            <LinkList links={MINOR_COMMON.map((k) => ME_LINKS[k])} />
+          </section>
+          {guardian}
+          <details className="group mt-6 px-4">
+            <summary className="card-flat flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">更多成长档案</span>
+                <span className="mt-0.5 block text-xs text-faint">
+                  履历、认证与学时、伴学、身份和其他设置
+                </span>
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-5 shrink-0 text-faint transition-transform group-open:rotate-90"
+              />
+            </summary>
+            {minorMoreGroups().map((g) => (
+              <div key={g.title} className="mt-5">
+                <h3 className="mb-2 text-sm font-semibold text-muted">{g.title}</h3>
+                <LinkList links={g.keys.map((k) => ME_LINKS[k])} />
+              </div>
+            ))}
+            {identity(true)}
+          </details>
+        </>
+      ) : (
+        <>
+          {teachFirst && workbench}
+          {identity(false)}
+          {guardian}
+          {!teachFirst && workbench}
+          {learningSection}
+          {ME_GROUPS.map((g) => (
+            <section key={g.title} className="mt-6 px-4">
+              <h2 className="title mb-2 text-[1.0625rem]">{g.title}</h2>
+              <LinkList links={g.keys.map((k) => ME_LINKS[k])} />
+            </section>
+          ))}
+        </>
       )}
 
-      <section className="mt-6 px-4">
-        <h2 className="title mb-2 text-[1.0625rem]">我的学习</h2>
-        {learning.data?.length ? (
-          <ul className="card-flat divide-y divide-line">
-            {learning.data.map((item) => (
-              <li key={item.course.id}>
-                <Link
-                  href={`/courses/${item.course.slug}`}
-                  className="flex items-center gap-3 px-4 py-3"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{item.course.title}</span>
-                    <span className="block text-xs text-faint">
-                      学完 {item.completedLessons}/{item.course.lessonCount} 课时 · 上次看到“
-                      {item.lastLessonTitle}”
-                    </span>
-                  </span>
-                  <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="card-flat px-4 py-4 text-sm text-muted">
-            还没有学习记录。
-            <Link href="/courses" className="font-semibold text-navy underline underline-offset-4">
-              去看看课程
-            </Link>
-          </p>
-        )}
-      </section>
-
-      <section className="mt-6 px-4">
-        <h2 className="title mb-2 text-[1.0625rem]">履历与档案</h2>
-        <ul className="card-flat divide-y divide-line">
-          {[
-            ['我的履历', '/me/resume'],
-            ['参演卡', '/me/participation-cards'],
-            ['署名确认', '/me/credits'],
-            ['认领', '/claim'],
-            ['认证与学时', '/me/certs'],
-            ['毕业与校友', '/me/alumni'],
-            ['年度回顾', '/me/annual-review'],
-          ].map(([label, href]) => (
-            <li key={href}>
-              <Link
-                href={href}
-                className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
-              >
-                {label}
-                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mt-6 px-4">
-        <h2 className="title mb-2 text-[1.0625rem]">伴学与共练</h2>
-        <ul className="card-flat divide-y divide-line">
-          {[
-            ['AI 伴学助手', '/companion'],
-            ['真人接力答疑', '/me/companion-handoffs'],
-            ['学习营与挑战', '/camps'],
-            ['直播课表', '/live'],
-          ].map(([label, href]) => (
-            <li key={href}>
-              <Link
-                href={href}
-                className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
-              >
-                {label}
-                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {!me.isMinor && (
-        <section className="mt-6 px-4">
-          <h2 className="title mb-2 text-[1.0625rem]">对接与市场</h2>
-          <ul className="card-flat divide-y divide-line">
-            {[
-              ['机会与投递', '/opportunities?tab=applied'],
-              ['需求单', '/requests'],
-              ['我的机构', '/org'],
-              ['作品市场', '/market'],
-              ['创作中心', '/studio'],
-            ].map(([label, href]) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
-                >
-                  {label}
-                  <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="mt-6 px-4">
-        <h2 className="title mb-2 text-[1.0625rem]">学堂设置</h2>
-        <ul className="card-flat divide-y divide-line">
-          {[
-            ['开通与兑换码', '/me/entitlements'],
-            ['打卡与印章册', '/checkin'],
-            ['隐私设置', '/me/privacy'],
-            ['审核与申诉', '/me/moderation'],
-          ].map(([label, href]) => (
-            <li key={href}>
-              <Link
-                href={href}
-                className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
-              >
-                {label}
-                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mt-6 px-4">
-        <h2 className="title mb-2 text-[1.0625rem]">账号与官网</h2>
-        <ul className="card-flat divide-y divide-line">
-          {[
-            ['资料与头像', siteHref('/me/profile', siteLocale)],
-            ['报名记录', siteHref('/me/registrations', siteLocale)],
-            ['订单', siteHref('/me/orders', siteLocale)],
-            ['会员', siteHref('/me/membership', siteLocale)],
-            ['账号与安全', siteHref('/me/security', siteLocale)],
-          ].map(([label, href]) => (
-            <li key={href}>
-              <a
-                href={href}
-                className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
-              >
-                {label}
-                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-              </a>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={() => logout.mutate()}
-          disabled={logout.isPending}
-          className="mt-6 h-12 w-full rounded-[3px] bg-white text-[0.9375rem] font-semibold text-zhu shadow-[inset_0_0_0_1px_var(--color-line)]"
-        >
-          退出登录
-        </button>
-      </section>
+      {account}
     </main>
+  );
+}
+
+function LinkList({ links }: { links: MeLink[] }) {
+  return (
+    <ul className="card-flat divide-y divide-line">
+      {links.map((link) => (
+        <li key={link.href}>
+          <Link
+            href={link.href}
+            className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-[0.9375rem]"
+          >
+            <span className="min-w-0">
+              <span className="block">{link.label}</span>
+              {link.hint && <span className="mt-0.5 block text-xs text-faint">{link.hint}</span>}
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
