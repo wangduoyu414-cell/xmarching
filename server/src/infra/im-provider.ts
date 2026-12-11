@@ -37,6 +37,10 @@ export interface ImProvider {
 }
 @Injectable()
 export class ImProviders {
+  /** Whether a usable IM adapter is wired (MOCK or TENCENT_IM, not OFF). */
+  get connected(): boolean {
+    return this.im.provider !== 'OFF';
+  }
   constructor(env: Env) {
     if (env.get('IM_PROVIDER') === 'TENCENT_IM') this.im = new TencentIm(env);
     else if (env.get('IM_PROVIDER') === 'OFF') {

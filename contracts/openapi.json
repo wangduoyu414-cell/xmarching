@@ -245421,13 +245421,38 @@
           "version": {
             "type": "integer",
             "minimum": 0
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Enabled and every hard external-provider dependency is connected"
+          },
+          "unavailableReason": {
+            "type": "string",
+            "enum": [
+              "FLAG_OFF",
+              "PROVIDER_OFF"
+            ],
+            "description": "Present only when available is false; FLAG_OFF takes priority"
+          },
+          "missingProviders": {
+            "type": "array",
+            "description": "Dependent but unconnected external providers (hard or soft); omitted when none. Reported even while the flag is off.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "IM",
+                "COMPANION",
+                "PAYMENT"
+              ]
+            }
           }
         },
         "required": [
           "key",
           "enabled",
           "description",
-          "version"
+          "version",
+          "available"
         ]
       },
       "FeatureFlagDtoListResponse": {

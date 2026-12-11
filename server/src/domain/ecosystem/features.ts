@@ -6,6 +6,10 @@ import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { FEATURE_DEFAULTS, FeatureKey } from './policy.catalog';
 import { FeatureFlagInputDto } from './identity.dto';
+import { ImProviders } from '../../infra/im-provider';
+import { CompanionProviders } from '../../infra/companion-provider';
+import { PaymentChannels } from '../payments/channels';
+import { featureAvailability, ProviderConnection } from './feature-availability';
 import { lockConfiguration } from '../site/configuration';
 
 export const FEATURE_LABELS: Record<FeatureKey, string> = {
@@ -38,7 +42,17 @@ export class EcosystemFeatures {
     private readonly audit: Audit,
     private readonly jobs: Jobs,
     private readonly cache: TaggedCache,
+    private readonly imProviders: ImProviders,
+    private readonly companionProviders: CompanionProviders,
+    private readonly paymentChannels: PaymentChannels,
   ) {}
+  private providerConnection(): ProviderConnection {
+    return {
+      IM: this.imProviders.connected,
+      COMPANION: this.companionProviders.connected,
+      PAYMENT: this.paymentChannels.connected,
+    };
+  }
   async enabled(key: FeatureKey) {
     return (await this.db.client.featureFlag.findUnique({ where: { key } }))?.enabled ?? false;
   }
@@ -48,13 +62,16 @@ export class EcosystemFeatures {
   }
   async list() {
     const rows = await this.db.client.featureFlag.findMany();
+    const connected = this.providerConnection();
     return (Object.keys(FEATURE_DEFAULTS) as FeatureKey[]).map((key) => {
       const row = rows.find((r) => r.key === key);
+      const enabled = row?.enabled ?? false;
       return {
         key,
-        enabled: row?.enabled ?? false,
+        enabled,
         description: FEATURE_LABELS[key],
         version: row?.version ?? 0,
+        ...featureAvailability(key, enabled, connected),
       };
     });
   }
@@ -87,6 +104,7 @@ export class EcosystemFeatures {
         enabled: row.enabled,
         description: FEATURE_LABELS[key as FeatureKey],
         version: row.version,
+        ...featureAvailability(key as FeatureKey, row.enabled, this.providerConnection()),
       };
     });
     if (key === 'learning') await this.cache.invalidate(['courses']);

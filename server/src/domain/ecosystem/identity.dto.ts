@@ -509,6 +509,23 @@ export class FeatureFlagDto {
   description!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   version!: number;
+  @ApiProperty({
+    type: 'boolean',
+    description: 'Enabled and every hard external-provider dependency is connected',
+  })
+  available!: boolean;
+  @ApiPropertyOptional({
+    enum: ['FLAG_OFF', 'PROVIDER_OFF'],
+    description: 'Present only when available is false; FLAG_OFF takes priority',
+  })
+  unavailableReason?: 'FLAG_OFF' | 'PROVIDER_OFF';
+  @ApiPropertyOptional({
+    enum: ['IM', 'COMPANION', 'PAYMENT'],
+    isArray: true,
+    description:
+      'Dependent but unconnected external providers (hard or soft); omitted when none. Reported even while the flag is off.',
+  })
+  missingProviders?: ('IM' | 'COMPANION' | 'PAYMENT')[];
 }
 
 export class FeatureFlagInputDto {

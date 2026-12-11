@@ -20490,6 +20490,15 @@ export interface components {
             enabled: boolean;
             description: string;
             version: number;
+            /** @description Enabled and every hard external-provider dependency is connected */
+            available: boolean;
+            /**
+             * @description Present only when available is false; FLAG_OFF takes priority
+             * @enum {string}
+             */
+            unavailableReason?: "FLAG_OFF" | "PROVIDER_OFF";
+            /** @description Dependent but unconnected external providers (hard or soft); omitted when none. Reported even while the flag is off. */
+            missingProviders?: ("IM" | "COMPANION" | "PAYMENT")[];
         };
         FeatureFlagDtoListResponse: {
             data: components["schemas"]["FeatureFlagDto"][];

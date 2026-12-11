@@ -1,5 +1,11 @@
 # 接口与数据规格变更记录
 
+## 2026-12-11 · 功能开关带上外部服务是否接通（E2-S）
+
+- `FeatureFlagDto`（公开 `GET /api/v1/features`、后台 `GET /api/admin/v1/features` 与 `PUT /api/admin/v1/features/{key}` 共用）新增三个字段（纯加法，原 `key`/`enabled`/`description`/`version` 不变）：必填 `available: boolean`（开关已打开且硬依赖的外部服务已接通）；可选 `unavailableReason: 'FLAG_OFF' | 'PROVIDER_OFF'`（仅 `available` 为 false 时给出，开关未开优先报 `FLAG_OFF`）；可选 `missingProviders: ('IM' | 'COMPANION' | 'PAYMENT')[]`（该开关依赖但未接通的外部服务，含部分依赖，无则不给此字段；开关未开时也照样给出，供后台打开前提醒）。
+- 依赖对照（服务端 `feature-availability.ts`）：`im` 硬依赖 `IM`、`companion` 硬依赖 `COMPANION`（未接通时 `available` 为 false）；`market`、`commercial` 部分依赖 `PAYMENT`（付款未接通时 `available` 不受影响，仅 `missingProviders` 列出 `PAYMENT`）；其余开关（含定位为同步课堂的 `live`）无依赖。接通判断复用现有配置对应的 Provider 只读 getter：`IM_PROVIDER` 为 `MOCK`/`TENCENT_IM`、`COMPANION_MODE` 为 `MOCK`/`DASHSCOPE`、`PAYMENT_MODE` 为 `MOCK`/`GATEWAY` 时视为接通，其余（`OFF`）为未接通。
+- 开关的开关逻辑不变：后台 `PUT` 仍可在服务未接通时打开开关，返回值如实标 `available: false`、`unavailableReason: 'PROVIDER_OFF'`；是否二次确认由后台前端决定。
+
 ## 2026-12-10 · 市场作品文件支持 3D 时间轴 JSON（B7-S）
 
 - `MARKET_ASSET` 上传新增允许 `application/json`（设置 `upload.limits.MARKET_ASSET.mime` 增加该类型；存量环境由数据迁移 `20261210020000_market_timeline_json` 幂等追加，不覆盖运营改过的其他字段，设置行不存在时不做任何事；新环境由 seed 默认值带上）。JSON 单独限 2 MiB（代码内判断，取设置总上限与 2 MiB 的较小者），上传确认时读取完整文件并按 `TIMELINE_SCHEMA`（XM_TIMELINE_V1）校验，非法 JSON、非时间轴或超限拒绝（`FILE_TYPE_NOT_ALLOWED` / `FILE_TOO_LARGE`）。PDF、GLB 行为不变。

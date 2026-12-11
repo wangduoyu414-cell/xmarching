@@ -26,8 +26,15 @@ export interface CompanionProvider {
 }
 @Injectable()
 export class CompanionProviders {
+  readonly mode: 'MOCK' | 'OFF' | 'DASHSCOPE';
+  /** Whether a usable companion adapter is wired (MOCK or DASHSCOPE, not OFF). */
+  get connected(): boolean {
+    return this.mode !== 'OFF';
+  }
   constructor(env: Env) {
-    if (env.get('COMPANION_MODE') === 'DASHSCOPE') {
+    const mode = env.get('COMPANION_MODE');
+    this.mode = mode === 'DASHSCOPE' ? 'DASHSCOPE' : mode === 'OFF' ? 'OFF' : 'MOCK';
+    if (mode === 'DASHSCOPE') {
       const adapter = new DashscopeCompanion({
         baseUrl: env.get('COMPANION_BASE_URL'),
         apiKey: env.get('COMPANION_API_KEY'),

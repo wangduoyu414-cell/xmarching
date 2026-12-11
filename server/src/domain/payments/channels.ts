@@ -19,6 +19,10 @@ export class PaymentChannels {
   get mode() {
     return this.env.get('PAYMENT_MODE');
   }
+  /** Whether payments are wired (MOCK or GATEWAY, not OFF). */
+  get connected() {
+    return this.mode === 'MOCK' || this.mode === 'GATEWAY';
+  }
   get gateways(): PaymentGateway[] {
     return [this.ali, this.wx];
   }
