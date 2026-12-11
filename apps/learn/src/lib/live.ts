@@ -69,10 +69,30 @@ export function micStatusText(
   return avEnabled ? MIC_LABEL[status] : null;
 }
 
-/** 谁在审弹幕。直播数据里还没有主讲和助教的名字（FR-60），先说身份和人数 */
-export function liveReviewers(session: Pick<LiveSession, 'assistantIds'>): string {
-  const n = new Set(session.assistantIds).size;
-  return n > 0 ? `主讲老师和 ${n} 位助教` : '主讲老师';
+/** 服务端查不到账号或账号已停用时给的名字（FR-60），这时只说身份 */
+const DISABLED_NAME = '已停用用户';
+
+/** 主讲老师的显示名（FR-60）；账号已停用时返回 null，界面上就不点名 */
+export function liveHostName(session: Pick<LiveSession, 'host'>): string | null {
+  return session.host.name === DISABLED_NAME ? null : session.host.name;
+}
+
+/**
+ * 谁在审弹幕（B11、FR-60）：主讲和本场助教的显示名，由服务端按学校名单的口径给（未成年人打码）。
+ * 助教超过两位时只列前两位再说人数，免得一行太长；同一个人只算一次。
+ */
+export function liveReviewers(session: Pick<LiveSession, 'host' | 'assistants'>): string {
+  const hostName = liveHostName(session);
+  const host = hostName ? `主讲${hostName}` : '主讲老师';
+  const seen = new Set([session.host.userId]);
+  const names = session.assistants.flatMap((a) => {
+    if (seen.has(a.userId) || a.name === DISABLED_NAME) return [];
+    seen.add(a.userId);
+    return [a.name];
+  });
+  if (!names.length) return host;
+  if (names.length <= 2) return `${host}和助教${names.join('、')}`;
+  return `${host}和${names.slice(0, 2).join('、')}等 ${names.length} 位助教`;
 }
 
 export const SCOPE_LABEL: Record<LiveSession['audienceScope']['scopeType'], string> = {

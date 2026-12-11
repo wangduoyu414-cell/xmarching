@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LIVE_AV_ENABLED,
+  liveHostName,
   liveModeLabel,
   liveReviewers,
   liveRoleLabel,
@@ -43,13 +44,47 @@ describe('B11：学堂没有音视频能力时，直播间如实说明', () => {
   });
 });
 
-describe('liveReviewers：告诉学员谁在审弹幕', () => {
-  it('没有助教时只有主讲老师', () => {
-    expect(liveReviewers({ assistantIds: [] })).toBe('主讲老师');
+describe('liveReviewers：告诉学员谁在审弹幕（FR-60 给了名字）', () => {
+  const host = { userId: 'h', name: '王老师' };
+  const ta = (userId: string, name: string) => ({ userId, name });
+
+  it('没有助教时只写主讲', () => {
+    expect(liveReviewers({ host, assistants: [] })).toBe('主讲王老师');
   });
 
-  it('有助教时写人数，重复的 id 只算一次', () => {
-    expect(liveReviewers({ assistantIds: ['a'] })).toBe('主讲老师和 1 位助教');
-    expect(liveReviewers({ assistantIds: ['a', 'b', 'a'] })).toBe('主讲老师和 2 位助教');
+  it('一两位助教时列名字，同一个人只算一次', () => {
+    expect(liveReviewers({ host, assistants: [ta('a', '李老师')] })).toBe('主讲王老师和助教李老师');
+    expect(
+      liveReviewers({
+        host,
+        assistants: [ta('a', '李老师'), ta('b', '张老师'), ta('a', '李老师')],
+      }),
+    ).toBe('主讲王老师和助教李老师、张老师');
+    expect(liveReviewers({ host, assistants: [ta('h', '王老师')] })).toBe('主讲王老师');
+  });
+
+  it('助教多时只列前两位再说人数', () => {
+    expect(
+      liveReviewers({
+        host,
+        assistants: [ta('a', '李老师'), ta('b', '张老师'), ta('c', '陈老师')],
+      }),
+    ).toBe('主讲王老师和李老师、张老师等 3 位助教');
+  });
+
+  it('账号已停用的不点名', () => {
+    expect(
+      liveReviewers({
+        host: { userId: 'h', name: '已停用用户' },
+        assistants: [ta('a', '已停用用户'), ta('b', '张老师')],
+      }),
+    ).toBe('主讲老师和助教张老师');
+  });
+});
+
+describe('liveHostName：列表和直播间顶部写主讲是谁', () => {
+  it('有名字就写名字，账号已停用返回 null，不点名', () => {
+    expect(liveHostName({ host: { userId: 'h', name: '王老师' } })).toBe('王老师');
+    expect(liveHostName({ host: { userId: 'h', name: '已停用用户' } })).toBeNull();
   });
 });

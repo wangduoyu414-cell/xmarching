@@ -1,12 +1,19 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { CalendarClock, ChevronRight, PlayCircle, Radio } from 'lucide-react';
+import { CalendarClock, ChevronRight, PlayCircle, Radio, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { type CSSProperties, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { LIVE_STATUS, type LiveSession, liveWindow, SCOPE_LABEL, useLiveList } from '@/lib/live';
+import {
+  LIVE_STATUS,
+  type LiveSession,
+  liveHostName,
+  liveWindow,
+  SCOPE_LABEL,
+  useLiveList,
+} from '@/lib/live';
 import { useMe } from '@/lib/session';
 
 type Filter = 'ALL' | 'LIVE' | 'SCHEDULED' | 'REPLAY_READY';
@@ -111,6 +118,7 @@ function LiveCard({ session }: { session: LiveSession }) {
   const scope = SCOPE_LABEL[session.audienceScope.scopeType] ?? session.audienceScope.scopeType;
   const isLive = session.status === 'LIVE';
   const hasReplay = session.status === 'REPLAY_READY' && Boolean(session.replayLessonId);
+  const host = liveHostName(session);
 
   return (
     <article className="card-flat overflow-hidden px-4 py-4">
@@ -135,6 +143,12 @@ function LiveCard({ session }: { session: LiveSession }) {
         <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-faint" />
         <span>{liveWindow(session.startAt, session.endAt)}（北京时间）</span>
       </p>
+      {host && (
+        <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
+          <UserRound aria-hidden="true" className="size-4 shrink-0 text-faint" />
+          <span className="min-w-0 truncate">主讲 {host}</span>
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Link
           href={`/live/${session.id}`}

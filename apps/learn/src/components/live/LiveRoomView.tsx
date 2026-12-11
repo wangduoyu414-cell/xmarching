@@ -21,6 +21,7 @@ import {
   ShieldAlert,
   Square,
   UserCheck,
+  UserRound,
   UserX,
   Users,
   VolumeX,
@@ -42,6 +43,7 @@ import {
   liveModeLabel,
   liveReviewers,
   liveRoleLabel,
+  liveHostName,
   liveWindow,
   micStatusText,
   SCOPE_LABEL,
@@ -357,6 +359,7 @@ export function LiveRoomView({ id }: { id: string }) {
 
   const st = LIVE_STATUS[s.status];
   const scope = SCOPE_LABEL[s.audienceScope.scopeType] ?? s.audienceScope.scopeType;
+  const host = liveHostName(s);
   const allMessages = messages.data?.items ?? [];
   const approvedMessages = allMessages.filter((m) => m.status === 'APPROVED');
   const pendingMessages = allMessages.filter((m) => m.status === 'PENDING_REVIEW');
@@ -408,6 +411,12 @@ export function LiveRoomView({ id }: { id: string }) {
               <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-faint" />
               <span>{liveWindow(s.startAt, s.endAt)}（北京时间）</span>
             </p>
+            {host && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
+                <UserRound aria-hidden="true" className="size-4 shrink-0 text-faint" />
+                <span className="min-w-0 truncate">主讲 {host}</span>
+              </p>
+            )}
             {!LIVE_AV_ENABLED && (
               <div className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2.5 text-teng-deep">
                 <VolumeX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -943,9 +952,7 @@ export function LiveRoomView({ id }: { id: string }) {
                   {attendance.data!.items.map((a) => (
                     <li key={a.id} className="space-y-1.5 py-2.5 first:pt-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-num font-semibold text-ink">
-                          学员 {a.userId.slice(-6)}
-                        </span>
+                        <span className="truncate font-semibold text-ink">{a.userName}</span>
                         <span className="shrink-0 text-muted">
                           {a.presentSeconds}s · {a.checkedIn ? '已签到' : '未签'}
                           {micStatusText(a.micStatus) && ` · ${micStatusText(a.micStatus)}`}
