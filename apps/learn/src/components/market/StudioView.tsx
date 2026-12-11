@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { parseTimelineV1, TimelineFormatError } from '@xmarching/timeline';
 import { clsx } from 'clsx';
+import { CircleCheck, FilePlus2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
@@ -11,9 +12,16 @@ import { AppBar } from '@/components/AppBar';
 import { EvidencePicker, type Uploaded } from '@/components/records/Evidence';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { uploadMedia } from '@/lib/homework';
 import { type Creator, ITEM_STATUS, KIND, type MarketItem } from '@/lib/market';
 import { money } from '@/lib/matching';
 import { useMe } from '@/lib/session';
+import {
+  TIMELINE_FILE_MAX_BYTES,
+  timelineFileName,
+  timelineFileText,
+  timelineSaveError,
+} from '@/lib/timeline-file';
 
 const Timeline3DPlayer = dynamic(
   () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
@@ -360,6 +368,9 @@ function Items({ creator }: { creator: Creator }) {
   );
 }
 
+/** 一件作品最多带几个文件（“上传作品文件”和“存为作品文件”共用） */
+const MAX_ITEM_FILES = 20;
+
 function ItemForm({
   creator,
   item,
@@ -468,9 +479,16 @@ function ItemForm({
         onChange={setFiles}
         purpose="MARKET_ASSET"
         label="上传作品文件"
-        max={20}
+        max={MAX_ITEM_FILES}
       />
-      {(kind === 'TIMELINE_3D' || kind === 'DRILL') && <TimelinePreviewBox kind={kind} />}
+      {(kind === 'TIMELINE_3D' || kind === 'DRILL') && (
+        <TimelinePreviewBox
+          kind={kind}
+          title={title}
+          files={files}
+          onAdd={(file) => setFiles((prev) => [...prev, file])}
+        />
+      )}
       {save.isError && <p className="text-zhu">{errorText(save.error)}</p>}
       <div className="flex flex-wrap gap-2">
         <button
@@ -498,16 +516,35 @@ function ItemForm({
   );
 }
 
-/** 创作者 3D 时间轴预演（XM_TIMELINE_V1 JSON 校验与实时三维预览） */
-function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
+/**
+ * 创作者 3D 时间轴预演（XM_TIMELINE_V1 JSON 校验与实时三维预览）。
+ * 校验通过后可“存为作品文件”（B7-F）：和“上传作品文件”走同一个上传函数，服务端会再校验一遍；
+ * 同一内容只传一次，从文件列表里去掉后再点，直接把传过的文件放回去。
+ */
+function TimelinePreviewBox({
+  kind,
+  title,
+  files,
+  onAdd,
+}: {
+  kind: MarketItem['kind'];
+  title: string;
+  files: Uploaded[];
+  onAdd: (file: Uploaded) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [progress, setProgress] = useState<number | null>(null);
+  const [failure, setFailure] = useState<{ text: string; message: string } | null>(null);
+  /** 已经传过的内容 → 对应的作品文件 */
+  const [uploaded, setUploaded] = useState<ReadonlyMap<string, Uploaded>>(() => new Map());
   const parsed = useMemo(() => {
     const trimmed = raw.trim();
     if (!trimmed) return null;
     try {
       const json: unknown = JSON.parse(trimmed);
-      return { ok: true as const, data: parseTimelineV1(json) };
+      return { ok: true as const, data: parseTimelineV1(json), text: timelineFileText(json) };
     } catch (error) {
       if (error instanceof TimelineFormatError) return { ok: false as const, error: error.message };
       return {
@@ -516,6 +553,52 @@ function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
       };
     }
   }, [raw]);
+  const known = parsed?.ok ? uploaded.get(parsed.text) : undefined;
+  const savedFile = known && files.some((f) => f.id === known.id) ? known : null;
+  const full = files.length >= MAX_ITEM_FILES;
+
+  async function save(text: string) {
+    const again = uploaded.get(text);
+    if (again) {
+      if (!files.some((f) => f.id === again.id)) onAdd(again);
+      return;
+    }
+    const name = timelineFileName(title);
+    const file = new File([text], name, { type: 'application/json' });
+    if (file.size > TIMELINE_FILE_MAX_BYTES) {
+      setFailure({ text, message: '时间轴超过 2 MB，精简后再存。' });
+      return;
+    }
+    setFailure(null);
+    setProgress(0);
+    try {
+      const id = await uploadMedia(file, name, setProgress, 'MARKET_ASSET');
+      const saved = { id, name };
+      setUploaded((prev) => new Map(prev).set(text, saved));
+      onAdd(saved);
+    } catch (error) {
+      setFailure({ text, message: timelineSaveError(error) });
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  /** 内容换了，“文件太大”的提示就不再适用 */
+  function edit(text: string) {
+    setLoadError('');
+    setRaw(text);
+  }
+
+  async function load(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > TIMELINE_FILE_MAX_BYTES) {
+      setLoadError('时间轴文件不能超过 2 MB。');
+      return;
+    }
+    edit(await file.text());
+  }
 
   return (
     <div className="rounded-[4px] border border-line bg-surface/50 px-3.5 py-3">
@@ -524,13 +607,13 @@ function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
           <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
             3D 时间轴预演（XM_TIMELINE_V1）
             <span className="tag" style={{ ['--tag' as string]: 'var(--color-muted)' }}>
-              仅预览
+              本机校验
             </span>
           </p>
           <p className="text-xs text-muted">
-            这里只做上架前的本地校验与预览，
-            <strong className="font-semibold text-ink">不会随作品保存</strong>
-            。作品文件请在上方上传（目前支持 PDF 拍点表、GLB 模型）。
+            这里在本机校验和预览，
+            <strong className="font-semibold text-ink">校验通过后可存为作品文件</strong>
+            ，和上方上传的 PDF 拍点表、GLB 模型一起随作品保存。
           </p>
         </div>
         <button
@@ -545,18 +628,27 @@ function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
         <div className="mt-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted">支持 XM_TIMELINE_V1 队形与示范员关键帧</span>
-            <div className="flex gap-2">
+            <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => setRaw(SAMPLE_TIMELINE_JSON)}
+                onClick={() => edit(SAMPLE_TIMELINE_JSON)}
                 className="text-xs font-semibold text-navy underline underline-offset-2"
               >
                 载入示例 JSON
               </button>
+              <label className="cursor-pointer text-xs font-semibold text-navy underline underline-offset-2">
+                从文件载入
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(event) => void load(event.currentTarget)}
+                  className="sr-only"
+                />
+              </label>
               {raw && (
                 <button
                   type="button"
-                  onClick={() => setRaw('')}
+                  onClick={() => edit('')}
                   className="text-xs text-muted hover:text-ink"
                 >
                   清空
@@ -566,13 +658,50 @@ function TimelinePreviewBox({ kind }: { kind: MarketItem['kind'] }) {
           </div>
           <textarea
             value={raw}
-            onChange={(e) => setRaw(e.target.value)}
+            onChange={(e) => edit(e.target.value)}
             rows={5}
             spellCheck={false}
             placeholder='{"format":"XM_TIMELINE_V1","bpm":100,"beatsPerBar":4,"totalBeats":16,...}'
             className="block w-full rounded-[3px] border border-line bg-paper px-3 py-2 font-mono text-xs text-ink"
           />
+          {loadError && <p className="text-xs text-zhu">{loadError}</p>}
           {parsed && !parsed.ok && <p className="text-xs text-zhu">{parsed.error}</p>}
+          {parsed && parsed.ok && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              {savedFile ? (
+                <p className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-lv-deep">
+                  <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="truncate">已存为作品文件：{savedFile.name}</span>
+                </p>
+              ) : (
+                <>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-lv-deep">
+                    <CircleCheck aria-hidden="true" className="size-4" />
+                    校验通过
+                  </p>
+                  <button
+                    type="button"
+                    disabled={progress !== null || full}
+                    onClick={() => void save(parsed.text)}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    <FilePlus2 aria-hidden="true" className="size-4" />
+                    {progress === null ? '存为作品文件' : `上传中 ${Math.round(progress * 100)}%`}
+                  </button>
+                </>
+              )}
+              {!savedFile && full && (
+                <p className="w-full text-xs text-muted">
+                  作品文件已经有 {MAX_ITEM_FILES} 个，先在上面去掉一个再存。
+                </p>
+              )}
+              {failure?.text === parsed.text && (
+                <p role="alert" className="w-full text-xs text-zhu">
+                  {failure.message}
+                </p>
+              )}
+            </div>
+          )}
           {parsed && parsed.ok && (
             <div className="overflow-hidden rounded-[4px] border border-line bg-paper">
               <Timeline3DPlayer
