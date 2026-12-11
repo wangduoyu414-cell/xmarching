@@ -758,7 +758,7 @@ function EditorInner() {
           </span>
         </div>
         <p className="mt-1.5 text-xs text-muted" role="status">
-          草稿自动保存在本机（键带作品标识“{workId}”），刷新不丢。
+          草稿自动存在这台设备上，刷新不丢。
           {savedAt ? ` 上次保存 ${savedAt.toLocaleTimeString('zh-CN')}` : ''}
           {notice ? ` ${notice}` : ''}
         </p>
