@@ -188,6 +188,9 @@ export function beatMs(bpm: number, speedPercent = 100): number {
   return 60_000 / (bpm * (speedPercent / 100));
 }
 
+export { CSV_COLUMNS, CsvFormatError, csvToTimeline, timelineToCsv } from './csv';
+export type { CsvTimelineMeta } from './csv';
+
 export interface TimelineField {
   width: number;
   depth: number;
