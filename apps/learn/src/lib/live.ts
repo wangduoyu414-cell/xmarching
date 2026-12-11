@@ -4,8 +4,9 @@
  * 但学堂还没有接入任何音视频 SDK，见 LIVE_AV_ENABLED。
  */
 import { useQuery } from '@tanstack/react-query';
-import type { ResponseData } from '@xmarching/api-types';
+import type { ResponseData, Schemas } from '@xmarching/api-types';
 import { api, call, type Me } from './client';
+import { beijingInputToIso, type ManagedMember, type ScopeRole } from './teach';
 
 export type LiveSession = ResponseData<'/api/v1/live/{id}', 'get'>;
 export type LiveJoin = ResponseData<'/api/v1/live/{id}/join', 'post'>;
@@ -150,4 +151,251 @@ export function useLiveSession(id: string, me: Me | null | undefined, poll = fal
     enabled: Boolean(me && id),
     refetchInterval: poll ? 8000 : false,
   });
+}
+
+// ---------------------------------------------------------------------------
+// B17：老师在学堂排直播、指定助教。规则以服务端 `live.ts` 的 save() 为准：
+// 排的人必须自己主讲，并且能管这个乐团（管理员、教练）或学习营（负责人），未成年账号不行；
+// 助教去重、不含主讲、最多 10 位，必须是本范围里的成年成员；结束晚于开始、晚于现在，一场最长 24 小时。
+
+export type LiveSessionInput = Schemas['LiveSessionInputDto'];
+export type LiveSessionPatch = Schemas['LiveSessionPatchDto'];
+
+/** 排直播的范围：工作台里选中的乐团或学习营 */
+export type LiveScope = { type: 'TEAM' | 'CAMP'; id: string };
+
+export const LIVE_MAX_MINUTES = 24 * 60;
+export const LIVE_MAX_ASSISTANTS = 10;
+/** 表单里的“时长”快捷键（分钟） */
+export const LIVE_DURATIONS = [45, 60, 90, 120] as const;
+
+/** 能不能在这个范围排直播。声部长能进工作台，但服务端不让排直播 */
+export function canScheduleLive(
+  roles: Pick<ScopeRole, 'scopeType' | 'scopeId' | 'role'>[],
+  scope: LiveScope,
+  me: Pick<Me, 'isMinor'> | null | undefined,
+): boolean {
+  if (!me || me.isMinor) return false;
+  return roles.some((r) =>
+    scope.type === 'TEAM'
+      ? r.scopeType === 'TEAM' &&
+        r.scopeId === scope.id &&
+        (r.role === 'TEAM_ADMIN' || r.role === 'TEAM_COACH')
+      : r.scopeType === 'CAMP' && r.scopeId === scope.id && r.role === 'CAMP_HEAD',
+  );
+}
+
+const BEIJING_MS = 8 * 3_600_000;
+/** 只认 datetime-local 的完整格式；空串之类交给 Date.parse 会被宽松解析成怪数字 */
+const INPUT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const inputMs = (value: string) => (INPUT_RE.test(value) ? Date.parse(`${value}:00Z`) : NaN);
+
+/** 带时区的时间转成北京时间的 datetime-local 值（YYYY-MM-DDTHH:mm）；不合法时给空串 */
+export function isoToBeijingInput(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? new Date(ms + BEIJING_MS).toISOString().slice(0, 16) : '';
+}
+
+/** datetime-local 值往后推几分钟，与本机时区无关；不合法时给空串 */
+export function addMinutesInput(value: string, minutes: number): string {
+  const ms = inputMs(value);
+  return Number.isFinite(ms) ? new Date(ms + minutes * 60_000).toISOString().slice(0, 16) : '';
+}
+
+/** 两个 datetime-local 值相差几分钟；有一个不合法时为 null */
+export function inputMinutes(start: string, end: string): number | null {
+  const a = inputMs(start);
+  const b = inputMs(end);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 60_000) : null;
+}
+
+export type LiveForm = {
+  title: string;
+  /** 北京时间，datetime-local 格式 */
+  start: string;
+  end: string;
+  /** 空串表示不绑定课程 */
+  courseId: string;
+  assistantIds: string[];
+  allowBulletComments: boolean;
+};
+
+/** 新排一场的默认值：明天 19:00 开始，1 小时，允许弹幕 */
+export function liveFormDefaults(now: number = Date.now()): LiveForm {
+  const day = new Date(now + BEIJING_MS + 86_400_000).toISOString().slice(0, 10);
+  const start = `${day}T19:00`;
+  return {
+    title: '',
+    start,
+    end: addMinutesInput(start, 60),
+    courseId: '',
+    assistantIds: [],
+    allowBulletComments: true,
+  };
+}
+
+export function liveFormFromSession(
+  session: Pick<
+    LiveSession,
+    'title' | 'startAt' | 'endAt' | 'courseId' | 'assistantIds' | 'allowBulletComments'
+  >,
+): LiveForm {
+  return {
+    title: session.title,
+    start: isoToBeijingInput(session.startAt),
+    end: isoToBeijingInput(session.endAt),
+    courseId: session.courseId ?? '',
+    assistantIds: [...new Set(session.assistantIds)],
+    allowBulletComments: session.allowBulletComments,
+  };
+}
+
+export type LiveFormErrors = Partial<Record<'title' | 'time' | 'assistants', string>>;
+
+/** 前端先拦一遍，说清楚哪里不对；最终以服务端为准 */
+export function liveFormErrors(form: LiveForm, now: number = Date.now()): LiveFormErrors {
+  const errors: LiveFormErrors = {};
+  const title = form.title.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if (!title) errors.title = '写个标题，学员在直播课表里靠它认出这一场。';
+  else if (title.length > 200) errors.title = '标题最多 200 个字。';
+
+  const minutes = inputMinutes(form.start, form.end);
+  if (minutes === null) errors.time = '开始和结束时间都要填。';
+  else if (minutes <= 0) errors.time = '结束时间要晚于开始时间。';
+  else if (minutes > LIVE_MAX_MINUTES) errors.time = '一场直播最长 24 小时，太长的分成几场排。';
+  else if (inputMs(form.end) - BEIJING_MS <= now) errors.time = '结束时间已经过了，改到以后。';
+
+  const assistants = new Set(form.assistantIds).size;
+  if (assistants > LIVE_MAX_ASSISTANTS)
+    errors.assistants = `助教最多 ${LIVE_MAX_ASSISTANTS} 位，现在选了 ${assistants} 位。`;
+  return errors;
+}
+
+function assistantIdsFor(ids: string[], hostUserId: string): string[] {
+  return [...new Set(ids)].filter((id) => id && id !== hostUserId);
+}
+
+/** 新排一场：自己主讲；连麦只能邀请（B11，学堂还没有音视频），回放不许下载 */
+export function liveCreateBody(
+  form: LiveForm,
+  scope: LiveScope,
+  hostUserId: string,
+): LiveSessionInput {
+  return {
+    title: form.title.trim(),
+    hostUserId,
+    assistantIds: assistantIdsFor(form.assistantIds, hostUserId),
+    audienceScope: { scopeType: scope.type, scopeId: scope.id },
+    startAt: beijingInputToIso(form.start),
+    endAt: beijingInputToIso(form.end),
+    allowBulletComments: form.allowBulletComments,
+    inviteOnlyMic: true,
+    replayDownload: false,
+    ...(form.courseId ? { courseId: form.courseId } : {}),
+  };
+}
+
+/** 修改：只发表单里能改的几项和 version，连麦、回放下载等后台设过的不动；课程传空串即解除绑定 */
+export function livePatchBody(
+  form: LiveForm,
+  session: Pick<LiveSession, 'version' | 'hostUserId'>,
+): LiveSessionPatch {
+  return {
+    version: session.version,
+    title: form.title.trim(),
+    assistantIds: assistantIdsFor(form.assistantIds, session.hostUserId),
+    startAt: beijingInputToIso(form.start),
+    endAt: beijingInputToIso(form.end),
+    allowBulletComments: form.allowBulletComments,
+    courseId: form.courseId,
+  };
+}
+
+/** 工作台“直播”标签：只看这个乐团或学习营的场次，分成正在直播、即将开始、已结束或取消（最近 5 场） */
+export function scopeLiveSessions<
+  T extends Pick<LiveSession, 'audienceScope' | 'status' | 'startAt'>,
+>(items: T[], scope: LiveScope): { live: T[]; upcoming: T[]; past: T[] } {
+  const mine = items.filter(
+    (s) => s.audienceScope.scopeType === scope.type && s.audienceScope.scopeId === scope.id,
+  );
+  const byStart = (a: T, b: T) => Date.parse(a.startAt) - Date.parse(b.startAt);
+  return {
+    live: mine.filter((s) => s.status === 'LIVE').sort(byStart),
+    upcoming: mine.filter((s) => s.status === 'SCHEDULED').sort(byStart),
+    past: mine
+      .filter((s) => s.status !== 'LIVE' && s.status !== 'SCHEDULED')
+      .sort((a, b) => byStart(b, a))
+      .slice(0, 5),
+  };
+}
+
+export type LiveCandidate = { userId: string; name: string; note: string };
+
+/** 能当助教的人：本团已确认的老师、教练、团长、工作人员（服务端还会挡掉未成年账号） */
+const ASSISTANT_ROLE: Partial<Record<ManagedMember['role'], string>> = {
+  TEACHER: '老师',
+  COACH: '教练',
+  LEADER: '团长',
+  STAFF: '工作人员',
+};
+const ROLE_RANK = Object.keys(ASSISTANT_ROLE);
+
+/**
+ * 助教候选：按老师、教练、团长、工作人员排，同一个人只出现一次，不含主讲自己。
+ * 编辑时已经是助教、但不在名单里的人（比如运营在后台加的）也保留，免得一保存就被悄悄去掉。
+ */
+export function assistantCandidates(
+  members: Pick<ManagedMember, 'userId' | 'nickname' | 'role' | 'status'>[],
+  hostUserId: string,
+  current: { userId: string; name: string }[] = [],
+): LiveCandidate[] {
+  const out = new Map<string, LiveCandidate & { rank: number }>();
+  for (const m of members) {
+    const note = ASSISTANT_ROLE[m.role];
+    if (!note || !m.userId || m.userId === hostUserId || m.status !== 'CONFIRMED') continue;
+    const rank = ROLE_RANK.indexOf(m.role);
+    const old = out.get(m.userId);
+    if (!old || rank < old.rank)
+      out.set(m.userId, { userId: m.userId, name: m.nickname || '未填名字', note, rank });
+  }
+  for (const p of current)
+    if (p.userId !== hostUserId && !out.has(p.userId))
+      out.set(p.userId, { ...p, note: '现任助教', rank: ROLE_RANK.length });
+  return [...out.values()].sort((a, b) => a.rank - b.rank).map(({ rank: _rank, ...c }) => c);
+}
+
+/** 工作台直播标签用：最近 100 场（按开始时间倒序，未开始的排在最前），再按范围筛 */
+export function useLiveSchedule(me: Me | null | undefined) {
+  return useQuery({
+    queryKey: ['live-sessions', 'recent-100'],
+    queryFn: () => call(() => api.GET('/api/v1/live', { params: { query: { pageSize: 100 } } })),
+    enabled: Boolean(me),
+  });
+}
+
+/** 能绑定的课程：服务端只认本人是授课老师的课，先查自己的人物页拿到老师档案 */
+export function useTeacherCourses(me: Me | null | undefined) {
+  const person = useQuery({
+    queryKey: ['me-person'],
+    queryFn: () => call(() => api.GET('/api/v1/me/person')),
+    enabled: Boolean(me),
+    retry: false,
+  });
+  const expertId = person.data?.expertId;
+  const courses = useQuery({
+    queryKey: ['courses', 'teacher', expertId],
+    queryFn: async () =>
+      (
+        await call(() =>
+          api.GET('/api/v1/courses', {
+            params: { query: { teacherId: expertId!, pageSize: 100 } },
+          }),
+        )
+      ).items,
+    enabled: Boolean(expertId),
+  });
+  return {
+    loading: person.isLoading || courses.isLoading,
+    items: expertId ? (courses.data ?? []) : [],
+  };
 }

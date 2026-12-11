@@ -1,11 +1,13 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { ChevronRight, Radio, Settings2 } from 'lucide-react';
+import { ChevronRight, Settings2 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import type { Me } from '@/lib/client';
+import { canScheduleLive } from '@/lib/live';
 import { useMe } from '@/lib/session';
 import { canManage, ROLE_LABEL, useScopes, workScopes, type WorkScope } from '@/lib/teach';
 import { AttendancePanel } from './AttendancePanel';
@@ -14,15 +16,24 @@ import { CompanionHandoffsPanel } from './CompanionHandoffsPanel';
 import { GraduationPanel } from './GraduationPanel';
 import { HomeworkPanel } from './HomeworkPanel';
 import { LeaveInbox } from './LeaveInbox';
+import { LivePanel } from './LivePanel';
 import { ReviewQueue } from './ReviewQueue';
 import { TeachingReportsPanel } from './TeachingReportsPanel';
 
 /**
  * 教师工作台（10 号计划 WP2.14、09 §2.1 `/learn/teach`）：电脑优先，手机也能处理。
  * 乐团：本周出勤（逐人）、待批请假、本团作业、待点评；学习营：名单、营内作业、待点评。
- * 成员、声部、邀请码在“学校与乐团管理”。
+ * 两者都有“直播”标签（B17）：排直播、指定助教、修改和取消。成员、声部、邀请码在“学校与乐团管理”。
  */
-export function TeachHome({ initial }: { initial?: string }) {
+export function TeachHome({
+  initial,
+  initialTab,
+  highlight,
+}: {
+  initial?: string;
+  initialTab?: string;
+  highlight?: string;
+}) {
   const { me, loading } = useMe();
   const scopes = useScopes(me);
   const [picked, setPicked] = useState<string | null>(initial ?? null);
@@ -65,13 +76,6 @@ export function TeachHome({ initial }: { initial?: string }) {
                 );
               })}
             <div className="ml-auto flex flex-wrap items-center gap-3">
-              <Link
-                href="/live"
-                className="inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-navy hover:underline"
-              >
-                <Radio aria-hidden="true" className="size-4" />
-                直播排课
-              </Link>
               {canManage(scopes.data ?? []) && (
                 <Link
                   href="/manage"
@@ -84,7 +88,13 @@ export function TeachHome({ initial }: { initial?: string }) {
             </div>
           </div>
           {scope ? (
-            <ScopeBoard scope={scope} />
+            <ScopeBoard
+              scope={scope}
+              me={me}
+              canSchedule={canScheduleLive(scopes.data ?? [], scope, me)}
+              initialTab={initialTab}
+              highlight={highlight}
+            />
           ) : (
             <Empty
               title="还没有你带的乐团或学习营"
@@ -104,18 +114,46 @@ export function TeachHome({ initial }: { initial?: string }) {
   );
 }
 
-type TeachTab = 'daily' | 'reports' | 'graduation' | 'handoffs';
+type TeachTab = 'daily' | 'live' | 'reports' | 'graduation' | 'handoffs';
 
-const TEACH_TABS: { key: TeachTab; label: string }[] = [
-  { key: 'daily', label: '出勤与作业' },
-  { key: 'reports', label: '学期汇报' },
-  { key: 'graduation', label: '毕业与校友' },
-  { key: 'handoffs', label: '伴学转交' },
-];
+const TEACH_TABS: Record<WorkScope['type'], { key: TeachTab; label: string }[]> = {
+  TEAM: [
+    { key: 'daily', label: '出勤与作业' },
+    { key: 'live', label: '直播' },
+    { key: 'reports', label: '学期汇报' },
+    { key: 'graduation', label: '毕业与校友' },
+    { key: 'handoffs', label: '伴学转交' },
+  ],
+  CAMP: [
+    { key: 'daily', label: '名单与作业' },
+    { key: 'live', label: '直播' },
+  ],
+};
 
-function ScopeBoard({ scope }: { scope: WorkScope }) {
-  const [tab, setTab] = useState<TeachTab>('daily');
-  const activeTab = scope.type === 'TEAM' ? tab : 'daily';
+function ScopeBoard({
+  scope,
+  me,
+  canSchedule,
+  initialTab,
+  highlight,
+}: {
+  scope: WorkScope;
+  me: Me | null | undefined;
+  canSchedule: boolean;
+  initialTab?: string;
+  highlight?: string;
+}) {
+  const [tab, setTab] = useState<TeachTab>(() =>
+    initialTab === 'live' ||
+    initialTab === 'reports' ||
+    initialTab === 'graduation' ||
+    initialTab === 'handoffs'
+      ? initialTab
+      : 'daily',
+  );
+  const tabs = TEACH_TABS[scope.type];
+  // 换到学习营时，乐团才有的标签回到默认
+  const activeTab = tabs.some((t) => t.key === tab) ? tab : 'daily';
 
   return (
     <>
@@ -123,9 +161,9 @@ function ScopeBoard({ scope }: { scope: WorkScope }) {
         <p className="text-sm text-muted">
           {scope.name} · 你是{ROLE_LABEL[scope.role]}
         </p>
-        {scope.type === 'TEAM' && (
+        {tabs.length > 1 && (
           <div role="tablist" aria-label="教师工作台模块" className="flex flex-wrap gap-2">
-            {TEACH_TABS.map((t) => (
+            {tabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -146,7 +184,9 @@ function ScopeBoard({ scope }: { scope: WorkScope }) {
         )}
       </div>
 
-      {activeTab === 'reports' && scope.type === 'TEAM' ? (
+      {activeTab === 'live' ? (
+        <LivePanel scope={scope} me={me} canSchedule={canSchedule} highlight={highlight} />
+      ) : activeTab === 'reports' && scope.type === 'TEAM' ? (
         <TeachingReportsPanel teamId={scope.id} />
       ) : activeTab === 'graduation' && scope.type === 'TEAM' ? (
         <GraduationPanel teamId={scope.id} />

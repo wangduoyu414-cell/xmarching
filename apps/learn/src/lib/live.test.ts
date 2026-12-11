@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { beijingInputToIso } from './teach';
 import {
+  addMinutesInput,
+  assistantCandidates,
+  canScheduleLive,
+  inputMinutes,
+  isoToBeijingInput,
   LIVE_AV_ENABLED,
+  liveCreateBody,
+  liveFormDefaults,
+  liveFormErrors,
+  livePatchBody,
   liveHostName,
+  scopeLiveSessions,
   liveModeLabel,
   liveReviewers,
   liveRoleLabel,
@@ -86,5 +97,194 @@ describe('liveHostName：列表和直播间顶部写主讲是谁', () => {
   it('有名字就写名字，账号已停用返回 null，不点名', () => {
     expect(liveHostName({ host: { userId: 'h', name: '王老师' } })).toBe('王老师');
     expect(liveHostName({ host: { userId: 'h', name: '已停用用户' } })).toBeNull();
+  });
+});
+
+describe('B17：谁能在工作台排直播（与服务端 manager() 一致）', () => {
+  const adult = { isMinor: false };
+  const team = { type: 'TEAM' as const, id: 't1' };
+  const role = (scopeType: 'TEAM' | 'CAMP', scopeId: string, r: string) =>
+    ({ scopeType, scopeId, role: r }) as Parameters<typeof canScheduleLive>[0][number];
+
+  it('乐团管理员、教练能排，声部长不能', () => {
+    expect(canScheduleLive([role('TEAM', 't1', 'TEAM_COACH')], team, adult)).toBe(true);
+    expect(canScheduleLive([role('TEAM', 't1', 'TEAM_ADMIN')], team, adult)).toBe(true);
+    expect(canScheduleLive([role('TEAM', 't1', 'SECTION_LEADER')], team, adult)).toBe(false);
+  });
+
+  it('同一个团既是声部长又是教练，按教练算；别的团的角色不算', () => {
+    expect(
+      canScheduleLive(
+        [role('TEAM', 't1', 'SECTION_LEADER'), role('TEAM', 't1', 'TEAM_COACH')],
+        team,
+        adult,
+      ),
+    ).toBe(true);
+    expect(canScheduleLive([role('TEAM', 't2', 'TEAM_COACH')], team, adult)).toBe(false);
+  });
+
+  it('学习营只认营负责人；未成年或没登录一律不能排', () => {
+    const camp = { type: 'CAMP' as const, id: 'c1' };
+    expect(canScheduleLive([role('CAMP', 'c1', 'CAMP_HEAD')], camp, adult)).toBe(true);
+    expect(canScheduleLive([role('TEAM', 'c1', 'TEAM_COACH')], camp, adult)).toBe(false);
+    expect(canScheduleLive([role('TEAM', 't1', 'TEAM_COACH')], team, { isMinor: true })).toBe(
+      false,
+    );
+    expect(canScheduleLive([role('TEAM', 't1', 'TEAM_COACH')], team, null)).toBe(false);
+  });
+});
+
+describe('B17：北京时间输入框的换算与本机时区无关', () => {
+  it('ISO 转北京时间输入值，再转回去不变', () => {
+    expect(isoToBeijingInput('2026-12-11T11:00:00.000Z')).toBe('2026-12-11T19:00');
+    expect(isoToBeijingInput('2026-12-11T17:30:00.000Z')).toBe('2026-12-12T01:30');
+    expect(beijingInputToIso(isoToBeijingInput('2026-12-11T11:05:00.000Z'))).toBe(
+      '2026-12-11T11:05:00.000Z',
+    );
+    expect(isoToBeijingInput('不是时间')).toBe('');
+  });
+
+  it('加分钟可以跨天；算时长', () => {
+    expect(addMinutesInput('2026-12-11T23:30', 45)).toBe('2026-12-12T00:15');
+    expect(inputMinutes('2026-12-11T19:00', '2026-12-11T20:30')).toBe(90);
+    expect(inputMinutes('', '2026-12-11T20:30')).toBeNull();
+  });
+
+  it('默认明天 19:00 开始、1 小时；“明天”按北京时间算', () => {
+    const at = (iso: string) => liveFormDefaults(Date.parse(iso));
+    expect(at('2026-12-10T15:00:00Z')).toMatchObject({
+      start: '2026-12-11T19:00',
+      end: '2026-12-11T20:00',
+      allowBulletComments: true,
+      assistantIds: [],
+      courseId: '',
+    });
+    // UTC 还是 12-10，北京已经是 12-11 凌晨
+    expect(at('2026-12-10T17:00:00Z').start).toBe('2026-12-12T19:00');
+  });
+});
+
+describe('B17：排直播表单的前端校验', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z'); // 北京时间 12-10 20:00
+  const ok = { ...liveFormDefaults(now), title: '滑步合练' };
+
+  it('填好标题就能提交', () => {
+    expect(liveFormErrors(ok, now)).toEqual({});
+  });
+
+  it('标题不能空、不能超过 200 字', () => {
+    expect(liveFormErrors({ ...ok, title: '   ' }, now).title).toContain('写个标题');
+    expect(liveFormErrors({ ...ok, title: '练'.repeat(201) }, now).title).toContain('200');
+  });
+
+  it('结束要晚于开始、晚于现在，一场不超过 24 小时', () => {
+    const time = (start: string, end: string) => liveFormErrors({ ...ok, start, end }, now).time;
+    expect(time('2026-12-11T19:00', '2026-12-11T19:00')).toBe('结束时间要晚于开始时间。');
+    expect(time('2026-12-11T19:00', '2026-12-12T19:01')).toContain('24 小时');
+    expect(time('2026-12-10T19:00', '2026-12-10T20:00')).toContain('已经过了');
+    expect(time('2026-12-10T19:30', '2026-12-10T20:30')).toBeUndefined();
+    expect(time('', '2026-12-11T20:00')).toBe('开始和结束时间都要填。');
+  });
+
+  it('助教最多 10 位，重复的只算一次', () => {
+    const ids = Array.from({ length: 11 }, (_, i) => `u${i}`);
+    expect(liveFormErrors({ ...ok, assistantIds: ids }, now).assistants).toContain('10 位');
+    expect(liveFormErrors({ ...ok, assistantIds: ['a', 'a'] }, now).assistants).toBeUndefined();
+  });
+});
+
+describe('B17：提交给服务端的内容', () => {
+  const form = {
+    title: ' 滑步合练 ',
+    start: '2026-12-11T19:00',
+    end: '2026-12-11T20:00',
+    courseId: '',
+    assistantIds: ['a', 'u1', 'a', 'b'],
+    allowBulletComments: false,
+  };
+
+  it('新排：自己主讲，助教去重、去掉自己；连麦只能邀请，回放不许下载；没选课程就不带', () => {
+    const body = liveCreateBody(form, { type: 'TEAM', id: 't1' }, 'u1');
+    expect(body).toEqual({
+      title: '滑步合练',
+      hostUserId: 'u1',
+      assistantIds: ['a', 'b'],
+      audienceScope: { scopeType: 'TEAM', scopeId: 't1' },
+      startAt: '2026-12-11T11:00:00.000Z',
+      endAt: '2026-12-11T12:00:00.000Z',
+      allowBulletComments: false,
+      inviteOnlyMic: true,
+      replayDownload: false,
+    });
+    expect(
+      liveCreateBody({ ...form, courseId: 'c1' }, { type: 'CAMP', id: 'm1' }, 'u1'),
+    ).toMatchObject({ courseId: 'c1', audienceScope: { scopeType: 'CAMP', scopeId: 'm1' } });
+  });
+
+  it('修改：带 version，不碰连麦和回放下载；课程传空串表示解除绑定', () => {
+    const body = livePatchBody(form, { version: 3, hostUserId: 'u1' });
+    expect(body).toMatchObject({ version: 3, assistantIds: ['a', 'b'], courseId: '' });
+    expect(body).not.toHaveProperty('inviteOnlyMic');
+    expect(body).not.toHaveProperty('replayDownload');
+    expect(body).not.toHaveProperty('audienceScope');
+  });
+});
+
+describe('B17：工作台直播标签按范围分组', () => {
+  const s = (id: string, status: string, startAt: string, scopeId = 't1') => ({
+    id,
+    status: status as 'LIVE',
+    startAt,
+    audienceScope: { scopeType: 'TEAM' as const, scopeId },
+  });
+
+  it('只要本团的；正在直播、即将开始按开始时间正序，最近结束倒序且最多 5 场', () => {
+    const items = [
+      s('u2', 'SCHEDULED', '2026-12-13T11:00:00Z'),
+      s('u1', 'SCHEDULED', '2026-12-12T11:00:00Z'),
+      s('l1', 'LIVE', '2026-12-10T11:00:00Z'),
+      s('x', 'SCHEDULED', '2026-12-11T11:00:00Z', 't2'),
+      ...['01', '02', '03', '04', '05', '06'].map((d) =>
+        s(`p${d}`, 'ENDED', `2026-12-${d}T11:00:00Z`),
+      ),
+      s('c1', 'CANCELLED', '2026-12-09T11:00:00Z'),
+    ];
+    const g = scopeLiveSessions(items, { type: 'TEAM', id: 't1' });
+    expect(g.live.map((x) => x.id)).toEqual(['l1']);
+    expect(g.upcoming.map((x) => x.id)).toEqual(['u1', 'u2']);
+    expect(g.past.map((x) => x.id)).toEqual(['c1', 'p06', 'p05', 'p04', 'p03']);
+  });
+});
+
+describe('B17：助教候选', () => {
+  const m = (userId: string | undefined, role: string, nickname = userId, status = 'CONFIRMED') =>
+    ({ userId, role, nickname, status }) as Parameters<typeof assistantCandidates>[0][number];
+
+  it('只要已确认的老师、教练、团长、工作人员，不含主讲，同一个人只出现一次', () => {
+    const list = assistantCandidates(
+      [
+        m('u3', 'STAFF', '周老师'),
+        m('u2', 'TEACHER', '李老师'),
+        m('u3', 'COACH', '周老师'),
+        m('u4', 'SECTION_LEADER'),
+        m('u5', 'MEMBER'),
+        m('u1', 'TEACHER', '王老师'),
+        m('u6', 'STAFF', '孙老师', 'PENDING'),
+        m(undefined, 'TEACHER', '没有账号'),
+      ],
+      'u1',
+    );
+    expect(list).toEqual([
+      { userId: 'u2', name: '李老师', note: '老师' },
+      { userId: 'u3', name: '周老师', note: '教练' },
+    ]);
+  });
+
+  it('编辑时现任助教不在名单里也保留', () => {
+    const list = assistantCandidates([m('u2', 'TEACHER', '李老师')], 'u1', [
+      { userId: 'u2', name: '李老师' },
+      { userId: 'u9', name: '赵老师' },
+    ]);
+    expect(list.map((c) => `${c.name}·${c.note}`)).toEqual(['李老师·老师', '赵老师·现任助教']);
   });
 });
