@@ -9,6 +9,7 @@ import {
   type TimelineV1,
 } from '@xmarching/timeline';
 import { clsx } from 'clsx';
+import { CircleCheck, FilePlus2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -24,7 +25,14 @@ import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
 import { sectionLabel } from '@/lib/learn';
+import { uploadMedia } from '@/lib/homework';
 import { useMe } from '@/lib/session';
+import {
+  TIMELINE_FILE_MAX_BYTES,
+  timelineFileName,
+  timelineFileText,
+  timelineSaveError,
+} from '@/lib/timeline-file';
 import {
   addPerformer,
   addSet,
@@ -180,6 +188,15 @@ function EditorInner() {
   const [notice, setNotice] = useState('');
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [previewRaw, setPreviewRaw] = useState<RawTimeline>(raw);
+  // 存为作品文件（B7-F 同一条路）：标题、进度；同一内容只传一次
+  const [saveTitle, setSaveTitle] = useState(() =>
+    typeof raw.lesson === 'string' ? raw.lesson : '',
+  );
+  const [saveProgress, setSaveProgress] = useState<number | null>(null);
+  const [saveFailure, setSaveFailure] = useState<{ text: string; message: string } | null>(null);
+  const [uploaded, setUploaded] = useState<ReadonlyMap<string, { id: string; name: string }>>(
+    () => new Map(),
+  );
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const boxRef = useRef<{ start: Point; additive: boolean } | null>(null);
@@ -446,6 +463,35 @@ function EditorInner() {
   }, [field]);
 
   const unitWarning = parsed.ok && parsed.data.field.unit !== 'm';
+  const saveText = parsed.ok ? timelineFileText(raw) : null;
+  const savedFile = saveText ? uploaded.get(saveText) : undefined;
+
+  async function saveAsWorkFile() {
+    if (!saveText || !parsed.ok) return;
+    const again = uploaded.get(saveText);
+    if (again) {
+      setNotice(`这份内容已存为作品文件：${again.name}`);
+      return;
+    }
+    const name = timelineFileName(saveTitle);
+    const file = new File([saveText], name, { type: 'application/json' });
+    if (file.size > TIMELINE_FILE_MAX_BYTES) {
+      setSaveFailure({ text: saveText, message: '时间轴超过 2 MB，精简后再存。' });
+      return;
+    }
+    setSaveFailure(null);
+    setSaveProgress(0);
+    try {
+      parseTimelineV1(raw); // 存之前再用 XM_TIMELINE_V1 校验一遍，解析不过不上传
+      const id = await uploadMedia(file, name, setSaveProgress, 'MARKET_ASSET');
+      setUploaded((prev) => new Map(prev).set(saveText, { id, name }));
+      setNotice(`已存为作品文件：${name}`);
+    } catch (error) {
+      setSaveFailure({ text: saveText, message: timelineSaveError(error) });
+    } finally {
+      setSaveProgress(null);
+    }
+  }
 
   return (
     <main className="pb-10">
@@ -575,6 +621,51 @@ function EditorInner() {
           {savedAt ? ` 上次保存 ${savedAt.toLocaleTimeString('zh-CN')}` : ''}
           {notice ? ` ${notice}` : ''}
         </p>
+        {/* 存为作品文件：与创作中心预演框同一套（校验→MARKET_ASSET 上传），服务端只认合法 XM_TIMELINE_V1、≤2MB */}
+        <div className="card-flat mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm">
+          <label className="flex items-center gap-2 text-xs font-semibold text-navy">
+            作品文件标题
+            <input
+              value={saveTitle}
+              onChange={(e) => setSaveTitle(e.target.value)}
+              maxLength={60}
+              placeholder="时间轴"
+              aria-label="作品文件标题"
+              className="h-9 w-44 rounded-[3px] bg-surface px-2 text-sm font-normal text-ink"
+            />
+          </label>
+          {savedFile ? (
+            <p className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-lv-deep">
+              <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate" title={savedFile.id}>
+                已存为作品文件：{savedFile.name}
+              </span>
+            </p>
+          ) : (
+            <button
+              type="button"
+              disabled={!parsed.ok || saveProgress !== null}
+              onClick={() => void saveAsWorkFile()}
+              className="btn btn-navy btn-sm"
+            >
+              <FilePlus2 aria-hidden="true" className="size-4" />
+              {saveProgress === null ? '存为作品文件' : `上传中 ${Math.round(saveProgress * 100)}%`}
+            </button>
+          )}
+          <span className="text-xs text-muted">
+            存成 MARKET_ASSET 作品文件，随作品在创作中心上架；内容没变不会重复上传。
+          </span>
+          {saveFailure && saveText === saveFailure.text && (
+            <p role="alert" className="w-full text-xs text-zhu">
+              {saveFailure.message}
+            </p>
+          )}
+          {!parsed.ok && (
+            <p className="w-full text-xs text-zhu">
+              当前时间轴解析不过（{parsed.error}），修好后才能存。
+            </p>
+          )}
+        </div>
         {!parsed.ok && (
           <p className="mt-2 text-sm font-semibold text-zhu" role="alert">
             当前时间轴解析不过，先修好才能预览和导出：{parsed.error}

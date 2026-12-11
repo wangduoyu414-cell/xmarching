@@ -254,11 +254,16 @@ function Items({ creator }: { creator: Creator }) {
     <section className="px-4 pt-5">
       <div className="flex items-center justify-between">
         <h2 className="title text-[1.0625rem]">作品</h2>
-        {!editing && (
-          <button type="button" onClick={() => setEditing('new')} className="btn btn-flag btn-sm">
-            上架作品
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <Link href="/studio/drill" className="btn btn-ghost btn-sm">
+            打开队形编辑器
+          </Link>
+          {!editing && (
+            <button type="button" onClick={() => setEditing('new')} className="btn btn-flag btn-sm">
+              上架作品
+            </button>
+          )}
+        </div>
       </div>
       {editing && (
         <ItemForm
