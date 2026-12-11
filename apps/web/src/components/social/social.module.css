@@ -130,6 +130,7 @@
     500 0.65rem var(--font-num),
     sans-serif;
   letter-spacing: 0.15em;
+  text-transform: uppercase;
   color: var(--color-brass-dark);
 }
 .panelHead h2 {

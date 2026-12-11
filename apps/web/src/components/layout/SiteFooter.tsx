@@ -73,7 +73,10 @@ export function SiteFooter({
       <div className="container-content grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div>
           <Logo tone="light" className="h-9" />
-          <p lang="en" className="mt-3 font-num text-xs font-semibold tracking-[0.18em] text-teng">
+          <p
+            lang="en"
+            className="mt-3 font-num text-xs font-semibold uppercase tracking-[0.18em] text-teng"
+          >
             XMarching Arts International
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed">{t('intro')}</p>
