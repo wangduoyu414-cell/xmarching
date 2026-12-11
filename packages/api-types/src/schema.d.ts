@@ -23250,6 +23250,12 @@ export interface components {
                 bpm: number;
                 meter?: string;
                 avatar?: string;
+                xmarchingLicense?: {
+                    license: string;
+                    buyer: string;
+                    team: string;
+                    season: string;
+                };
                 field?: {
                     width: number;
                     depth: number;
@@ -23838,6 +23844,12 @@ export interface components {
                 bpm: number;
                 meter?: string;
                 avatar?: string;
+                xmarchingLicense?: {
+                    license: string;
+                    buyer: string;
+                    team: string;
+                    season: string;
+                };
                 field?: {
                     width: number;
                     depth: number;
@@ -24031,6 +24043,12 @@ export interface components {
                 bpm: number;
                 meter?: string;
                 avatar?: string;
+                xmarchingLicense?: {
+                    license: string;
+                    buyer: string;
+                    team: string;
+                    season: string;
+                };
                 field?: {
                     width: number;
                     depth: number;

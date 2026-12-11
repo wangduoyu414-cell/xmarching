@@ -257151,6 +257151,38 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "xmarchingLicense": {
+                    "type": "object",
+                    "properties": {
+                      "license": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "buyer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "team": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "season": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "license",
+                      "buyer",
+                      "team",
+                      "season"
+                    ],
+                    "additionalProperties": false
+                  },
                   "field": {
                     "type": "object",
                     "properties": {
@@ -259810,6 +259842,38 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "xmarchingLicense": {
+                    "type": "object",
+                    "properties": {
+                      "license": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "buyer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "team": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "season": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "license",
+                      "buyer",
+                      "team",
+                      "season"
+                    ],
+                    "additionalProperties": false
+                  },
                   "field": {
                     "type": "object",
                     "properties": {
@@ -260645,6 +260709,38 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "xmarchingLicense": {
+                    "type": "object",
+                    "properties": {
+                      "license": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "buyer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "team": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "season": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "license",
+                      "buyer",
+                      "team",
+                      "season"
+                    ],
+                    "additionalProperties": false
                   },
                   "field": {
                     "type": "object",

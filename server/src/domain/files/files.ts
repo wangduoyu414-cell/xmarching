@@ -3,6 +3,7 @@ import { MarketAccess } from '../ecosystem/market-access';
 import { lockConfiguration } from '../site/configuration';
 import { AssessmentAccess } from '../courses/assessment-access';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import Ajv from 'ajv';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
 import { Audit, AuditActor } from '../../common/audit';
@@ -22,6 +23,19 @@ import { ADMIN_PURPOSES, FileQueryDto, USER_PURPOSES, UploadInputDto } from './d
 import { MIME_EXT, sniffFile } from './sniff';
 import { policyMinor } from '../ecosystem/policies';
 import { activeRoles } from '../ecosystem/identity';
+import { TIMELINE_SCHEMA } from '../courses/timeline';
+export const MARKET_TIMELINE_MAX_BYTES = 2 * 1024 * 1024;
+const validateMarketTimeline = new Ajv({ allErrors: false, strict: false }).compile(
+  TIMELINE_SCHEMA,
+);
+function validMarketTimeline(bytes: Buffer) {
+  try {
+    const value: unknown = JSON.parse(bytes.toString('utf8'));
+    return validateMarketTimeline(value);
+  } catch {
+    return false;
+  }
+}
 interface Limit {
   mime: string[];
   maxBytes: number;
@@ -97,7 +111,11 @@ export class Files implements OnApplicationBootstrap {
       });
     if (!limit || !limit.mime.includes(input.contentType) || !MIME_EXT[input.contentType])
       throw new BizException('FILE_TYPE_NOT_ALLOWED');
-    if (input.size > limit.maxBytes) throw new BizException('FILE_TOO_LARGE');
+    const maxBytes =
+      purpose === 'MARKET_ASSET' && input.contentType === 'application/json'
+        ? Math.min(limit.maxBytes, MARKET_TIMELINE_MAX_BYTES)
+        : limit.maxBytes;
+    if (input.size > maxBytes) throw new BizException('FILE_TOO_LARGE');
     const fileId = ulid(),
       day = businessDate();
     const objectKey = `${purpose.toLowerCase()}/${day.slice(0, 4)}/${day.slice(5, 7)}/${fileId}.${MIME_EXT[input.contentType]}`;
@@ -105,7 +123,7 @@ export class Files implements OnApplicationBootstrap {
       bucket: limit.bucket,
       objectKey: pendingObjectKey(objectKey),
       contentType: input.contentType,
-      maxBytes: limit.maxBytes,
+      maxBytes,
       expiresInSec: 600,
     });
     await this.db.client.$transaction(
@@ -250,25 +268,32 @@ export class Files implements OnApplicationBootstrap {
             pending = pendingObjectKey(file.objectKey);
           const head = await this.providers.storage.headObject(file.bucket, pending);
           if (!head) throw new BizException('FILE_NOT_READY');
+          const marketTimeline =
+              file.purpose === 'MARKET_ASSET' && file.mime === 'application/json',
+            // JSON has its own 2 MiB cap on top of the setting's overall MARKET_ASSET limit.
+            rejection: 'FILE_TOO_LARGE' | 'FILE_TYPE_NOT_ALLOWED' =
+              marketTimeline && head.size > Math.min(limit.maxBytes, MARKET_TIMELINE_MAX_BYTES)
+                ? 'FILE_TOO_LARGE'
+                : 'FILE_TYPE_NOT_ALLOWED';
           let dimensions: { width: number | null; height: number | null } | null = null;
           if (
             head.size > 0 &&
             head.size <= limit.maxBytes &&
+            (!marketTimeline || head.size <= MARKET_TIMELINE_MAX_BYTES) &&
             head.contentType === file.mime &&
             limit.mime.includes(file.mime) &&
             head.etag
           ) {
             try {
-              dimensions = sniffFile(
-                await this.providers.storage.readRange(
-                  file.bucket,
-                  pending,
-                  0,
-                  file.mime === 'model/gltf-binary' ? head.size - 1 : 65535,
-                  head.etag,
-                ),
-                file.mime,
+              const bytes = await this.providers.storage.readRange(
+                file.bucket,
+                pending,
+                0,
+                file.mime === 'model/gltf-binary' || marketTimeline ? head.size - 1 : 65535,
+                head.etag,
               );
+              dimensions = sniffFile(bytes, file.mime);
+              if (dimensions && marketTimeline && !validMarketTimeline(bytes)) dimensions = null;
             } catch (e) {
               if (
                 (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 412
@@ -317,11 +342,11 @@ export class Files implements OnApplicationBootstrap {
                   action: 'file.reject',
                   resourceType: 'files',
                   resourceId: id,
-                  after: { reason: 'FILE_TYPE_NOT_ALLOWED' },
+                  after: { reason: rejection },
                 },
                 tx,
               );
-            return { invalid: true as const };
+            return { invalid: true as const, code: rejection };
           }
           // Promote exactly the inspected version. The old POST policy can only rewrite pending/.
           attemptedCopy = true;
@@ -358,7 +383,10 @@ export class Files implements OnApplicationBootstrap {
         },
         { isolationLevel: 'ReadCommitted', timeout: 15000 },
       );
-      if ('invalid' in result) throw new BizException('FILE_TYPE_NOT_ALLOWED');
+      if ('invalid' in result)
+        throw new BizException(
+          result.code === 'FILE_TOO_LARGE' ? 'FILE_TOO_LARGE' : 'FILE_TYPE_NOT_ALLOWED',
+        );
       return this.finish(result.file);
     } catch (error) {
       if (attemptedCopy) {

@@ -47,6 +47,16 @@ export async function watermarkMarketAsset(
     doc.setKeywords([mark.license, mark.team, mark.season]);
     return Buffer.from(await doc.save());
   }
+  if (mime === 'application/json') {
+    try {
+      const timeline: unknown = JSON.parse(bytes.toString('utf8'));
+      if (!timeline || typeof timeline !== 'object' || Array.isArray(timeline))
+        throw new Error('timeline object required');
+      return Buffer.from(JSON.stringify({ ...timeline, xmarchingLicense: mark }));
+    } catch {
+      throw new BizException('FILE_TYPE_NOT_ALLOWED');
+    }
+  }
   if (mime === 'model/gltf-binary' && sniffFile(bytes, mime)) {
     const length = bytes.readUInt32LE(12),
       json = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));

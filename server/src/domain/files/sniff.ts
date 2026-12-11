@@ -6,6 +6,7 @@ export const MIME_EXT: Record<string, string> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
   'application/pdf': 'pdf',
+  'application/json': 'json',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'audio/mpeg': 'mp3',
@@ -85,6 +86,14 @@ export function sniffFile(
       )
         return null;
       return { width: size.width, height: size.height };
+    } catch {
+      return null;
+    }
+  }
+  if (mime === 'application/json') {
+    try {
+      JSON.parse(data.toString('utf8'));
+      return { width: null, height: null };
     } catch {
       return null;
     }

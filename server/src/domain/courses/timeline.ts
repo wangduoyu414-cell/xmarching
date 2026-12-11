@@ -29,6 +29,12 @@ export const TIMELINE_SCHEMA: SchemaObject = object(
     bpm: { type: 'number', minimum: 20, maximum: 300 },
     meter: { type: 'string', pattern: '^[1-9][0-9]?/(1|2|4|8|16)$' },
     avatar: text,
+    xmarchingLicense: object({ license: text, buyer: text, team: text, season: text }, [
+      'license',
+      'buyer',
+      'team',
+      'season',
+    ]),
     field: object(
       {
         width: { type: 'number', minimum: 0.01, maximum: 500 },

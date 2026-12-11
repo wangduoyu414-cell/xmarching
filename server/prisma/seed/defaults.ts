@@ -190,7 +190,7 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
         30,
         'PRIVATE',
       ],
-      ['MARKET_ASSET', ['application/pdf', 'model/gltf-binary'], 20, 'PRIVATE'],
+      ['MARKET_ASSET', ['application/pdf', 'model/gltf-binary', 'application/json'], 20, 'PRIVATE'],
       [
         'ASSESSMENT_AUDIO',
         ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm', 'audio/wav'],

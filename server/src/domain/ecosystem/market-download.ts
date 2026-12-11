@@ -55,9 +55,20 @@ export class MarketDownload {
         head.size - 1,
         head.etag,
       );
-      entries[
-        `${i + 1}-${license.watermarkCode}.${file.mime === 'application/pdf' ? 'pdf' : 'glb'}`
-      ] = await watermarkMarketAsset(bytes, file.mime, mark);
+      const extension =
+        file.mime === 'application/pdf'
+          ? 'pdf'
+          : file.mime === 'model/gltf-binary'
+            ? 'glb'
+            : file.mime === 'application/json'
+              ? 'json'
+              : null;
+      if (!extension) throw new BizException('FILE_TYPE_NOT_ALLOWED');
+      entries[`${i + 1}-${license.watermarkCode}.${extension}`] = await watermarkMarketAsset(
+        bytes,
+        file.mime,
+        mark,
+      );
     }
     const buffer = Buffer.from(zipSync(entries, { level: 3 }));
     await this.orders.access.run(p, false, async (tx) => {

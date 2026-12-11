@@ -1,5 +1,10 @@
 # 接口与数据规格变更记录
 
+## 2026-12-10 · 市场作品文件支持 3D 时间轴 JSON（B7-S）
+
+- `MARKET_ASSET` 上传新增允许 `application/json`（设置 `upload.limits.MARKET_ASSET.mime` 增加该类型；存量环境由数据迁移 `20261210020000_market_timeline_json` 幂等追加，不覆盖运营改过的其他字段，设置行不存在时不做任何事；新环境由 seed 默认值带上）。JSON 单独限 2 MiB（代码内判断，取设置总上限与 2 MiB 的较小者），上传确认时读取完整文件并按 `TIMELINE_SCHEMA`（XM_TIMELINE_V1）校验，非法 JSON、非时间轴或超限拒绝（`FILE_TYPE_NOT_ALLOWED` / `FILE_TOO_LARGE`）。PDF、GLB 行为不变。
+- `TIMELINE_SCHEMA` 根对象新增可选字段 `xmarchingLicense`（子对象严格：必填 `license`、`buyer`、`team`、`season` 四个 1–200 字符字符串，不允许其他键），使购买后下载、已写入许可证的时间轴 JSON 仍能通过时间轴校验并挂到课时；其余校验不放宽。下载水印在 JSON 根对象写入该字段（与 PDF/GLB 水印同组信息），其余内容原样，包内扩展名为 `.json`。纯加法，契约仅 OpenAPI 时间轴 schema 新增该可选属性。
+
 ## 2026-12-10 · 直播列表按范围筛选（FR-62）
 
 - `GET /api/v1/live` 改用新增的 `LiveListQueryDto`（继承 `LiveQueryDto`）：可选查询参数 `scopeType` 收窄为枚举 `PLATFORM`、`SCHOOL`、`TEAM`、`CAMP`，`scopeId` 最长 64。两个参数须同时出现，只传一个返回 400 `VALIDATION_FAILED`；同时传时在现有关键词、状态条件上追加 `scopeType`、`scopeId` 相等筛选，仍受 `liveAudienceWhere` 可见范围约束（筛选只能缩小可见范围，不能放大），`total` 跟筛选走；都不传时行为不变，排序（`startAt` 倒序、`id` 倒序）与分页上限不变。出勤列表、弹幕列表和后台列表未换 DTO，不新增这两个参数的枚举形态。学堂前端接入由总控另行进行。
