@@ -11,6 +11,7 @@ import { ScopeWall } from '@/components/checkin/ScopeWall';
 import { Section } from '@/components/States';
 import { beijingToday, type Membership } from '@/lib/checkin';
 import { api, call, disabledFeature, idempotencyKey } from '@/lib/client';
+import { useFeatureAvailable } from '@/lib/features';
 import { dueText, HOMEWORK_KIND } from '@/lib/homework';
 import { imErrorText } from '@/lib/im';
 import { sectionLabel } from '@/lib/learn';
@@ -124,6 +125,7 @@ function Tasks({ teamId }: { teamId: string }) {
  * 点一个写着昵称的成员可以私信（用名单条目发起，不暴露对方账号；能不能聊仍按私聊开关判断）。
  */
 function Roster({ teamId }: { teamId: string }) {
+  const imOn = useFeatureAvailable('im');
   const router = useRouter();
   const [picked, setPicked] = useState<string | null>(null);
   const roster = useQuery({
@@ -214,15 +216,17 @@ function Roster({ teamId }: { teamId: string }) {
                   <span className="ml-1.5 text-muted">{sectionLabel(chosen.sectionCode)}</span>
                 )}
               </span>
-              <button
-                type="button"
-                disabled={open.isPending}
-                onClick={() => open.mutate(chosen.id)}
-                className="btn btn-ghost btn-sm"
-              >
-                <MessageCircle aria-hidden="true" className="size-4" />
-                私信
-              </button>
+              {imOn && (
+                <button
+                  type="button"
+                  disabled={open.isPending}
+                  onClick={() => open.mutate(chosen.id)}
+                  className="btn btn-ghost btn-sm"
+                >
+                  <MessageCircle aria-hidden="true" className="size-4" />
+                  私信
+                </button>
+              )}
               {open.isError && (
                 <p className="basis-full text-sm text-zhu">
                   {open.error instanceof ApiError && open.error.code === 'VALIDATION_FAILED'

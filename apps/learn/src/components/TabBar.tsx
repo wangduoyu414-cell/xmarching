@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { hidesSidebar, hidesTabBar } from '@/components/Shell';
 import { api, call } from '@/lib/client';
+import { isAvailable, useFeatures } from '@/lib/features';
 import { useImUnread } from '@/lib/im';
 import {
   appPath,
@@ -71,6 +72,9 @@ export function TabBar() {
   const primary = primaryPersona(personas.data)?.persona;
   const tabs = useTabs(me, primary).data ?? DEFAULT_TABS;
   const scopes = useScopes(me);
+  // 功能没开放或外部服务没接通时隐藏对应入口（E2-F）；没返回先当作可用，服务端仍会拦
+  const features = useFeatures();
+  const featureOn = (key: string) => isAvailable(features.data, key);
   const myOrgs = useQuery({
     queryKey: ['my-orgs'],
     queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
@@ -107,18 +111,20 @@ export function TabBar() {
   const workbenches = [
     hasTeach && { href: '/teach', label: '教师工作台', icon: GraduationCap },
     hasManage && { href: '/manage', label: '学校与乐团管理', icon: Settings2 },
-    hasOrg && { href: '/org', label: '机构中心', icon: Building2 },
-    hasStudio && { href: '/studio', label: '创作中心', icon: Palette },
+    hasOrg && featureOn('organizations') && { href: '/org', label: '机构中心', icon: Building2 },
+    hasStudio && featureOn('market') && { href: '/studio', label: '创作中心', icon: Palette },
   ].filter(Boolean) as { href: string; label: string; icon: LucideIcon }[];
 
   const quickLinks = [
-    { href: '/courses', label: '课程目录', icon: BookOpen },
-    { href: '/live', label: '直播课表', icon: Radio },
-    { href: '/companion', label: 'AI 伴学', icon: MessageSquare },
-    { href: '/camps', label: '学习营与挑战', icon: Tent },
-    { href: '/requests', label: '需求与对接', icon: Briefcase },
-    { href: '/search', label: '全站搜索', icon: Search },
-  ].filter((q) => !paths.includes(q.href));
+    { href: '/courses', label: '课程目录', icon: BookOpen, feature: 'learning' },
+    { href: '/live', label: '直播课表', icon: Radio, feature: 'live' },
+    { href: '/companion', label: 'AI 伴学', icon: MessageSquare, feature: 'companion' },
+    { href: '/camps', label: '学习营与挑战', icon: Tent, feature: null },
+    { href: '/requests', label: '需求与对接', icon: Briefcase, feature: 'matching' },
+    { href: '/search', label: '全站搜索', icon: Search, feature: null },
+  ]
+    .filter((q) => !paths.includes(q.href))
+    .filter((q) => !q.feature || featureOn(q.feature));
 
   return (
     <>

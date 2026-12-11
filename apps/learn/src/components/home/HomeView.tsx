@@ -22,6 +22,7 @@ import { CourseTile } from '@/components/CourseTile';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { beijingToday, useDayCheckIns, useMemberships } from '@/lib/checkin';
 import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/client';
+import { isAvailable, useFeatures } from '@/lib/features';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import {
   PERSONA_LABEL,
@@ -152,6 +153,15 @@ function Welcome() {
 }
 
 function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
+  // 功能没开放或外部服务没接通时隐藏对应卡片（E2-F）；没返回先当作可用
+  const features = useFeatures();
+  const featureOn = (key: string) => isAvailable(features.data, key);
+  const shortcuts = [
+    { href: '/companion', label: 'AI 伴学', icon: MessageSquare, feature: 'companion' },
+    { href: '/camps', label: '学习营', icon: Tent, feature: null },
+    { href: '/live', label: '直播课', icon: Radio, feature: 'live' },
+    { href: '/checkin', label: '打卡印章', icon: CalendarCheck, feature: null },
+  ].filter((item) => !item.feature || featureOn(item.feature));
   const learning = useMyLearning(me);
   const courses = useCourses();
   const live = useLiveList(me);
@@ -183,13 +193,10 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
 
       {/* 手机端高频学习快捷入口（<1024px 补足桌面侧栏的伴学、学习营、直播与打卡入口） */}
       <nav aria-label="快捷入口" className="mt-3 px-4 lg:hidden">
-        <ul className="grid grid-cols-4 gap-2">
-          {[
-            { href: '/companion', label: 'AI 伴学', icon: MessageSquare },
-            { href: '/camps', label: '学习营', icon: Tent },
-            { href: '/live', label: '直播课', icon: Radio },
-            { href: '/checkin', label: '打卡印章', icon: CalendarCheck },
-          ].map((item) => (
+        <ul
+          className={`grid gap-2 ${shortcuts.length === 2 ? 'grid-cols-2' : shortcuts.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}
+        >
+          {shortcuts.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
@@ -203,7 +210,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         </ul>
       </nav>
 
-      {activeLive && (
+      {featureOn('live') && activeLive && (
         <section className="mt-4 px-4">
           <Link
             href={`/live/${activeLive.id}`}
@@ -233,7 +240,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
           {persona === 'PERFORMER' && <PerformerToday me={me} />}
           {persona === 'ORG_MEMBER' && <OrgToday me={me} />}
           {persona === 'ENTHUSIAST' && <EnthusiastToday me={me} />}
-          {nextLive && !activeLive && (
+          {featureOn('live') && nextLive && !activeLive && (
             <Section
               title="直播课表"
               more={

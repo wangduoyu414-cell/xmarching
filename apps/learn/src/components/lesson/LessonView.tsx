@@ -30,6 +30,7 @@ import {
   type LessonItem,
   type LessonPlay,
 } from '@/lib/client';
+import { useFeatureAvailable } from '@/lib/features';
 import { minutes } from '@/lib/learn';
 import { lessonOpen, neighborLessons } from '@/lib/lesson-nav';
 import { useMe } from '@/lib/session';
@@ -349,6 +350,7 @@ function NavCell({
  * 摄像头、麦克风的隐私说明和同意在面板最上面；之后收起只是隐藏，不打断正在做的自测。
  */
 function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: boolean }) {
+  const companionOn = useFeatureAvailable('companion');
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const ref = useRef<HTMLElement | null>(null);
@@ -392,14 +394,16 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
       <div id={panelId} hidden={!open}>
         {loaded && (
           <>
-            <div className="mt-3">
-              <Link
-                href={`/companion?lessonId=${encodeURIComponent(lessonId)}`}
-                className="btn btn-ghost btn-sm"
-              >
-                <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学 / 请老师答疑
-              </Link>
-            </div>
+            {companionOn && (
+              <div className="mt-3">
+                <Link
+                  href={`/companion?lessonId=${encodeURIComponent(lessonId)}`}
+                  className="btn btn-ghost btn-sm"
+                >
+                  <Bot aria-hidden="true" className="size-4 text-navy" />问 AI 伴学 / 请老师答疑
+                </Link>
+              </div>
+            )}
             {canAssess && <AssessmentPanel lessonId={lessonId} />}
           </>
         )}

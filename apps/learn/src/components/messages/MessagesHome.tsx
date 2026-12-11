@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
+import { useFeatureAvailable } from '@/lib/features';
 import {
   previewText,
   stamp,
@@ -37,7 +38,9 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
     staleTime: 60_000,
   });
   const count = unread.data?.count ?? 0;
-  const chatCount = useImUnread(me).data?.total ?? 0;
+  // 聊天没接通时不轮询聊天未读；通知未读照常（E2-F）。还没返回先当作可用。
+  const imOn = useFeatureAvailable('im');
+  const chatCount = useImUnread(imOn ? me : null).data?.total ?? 0;
 
   return (
     <main className="pb-8">
@@ -81,7 +84,15 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
             ))}
           </div>
           <div className="mt-3">
-            {tab === 'chat' ? <ChatList chat={chat} /> : <NotificationList />}
+            {tab === 'chat' ? (
+              imOn ? (
+                <ChatList chat={chat} />
+              ) : (
+                <p className="px-4 py-8 text-center text-sm text-muted">聊天功能暂未开放</p>
+              )
+            ) : (
+              <NotificationList />
+            )}
           </div>
         </>
       )}

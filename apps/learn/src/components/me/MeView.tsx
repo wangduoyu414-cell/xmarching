@@ -8,11 +8,31 @@ import { AppBar } from '@/components/AppBar';
 import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
+import { isAvailable, useFeatures } from '@/lib/features';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
-import { ME_GROUPS, ME_LINKS, type MeLink, MINOR_COMMON, minorMoreGroups } from '@/lib/me-menu';
+import {
+  ME_GROUPS,
+  ME_LINKS,
+  type MeLink,
+  type MeLinkKey,
+  MINOR_COMMON,
+  minorMoreGroups,
+} from '@/lib/me-menu';
 import { isTeaching } from '@/lib/persona-groups';
 import { siteHref, useLogout, useMe, useSiteLocale } from '@/lib/session';
 import { canManage, useScopes, workScopes } from '@/lib/teach';
+
+/** “我的”里各入口对应的平台功能开关（E2-F）：没开放或外部服务没接通时隐藏入口；没列到的保持原样 */
+const FEATURE_BY_ME_KEY: Partial<Record<MeLinkKey, string>> = {
+  companion: 'companion',
+  live: 'live',
+  opportunities: 'matching',
+  requests: 'matching',
+  org: 'organizations',
+  market: 'market',
+  studio: 'market',
+  entitlements: 'commercial',
+};
 
 /**
  * 我的（09 §4.8）：身份切换、我的学习，以及回官网的账号、订单与报名。
@@ -32,6 +52,15 @@ export function MeView() {
     retry: false,
   });
   const queryClient = useQueryClient();
+  // 功能没开放或外部服务没接通时隐藏对应入口（E2-F）；没返回先当作可用
+  const features = useFeatures();
+  const linksFor = (keys: readonly MeLinkKey[]): MeLink[] =>
+    keys
+      .filter((k) => {
+        const feature = FEATURE_BY_ME_KEY[k];
+        return !feature || isAvailable(features.data, feature);
+      })
+      .map((k) => ME_LINKS[k]);
   const doLogout = useLogout();
   const siteLocale = useSiteLocale();
   const primary = primaryPersona(personas.data);
@@ -117,16 +146,17 @@ export function MeView() {
     <GuardianInvite userId={me.id} />
   );
 
-  const workbench = (hasTeach || hasManage || hasOrg) && (
+  const workbenchLinks = [
+    hasTeach ? { label: '教师工作台', href: '/teach' } : null,
+    hasManage ? { label: '学校与乐团管理', href: '/manage' } : null,
+    hasOrg && isAvailable(features.data, 'organizations')
+      ? { label: '机构中心', href: '/org' }
+      : null,
+  ].filter((x): x is MeLink => x !== null);
+  const workbench = workbenchLinks.length > 0 && (
     <section className="mt-6 px-4 lg:hidden">
       <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
-      <LinkList
-        links={[
-          hasTeach ? { label: '教师工作台', href: '/teach' } : null,
-          hasManage ? { label: '学校与乐团管理', href: '/manage' } : null,
-          hasOrg ? { label: '机构中心', href: '/org' } : null,
-        ].filter((x): x is MeLink => x !== null)}
-      />
+      <LinkList links={workbenchLinks} />
     </section>
   );
 
@@ -225,7 +255,7 @@ export function MeView() {
           {learningSection}
           <section className="mt-6 px-4">
             <h2 className="title mb-2 text-[1.0625rem]">常用</h2>
-            <LinkList links={MINOR_COMMON.map((k) => ME_LINKS[k])} />
+            <LinkList links={linksFor(MINOR_COMMON)} />
           </section>
           {guardian}
           <details className="group mt-6 px-4">
@@ -241,12 +271,16 @@ export function MeView() {
                 className="size-5 shrink-0 text-faint transition-transform group-open:rotate-90"
               />
             </summary>
-            {minorMoreGroups().map((g) => (
-              <div key={g.title} className="mt-5">
-                <h3 className="mb-2 text-sm font-semibold text-muted">{g.title}</h3>
-                <LinkList links={g.keys.map((k) => ME_LINKS[k])} />
-              </div>
-            ))}
+            {minorMoreGroups().map((g) => {
+              const links = linksFor(g.keys);
+              if (!links.length) return null;
+              return (
+                <div key={g.title} className="mt-5">
+                  <h3 className="mb-2 text-sm font-semibold text-muted">{g.title}</h3>
+                  <LinkList links={links} />
+                </div>
+              );
+            })}
             {identity(true)}
           </details>
         </>
@@ -257,12 +291,16 @@ export function MeView() {
           {guardian}
           {!teachFirst && workbench}
           {learningSection}
-          {ME_GROUPS.map((g) => (
-            <section key={g.title} className="mt-6 px-4">
-              <h2 className="title mb-2 text-[1.0625rem]">{g.title}</h2>
-              <LinkList links={g.keys.map((k) => ME_LINKS[k])} />
-            </section>
-          ))}
+          {ME_GROUPS.map((g) => {
+            const links = linksFor(g.keys);
+            if (!links.length) return null;
+            return (
+              <section key={g.title} className="mt-6 px-4">
+                <h2 className="title mb-2 text-[1.0625rem]">{g.title}</h2>
+                <LinkList links={links} />
+              </section>
+            );
+          })}
         </>
       )}
 
