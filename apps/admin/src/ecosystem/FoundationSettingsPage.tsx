@@ -156,7 +156,10 @@ function Features() {
     }
     const missingText = missingProvidersText(row.missingProviders, locale) ?? '';
     modal.confirm({
-      title: pick(['外部服务未接通，仍要开启？', 'External service not connected — enable anyway?']),
+      title: pick([
+        '外部服务未接通，仍要开启？',
+        'External service not connected — enable anyway?',
+      ]),
       content: pick([
         `外部服务未接通：${missingText}。打开后学员仍看不到入口，直到服务接通。`,
         `External service not connected: ${missingText}. Learners still will not see the entry until it is connected.`,
