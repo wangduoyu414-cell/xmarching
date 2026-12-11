@@ -218,8 +218,14 @@ export const MENU: MenuNode[] = [
   },
   {
     path: '/',
-    name: ['工作台', 'Dashboard'],
+    name: ['运营台', 'Operations'],
     icon: <DashboardOutlined />,
+    permission: 'ecosystem_operations:read',
+  },
+  {
+    path: '/dashboard',
+    name: ['仪表盘', 'Dashboard'],
+    icon: <BarChartOutlined />,
     permission: 'dashboard:view',
   },
   {

@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import type { components } from '@xmarching/api-types';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
@@ -438,6 +439,87 @@ export function Inbox({ eventId }: { eventId?: string } = {}) {
     </Space>
   );
 }
+function LegacyTodos() {
+  const { can } = useAuth();
+  const dashboardAccess = can('dashboard:view');
+  const stats = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => call(() => client.GET('/api/admin/v1/dashboard')),
+    enabled: dashboardAccess,
+  });
+  const todos = [
+    dashboardAccess &&
+      can('registration:read') && {
+        path: '/events/registrations?status=SUBMITTED',
+        title: '待审核报名',
+        value: stats.data?.registrations.submitted,
+      },
+    dashboardAccess &&
+      can('registration:read') && {
+        path: '/events/registrations?status=AWAITING_PAYMENT',
+        title: '待收款报名',
+        value: stats.data?.registrations.awaitingPayment,
+      },
+    dashboardAccess &&
+      can('order:read') && {
+        path: '/orders?status=PENDING_CONFIRM',
+        title: '待确认订单',
+        value: stats.data?.orders.pendingConfirm,
+      },
+    dashboardAccess &&
+      can('order:read') && {
+        path: '/orders?status=AWAITING_PAYMENT',
+        title: '待收款订单',
+        value: stats.data?.orders.awaitingPayment,
+      },
+    dashboardAccess &&
+      can('vote:read') && {
+        path: '/review/votes?moderation=FLAGGED',
+        title: '待复核选票',
+        value: stats.data?.votes.flaggedPending,
+      },
+    dashboardAccess &&
+      can('message:read') && {
+        path: '/messages?status=PENDING',
+        title: '待回复留言',
+        value: stats.data?.messages.pending,
+      },
+    dashboardAccess &&
+      can('membership:read') && {
+        path: '/members/memberships',
+        title: '待审核会员登记',
+        value: stats.data?.memberships.pending,
+      },
+  ].filter(Boolean) as { path: string; title: string; value?: number }[];
+  if (!dashboardAccess || !todos.length) return null;
+  return (
+    <Card title="原业务待办" extra={<Link to="/dashboard">查看仪表盘</Link>}>
+      {stats.isError && (
+        <Alert
+          type="error"
+          showIcon
+          message={stats.error.message}
+          action={<Button onClick={() => void stats.refetch()}>重试</Button>}
+        />
+      )}
+      <Row gutter={[16, 16]}>
+        {todos.map((todo) => (
+          <Col key={todo.path} xs={12} md={6}>
+            <Link to={todo.path}>
+              <Statistic
+                title={todo.title}
+                value={todo.value ?? '—'}
+                loading={stats.isLoading}
+                valueStyle={todo.value ? { color: '#C8283F' } : undefined}
+              />
+            </Link>
+          </Col>
+        ))}
+      </Row>
+    </Card>
+  );
+}
+
 export function OperationsPage() {
   const summary = useQuery({
     queryKey: [...OPS_QUERY, 'summary'],
@@ -465,6 +547,7 @@ export function OperationsPage() {
             </Card>
           </Col>
         </Row>
+        <LegacyTodos />
         <Tabs
           items={[
             { key: 'inbox', label: '待办箱', children: <Inbox /> },

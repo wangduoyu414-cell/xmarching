@@ -26,7 +26,7 @@ const sections = [
       'Handle operations tasks, automation and digests; manage scoped responsibilities, policies, navigation, regions and season phases.',
     ],
     icon: <TeamOutlined />,
-    paths: ['/ecosystem'],
+    paths: ['/ecosystem', '/dashboard'],
   },
   {
     key: 'content',

@@ -15,48 +15,56 @@ import { FunctionGuide } from './FunctionGuide';
 export function DashboardPage() {
   const { me, can } = useAuth();
   const { t, pick } = useI18n();
+  const dashboardAccess = can('dashboard:view');
   const stats = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => call(() => client.GET('/api/admin/v1/dashboard')),
-    enabled: can('dashboard:view'),
+    enabled: dashboardAccess,
   });
   if (!me) return null;
   const todos = [
-    can('registration:read') && {
-      path: '/events/registrations?status=SUBMITTED',
-      title: pick(['待审核报名', 'Entries awaiting review']),
-      value: stats.data?.registrations.submitted,
-    },
-    can('registration:read') && {
-      path: '/events/registrations?status=AWAITING_PAYMENT',
-      title: pick(['待收款报名', 'Registration payments due']),
-      value: stats.data?.registrations.awaitingPayment,
-    },
-    can('order:read') && {
-      path: '/orders?status=PENDING_CONFIRM',
-      title: pick(['待确认订单', 'Orders awaiting confirmation']),
-      value: stats.data?.orders.pendingConfirm,
-    },
-    can('order:read') && {
-      path: '/orders?status=AWAITING_PAYMENT',
-      title: pick(['待收款订单', 'Order payments due']),
-      value: stats.data?.orders.awaitingPayment,
-    },
-    can('vote:read') && {
-      path: '/review/votes?moderation=FLAGGED',
-      title: pick(['待复核选票', 'Flagged votes']),
-      value: stats.data?.votes.flaggedPending,
-    },
-    can('message:read') && {
-      path: '/messages?status=PENDING',
-      title: pick(['待回复留言', 'Messages awaiting reply']),
-      value: stats.data?.messages.pending,
-    },
-    can('membership:read') && {
-      path: '/members/memberships',
-      title: t('dashboard.pendingMemberships'),
-      value: stats.data?.memberships.pending,
-    },
+    dashboardAccess &&
+      can('registration:read') && {
+        path: '/events/registrations?status=SUBMITTED',
+        title: pick(['待审核报名', 'Entries awaiting review']),
+        value: stats.data?.registrations.submitted,
+      },
+    dashboardAccess &&
+      can('registration:read') && {
+        path: '/events/registrations?status=AWAITING_PAYMENT',
+        title: pick(['待收款报名', 'Registration payments due']),
+        value: stats.data?.registrations.awaitingPayment,
+      },
+    dashboardAccess &&
+      can('order:read') && {
+        path: '/orders?status=PENDING_CONFIRM',
+        title: pick(['待确认订单', 'Orders awaiting confirmation']),
+        value: stats.data?.orders.pendingConfirm,
+      },
+    dashboardAccess &&
+      can('order:read') && {
+        path: '/orders?status=AWAITING_PAYMENT',
+        title: pick(['待收款订单', 'Order payments due']),
+        value: stats.data?.orders.awaitingPayment,
+      },
+    dashboardAccess &&
+      can('vote:read') && {
+        path: '/review/votes?moderation=FLAGGED',
+        title: pick(['待复核选票', 'Flagged votes']),
+        value: stats.data?.votes.flaggedPending,
+      },
+    dashboardAccess &&
+      can('message:read') && {
+        path: '/messages?status=PENDING',
+        title: pick(['待回复留言', 'Messages awaiting reply']),
+        value: stats.data?.messages.pending,
+      },
+    dashboardAccess &&
+      can('membership:read') && {
+        path: '/members/memberships',
+        title: t('dashboard.pendingMemberships'),
+        value: stats.data?.memberships.pending,
+      },
   ].filter(Boolean) as { path: string; title: string; value?: number }[];
 
   return (

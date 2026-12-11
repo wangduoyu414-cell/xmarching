@@ -40,6 +40,7 @@ import type { ReactNode } from 'react';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { createBrowserRouter, Outlet } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { AdminHomePage } from './AdminHomePage';
 import { AdminLayout } from './AdminLayout';
 import { queryClient } from './api';
 import { AuthProvider, RequireAuth, RequirePermission } from './auth';
@@ -90,7 +91,7 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
   '/ecosystem/community': () => <CommunityPage />,
   '/ecosystem/moderation': () => <ModerationPage />,
   '/settings/home-hero': () => <HomeHeroPage />,
-  '/': () => <DashboardPage />,
+  '/dashboard': () => <DashboardPage />,
   '/ecosystem/identity': () => <ScopeRolesPage />,
   '/ecosystem/settings': () => <FoundationSettingsPage />,
   '/ecosystem/policies': () => <PolicyCenterPage />,
@@ -124,6 +125,7 @@ const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
 };
 
 function pageFor(node: MenuNode) {
+  if (node.path === '/') return <AdminHomePage />;
   const ready = READY_PAGES[node.path];
   return (
     <RequirePermission permission={node.permission}>
