@@ -35,7 +35,7 @@ export function useChecklist(teamId: string, checklistId: string | undefined) {
 /** 报名状态：文字和颜色 */
 export const REG_STATUS: Record<string, { label: string; tone: string }> = {
   SUBMITTED: { label: '已提交，等审核', tone: 'var(--color-navy)' },
-  AWAITING_PAYMENT: { label: '待付款', tone: 'var(--color-teng-deep)' },
+  AWAITING_PAYMENT: { label: '待付款', tone: 'var(--color-teng-text)' },
   CONFIRMED: { label: '报名成功', tone: 'var(--color-lv)' },
   REJECTED: { label: '未通过', tone: 'var(--color-zhu)' },
   CANCELLED: { label: '已取消', tone: 'var(--color-faint)' },

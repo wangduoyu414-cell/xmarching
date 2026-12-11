@@ -245,7 +245,7 @@ function ParticipationCards({ me }: { me: Me }) {
             <Award aria-hidden="true" className="size-5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-num text-xs font-semibold text-teng-deep">
+            <span className="block truncate font-num text-xs font-semibold text-teng-text">
               {latest.year} 赛季 · {latest.eventName}
             </span>
             <span className="mt-0.5 block truncate text-[0.9375rem] font-semibold">

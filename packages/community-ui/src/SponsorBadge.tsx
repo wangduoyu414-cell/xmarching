@@ -62,7 +62,7 @@ export function SponsorBadge({
         )}
       >
         <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-          <span className="rounded-[2px] border border-teng-deep/40 bg-teng-soft px-1.5 py-0.5 text-xs font-semibold leading-none text-teng-deep">
+          <span className="rounded-[2px] border border-teng-deep/40 bg-teng-soft px-1.5 py-0.5 text-xs font-semibold leading-none text-teng-text">
             {badgeLabel}
           </span>
           {href ? (
@@ -86,7 +86,7 @@ export function SponsorBadge({
     <span
       className={clsx('inline-flex flex-wrap items-center gap-1.5 text-xs text-muted', className)}
     >
-      <span className="rounded-[2px] border border-teng-deep/40 bg-teng-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-teng-deep">
+      <span className="rounded-[2px] border border-teng-deep/40 bg-teng-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-teng-text">
         {badgeLabel}
       </span>
       {href ? (

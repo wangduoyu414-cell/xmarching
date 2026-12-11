@@ -130,7 +130,7 @@ function PostRow({ post }: { post: Post }) {
           </span>
         )}
         {STATUS_TEXT[post.status] && (
-          <span className="text-teng-deep">{STATUS_TEXT[post.status]}</span>
+          <span className="text-teng-text">{STATUS_TEXT[post.status]}</span>
         )}
       </span>
     </Link>

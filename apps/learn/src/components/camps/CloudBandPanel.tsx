@@ -265,7 +265,7 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
                           ? 'bg-lv-soft text-lv-deep'
                           : tr.status === 'WITHDRAWN' || tr.status === 'REJECTED'
                             ? 'bg-surface text-muted'
-                            : 'bg-teng-soft text-teng-deep',
+                            : 'bg-teng-soft text-teng-text',
                       )}
                     >
                       {TRACK_STATUS[tr.status] ?? tr.status}
@@ -439,7 +439,7 @@ export function CloudBandPanel({ challengeId }: { challengeId: string }) {
                           ? 'text-lv-deep'
                           : m.status === 'FAILED'
                             ? 'text-zhu'
-                            : 'text-teng-deep',
+                            : 'text-teng-text',
                       )}
                     >
                       {MIX_STATUS[m.status] ?? m.status}

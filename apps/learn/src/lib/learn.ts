@@ -106,7 +106,7 @@ export function courseArt(course: Pick<CourseCard, 'cover' | 'track'>): string {
 
 /** 方向的声部色：打击乐朱红、铜管藤黄、旗舞石青、编导石绿 */
 export const TRACK_TONE: Record<string, string> = {
-  MARCHING: 'var(--color-teng-deep)',
+  MARCHING: 'var(--color-teng-text)',
   PERCUSSION: 'var(--color-zhu)',
   COLOR_GUARD: 'var(--color-qing)',
   DRILL_DESIGN: 'var(--color-lv)',

@@ -13,7 +13,7 @@ import { ClassNoticeButton } from './ClassNoticeSheet';
 import { RowLink } from './TeachHome';
 
 const STATUS = {
-  SUBMITTED: { label: '待点评', tone: 'var(--color-teng-deep)' },
+  SUBMITTED: { label: '待点评', tone: 'var(--color-teng-text)' },
   GRADED: { label: '已点评', tone: 'var(--color-lv-deep)' },
   RETURNED: { label: '已退回', tone: 'var(--color-zhu)' },
 } as const;

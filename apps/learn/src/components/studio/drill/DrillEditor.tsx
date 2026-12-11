@@ -821,13 +821,13 @@ function EditorInner() {
               </p>
             )}
             {workItem && !workEditable && (
-              <p className="w-full text-xs text-teng-deep">
+              <p className="w-full text-xs text-teng-text">
                 作品当前是「{ITEM_STATUS[workItem.status]}
                 」，只有草稿/已下架的作品能在这里追加文件。
               </p>
             )}
             {workItem && workItem.fileIds.length >= MAX_WORK_FILES && !attachedToWork && (
-              <p className="w-full text-xs text-teng-deep">
+              <p className="w-full text-xs text-teng-text">
                 作品文件已满（{MAX_WORK_FILES} 个），先在创作中心去掉一个文件再存。
               </p>
             )}
@@ -1283,7 +1283,7 @@ function EditorInner() {
                         {warnedIds.has(performer.id) && (
                           <span
                             className="tag"
-                            style={{ ['--tag' as string]: 'var(--color-teng-deep)' }}
+                            style={{ ['--tag' as string]: 'var(--color-teng-text)' }}
                           >
                             有提示
                           </span>
@@ -1418,7 +1418,7 @@ function EditorInner() {
                           ['--tag' as string]:
                             warning.kind === 'collision'
                               ? 'var(--color-zhu)'
-                              : 'var(--color-teng-deep)',
+                              : 'var(--color-teng-text)',
                         }}
                       >
                         {warning.kind === 'collision' ? '可能相撞' : '步子太大'}
@@ -1524,7 +1524,7 @@ function NumericEditor({
         应用坐标
       </button>
       {!pos && (
-        <span className="text-xs text-teng-deep">该队员在这个 set 还没有点位，应用后会补上。</span>
+        <span className="text-xs text-teng-text">该队员在这个 set 还没有点位，应用后会补上。</span>
       )}
       {pos && !valid && <span className="text-xs text-zhu">坐标要是数字。</span>}
     </form>

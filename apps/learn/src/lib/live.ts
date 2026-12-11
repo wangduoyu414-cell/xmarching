@@ -16,7 +16,7 @@ export type LiveSummary = ResponseData<'/api/v1/live/{id}/summary', 'get'>;
 
 export const LIVE_STATUS: Record<LiveSession['status'], { label: string; tone: string }> = {
   LIVE: { label: '正在直播', tone: 'var(--color-zhu)' },
-  SCHEDULED: { label: '即将开始', tone: 'var(--color-teng-deep)' },
+  SCHEDULED: { label: '即将开始', tone: 'var(--color-teng-text)' },
   REPLAY_READY: { label: '回放可看', tone: 'var(--color-lv)' },
   ENDED: { label: '已结束', tone: 'var(--color-muted)' },
   CANCELLED: { label: '已取消', tone: 'var(--color-faint)' },

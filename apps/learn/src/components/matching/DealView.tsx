@@ -451,7 +451,7 @@ function Reviews({ dealId }: { dealId: string }) {
         <p className="font-semibold">
           你的评价
           {mine.status === 'PENDING_REVIEW' && (
-            <span className="ml-2 text-xs font-normal text-teng-deep">审核中</span>
+            <span className="ml-2 text-xs font-normal text-teng-text">审核中</span>
           )}
         </p>
         <p className="mt-1 text-xs text-muted">

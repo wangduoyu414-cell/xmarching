@@ -16,13 +16,13 @@ type Side = 'asker' | 'teacher';
 
 const STATUS_LABEL: Record<Side, Record<string, { label: string; cls: string }>> = {
   asker: {
-    PENDING: { label: '等老师接手', cls: 'text-teng-deep' },
+    PENDING: { label: '等老师接手', cls: 'text-teng-text' },
     ASSIGNED: { label: '老师在看', cls: 'text-navy' },
     RESOLVED: { label: '老师已回复', cls: 'text-lv-deep' },
     CANCELLED: { label: '已取消', cls: 'text-muted' },
   },
   teacher: {
-    PENDING: { label: '待分派', cls: 'text-teng-deep' },
+    PENDING: { label: '待分派', cls: 'text-teng-text' },
     ASSIGNED: { label: '待回复', cls: 'text-zhu' },
     RESOLVED: { label: '已回复', cls: 'text-lv-deep' },
     CANCELLED: { label: '已取消', cls: 'text-muted' },

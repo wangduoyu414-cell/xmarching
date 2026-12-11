@@ -79,7 +79,7 @@ export function CreditsView() {
                 <p className="mt-1 text-xs">
                   <span
                     className={
-                      c.status === 'INVITED' ? 'font-semibold text-teng-deep' : 'text-muted'
+                      c.status === 'INVITED' ? 'font-semibold text-teng-text' : 'text-muted'
                     }
                   >
                     {CREDIT_STATUS[c.status]}

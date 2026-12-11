@@ -7,7 +7,7 @@ import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { dayLabel, type Membership } from '@/lib/checkin';
 
 const STATUS = {
-  PENDING: { label: '等老师批', tone: 'var(--color-teng-deep)' },
+  PENDING: { label: '等老师批', tone: 'var(--color-teng-text)' },
   APPROVED: { label: '已批准', tone: 'var(--color-lv-deep)' },
   REJECTED: { label: '没批准', tone: 'var(--color-zhu)' },
 } as const;

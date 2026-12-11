@@ -86,7 +86,7 @@ export function ParticipationCardsView() {
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-num text-xs font-semibold text-teng-deep">
+                      <p className="font-num text-xs font-semibold text-teng-text">
                         {card.year} 赛季 · {card.eventName}
                       </p>
                       <h2 className="title mt-1 text-base text-navy">{card.showTitle}</h2>

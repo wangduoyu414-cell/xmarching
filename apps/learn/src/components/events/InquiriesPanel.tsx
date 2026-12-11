@@ -11,7 +11,7 @@ import type { MyEvent } from '@/lib/events';
 import { useMe } from '@/lib/session';
 
 const INQUIRY_STATUS: Record<string, { label: string; cls: string }> = {
-  SUBMITTED: { label: '已提交，待受理', cls: 'text-teng-deep' },
+  SUBMITTED: { label: '已提交，待受理', cls: 'text-teng-text' },
   ACCEPTED: { label: '已受理，核查中', cls: 'text-navy' },
   ANSWERED: { label: '已答复', cls: 'text-lv-deep' },
   CLOSED: { label: '已结案', cls: 'text-muted' },

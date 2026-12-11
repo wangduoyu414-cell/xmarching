@@ -515,7 +515,7 @@ export function AssessmentPanel({ lessonId }: { lessonId: string }) {
               <p className="mt-1 leading-relaxed text-muted">{audioConsent.notice}</p>
               {audioBlockedMinor ? (
                 <div className="mt-1.5 space-y-2">
-                  <p className="font-semibold text-teng-deep">
+                  <p className="font-semibold text-teng-text">
                     未成年账号未获家长开启原始录音权限时，仅上报节拍数值，不保存原录音。
                   </p>
                   {pendingAudioReq ? (

@@ -110,7 +110,7 @@ export function RequestsView() {
                             r.status === 'OPEN' || r.status === 'EVALUATING'
                               ? 'text-lv-deep'
                               : r.status === 'DRAFT'
-                                ? 'text-teng-deep'
+                                ? 'text-teng-text'
                                 : 'text-muted',
                           )}
                         >

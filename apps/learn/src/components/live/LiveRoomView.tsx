@@ -619,7 +619,7 @@ export function LiveRoomView({ id }: { id: string }) {
             </div>
 
             {LIVE_AV_ENABLED && ticket?.provider === 'MOCK' && (
-              <p className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2 text-xs text-teng-deep">
+              <p className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2 text-xs text-teng-text">
                 <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span>
                   当前为站内演练互动通道（未接入外部商用音视频流），所有签到计时、预审弹幕、连麦与
@@ -849,7 +849,7 @@ export function LiveRoomView({ id }: { id: string }) {
 
             {staff && pendingMessages.length > 0 && (
               <div className="space-y-2 rounded-[3px] border border-teng/50 bg-teng-soft/40 p-2.5 text-xs">
-                <p className="font-semibold text-teng-deep">
+                <p className="font-semibold text-teng-text">
                   待审核弹幕（{pendingMessages.length}）
                 </p>
                 {pendingMessages.map((m) => (

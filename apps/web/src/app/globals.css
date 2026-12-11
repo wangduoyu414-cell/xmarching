@@ -34,6 +34,8 @@
   --color-zhu-soft: #fde3de;
   --color-teng: #f5b731;
   --color-teng-deep: #c48a16;
+  /* 小字（<14px）专用文字色：白底对比度 5.64:1；装饰、大字、图标仍用 brass/teng-deep */
+  --color-teng-text: #8a5f0b;
   --color-teng-soft: #fff1cc;
   --color-qing: #2f64b5;
   --color-qing-soft: #dfeafb;

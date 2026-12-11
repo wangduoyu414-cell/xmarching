@@ -315,7 +315,7 @@ function Bubble({ m, mine, today }: { m: Message; mine: boolean; today: string }
       {(note || (mine && m.status !== 'BLOCKED')) && (
         <span className="mt-0.5 flex items-center gap-2 text-xs">
           {note && (
-            <span className={m.status === 'BLOCKED' ? 'text-zhu' : 'text-teng-deep'}>{note}</span>
+            <span className={m.status === 'BLOCKED' ? 'text-zhu' : 'text-teng-text'}>{note}</span>
           )}
           {mine && m.status !== 'BLOCKED' && (
             <button

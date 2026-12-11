@@ -58,7 +58,7 @@ export function QuoteThread({ quoteId }: { quoteId: string }) {
               <span className="font-semibold">{c.personaSnapshot.displayName}</span>
               <span className="ml-2 text-xs text-faint">{stamp(c.createdAt, today)}</span>
               <p className="whitespace-pre-line leading-relaxed">{c.body}</p>
-              {c.status === 'PENDING_REVIEW' && <p className="text-xs text-teng-deep">审核中</p>}
+              {c.status === 'PENDING_REVIEW' && <p className="text-xs text-teng-text">审核中</p>}
             </li>
           ))}
           {!items.length && !list.isPending && <li className="text-sm text-muted">还没有消息。</li>}

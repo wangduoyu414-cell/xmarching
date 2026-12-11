@@ -257,7 +257,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
                   <Radio aria-hidden="true" className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-teng-deep">
+                  <span className="block text-xs font-semibold text-teng-text">
                     {nextLive.status === 'REPLAY_READY' ? '回放可看' : '即将开播'}
                   </span>
                   <span className="block truncate text-[0.9375rem] font-semibold">

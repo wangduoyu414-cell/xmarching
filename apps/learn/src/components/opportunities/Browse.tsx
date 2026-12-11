@@ -103,7 +103,7 @@ export function Browse({ me }: { me: Me }) {
                     <span className="text-faint">不招未成年人</span>
                   )}
                   {me.isMinor && o.acceptsMinors && o.needsGuardianConsent && (
-                    <span className="text-teng-deep">要家长同意</span>
+                    <span className="text-teng-text">要家长同意</span>
                   )}
                 </span>
               </Link>

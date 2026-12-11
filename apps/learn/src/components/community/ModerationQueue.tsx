@@ -369,7 +369,7 @@ function CaseCard({
           className={clsx(
             'ml-auto inline-flex items-center gap-1',
             escalated
-              ? 'font-semibold text-teng-deep'
+              ? 'font-semibold text-teng-text'
               : late
                 ? 'font-semibold text-zhu'
                 : 'text-muted',
@@ -402,7 +402,7 @@ function CaseCard({
               {c.author.name}
             </span>
             {c.author.isMinor && (
-              <span className="tag" style={{ '--tag': 'var(--color-teng-deep)' } as CSSProperties}>
+              <span className="tag" style={{ '--tag': 'var(--color-teng-text)' } as CSSProperties}>
                 未成年
               </span>
             )}
@@ -480,7 +480,7 @@ function CaseCard({
         <div className="mt-2.5 space-y-1 text-xs leading-relaxed">
           {machine && <p className="text-muted">{machine}</p>}
           {escalated && (
-            <p className="text-teng-deep">
+            <p className="text-teng-text">
               上报理由：{c.reason}
               {escalatedWhen && `（${escalatedWhen}）`}
             </p>

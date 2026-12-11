@@ -241,7 +241,7 @@ function ItemRow({
             {calendarLabel(item.dueDate)}前
             {!done && (left < 0 ? ` · 已过 ${-left} 天` : left <= 3 ? ` · 还剩 ${left} 天` : '')}
           </span>
-          {item.status === 'DOING' && <span className="text-teng-deep">进行中</span>}
+          {item.status === 'DOING' && <span className="text-teng-text">进行中</span>}
           {mine && <span className="text-navy">指派给你</span>}
         </span>
         {blocked && (

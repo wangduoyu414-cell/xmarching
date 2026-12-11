@@ -56,7 +56,7 @@ const STATUS_VAR: Record<Status, string> = {
   idle: 'var(--color-faint)',
   running: 'var(--color-qing)',
   pass: 'var(--color-lv-deep)',
-  fair: 'var(--color-teng-deep)',
+  fair: 'var(--color-teng-text)',
   fail: 'var(--color-zhu)',
   unsupported: 'var(--color-muted)',
 };

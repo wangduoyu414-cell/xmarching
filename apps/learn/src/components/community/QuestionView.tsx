@@ -339,7 +339,7 @@ function MessageButton({ userId }: { userId: string }) {
 function StatusLine({ post, own, className }: { post: Post; own: boolean; className: string }) {
   if (!STATUS_TEXT[post.status]) return null;
   return (
-    <p className={`${className} text-teng-deep`}>
+    <p className={`${className} text-teng-text`}>
       {STATUS_TEXT[post.status]}
       {own && post.moderationCaseId && (
         <Link

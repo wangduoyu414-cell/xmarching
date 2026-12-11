@@ -448,7 +448,7 @@ export function Membership({
                   {o.plan.benefits.publishOpportunities && ' · 可发机会'}
                 </p>
                 {o.promotions[0] && (
-                  <p className="mt-1 text-xs font-semibold text-teng-deep">
+                  <p className="mt-1 text-xs font-semibold text-teng-text">
                     {o.promotions[0].name}
                   </p>
                 )}

@@ -292,7 +292,7 @@ function Items({ creator }: { creator: Creator }) {
                       i.status === 'PUBLISHED'
                         ? 'text-lv-deep'
                         : i.status === 'PENDING_REVIEW'
-                          ? 'text-teng-deep'
+                          ? 'text-teng-text'
                           : 'text-muted',
                     )}
                   >
@@ -342,7 +342,7 @@ function Items({ creator }: { creator: Creator }) {
                           i.status === 'PUBLISHED'
                             ? 'text-lv-deep'
                             : i.status === 'PENDING_REVIEW'
-                              ? 'text-teng-deep'
+                              ? 'text-teng-text'
                               : 'text-muted',
                         )}
                       >
