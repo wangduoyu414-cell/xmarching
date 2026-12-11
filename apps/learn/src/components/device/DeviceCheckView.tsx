@@ -32,7 +32,12 @@ import {
 import { startCapture, scheduleClicks, type CaptureHandle } from '@/lib/audio-capture';
 import {
   detectCapabilities,
+  formatLatencyMs,
+  formatSampleRate,
+  formatSecureContext,
+  MEDIA_RECORDER_LABELS,
   MEDIA_RECORDER_TYPES,
+  mediaPermissionHint,
   type CapsEnv,
   type DeviceCapabilities,
 } from '@/lib/device-caps';
@@ -405,10 +410,10 @@ export function DeviceCheckView() {
       camResultRef.current = 'pass';
       updateMediaStatus();
       setCamDetail(`摄像头画面正常（${size}${fps}），镜像显示中。看完点头“停止摄像头”就释放。`);
-    } catch {
+    } catch (error) {
       camResultRef.current = 'fail';
       updateMediaStatus();
-      setCamDetail('没拿到摄像头权限，或者这台设备没有可用摄像头。');
+      setCamDetail(mediaPermissionHint(error, 'camera'));
     }
   };
 
@@ -489,7 +494,7 @@ export function DeviceCheckView() {
         micRafRef.current = requestAnimationFrame(tick);
       };
       micRafRef.current = requestAnimationFrame(tick);
-    } catch {
+    } catch (error) {
       if (ctx) {
         ctxsRef.current.delete(ctx);
         void ctx.close().catch(() => undefined);
@@ -498,7 +503,7 @@ export function DeviceCheckView() {
       setMicActive(false);
       micResultRef.current = 'fail';
       updateMediaStatus();
-      setMicDetail('没拿到麦克风权限，或者这台设备没有可用麦克风。');
+      setMicDetail(mediaPermissionHint(error, 'microphone'));
     }
   };
 
@@ -779,7 +784,7 @@ export function DeviceCheckView() {
       `采样率：${saved?.sampleRate ?? caps?.sampleRate ?? '未知'} Hz`,
       `1 能力检测：${STATUS_LABEL[capsStatus]} — ${capsDetail}`,
       caps
-        ? `  HTTPS ${caps.isSecureContext ? '可用' : '不可用（要用 HTTPS 打开）'}；麦克风接口 ${caps.getUserMedia ? '可用' : '不可用'}；MediaRecorder ${caps.mediaRecorder ? '可用' : '不可用'}；AudioContext ${caps.audioContext ? '可用' : '不可用'}；AudioWorklet ${caps.audioWorklet ? '可用' : '不可用'}；WebGL ${caps.webgl ? '可用' : '不可用'}${caps.baseLatency !== null && caps.baseLatency !== undefined ? `；baseLatency ${caps.baseLatency} s` : ''}${caps.outputLatency !== null && caps.outputLatency !== undefined ? `；outputLatency ${caps.outputLatency} s` : ''}`
+        ? `  HTTPS ${caps.isSecureContext ? '可用' : '不可用（要用 HTTPS 打开）'}；麦克风接口 ${caps.getUserMedia ? '可用' : '不可用'}；MediaRecorder ${caps.mediaRecorder ? '可用' : '不可用'}；AudioContext ${caps.audioContext ? '可用' : '不可用'}；AudioWorklet ${caps.audioWorklet ? '可用' : '不可用'}；WebGL ${caps.webgl ? '可用' : '不可用'}${`；录音格式 ${MEDIA_RECORDER_TYPES.map((type) => `${type} ${caps.mediaRecorderTypes[type] ? '可录' : '不可录'}`).join('，')}`}${caps.baseLatency !== null && caps.baseLatency !== undefined ? `；baseLatency ${caps.baseLatency} s` : ''}${caps.outputLatency !== null && caps.outputLatency !== undefined ? `；outputLatency ${caps.outputLatency} s` : ''}`
         : '  （还没检测完）',
       `2 摄像头与麦克风：${STATUS_LABEL[mediaStatus]} — ${camDetail} ${micDetail}`,
       `3 延迟校准（${ROUTE_LABEL[route]}）：${STATUS_LABEL[calibDisplayStatus]} — ${calibDisplayDetail}`,
@@ -868,27 +873,26 @@ export function DeviceCheckView() {
           </p>
           {caps && (
             <ul className="mt-2 space-y-1 text-xs text-muted">
-              <li>
-                打开方式：{caps.isSecureContext ? 'HTTPS 可用' : '不是 HTTPS（要用 HTTPS 打开）'}
-              </li>
+              <li>安全连接（HTTPS 或本机）：{formatSecureContext(caps.isSecureContext)}</li>
               <li>麦克风/摄像头接口：{caps.getUserMedia ? '可用' : '不可用'}</li>
               <li>
                 录音格式：
                 {MEDIA_RECORDER_TYPES.map(
-                  (type) => `${type} ${caps.mediaRecorderTypes[type] ? '可录' : '不可录'}`,
-                ).join('；')}
+                  (type) =>
+                    `${MEDIA_RECORDER_LABELS[type]} ${caps.mediaRecorderTypes[type] ? '可录' : '不可录'}`,
+                ).join(' · ')}
               </li>
               <li>
                 声音播放：{caps.audioContext ? '可用' : '不可用'}
                 {caps.audioWorklet ? '；新式收音可用' : '；新式收音不可用（校准会退回旧式）'}
               </li>
               <li>WebGL：{caps.webgl ? '可用' : '不可用'}</li>
-              {(caps.baseLatency !== null || caps.outputLatency !== null) && (
+              {(caps.baseLatency !== null ||
+                caps.outputLatency !== null ||
+                caps.sampleRate !== null) && (
                 <li>
-                  系统延迟读数：
-                  {caps.baseLatency !== null ? ` baseLatency ${caps.baseLatency} s` : ''}
-                  {caps.outputLatency !== null ? ` outputLatency ${caps.outputLatency} s` : ''}
-                  {caps.sampleRate ? ` 采样率 ${caps.sampleRate} Hz` : ''}
+                  系统延迟读数：基础延迟 {formatLatencyMs(caps.baseLatency)} · 输出延迟{' '}
+                  {formatLatencyMs(caps.outputLatency)} · 采样率 {formatSampleRate(caps.sampleRate)}
                 </li>
               )}
             </ul>
