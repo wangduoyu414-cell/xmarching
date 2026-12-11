@@ -486,6 +486,17 @@ function ItemForm({
         label="上传作品文件"
         max={MAX_ITEM_FILES}
       />
+      {item && kind === 'TIMELINE_3D' && (
+        <p className="text-sm">
+          <Link
+            href={`/studio/drill?work=${item.id}`}
+            className="font-semibold text-navy underline underline-offset-2"
+          >
+            用队形编辑器编辑这件作品
+          </Link>
+          <span className="text-muted">（在编辑器里存文件会直接挂到这件作品上）</span>
+        </p>
+      )}
       {(kind === 'TIMELINE_3D' || kind === 'DRILL') && (
         <TimelinePreviewBox
           kind={kind}

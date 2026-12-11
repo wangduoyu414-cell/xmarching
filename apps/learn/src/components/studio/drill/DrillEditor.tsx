@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CsvFormatError,
   csvToTimeline,
@@ -23,7 +23,8 @@ import {
 } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call } from '@/lib/client';
+import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { ITEM_STATUS } from '@/lib/market';
 import { sectionLabel } from '@/lib/learn';
 import { uploadMedia } from '@/lib/homework';
 import { useMe } from '@/lib/session';
@@ -36,6 +37,7 @@ import {
 import {
   addPerformer,
   addSet,
+  buildWorkPatch,
   clampToField,
   clientToField,
   deletePerformer,
@@ -43,6 +45,8 @@ import {
   drillWarnings,
   getField,
   getSets,
+  isEditableWorkStatus,
+  MAX_WORK_FILES,
   movePerformers,
   moveSet,
   sampleDrillTimeline,
@@ -164,6 +168,13 @@ function EditorInner() {
     return work ? work.slice(0, 64) : 'default';
   });
   const storageKey = `${STORAGE_PREFIX}${workId}`;
+  const [hadDraft] = useState(() => {
+    try {
+      return localStorage.getItem(storageKey) !== null;
+    } catch {
+      return false;
+    }
+  });
   const [raw, setRaw] = useState<RawTimeline>(() => {
     try {
       const saved = localStorage.getItem(storageKey);
@@ -197,10 +208,23 @@ function EditorInner() {
   const [uploaded, setUploaded] = useState<ReadonlyMap<string, { id: string; name: string }>>(
     () => new Map(),
   );
+  const [attaching, setAttaching] = useState(false);
+  const [loadWorkBusy, setLoadWorkBusy] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const boxRef = useRef<{ start: Point; additive: boolean } | null>(null);
   const dragSetRef = useRef<number | null>(null);
+  const queryClient = useQueryClient();
+  // 带 ?work=<作品 id> 时先读作品：标题写进页头，存文件直接 PATCH 挂到这件作品上
+  const workItemId = workId === 'default' ? null : workId;
+  const workQuery = useQuery({
+    queryKey: ['studio-item', workId],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/studio/items/{id}', { params: { path: { id: workId } } })),
+    enabled: workItemId !== null,
+  });
+  const workItem = workQuery.data ?? null;
+  const workEditable = workItem ? isEditableWorkStatus(workItem.status) : false;
 
   const sets = useMemo(() => getSets(raw), [raw]);
   const beats = useMemo(() => segmentBeats(raw), [raw]);
@@ -466,14 +490,62 @@ function EditorInner() {
   const saveText = parsed.ok ? timelineFileText(raw) : null;
   const savedFile = saveText ? uploaded.get(saveText) : undefined;
 
+  const attachedToWork = Boolean(savedFile && workItem && workItem.fileIds.includes(savedFile.id));
+
+  /** 上传成功后把 fileId PATCH 追加到作品（带版本号）；已在作品里或已满时 buildWorkPatch 返回 null */
+  async function attachToWork(fileId: string, name: string) {
+    if (!workItem || !saveText) return;
+    setAttaching(true);
+    try {
+      const body = buildWorkPatch(workItem, fileId);
+      if (!body) {
+        if (workItem.fileIds.includes(fileId)) {
+          setNotice(`已存到作品《${workItem.title}》：${name}`);
+        } else {
+          setSaveFailure({
+            text: saveText,
+            message: `作品文件已满（最多 ${MAX_WORK_FILES} 个），先在创作中心去掉一个文件再存。`,
+          });
+        }
+        return;
+      }
+      await call(() =>
+        api.PATCH('/api/v1/studio/items/{id}', {
+          params: {
+            path: { id: workItem.id },
+            header: { 'Idempotency-Key': idempotencyKey() },
+          },
+          body,
+        }),
+      );
+      setNotice(`已存到作品《${workItem.title}》`);
+      void queryClient.invalidateQueries({ queryKey: ['studio-item', workItem.id] });
+      void queryClient.invalidateQueries({ queryKey: ['studio-items'] });
+    } catch (error) {
+      setSaveFailure({
+        text: saveText,
+        message: `文件已上传，但挂到作品失败：${errorText(error)}。再点一次不会重复上传。`,
+      });
+    } finally {
+      setAttaching(false);
+    }
+  }
+
   async function saveAsWorkFile() {
-    if (!saveText || !parsed.ok) return;
+    if (!saveText || !parsed.ok || !workItem || !workEditable) return;
     const again = uploaded.get(saveText);
     if (again) {
-      setNotice(`这份内容已存为作品文件：${again.name}`);
+      await attachToWork(again.id, again.name);
       return;
     }
-    const name = timelineFileName(saveTitle);
+    if (workItem.fileIds.length >= MAX_WORK_FILES) {
+      setSaveFailure({
+        text: saveText,
+        message: `作品文件已满（最多 ${MAX_WORK_FILES} 个），先在创作中心去掉一个文件再存。`,
+      });
+      return;
+    }
+    const name = timelineFileName(saveTitle || workItem.title);
     const file = new File([saveText], name, { type: 'application/json' });
     if (file.size > TIMELINE_FILE_MAX_BYTES) {
       setSaveFailure({ text: saveText, message: '时间轴超过 2 MB，精简后再存。' });
@@ -481,15 +553,57 @@ function EditorInner() {
     }
     setSaveFailure(null);
     setSaveProgress(0);
+    let uploadedId = '';
     try {
       parseTimelineV1(raw); // 存之前再用 XM_TIMELINE_V1 校验一遍，解析不过不上传
-      const id = await uploadMedia(file, name, setSaveProgress, 'MARKET_ASSET');
-      setUploaded((prev) => new Map(prev).set(saveText, { id, name }));
-      setNotice(`已存为作品文件：${name}`);
+      uploadedId = await uploadMedia(file, name, setSaveProgress, 'MARKET_ASSET');
+      setUploaded((prev) => new Map(prev).set(saveText, { id: uploadedId, name }));
     } catch (error) {
       setSaveFailure({ text: saveText, message: timelineSaveError(error) });
+      return;
     } finally {
       setSaveProgress(null);
+    }
+    await attachToWork(uploadedId, name);
+  }
+
+  /** 本机没有草稿时，试读作品已有文件里第一个能解析成 XM_TIMELINE_V1 的 JSON */
+  async function loadWorkTimeline() {
+    if (!workItem) return;
+    setLoadWorkBusy(true);
+    setNotice('');
+    try {
+      for (const fileId of workItem.fileIds) {
+        const asset = await call(() =>
+          api.GET('/api/v1/studio/items/{id}/files/{fileId}', {
+            params: { path: { id: workItem.id, fileId } },
+          }),
+        );
+        if (!asset.url) continue;
+        const response = await fetch(asset.url);
+        if (!response.ok) continue;
+        const text = await response.text();
+        if (text.length > TIMELINE_FILE_MAX_BYTES) continue;
+        let json: unknown;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          continue;
+        }
+        if (!json || typeof json !== 'object' || Array.isArray(json)) continue;
+        parseTimelineV1(json);
+        commit(json as RawTimeline);
+        setSetIndex(0);
+        setSelected([]);
+        setFocused(null);
+        setNotice('已载入作品里的时间轴。');
+        return;
+      }
+      setNotice('作品文件里没找到能解析成时间轴的 JSON（可能都是 PDF 或 GLB）。');
+    } catch (error) {
+      setNotice(`载入失败：${errorText(error)}`);
+    } finally {
+      setLoadWorkBusy(false);
     }
   }
 
@@ -497,6 +611,33 @@ function EditorInner() {
     <main className="pb-10">
       <AppBar title="队形编辑器" back="/studio" />
       <div className="px-4 pt-4">
+        {workItemId && (
+          <p className="card-flat mb-3 px-4 py-3 text-sm" role="status">
+            {workQuery.isPending ? (
+              '正在读取作品…'
+            ) : workQuery.isError ? (
+              <>
+                作品读取失败：{errorText(workQuery.error)}。可以先编辑，重新打开本页后再存回作品。
+              </>
+            ) : workItem ? (
+              <>
+                正在为《{workItem.title}》编辑 · {ITEM_STATUS[workItem.status]} · 已有{' '}
+                {workItem.fileIds.length}/{MAX_WORK_FILES} 个文件
+                {!workEditable && '（当前状态不能追加文件）'}
+                {!hadDraft && workItem.fileIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm ml-2"
+                    disabled={loadWorkBusy}
+                    onClick={() => void loadWorkTimeline()}
+                  >
+                    {loadWorkBusy ? '载入中…' : '载入作品里的时间轴'}
+                  </button>
+                )}
+              </>
+            ) : null}
+          </p>
+        )}
         {/* 工具条 */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <button
@@ -621,51 +762,97 @@ function EditorInner() {
           {savedAt ? ` 上次保存 ${savedAt.toLocaleTimeString('zh-CN')}` : ''}
           {notice ? ` ${notice}` : ''}
         </p>
-        {/* 存为作品文件：与创作中心预演框同一套（校验→MARKET_ASSET 上传），服务端只认合法 XM_TIMELINE_V1、≤2MB */}
-        <div className="card-flat mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm">
-          <label className="flex items-center gap-2 text-xs font-semibold text-navy">
-            作品文件标题
-            <input
-              value={saveTitle}
-              onChange={(e) => setSaveTitle(e.target.value)}
-              maxLength={60}
-              placeholder="时间轴"
-              aria-label="作品文件标题"
-              className="h-9 w-44 rounded-[3px] bg-surface px-2 text-sm font-normal text-ink"
-            />
-          </label>
-          {savedFile ? (
-            <p className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-lv-deep">
-              <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
-              <span className="truncate" title={savedFile.id}>
-                已存为作品文件：{savedFile.name}
-              </span>
-            </p>
-          ) : (
-            <button
-              type="button"
-              disabled={!parsed.ok || saveProgress !== null}
-              onClick={() => void saveAsWorkFile()}
-              className="btn btn-navy btn-sm"
-            >
-              <FilePlus2 aria-hidden="true" className="size-4" />
-              {saveProgress === null ? '存为作品文件' : `上传中 ${Math.round(saveProgress * 100)}%`}
-            </button>
-          )}
-          <span className="text-xs text-muted">
-            存成 MARKET_ASSET 作品文件，随作品在创作中心上架；内容没变不会重复上传。
-          </span>
-          {saveFailure && saveText === saveFailure.text && (
-            <p role="alert" className="w-full text-xs text-zhu">
-              {saveFailure.message}
-            </p>
-          )}
-          {!parsed.ok && (
-            <p className="w-full text-xs text-zhu">
-              当前时间轴解析不过（{parsed.error}），修好后才能存。
-            </p>
-          )}
-        </div>
+        {/* 存为作品文件：从作品进入时上传后 PATCH 挂到这件作品上；随手画（不带 work）只提示去向，不显示按钮 */}
+        {workItemId ? (
+          <div className="card-flat mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm">
+            <label className="flex items-center gap-2 text-xs font-semibold text-navy">
+              作品文件标题
+              <input
+                value={saveTitle}
+                onChange={(e) => setSaveTitle(e.target.value)}
+                maxLength={60}
+                placeholder={workItem?.title ?? '时间轴'}
+                aria-label="作品文件标题"
+                className="h-9 w-44 rounded-[3px] bg-surface px-2 text-sm font-normal text-ink"
+              />
+            </label>
+            {attachedToWork && workItem ? (
+              <p className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-semibold text-lv-deep">
+                <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+                <span className="truncate" title={savedFile?.id}>
+                  已存到作品《{workItem.title}》
+                </span>
+                <Link href="/studio" className="text-navy underline underline-offset-2">
+                  回到创作中心
+                </Link>
+              </p>
+            ) : (
+              <button
+                type="button"
+                disabled={
+                  !parsed.ok ||
+                  saveProgress !== null ||
+                  attaching ||
+                  workQuery.isPending ||
+                  workQuery.isError ||
+                  !workItem ||
+                  !workEditable
+                }
+                onClick={() => void saveAsWorkFile()}
+                className="btn btn-navy btn-sm"
+              >
+                <FilePlus2 aria-hidden="true" className="size-4" />
+                {attaching
+                  ? '挂到作品中…'
+                  : saveProgress !== null
+                    ? `上传中 ${Math.round(saveProgress * 100)}%`
+                    : savedFile
+                      ? '再试挂到作品'
+                      : '存为作品文件'}
+              </button>
+            )}
+            <span className="text-xs text-muted">
+              上传后直接追加到这件作品的文件里（最多 {MAX_WORK_FILES} 个）；内容没变不会重复上传。
+            </span>
+            {workQuery.isPending && <p className="w-full text-xs text-muted">正在读取作品…</p>}
+            {workQuery.isError && (
+              <p className="w-full text-xs text-zhu">
+                作品读取失败，暂时不能存回，请重新打开本页。
+              </p>
+            )}
+            {workItem && !workEditable && (
+              <p className="w-full text-xs text-teng-deep">
+                作品当前是「{ITEM_STATUS[workItem.status]}
+                」，只有草稿/已下架的作品能在这里追加文件。
+              </p>
+            )}
+            {workItem && workItem.fileIds.length >= MAX_WORK_FILES && !attachedToWork && (
+              <p className="w-full text-xs text-teng-deep">
+                作品文件已满（{MAX_WORK_FILES} 个），先在创作中心去掉一个文件再存。
+              </p>
+            )}
+            {savedFile && !attachedToWork && (
+              <p className="w-full text-xs text-muted">
+                已上传《{savedFile.name}》，还没挂到作品上；再点一次按钮只重试挂接，不会重复上传。
+              </p>
+            )}
+            {saveFailure && saveText === saveFailure.text && (
+              <p role="alert" className="w-full text-xs text-zhu">
+                {saveFailure.message}
+              </p>
+            )}
+            {!parsed.ok && (
+              <p className="w-full text-xs text-zhu">
+                当前时间轴解析不过（{parsed.error}），修好后才能存。
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="card-flat mt-3 px-3 py-2.5 text-sm text-muted" role="note">
+            从作品表单进入编辑器，才能直接存到作品上；也可以导出
+            JSON，在作品表单里“从文件载入”再存为作品文件。
+          </p>
+        )}
         {!parsed.ok && (
           <p className="mt-2 text-sm font-semibold text-zhu" role="alert">
             当前时间轴解析不过，先修好才能预览和导出：{parsed.error}

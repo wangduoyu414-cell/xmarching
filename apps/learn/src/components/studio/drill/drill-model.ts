@@ -4,6 +4,7 @@
  * 坐标：米，原点场地中心，x 向右、y 指向看台；2D 俯视图里看台在下方，所以 y 越大屏幕上越靠下。
  */
 import type { TimelineField, TimelineV1 } from '@xmarching/timeline';
+import type { MarketItem } from '@/lib/market';
 
 export type RawTimeline = Record<string, unknown>;
 
@@ -469,7 +470,66 @@ export function drillWarnings(timeline: TimelineV1): DrillWarning[] {
   return warnings;
 }
 
-/** 编辑器初始示例：3 个 set、8 名队员（四种声部各两人），其余字段给齐能直接进 3D 预览 */
+/** 一件作品最多带几个文件（与创作中心 MAX_ITEM_FILES 一致） */
+export const MAX_WORK_FILES = 20;
+
+/** 编辑器「存回作品」要用到的作品字段子集 */
+export type WorkItemLike = Pick<
+  MarketItem,
+  'id' | 'kind' | 'title' | 'description' | 'fileIds' | 'price' | 'currency' | 'version' | 'status'
+>;
+
+/** 与创作中心同一判断：只有草稿 / 已下架的作品能编辑（追加文件） */
+export function isEditableWorkStatus(status: string): boolean {
+  return status === 'DRAFT' || status === 'OFFLINE';
+}
+
+export type AppendWorkFileResult =
+  | { status: 'added'; fileIds: string[] }
+  | { status: 'exists'; fileIds: string[] }
+  | { status: 'full'; fileIds: string[] };
+
+/** 把新 fileId 追加进作品文件列表：已在里面不重复加，满了（默认 20）不加 */
+export function appendWorkFileId(
+  fileIds: readonly string[],
+  fileId: string,
+  max: number = MAX_WORK_FILES,
+): AppendWorkFileResult {
+  if (fileIds.includes(fileId)) return { status: 'exists', fileIds: [...fileIds] };
+  if (fileIds.length >= max) return { status: 'full', fileIds: [...fileIds] };
+  return { status: 'added', fileIds: [...fileIds, fileId] };
+}
+
+/**
+ * 拼 PATCH /api/v1/studio/items/{id} 的请求体：带上作品现有字段保持不变，只追加 fileId，并带版本号。
+ * 已在作品里或已满时返回 null（调用方据此提示，不发请求）。
+ */
+export function buildWorkPatch(
+  item: WorkItemLike,
+  fileId: string,
+): {
+  kind: MarketItem['kind'];
+  title: string;
+  description: string;
+  fileIds: string[];
+  price: number;
+  currency: string;
+  version: number;
+} | null {
+  const appended = appendWorkFileId(item.fileIds, fileId);
+  if (appended.status !== 'added') return null;
+  return {
+    kind: item.kind,
+    title: item.title,
+    description: item.description,
+    fileIds: appended.fileIds,
+    price: item.price,
+    currency: item.currency,
+    version: item.version,
+  };
+}
+
+/** 编辑器初始示例：3 个 set、8 名队员（四声部各两人），其余字段给齐能直接进 3D 预览 */
 export function sampleDrillTimeline(): RawTimeline {
   const member = (
     id: string,

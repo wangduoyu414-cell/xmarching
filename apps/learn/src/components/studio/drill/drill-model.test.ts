@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   addPerformer,
   addSet,
+  appendWorkFileId,
+  buildWorkPatch,
+  isEditableWorkStatus,
   clampToField,
   clientToField,
   deletePerformer,
@@ -233,5 +236,53 @@ describe('提示：相撞与步子太大', () => {
   it('示例时间轴没有提示', () => {
     expect(drillWarnings(parseTimelineV1(sampleDrillTimeline()))).toEqual([]);
     expect(parseTimelineV1(sampleDrillTimeline()).performers).toHaveLength(8);
+  });
+});
+
+describe('存回作品的纯函数', () => {
+  const item = {
+    id: 'item1',
+    kind: 'TIMELINE_3D' as const,
+    title: '示范队形',
+    description: '介绍',
+    fileIds: ['f1'],
+    price: 19900,
+    currency: 'CNY',
+    version: 3,
+    status: 'DRAFT' as const,
+  };
+
+  it('只有草稿/已下架可编辑，与创作中心判断一致', () => {
+    expect(isEditableWorkStatus('DRAFT')).toBe(true);
+    expect(isEditableWorkStatus('OFFLINE')).toBe(true);
+    expect(isEditableWorkStatus('PENDING_REVIEW')).toBe(false);
+    expect(isEditableWorkStatus('PUBLISHED')).toBe(false);
+  });
+
+  it('appendWorkFileId：追加、已存在不重复、满 20 不加', () => {
+    expect(appendWorkFileId(['f1'], 'f2')).toEqual({ status: 'added', fileIds: ['f1', 'f2'] });
+    expect(appendWorkFileId(['f1'], 'f1')).toEqual({ status: 'exists', fileIds: ['f1'] });
+    const full = Array.from({ length: 20 }, (_, i) => `f${i}`);
+    expect(appendWorkFileId(full, 'new')).toMatchObject({ status: 'full' });
+    expect(appendWorkFileId(full, 'new').fileIds).toHaveLength(20);
+    // 输入不被改动
+    const input = ['f1'];
+    appendWorkFileId(input, 'f2');
+    expect(input).toEqual(['f1']);
+  });
+
+  it('buildWorkPatch：只追加 fileId，其余字段与版本号原样带上', () => {
+    expect(buildWorkPatch(item, 'f2')).toEqual({
+      kind: 'TIMELINE_3D',
+      title: '示范队形',
+      description: '介绍',
+      fileIds: ['f1', 'f2'],
+      price: 19900,
+      currency: 'CNY',
+      version: 3,
+    });
+    expect(buildWorkPatch(item, 'f1')).toBeNull();
+    const fullItem = { ...item, fileIds: Array.from({ length: 20 }, (_, i) => `x${i}`) };
+    expect(buildWorkPatch(fullItem, 'new')).toBeNull();
   });
 });
