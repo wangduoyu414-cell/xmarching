@@ -1,5 +1,5 @@
 export const zh = {
-  'app.title': 'xmarching 管理后台',
+  'app.title': 'XMarching 管理后台',
   'app.subtitle': '国际行进艺术联盟',
 
   'common.save': '保存',

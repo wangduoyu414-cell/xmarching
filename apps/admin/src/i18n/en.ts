@@ -1,7 +1,7 @@
 import type { zh } from './zh-CN';
 
 export const en: Record<keyof typeof zh, string> = {
-  'app.title': 'xmarching Admin',
+  'app.title': 'XMarching Admin',
   'app.subtitle': 'International Marching Arts Alliance',
 
   'common.save': 'Save',

@@ -216,12 +216,12 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
             lang="en"
             className="font-num text-sm font-semibold uppercase tracking-[0.18em] text-faint"
           >
-            Xmarching Arts International
+            XMarching Arts International
           </p>
         )}
         <h1 className="mt-2 font-serif text-[2rem] font-black leading-tight text-navy md:text-[2.5rem] lg:text-[2.1rem] xl:text-[2.5rem]">
           <span lang="en" className="block">
-            Xmarching
+            XMarching
           </span>
           {t('heroName')}
         </h1>

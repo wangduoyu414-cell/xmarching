@@ -17,7 +17,7 @@ export function shareCard(
 ) {
   const images = [image || '/brand/share-card.jpg'];
   return {
-    openGraph: { type, title, description, images, siteName: 'Xmarching Arts International' },
+    openGraph: { type, title, description, images, siteName: 'XMarching Arts International' },
     twitter: { card: 'summary_large_image' as const, title, description, images },
   };
 }

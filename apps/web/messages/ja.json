@@ -13,8 +13,8 @@
     "closing": "しばらくして更新してください。終了が確認できない場合は期限が過ぎてから変更してください。"
   },
   "meta": {
-    "title": "xmarching 国際マーチングアーツ連盟",
-    "description": "xmarching 国際マーチングアーツ連盟：世界のマーチングバンド大会、専門家、学習交流、オフィシャルグッズ。"
+    "title": "XMarching 国際マーチングアーツ連盟",
+    "description": "XMarching 国際マーチングアーツ連盟：世界のマーチングバンド大会、専門家、学習交流、オフィシャルグッズ。"
   },
   "nav": {
     "home": "ホーム",
@@ -52,7 +52,7 @@
     "privacy": "プライバシーポリシー",
     "terms": "利用規約",
     "legal": "法的事項",
-    "rights": "© {year} Xmarching Arts International. 無断転載を禁じます。",
+    "rights": "© {year} XMarching Arts International. 無断転載を禁じます。",
     "social": "ソーシャルメディア",
     "platformWechatOfficial": "WeChat公式アカウント",
     "platformWechatChannels": "WeChatチャンネル",
@@ -119,7 +119,7 @@
     "eventReview": "大会を見る",
     "baseTitle": "実習拠点へ",
     "baseMore": "教育について",
-    "basePlaqueAlt": "拠点の銘板：Xmarching マーチング芸術研修拠点（天津市津宝楽器有限公司と共同で設立）",
+    "basePlaqueAlt": "拠点の銘板：XMarching マーチング芸術研修拠点（天津市津宝楽器有限公司と共同で設立）",
     "baseLead": "中国初のマーチング芸術実習拠点",
     "baseText": "最新の教育資源と実践の場を備え、中央音楽学院、浙江音楽学院などの芸術系大学によるマーチング芸術の指導者研修を支援しています。",
     "baseHall": "練習室",
@@ -153,7 +153,7 @@
     "seasonIllustration": "2026 シーズンビジュアル · 宝坻体育館",
     "heroCaption": "視点を選ぶと各パートを拡大できます。",
     "heroPlate": "{year}シーズン · X隊形 · デイフィールド",
-    "jinbaoRole": "大会規程では津宝と Drum Corps Asia が運営団体に名を連ね、Xmarching は協力団体として記載されています。",
+    "jinbaoRole": "大会規程では津宝と Drum Corps Asia が運営団体に名を連ね、XMarching は協力団体として記載されています。",
     "entryAcademy": "オンライン講座、研修と研学",
     "entryCommunity": "演目、投票、ランキング、受賞",
     "door": {
@@ -207,7 +207,7 @@
     "search": "検索",
     "searchSub": "大会・人物・記事・グッズを検索",
     "login": "ログイン",
-    "loginSub": "xmarching アカウントにログインまたは登録",
+    "loginSub": "XMarching アカウントにログインまたは登録",
     "comingTitle": "公開された内容はありません",
     "comingDesc": "ホームから他のコンテンツをご覧ください。",
     "backHome": "ホームに戻る",
@@ -228,9 +228,9 @@
     "myAccount": "マイページ",
     "security": "アカウントのセキュリティ",
     "accountMenu": "アカウントメニュー",
-    "loginTitle": "xmarching にログイン",
+    "loginTitle": "XMarching にログイン",
     "loginSubtitle": "ログインすると、大会への申込、会員登録、注文の確認ができます",
-    "registerTitle": "xmarching アカウントを作成",
+    "registerTitle": "XMarching アカウントを作成",
     "registerSubtitle": "電話番号とメールアドレスのどちらか一方以上を認証してください",
     "registerPageTitle": "新規登録",
     "forgotTitle": "パスワードの再設定",
@@ -731,7 +731,7 @@
     "address": "住所",
     "hallTitle": "殿堂",
     "hallMore": "殿堂を見る",
-    "regionalTitle": "Xmarching 中国地区の優秀マーチャー",
+    "regionalTitle": "XMarching 中国地区の優秀マーチャー",
     "regionalMap": "省ごとの優秀マーチャー",
     "regionalTile": "{name}：{count} 名",
     "regionalLegend": "優秀マーチャーがいる省。押すとその省だけを表示します",
@@ -739,7 +739,7 @@
   },
   "education": {
     "baseTitle": "実習拠点",
-    "plaqueAlt": "拠点の銘板：Xmarching マーチング芸術研修拠点（天津市津宝楽器有限公司と共同で設立）",
+    "plaqueAlt": "拠点の銘板：XMarching マーチング芸術研修拠点（天津市津宝楽器有限公司と共同で設立）",
     "lead": "中国初のマーチング芸術実習拠点",
     "leadText": "天津市津宝楽器有限公司と共同で設立し、練習室とマーチング用マルチメディア教室を備え、最新の教育資源と実践の場を一体化しています。",
     "photosTitle": "拠点の中へ",

@@ -13,8 +13,8 @@
     "closing": "Actualiza el estado en unos momentos. Si el cierre no está confirmado, espera a que venza antes de cambiar."
   },
   "meta": {
-    "title": "xmarching Alianza Internacional de Artes de Marcha",
-    "description": "xmarching Alianza Internacional de Artes de Marcha: competiciones de bandas de marcha, expertos, formación y productos oficiales en todo el mundo."
+    "title": "XMarching Alianza Internacional de Artes de Marcha",
+    "description": "XMarching Alianza Internacional de Artes de Marcha: competiciones de bandas de marcha, expertos, formación y productos oficiales en todo el mundo."
   },
   "nav": {
     "home": "Inicio",
@@ -52,7 +52,7 @@
     "privacy": "Política de privacidad",
     "terms": "Condiciones de uso",
     "legal": "Aviso legal",
-    "rights": "© {year} Xmarching Arts International. Todos los derechos reservados.",
+    "rights": "© {year} XMarching Arts International. Todos los derechos reservados.",
     "social": "Redes sociales",
     "platformWechatOfficial": "Cuenta oficial de WeChat",
     "platformWechatChannels": "WeChat Channels",
@@ -119,7 +119,7 @@
     "eventReview": "Ver edición",
     "baseTitle": "Dentro del centro de formación",
     "baseMore": "Sobre la educación",
-    "basePlaqueAlt": "Placa del centro: centro de formación en artes de marcha Xmarching, creado junto con Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "basePlaqueAlt": "Placa del centro: centro de formación en artes de marcha XMarching, creado junto con Tianjin Jinbao Musical Instrument Co., Ltd.",
     "baseLead": "El primer centro de formación práctica en artes de marcha de China",
     "baseText": "Reúne recursos docentes actuales y espacios de práctica, y apoya a conservatorios como el Conservatorio Central de Música y el Conservatorio de Música de Zhejiang en la formación de docentes de artes de marcha.",
     "baseHall": "Sala de ensayo",
@@ -153,7 +153,7 @@
     "seasonIllustration": "Imagen de la temporada 2026 · Gimnasio de Baodi",
     "heroCaption": "Elige una vista para ver cada sección de cerca.",
     "heroPlate": "Temporada {year} · formación en X · campo diurno",
-    "jinbaoRole": "El reglamento incluye a Jinbao y Drum Corps Asia entre los organizadores, y a Xmarching Arts International como coorganizador.",
+    "jinbaoRole": "El reglamento incluye a Jinbao y Drum Corps Asia entre los organizadores, y a XMarching Arts International como coorganizador.",
     "entryAcademy": "Cursos en línea, formación y viajes de estudio",
     "entryCommunity": "Espectáculos, votaciones, clasificaciones y premios",
     "door": {
@@ -207,7 +207,7 @@
     "search": "Buscar",
     "searchSub": "Busca eventos, personas, artículos y productos",
     "login": "Iniciar sesión",
-    "loginSub": "Inicia sesión o crea tu cuenta de xmarching",
+    "loginSub": "Inicia sesión o crea tu cuenta de XMarching",
     "comingTitle": "Aún no hay contenido publicado",
     "comingDesc": "Vuelve al inicio para explorar otras secciones.",
     "backHome": "Volver al inicio",
@@ -228,9 +228,9 @@
     "myAccount": "Mi cuenta",
     "security": "Seguridad de la cuenta",
     "accountMenu": "Menú de la cuenta",
-    "loginTitle": "Inicia sesión en xmarching",
+    "loginTitle": "Inicia sesión en XMarching",
     "loginSubtitle": "Inicia sesión para inscribirte en competiciones, solicitar la membresía y ver tus pedidos",
-    "registerTitle": "Crea tu cuenta de xmarching",
+    "registerTitle": "Crea tu cuenta de XMarching",
     "registerSubtitle": "Verifica al menos tu teléfono o tu correo",
     "registerPageTitle": "Crear cuenta",
     "forgotTitle": "Restablecer la contraseña",
@@ -739,7 +739,7 @@
   },
   "education": {
     "baseTitle": "Centro de formación",
-    "plaqueAlt": "Placa del centro: centro de formación en artes de marcha Xmarching, creado junto con Tianjin Jinbao Musical Instrument Co., Ltd.",
+    "plaqueAlt": "Placa del centro: centro de formación en artes de marcha XMarching, creado junto con Tianjin Jinbao Musical Instrument Co., Ltd.",
     "lead": "El primer centro de formación práctica en artes de marcha de China",
     "leadText": "Creado junto con Tianjin Jinbao Musical Instrument Co., Ltd., cuenta con sala de ensayo y aula multimedia, y reúne recursos docentes actuales y espacios de práctica.",
     "photosTitle": "Dentro del centro",

@@ -30,7 +30,7 @@ export function AdminLayout() {
 
   return (
     <ProLayout
-      title="xmarching"
+      title="XMarching"
       logo={<LogoMark size={28} />}
       layout="mix"
       fixSiderbar

@@ -121,7 +121,7 @@ export function SocialHub({ children }: { children: ReactNode }) {
           >
             <div className={css.panelHead}>
               <span className={css.kicker} aria-hidden="true">
-                XMARCHING / SOCIAL
+                XMarching / Social
               </span>
               <Dialog.Close className={css.close} aria-label={tf('close')}>
                 <X size={19} />

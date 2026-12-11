@@ -13,8 +13,8 @@
     "closing": "请稍后刷新。平台尚未确认关闭时，需等本次支付到期后才能更换方式。"
   },
   "meta": {
-    "title": "xmarching 国际行进艺术联盟",
-    "description": "xmarching 国际行进艺术联盟：全球行进赛季、名人堂、学习交流与文创。"
+    "title": "XMarching 国际行进艺术联盟",
+    "description": "XMarching 国际行进艺术联盟：全球行进赛季、名人堂、学习交流与文创。"
   },
   "nav": {
     "home": "首页",
@@ -52,7 +52,7 @@
     "privacy": "隐私政策",
     "terms": "用户协议",
     "legal": "法律声明",
-    "rights": "© {year} Xmarching Arts International. 保留所有权利。",
+    "rights": "© {year} XMarching Arts International. 保留所有权利。",
     "social": "社交媒体",
     "platformWechatOfficial": "微信公众号",
     "platformWechatChannels": "视频号",
@@ -119,7 +119,7 @@
     "eventReview": "查阅本届",
     "baseTitle": "走进实训基地",
     "baseMore": "了解教育",
-    "basePlaqueAlt": "基地铭牌：Xmarching 行进艺术培训基地，天津市津宝乐器有限公司联合打造",
+    "basePlaqueAlt": "基地铭牌：XMarching 行进艺术培训基地，天津市津宝乐器有限公司联合打造",
     "baseLead": "国内首个行进艺术实训基地",
     "baseText": "整合前沿教学资源与实践场景，并助力中央音乐学院、浙江音乐学院等专业艺术高校组织行进艺术师资培训。",
     "baseHall": "操练室",
@@ -153,7 +153,7 @@
     "seasonIllustration": "2026 赛季主视觉 · 宝坻体育馆",
     "heroCaption": "选择镜头，近看场上的不同声部。",
     "heroPlate": "{year} 赛季 · X 队形 · 日场实景",
-    "jinbaoRole": "当届章程列津宝公司和亚洲行进鼓乐联盟为承办单位，Xmarching 国际行进艺术联盟为协办单位。",
+    "jinbaoRole": "当届章程列津宝公司和亚洲行进鼓乐联盟为承办单位，XMarching 国际行进艺术联盟为协办单位。",
     "entryAcademy": "在线课程、培训与研学",
     "entryCommunity": "节目、投票、榜单与获奖",
     "door": {
@@ -207,7 +207,7 @@
     "search": "搜索",
     "searchSub": "搜索赛事、人物、文章和文创商品",
     "login": "登录",
-    "loginSub": "登录或注册 xmarching 账号",
+    "loginSub": "登录或注册 XMarching 账号",
     "comingTitle": "暂无已发布内容",
     "comingDesc": "你可以返回首页，浏览其他栏目。",
     "backHome": "返回首页",
@@ -228,9 +228,9 @@
     "myAccount": "我的",
     "security": "账号安全",
     "accountMenu": "账号菜单",
-    "loginTitle": "登录 xmarching",
+    "loginTitle": "登录 XMarching",
     "loginSubtitle": "登录后可以报名赛事、登记会员、查看订单",
-    "registerTitle": "注册 xmarching 账号",
+    "registerTitle": "注册 XMarching 账号",
     "registerSubtitle": "手机号和邮箱至少验证一个",
     "registerPageTitle": "注册账号",
     "forgotTitle": "找回密码",
@@ -731,7 +731,7 @@
     "address": "地址",
     "hallTitle": "名人堂",
     "hallMore": "查看名人堂",
-    "regionalTitle": "Xmarching 中国区优秀行进人",
+    "regionalTitle": "XMarching 中国区优秀行进人",
     "regionalMap": "按省份查看优秀行进人",
     "regionalTile": "{name}：{count} 位",
     "regionalLegend": "有优秀行进人的省份，点一下只看这个省份",
@@ -739,7 +739,7 @@
   },
   "education": {
     "baseTitle": "实训基地",
-    "plaqueAlt": "基地铭牌：Xmarching 行进艺术培训基地，天津市津宝乐器有限公司联合打造",
+    "plaqueAlt": "基地铭牌：XMarching 行进艺术培训基地，天津市津宝乐器有限公司联合打造",
     "lead": "国内首个行进艺术实训基地",
     "leadText": "由天津市津宝乐器有限公司联合打造，设有操练室和行进多媒体教室，整合前沿教学资源与实践场景。",
     "photosTitle": "走进基地",

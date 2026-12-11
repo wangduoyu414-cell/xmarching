@@ -13,8 +13,8 @@
     "closing": "Aktualisiere den Status später. Ohne Schließbestätigung ist der Wechsel erst nach Ablauf möglich."
   },
   "meta": {
-    "title": "xmarching Internationale Allianz der Marching Arts",
-    "description": "xmarching, Internationale Allianz der Marching Arts: Marching-Band-Wettbewerbe, Experten, Weiterbildung und offizielle Fanartikel weltweit."
+    "title": "XMarching Internationale Allianz der Marching Arts",
+    "description": "XMarching, Internationale Allianz der Marching Arts: Marching-Band-Wettbewerbe, Experten, Weiterbildung und offizielle Fanartikel weltweit."
   },
   "nav": {
     "home": "Startseite",
@@ -52,7 +52,7 @@
     "privacy": "Datenschutzerklärung",
     "terms": "Nutzungsbedingungen",
     "legal": "Impressum",
-    "rights": "© {year} Xmarching Arts International. Alle Rechte vorbehalten.",
+    "rights": "© {year} XMarching Arts International. Alle Rechte vorbehalten.",
     "social": "Soziale Medien",
     "platformWechatOfficial": "WeChat Official Account",
     "platformWechatChannels": "WeChat Channels",
@@ -119,7 +119,7 @@
     "eventReview": "Ausgabe ansehen",
     "baseTitle": "Einblick ins Ausbildungszentrum",
     "baseMore": "Mehr zur Bildung",
-    "basePlaqueAlt": "Plakette: Xmarching Ausbildungszentrum für Marching Arts, gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet",
+    "basePlaqueAlt": "Plakette: XMarching Ausbildungszentrum für Marching Arts, gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet",
     "baseLead": "Chinas erstes Praxis-Ausbildungszentrum für Marching Arts",
     "baseText": "Es verbindet aktuelle Lehrmittel mit Praxisräumen und unterstützt Musikhochschulen wie das Zentrale Musikkonservatorium und das Zhejiang-Konservatorium bei der Fortbildung von Lehrkräften für Marching Arts.",
     "baseHall": "Proberaum",
@@ -153,7 +153,7 @@
     "seasonIllustration": "Saisonmotiv 2026 · Sporthalle Baodi",
     "heroCaption": "Wähle eine Ansicht, um ein Register aus der Nähe zu sehen.",
     "heroPlate": "Saison {year} · X-Formation · Tagesfeld",
-    "jinbaoRole": "Die Ausschreibung nennt Jinbao und Drum Corps Asia unter den Veranstaltern sowie Xmarching Arts International als Mitorganisator.",
+    "jinbaoRole": "Die Ausschreibung nennt Jinbao und Drum Corps Asia unter den Veranstaltern sowie XMarching Arts International als Mitorganisator.",
     "entryAcademy": "Onlinekurse, Fortbildungen und Studienreisen",
     "entryCommunity": "Shows, Abstimmungen, Ranglisten und Preisträger",
     "door": {
@@ -207,7 +207,7 @@
     "search": "Suche",
     "searchSub": "Veranstaltungen, Personen, Beiträge und Fanartikel durchsuchen",
     "login": "Anmelden",
-    "loginSub": "Melden Sie sich an oder erstellen Sie ein xmarching-Konto",
+    "loginSub": "Melden Sie sich an oder erstellen Sie ein XMarching-Konto",
     "comingTitle": "Noch keine veröffentlichten Inhalte",
     "comingDesc": "Auf der Startseite findest du weitere Bereiche.",
     "backHome": "Zur Startseite",
@@ -228,9 +228,9 @@
     "myAccount": "Mein Konto",
     "security": "Kontosicherheit",
     "accountMenu": "Kontomenü",
-    "loginTitle": "Bei xmarching anmelden",
+    "loginTitle": "Bei XMarching anmelden",
     "loginSubtitle": "Melden Sie sich an, um sich für Wettbewerbe anzumelden, die Mitgliedschaft zu beantragen und Bestellungen einzusehen",
-    "registerTitle": "xmarching-Konto erstellen",
+    "registerTitle": "XMarching-Konto erstellen",
     "registerSubtitle": "Bestätigen Sie mindestens Ihre Telefonnummer oder Ihre E-Mail-Adresse",
     "registerPageTitle": "Konto erstellen",
     "forgotTitle": "Passwort zurücksetzen",
@@ -739,7 +739,7 @@
   },
   "education": {
     "baseTitle": "Ausbildungszentrum",
-    "plaqueAlt": "Plakette: Xmarching Ausbildungszentrum für Marching Arts, gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet",
+    "plaqueAlt": "Plakette: XMarching Ausbildungszentrum für Marching Arts, gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet",
     "lead": "Chinas erstes Praxis-Ausbildungszentrum für Marching Arts",
     "leadText": "Gemeinsam mit Tianjin Jinbao Musical Instrument Co., Ltd. errichtet, mit Proberaum und Multimedia-Raum, verbindet es aktuelle Lehrmittel mit Praxisräumen.",
     "photosTitle": "Einblicke",

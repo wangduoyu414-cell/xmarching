@@ -83,7 +83,7 @@ export function LoginPage() {
         <LogoMark size={44} color="#ffffff1f" />
         <div>
           <Typography.Title level={2} className="auth-brand-title">
-            xmarching
+            XMarching
           </Typography.Title>
           <Typography.Paragraph className="auth-brand-subtitle">
             {t('app.subtitle')}

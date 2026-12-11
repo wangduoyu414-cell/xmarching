@@ -74,7 +74,7 @@ export function SiteFooter({
         <div>
           <Logo tone="light" className="h-9" />
           <p lang="en" className="mt-3 font-num text-xs font-semibold tracking-[0.18em] text-teng">
-            XMARCHING ARTS INTERNATIONAL
+            XMarching Arts International
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed">{t('intro')}</p>
           <SocialAccounts accounts={site.social} dark />
