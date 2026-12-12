@@ -15,6 +15,7 @@ import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { academyTrialHref } from '@/lib/academy-catalog';
 import { getArticleCategories, getArticles, getCourseCatalog, getHome } from '@/lib/api';
+import { activityListHref, activityListQuery } from '@/lib/learning-navigation';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = {
@@ -37,10 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 function hrefFor(category: string | undefined, page = 1) {
-  const query: Record<string, string> = {};
-  if (category) query.category = category;
-  if (page > 1) query.page = String(page);
-  return { pathname: '/learning' as const, query };
+  return activityListHref(activityListQuery(category, String(page)));
 }
 
 /**
@@ -70,7 +68,8 @@ async function PageContent({ params, searchParams }: Props) {
   const category = learning.some((item) => item.code === query.category)
     ? query.category
     : undefined;
-  const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
+  const listQuery = activityListQuery(category, query.page);
+  const page = Number(listQuery.page ?? 1);
   const list = await getArticles(locale, {
     category,
     channel: category ? undefined : 'LEARNING',
@@ -84,7 +83,7 @@ async function PageContent({ params, searchParams }: Props) {
   const chip = (active: boolean, code?: string) =>
     clsx('flag-tag', flagTone(active, code ? categoryTone(code) : 'navy'));
   const pager =
-    'inline-flex items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy';
+    'inline-flex min-h-11 items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy';
 
   return (
     <>
@@ -92,30 +91,46 @@ async function PageContent({ params, searchParams }: Props) {
         trialHref={academyTrialHref(catalog?.courses, home?.contentDoors?.recommendedLesson)}
       />
       <CourseTable catalog={catalog} />
-      <section id="activities" className="scroll-mt-20 bg-surface py-12 md:py-16">
+      <section id="activities" className="scroll-mt-20 bg-surface py-8 md:py-12">
         <div className="container-content">
           <SectionTitle title={t('activitiesTitle')} en="Training and study tours" />
           {learning.length > 1 && (
-            <nav aria-label={t('categories')} className="mb-8 flex flex-wrap gap-2">
+            <nav aria-label={t('categories')} className="-mt-4 mb-5 flex flex-wrap gap-x-3 gap-y-1">
               {tabs.map((item) => (
                 <Link
                   key={item.code ?? 'all'}
                   href={hrefFor(item.code)}
-                  className={chip(item.code === category, item.code)}
+                  className="inline-flex min-h-11 max-w-full items-center rounded-btn"
                   aria-current={item.code === category ? 'page' : undefined}
                 >
-                  {item.name}
+                  <span
+                    className={clsx(
+                      chip(item.code === category, item.code),
+                      'h-auto min-h-8 whitespace-normal py-1 text-sm [overflow-wrap:anywhere]',
+                    )}
+                  >
+                    {item.name}
+                  </span>
                 </Link>
               ))}
             </nav>
           )}
           {list.items.length === 0 ? (
-            <EmptyState text={t('empty')} />
+            <EmptyState
+              text={t('empty')}
+              action={
+                category || page > 1 ? (
+                  <Link href={hrefFor(undefined)} className="btn btn-ghost">
+                    {t('all')} · {t('activitiesTitle')}
+                  </Link>
+                ) : undefined
+              }
+            />
           ) : (
             <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {list.items.map((article) => (
                 <li key={article.id}>
-                  <ArticleTile article={article} />
+                  <ArticleTile article={article} listQuery={listQuery} />
                 </li>
               ))}
             </ul>

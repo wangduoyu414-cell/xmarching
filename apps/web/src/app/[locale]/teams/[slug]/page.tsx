@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const TYPES = ['SCHOOL', 'COMMUNITY', 'PROFESSIONAL', 'OTHER'] as const;
 
 /**
- * 队伍档案（docs/04 §5.4）：队徽、地区、类型、简介；当前赛季的人气投票可以直接投（11 月调整）；
+ * 队伍档案：队徽、地区、类型、简介；当前赛季的人气投票可以直接投（11 月调整）；
  * 成绩带奖项；历届节目。
  */
 export default async function TeamPage({ params }: Props) {

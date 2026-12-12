@@ -38,23 +38,31 @@ export function SubmissionView({
 }) {
   const recent = useRecentCheckIns(me);
   const submission = useQuery({
-    queryKey: ['submission', id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } } })),
+    queryKey: ['submission', id, me.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } }, signal }),
+      ),
     // 录像在转码时每 20 秒看一次
     refetchInterval: (query) =>
-      PROCESSING.includes(query.state.data?.mediaStatus ?? '') ? 20_000 : false,
+      PROCESSING.includes(query.state.data?.mediaStatus ?? '')
+        ? 20_000
+        : query.state.data?.mediaStatus === 'READY'
+          ? 5000
+          : false,
   });
   const ready = submission.data?.mediaStatus === 'READY';
   const media = useQuery({
-    queryKey: ['submission-media', id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } } })),
-    enabled: ready && homework.kind !== 'CHECKIN',
+    queryKey: ['submission-media', id, me.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } }, signal }),
+      ),
+    enabled: ready && !submission.isError && homework.kind !== 'CHECKIN',
     staleTime: 4 * 60_000,
   });
   const reviews = useQuery({
-    queryKey: ['submission-reviews', id],
+    queryKey: ['submission-reviews', id, me.id],
     queryFn: ({ signal }) => submissionReviews(id, signal),
     enabled: Boolean(submission.data && !submission.isError),
   });

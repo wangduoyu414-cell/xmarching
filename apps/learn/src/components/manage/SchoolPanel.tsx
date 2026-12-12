@@ -18,25 +18,26 @@ const VIA: Record<string, string> = {
  * 点一个乐团进入它的入团申请、邀请码和成员。
  */
 export function SchoolPanel({ schoolId }: { schoolId: string }) {
-  const [teamId, setTeamId] = useState<string | null>(null);
-  if (teamId)
+  const [team, setTeam] = useState<SchoolTeam | null>(null);
+  if (team)
     return (
       <>
         <button
           type="button"
-          onClick={() => setTeamId(null)}
+          onClick={() => setTeam(null)}
           className="mx-4 mt-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-navy"
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
           返回学校
         </button>
-        <TeamPanel teamId={teamId} />
+        <p className="break-words px-4 pt-1 text-sm font-semibold">当前乐团 · {team.name}</p>
+        <TeamPanel key={team.id} teamId={team.id} />
       </>
     );
   return (
     <div className="grid gap-x-6 lg:grid-cols-2">
       <Affiliations schoolId={schoolId} />
-      <SchoolTeams schoolId={schoolId} onOpen={setTeamId} />
+      <SchoolTeams schoolId={schoolId} onOpen={setTeam} />
     </div>
   );
 }
@@ -109,7 +110,15 @@ function Affiliations({ schoolId }: { schoolId: string }) {
   );
 }
 
-function SchoolTeams({ schoolId, onOpen }: { schoolId: string; onOpen: (id: string) => void }) {
+type SchoolTeam = { id: string; name: string };
+
+function SchoolTeams({
+  schoolId,
+  onOpen,
+}: {
+  schoolId: string;
+  onOpen: (team: SchoolTeam) => void;
+}) {
   const teams = useQuery({
     queryKey: ['school-teams', schoolId],
     queryFn: () =>
@@ -127,7 +136,7 @@ function SchoolTeams({ schoolId, onOpen }: { schoolId: string; onOpen: (id: stri
             <li key={team.id}>
               <button
                 type="button"
-                onClick={() => onOpen(team.id)}
+                onClick={() => onOpen({ id: team.id, name: team.name })}
                 className="card-flat flex w-full items-center gap-3 px-4 py-3 text-left"
               >
                 <span className="min-w-0 flex-1 truncate font-semibold">{team.name}</span>

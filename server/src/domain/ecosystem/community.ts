@@ -1,3 +1,5 @@
+import { Env } from '../../config/env';
+import { communityWrites } from '../../config/intake';
 import { questionSummaries } from './community-summary';
 import { TopAnswerDto } from './community-feed.dto';
 import { Injectable } from '@nestjs/common';
@@ -48,6 +50,7 @@ import { OrgBilling } from './org-billing';
 @Injectable()
 export class Community {
   constructor(
+    private readonly env: Env,
     readonly access: CommunityAccess,
     private readonly moderation: CommunityModeration,
     private readonly files: Files,
@@ -64,7 +67,7 @@ export class Community {
     if (p?.typ === 'user') {
       try {
         await this.access.writeSpace(tx, p, s);
-        canWrite = true;
+        canWrite = communityWrites(this.env, p.id);
       } catch (e) {
         if (!(e instanceof BizException)) throw e;
       }
@@ -443,7 +446,7 @@ export class Community {
         const s = await this.access.space(tx, p, r.spaceId);
         await this.access.writeSpace(tx, p, s);
         await this.access.replyTo(tx, p, r.authorUserId, s);
-        canReply = true;
+        canReply = communityWrites(this.env, p.id);
       } catch (e) {
         if (!(e instanceof BizException)) throw e;
       }
@@ -484,9 +487,16 @@ export class Community {
       })),
       images,
       ...(c ? { moderationCaseId: c.id } : {}),
-      canEdit: own && ['DRAFT', 'PENDING_REVIEW', 'PUBLISHED'].includes(r.status),
+      canEdit:
+        own &&
+        communityWrites(this.env, p?.id) &&
+        ['DRAFT', 'PENDING_REVIEW', 'PUBLISHED'].includes(r.status),
       canReply,
-      canAccept: own && r.status === 'PUBLISHED' && r.type === 'QUESTION',
+      canAccept:
+        own &&
+        communityWrites(this.env, p?.id) &&
+        r.status === 'PUBLISHED' &&
+        r.type === 'QUESTION',
     };
   }
   async answersTx(

@@ -12,7 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequirePermissions, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
@@ -122,7 +122,7 @@ export class AdminProductsController {
     return this.products.save(input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('product:write')
+  @RequireAnyPermissions('product:write', 'product:content')
   @ApiDataResponse(AdminProductDto)
   update(@Param('id') id: string, @Body() input: ProductPatchDto, @Req() req: HttpRequest) {
     return this.products.save(input, req.principal!, auditActor(req), id);

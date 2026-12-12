@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * 关于我们（思维导图 #12–#14，docs/04 §5.8）：品牌介绍（后台单页）→ 四项业务 → 联盟故事 → 统计 →
+ * 关于我们（需求 R12–R14）：品牌介绍（后台单页）→ 四项业务 → 联盟故事 → 统计 →
  * 名人堂（原“联盟领导”）→ 中国区优秀行进人（省份地图）→ 行进艺术基地 → 加入我们（11 月调整）。
  */
 export default async function AboutPage({ params }: Props) {

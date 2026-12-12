@@ -63,11 +63,26 @@ export function teachQuery(scope: Pick<WorkScope, 'type' | 'id'>, tab: TeachTab)
 
 export function useScopes(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['my-scopes'],
+    queryKey: ['my-scopes', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/scopes')),
     enabled: Boolean(me),
     select: (rows) => rows.filter((r) => r.status === 'ACTIVE'),
   });
+}
+
+/** Explicit or previously selected targets never fall back to another team after revocation. */
+export function teachingScope(scopes: WorkScope[], picked: string | null) {
+  return picked === null ? undefined : scopes.find((s) => `${s.type}:${s.id}` === picked);
+}
+
+/** Empty, repeated or conflicting deep-link targets also require an explicit reselection. */
+export function teachingTarget(input: { team?: string | string[]; camp?: string | string[] }) {
+  const { team, camp } = input;
+  if (team === undefined && camp === undefined) return undefined;
+  if (team !== undefined && camp !== undefined) return 'INVALID';
+  const target = team ?? camp;
+  if (typeof target !== 'string' || !target.trim()) return 'INVALID';
+  return `${team !== undefined ? 'TEAM' : 'CAMP'}:${target}`;
 }
 
 export function workScopes(roles: ScopeRole[]): WorkScope[] {

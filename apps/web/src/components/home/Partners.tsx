@@ -28,7 +28,7 @@ function PartnerLogo({ partner }: { partner: PartnerItem }) {
   );
 }
 
-/** 合作与交流：标志单色滚动，移入显示原色（docs/04 §5.1 ⑩）。合作关系以后台维护的为准 */
+/** 合作与交流：标志单色滚动，移入显示原色。合作关系以后台维护的为准 */
 export function Partners({ partners, event }: { partners: PartnerItem[]; event?: EventCard }) {
   const t = useTranslations('home');
   if (!partners.length && !event) return null;

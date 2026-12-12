@@ -8,6 +8,7 @@ services:
     image: ${WEB_IMAGE:?Run deploy/build-frontends.sh local COMMIT first}
     environment:
       API_ORIGIN: http://server:3000
+      LEARN_ORIGIN: http://learn:3081
       SITE_ORIGIN: http://localhost:3001
       SITE_NOINDEX: 'true'
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Use server/.env for local compose interpolation}
@@ -16,12 +17,31 @@ services:
     restart: unless-stopped
     depends_on:
       server: { condition: service_healthy }
+      learn: { condition: service_healthy }
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3001/api/v1/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 6s
       start_period: 30s
       retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+  learn:
+    image: ${LEARN_IMAGE:?Supply the matching learn image listening on 3081}
+    environment:
+      API_ORIGIN: http://server:3000
+      SITE_ORIGIN: http://localhost:3001
+    init: true
+    restart: unless-stopped
+    depends_on:
+      server: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3081/learn',{redirect:'manual',signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.status>=200 && r.status<400?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 9s
+      start_period: 40s
+      retries: 6
     logging:
       driver: json-file
       options: { max-size: '10m', max-file: '3' }

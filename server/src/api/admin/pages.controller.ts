@@ -1,8 +1,10 @@
+import { BizException } from '../../common/errors/biz.exception';
+import { assertPageScope } from '../../domain/content/editor-policy';
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequirePermissions, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
@@ -38,19 +40,22 @@ export class AdminPagesController {
   ) {
     return this.pages.detail(key);
   }
-  @Patch(':key') @RequirePermissions('page:write') @ApiDataResponse(AdminPageDto) update(
-    @Param('key') key: string,
-    @Body() input: PagePatchDto,
-    @Req() req: HttpRequest,
-  ) {
+  @Patch(':key')
+  @RequireAnyPermissions('page:write', 'page:ABOUT_INTRO:write')
+  @ApiDataResponse(AdminPageDto)
+  update(@Param('key') key: string, @Body() input: PagePatchDto, @Req() req: HttpRequest) {
+    assertPageScope(req.principal!, key, 'write');
     return this.pages.update(key, input, auditActor(req));
   }
   @Post(':key/publish')
   @HttpCode(200)
-  @RequirePermissions('page:publish')
+  @RequireAnyPermissions('page:publish', 'page:ABOUT_INTRO:publish')
   @ApiDataResponse(AdminPageDto)
   publish(@Param('key') key: string, @Body() input: PagePublishDto, @Req() req: HttpRequest) {
-    return this.pages.publish(key, input, auditActor(req));
+    assertPageScope(req.principal!, key, 'publish');
+    if (!req.principal!.permissions.includes('page:publish') && input.requireReconsent)
+      throw new BizException('FORBIDDEN');
+    return this.pages.publish(key, input, auditActor(req), req.principal!);
   }
   @Get(':key/versions')
   @RequirePermissions('page:read')

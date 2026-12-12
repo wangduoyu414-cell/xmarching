@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CompleteProfile } from '@/components/me/CompleteProfile';
 import { GuardianStatus, useGuardianAuthorization } from '@/components/me/GuardianAuthorization';
+import { IntakeNotice, useIntake } from '@/components/IntakeNotice';
 import { canPay, useFeatures } from '@/lib/features';
 import { matchesPurchase } from '@/lib/guardians';
 import { api, call, type CourseDetail, errorText, idempotencyKey, type Me } from '@/lib/client';
@@ -26,6 +27,7 @@ function fetchPackages(courseId: string) {
  * 未成年人买课要家长先确认这一单（套餐、月数、金额）；iOS 微信里不显示价格，也不能买（验收项）。
  */
 export function PurchasePanel({ course }: { course: CourseDetail }) {
+  const intake = useIntake({ kind: 'write' });
   const { me } = useMe();
   const queryClient = useQueryClient();
   const packages = useQuery({
@@ -58,11 +60,12 @@ export function PurchasePanel({ course }: { course: CourseDetail }) {
 
   return (
     <div className="mt-5 space-y-3">
+      <IntakeNotice state={intake} />
       <form
         className="rounded-[4px] bg-surface px-4 py-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (code.trim()) redeem.mutate();
+          if (code.trim() && !intake.block) redeem.mutate();
         }}
       >
         <label htmlFor="redeem-code" className="text-sm font-semibold">
@@ -79,7 +82,7 @@ export function PurchasePanel({ course }: { course: CourseDetail }) {
           />
           <button
             type="submit"
-            disabled={!code.trim() || redeem.isPending}
+            disabled={!!intake.block || !code.trim() || redeem.isPending}
             className="btn btn-ghost btn-sm disabled:opacity-50"
           >
             兑换
@@ -110,6 +113,7 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
   const [qr, setQr] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const amount = (pkg.monthlyPrice ?? 0) * months;
+  const intake = useIntake({ kind: 'order', business: 'LEARN_ORDER', amount, existing: !!orderId });
   const authorization = useGuardianAuthorization(me);
   const { guardian, eligible } = authorization;
   const matching = eligible?.filter(
@@ -244,6 +248,8 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
             查看或取消订单
           </Link>
         </div>
+      ) : intake.block ? (
+        <IntakeNotice state={intake} />
       ) : me.isMinor && !consent ? (
         guardian && !authorization.pending && !authorization.error ? (
           <button

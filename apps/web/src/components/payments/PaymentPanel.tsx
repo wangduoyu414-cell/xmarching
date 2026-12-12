@@ -8,6 +8,7 @@ import { api, call } from '@/lib/client';
 import { Button, Alert } from '../ui/form';
 import { useErrorText } from '../account/errors';
 import { useCompleteProfile } from '../account/CompleteProfile';
+import { useCurrentUser } from '../account/MeShell';
 
 import { zonedTime } from '@/lib/format';
 import { receiptMessage, supportedMethods, type Method } from '@/lib/payment-state';
@@ -35,11 +36,12 @@ export function PaymentPanel({
     errorText = useErrorText(),
     cache = useQueryClient();
   const pages = useTranslations('pages');
+  const { id: userId } = useCurrentUser();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [qr, setQr] = useState<{ id: string; image: string } | null>(null);
   const options = useQuery({
-    queryKey: ['payment-options', business],
+    queryKey: ['payment-options', business, userId],
     enabled: !readOnly,
     queryFn: () =>
       call(() =>
@@ -51,12 +53,12 @@ export function PaymentPanel({
       ? '/api/v1/orders/{no}/payment-status'
       : '/api/v1/registrations/{no}/payment-status';
   const payment = useQuery({
-    queryKey: ['payment-status', business, no],
+    queryKey: ['payment-status', business, no, userId],
     queryFn: () => call(() => api.GET(path, { params: { path: { no } } })),
     refetchInterval: (q) =>
       q.state.data?.status === 'CREATED' || q.state.data?.status === 'REFUNDING' ? 5000 : false,
   });
-  const current = payment.data;
+  const current = payment.isSuccess ? payment.data : undefined;
   const status = current?.status;
   useEffect(() => {
     if (readOnly || !status || !['PAID', 'REFUNDING', 'REFUNDED'].includes(status)) return;

@@ -123,15 +123,17 @@ function Welcome() {
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <section className="px-4 pt-2">
-        <div className="card overflow-hidden">
+        <div className="overflow-hidden border-t-2 border-navy">
           {/* eslint-disable-next-line @next/next/no-img-element -- 官网的日场插画 */}
           <img
             src="/art/scenes/practice-hall.webp"
             alt="排练厅里，几名队员拿着鼓和号对着镜子练习"
-            className="aspect-[16/9] w-full object-cover"
+            className="aspect-[21/9] w-full object-cover lg:aspect-[16/9]"
           />
-          <div className="px-5 pb-6 pt-5">
-            <p className="title text-[1.375rem] leading-snug">行进乐团的课程、练习和乐团生活</p>
+          <div className="pb-3 pt-5 lg:pr-5">
+            <h1 className="title max-w-lg text-[1.375rem] leading-snug lg:text-[1.75rem]">
+              行进乐团的课程、练习和乐团生活
+            </h1>
             <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">
               跟着拍点学基本功，在乐团里打卡、交作业，老师按拍点评。和官网用同一个账号。
             </p>
@@ -141,7 +143,7 @@ function Welcome() {
               </a>
               <Link
                 href="/courses"
-                className="text-sm font-semibold text-navy underline underline-offset-4"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4"
               >
                 先看看课程
               </Link>
@@ -149,7 +151,12 @@ function Welcome() {
           </div>
         </div>
       </section>
-      <Recommended courses={courses.data} loading={courses.isPending} />
+      <Recommended
+        courses={courses.data}
+        loading={courses.isPending}
+        error={courses.error}
+        retry={() => void courses.refetch()}
+      />
     </div>
   );
 }
@@ -278,6 +285,8 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         <Recommended
           courses={courses.data?.filter((course) => !started.has(course.id))}
           loading={courses.isPending}
+          error={courses.error}
+          retry={() => void courses.refetch()}
         />
       </div>
     </>
@@ -525,26 +534,35 @@ function TeacherToday({ me }: { me: Me }) {
 function Recommended({
   courses,
   loading,
+  error,
+  retry,
 }: {
   courses: ReturnType<typeof useCourses>['data'];
   loading: boolean;
+  error?: unknown;
+  retry?: () => void;
 }) {
   return (
     <Section
       title="推荐课程"
       more={
-        <Link href="/courses" className="text-sm font-semibold text-navy">
+        <Link
+          href="/courses"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-navy"
+        >
           全部课程
         </Link>
       }
     >
-      {loading ? (
+      {error ? (
+        <ErrorState error={error} retry={retry} />
+      ) : loading ? (
         <Skeleton rows={2} />
       ) : courses?.length ? (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line border-y border-line">
           {courses.slice(0, 4).map((course) => (
             <li key={course.id}>
-              <CourseTile course={course} />
+              <CourseTile course={course} layout="row" />
             </li>
           ))}
         </ul>

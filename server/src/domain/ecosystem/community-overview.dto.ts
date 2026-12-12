@@ -36,6 +36,7 @@ export class CommunityCountsDto {
   newOrgs!: number | null;
 }
 export class CommunityOverviewDto {
+  @ApiProperty() writeEnabled!: boolean;
   @ApiProperty({ type: 'integer' }) year!: number;
   @ApiProperty({ type: CommunityPhaseDto, nullable: true }) phase!: CommunityPhaseDto | null;
   @ApiProperty({ type: [CommunityKeyDateDto] }) keyDates!: CommunityKeyDateDto[];

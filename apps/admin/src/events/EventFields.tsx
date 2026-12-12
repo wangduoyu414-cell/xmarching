@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { useContentLocales } from '../content/content';
-import { RichTextEditor } from '../content/RichTextEditor';
+import { RichTextEditor } from '../content/LazyRichTextEditor';
 import { useI18n } from '../i18n';
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -12,15 +12,18 @@ dayjs.extend(timezone);
 export function LanguageSelect({
   value,
   onChange,
+  disabled,
 }: {
   value: string;
   onChange: (code: string) => void;
+  disabled?: boolean;
 }) {
   const { locales } = useContentLocales();
   return (
     <Select
       aria-label={useI18n().pick(['内容语言', 'Content language'])}
       value={value}
+      disabled={disabled}
       onChange={onChange}
       options={locales.map((l) => ({ label: l.name, value: l.code }))}
     />
@@ -33,6 +36,7 @@ export function TextField({
   kind = 'text',
   required = false,
   readOnly = false,
+  onBusy,
 }: {
   path: (string | number)[];
   language: string;
@@ -40,6 +44,7 @@ export function TextField({
   kind?: 'text' | 'long' | 'rich';
   required?: boolean;
   readOnly?: boolean;
+  onBusy?: (busy: boolean) => void;
 }) {
   const { locales, defaultLocale } = useContentLocales();
   return (
@@ -53,7 +58,7 @@ export function TextField({
           rules={required && l.code === defaultLocale ? [{ required: true, whitespace: true }] : []}
         >
           {kind === 'rich' && language === l.code ? (
-            <RichTextEditor disabled={readOnly} />
+            <RichTextEditor disabled={readOnly} onBusy={onBusy} />
           ) : kind === 'long' ? (
             <Input.TextArea rows={3} />
           ) : (

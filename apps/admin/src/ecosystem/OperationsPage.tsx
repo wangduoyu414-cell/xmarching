@@ -1,3 +1,5 @@
+import { useListReturn, useReturnRow } from '../useListReturn';
+import { navigationOwner } from '../navigation-memory';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -232,17 +234,28 @@ function ManualTask({ onClose }: { onClose: () => void }) {
     </Modal>
   );
 }
-export function Inbox({ eventId }: { eventId?: string } = {}) {
-  const { can } = useAuth(),
-    [page, setPage] = useState(1),
-    [source, setSource] = useState<string>(),
-    [status, setStatus] = useState('OPEN'),
-    [q, setQ] = useState(''),
-    [selected, setSelected] = useState<Task[]>([]),
+function InboxWorkspace({ eventId }: { eventId?: string } = {}) {
+  const { can } = useAuth();
+  const scope = 'inbox:' + (eventId ?? 'all');
+  const [context, setContext, owner] = useListReturn(scope, {
+    page: 1,
+    source: undefined as string | undefined,
+    status: 'OPEN',
+    q: '',
+    anchor: undefined as string | undefined,
+  });
+  const { page, source, status, q } = context;
+  const setPage = (page: number) => setContext((state) => ({ ...state, page, anchor: undefined }));
+  const setSource = (source: string | undefined) =>
+    setContext((state) => ({ ...state, source, anchor: undefined }));
+  const setStatus = (status: string) =>
+    setContext((state) => ({ ...state, status, anchor: undefined }));
+  const setQ = (q: string) => setContext((state) => ({ ...state, q, anchor: undefined }));
+  const [selected, setSelected] = useState<Task[]>([]),
     [command, setCommand] = useState<Task[] | null>(null),
     [creating, setCreating] = useState(false);
   const query = useQuery({
-    queryKey: [...OPS_QUERY, 'tasks', page, source, status, q, eventId],
+    queryKey: [...OPS_QUERY, 'tasks', page, source, status, q, eventId, owner],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/ops/tasks', {
@@ -259,6 +272,7 @@ export function Inbox({ eventId }: { eventId?: string } = {}) {
         }),
       ),
   });
+  const returnRef = useReturnRow(owner + scope, context.anchor, !!query.data && !query.isFetching);
   const canWrite = can('ecosystem_operations:write');
   // 换页、改筛选或列表数据更新时清空勾选：渲染期比较前后值（React 推荐写法），不在 effect 里 setState。
   // 数据按引用比较，与原来 effect 依赖 query.data 的触发时机一致（结构共享下内容不变就不清空）。
@@ -291,158 +305,178 @@ export function Inbox({ eventId }: { eventId?: string } = {}) {
     return () => window.removeEventListener('keydown', listener);
   }, [query.data, selected, canWrite, command, creating]);
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Space wrap>
-        <Select
-          aria-label="按来源筛选"
-          allowClear
-          placeholder="全部来源"
-          style={{ width: 140 }}
-          value={source}
-          options={Object.entries(OPS_NAMES)
-            .filter(([v]) => v !== 'ALL')
-            .map(([value, label]) => ({ value, label }))}
-          onChange={(v) => {
-            setSource(v);
-            setPage(1);
-          }}
-        />
-        <Select
-          aria-label="按状态筛选"
-          style={{ width: 140 }}
-          value={status}
-          options={Object.entries(statusNames).map(([value, label]) => ({ value, label }))}
-          onChange={(v) => {
-            setStatus(v);
-            setPage(1);
-          }}
-        />
-        <Input.Search
-          aria-label="搜索待办"
-          placeholder="事项或引用编号"
-          allowClear
-          onSearch={(v) => {
-            setQ(v);
-            setPage(1);
-          }}
-        />
-        <Button onClick={() => void query.refetch()}>刷新</Button>
-        {canWrite && (
-          <>
-            <Button disabled={!selected.length} onClick={() => setCommand(selected)}>
-              处理选中项{selected.length ? `（${selected.length}）` : ''}
-            </Button>
-            <Button type="primary" onClick={() => setCreating(true)}>
-              新增待办
-            </Button>
-          </>
+    <div ref={returnRef}>
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space wrap>
+          <Select
+            aria-label="按来源筛选"
+            allowClear
+            placeholder="全部来源"
+            style={{ width: 140 }}
+            value={source}
+            options={Object.entries(OPS_NAMES)
+              .filter(([v]) => v !== 'ALL')
+              .map(([value, label]) => ({ value, label }))}
+            onChange={(v) => {
+              setSource(v);
+              setPage(1);
+            }}
+          />
+          <Select
+            aria-label="按状态筛选"
+            style={{ width: 140 }}
+            value={status}
+            options={Object.entries(statusNames).map(([value, label]) => ({ value, label }))}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+          />
+          <Input.Search
+            defaultValue={q}
+            aria-label="搜索待办"
+            placeholder="事项或引用编号"
+            allowClear
+            onSearch={(v) => {
+              setQ(v);
+              setPage(1);
+            }}
+          />
+          <Button onClick={() => void query.refetch()}>刷新</Button>
+          {canWrite && (
+            <>
+              <Button disabled={!selected.length} onClick={() => setCommand(selected)}>
+                处理选中项{selected.length ? `（${selected.length}）` : ''}
+              </Button>
+              <Button type="primary" onClick={() => setCreating(true)}>
+                新增待办
+              </Button>
+            </>
+          )}
+        </Space>
+        <Typography.Text type="secondary">
+          按优先级与时限排序。快捷键：Alt+A 选择本页，Alt+Enter 处理选中项，Esc 取消选择。
+        </Typography.Text>
+        {query.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            message="待办读取失败"
+            action={<Button onClick={() => void query.refetch()}>重试</Button>}
+          />
+        ) : (
+          <Table<Task>
+            rowKey="id"
+            onRow={(row) => ({
+              onClick: () => setContext((state) => ({ ...state, anchor: row.id })),
+            })}
+            loading={query.isLoading}
+            dataSource={query.data?.items}
+            rowSelection={
+              canWrite
+                ? {
+                    selectedRowKeys: selected.map((t) => t.id),
+                    onChange: (_keys, rows) => setSelected(rows),
+                  }
+                : undefined
+            }
+            scroll={{ x: 980 }}
+            pagination={{
+              current: page,
+              pageSize: 20,
+              total: query.data?.total,
+              onChange: setPage,
+              showSizeChanger: false,
+            }}
+            columns={[
+              {
+                title: '事项',
+                dataIndex: 'title',
+                width: 300,
+                render: (_, r) => (
+                  <Space direction="vertical" size={0}>
+                    <Typography.Text strong>{r.title}</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {OPS_NAMES[r.source]} · {r.refType}
+                    </Typography.Text>
+                  </Space>
+                ),
+              },
+              {
+                title: '优先级',
+                dataIndex: 'priority',
+                width: 90,
+                render: (v) => <Tag color={v >= 4 ? 'red' : 'default'}>{v}</Tag>,
+              },
+              {
+                title: '时限',
+                dataIndex: 'slaDueAt',
+                width: 180,
+                render: (_, r) => (
+                  <Space direction="vertical" size={0}>
+                    {formatDateTime(r.slaDueAt)}
+                    {r.overdue && <Tag color="red">已超时</Tag>}
+                  </Space>
+                ),
+              },
+              {
+                title: '处理人',
+                dataIndex: 'assigneeName',
+                width: 130,
+                render: (v) => v ?? '未指派',
+              },
+              {
+                title: '状态',
+                dataIndex: 'status',
+                width: 100,
+                render: (v) => statusNames[v as keyof typeof statusNames],
+              },
+              {
+                title: '操作',
+                width: 180,
+                render: (_, r) => (
+                  <Space direction="vertical" size={0}>
+                    {r.source === 'INQUIRY' &&
+                      r.refType === 'RESULTS_INQUIRY' &&
+                      can('ecosystem_season:read') && (
+                        <Link
+                          to="/ecosystem/inquiries"
+                          state={{ source: 'inbox', owner, recordId: r.refId }}
+                        >
+                          打开问询
+                        </Link>
+                      )}
+                    {canWrite && (
+                      <Button
+                        type="link"
+                        disabled={!r.availableActions.length}
+                        onClick={() => setCommand([r])}
+                      >
+                        处理
+                      </Button>
+                    )}
+                    {!r.canProcess && (
+                      <Typography.Text type="secondary">待原业务模块接入</Typography.Text>
+                    )}
+                  </Space>
+                ),
+              },
+            ]}
+          />
         )}
+        {command && <TaskCommand tasks={command} onClose={() => setCommand(null)} />}{' '}
+        {creating && <ManualTask onClose={() => setCreating(false)} />}
       </Space>
-      <Typography.Text type="secondary">
-        按优先级与时限排序。快捷键：Alt+A 选择本页，Alt+Enter 处理选中项，Esc 取消选择。
-      </Typography.Text>
-      {query.isError ? (
-        <Alert
-          type="error"
-          showIcon
-          message="待办读取失败"
-          action={<Button onClick={() => void query.refetch()}>重试</Button>}
-        />
-      ) : (
-        <Table<Task>
-          rowKey="id"
-          loading={query.isLoading}
-          dataSource={query.data?.items}
-          rowSelection={
-            canWrite
-              ? {
-                  selectedRowKeys: selected.map((t) => t.id),
-                  onChange: (_keys, rows) => setSelected(rows),
-                }
-              : undefined
-          }
-          scroll={{ x: 980 }}
-          pagination={{
-            current: page,
-            pageSize: 20,
-            total: query.data?.total,
-            onChange: setPage,
-            showSizeChanger: false,
-          }}
-          columns={[
-            {
-              title: '事项',
-              dataIndex: 'title',
-              width: 300,
-              render: (_, r) => (
-                <Space direction="vertical" size={0}>
-                  <Typography.Text strong>{r.title}</Typography.Text>
-                  <Typography.Text type="secondary">
-                    {OPS_NAMES[r.source]} · {r.refType}
-                  </Typography.Text>
-                </Space>
-              ),
-            },
-            {
-              title: '优先级',
-              dataIndex: 'priority',
-              width: 90,
-              render: (v) => <Tag color={v >= 4 ? 'red' : 'default'}>{v}</Tag>,
-            },
-            {
-              title: '时限',
-              dataIndex: 'slaDueAt',
-              width: 180,
-              render: (_, r) => (
-                <Space direction="vertical" size={0}>
-                  {formatDateTime(r.slaDueAt)}
-                  {r.overdue && <Tag color="red">已超时</Tag>}
-                </Space>
-              ),
-            },
-            {
-              title: '处理人',
-              dataIndex: 'assigneeName',
-              width: 130,
-              render: (v) => v ?? '未指派',
-            },
-            {
-              title: '状态',
-              dataIndex: 'status',
-              width: 100,
-              render: (v) => statusNames[v as keyof typeof statusNames],
-            },
-            {
-              title: '操作',
-              width: 180,
-              render: (_, r) => (
-                <Space direction="vertical" size={0}>
-                  {canWrite && (
-                    <Button
-                      type="link"
-                      disabled={!r.availableActions.length}
-                      onClick={() => setCommand([r])}
-                    >
-                      处理
-                    </Button>
-                  )}
-                  {!r.canProcess && (
-                    <Typography.Text type="secondary">待原业务模块接入</Typography.Text>
-                  )}
-                </Space>
-              ),
-            },
-          ]}
-        />
-      )}
-      {command && <TaskCommand tasks={command} onClose={() => setCommand(null)} />}{' '}
-      {creating && <ManualTask onClose={() => setCreating(false)} />}
-    </Space>
+    </div>
   );
+}
+export function Inbox({ eventId }: { eventId?: string } = {}) {
+  const { me } = useAuth();
+  return <InboxWorkspace key={navigationOwner(me) + ':' + (eventId ?? '')} eventId={eventId} />;
 }
 function LegacyTodos() {
   const { token } = antdTheme.useToken();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const dashboardAccess = can('dashboard:view');
   const stats = useQuery({
     queryKey: ['dashboard'],
@@ -507,7 +541,7 @@ function LegacyTodos() {
       <Row gutter={[16, 16]}>
         {todos.map((todo) => (
           <Col key={todo.path} xs={12} md={6}>
-            <Link to={todo.path}>
+            <Link to={todo.path} state={{ source: 'inbox', owner: navigationOwner(me) }}>
               <Statistic
                 title={todo.title}
                 value={todo.value ?? '—'}

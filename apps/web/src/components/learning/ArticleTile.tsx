@@ -8,13 +8,19 @@ import { categoryTone } from '../brand/category-tone';
 import { FlagTag } from '../brand/FlagTag';
 
 /** 文章卡片：封面、日期、分类、标题、摘要；培训和研学再显示活动时间和地点 */
-export function ArticleTile({ article }: { article: ArticleCard }) {
+export function ArticleTile({
+  article,
+  listQuery,
+}: {
+  article: ArticleCard;
+  listQuery?: Record<string, string>;
+}) {
   const t = useTranslations('learning');
   const locale = useLocale();
   const { activity } = article;
   return (
     <Link
-      href={`/learning/${article.slug}`}
+      href={{ pathname: `/learning/${article.slug}`, query: listQuery }}
       className="group flex h-full flex-col overflow-hidden card transition-shadow hover:shadow-lift"
     >
       <div className="relative aspect-[2/1] overflow-hidden bg-navy/10">

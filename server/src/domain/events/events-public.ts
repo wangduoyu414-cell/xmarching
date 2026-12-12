@@ -13,6 +13,7 @@ import { CustomerServices } from '../content/customer-services';
 import { Prices } from '../site/prices';
 import { Settings } from '../site/settings';
 import { Events } from './events';
+import { EventPreviewVersion } from './event-draft';
 import { EventQueryDto, EventVenueDto, EventDivisionDto } from './event.dto';
 import { EventPhotoDto, EventDocumentDto } from './event-public.dto';
 import { eventState } from './event-state';
@@ -126,13 +127,12 @@ export class PublicEvents {
       q,
     );
   }
-  async detail(key: string, lang: string, preview = false) {
-    const row = await this.db.client.event.findFirst({
-      where: {
-        ...(preview ? { id: key } : { slug: key, status: { in: ['PUBLISHED', 'ARCHIVED'] } }),
-        deletedAt: null,
-      },
-    });
+  async detail(key: string, lang: string, preview?: EventPreviewVersion) {
+    const row = preview
+      ? await this.events.previewRow(key, preview)
+      : await this.db.client.event.findFirst({
+          where: { slug: key, status: { in: ['PUBLISHED', 'ARCHIVED'] }, deletedAt: null },
+        });
     if (!row) throw new BizException('NOT_FOUND');
     const [locales, occupied, season, schedule, media, categories, membership] = await Promise.all([
       this.db.client.locale.findMany(),

@@ -2,6 +2,7 @@ import { PublicReview } from '../review/public-review';
 import { Products } from '../products/products';
 import { PublicProducts } from '../products/products-public';
 import { Events } from '../events/events';
+import { EventPreviewVersion } from '../events/event-draft';
 import { PublicEvents } from '../events/events-public';
 import { PublicCatalog } from './catalog-public';
 import { ContentCatalog } from './catalog';
@@ -52,7 +53,7 @@ export class Previews {
           : type === 'product'
             ? await this.products.detail(id)
             : type === 'event'
-              ? await this.events.detail(id)
+              ? await this.events.previewVersion(id)
               : await this.catalog.detail(
                   type === 'base'
                     ? 'BASE'
@@ -66,7 +67,7 @@ export class Previews {
     if ('deletedAt' in row && row.deletedAt) throw new BizException('NOT_FOUND');
     const exp = Math.floor(Date.now() / 1000) + 1800;
     const token = this.jwt.sign(
-      { type, id, exp },
+      { type, id, exp, ...(type === 'event' ? { event: row } : {}) },
       { secret: this.env.get('PREVIEW_SECRET'), algorithm: 'HS256' },
     );
     return {
@@ -76,13 +77,21 @@ export class Previews {
     };
   }
   async view(type: string, id: string, token: string, lang: string) {
+    let event: EventPreviewVersion | undefined;
     try {
-      const payload = this.jwt.verify<{ type: string; id: string; exp: number }>(token, {
+      const payload = this.jwt.verify<{
+        type: string;
+        id: string;
+        exp: number;
+        event?: EventPreviewVersion;
+      }>(token, {
         secret: this.env.get('PREVIEW_SECRET'),
         algorithms: ['HS256'],
       });
       if (payload.type !== type || payload.id !== id || !Number.isFinite(payload.exp))
         throw new Error('Invalid preview scope');
+      event = payload.event;
+      if (type === 'event' && !event) throw new Error('Missing event preview version');
     } catch {
       throw new BizException('UNAUTHENTICATED');
     }
@@ -91,7 +100,7 @@ export class Previews {
     if (type === 'article') return this.articles.detail(id, lang, true, true);
     if (type === 'page') return this.pages.publicView(id, lang, undefined, true);
     if (type === 'product') return this.publicProducts.detail(id, lang, true);
-    if (type === 'event') return this.publicEvents.detail(id, lang, true);
+    if (type === 'event') return this.publicEvents.detail(id, lang, event);
     if (type === 'base') return this.publicCatalog.base(id, lang, true);
     if (type === 'expert') return this.publicCatalog.expert(id, lang, true);
     throw new BizException('NOT_FOUND');

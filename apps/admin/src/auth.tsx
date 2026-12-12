@@ -1,7 +1,8 @@
+import { navigationMemory, navigationOwner } from './navigation-memory';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { Result, Spin } from 'antd';
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { call, client, isUnauthenticated, queryClient, type AdminMe } from './api';
 import { useI18n } from './i18n';
@@ -40,9 +41,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const meQuery = useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000 });
   const me = meQuery.data ?? null;
+  const owner = navigationOwner(me);
+  useEffect(() => navigationMemory.clear(), [owner]);
 
   const setMe = useCallback(
     (value: AdminMe | null) => {
+      navigationMemory.clear();
       qc.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
       qc.setQueryData(ME_KEY, value);
     },
@@ -52,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await call(() => client.POST('/api/admin/v1/auth/logout'));
     } finally {
+      navigationMemory.clear();
       // 不能用 qc.clear()：它会删掉正在被订阅的 me 查询，页面仍拿着旧的登录态
       qc.setQueryData(ME_KEY, null);
       qc.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
@@ -97,7 +102,7 @@ export function RequireAuth({ allowPasswordChange = false }: { allowPasswordChan
   }
   if (me.mustChangePassword && !allowPasswordChange)
     return <Navigate to="/change-password" replace />;
-  return <Outlet />;
+  return <Outlet key={navigationOwner(me)} />;
 }
 
 export function RequirePermission({

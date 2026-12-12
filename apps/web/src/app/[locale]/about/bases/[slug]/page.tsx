@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: base.name,
     description: base.summary,
     alternates: { languages },
-    ...shareCard(base.name, base.summary, base.cover.url),
+    ...shareCard(base.name, base.summary, base.cover?.url),
     robots: base.isFallback ? { index: false } : undefined,
   };
 }
@@ -55,15 +55,17 @@ export default async function BasePage({ params }: Props) {
             </h1>
             {base.summary && <p className="mt-4 max-w-2xl text-muted">{base.summary}</p>}
           </div>
-          <figure className="overflow-hidden rounded-card ring-1 ring-line">
-            {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
-            <img
-              src={base.cover.url}
-              alt={base.cover.alt}
-              className="aspect-[4/3] w-full object-cover"
-              fetchPriority="high"
-            />
-          </figure>
+          {base.cover && (
+            <figure className="overflow-hidden rounded-card ring-1 ring-line">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
+              <img
+                src={base.cover.url}
+                alt={base.cover.alt}
+                className="aspect-[4/3] w-full object-cover"
+                fetchPriority="high"
+              />
+            </figure>
+          )}
         </div>
         <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>

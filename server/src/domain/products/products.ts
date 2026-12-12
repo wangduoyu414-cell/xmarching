@@ -1,3 +1,4 @@
+import { assertEditorFields } from '../content/editor-policy';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
@@ -132,6 +133,7 @@ export class Products {
     categoryId: string,
     images: string[],
     p: Principal,
+    retainedIds: readonly string[] = [],
   ) {
     await tx.$queryRaw`SELECT id FROM product_categories WHERE id=${categoryId} FOR UPDATE`;
     const category = await tx.productCategory.findFirst({
@@ -143,7 +145,7 @@ export class Products {
       ]);
     const ids: string[] = [];
     for (const id of images) {
-      const f = await this.files.reference(tx, p, id, ['CONTENT_IMAGE']);
+      const f = await this.files.reference(tx, p, id, ['CONTENT_IMAGE'], retainedIds);
       if (f.bucket !== 'PUBLIC' || !f.mime.startsWith('image/'))
         throw new BizException('FILE_NOT_READY');
       ids.push(f.id);
@@ -160,6 +162,7 @@ export class Products {
     actor: AuditActor,
     id?: string,
   ) {
+    assertEditorFields(p, 'product', input);
     const locales = await this.db.client.locale.findMany(),
       raw = Object.fromEntries(
         Object.entries(input).filter(([key, value]) => key !== 'version' && value !== undefined),
@@ -222,7 +225,13 @@ export class Products {
               specKey(specs, sku.specValues as Record<string, string>);
           Object.assign(
             next,
-            await this.references(tx, next.categoryId as string, next.images as string[], p),
+            await this.references(
+              tx,
+              next.categoryId as string,
+              next.images as string[],
+              p,
+              (old?.images ?? []) as string[],
+            ),
           );
           next.sort ??= 0;
           const previous = previousTranslations(old, specs),

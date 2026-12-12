@@ -1,5 +1,6 @@
 'use client';
 
+import { IntakeNotice, useIntake } from '../IntakeNotice';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
@@ -45,6 +46,8 @@ const NEW_ADDRESS = '';
  */
 export function Checkout() {
   const t = useTranslations('shop');
+  const availability = useTranslations('intake');
+  const intake = useIntake({ kind: 'order', business: 'ORDER' });
   const tf = useTranslations('form');
   const locale = useLocale();
   const errorText = useErrorText();
@@ -70,7 +73,7 @@ export function Checkout() {
           body: { items: [{ skuId, quantity }], displayCurrency: currency },
         }),
       ),
-    enabled: !!me && !!skuId,
+    enabled: !!me && !!skuId && !intake.block,
   });
   const addresses = useQuery({
     queryKey: ['addresses'],
@@ -194,6 +197,15 @@ export function Checkout() {
         }
       />
     );
+  if (intake.block)
+    return (
+      <div className="space-y-4">
+        <IntakeNotice state={intake} />
+        <Link href="/me/orders" className="btn btn-ghost">
+          {availability('orders')}
+        </Link>
+      </div>
+    );
   if (!skuId || quote.isError || !quote.data)
     return (
       <EmptyState
@@ -243,7 +255,7 @@ export function Checkout() {
           },
         }),
       );
-      queryClient.setQueryData(['submitted-order', order.orderNo], true);
+      queryClient.setQueryData(['submitted-order', order.orderNo, me.id], true);
       router.push(`/me/orders/${order.orderNo}`);
     } catch (error) {
       if (error instanceof ApiError && ['PRICE_CHANGED', 'OUT_OF_STOCK'].includes(error.code))

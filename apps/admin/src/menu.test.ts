@@ -15,6 +15,7 @@ const EXPECTED_LEAF_PATHS = [
   '/articles/categories',
   '/articles/list',
   '/articles/marketing',
+  '/content/daily',
   '/dashboard',
   '/display/banners',
   '/display/partners',
@@ -100,7 +101,7 @@ describe('menu (C4)', () => {
     expect(visible).not.toContain('/ecosystem/operations');
     expect(menuLeaves().map((node) => node.path)).toContain('/ecosystem/operations');
   });
-  it('保留重组前全部叶子页面路径，不丢页、不增页', () => {
+  it('保留原叶子页面，并提供独立的日常内容编辑入口', () => {
     const paths = menuLeaves().map((node) => node.path);
     expect(new Set(paths).size).toBe(paths.length);
     expect([...paths].sort()).toEqual(EXPECTED_LEAF_PATHS);

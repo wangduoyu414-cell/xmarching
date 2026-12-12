@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Response } from 'express';
+import { writeRestriction } from '../config/intake';
 import { Env } from '../config/env';
 import { Sessions } from '../domain/auth/sessions';
 import { AdminAuth } from '../domain/auth/admin-auth';
@@ -43,6 +44,8 @@ export const ProviderCallback = () =>
 export const RequireConsents = () => SetMetadata('consents', true);
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata('permissions', permissions);
+export const RequireAnyPermissions = (...permissions: string[]) =>
+  SetMetadata('anyPermissions', permissions);
 @Injectable()
 export class SecurityGuard implements CanActivate {
   constructor(
@@ -97,12 +100,27 @@ export class SecurityGuard implements CanActivate {
       }
     }
     const p = req.principal;
+    if (!admin && !this.reflector.get<boolean>('providerCallback', context.getHandler())) {
+      const reason = writeRestriction(this.env, {
+        path: req.path,
+        method: req.method,
+        id: p?.id,
+        scene: (req.body as { scene?: unknown } | undefined)?.scene,
+      });
+      if (reason) throw new BizException('FEATURE_DISABLED', 403, { reason });
+    }
     const required =
       this.reflector.getAllAndOverride<string[]>('permissions', [
         context.getHandler(),
         context.getClass(),
       ]) ?? [];
-    if (required.length && p?.typ !== 'admin') throw new BizException('FORBIDDEN');
+    const anyRequired =
+      this.reflector.getAllAndOverride<string[]>('anyPermissions', [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+    if ((required.length || anyRequired.length) && p?.typ !== 'admin')
+      throw new BizException('FORBIDDEN');
     if (p?.typ === 'admin') {
       const allowed = [
         'GET /api/admin/v1/auth/me',
@@ -117,9 +135,12 @@ export class SecurityGuard implements CanActivate {
           context.getHandler(),
           context.getClass(),
         ]) ?? [];
-      if (permissions.length) {
+      if (permissions.length || anyRequired.length) {
         p.permissions = (await this.admins.me(p.id)).permissions;
-        if (!permissions.every((v) => p.permissions.includes(v)))
+        if (
+          !permissions.every((v) => p.permissions.includes(v)) ||
+          (anyRequired.length > 0 && !anyRequired.some((v) => p.permissions.includes(v)))
+        )
           throw new BizException('FORBIDDEN');
       }
     }

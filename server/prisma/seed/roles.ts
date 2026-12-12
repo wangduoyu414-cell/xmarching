@@ -2,6 +2,34 @@ import { PERMISSIONS } from '../../src/domain/auth/permissions';
 const grants = (prefixes: string[], extra: string[] = []) =>
   PERMISSIONS.filter((p) => prefixes.includes(p.split(':')[0]) || extra.includes(p));
 export const ROLES = [
+  {
+    code: 'DAILY_EDITOR',
+    name: '日常内容编辑（受限）',
+    permissions: [
+      'editor:access',
+      'article:read',
+      'article:content',
+      'page:read',
+      'page:ABOUT_INTRO:write',
+      'event:read',
+      'event:content',
+      'product:read',
+      'product:content',
+      'setting:content',
+      'file:content',
+    ],
+  },
+  {
+    code: 'DAILY_PUBLISHER',
+    name: '日常内容发布',
+    permissions: [
+      'editor:access',
+      'article:read',
+      'article:publish',
+      'page:read',
+      'page:ABOUT_INTRO:publish',
+    ],
+  },
   { code: 'SUPER_ADMIN', name: '超级管理员', permissions: [...PERMISSIONS] },
   {
     code: 'CONTENT_EDITOR',

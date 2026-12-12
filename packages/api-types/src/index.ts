@@ -34,6 +34,15 @@ export function createApiClient(options: { app: AppName; baseUrl?: string; fetch
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+export { memberTaskSources, memberPractice, memberDisplayName } from './member-tasks';
+export {
+  intakeBlock,
+  intakeMessage,
+  type IntakeStatus,
+  type IntakeIntent,
+  type IntakeBlock,
+  type IntakeBusiness,
+} from './intake';
 
 export class ApiError extends Error {
   constructor(

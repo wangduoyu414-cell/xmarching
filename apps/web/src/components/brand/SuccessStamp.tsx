@@ -7,7 +7,7 @@ import { Enso } from './Enso';
 const COLORS = ['#d6402e', '#f2b437', '#2457a6', '#2e8b5a', '#b48a45'];
 
 /**
- * 提交成功的大时刻：一笔圆描出、旗红印章“盖下”，再洒一次旗面四色彩带（docs/04 §4“成功”）。
+ * 提交成功的大时刻：一笔圆描出、旗红印章“盖下”，再洒一次旗面四色彩带。
  * 系统设了“减少动态效果”时只显示结果，不洒彩带。
  */
 export function SuccessStamp({ stamp, children }: { stamp: string; children?: ReactNode }) {

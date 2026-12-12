@@ -30,3 +30,23 @@ export function counts(seats: Pick<Seat, 'confirmation' | 'intent' | 'attendance
     unmarked: seats.filter((s) => !s.attendance).length,
   };
 }
+
+export type RehearsalFilter = 'all' | keyof ReturnType<typeof counts>;
+
+/** Shared predicates keep the count and its drill-down roster identical. */
+export function rehearsalRoster<
+  T extends Pick<Seat, 'confirmation' | 'intent' | 'attendance' | 'sectionCode'>,
+>(seats: readonly T[], filter: RehearsalFilter, section = ''): T[] {
+  return seats.filter(
+    (seat) =>
+      (!section || seat.sectionCode === section) &&
+      (filter === 'all' ||
+        (filter === 'yes' && seat.intent === 'YES') ||
+        (filter === 'pending' && (!seat.intent || seat.intent === 'UNSURE')) ||
+        (filter === 'no' && seat.intent === 'NO') ||
+        (filter === 'position' && seat.confirmation !== 'READY') ||
+        (filter === 'arrived' && seat.attendance === 'PRESENT') ||
+        (filter === 'absent' && seat.attendance === 'ABSENT') ||
+        (filter === 'unmarked' && !seat.attendance)),
+  );
+}

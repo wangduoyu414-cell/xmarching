@@ -1,3 +1,5 @@
+import { Env } from '../../config/env';
+import { requireOrderIntake } from '../orders/intake';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
@@ -56,6 +58,7 @@ export const dealView = (r: MatchingDeal) => ({
 @Injectable()
 export class MatchingDeals {
   constructor(
+    private readonly env: Env,
     readonly access: MatchingAccess,
     private readonly matching: Matching,
     private readonly moderation: CommunityModeration,
@@ -75,6 +78,8 @@ export class MatchingDeals {
         throw new BizException('INVALID_STATE_TRANSITION');
       if (q.amount !== input.expectedAmount)
         throw new BizException('VALIDATION_FAILED', 409, { reason: 'PRICE_CHANGED' });
+      if (input.mode === 'PLATFORM_PAY')
+        requireOrderIntake(this.env.get('ORDER_INTAKE_CLOSED'), 'MATCHING_DEAL');
       const terms =
         input.mode === 'PLATFORM_PAY'
           ? await this.settlements.terms(tx, r.categoryCode, q.providerType, q.providerId)

@@ -1,3 +1,5 @@
+import { useListReturn, useReturnRow } from '../useListReturn';
+import { navigationOwner } from '../navigation-memory';
 import { TranslationCopy } from './TranslationCopy';
 import { useCallback, useState, type ReactNode } from 'react';
 import { ApiError } from '@xmarching/api-types';
@@ -154,6 +156,7 @@ export function FormSheet({
   children,
   keepResult = false,
   latest,
+  beforeSubmit,
 }: {
   title: string;
   schema: FieldSchema;
@@ -165,6 +168,7 @@ export function FormSheet({
   children?: ReactNode;
   keepResult?: boolean;
   latest?: () => Promise<Row>;
+  beforeSubmit?: (draft: Row) => Promise<boolean>;
 }) {
   const { locale, pick } = useI18n(),
     { message } = App.useApp();
@@ -188,6 +192,7 @@ export function FormSheet({
     setBusy(true);
     setError('');
     try {
+      if (beforeSubmit && !(await beforeSubmit(draft))) return;
       const res = await submit(draft, baseline);
       message.success(pick(['操作成功', 'Action completed']));
       if (keepResult && res != null) setResult(res);
@@ -364,10 +369,12 @@ type Sheet = {
   action?: Action;
   requestId?: string;
 };
-export function ResourceTable({
+function ResourceWorkspace({
   resource,
   keys = {},
   initialFilters,
+  navigationKey,
+  initialRecordId,
   extra,
   rowChildren,
   onFiltersChange,
@@ -375,6 +382,8 @@ export function ResourceTable({
   resource: Resource;
   keys?: Params;
   initialFilters?: Params;
+  navigationKey?: string;
+  initialRecordId?: string;
   onFiltersChange?: (filters: Params) => void;
   extra?: ReactNode;
   rowChildren?: (row: Row) => ReactNode;
@@ -385,15 +394,37 @@ export function ResourceTable({
     cache = useQueryClient();
   const { list, detail, columns } = resource,
     query = queryFor(list);
-  const [page, setPage] = useState(1),
-    [filters, setFilters] = useState<Params>(initialFilters ?? {}),
-    [sheet, setSheet] = useState<Sheet | null>(null);
+  const scope = navigationKey ?? list + JSON.stringify(keys);
+  const [context, setContext, owner] = useListReturn(
+    scope,
+    { page: 1, filters: initialFilters ?? ({} as Params), anchor: undefined as string | undefined },
+    !!navigationKey,
+  );
+  const { page, filters } = context;
+  const setPage = (page: number) => setContext((state) => ({ ...state, page, anchor: undefined }));
+  const setFilters = (filters: Params) => {
+    setContext((state) => ({ ...state, filters, anchor: undefined }));
+    setSheet(null);
+  };
+  const [sheet, updateSheet] = useState<Sheet | null>(
+    initialRecordId ? { type: 'detail', row: { id: initialRecordId } } : null,
+  );
+  const setSheet = (next: Sheet | null) => {
+    updateSheet(next);
+    if (next && next.type !== 'create')
+      setContext((state) => ({ ...state, anchor: recordKey(next.row) }));
+  };
   const paged = 'page' in query;
   const params = { ...filters, ...(paged ? { page, pageSize: 20 } : {}) };
   const records = useQuery({
-    queryKey: ['desk', list, keys, params, locale],
+    queryKey: ['desk', list, keys, params, locale, owner],
     queryFn: () => request('get', list, { keys, query: params }),
   });
+  const returnRef = useReturnRow(
+    owner + scope,
+    context.anchor,
+    !!records.data && !records.isFetching,
+  );
   const keyOf = (r: Row): Params => ({
     id: recordKey(r),
     code: String(r.code ?? ''),
@@ -409,6 +440,7 @@ export function ResourceTable({
       sheet ? keyOf(sheet.row) : {},
       locale,
       me?.id,
+      owner,
       can('user:view_contact'),
     ],
     gcTime: list === 'users' ? 0 : undefined,
@@ -493,7 +525,7 @@ export function ResourceTable({
   }
   const selected = sheet?.row;
   return (
-    <div className="desk-resource">
+    <div className="desk-resource" ref={returnRef}>
       <Space wrap className="desk-toolbar">
         {write && supports(list, 'post') && !filters.deleted && (
           <Button
@@ -718,4 +750,21 @@ export function ResourceTable({
         })()}
     </div>
   );
+}
+
+export function ResourceTable(props: Parameters<typeof ResourceWorkspace>[0]) {
+  const { me } = useAuth();
+  const scope =
+    navigationOwner(me) +
+    ':' +
+    props.resource.list +
+    ':' +
+    JSON.stringify(props.keys ?? {}) +
+    ':' +
+    (props.navigationKey ?? '') +
+    ':' +
+    (props.initialRecordId ?? '') +
+    ':' +
+    JSON.stringify(props.initialFilters ?? {});
+  return <ResourceWorkspace key={scope} {...props} />;
 }

@@ -6,7 +6,7 @@ import { Reveal } from '../brand/Reveal';
 import { EventTicket } from '../season/EventTicket';
 import { SectionTitle } from '../ui/SectionTitle';
 
-/** 近期赛事：后端给出最近几场，做成票根（docs/04 §5.1 ④） */
+/** 近期赛事：后端给出最近几场，做成票根 */
 export function UpcomingEvents({
   events,
   registrationEnabled,

@@ -4,9 +4,10 @@ import { clsx } from 'clsx';
 import { ChevronDown, GraduationCap, LogOut, ShieldCheck, User, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
-import { Link, useRouter } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import type { Me } from '@/lib/client';
 import { useMe, useSession } from '@/lib/session';
+import { SiteLoginLink } from './SiteLoginLink';
 
 export function Avatar({
   me,
@@ -41,12 +42,9 @@ export function UserMenu() {
 
   if (!me)
     return (
-      <Link
-        href="/login"
-        className="ml-2 whitespace-nowrap rounded border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white"
-      >
+      <SiteLoginLink className="ml-2 whitespace-nowrap rounded border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white">
         {t('login')}
-      </Link>
+      </SiteLoginLink>
     );
 
   return (

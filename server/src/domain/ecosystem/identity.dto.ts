@@ -501,6 +501,11 @@ export class PolicySettingAdminInputDto {
 }
 
 export class FeatureFlagDto {
+  @ApiPropertyOptional({
+    description:
+      'Whether community submissions are enabled for this request. Per-space rules still apply.',
+  })
+  writeEnabled?: boolean;
   @ApiProperty({ type: 'string', maxLength: 200 })
   key!: string;
   @ApiProperty({ type: 'boolean' })

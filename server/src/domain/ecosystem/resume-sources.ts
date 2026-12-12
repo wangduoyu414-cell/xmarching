@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { sha256 } from '../../common/crypto';
 import { resolveText } from '../../common/i18n';
 import { BizException } from '../../common/errors/biz.exception';
@@ -138,7 +139,12 @@ export async function resumeSources(
     const results = await tx.eventResult.findMany({
       where: { showId: { in: validShows.map((s) => s.id) }, published: true },
     });
+    const publication = await resultPublication(
+      tx,
+      results.map((r) => r.eventId),
+    );
     for (const r of results) {
+      if (publication(r.eventId, r.teamId) !== null) continue;
       const event = await contentPackEvent(tx, r.eventId);
       if (event) {
         add(

@@ -1,3 +1,4 @@
+import { Env } from '../src/config/env';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -336,6 +337,43 @@ describe('community publishing and governance', () => {
       await app?.close();
     }
   });
+  test('read-only and invited scopes also apply to direct requests and clear after rollback', async () => {
+    const values = app.get(Env).values;
+    const original = { ...values };
+    try {
+      values.COMMUNITY_READ_ONLY = 'true';
+      const spaces = (await http(users[0], 'get', 'spaces').expect(200)).body.data.items;
+      expect(spaces.every((space: { canWrite: boolean }) => !space.canWrite)).toBe(true);
+      await http(users[0], 'post', 'posts', {}).expect(403);
+      await http(users[0], 'post', 'comments', {}).expect(403);
+      await http(users[0], 'post', 'reactions', {}).expect(403);
+      await http(users[0], 'post', 'uploads/policy', {
+        purpose: 'COMMUNITY_IMAGE',
+        fileName: 'image.png',
+        contentType: 'image/png',
+        size: 64,
+      }).expect(403);
+      await http(null, 'get', 'community/feed').expect(200);
+      values.COMMUNITY_READ_ONLY = 'false';
+      values.USER_WRITE_MODE = 'INVITED';
+      values.USER_WRITE_IDS = users[1];
+      await http(users[0], 'post', 'posts', {}).expect(403);
+      await http(users[1], 'post', 'posts', {}).expect(400);
+      await http(null, 'post', 'auth/register-student', {}).expect(403);
+      await http(null, 'post', 'auth/oauth/wechat/login', {}).expect(403);
+      await http(users[0], 'post', 'orders', {}).expect(403);
+      const flags = (await http(users[0], 'get', 'features').expect(200)).body.data;
+      expect(flags.find((row: { key: string }) => row.key === 'community').writeEnabled).toBe(
+        false,
+      );
+    } finally {
+      for (const key of ['USER_WRITE_MODE', 'USER_WRITE_IDS', 'COMMUNITY_READ_ONLY']) {
+        if (original[key] === undefined) delete values[key];
+        else values[key] = original[key];
+      }
+    }
+  });
+
   test('FR-48 and FR-49 unified feed paginates visible questions and isolates following, private and moderated content', async () => {
     const q1 = ulid(),
       q2 = ulid(),

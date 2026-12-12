@@ -24,3 +24,12 @@ export function sameText(a: LText | null | undefined, b: LText | null | undefine
 export function cleanText(value: LText | undefined, locales: ContentLocale[]): LText {
   return Object.fromEntries(locales.map(({ code }) => [code, value?.[code]?.trim() ?? '']));
 }
+
+/** 改稿提交完整字段。只更新可编辑语言，保留暂未启用的译文。 */
+export function revisionText(
+  original: LText,
+  value: LText | undefined,
+  locales: ContentLocale[],
+): LText {
+  return { ...original, ...cleanText(value, locales) };
+}

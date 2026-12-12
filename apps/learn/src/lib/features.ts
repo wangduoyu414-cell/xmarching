@@ -6,6 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import type { components } from '@xmarching/api-types';
+import { useMe } from './session';
 import { api, call } from './client';
 
 export type FeatureFlag = components['schemas']['FeatureFlagDto'];
@@ -14,8 +15,9 @@ export type FeatureListItem = Pick<FeatureFlag, 'key' | 'available'>;
 
 /** 功能开关列表只请求一次、缓存 5 分钟（多处入口共用同一份） */
 export function useFeatures() {
+  const { me } = useMe();
   return useQuery({
-    queryKey: ['features'],
+    queryKey: ['features', me?.id ?? null],
     queryFn: () => call(() => api.GET('/api/v1/features')),
     staleTime: 5 * 60_000,
     retry: false,
@@ -49,4 +51,10 @@ export function canPay(
 ): boolean {
   const flag = list?.find((f) => f.key === key);
   return Boolean(flag?.available && !flag.missingProviders?.includes('PAYMENT'));
+}
+
+/** Reading an archive is independent of submitting a new contribution. */
+export function useCommunityWrites() {
+  const flags = useFeatures();
+  return flags.data?.find((row) => row.key === 'community')?.writeEnabled === true;
 }

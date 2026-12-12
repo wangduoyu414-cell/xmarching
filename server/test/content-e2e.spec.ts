@@ -512,4 +512,42 @@ describe('P1 content publication, localization, previews and response contracts'
     expect(audit.before).toMatchObject({ roleIds: [roles[0].id] });
     expect(audit.after).toMatchObject({ roleIds: [roles[1].id] });
   });
+  test('published news retains its old URL and content until the exact reviewed draft is applied', async () => {
+    const row = await create(body('-editorial'));
+    await action(row.id, 'publish').expect(200);
+    const path = '/api/admin/v1/articles/' + row.id + '/editorial-draft';
+    const load = async () => (await api.get(path).set('Cookie', admin).expect(200)).body.data;
+    const publicTitle = async () =>
+      (await api.get('/api/v1/articles/' + row.slug).expect(200)).body.data.title;
+    const base = await load();
+    expect(base.hasDraft).toBe(false);
+    const versions = (draft: { baseVersion: number; draftVersion: number }) => ({
+      baseVersion: draft.baseVersion,
+      draftVersion: draft.draftVersion,
+    });
+    const save = (draft: typeof base, title: string) =>
+      api
+        .put(path)
+        .set(back)
+        .set('Cookie', admin)
+        .send({ ...versions(draft), fields: { ...draft.fields, title: { 'zh-CN': title } } });
+    const first = (await save(base, '改稿一').expect(200)).body.data;
+    expect(first.hasDraft).toBe(true);
+    expect(await publicTitle()).toBe('新闻标题');
+    const second = (await save(first, '改稿二').expect(200)).body.data;
+    await action(row.id, 'editorial-draft/apply', versions(first)).expect(409);
+    await action(row.id, 'editorial-draft/discard', versions(first)).expect(409);
+    expect(await publicTitle()).toBe('新闻标题');
+    await action(row.id, 'editorial-draft/apply', versions(second)).expect(200);
+    expect(await publicTitle()).toBe('改稿二');
+    const applied = await load();
+    expect(applied.hasDraft).toBe(false);
+    expect(applied.articleVersion).toBe(base.articleVersion + 1);
+    await save(first, '旧稿重放').expect(409);
+    const next = (await save(applied, '放弃稿').expect(200)).body.data;
+    await action(row.id, 'editorial-draft/discard', versions(next)).expect(200);
+    expect((await load()).hasDraft).toBe(false);
+    expect(await publicTitle()).toBe('改稿二');
+    expect(await db.client.article.count({ where: { slug: row.slug } })).toBe(1);
+  });
 });

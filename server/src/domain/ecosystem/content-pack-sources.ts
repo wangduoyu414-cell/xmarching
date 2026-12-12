@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { resolveText } from '../../common/i18n';
 import { GraphAccess, GraphTx } from './graph-access';
 import { ContentPresentation } from '../content/presentation';
@@ -45,7 +46,9 @@ export async function contentPackSources(
       mergedIntoId: null,
     },
   });
+  const publication = await resultPublication(tx, [eventId]);
   for (const r of results) {
+    if (publication(r.eventId, r.teamId) !== null) continue;
     const team = teams.find((t) => t.id === r.teamId);
     if (!team) continue;
     for (const type of ['RESULT', 'PARTICIPATION_CARD'] as const)
@@ -141,21 +144,21 @@ export async function eventShows(tx: GraphTx, eventId: string) {
   const [results, registrations] = await Promise.all([
     tx.eventResult.findMany({
       where: { eventId, published: true, showId: { not: null } },
-      select: { showId: true },
+      select: { showId: true, teamId: true },
     }),
     tx.registration.findMany({
       where: { targetType: 'EVENT', targetId: eventId, status: 'CONFIRMED', showId: { not: null } },
-      select: { showId: true },
+      select: { showId: true, teamId: true },
     }),
   ]);
+  const publication = await resultPublication(tx, [eventId]);
+  const authorizedLinks = [...results, ...registrations].filter(
+    (row) => publication(eventId, row.teamId ?? '') === null,
+  );
   const shows = await tx.show.findMany({
     where: {
       id: {
-        in: [
-          ...new Set(
-            [...results, ...registrations].map((r) => r.showId).filter((id): id is string => !!id),
-          ),
-        ],
+        in: [...new Set(authorizedLinks.map((r) => r.showId).filter((id): id is string => !!id))],
       },
       status: 'PUBLISHED',
       deletedAt: null,
@@ -196,6 +199,8 @@ export async function participationView(
       where: { id: credit.subjectId, userId, deletedAt: null, mergedIntoId: null },
     }))
   )
+    return null;
+  if ((await resultPublication(tx, [card.eventId]))(card.eventId, card.teamId) !== null)
     return null;
   const show = (await eventShows(tx, card.eventId)).find((s) => s.id === card.showId);
   if (!show || show.teamId !== card.teamId) return null;

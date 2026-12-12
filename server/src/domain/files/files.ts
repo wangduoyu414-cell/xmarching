@@ -1,3 +1,11 @@
+import {
+  assertContentFile,
+  assertContentUpload,
+  contentFileOnly,
+  CONTENT_FILE_PURPOSES,
+} from './content-file-policy';
+import { Env } from '../../config/env';
+import { communityWrites } from '../../config/intake';
 import { marketPdf } from '../ecosystem/market-watermark';
 import { MarketAccess } from '../ecosystem/market-access';
 import { lockConfiguration } from '../site/configuration';
@@ -43,6 +51,7 @@ export class Files implements OnApplicationBootstrap {
     private readonly admins: AdminAuth,
     private readonly audit: Audit,
     private readonly homeworkAccess: HomeworkRecordingAccess,
+    private readonly env: Env,
   ) {
     this.jobs.register('files.cleanupPending', () => this.cleanup());
   }
@@ -85,7 +94,10 @@ export class Files implements OnApplicationBootstrap {
       throw new BizException('VALIDATION_FAILED');
     const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
+    if (p.typ === 'user' && purpose === 'COMMUNITY_IMAGE' && !communityWrites(this.env, p.id))
+      throw new BizException('FEATURE_DISABLED', 403, { reason: 'COMMUNITY_READ_ONLY' });
     const limit = await this.limit(purpose);
+    assertContentUpload(p, purpose, limit?.bucket ?? '', input.contentType);
     if (
       [
         'MARKET_ASSET',
@@ -95,6 +107,7 @@ export class Files implements OnApplicationBootstrap {
         'MATCHING_ATTACHMENT',
         'OPPORTUNITY_ATTACHMENT',
         'COMMUNITY_IMAGE',
+        'REGISTRATION_ATTACHMENT',
         'VERIFICATION_EVIDENCE',
         'HOMEWORK_MEDIA',
         'CLOUD_BAND_MEDIA',
@@ -259,6 +272,14 @@ export class Files implements OnApplicationBootstrap {
             file.ownerId !== p.id
           )
             throw new BizException('NOT_FOUND');
+          assertContentFile(p, file);
+          if (
+            p.typ === 'user' &&
+            file.purpose === 'COMMUNITY_IMAGE' &&
+            (!communityWrites(this.env, p.id) ||
+              !(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled)
+          )
+            throw new BizException('FEATURE_DISABLED', 403, { reason: 'COMMUNITY_READ_ONLY' });
           if (file.purpose === 'MARKET_ASSET') await this.marketAccess.upload(tx, p);
           if (file.purpose === 'ASSESSMENT_AUDIO')
             await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
@@ -458,7 +479,13 @@ export class Files implements OnApplicationBootstrap {
       },
     });
   }
-  async reference(tx: Prisma.TransactionClient, p: Principal, id: string, purposes: FilePurpose[]) {
+  async reference(
+    tx: Prisma.TransactionClient,
+    p: Principal,
+    id: string,
+    purposes: FilePurpose[],
+    retainedIds: readonly string[] = [],
+  ) {
     const file = await tx.file.findFirst({
       where: {
         id,
@@ -469,6 +496,7 @@ export class Files implements OnApplicationBootstrap {
       },
     });
     if (!file) throw new BizException('FILE_NOT_READY');
+    assertContentFile(p, file, retainedIds);
     return file;
   }
   /** Resolve only the public CMS media already referenced by the setting. Never sign private files. */
@@ -514,6 +542,14 @@ export class Files implements OnApplicationBootstrap {
     if (p.typ === 'user' && (file.ownerType !== 'USER' || file.ownerId !== p.id))
       throw new BizException('NOT_FOUND');
     if (p.typ === 'admin') {
+      p.permissions = (await this.admins.me(p.id)).permissions;
+      if (contentFileOnly(p) && !p.permissions.includes('file:read')) {
+        assertContentFile(p, file);
+        return {
+          url: this.providers.storage.publicUrl(file.objectKey),
+          expiresAt: new Date(Date.now() + 300000),
+        };
+      }
       const permission =
         file.purpose === 'ORG_INVOICE'
           ? 'ecosystem_organizations:read'
@@ -524,8 +560,7 @@ export class Files implements OnApplicationBootstrap {
               : file.purpose === 'RESULT_IMPORT'
                 ? 'result:write'
                 : 'file:read';
-      if (!(await this.admins.me(p.id)).permissions.includes(permission))
-        throw new BizException('FORBIDDEN');
+      if (!p.permissions.includes(permission)) throw new BizException('FORBIDDEN');
     }
     if (file.bucket !== 'PRIVATE') throw new BizException('VALIDATION_FAILED');
     return {
@@ -533,11 +568,23 @@ export class Files implements OnApplicationBootstrap {
       expiresAt: new Date(Date.now() + 300000),
     };
   }
-  async list(q: FileQueryDto) {
+  async list(q: FileQueryDto, p?: Principal) {
     const where: Prisma.FileWhereInput = {
       ownerType: 'ADMIN',
       status: 'READY',
       purpose: q.purpose,
+      ...(p && contentFileOnly(p) && !p.permissions.includes('file:read')
+        ? {
+            ownerId: p.id,
+            bucket: 'PUBLIC' as const,
+            mime: { startsWith: 'image/' },
+            purpose: {
+              in: CONTENT_FILE_PURPOSES.filter(
+                (purpose) => !q.purpose || purpose === q.purpose,
+              ) as FilePurpose[],
+            },
+          }
+        : {}),
       ...(q.q ? { originalName: { contains: q.q } } : {}),
     };
     const [rows, total] = await Promise.all([
@@ -565,6 +612,8 @@ export class Files implements OnApplicationBootstrap {
     };
   }
   async alt(p: Principal, id: string, alt: Record<string, string>, actor?: AuditActor) {
+    if (p.typ !== 'admin' || !p.permissions.includes('file:write'))
+      throw new BizException('FORBIDDEN');
     validateLText(alt, await this.db.client.locale.findMany(), false, 'alt');
     const file = await this.db.client.$transaction(
       async (tx) => {
@@ -573,6 +622,7 @@ export class Files implements OnApplicationBootstrap {
           where: { id, status: 'READY', ownerType: 'ADMIN' },
         });
         if (!existing) throw new BizException('NOT_FOUND');
+        assertContentFile(p, existing);
         const changed = await tx.file.update({ where: { id }, data: { alt } });
         if (actor)
           await this.audit.write(

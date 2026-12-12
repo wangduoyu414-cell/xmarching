@@ -18,6 +18,7 @@ import {
   ROLE_LABEL,
   type TeachTab,
   teachQuery,
+  teachingScope,
   useScopes,
   workScopes,
   type WorkScope,
@@ -48,11 +49,37 @@ export function TeachHome({
   highlight?: string;
 }) {
   const { me, loading } = useMe();
+  return (
+    <TeachWorkspace
+      key={`${me?.id ?? 'signed-out'}:${initial ?? ''}:${initialTab ?? ''}`}
+      me={me}
+      loading={loading}
+      initial={initial}
+      initialTab={initialTab}
+      highlight={highlight}
+    />
+  );
+}
+
+function TeachWorkspace({
+  me,
+  loading,
+  initial,
+  initialTab,
+  highlight,
+}: {
+  me: Me | null;
+  loading: boolean;
+  initial?: string;
+  initialTab?: string;
+  highlight?: string;
+}) {
   const scopes = useScopes(me);
   const [picked, setPicked] = useState<string | null>(initial ?? null);
   const [tab, setTab] = useState<TeachTab>(() => parseTeachTab(initialTab));
   const list = workScopes(scopes.data ?? []);
-  const scope = list.find((s) => `${s.type}:${s.id}` === picked) ?? list[0];
+  const scope = teachingScope(list, picked);
+  if (scopes.isSuccess && picked === null && list[0]) setPicked(`${list[0].type}:${list[0].id}`);
 
   /** 换乐团、换标签时改写地址栏，不新增历史记录，也不重新请求页面 */
   const remember = (s: WorkScope, t: TeachTab) =>
@@ -72,7 +99,7 @@ export function TeachHome({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
-            {list.length > 1 &&
+            {(list.length > 1 || !scope) &&
               list.map((s) => {
                 const key = `${s.type}:${s.id}`;
                 const active = s === scope;
@@ -110,6 +137,7 @@ export function TeachHome({
           </div>
           {scope ? (
             <ScopeBoard
+              key={`${me.id}:${scope.type}:${scope.id}:${scope.role}`}
               scope={scope}
               me={me}
               canSchedule={canScheduleLive(scopes.data ?? [], scope, me)}
@@ -123,8 +151,12 @@ export function TeachHome({
             />
           ) : (
             <Empty
-              title="还没有你带的乐团或学习营"
-              body="学校或乐团的管理员把你设为老师、教练后，这里会出现本团的出勤和作业。"
+              title={picked ? '原教学范围已失效，请重新选择' : '还没有你带的乐团或学习营'}
+              body={
+                picked
+                  ? '原链接或权限已变化。请明确选择上方有权管理的乐团或学习营后继续。'
+                  : '学校或乐团的管理员把你设为老师、教练后，这里会出现本团的出勤和作业。'
+              }
               action={
                 canManage(scopes.data ?? []) ? (
                   <Link href="/manage" className="btn btn-ghost btn-sm">
@@ -232,7 +264,7 @@ function ScopeBoard({
           <div>
             {canAssign(scope) ? (
               <>
-                <ReviewQueue scope={scope} />
+                <ReviewQueue scope={scope} userId={me!.id} />
                 <HomeworkPanel scope={scope} />
               </>
             ) : (

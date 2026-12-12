@@ -36,7 +36,7 @@ const sections = [
       'Update the homepage, publish articles and pages, run online courses and activity sign-ups, and manage media.',
     ],
     icon: <FileTextOutlined />,
-    paths: ['/display', '/articles', '/learning', '/pages', '/settings/files'],
+    paths: ['/content', '/display', '/articles', '/learning', '/pages', '/settings/files'],
   },
   {
     key: 'events',

@@ -6,12 +6,12 @@ type Illustration = EmptyIllustration | 'lost' | 'paused' | 'success';
  * 系统插画：全部统一为日场素材（public/art/empty/*.webp）。
  */
 const SOURCES: Record<Illustration, string> = {
-  search: '/art/empty/no-results.webp',
+  search: '/editions/2a84f70/art/empty/no-results.webp',
   registrations: '/art/empty/no-registration.webp',
   messages: '/art/empty/no-messages.webp',
   lost: '/art/empty/not-found.webp',
   paused: '/art/empty/maintenance.webp',
-  success: '/art/empty/success.webp',
+  success: '/editions/2a84f70/art/empty/success.webp',
   orders: '/art/empty/no-orders.webp',
   favorites: '/art/empty/no-favorites.webp',
 };

@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulid';
@@ -187,6 +188,7 @@ export class GraphSharing {
       case 'PARTICIPATION_CARD': {
         const r = await tx.eventResult.findFirst({ where: { id, published: true } });
         if (!r) return null;
+        if ((await resultPublication(tx, [r.eventId]))(r.eventId, r.teamId) !== null) return null;
         const [team, event] = await Promise.all([
           this.target(tx, 'TEAM', r.teamId),
           this.target(tx, 'EVENT', r.eventId),

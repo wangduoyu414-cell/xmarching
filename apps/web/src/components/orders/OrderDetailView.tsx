@@ -14,7 +14,7 @@ import { formatMoney } from '@/lib/currency';
 import { useCountries } from '@/lib/session';
 import type { OrderView } from '@/lib/types';
 import { useErrorText } from '../account/errors';
-import { MePanel } from '../account/MeShell';
+import { MePanel, useCurrentUser } from '../account/MeShell';
 import { SuccessStamp } from '../brand/SuccessStamp';
 import { EmptyState } from '../brand/EmptyState';
 import { FlagTag } from '../brand/FlagTag';
@@ -28,24 +28,27 @@ import { ORDER_STEPS, ORDER_TONE, canCancel, canReceive } from './order-status';
 /** 订单详情：状态、付款说明、商品与金额、联系人和收货地址、物流、时间线；可取消或确认收货 */
 export function OrderDetailView({ orderNo }: { orderNo: string }) {
   const t = useTranslations('orders');
+  const pages = useTranslations('pages');
+  const { id: userId } = useCurrentUser();
   const locale = useLocale();
   const ta = useTranslations('accountTools');
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const stamp = useTranslations('registration');
   const [justSubmitted] = useState(
-    () => queryClient.getQueryData(['submitted-order', orderNo]) === true,
+    () => queryClient.getQueryData(['submitted-order', orderNo, userId]) === true,
   );
   useEffect(() => {
-    queryClient.removeQueries({ queryKey: ['submitted-order', orderNo], exact: true });
-  }, [queryClient, orderNo]);
+    queryClient.removeQueries({ queryKey: ['submitted-order', orderNo, userId], exact: true });
+  }, [queryClient, orderNo, userId]);
   const { currencies } = useCurrency();
   const countries = useCountries();
-  const key = ['order', orderNo];
+  const key = ['order', orderNo, userId, locale];
   const order = useQuery({
     queryKey: key,
-    queryFn: () =>
-      call(() => api.GET('/api/v1/orders/{orderNo}', { params: { path: { orderNo } } })),
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/orders/{orderNo}', { params: { path: { orderNo } }, signal })),
+    gcTime: 0,
   });
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
@@ -58,8 +61,17 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
         <Loader2 className="size-8 animate-spin" aria-hidden="true" />
       </div>
     );
-  if (!order.data)
-    return <EmptyState text={order.error ? errorText(order.error) : t('notFound')} />;
+  if (order.isError || !order.data)
+    return (
+      <EmptyState
+        text={order.error ? errorText(order.error) : t('notFound')}
+        action={
+          <Button loading={order.isFetching} onClick={() => void order.refetch()}>
+            {pages('retry')}
+          </Button>
+        }
+      />
+    );
 
   const data = order.data;
   const cny = (amount: number) => formatMoney(amount, 'CNY', 2, locale);

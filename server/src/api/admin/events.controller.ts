@@ -12,7 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequirePermissions, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
@@ -39,6 +39,10 @@ import { EventNotifyInputDto, EventNotifyResultDto } from '../../domain/events/e
 import {
   EventInputDto,
   EventPatchDto,
+  EventPublishDto,
+  EventDraftSaveDto,
+  EventDraftVersionDto,
+  EventDraftViewDto,
   AdminEventQueryDto,
   AdminEventDto,
 } from '../../domain/events/event.dto';
@@ -153,10 +157,44 @@ export class AdminEventsController {
     return this.events.save(input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('event:write')
+  @RequireAnyPermissions('event:write', 'event:content')
   @ApiDataResponse(AdminEventDto)
   update(@Param('id') id: string, @Body() input: EventPatchDto, @Req() req: HttpRequest) {
     return this.events.save(input, req.principal!, auditActor(req), id);
+  }
+  @Get(':id/editorial-draft')
+  @RequirePermissions('event:read')
+  @ApiDataResponse(EventDraftViewDto)
+  draft(@Param('id') id: string) {
+    return this.events.draft(id);
+  }
+  @Put(':id/editorial-draft')
+  @RequireAnyPermissions('event:content', 'event:write')
+  @ApiDataResponse(EventDraftViewDto)
+  saveDraft(@Param('id') id: string, @Body() input: EventDraftSaveDto, @Req() req: HttpRequest) {
+    return this.events.saveDraft(id, input, req.principal!, auditActor(req));
+  }
+  @Post(':id/editorial-draft/discard')
+  @HttpCode(200)
+  @RequirePermissions('event:publish')
+  @ApiDataResponse(EventDraftViewDto)
+  discardDraft(
+    @Param('id') id: string,
+    @Body() input: EventDraftVersionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.events.discardDraft(id, input, req.principal!, auditActor(req));
+  }
+  @Post(':id/editorial-draft/apply')
+  @HttpCode(200)
+  @RequirePermissions('event:publish')
+  @ApiDataResponse(AdminEventDto)
+  applyDraft(
+    @Param('id') id: string,
+    @Body() input: EventDraftVersionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.events.applyDraft(id, input, req.principal!, auditActor(req));
   }
   @Delete(':id')
   @HttpCode(204)
@@ -176,8 +214,14 @@ export class AdminEventsController {
   @HttpCode(200)
   @RequirePermissions('event:publish')
   @ApiDataResponse(AdminEventDto)
-  publish(@Param('id') id: string, @Req() req: HttpRequest) {
-    return this.events.action(id, 'publish', req.principal!, auditActor(req));
+  publish(@Param('id') id: string, @Body() input: EventPublishDto, @Req() req: HttpRequest) {
+    return this.events.action(
+      id,
+      'publish',
+      req.principal!,
+      auditActor(req),
+      input.expectedVersion,
+    );
   }
   @Post(':id/archive')
   @HttpCode(200)

@@ -1,7 +1,7 @@
 /**
  * Three.js 3D 舞台引擎（WP1.9 / FR-56）：
- * - createAvatarStage：单人虚拟示范员（参考 docs/07-附-虚拟示范员演示.html，2-bone IK + 球面机位插值 + 镜像）
- * - createDrillStage：多人 3D 队形场地（参考 docs/06-附-3D时间轴演示.html，按 XM_TIMELINE_V1 sets/positions 逐拍插值 + 我的位置跟踪）
+ * - createAvatarStage：单人虚拟示范员（2-bone IK + 球面机位插值 + 镜像）
+ * - createDrillStage：多人 3D 队形场地（按 XM_TIMELINE_V1 sets/positions 逐拍插值 + 我的位置跟踪）
  *
  * 仅在客户端动态加载，不依赖外部模型 CDN，卸载时彻底释放 WebGL 资源。
  */

@@ -23,7 +23,8 @@
     "next": "16.4.6",
     "qrcode": "1.5.4",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "trtc-sdk-v5": "https://registry.npmjs.org/trtc-sdk-v5/-/trtc-sdk-v5-5.21.3.tgz"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",

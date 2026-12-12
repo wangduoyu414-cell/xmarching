@@ -1,3 +1,6 @@
+import { Env } from '../../config/env';
+import { communityWrites, intakeSnapshot } from '../../config/intake';
+import { IntakeDto } from '../../config/intake.dto';
 import { Settings } from '../../domain/site/settings';
 import { auditActor } from '../../common/audit';
 import { EcosystemPolicies } from '../../domain/ecosystem/policies';
@@ -18,6 +21,7 @@ import {
   Patch,
   Delete,
   HttpCode,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { Public } from '../../common/security';
@@ -47,10 +51,24 @@ export class PlanFoundationPublicController {
   constructor(
     private readonly settings: Settings,
     private readonly features: EcosystemFeatures,
+    private readonly env: Env,
     private readonly identity: EcosystemIdentity,
     private readonly idem: Idempotency,
     private readonly policies: EcosystemPolicies,
   ) {}
+  @Get('intake')
+  @Public()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'PlanFoundationPublicController_getIntake',
+    summary: 'Current account intake capabilities',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(IntakeDto)
+  getIntake(@Req() req: HttpRequest) {
+    return intakeSnapshot(this.env, req.principal?.id);
+  }
+
   @Get('features')
   @ApiOperation({
     operationId: 'PlanFoundationPublicController_getFeatures',
@@ -60,8 +78,13 @@ export class PlanFoundationPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Public()
   @ApiDataResponse(FeatureFlagDto, { array: true })
-  async getFeatures() {
-    return this.features.list();
+  async getFeatures(@Req() req: HttpRequest) {
+    const features = await this.features.list();
+    return features.map((row) =>
+      row.key === 'community'
+        ? { ...row, writeEnabled: row.available && communityWrites(this.env, req.principal?.id) }
+        : row,
+    );
   }
 
   @Get('regions')

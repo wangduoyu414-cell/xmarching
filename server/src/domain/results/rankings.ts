@@ -1,5 +1,6 @@
+import { resultPublication, resultTeamVisible } from '../registrations/publication';
 import { Injectable } from '@nestjs/common';
-import Decimal from 'decimal.js';
+import { officialRanking, OfficialSortBy } from './official-ranking';
 import { Db } from '../../infra/prisma';
 import { TaggedCache } from '../../common/redis-tools';
 import { BizException } from '../../common/errors/biz.exception';
@@ -76,6 +77,13 @@ export class Rankings {
               })),
           };
         }
+        const config =
+          q.type === 'OFFICIAL'
+            ? await this.settings.get<{ officialSortBy: OfficialSortBy }>('ranking.config')
+            : null;
+        const officialSortBy: OfficialSortBy =
+          config?.officialSortBy === 'LATEST' ? 'LATEST' : 'AVG_LAST_3';
+        const metadata = q.type === 'OFFICIAL' ? { officialSortBy } : {};
         const season = await this.db.client.season.findFirst({
           where: {
             ...(q.seasonId ? { id: q.seasonId } : { isCurrent: true }),
@@ -85,10 +93,11 @@ export class Rankings {
         });
         if (!season) {
           if (q.seasonId) throw new BizException('NOT_FOUND');
-          return empty;
+          return { ...empty, ...metadata };
         }
         const base = {
           ...empty,
+          ...metadata,
           season: { id: season.id, year: season.year, name: text(season.name) },
         };
         if (q.type === 'LIKES') {
@@ -129,58 +138,42 @@ export class Rankings {
               published: true,
               divisionCode: q.division,
             },
-            orderBy: [{ totalScore: 'desc' }, { id: 'asc' }],
+            select: { teamId: true, eventId: true, totalScore: true },
           }),
           teams = await this.db.client.team.findMany({
             where: {
               id: { in: results.map((r) => r.teamId) },
-              status: 'PUBLISHED',
               deletedAt: null,
             },
           });
-        // If a team appears in several divisions of one event, the unfiltered board uses its best event score once.
-        const scores = teams
-          .map((team) => ({
-            team,
-            scores: events.flatMap((e) => {
-              const found = results.find((r) => r.teamId === team.id && r.eventId === e.id);
-              return found ? [Number(found.totalScore)] : [];
-            }),
-          }))
-          .filter((t) => t.scores.length);
-        const rows = scores.map(({ team, scores }) => ({
-          team,
-          latestScore: scores[0],
-          avgLast3: new Decimal(scores.slice(0, 3).reduce((n, s) => n.plus(s), new Decimal(0)))
-            .div(Math.min(3, scores.length))
-            .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
-            .toNumber(),
-          eventsCount: scores.length,
-        }));
-        const config = await this.settings.get<{ officialSortBy: 'LATEST' | 'AVG_LAST_3' }>(
-            'ranking.config',
+        const publication = await resultPublication(
+          this.db.client,
+          events.map((e) => e.id),
+        );
+        const visibleResults = results.filter((r) =>
+          teams.some(
+            (team) =>
+              team.id === r.teamId &&
+              resultTeamVisible(publication(r.eventId, r.teamId), team.status),
           ),
-          score = (r: (typeof rows)[number]) =>
-            config.officialSortBy === 'LATEST' ? r.latestScore : r.avgLast3;
-        rows.sort((a, b) => score(b) - score(a) || a.team.id.localeCompare(b.team.id));
-        let rank = 0,
-          last: number | undefined;
+        );
+        const rows = officialRanking(events, visibleResults, teams, officialSortBy);
         const entries = await Promise.all(
-          rows.map(async (r, i) => {
-            const value = score(r);
-            if (value !== last) {
-              last = value;
-              rank = i + 1;
-            }
-            const n = rank;
-            return {
-              rank: n,
-              team: await this.review.teamRef(r.team, lang, locales),
-              latestScore: r.latestScore,
-              avgLast3: r.avgLast3,
-              eventsCount: r.eventsCount,
-            };
-          }),
+          rows.map(async ({ team, ...entry }) => ({
+            ...entry,
+            team: await this.review.teamRef(
+              {
+                ...team,
+                ...(visibleResults.some(
+                  (r) => r.teamId === team.id && publication(r.eventId, team.id) === 'NAME',
+                )
+                  ? { logoFileId: null }
+                  : {}),
+              },
+              lang,
+              locales,
+            ),
+          })),
         );
         const definition = events
           .flatMap((e) => e.divisions as { code: string; name: unknown }[])

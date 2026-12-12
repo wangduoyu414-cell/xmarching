@@ -26,8 +26,8 @@ export function useChangeLocale() {
   const [pending, startTransition] = useTransition();
   const change = (locale: AppLocale) =>
     startTransition(() => {
-      const search = typeof window !== 'undefined' ? window.location.search : '';
-      router.replace(search ? `${pathname}${search}` : pathname, { locale });
+      const { search, hash } = window.location;
+      router.replace(`${pathname}${search}${hash}`, { locale });
     });
   return { change, pending };
 }

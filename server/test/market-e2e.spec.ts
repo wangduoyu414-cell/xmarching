@@ -13,6 +13,7 @@ import { marketDeletionBlockers } from '../src/domain/ecosystem/market-deletion'
 import { MockPayments } from '../src/domain/payments/mock-payments';
 import { MarketRoyalties } from '../src/domain/ecosystem/market-royalties';
 import { Db } from '../src/infra/prisma';
+import { Env } from '../src/config/env';
 import { Providers } from '../src/infra/providers';
 import { pendingObjectKey } from '../src/domain/files/files';
 import { FeatureFlag, Prisma } from '../src/generated/prisma/client';
@@ -421,6 +422,19 @@ describe('creator market purchase, private licensed assets and monthly payout', 
       seasonId: season,
       expectedAmount: 10000,
     };
+    const env = app.get(Env),
+      previousIntake = env.values.ORDER_INTAKE_CLOSED;
+    env.values.ORDER_INTAKE_CLOSED = 'MARKET_ORDER';
+    try {
+      const stopped = await http(buyer, 'post', `market/items/${item.id}/purchase`, quote).expect(
+        503,
+      );
+      expect(stopped.body.error.details.reason).toBe('ORDER_INTAKE_CLOSED');
+      expect(await db.client.marketLicense.count({ where: { itemId: item.id } })).toBe(0);
+      await http(creator, 'get', 'studio/items/' + item.id).expect(200);
+    } finally {
+      env.values.ORDER_INTAKE_CLOSED = previousIntake;
+    }
     await http(buyer, 'post', `market/items/${item.id}/purchase`, {
       ...quote,
       expectedAmount: 9999,
@@ -445,14 +459,27 @@ describe('creator market purchase, private licensed assets and monthly payout', 
       (await db.client.marketLicense.findUniqueOrThrow({ where: { id: order.id } })).creatorAmount,
     ).toBe(7500);
     await http(outsider, 'get', `licenses/${order.id}/download`).expect(404);
-    const result = await http(buyer, 'get', `licenses/${order.id}/file`)
-      .buffer(true)
-      .parse((res, done) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (c) => chunks.push(Buffer.from(c)));
-        res.on('end', () => done(null, Buffer.concat(chunks)));
-      })
-      .expect(200);
+    const result = await (async () => {
+      env.values.ORDER_INTAKE_CLOSED = 'MARKET_ORDER';
+      try {
+        await http(buyer, 'get', `licenses/${order.id}`).expect(200);
+        await http(buyer, 'get', `licenses/${order.id}/download`).expect(200);
+        expect(
+          (await http(buyer, 'post', `market/items/${item.id}/purchase`, quote).expect(200)).body
+            .data.id,
+        ).toBe(order.id);
+        return await http(buyer, 'get', `licenses/${order.id}/file`)
+          .buffer(true)
+          .parse((res, done) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c) => chunks.push(Buffer.from(c)));
+            res.on('end', () => done(null, Buffer.concat(chunks)));
+          })
+          .expect(200);
+      } finally {
+        env.values.ORDER_INTAKE_CLOSED = previousIntake;
+      }
+    })();
     const zip = unzipSync(result.body);
     expect(strFromU8(zip['LICENSE.txt'])).toContain(buyer);
     const licensedDrill = Object.entries(zip).find(([name]) => name.endsWith('.json'))![1];

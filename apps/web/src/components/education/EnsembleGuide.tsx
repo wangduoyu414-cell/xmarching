@@ -35,7 +35,7 @@ const grid = (cols: number, rows: number, x0: number, y0: number, gap: number) =
 
 /**
  * 用行进图谱的符号画出每个项目的小队形：圆是管乐、方块是打击、三角旗是旗队（同首页“队形点阵”的图例）。
- * 等 GPT 生成的声部插画（docs/04 §6.2 G3）到位后可以替换。
+ * 可使用已授权的声部插画替换示意图。
  */
 function Pictogram({ kind }: { kind: Kind }) {
   const shapes = (() => {
@@ -127,7 +127,7 @@ const BANDS: Kind[] = ['wind', 'percussion', 'guard', 'fife', 'bugle', 'parade']
 const SOLOS: Kind[] = ['snare', 'tenor', 'flag', 'mace'];
 
 /**
- * 声部图鉴：章程设的团体项目（6 类）和个人项目（4 项），名称按章程原文（docs/04 §5.7）。
+ * 声部图鉴：章程设的团体项目（6 类）和个人项目（4 项），名称按章程原文。
  */
 export function EnsembleGuide() {
   const t = useTranslations('education');

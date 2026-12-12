@@ -1,6 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
+import { memberDisplayName } from '@xmarching/api-types';
 import { ArrowRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -9,6 +10,7 @@ import { MembershipPass } from '../membership/MembershipPass';
 import { maskEmail, maskPhone } from '@/lib/account-rules';
 import { useMeSections, MePanel, useCurrentUser } from './MeShell';
 import { Avatar } from './UserMenu';
+import { MemberTasks } from './MemberTasks';
 
 export function VerifiedBadge({ verified }: { verified: boolean }) {
   const t = useTranslations('me');
@@ -38,6 +40,7 @@ export function MeOverview() {
   const t = useTranslations('me');
   const format = useFormatter();
   const me = useCurrentUser();
+  const displayName = memberDisplayName(me);
   const membershipStatus = MEMBERSHIP_STATUS.find((status) => status === me.membership?.status);
   const active = me.membership && isActiveMembership(me.membership) && me.membership.memberNo;
   const sections = useMeSections().filter(({ key }) =>
@@ -54,11 +57,12 @@ export function MeOverview() {
           active ? 'text-navy' : 'rounded-lg bg-navy p-6 text-white',
         )}
       >
-        <Avatar me={me} size="lg" />
+        <Avatar me={{ avatar: me.avatar, nickname: displayName ?? '' }} size="lg" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold">{t('hello', { name: me.nickname })}</h1>
+          <h1 className="truncate text-2xl font-bold">
+            {displayName ? t('hello', { name: displayName }) : t('title')}
+          </h1>
           <p className={clsx('mt-1 text-sm', active ? 'text-muted' : 'text-white/75')}>
-            {me.realName} ·{' '}
             {t('memberSince', {
               date: format.dateTime(new Date(me.createdAt), { dateStyle: 'medium' }),
             })}
@@ -75,10 +79,12 @@ export function MeOverview() {
         </Link>
       </section>
 
+      {me.status === 'ACTIVE' && !me.pendingConsents.length && <MemberTasks userId={me.id} />}
+
       <div className="grid gap-6 xl:grid-cols-2">
         {active && me.membership ? (
           <MembershipPass
-            name={me.realName}
+            name={displayName ?? ''}
             number={active}
             level={me.membership.levelName}
             validTo={me.membership.validTo}

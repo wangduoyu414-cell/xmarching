@@ -10,7 +10,7 @@ import { useAuth } from '../auth';
 export const UploadActivity = createContext<((busy: boolean) => void) | undefined>(undefined);
 import { uploadFile, useContentLocales } from '../content/content';
 import { existingSource, ImageUpload, type ImageValue } from '../content/ImageUpload';
-import { RichTextEditor } from '../content/RichTextEditor';
+import { RichTextEditor } from '../content/LazyRichTextEditor';
 import { useI18n, type Bilingual } from '../i18n';
 import {
   display,

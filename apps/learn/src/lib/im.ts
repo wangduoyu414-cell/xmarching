@@ -25,7 +25,7 @@ export function useMyChannels(me: Me | null | undefined) {
 /** 聊天未读（频道 + 私聊），每 30 秒刷新；底栏“消息”和“聊天”标签用 */
 export function useImUnread(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['im', 'unread'],
+    queryKey: ['im', 'unread', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/im/unread-count')),
     enabled: Boolean(me),
     refetchInterval: 30_000,

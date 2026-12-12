@@ -1,0 +1,580 @@
+import 'reflect-metadata';
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { createApp } from '../src/bootstrap';
+import { Db } from '../src/infra/prisma';
+import { RedisStore } from '../src/infra/redis';
+import { Page, Prisma } from '../src/generated/prisma/client';
+import { seed } from '../prisma/seed';
+import { contractRequest } from './support/openapi-contract';
+
+// Real HTTP + seeded roles + real persistence. Run only through the dedicated E2E runner.
+describe('restricted editors hand saved content to a different publishing account', () => {
+  let app: INestApplication, db: Db, api: ReturnType<typeof contractRequest>;
+  let root: string[], editor: string[], publisher: string[], operator: string[], viewer: string[];
+  let pageBefore: Page, seasonId: string;
+  const run = randomUUID().replaceAll('-', '').slice(0, 10);
+  const password = 'RestrictedContent123';
+  const headers = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
+  const category = 'DAILY_' + run.toUpperCase();
+  const articleIds: string[] = [],
+    eventIds: string[] = [],
+    adminIds: string[] = [];
+  const get = (path: string, cookies: string[]) =>
+    api.get('/api/admin/v1/' + path).set('Cookie', cookies);
+  const post = (path: string, cookies: string[], body: object = {}) =>
+    api
+      .post('/api/admin/v1/' + path)
+      .set(headers)
+      .set('Cookie', cookies)
+      .send(body);
+  const patch = (path: string, cookies: string[], body: object) =>
+    api
+      .patch('/api/admin/v1/' + path)
+      .set(headers)
+      .set('Cookie', cookies)
+      .send(body);
+  const versions = (draft: { baseVersion: number; draftVersion: number }) => ({
+    baseVersion: draft.baseVersion,
+    draftVersion: draft.draftVersion,
+  });
+  const articleBody = (suffix: string) => ({
+    slug: `daily-${run}-${suffix}`,
+    categoryCode: category,
+    title: { 'zh-CN': '上线标题', en: 'Live title' },
+    summary: { 'zh-CN': '上线摘要', en: 'Live summary' },
+    content: { 'zh-CN': '<p>上线正文</p>', en: '<p>Live body</p>' },
+    tags: [],
+    pinned: false,
+    seo: { title: {}, description: {} },
+  });
+  const createArticle = async (suffix: string) => {
+    const response = await post('articles', editor, articleBody(suffix)).expect(201);
+    articleIds.push(response.body.data.id);
+    return response.body.data;
+  };
+  const login = async (username: string) => {
+    const response = await api
+      .post('/api/admin/v1/auth/login')
+      .set(headers)
+      .send({ username, password, captchaTicket: 'dev-pass' })
+      .expect(200);
+    const cookies = response.headers['set-cookie'] as unknown as string[];
+    adminIds.push(response.body.data.admin.id);
+    await api
+      .put('/api/admin/v1/auth/password')
+      .set(headers)
+      .set('Cookie', cookies)
+      .send({ oldPassword: password, newPassword: 'ChangedRestricted456' })
+      .expect(204);
+    return cookies;
+  };
+  const roleAccount = async (code: string) => {
+    const role = await db.client.role.findUniqueOrThrow({ where: { code } });
+    const username = `${code.toLowerCase()}_${run}`;
+    await post('admins', root, {
+      username,
+      displayName: code,
+      password,
+      roleIds: [role.id],
+    }).expect(201);
+    return login(username);
+  };
+  const preview = async (type: string, id: string, cookies: string[]) => {
+    const token = await post('preview-tokens', cookies, { type, id }).expect(200);
+    return api
+      .get(
+        `/api/v1/preview/${type}/${id}?lang=zh-CN&token=${encodeURIComponent(token.body.data.token)}`,
+      )
+      .expect(200);
+  };
+
+  beforeAll(async () => {
+    process.env.ADMIN_BOOTSTRAP_USERNAME = 'daily_root_' + run;
+    process.env.ADMIN_BOOTSTRAP_PASSWORD = password;
+    app = await createApp();
+    db = app.get(Db);
+    await app.get(RedisStore).client.flushdb();
+    await seed(db.client);
+    pageBefore = await db.client.page.findUniqueOrThrow({ where: { key: 'ABOUT_INTRO' } });
+    await app.init();
+    api = contractRequest(app);
+    root = await login('daily_root_' + run);
+    editor = await roleAccount('DAILY_EDITOR');
+    publisher = await roleAccount('DAILY_PUBLISHER');
+    operator = await roleAccount('EVENT_OPERATOR');
+    viewer = await roleAccount('VIEWER');
+    await post('article-categories', root, {
+      code: category,
+      channel: 'NEWS',
+      name: { 'zh-CN': '日常协作验收' },
+      customerServiceScene: 'GENERAL',
+      showAutoReply: false,
+      enabled: true,
+    }).expect(201);
+    const years = (await db.client.season.findMany({ select: { year: true } })).map((s) => s.year);
+    const year = Array.from({ length: 200 }, (_, index) => 2000 + index).find(
+      (y) => !years.includes(y),
+    )!;
+    const season = await post('seasons', operator, {
+      year,
+      name: { 'zh-CN': '协作赛季 ' + run },
+      isCurrent: false,
+      notice: { 'zh-CN': '<p>须知</p>' },
+      scheduleNote: {},
+    }).expect(201);
+    seasonId = season.body.data.id;
+    await post(`seasons/${seasonId}/publish`, operator).expect(200);
+  });
+
+  afterAll(async () => {
+    try {
+      if (db) {
+        await db.client.article.deleteMany({ where: { id: { in: articleIds } } });
+        await db.client.articleCategory.deleteMany({ where: { code: category } });
+        await db.client.event.deleteMany({ where: { id: { in: eventIds } } });
+        if (seasonId) await db.client.season.delete({ where: { id: seasonId } });
+        if (pageBefore) {
+          await db.client.pageVersion.deleteMany({
+            where: { pageKey: pageBefore.key, versionNo: { gt: pageBefore.currentVersion } },
+          });
+          await db.client.page.update({
+            where: { key: pageBefore.key },
+            data: {
+              ...pageBefore,
+              title: pageBefore.title!,
+              content: pageBefore.content!,
+              translationMeta: pageBefore.translationMeta ?? Prisma.DbNull,
+            },
+          });
+        }
+        await db.client.adminSession.deleteMany({ where: { adminId: { in: adminIds } } });
+        await db.client.adminRole.deleteMany({ where: { adminId: { in: adminIds } } });
+        await db.client.admin.deleteMany({ where: { id: { in: adminIds } } });
+      }
+    } finally {
+      await app?.close();
+    }
+  });
+
+  test('a publisher must re-review a changed news draft; editor and viewer cannot publish or withdraw', async () => {
+    const row = await createArticle('new');
+    const path = 'articles/' + row.id;
+    await api.get('/api/v1/articles/' + row.slug).expect(404);
+    expect((await preview('article', row.id, publisher)).body.data.title).toBe('上线标题');
+    await post(path + '/publish', editor, { expectedVersion: row.version }).expect(403);
+    await post(path + '/publish', viewer, { expectedVersion: row.version }).expect(403);
+    await post(path + '/publish', publisher).expect(400);
+    await patch(path, publisher, {
+      version: row.version,
+      title: { 'zh-CN': '发布员越权写入' },
+    }).expect(403);
+    const next = (
+      await patch(path, editor, {
+        version: row.version,
+        title: { 'zh-CN': '预览后更新' },
+      }).expect(200)
+    ).body.data;
+    await post(path + '/publish', publisher, { expectedVersion: row.version }).expect(409);
+    await api.get('/api/v1/articles/' + row.slug).expect(404);
+    expect((await preview('article', row.id, publisher)).body.data.title).toBe('预览后更新');
+    const live = (
+      await post(path + '/publish', publisher, { expectedVersion: next.version }).expect(200)
+    ).body.data;
+    await post(path + '/publish', publisher, { expectedVersion: next.version }).expect(409);
+    await patch(path, editor, {
+      version: live.version,
+      content: { 'zh-CN': '<p>绕过发布</p>' },
+    }).expect(403);
+    await api
+      .get('/api/v1/articles/' + row.slug)
+      .expect(200)
+      .expect((r) => expect(r.body.data.title).toBe('预览后更新'));
+    await post(path + '/offline', editor).expect(403);
+    await post(path + '/offline', viewer).expect(403);
+    await post(path + '/offline', publisher).expect(200);
+    await api.get('/api/v1/articles/' + row.slug).expect(404);
+  });
+
+  test('published news revisions stay private and applying another editor save requires both reviewed versions', async () => {
+    const row = await createArticle('revision');
+    const path = 'articles/' + row.id;
+    await post(path + '/publish', publisher, { expectedVersion: row.version }).expect(200);
+    const draftPath = path + '/editorial-draft';
+    const initial = (await get(draftPath, editor).expect(200)).body.data;
+    const save = (draft: typeof initial, title: string, cookies = editor) =>
+      api
+        .put('/api/admin/v1/' + draftPath)
+        .set(headers)
+        .set('Cookie', cookies)
+        .send({
+          ...versions(draft),
+          fields: { ...draft.fields, title: { ...draft.fields.title, 'zh-CN': title } },
+        });
+    const first = (await save(initial, '待审一稿').expect(200)).body.data;
+    const reviewed = (await get(draftPath, publisher).expect(200)).body.data;
+    expect(reviewed.fields.title['zh-CN']).toBe('待审一稿');
+    await save(first, '发布员不应修改', publisher).expect(403);
+    await save(first, '只读角色不应修改', viewer).expect(403);
+    await post(draftPath + '/apply', editor, versions(first)).expect(403);
+    await post(draftPath + '/discard', publisher, versions(first)).expect(403);
+    const second = (await save(first, '待审二稿').expect(200)).body.data;
+    await save(first, '过时覆盖').expect(409);
+    await post(draftPath + '/apply', publisher, versions(reviewed)).expect(409);
+    await post(draftPath + '/discard', editor, versions(first)).expect(409);
+    await api
+      .get('/api/v1/articles/' + row.slug)
+      .expect(200)
+      .expect((r) => {
+        expect(r.body.data.title).toBe('上线标题');
+        expect(r.body.data).not.toHaveProperty('editorialDraft');
+        expect(r.body.data).not.toHaveProperty('hasDraft');
+      });
+    expect((await preview('article', row.id, publisher)).body.data.title).toBe('上线标题');
+    const regular = (await get(path, publisher).expect(200)).body.data;
+    expect(regular).not.toHaveProperty('editorialDraft');
+    expect(regular.hasDraft).toBe(true);
+    const listing = await get('articles?categoryCode=' + category, publisher).expect(200);
+    expect(listing.body.data.items).toContainEqual(
+      expect.objectContaining({ id: row.id, hasDraft: true }),
+    );
+    expect(listing.text).not.toMatch(/editorialDraft|待审二稿/);
+    expect(regular.title['zh-CN']).toBe('上线标题');
+    const rereviewed = (await get(draftPath, publisher).expect(200)).body.data;
+    expect(rereviewed.fields.title['zh-CN']).toBe('待审二稿');
+    const applied = (await post(draftPath + '/apply', publisher, versions(rereviewed)).expect(200))
+      .body.data;
+    expect(applied.translationStatus.en).toBe('OUTDATED');
+    expect(applied.hasDraft).toBe(false);
+    await api
+      .get('/api/v1/articles/' + row.slug)
+      .expect(200)
+      .expect((r) => expect(r.body.data.title).toBe('待审二稿'));
+    await api
+      .get('/api/v1/articles/' + row.slug + '?lang=en')
+      .expect(200)
+      .expect((r) => expect(r.body.data.title).toBe('Live title'));
+    await post(draftPath + '/apply', publisher, versions(second)).expect(409);
+    await save(second, '已应用稿重放').expect(409);
+    const current = (await get(draftPath, editor).expect(200)).body.data;
+    const discarded = (await save(current, '永不公开稿').expect(200)).body.data;
+    await post(draftPath + '/discard', editor, versions(discarded)).expect(200);
+    expect((await get(draftPath, publisher).expect(200)).body.data.hasDraft).toBe(false);
+    expect((await get(path, publisher).expect(200)).body.data.hasDraft).toBe(false);
+    await post(path + '/offline', publisher).expect(200);
+    await api.get('/api/v1/articles/' + row.slug).expect(404);
+  });
+
+  test('simultaneous revision saves and apply/discard serialize to one accepted command', async () => {
+    const row = await createArticle('race');
+    const path = 'articles/' + row.id;
+    await post(path + '/publish', publisher, { expectedVersion: row.version }).expect(200);
+    const draftPath = path + '/editorial-draft';
+    const base = (await get(draftPath, editor).expect(200)).body.data;
+    const saves = await Promise.all(
+      ['并发甲稿', '并发乙稿'].map((title) =>
+        api
+          .put('/api/admin/v1/' + draftPath)
+          .set(headers)
+          .set('Cookie', editor)
+          .send({
+            ...versions(base),
+            fields: { ...base.fields, title: { ...base.fields.title, 'zh-CN': title } },
+          }),
+      ),
+    );
+    expect(saves.map((response) => response.status).sort()).toEqual([200, 409]);
+    const accepted = saves.find((response) => response.status === 200)!.body.data;
+    const reviewed = (await get(draftPath, publisher).expect(200)).body.data;
+    expect(reviewed.draftVersion).toBe(base.draftVersion + 1);
+    expect(reviewed.fields).toEqual(accepted.fields);
+    const [apply, discard] = await Promise.all([
+      post(draftPath + '/apply', publisher, versions(reviewed)),
+      post(draftPath + '/discard', editor, versions(reviewed)),
+    ]);
+    expect([apply.status, discard.status].sort()).toEqual([200, 409]);
+    const current = (await get(draftPath, publisher).expect(200)).body.data;
+    expect(current.hasDraft).toBe(false);
+    expect(current.draftVersion).toBe(reviewed.draftVersion + 1);
+    expect(current.articleVersion).toBe(base.articleVersion + (apply.status === 200 ? 1 : 0));
+    await api
+      .get('/api/v1/articles/' + row.slug)
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.data.title).toBe(
+          apply.status === 200 ? reviewed.fields.title['zh-CN'] : '上线标题',
+        );
+      });
+  });
+
+  test('ABOUT_INTRO keeps its public snapshot while daily roles cannot edit or publish binding policies', async () => {
+    const path = 'pages/ABOUT_INTRO';
+    const initial = (await get(path, editor).expect(200)).body.data;
+    const first = (
+      await patch(path, editor, {
+        version: initial.version,
+        title: { 'zh-CN': '介绍第一版' },
+        content: { 'zh-CN': '<p>介绍正文</p>' },
+      }).expect(200)
+    ).body.data;
+    await post(path + '/publish', editor, {
+      expectedVersion: first.version,
+      requireReconsent: false,
+    }).expect(403);
+    await post(path + '/publish', publisher, { requireReconsent: false }).expect(400);
+    await post(path + '/publish', publisher, {
+      expectedVersion: first.version,
+      requireReconsent: true,
+    }).expect(403);
+    expect((await preview('page', 'ABOUT_INTRO', publisher)).body.data.title).toBe('介绍第一版');
+    const live = (
+      await post(path + '/publish', publisher, {
+        expectedVersion: first.version,
+        requireReconsent: false,
+      }).expect(200)
+    ).body.data;
+    const draft = (
+      await patch(path, editor, { version: live.version, title: { 'zh-CN': '介绍第二版' } }).expect(
+        200,
+      )
+    ).body.data;
+    expect((await preview('page', 'ABOUT_INTRO', publisher)).body.data.title).toBe('介绍第二版');
+    const newer = (
+      await patch(path, editor, {
+        version: draft.version,
+        title: { 'zh-CN': '介绍第三版' },
+      }).expect(200)
+    ).body.data;
+    await post(path + '/publish', publisher, {
+      expectedVersion: draft.version,
+      requireReconsent: false,
+    }).expect(409);
+    await api
+      .get('/api/v1/pages/ABOUT_INTRO')
+      .expect(200)
+      .expect((r) => expect(r.body.data.title).toBe('介绍第一版'));
+    expect((await preview('page', 'ABOUT_INTRO', publisher)).body.data.title).toBe('介绍第三版');
+    await post(path + '/publish', publisher, {
+      expectedVersion: newer.version,
+      requireReconsent: false,
+    }).expect(200);
+    await api
+      .get('/api/v1/pages/ABOUT_INTRO')
+      .expect(200)
+      .expect((r) => expect(r.body.data.title).toBe('介绍第三版'));
+    await api
+      .get(`/api/v1/pages/ABOUT_INTRO?version=${live.currentVersion}`)
+      .expect(200)
+      .expect((r) => expect(r.body.data.title).toBe('介绍第一版'));
+    await patch(path, publisher, { version: newer.version, title: { 'zh-CN': '越权改稿' } }).expect(
+      403,
+    );
+    const policy = (await get('pages/USER_AGREEMENT', editor).expect(200)).body.data;
+    await patch('pages/USER_AGREEMENT', editor, {
+      version: policy.version,
+      title: { 'zh-CN': '越权协议' },
+    }).expect(403);
+    await post('pages/USER_AGREEMENT/publish', publisher, {
+      expectedVersion: policy.version,
+      requireReconsent: false,
+    }).expect(403);
+    expect((await get('pages/USER_AGREEMENT', editor).expect(200)).body.data.version).toBe(
+      policy.version,
+    );
+  });
+
+  const date = (days: number) => new Date(Date.now() + days * 86400000).toISOString();
+  const createEvent = async (suffix: string) => {
+    const row = (
+      await post('events', operator, {
+        slug: `daily-event-${suffix}-${run}`,
+        seasonId,
+        name: { 'zh-CN': '赛事原稿' },
+        summary: { 'zh-CN': '赛事摘要' },
+        description: { 'zh-CN': '<p>赛事原文</p>' },
+        startAt: date(5),
+        endAt: date(6),
+        timezone: 'Asia/Shanghai',
+        country: 'CN',
+        city: { 'zh-CN': '北京' },
+        venue: { name: {}, address: {}, lat: null, lng: null },
+        divisions: [],
+        priceBase: 10000,
+        priceOverrides: {},
+        registrationMode: 'CONTACT',
+        quota: 12,
+        allowInvitationLetter: true,
+        notes: {},
+        featured: false,
+        seo: { title: {}, description: {} },
+      }).expect(201)
+    ).body.data;
+    eventIds.push(row.id);
+    return row;
+  };
+  test('daily event copy can be reviewed by its original operator without granting schedule, fee or quota changes', async () => {
+    const row = await createEvent('first');
+    const path = 'events/' + row.id;
+    await api.get('/api/v1/events/' + row.slug).expect(404);
+    for (const sensitive of [
+      { priceBase: 0 },
+      { quota: 100 },
+      { startAt: date(7) },
+      { registrationMode: 'ONLINE' },
+    ]) {
+      await patch(path, editor, { version: row.version, ...sensitive }).expect(403);
+    }
+    const draft = (
+      await patch(path, editor, {
+        version: row.version,
+        name: { 'zh-CN': '编辑核准介绍' },
+        description: { 'zh-CN': '<p>核准介绍</p>' },
+      }).expect(200)
+    ).body.data;
+    expect(draft).toMatchObject({
+      priceBase: 10000,
+      quota: 12,
+      startAt: row.startAt,
+      registrationMode: 'CONTACT',
+    });
+    await patch(path, editor, { version: row.version, name: { 'zh-CN': '旧版覆盖' } }).expect(409);
+    await post(path + '/publish', editor).expect(403);
+    await post(path + '/publish', publisher).expect(403);
+    await post('preview-tokens', publisher, { type: 'event', id: row.id }).expect(403);
+    expect((await preview('event', row.id, operator)).body.data.name).toBe('编辑核准介绍');
+    await post(path + '/publish', operator).expect(400);
+    await post(path + '/publish', operator, { expectedVersion: row.version }).expect(409);
+    await post(path + '/publish', operator, { expectedVersion: draft.version }).expect(200);
+    await api
+      .get('/api/v1/events/' + row.slug)
+      .expect(200)
+      .expect((r) => expect(r.body.data.name).toBe('编辑核准介绍'));
+    await post(path + '/archive', editor).expect(403);
+    await post(path + '/archive', publisher).expect(403);
+    await api
+      .delete('/api/admin/v1/' + path)
+      .set(headers)
+      .set('Cookie', editor)
+      .expect(403);
+    // Archiving preserves the historical event; operator deletion is the existing withdrawal path.
+    await api
+      .delete('/api/admin/v1/' + path)
+      .set(headers)
+      .set('Cookie', operator)
+      .expect(204);
+    await api.get('/api/v1/events/' + row.slug).expect(404);
+  });
+
+  test('event revisions stay off public endpoints and require the saved version reviewed by the operator', async () => {
+    const row = await createEvent('review');
+    const path = 'events/' + row.id,
+      draftPath = path + '/editorial-draft';
+    await get(draftPath, editor).expect(422);
+    const live = (
+      await post(path + '/publish', operator, { expectedVersion: row.version }).expect(200)
+    ).body.data;
+    const base = (await get(draftPath, editor).expect(200)).body.data;
+    expect(base).toMatchObject({
+      hasDraft: false,
+      eventVersion: live.version,
+      baseVersion: live.version,
+      draftVersion: 0,
+    });
+    const save = (draft: typeof base, name: string, cookies = editor, extra: object = {}) =>
+      api
+        .put('/api/admin/v1/' + draftPath)
+        .set(headers)
+        .set('Cookie', cookies)
+        .send({
+          ...versions(draft),
+          fields: {
+            ...draft.fields,
+            name: { 'zh-CN': name },
+            description: { 'zh-CN': '<p>改稿正文</p><script>unsafe()</script>' },
+            ...extra,
+          },
+        });
+    for (const cookies of [editor, operator])
+      await patch(path, cookies, { version: live.version, name: { 'zh-CN': '直接覆盖' } }).expect(
+        403,
+      );
+    await save(base, '只读', viewer).expect(403);
+    await save(base, '业务越权', editor, { quota: 50 }).expect(400);
+    await save(base, '越权上线', operator, { status: 'ARCHIVED' }).expect(400);
+    const first = (await save(base, '首稿').expect(200)).body.data;
+    expect(first.fields.description['zh-CN']).toBe('<p>改稿正文</p>');
+    const token = (
+      await post('preview-tokens', operator, { type: 'event', id: row.id }).expect(200)
+    ).body.data.token;
+    const previewUrl = `/api/v1/preview/event/${row.id}?token=${encodeURIComponent(token)}`;
+    await api
+      .get(previewUrl)
+      .expect(200)
+      .expect((r) => expect(r.body.data.name).toBe('首稿'));
+    await post(draftPath + '/apply', editor, versions(first)).expect(403);
+    await post(draftPath + '/discard', editor, versions(first)).expect(403);
+    await post(draftPath + '/apply', publisher, versions(first)).expect(403);
+    await post(path + '/publish', operator, { expectedVersion: live.version }).expect(422);
+    const second = (await save(first, '二稿').expect(200)).body.data;
+    await api.get(previewUrl).expect(409);
+    await save(first, '过时').expect(409);
+    await post(draftPath + '/apply', operator, versions(first)).expect(409);
+    await post(draftPath + '/discard', operator, versions(first)).expect(409);
+    const regular = (await get(path, operator).expect(200)).body.data;
+    expect(regular).toMatchObject({
+      version: live.version,
+      hasDraft: true,
+      name: row.name,
+      updatedAt: live.updatedAt,
+    });
+    expect(regular).not.toHaveProperty('editorialDraft');
+    for (const url of ['/api/v1/events/' + row.slug, '/api/v1/events?seasonId=' + seasonId]) {
+      const response = await api.get(url).expect(200);
+      expect(response.text).toContain('赛事原稿');
+      expect(response.text).not.toMatch(/hasDraft|editorialDraft|二稿|改稿正文/);
+    }
+    const changed = (await patch(path, operator, { version: live.version, quota: 44 }).expect(200))
+      .body.data;
+    const stale = { ...versions(second), baseVersion: changed.version };
+    await post(draftPath + '/apply', operator, versions(second)).expect(409);
+    await post(draftPath + '/apply', operator, stale).expect(409);
+    await save({ ...second, ...stale }, '强制覆盖').expect(409);
+    const reset = (await post(draftPath + '/discard', operator, stale).expect(200)).body.data;
+    expect(reset).toMatchObject({
+      hasDraft: false,
+      draftVersion: second.draftVersion + 1,
+      baseVersion: changed.version,
+    });
+    const race = await Promise.all([save(reset, '并发一'), save(reset, '并发二')]);
+    expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+    const reviewed = (await get(draftPath, operator).expect(200)).body.data;
+    const applied = (await post(draftPath + '/apply', operator, versions(reviewed)).expect(200))
+      .body.data;
+    expect(applied).toMatchObject({
+      hasDraft: false,
+      status: 'PUBLISHED',
+      publishedAt: live.publishedAt,
+      version: changed.version + 1,
+      name: reviewed.fields.name,
+      priceBase: 10000,
+      quota: 44,
+    });
+    await api
+      .get('/api/v1/events/' + row.slug)
+      .expect(200)
+      .expect((r) => expect(r.body.data.name).toBe(reviewed.fields.name['zh-CN']));
+    await post(draftPath + '/apply', operator, versions(reviewed)).expect(409);
+    const archived = (await post(path + '/archive', operator).expect(200)).body.data;
+    await patch(path, operator, {
+      version: archived.version,
+      name: { 'zh-CN': '归档覆盖' },
+    }).expect(403);
+    const archiveBase = (await get(draftPath, operator).expect(200)).body.data;
+    const archiveDraft = (await save(archiveBase, '归档改稿').expect(200)).body.data;
+    const revised = (await post(draftPath + '/apply', operator, versions(archiveDraft)).expect(200))
+      .body.data;
+    expect(revised.status).toBe('ARCHIVED');
+    await post(path + '/publish', operator, { expectedVersion: archived.version }).expect(409);
+    await post(path + '/publish', operator, { expectedVersion: revised.version }).expect(200);
+  });
+});

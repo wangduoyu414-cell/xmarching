@@ -1,3 +1,5 @@
+import { Env } from '../../config/env';
+import { requireOrderIntake } from '../orders/intake';
 import { LearnOfflineRefundDto } from './learning-commerce.dto';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import Decimal from 'decimal.js';
@@ -59,6 +61,7 @@ export const entitlementView = (e: {
 @Injectable()
 export class LearningOrders implements OnApplicationBootstrap {
   constructor(
+    private readonly env: Env,
     readonly access: GraphAccess,
     private readonly policies: EcosystemPolicies,
     private readonly prices: Prices,
@@ -293,6 +296,7 @@ export class LearningOrders implements OnApplicationBootstrap {
     groupActivationId?: string,
     guardianConsentId?: string,
   ) {
+    if (q.amount > 0) requireOrderIntake(this.env.get('ORDER_INTAKE_CLOSED'), 'LEARN_ORDER');
     return tx.learnOrder.create({
       data: {
         id: ulid(),

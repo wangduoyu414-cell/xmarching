@@ -71,7 +71,8 @@ function WechatMetadata({ path, publicPage }: ShareProps) {
           title: meta('title') || document.title,
           desc: meta('description') || '',
           link: url.href,
-          imgUrl: new URL(meta('image') || '/brand/share-card.jpg', url.origin).href,
+          imgUrl: new URL(meta('image') || '/editions/2a84f70/brand/share-card.jpg', url.origin)
+            .href,
         };
         wx.updateAppMessageShareData(data);
         wx.updateTimelineShareData(data);

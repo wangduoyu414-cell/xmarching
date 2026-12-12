@@ -1,5 +1,6 @@
 'use client';
 
+import { IntakeNotice, useIntake } from '../IntakeNotice';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
@@ -63,6 +64,7 @@ interface Values {
 /** 成年人沿用完整注册；学生按服务端门槛走家长短信或本人联系方式。 */
 export function RegisterForm({ from }: { from: string }) {
   const t = useTranslations('account');
+  const intake = useIntake({ kind: 'registration' });
   const tf = useTranslations('form');
   const pages = useTranslations('pages');
   const locale = useLocale();
@@ -268,6 +270,7 @@ export function RegisterForm({ from }: { from: string }) {
   };
 
   const onSubmit = form.handleSubmit(async (v) => {
+    if (intake.block) return;
     setFormError(null);
     const common = {
       nickname: v.nickname,
@@ -383,6 +386,15 @@ export function RegisterForm({ from }: { from: string }) {
   const published = ['USER_AGREEMENT', 'PRIVACY_POLICY'].every((key) =>
     site.registrationConsents.some((page) => page.key === key),
   );
+  if (intake.block)
+    return (
+      <div className="space-y-4">
+        <IntakeNotice state={intake} />
+        <Link href={'/login?from=' + encodeURIComponent(from)} className="btn btn-ghost">
+          {t('login')}
+        </Link>
+      </div>
+    );
   if (!published) return <Alert tone="warning">{t('termsUnavailable')}</Alert>;
   if (joinPending)
     return (

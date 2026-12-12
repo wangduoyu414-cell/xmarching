@@ -1,6 +1,7 @@
+import { assertSettingScope, EDITOR_SETTING_KEYS } from '../../domain/content/editor-policy';
 import { Body, Controller, Get, Param, Put, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
@@ -13,21 +14,26 @@ import { AdminSettingDto, SettingWriteDto } from '../../domain/site/settings.dto
 export class AdminSettingsController {
   constructor(private readonly service: SettingsManagement) {}
   @Get()
-  @RequirePermissions('setting:read')
+  @RequireAnyPermissions('setting:read', 'setting:content')
   @ApiDataResponse(AdminSettingDto, { array: true })
-  list() {
-    return this.service.list();
+  async list(@Req() req: HttpRequest) {
+    const rows = await this.service.list();
+    return req.principal!.permissions.includes('setting:read')
+      ? rows
+      : rows.filter((row) => (EDITOR_SETTING_KEYS as readonly string[]).includes(row.key));
   }
   @Get(':key')
-  @RequirePermissions('setting:read')
+  @RequireAnyPermissions('setting:read', 'setting:content')
   @ApiDataResponse(AdminSettingDto)
-  detail(@Param('key') key: string) {
+  detail(@Param('key') key: string, @Req() req: HttpRequest) {
+    assertSettingScope(req.principal!, key, 'read');
     return this.service.detail(key);
   }
   @Put(':key')
-  @RequirePermissions('setting:write')
+  @RequireAnyPermissions('setting:write', 'setting:content')
   @ApiDataResponse(AdminSettingDto)
   save(@Param('key') key: string, @Body() input: SettingWriteDto, @Req() req: HttpRequest) {
-    return this.service.save(key, input, auditActor(req));
+    assertSettingScope(req.principal!, key, 'write');
+    return this.service.save(key, input, auditActor(req), req.principal!);
   }
 }

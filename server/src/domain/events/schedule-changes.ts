@@ -11,16 +11,19 @@ import {
   EventScheduleItem,
   EventScheduleReceipt,
   Prisma,
-  Registration,
 } from '../../generated/prisma/client';
 import { Db } from '../../infra/prisma';
 import { lockAccount } from '../auth/account-state';
 import { Principal } from '../auth/sessions';
 import { Notifications } from '../notifications/notifications';
 import { Events } from './events';
+import {
+  receiptState,
+  scheduleOpen,
+  scheduleRegistrationStatuses,
+} from './schedule-changes-policy';
 
 type Tx = Prisma.TransactionClient;
-type Entry = Pick<Registration, 'id' | 'userId' | 'teamId' | 'submittedAt' | 'no' | 'teamName'>;
 const entryFields = {
   id: true,
   userId: true,
@@ -31,7 +34,7 @@ const entryFields = {
 };
 const active: Prisma.RegistrationWhereInput = {
   targetType: 'EVENT',
-  status: { in: ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] },
+  status: { in: scheduleRegistrationStatuses },
 };
 function snapshot(slot: EventScheduleItem | null) {
   return (
@@ -73,14 +76,6 @@ function describe(
     after: view(change.after),
   };
 }
-function matches(receipt: EventScheduleReceipt, entry: Entry, changedAt: Date) {
-  return (
-    receipt.userId === entry.userId &&
-    receipt.registrationId === entry.id &&
-    receipt.teamId === entry.teamId &&
-    changedAt >= entry.submittedAt
-  );
-}
 
 @Injectable()
 export class EventScheduleChanges {
@@ -98,7 +93,7 @@ export class EventScheduleChanges {
     previous: EventScheduleItem | null,
     next: EventScheduleItem | null,
   ) {
-    if (event.status !== 'PUBLISHED') return;
+    if (!scheduleOpen(event)) return;
     const before = snapshot(previous),
       after = snapshot(next);
     if (isDeepStrictEqual(before, after)) return; // reordering does not change a call time
@@ -161,7 +156,9 @@ export class EventScheduleChanges {
   async mine(no: string, userId: string, lang: string) {
     const tx = this.db.client;
     const row = await this.owned(tx, no, userId);
-    if (!['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'].includes(row.status)) return [];
+    if (!scheduleRegistrationStatuses.includes(row.status)) return [];
+    const event = await this.events.row(row.targetId, tx);
+    if (event.deletedAt) return [];
     const [receipts, locales] = await Promise.all([
       tx.eventScheduleReceipt.findMany({
         where: { registrationId: row.id, userId, change: { eventId: row.targetId } },
@@ -170,13 +167,18 @@ export class EventScheduleChanges {
       }),
       tx.locale.findMany(),
     ]);
-    return receipts
-      .filter((r) => matches(r, row, r.change.createdAt))
-      .map((r) => ({
-        ...describe(r.change, lang, locales, row.teamId),
-        acknowledgedAt: r.acknowledgedAt,
-        supersededAt: r.supersededAt,
-      }));
+    return receipts.flatMap((r) => {
+      const state = receiptState(event, r, row, r.change.createdAt);
+      if (state === 'UNRELATED') return [];
+      return [
+        {
+          ...describe(r.change, lang, locales, row.teamId),
+          canAcknowledge: state === 'PENDING',
+          acknowledgedAt: r.acknowledgedAt,
+          supersededAt: r.supersededAt,
+        },
+      ];
+    });
   }
 
   async acknowledge(no: string, id: string, principal: Principal) {
@@ -189,8 +191,7 @@ export class EventScheduleChanges {
           where: { ...active, id: entry.id, userId: principal.id, targetId: event.id },
           select: entryFields,
         });
-        if (!current || event.deletedAt || event.status !== 'PUBLISHED')
-          throw new BizException('INVALID_STATE_TRANSITION');
+        if (!current || !scheduleOpen(event)) throw new BizException('INVALID_STATE_TRANSITION');
         const receipt = await tx.eventScheduleReceipt.findFirst({
           where: {
             registrationId: entry.id,
@@ -200,10 +201,11 @@ export class EventScheduleChanges {
           },
           include: { change: true },
         });
-        if (!receipt || !matches(receipt, current, receipt.change.createdAt))
-          throw new BizException('NOT_FOUND');
-        if (receipt.acknowledgedAt) return;
-        if (receipt.supersededAt) throw new BizException('INVALID_STATE_TRANSITION');
+        if (!receipt) throw new BizException('NOT_FOUND');
+        const state = receiptState(event, receipt, current, receipt.change.createdAt);
+        if (state === 'UNRELATED') throw new BizException('NOT_FOUND');
+        if (state === 'ACKNOWLEDGED') return;
+        if (state !== 'PENDING') throw new BizException('INVALID_STATE_TRANSITION');
         await tx.eventScheduleReceipt.update({
           where: { changeId_registrationId: { changeId: id, registrationId: entry.id } },
           data: { acknowledgedAt: new Date() },
@@ -249,11 +251,13 @@ export class EventScheduleChanges {
         ...describe(c, lang, locales),
         recipients: c.receipts.flatMap((r) => {
           const row = entries.get(r.registrationId);
-          if (!row || !matches(r, row, c.createdAt)) return [];
+          const state = receiptState(event, r, row, c.createdAt);
+          if (!row || state === 'UNRELATED') return [];
           return [
             {
               no: row.no,
               teamName: row.teamName,
+              canAcknowledge: state === 'PENDING',
               notifiedAt: r.notifiedAt,
               acknowledgedAt: r.acknowledgedAt,
             },
@@ -269,8 +273,7 @@ export class EventScheduleChanges {
     return this.db.client.$transaction(
       async (tx) => {
         const event = await this.events.row(eventId, tx, true);
-        if (event.deletedAt || event.status !== 'PUBLISHED')
-          throw new BizException('INVALID_STATE_TRANSITION');
+        if (!scheduleOpen(event)) throw new BizException('INVALID_STATE_TRANSITION');
         const change = await tx.eventScheduleChange.findFirst({
           where: { id, eventId },
           include: {
@@ -293,7 +296,8 @@ export class EventScheduleChanges {
         for (const receipt of change.receipts) {
           const row = entries.get(receipt.registrationId),
             user = byId.get(receipt.userId);
-          if (!row || !user || !matches(receipt, row, change.createdAt)) continue;
+          if (!row || !user || receiptState(event, receipt, row, change.createdAt) !== 'PENDING')
+            continue;
           if (unavailable.has(user.locale)) continue;
           const view = describe(change, user.locale, locales, row.teamId);
           const delivered = await this.notifications.send(

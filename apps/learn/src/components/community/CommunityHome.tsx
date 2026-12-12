@@ -1,5 +1,6 @@
 'use client';
 
+import { useCommunityWrites } from '@/lib/features';
 import { useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { PenLine, Radio, Search, Sparkles, UsersRound } from 'lucide-react';
@@ -64,7 +65,7 @@ export function CommunityHome({
   // 我是版主的分区（B16）：有待审时在内容流上方提醒，桌面侧栏常驻
   const moderated = (spaces.data ?? []).filter((s) => s.canModerate);
   // 没有能发帖的分区（未成年人、被禁言）就不放“提问”，免得点进去才知道不行
-  const canAsk = !me || !spaces.data || spaces.data.some((s) => s.canWrite);
+  const canAsk = useCommunityWrites() && (!me || Boolean(spaces.data?.some((s) => s.canWrite)));
   const seen = new Set<string>();
   const items = (feed.data?.pages.flatMap((p) => p.items) ?? []).filter((item) => {
     const key = `${item.type}-${item.id}`;

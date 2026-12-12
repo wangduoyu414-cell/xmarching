@@ -115,7 +115,7 @@ export class RegistrationInputDto extends RegistrationQuoteInputDto {
     type: String,
     nullable: true,
     description:
-      '队伍照片：以 AVATAR 用途上传的公开图片。审核通过后复制为队伍档案照片，用于投票页与成绩页',
+      '队伍照片：以 REGISTRATION_ATTACHMENT 用途上传的私有 JPEG/PNG。仅报名人和审核人员可查看，不会自动公开；旧公开照片仅允许原报名保留',
   })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()
@@ -124,7 +124,7 @@ export class RegistrationInputDto extends RegistrationQuoteInputDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: '队伍简介（公开展示，最多 1000 字）',
+    description: '队伍简介（供报名审核，最多 1000 字；不会自动公开）',
   })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
   @IsString()
@@ -224,10 +224,24 @@ export class RegistrationViewDto {
   teamSlug!: string | null;
 }
 export class AdminRegistrationDto extends RegistrationViewDto {
+  @ApiPropertyOptional() publicationTeamName?: string;
+  @ApiProperty({ type: 'object', additionalProperties: true, nullable: true })
+  publication!: Record<string, unknown> | null;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty() id!: string;
   @ApiProperty({ type: MemberUserDto }) user!: MemberUserDto;
   @ApiProperty({ type: String, nullable: true }) adminRemark!: string | null;
   @ApiProperty({ type: [TimelineDto] }) statusLogs!: TimelineDto[];
+}
+export class RegistrationPublicationDto {
+  @ApiProperty({ enum: ['NONE', 'NAME'] }) @IsIn(['NONE', 'NAME']) mode!: 'NONE' | 'NAME';
+  @ApiProperty({ description: '许可或撤回依据，仅后台可见' })
+  @IsString()
+  @Length(2, 500)
+  reference!: string;
+  @ApiProperty({ type: String, format: 'date-time' })
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt!: string;
 }
 export class MyRegistrationQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(10) lang?: string;

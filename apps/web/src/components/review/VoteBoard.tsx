@@ -16,7 +16,7 @@ import { WorkTile } from './WorkTile';
 
 /**
  * 投票活动：今天的剩余票数画成一排点（投出一票熄一个点），候选节目带票数和投票按钮；
- * 票数不公开时显示盖着的铭牌“暂未公开”，和真实的 0 票区分开（docs/04 §5.4）。
+ * 票数不公开时显示盖着的铭牌“暂未公开”，和真实的 0 票区分开。
  */
 export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
   const t = useTranslations('review');
@@ -100,7 +100,7 @@ export function VoteBoard({ campaign }: { campaign: VoteCampaign }) {
         >
           {message.text}
           {message.tone === 'error' && !me && (
-            <Link href="/login" className="ml-2 underline">
+            <Link href={`/login?from=${encodeURIComponent(pathname)}`} className="ml-2 underline">
               {t('login')}
             </Link>
           )}

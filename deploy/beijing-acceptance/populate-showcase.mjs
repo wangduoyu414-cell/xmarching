@@ -637,22 +637,22 @@ async function main() {
         'Modern color guard silk flags',
       ),
       courseConducting: await uploadPublicImage(
-        'art/courses/conducting.webp',
+        'editions/2a84f70/art/courses/conducting.webp',
         '主指挥统领与室内行进管乐列阵',
         'Drum major cue and indoor marching winds',
       ),
       showPercussion: await uploadPublicImage(
-        'art/demo/show-indoor-percussion.webp',
+        'editions/2a84f70/art/demo/show-indoor-percussion.webp',
         '室内行进打击乐剧场《鼓动津门》演出现场',
         'Indoor marching percussion show',
       ),
       showSilkBrass: await uploadPublicImage(
-        'art/demo/show-silk-brass.webp',
+        'editions/2a84f70/art/demo/show-silk-brass.webp',
         '全编制展演《风起长空》定拍高潮',
         'Marching show Silk and Brass climax',
       ),
       gearSnare: await uploadPublicImage(
-        'art/demo/gear-snare.webp',
+        'editions/2a84f70/art/demo/gear-snare.webp',
         '14×12 英寸碳纤高张力行进小鼓',
         '14x12 Carbon Marching Snare Drum',
       ),
@@ -667,17 +667,17 @@ async function main() {
         '4-Drum Marching Tenor Quads',
       ),
       gearFlag: await uploadPublicImage(
-        'art/demo/gear-flag.webp',
+        'editions/2a84f70/art/demo/gear-flag.webp',
         '6 英尺碳纤维配重比赛旗杆与双色真丝旗面',
         '6ft Carbon Flag Pole and Silk Flag',
       ),
       merchApparel: await uploadPublicImage(
-        'art/demo/merch-apparel.webp',
+        'editions/2a84f70/art/demo/merch-apparel.webp',
         '联盟赛季训练夹克与声部纪念服饰',
         'Season rehearsal track jacket',
       ),
       merchKit: await uploadPublicImage(
-        'art/demo/merch-kit.webp',
+        'editions/2a84f70/art/demo/merch-kit.webp',
         '行进乐器护具与随行训练装备包',
         'Marching instrument cradle and kit',
       ),

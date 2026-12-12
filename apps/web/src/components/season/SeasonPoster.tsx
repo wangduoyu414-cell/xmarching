@@ -5,7 +5,9 @@ export function SeasonPoster({ compact = false }: { compact?: boolean }) {
   return (
     <figure className="relative overflow-hidden rounded-sm bg-paper">
       <picture>
-        {!compact && <source media="(max-width: 639px)" srcSet="/brand/season-tall.webp" />}
+        {!compact && (
+          <source media="(max-width: 639px)" srcSet="/editions/2a84f70/brand/season-tall.webp" />
+        )}
         <img
           src="/brand/season-wide.webp"
           width={1600}
@@ -14,7 +16,7 @@ export function SeasonPoster({ compact = false }: { compact?: boolean }) {
           loading={compact ? 'lazy' : 'eager'}
           className={
             'block w-full object-cover ' +
-            (compact ? 'aspect-[3/1]' : 'aspect-[3/4] sm:aspect-video')
+            (compact ? 'aspect-[3/1]' : 'aspect-[4/3] sm:aspect-video')
           }
         />
       </picture>

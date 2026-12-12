@@ -87,7 +87,7 @@ export const STATUS_TEXT: Partial<Record<Post['status'], string>> = {
  */
 export function useSpaces(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['spaces'],
+    queryKey: ['spaces', me?.id ?? null],
     queryFn: () => call(() => api.GET('/api/v1/spaces', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
     select: (data) =>

@@ -128,12 +128,16 @@ export default async function CommunityPage({ params, searchParams }: Props) {
                 className="h-11 w-full rounded-[3px] border border-line bg-card pl-9 pr-3 text-sm"
               />
             </form>
-            {/* 提问在学堂完成（要填声部、水平、场景），学堂是同域的另一个应用，整页跳转 */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
-            <a href="/learn/community/ask" className="btn btn-navy h-11 shrink-0">
-              <PenLine aria-hidden="true" className="size-4" />
-              {t('ask')}
-            </a>
+            {overview.writeEnabled && (
+              <>
+                {/* 提问在学堂完成（要填声部、水平、场景），学堂是同域的另一个应用，整页跳转 */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
+                <a href="/learn/community/ask" className="btn btn-navy h-11 shrink-0">
+                  <PenLine aria-hidden="true" className="size-4" />
+                  {t('ask')}
+                </a>
+              </>
+            )}
           </div>
         </div>
       </section>

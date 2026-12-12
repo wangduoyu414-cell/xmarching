@@ -190,12 +190,13 @@ export class Translations implements OnApplicationBootstrap {
     type: TranslatableType,
     id: string,
     actor: AuditActor | null,
+    fields?: string[],
   ) {
     const config = (await tx.siteSetting.findUniqueOrThrow({ where: { key: 'i18n.config' } }))
       .value as unknown as TranslationConfig;
     if (config.autoTranslateOnPublish)
       await this.prepare(
-        { entityType: type, entityId: id, targetLocales: 'ALL_ENABLED', overwrite: false },
+        { entityType: type, entityId: id, targetLocales: 'ALL_ENABLED', overwrite: false, fields },
         actor,
         tx,
       );

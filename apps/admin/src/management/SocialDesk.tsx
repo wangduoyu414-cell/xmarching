@@ -194,7 +194,7 @@ export function SocialDesk() {
     <Card
       title={pick(['官方社媒账号', 'Official social accounts'])}
       extra={
-        can('setting:write') &&
+        (can('setting:write') || can('setting:content')) &&
         q.data && (
           <Button
             icon={<EditOutlined />}

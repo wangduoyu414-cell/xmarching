@@ -1,3 +1,7 @@
+import { Env } from '../../config/env';
+import { Providers } from '../../infra/providers';
+import { registrationPhotoReference } from './registration-photo';
+import { requireOrderIntake } from '../orders/intake';
 import { acquisitionCode } from '../marketing/sources';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -41,6 +45,7 @@ export function teamNameKey(value: string) {
 @Injectable()
 export class Registrations {
   constructor(
+    private readonly env: Env,
     private readonly db: Db,
     private readonly quotes: RegistrationQuotes,
     private readonly settings: Settings,
@@ -52,7 +57,35 @@ export class Registrations {
     private readonly changes: TranslationStore,
     private readonly rate: RateLimit,
     private readonly presentation: ContentPresentation,
+    private readonly providers: Providers,
   ) {}
+  /** Called only after the owner/admin registration read boundary has been checked. */
+  private async photo(
+    row: Registration,
+    lang: string,
+    locales: Awaited<ReturnType<Db['client']['locale']['findMany']>>,
+  ) {
+    if (!row.teamPhotoFileId) return null;
+    const file = await this.db.client.file.findFirst({
+      where: {
+        id: row.teamPhotoFileId,
+        status: 'READY',
+        bucket: 'PRIVATE',
+        purpose: 'REGISTRATION_ATTACHMENT',
+        ownerType: 'USER',
+        ownerId: row.userId,
+        mime: { in: ['image/jpeg', 'image/png'] },
+      },
+    });
+    if (!file) return this.presentation.image(row.teamPhotoFileId, lang, locales);
+    return {
+      id: file.id,
+      url: await this.providers.storage.signGetUrl('PRIVATE', file.objectKey, 300),
+      width: file.width,
+      height: file.height,
+      alt: '',
+    };
+  }
   async view(row: Registration, lang: string, admin = false) {
     const [event, country, locales, files, logs, config, customerServices, documents, team] =
       await Promise.all([
@@ -72,7 +105,7 @@ export class Registrations {
         }),
         row.teamId
           ? this.db.client.team.findFirst({
-              where: { id: row.teamId, status: 'PUBLISHED', deletedAt: null },
+              where: { id: row.teamId, deletedAt: null },
             })
           : null,
       ]);
@@ -157,7 +190,7 @@ export class Registrations {
       approvedAt: row.approvedAt,
       timeline: timeline(true),
       customerServices,
-      teamPhoto: await this.presentation.image(row.teamPhotoFileId, lang, locales),
+      teamPhoto: await this.photo(row, lang, locales),
       teamIntro: row.teamIntro,
       documents: documents.flatMap((d) => {
         const f = documentFiles.find((f) => f.id === d.fileId);
@@ -175,7 +208,7 @@ export class Registrations {
             ]
           : [];
       }),
-      teamSlug: team?.slug ?? null,
+      teamSlug: team?.status === 'PUBLISHED' ? team.slug : null,
     };
     if (!admin) return value;
     const user = await this.db.client.user.findUniqueOrThrow({
@@ -186,6 +219,9 @@ export class Registrations {
       ...value,
       id: row.id,
       user,
+      publicationTeamName: team ? resolveText(team.name, lang, locales).value : undefined,
+      publication: row.publication,
+      updatedAt: row.updatedAt,
       adminRemark: row.adminRemark,
       teamId: row.teamId,
       statusLogs: timeline(false),
@@ -374,14 +410,13 @@ export class Registrations {
             (input.needInvitationLetter && !event.allowInvitationLetter)
           )
             throw new BizException('VALIDATION_FAILED');
-          let teamPhotoFileId: string | null = null;
-          if (input.teamPhotoFileId) {
-            const photo = await this.files.reference(tx, p, input.teamPhotoFileId, ['AVATAR']);
-            if (photo.bucket !== 'PUBLIC' || !photo.mime.startsWith('image/'))
-              throw new BizException('FILE_NOT_READY');
-            teamPhotoFileId = photo.id;
-          } else if (input.teamPhotoFileId === undefined)
-            teamPhotoFileId = old?.teamPhotoFileId ?? null;
+          const teamPhotoFileId = await registrationPhotoReference(
+            tx,
+            this.files,
+            p,
+            input.teamPhotoFileId,
+            old?.teamPhotoFileId ?? null,
+          );
           const attachments: string[] = [];
           for (const id of input.attachments ?? [])
             attachments.push(
@@ -390,6 +425,13 @@ export class Registrations {
           if (new Set(attachments).size !== attachments.length)
             throw new BizException('VALIDATION_FAILED');
           const quote = await this.quotes.calculate(event, p.id, { ...input, eventId }, tx);
+          const previous = old?.quote as unknown as RegistrationQuoteDto | undefined;
+          const paidBefore = (previous?.finalBase ?? 0) > 0 || (previous?.display?.amount ?? 0) > 0;
+          if (
+            (!paidBefore || old?.status === 'REJECTED') &&
+            (quote.quote.finalBase > 0 || quote.quote.display.amount > 0)
+          )
+            requireOrderIntake(this.env.get('ORDER_INTAKE_CLOSED'), 'REGISTRATION');
           const activeKey = `EVENT:${event.id}:${p.id}`,
             teamActiveKey = `EVENT:${event.id}:${teamKey}`;
           const conflict = await tx.registration.findFirst({
@@ -428,6 +470,7 @@ export class Registrations {
               input.teamIntro === undefined
                 ? (old?.teamIntro ?? null)
                 : input.teamIntro?.trim() || null,
+            publication: { mode: 'NONE' },
             status: 'SUBMITTED' as const,
             activeKey,
             teamActiveKey,

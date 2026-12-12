@@ -2,7 +2,7 @@
 @source '../../../../packages/community-ui/src';
 
 /*
- * 日场（docs/09-附-日场视觉样张.html）：白底，字标蓝作墨；旗面四色用中国传统色命名，同时是四个声部的颜色：
+ * 日场：白底，字标蓝作墨；旗面四色用中国传统色命名，同时是四个声部的颜色：
  * 朱红打击乐、藤黄铜管、石青旗舞、石绿指挥。藤黄也是主按钮色。
  * 旧变量名保留，值换成日场：accent 即朱红，brass 系列即藤黄，navy-deep 只用于页脚和少量深色块。
  */
@@ -678,6 +678,21 @@
 .header-divider,
 .header-tools {
   display: none;
+}
+/* Leave room for the menu button when the academy label needs two lines. */
+@container site-header (width < 25em) {
+  .site-header-row {
+    gap: 0.25rem;
+    padding-inline: 0.75rem;
+  }
+  .header-academy {
+    flex-shrink: 1;
+    padding-inline: 0.5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.25;
+  }
 }
 @container site-header (min-width: 88em) {
   .header-nav,

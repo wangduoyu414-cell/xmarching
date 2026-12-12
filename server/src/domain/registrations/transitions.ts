@@ -7,7 +7,6 @@ import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { lockAccount } from '../auth/account-state';
 import { lockConfiguration } from '../site/configuration';
-import { registrationGraph } from '../ecosystem/graph-registration';
 import { Settings } from '../site/settings';
 import { OfflinePayments } from '../payments/offline';
 import { requireOffline, closePendingPayments } from '../payments/online-boundary';
@@ -20,6 +19,7 @@ import {
   RegistrationAdminPatchDto,
   RegistrationQuoteDto,
   RegistrationTransitionDto,
+  RegistrationPublicationDto,
 } from './registration.dto';
 type Actor = {
   type: 'ADMIN' | 'USER' | 'SYSTEM';
@@ -41,68 +41,26 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
   ) {
     jobs.register('registration.paymentTimeout', () => this.paymentTimeout());
   }
-  /**
-   * 审核通过即建立（或补全）队伍档案：队名、国家、城市来自报名表，照片和简介来自领队填写的资料。
-   * 档案直接发布，供本季人气投票、成绩与获奖展示引用；运营之后可在「队伍」里修改。
-   */
+  /** Approval links a private, minimal archive; publication and team roles need separate decisions. */
   private async ensureTeam(tx: Prisma.TransactionClient, row: Registration, adminId: string) {
-    const escape = (s: string) =>
-      s.replace(
-        /[&<>"']/g,
-        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-      );
-    const intro = row.teamIntro
-      ? row.teamIntro
-          .split(/\n{2,}/)
-          .map((p) => '<p>' + escape(p).replace(/\n/g, '<br>') + '</p>')
-          .join('')
-      : null;
-    const existing = row.teamId
-      ? await tx.team.findFirst({ where: { id: row.teamId, deletedAt: null } })
-      : null;
-    if (existing) {
-      const patch: Prisma.TeamUpdateInput = {};
-      if (!existing.logoFileId && row.teamPhotoFileId) {
-        const logo = await this.files.adoptPublicImage(tx, row.teamPhotoFileId, adminId);
-        if (logo) patch.logoFileId = logo.id;
-      }
-      if (!existing.intro && intro) {
-        const locale = (await tx.locale.findFirstOrThrow({ where: { isDefault: true } })).code;
-        patch.intro = { [locale]: intro, [row.locale]: intro };
-      }
-      if (Object.keys(patch).length) {
-        const saved = await tx.team.update({
-          where: { id: existing.id },
-          data: { ...patch, version: { increment: 1 }, updatedBy: adminId },
-        });
-        return saved;
-      }
+    if (row.teamId) {
+      const existing = await tx.team.findFirst({ where: { id: row.teamId, deletedAt: null } });
+      if (!existing) throw new BizException('NOT_FOUND');
       return existing;
     }
     const locale = (await tx.locale.findFirstOrThrow({ where: { isDefault: true } })).code;
-    const logo = row.teamPhotoFileId
-      ? await this.files.adoptPublicImage(tx, row.teamPhotoFileId, adminId)
-      : null;
     const text = (value: string) => ({ [locale]: value, [row.locale]: value });
-    let slug =
-      'team-' +
-      row.no
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
-    if (await tx.team.findUnique({ where: { slug } })) slug += '-' + ulid().slice(-6).toLowerCase();
     return tx.team.create({
       data: {
         id: ulid(),
-        slug,
+        slug: 'team-' + ulid().toLowerCase(),
         name: text(row.teamName),
-        logoFileId: logo?.id ?? null,
         country: row.country,
         city: text(row.city),
         type: 'OTHER',
-        intro: intro ? text(intro) : Prisma.DbNull,
+        intro: Prisma.DbNull,
         socials: [],
-        status: 'PUBLISHED',
+        status: 'DRAFT',
         createdBy: adminId,
         updatedBy: adminId,
       },
@@ -223,7 +181,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       data = {
         ...data,
         teamId: team.id,
-        showId: await registrationGraph(tx, row, team.id, actor.id),
+        publication: row.publication ?? { mode: 'NONE' },
       };
     }
     const saved = await tx.registration.update({ where: { id: row.id }, data });
@@ -298,7 +256,13 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
         }
         const saved = await tx.registration.update({
           where: { id: row.id },
-          data: { adminRemark: input.adminRemark, teamId },
+          data: {
+            adminRemark: input.adminRemark,
+            teamId,
+            ...(teamId !== undefined && teamId !== row.teamId
+              ? { publication: { mode: 'NONE' } }
+              : {}),
+          },
         });
         await this.audit.write(
           {
@@ -315,6 +279,58 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       },
       { isolationLevel: 'ReadCommitted' },
     );
+    return this.registrations.view(saved, lang, true);
+  }
+  async publication(
+    id: string,
+    input: RegistrationPublicationDto,
+    actor: AuditActor,
+    lang: string,
+  ) {
+    const saved = await this.db.client.$transaction(
+      async (tx) => {
+        const row = await this.locked(tx, id, { type: 'ADMIN', id: actor.adminId });
+        if (row.updatedAt.toISOString() !== input.expectedUpdatedAt)
+          throw new BizException('VERSION_CONFLICT');
+        if (
+          !row.teamId ||
+          (input.mode === 'NAME' && !['AWAITING_PAYMENT', 'CONFIRMED'].includes(row.status))
+        )
+          throw new BizException('INVALID_STATE_TRANSITION');
+        const reference = input.reference.trim();
+        if (reference.length < 2) throw new BizException('VALIDATION_FAILED');
+        const publication = {
+          mode: input.mode,
+          reference,
+          decidedBy: actor.adminId,
+          decidedAt: new Date().toISOString(),
+        };
+        const saved = await tx.registration.update({ where: { id }, data: { publication } });
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'registration.publication',
+            resourceType: 'registrations',
+            resourceId: id,
+            before: row.publication,
+            after: publication,
+          },
+          tx,
+        );
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    await this.registrations.changed(saved.targetId);
+    await this.jobs.revalidate([
+      'rankings',
+      'teams',
+      'events',
+      'home',
+      'archive',
+      'community',
+      'seasons',
+    ]);
     return this.registrations.view(saved, lang, true);
   }
   async paymentTimeout() {

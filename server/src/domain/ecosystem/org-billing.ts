@@ -1,3 +1,5 @@
+import { Env } from '../../config/env';
+import { requireOrderIntake } from '../orders/intake';
 import { requireStudentName } from '../auth/account-state';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import Decimal from 'decimal.js';
@@ -155,6 +157,7 @@ export const subscriptionView = (r: OrgSubscription) => ({
 @Injectable()
 export class OrgBilling implements OnApplicationBootstrap {
   constructor(
+    private readonly env: Env,
     readonly access: GraphAccess,
     private readonly policies: EcosystemPolicies,
     private readonly prices: Prices,
@@ -443,6 +446,8 @@ export class OrgBilling implements OnApplicationBootstrap {
             .round(),
         );
       }
+      if (offer.payAmount > 0)
+        requireOrderIntake(this.env.get('ORDER_INTAKE_CLOSED'), 'ORG_SUBSCRIPTION');
       let row = await tx.orgSubscription.create({
         data: {
           id: ulid(),

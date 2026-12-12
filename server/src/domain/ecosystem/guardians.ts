@@ -555,6 +555,7 @@ export class Guardians {
         where: { id },
         data: { status: 'REVOKED', version: { increment: 1 } },
       });
+      await this.homework.revokeCollectedRecordings(tx, id);
       await tx.guardianRequest.updateMany({
         where: { bindingId: id, status: { in: ['PENDING', 'APPROVED'] } },
         data: { status: 'REVOKED', version: { increment: 1 } },
@@ -639,7 +640,7 @@ export class Guardians {
                   SELECT s.homework_id, c.id, c.created_at AS at, c.body
                   FROM homework_submissions s JOIN comments c
                     ON c.target_type='HOMEWORK_SUBMISSION' AND c.target_id=s.id
-                  WHERE s.user_id=${childId} AND s.retain_until>${now}
+                  WHERE s.user_id=${childId} AND s.retain_until>${now} AND s.recording_revoked_at IS NULL
                     AND c.status='PUBLISHED' AND c.visibility IN ('TEAM','PARTIES')
                     AND c.clinic_session_id IS NULL
                     AND c.created_at>=${start} AND c.created_at<${end}
@@ -653,7 +654,7 @@ export class Guardians {
                       ) THEN s.feedback ELSE NULL END AS body
                   FROM homework_submissions s JOIN audit_logs a
                     ON a.resource_type='homework_submissions' AND a.resource_id=s.id
-                  WHERE s.user_id=${childId} AND s.retain_until>${now}
+                  WHERE s.user_id=${childId} AND s.retain_until>${now} AND s.recording_revoked_at IS NULL
                     AND a.action IN ('homework.grade','homework.return','homework.recheck')
                     AND a.created_at>=${start} AND a.created_at<${end}
                 )

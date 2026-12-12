@@ -119,10 +119,52 @@ describe('P0 foundation', () => {
     expect(canonical({ b: [{ y: 2, x: 1 }], a: 1 })).toBe(canonical({ a: 1, b: [{ x: 1, y: 2 }] }));
     expect(randomUUID()).toMatch(/^[a-f0-9-]{36}$/);
   });
-  test('seed configuration: all 24 settings, 7 roles and restricted grants', () => {
+  test('seed configuration: all 24 settings, seven existing roles and two least-privilege editorial roles', () => {
     expect(Object.keys(DEFAULT_SETTINGS)).toHaveLength(24);
     expect(Object.keys(DEFAULT_SETTINGS)).toContain('homeHero');
-    expect(ROLES).toHaveLength(7);
+    expect(ROLES).toHaveLength(9);
+    expect(new Set(ROLES.map((role) => role.code))).toEqual(
+      new Set([
+        'SUPER_ADMIN',
+        'CONTENT_EDITOR',
+        'EVENT_OPERATOR',
+        'SHOP_OPERATOR',
+        'FINANCE',
+        'MEMBERSHIP_OFFICER',
+        'VIEWER',
+        'DAILY_EDITOR',
+        'DAILY_PUBLISHER',
+      ]),
+    );
+    expect(ROLES.find((role) => role.code === 'DAILY_EDITOR')!.permissions).toEqual([
+      'editor:access',
+      'article:read',
+      'article:content',
+      'page:read',
+      'page:ABOUT_INTRO:write',
+      'event:read',
+      'event:content',
+      'product:read',
+      'product:content',
+      'setting:content',
+      'file:content',
+    ]);
+    expect(ROLES.find((role) => role.code === 'DAILY_PUBLISHER')!.permissions).toEqual([
+      'editor:access',
+      'article:read',
+      'article:publish',
+      'page:read',
+      'page:ABOUT_INTRO:publish',
+    ]);
+    expect(ROLES.find((role) => role.code === 'EVENT_OPERATOR')!.permissions).toEqual(
+      expect.arrayContaining(['event:write', 'event:publish', 'registration:process']),
+    );
+    expect(ROLES.find((role) => role.code === 'SHOP_OPERATOR')!.permissions).toEqual(
+      expect.arrayContaining(['product:write', 'inventory:adjust', 'order:process']),
+    );
+    expect(ROLES.find((role) => role.code === 'CONTENT_EDITOR')!.permissions).toEqual(
+      expect.arrayContaining(['article:write', 'article:publish', 'page:write']),
+    );
     for (const r of ROLES.filter((r) => r.code !== 'SUPER_ADMIN'))
       expect(r.permissions).not.toContain('admin:manage');
   });

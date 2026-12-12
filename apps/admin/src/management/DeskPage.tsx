@@ -13,7 +13,7 @@ import { useI18n } from '../i18n';
 import type { MenuNode } from '../menu';
 import { lessonResource, resources, skuResource, voteItems, voteRecords } from './catalog';
 import { describe, FormSheet, ResourceTable } from './Resources';
-import { FxDesk, ResultsDesk, RevenueDesk, SettingsDesk } from './Operations';
+import { FxDesk, RevenueDesk, SettingsDesk } from './Operations';
 import { display, fieldsFor, isRow, recordKey, request, type Params, type Row } from './model';
 import { VideoPanel } from './VideoPanel';
 import { WEB_ORIGIN } from '../config';
@@ -32,6 +32,7 @@ function Snapshot({ route, keys = {} }: { route: string; keys?: Params }) {
   );
 }
 function TranslationDesk() {
+  const { modal } = App.useApp();
   const { pick, locale } = useI18n(),
     cache = useQueryClient(),
     [targetLocale, selectLocale] = useState('en'),
@@ -98,6 +99,22 @@ function TranslationDesk() {
               : { locale: targetLocale, reviewed: true }),
           }}
           close={() => setOperation(null)}
+          beforeSubmit={(draft) =>
+            operation !== 'run' || draft.overwrite !== true
+              ? Promise.resolve(true)
+              : new Promise<boolean>((resolve) =>
+                  modal.confirm({
+                    title: pick(['确认强制覆盖已有译文？', 'Overwrite existing translations?']),
+                    content: pick([
+                      '这会覆盖人工稿及已审校保护的内容。请先对照原文、当前译文和术语；如只需补缺项，请取消并关闭覆盖选项。',
+                      'This can replace manual and review-protected text. Compare source, current translations and glossary first. To fill gaps only, cancel and turn overwrite off.',
+                    ]),
+                    okButtonProps: { danger: true },
+                    onOk: () => resolve(true),
+                    onCancel: () => resolve(false),
+                  }),
+                )
+          }
           submit={async (body) => {
             const r = await request<Row>('post', route, { body });
             if (operation === 'run') select(String(r.taskId ?? r.id));
@@ -358,7 +375,6 @@ export function DeskPage({ node }: { node: MenuNode }) {
     );
   else if (path === '/settings/site') panel = <SettingsDesk />;
   else if (path === '/settings/currencies') panel = <FxDesk />;
-  else if (path === '/review/results') panel = <ResultsDesk />;
   else if (path === '/revenue')
     panel = (
       <Tabs

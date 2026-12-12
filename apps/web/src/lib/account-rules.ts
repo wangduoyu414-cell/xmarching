@@ -68,8 +68,8 @@ export function isValidBirthDate(birthDate: string, today: string): boolean {
 }
 
 /** 只允许跳回站内地址，防止 ?from= 被用来跳到外部网站 */
-export function safeRedirect(from: string | null | undefined, fallback = '/me'): string {
-  return from &&
+export function safeRedirect(from: unknown, fallback = '/me'): string {
+  return typeof from === 'string' &&
     from.startsWith('/') &&
     !from.startsWith('//') &&
     !from.includes('\\') &&

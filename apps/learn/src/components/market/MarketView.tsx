@@ -10,6 +10,7 @@ import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { CompleteProfile } from '@/components/me/CompleteProfile';
 import { GuardianStatus, useGuardianAuthorization } from '@/components/me/GuardianAuthorization';
+import { IntakeNotice, useIntake } from '@/components/IntakeNotice';
 import { canPay, useFeatures } from '@/lib/features';
 import { isCurrentConsent, matchesMarketConsent } from '@/lib/guardians';
 import { KIND, type License, LICENSE_STATUS, type MarketItem } from '@/lib/market';
@@ -100,6 +101,7 @@ export function MarketView() {
 }
 
 function Buy({ item, me }: { item: MarketItem; me: Me }) {
+  const intake = useIntake({ kind: 'order', business: 'MARKET_ORDER', amount: item.price });
   const queryClient = useQueryClient();
   const scopes = useScopes(me);
   const paymentAvailable = canPay(useFeatures().data, 'market');
@@ -196,7 +198,9 @@ function Buy({ item, me }: { item: MarketItem; me: Me }) {
   return (
     <div className="mt-3 space-y-3 border-t border-line pt-3">
       <p className="whitespace-pre-line leading-relaxed">{item.description}</p>
-      {!paymentAvailable ? (
+      {intake.block ? (
+        <IntakeNotice state={intake} />
+      ) : !paymentAvailable ? (
         <p className="text-muted">在线付款暂不可用，已购授权仍可下载。</p>
       ) : memberships.isPending || scopes.isPending || season.isPending ? (
         <Skeleton rows={1} />

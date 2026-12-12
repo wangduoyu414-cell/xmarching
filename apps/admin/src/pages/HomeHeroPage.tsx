@@ -57,7 +57,7 @@ export function HomeHeroPage() {
     : stored?.imageFileId
       ? q.data?.imageUrls?.[stored.imageFileId]
       : undefined;
-  const editable = can('setting:write') && !!draft && !busy;
+  const editable = (can('setting:write') || can('setting:content')) && !!draft && !busy;
   const sections = {
     d: pick(['打击乐', 'Drums']),
     b: pick(['铜管', 'Brass']),
@@ -200,7 +200,7 @@ export function HomeHeroPage() {
     <Card
       title={pick(['首页主图标定', 'Homepage hero calibration'])}
       extra={
-        can('setting:write') &&
+        (can('setting:write') || can('setting:content')) &&
         !draft && <Button onClick={begin}>{pick(['编辑主图', 'Edit hero'])}</Button>
       }
     >

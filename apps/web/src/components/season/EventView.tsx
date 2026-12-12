@@ -1,9 +1,11 @@
+import { ResultTeamLink } from '../review/ResultTeamLink';
 import { SponsorBadge } from '@xmarching/community-ui';
 import { CalendarDays, Download, ExternalLink, Landmark, MapPin, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { eventWhen, scheduleWhen } from '@/lib/event-dates';
+import { registrationClosedReason } from '@/lib/event-registration';
 import { zonedTime } from '@/lib/format';
 import { fileSize } from '@/lib/file-size';
 import type { EventDetail } from '@/lib/types';
@@ -20,7 +22,7 @@ import { JinbaoRules, JinbaoFees } from './JinbaoRules';
 import { AddToCalendar, FollowEventButton, RegistrationReturn } from './EventActions';
 import { eventStatus, isAllianceEvent, modeKey } from './EventTicket';
 
-/** 右栏报名卡：像一张票，费用和项目之间有撕口（docs/04 §5.3“费用与办理”） */
+/** 右栏报名卡：像一张票，费用和项目之间有撕口 */
 function EntryCard({
   event,
   online,
@@ -39,6 +41,7 @@ function EntryCard({
   const canRegister =
     online && !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
   const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
+  const closedReason = registrationClosedReason(event, online);
   const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
@@ -135,6 +138,11 @@ function EntryCard({
         {event.allowInvitationLetter && <p className="text-xs text-muted">{t('invitation')}</p>}
       </dl>
       <div className="border-t border-line p-5">
+        {!ended && event.registrationMode === 'ONLINE' && closedReason && (
+          <p className="mb-3 text-sm leading-relaxed text-muted">
+            {tAll(`registration.closed.${closedReason}`)}
+          </p>
+        )}
         {canRegister ? (
           <Link href={`/events/${event.slug}/register`} className="btn btn-flag w-full">
             {t('registerOnline')}
@@ -175,7 +183,7 @@ function EntryCard({
 
 /**
  * 赛事详情：首屏是赛事封面（全景）和票根式日期地点；主栏日程按 SET 编号排成时间线，
- * 再是介绍、注意事项、相册、资料、节目、相关资讯；右栏报名卡和报名咨询（docs/04 §5.3）。
+ * 再是介绍、注意事项、相册、资料、节目、相关资讯；右栏报名卡和报名咨询。
  */
 export function EventView({
   event,
@@ -350,7 +358,22 @@ export function EventView({
 
       {broadcast}
       <div className="container-content grid gap-10 py-12 [overflow-wrap:anywhere] md:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-        <div className="min-w-0 space-y-14">
+        <aside className="min-w-0 space-y-6 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-24 lg:self-start">
+          <EntryCard event={event} online={online} hasResults={hasResults} />
+          {event.customerServices.length > 0 && (
+            <section id="contacts" className="scroll-mt-24 card p-5">
+              <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>
+              <div className="space-y-6">
+                {event.customerServices.map((item) => (
+                  <div key={item.id}>
+                    <ServiceContact item={item} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </aside>
+        <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           {event.summary && (
             <p className="font-serif text-lg font-bold leading-relaxed text-navy md:text-xl">
               {event.summary}
@@ -395,12 +418,12 @@ export function EventView({
                         </time>
                       )}
                       {item.team && (
-                        <Link
-                          href={`/teams/${item.team.slug}`}
+                        <ResultTeamLink
+                          team={item.team}
                           className="inline-flex min-h-11 items-center text-sm font-medium text-navy underline underline-offset-4"
                         >
                           {item.team.name}
-                        </Link>
+                        </ResultTeamLink>
                       )}
                     </li>
                   ))}
@@ -536,22 +559,6 @@ export function EventView({
             </section>
           )}
         </div>
-
-        <aside className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <EntryCard event={event} online={online} hasResults={hasResults} />
-          {event.customerServices.length > 0 && (
-            <section id="contacts" className="scroll-mt-24 card p-5">
-              <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>
-              <div className="space-y-6">
-                {event.customerServices.map((item) => (
-                  <div key={item.id}>
-                    <ServiceContact item={item} />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-        </aside>
       </div>
     </>
   );

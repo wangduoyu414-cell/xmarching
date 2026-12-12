@@ -1,6 +1,9 @@
+import { useListReturn, useReturnRow } from '../useListReturn';
+import { navigationOwner } from '../navigation-memory';
 import { DocumentList } from '../management/DocumentList';
+import { RegistrationPublication } from './RegistrationPublication';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   Alert,
   Button,
@@ -30,23 +33,43 @@ import { payload } from '../management/Fields';
 import { fieldsFor, request } from '../management/model';
 type Entry = Schemas['AdminRegistrationDto'];
 type Action = 'APPROVE' | 'REJECT';
-export function RegistrationsPage() {
+function RegistrationWorkspace() {
   const { pick, locale } = useI18n(),
-    { can } = useAuth(),
+    { can, me } = useAuth(),
     error = useApiErrorHandler(),
     cache = useQueryClient();
+  const location = useLocation(),
+    navigate = useNavigate();
+  const origin = location.state as { source?: string; owner?: string } | null;
+  const fromInbox = origin?.source === 'inbox' && origin.owner === navigationOwner(me);
   const [params, setParams] = useSearchParams(),
     eventId = params.get('eventId') ?? undefined;
-  const [page, setPage] = useState(1),
-    [status, setStatus] = useState<Entry['status'] | undefined>(
-      ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'REFUNDED'].includes(
-        params.get('status') ?? '',
-      )
-        ? (params.get('status') as Entry['status'])
-        : undefined,
-    ),
-    [q, keyword] = useState(''),
-    [open, select] = useState<string | null>(null);
+  const scope = `registrations:${eventId ?? 'all'}:${params.get('status') ?? ''}`;
+  const [context, setContext, owner] = useListReturn(scope, {
+    page: 1,
+    status: ([
+      'SUBMITTED',
+      'AWAITING_PAYMENT',
+      'CONFIRMED',
+      'REJECTED',
+      'CANCELLED',
+      'REFUNDED',
+    ].includes(params.get('status') ?? '')
+      ? params.get('status')
+      : undefined) as Entry['status'] | undefined,
+    q: '',
+    anchor: undefined as string | undefined,
+  });
+  const { page, status, q } = context;
+  const setPage = (page: number) => setContext((state) => ({ ...state, page, anchor: undefined }));
+  const setStatus = (status: Entry['status'] | undefined) =>
+    setContext((state) => ({ ...state, status, anchor: undefined }));
+  const keyword = (q: string) => setContext((state) => ({ ...state, q, anchor: undefined }));
+  const [open, setOpen] = useState<string | null>(null);
+  const select = (id: string | null) => {
+    setOpen(id);
+    if (id) setContext((state) => ({ ...state, anchor: id }));
+  };
   const [billing, setBilling] = useState<'CONFIRM_PAYMENT' | 'CANCEL' | 'REFUND' | null>(null);
   const [action, setAction] = useState<Action | null>(null),
     [reason, setReason] = useState(''),
@@ -61,11 +84,12 @@ export function RegistrationsPage() {
   };
   const query = { page, pageSize: 20, q: q || undefined, eventId, status, lang: locale };
   const list = useQuery({
-    queryKey: ['registrations', query],
+    queryKey: ['registrations', query, owner],
     queryFn: () => call(() => client.GET('/api/admin/v1/registrations', { params: { query } })),
   });
+  const returnRef = useReturnRow(owner + scope, context.anchor, !!list.data && !list.isFetching);
   const stats = useQuery({
-    queryKey: ['registration-stats', eventId, locale],
+    queryKey: ['registration-stats', eventId, locale, owner],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/registrations/stats', {
@@ -74,7 +98,7 @@ export function RegistrationsPage() {
       ),
   });
   const detail = useQuery({
-    queryKey: ['registration', open, locale],
+    queryKey: ['registration', open, locale, owner],
     enabled: !!open,
     queryFn: () =>
       call(() =>
@@ -104,7 +128,7 @@ export function RegistrationsPage() {
     },
   });
   const online = useQuery({
-    queryKey: ['desk', 'payment-history', 'registrations', open],
+    queryKey: ['desk', 'payment-history', 'registrations', open, owner],
     enabled: !!open && ['AWAITING_PAYMENT', 'CONFIRMED'].includes(detail.data?.status ?? ''),
     queryFn: () =>
       call(() =>
@@ -149,372 +173,412 @@ export function RegistrationsPage() {
   const d = detail.data,
     title = pick(['赛事报名', 'Event registrations']);
   return (
-    <PageContainer
-      className="event-desk"
-      title={title}
-      extra={
-        can('registration:export') && (
-          <Button loading={exporting} onClick={() => void download()}>
-            {pick(['导出筛选结果', 'Export results'])}
-          </Button>
-        )
-      }
-    >
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <Card title={pick(['报名统计', 'Registration statistics'])} size="small">
-          {stats.isError && <Alert type="error" message={stats.error.message} />}
-          {stats.data && (
-            <>
-              <Space wrap>
-                <strong>
-                  {pick(['已确认队伍', 'Confirmed teams'])} {stats.data.confirmedTeams}
-                </strong>
-                <span>
-                  {pick(['已确认人数', 'Confirmed members'])} {stats.data.confirmedMembers}
-                </span>
-              </Space>
-              <details>
-                <summary>
-                  {pick(['按状态、组别和地区查看', 'View by status, division and region'])}
-                </summary>
-                <List
-                  size="small"
-                  dataSource={Object.entries(stats.data.byStatus)}
-                  renderItem={([s, n]) => (
-                    <List.Item>
-                      {names[s as Entry['status']]} · {n}
-                    </List.Item>
-                  )}
-                />
-                <List
-                  size="small"
-                  dataSource={stats.data.byDivision}
-                  renderItem={(v) => (
-                    <List.Item>
-                      {v.name} · {v.teams} {pick(['队', 'teams'])} / {v.members}{' '}
-                      {pick(['人', 'members'])}
-                    </List.Item>
-                  )}
-                />
-                <List
-                  size="small"
-                  dataSource={stats.data.byCountry}
-                  renderItem={(v) => (
-                    <List.Item>
-                      {v.country} · {v.teams} {pick(['队', 'teams'])}
-                    </List.Item>
-                  )}
-                />
-              </details>
-            </>
-          )}
-        </Card>
-        <Space wrap>
-          {eventId && (
-            <Tag
-              closable
-              onClose={() => {
-                setParams({});
+    <div ref={returnRef}>
+      <PageContainer
+        className="event-desk"
+        title={title}
+        extra={
+          <Space>
+            {fromInbox && (
+              <Button onClick={() => navigate(-1)}>{pick(['返回待办', 'Back to inbox'])}</Button>
+            )}
+            {can('registration:export') && (
+              <Button loading={exporting} onClick={() => void download()}>
+                {pick(['导出筛选结果', 'Export results'])}
+              </Button>
+            )}
+          </Space>
+        }
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Card title={pick(['报名统计', 'Registration statistics'])} size="small">
+            {stats.isError && <Alert type="error" message={stats.error.message} />}
+            {stats.data && (
+              <>
+                <Space wrap>
+                  <strong>
+                    {pick(['已确认队伍', 'Confirmed teams'])} {stats.data.confirmedTeams}
+                  </strong>
+                  <span>
+                    {pick(['已确认人数', 'Confirmed members'])} {stats.data.confirmedMembers}
+                  </span>
+                </Space>
+                <details>
+                  <summary>
+                    {pick(['按状态、组别和地区查看', 'View by status, division and region'])}
+                  </summary>
+                  <List
+                    size="small"
+                    dataSource={Object.entries(stats.data.byStatus)}
+                    renderItem={([s, n]) => (
+                      <List.Item>
+                        {names[s as Entry['status']]} · {n}
+                      </List.Item>
+                    )}
+                  />
+                  <List
+                    size="small"
+                    dataSource={stats.data.byDivision}
+                    renderItem={(v) => (
+                      <List.Item>
+                        {v.name} · {v.teams} {pick(['队', 'teams'])} / {v.members}{' '}
+                        {pick(['人', 'members'])}
+                      </List.Item>
+                    )}
+                  />
+                  <List
+                    size="small"
+                    dataSource={stats.data.byCountry}
+                    renderItem={(v) => (
+                      <List.Item>
+                        {v.country} · {v.teams} {pick(['队', 'teams'])}
+                      </List.Item>
+                    )}
+                  />
+                </details>
+              </>
+            )}
+          </Card>
+          <Space wrap>
+            {eventId && (
+              <Tag
+                closable
+                onClose={() => {
+                  setParams({});
+                  setPage(1);
+                }}
+              >
+                {list.data?.items[0]?.event.name ?? eventId}
+              </Tag>
+            )}
+            <Input.Search
+              defaultValue={q}
+              allowClear
+              placeholder={pick(['队伍、报名号、领队', 'Team, number or leader'])}
+              onSearch={(v) => {
+                keyword(v);
                 setPage(1);
               }}
-            >
-              {list.data?.items[0]?.event.name ?? eventId}
-            </Tag>
-          )}
-          <Input.Search
-            allowClear
-            placeholder={pick(['队伍、报名号、领队', 'Team, number or leader'])}
-            onSearch={(v) => {
-              keyword(v);
-              setPage(1);
-            }}
-          />
-          <Select
-            value={status}
-            allowClear
-            placeholder={pick(['全部状态', 'All statuses'])}
-            options={Object.entries(names).map(([value, label]) => ({ value, label }))}
-            onChange={(s) => {
-              setStatus(s);
-              setPage(1);
-            }}
-          />
-        </Space>
-        {list.isError && <Alert type="error" message={list.error.message} />}
-        <Table<Entry>
-          rowKey="id"
-          loading={list.isLoading}
-          scroll={{ x: 750 }}
-          dataSource={list.data?.items}
-          pagination={{
-            current: page,
-            pageSize: 20,
-            total: list.data?.total,
-            onChange: setPage,
-            showSizeChanger: false,
-          }}
-          columns={[
-            {
-              title: pick(['队伍 / 报名号', 'Team / Entry']),
-              render: (_, r) => (
-                <>
-                  <Button type="link" onClick={() => select(r.id)}>
-                    {r.teamName}
-                  </Button>
-                  <br />
-                  {r.no}
-                </>
-              ),
-            },
-            {
-              title: pick(['赛事 / 组别', 'Event / division']),
-              render: (_, r) => (
-                <>
-                  {r.event.name}
-                  <br />
-                  {r.division?.name}
-                </>
-              ),
-            },
-            { title: pick(['人数', 'Members']), dataIndex: 'memberCount' },
-            { title: pick(['状态', 'Status']), render: (_, r) => <Tag>{names[r.status]}</Tag> },
-            {
-              title: pick(['提交时间', 'Submitted at']),
-              render: (_, r) => formatDateTime(r.submittedAt),
-            },
-          ]}
-        />
-      </Space>
-      <Drawer
-        rootClassName="event-sheet"
-        width="min(660px,100vw)"
-        open={!!open}
-        title={d?.teamName ?? title}
-        onClose={() => select(null)}
-      >
-        {detail.isError && <Alert message={detail.error.message} type="error" />}
-        {d && (
-          <>
-            <Descriptions
-              column={1}
-              bordered
-              size="small"
-              items={[
-                [pick(['报名号', 'Entry number']), d.no],
-                [pick(['状态', 'Status']), names[d.status]],
-                [
-                  pick(['赛事 / 组别', 'Event / division']),
-                  d.event.name + ' · ' + (d.division?.name ?? '—'),
-                ],
-                [pick(['国家地区 / 城市', 'Country / city']), d.country.name + ' · ' + d.city],
-                [pick(['单位', 'Organization']), d.organization],
-                [
-                  pick(['领队', 'Leader']),
-                  [
-                    d.leaderName,
-                    d.leaderPhone.countryCode + ' ' + d.leaderPhone.number,
-                    d.leaderEmail,
-                  ].join(' · '),
-                ],
-                [pick(['参赛人数', 'Members']), d.memberCount],
-                [
-                  pick(['需要邀请函', 'Invitation letter requested']),
-                  d.needInvitationLetter ? pick(['是', 'Yes']) : pick(['否', 'No']),
-                ],
-                [
-                  pick(['已收金额', 'Amount paid']),
-                  d.paidAmount ? (
-                    <Money amount={d.paidAmount.amount} currency={d.paidAmount.currency} />
-                  ) : (
-                    '—'
-                  ),
-                ],
-                [
-                  pick(['退款金额', 'Amount refunded']),
-                  d.refundAmount ? (
-                    <Money amount={d.refundAmount.amount} currency={d.refundAmount.currency} />
-                  ) : (
-                    '—'
-                  ),
-                ],
-                [pick(['节目', 'Program']), d.programTitle],
-                [
-                  pick(['报价（人民币）', 'Quoted fee (CNY)']),
-                  new Intl.NumberFormat(locale, { style: 'currency', currency: 'CNY' }).format(
-                    d.quote.finalBase / 100,
-                  ),
-                ],
-                [pick(['备注', 'Notes']), d.remark],
-                [pick(['审核原因', 'Review reason']), d.rejectReason],
-                [
-                  pick(['队伍照片', 'Team photo']),
-                  d.teamPhoto?.url ? (
-                    <img src={d.teamPhoto.url} alt="" style={{ maxWidth: 240, maxHeight: 160 }} />
-                  ) : null,
-                ],
-                [pick(['队伍简介', 'Team introduction']), d.teamIntro],
-                [
-                  pick(['队伍档案', 'Team profile']),
-                  d.teamSlug
-                    ? pick([
-                        '审核通过时已建立，可在“赛季回顾 → 队伍”修改',
-                        'Created on approval; edit under Season review → Teams',
-                      ])
-                    : pick(['审核通过时自动建立', 'Created automatically on approval']),
-                ],
-              ].map(([label, children]) => ({ label, children: children ?? '—' }))}
             />
-            {d.attachments.length > 0 && (
-              <List
-                header={pick(['报名材料', 'Entry documents'])}
-                dataSource={d.attachments}
-                renderItem={(a) => (
-                  <List.Item>
-                    {
-                      <Button type="link" onClick={() => void attachment(a.id)}>
-                        {a.name}
-                      </Button>
-                    }
-                  </List.Item>
-                )}
-              />
-            )}
-            <Timeline
-              style={{ marginTop: 24 }}
-              items={d.statusLogs.map((log) => ({
-                children: (
+            <Select
+              value={status}
+              allowClear
+              placeholder={pick(['全部状态', 'All statuses'])}
+              options={Object.entries(names).map(([value, label]) => ({ value, label }))}
+              onChange={(s) => {
+                setStatus(s);
+                setPage(1);
+              }}
+            />
+          </Space>
+          {list.isError && <Alert type="error" message={list.error.message} />}
+          <Table<Entry>
+            rowKey="id"
+            loading={list.isLoading}
+            scroll={{ x: 750 }}
+            dataSource={list.data?.items}
+            pagination={{
+              current: page,
+              pageSize: 20,
+              total: list.data?.total,
+              onChange: setPage,
+              showSizeChanger: false,
+            }}
+            columns={[
+              {
+                title: pick(['队伍 / 报名号', 'Team / Entry']),
+                render: (_, r) => (
                   <>
-                    {names[log.status as Entry['status']] ?? log.status} · {formatDateTime(log.at)}{' '}
-                    {log.remark}
+                    <Button type="link" onClick={() => select(r.id)}>
+                      {r.teamName}
+                    </Button>
+                    <br />
+                    {r.no}
                   </>
                 ),
-              }))}
-            />
-            {d.status === 'SUBMITTED' && can('registration:process') && (
-              <Space>
-                <Button type="primary" onClick={() => setAction('APPROVE')}>
-                  {pick(['通过审核', 'Approve'])}
-                </Button>
-                <Button
-                  danger
-                  onClick={() => {
-                    setReason('');
-                    setAction('REJECT');
-                  }}
-                >
-                  {pick(['驳回', 'Reject'])}
-                </Button>
-              </Space>
-            )}
-            <PaymentRecords id={d.id} type="registrations" status={d.status} />
-            {['CONFIRMED', 'AWAITING_PAYMENT'].includes(d.status) && (
-              <section style={{ margin: '24px 0' }}>
-                <h3>{pick(['赛后资料', 'Post-event documents'])}</h3>
-                <DocumentList
-                  route="registrations/{id}/documents"
-                  keys={{ id: d.id }}
-                  permission="registration:process"
-                  purpose="REGISTRATION_DOCUMENT"
-                  accept="application/pdf,image/jpeg,image/png,audio/mpeg,audio/mp4,.m4a"
-                  kinds={[
-                    { value: 'CERTIFICATE', label: ['获奖证书', 'Certificate'] },
-                    { value: 'JUDGE_AUDIO', label: ['评委录音点评', 'Judge recording'] },
-                    { value: 'OTHER', label: ['其他资料', 'Other'] },
-                  ]}
-                  hint={[
-                    '上传后领队会收到通知，可在官网“我的报名”下载（私有文件，链接 5 分钟有效）。',
-                    'The team leader is notified and downloads from My registrations (private, 5-minute links).',
-                  ]}
-                />
-              </section>
-            )}
-            {can('registration:process') && (
-              <Space wrap>
-                {d.status === 'AWAITING_PAYMENT' &&
-                  online.isSuccess &&
-                  !online.data?.some((p) => p.blocksOffline) && (
-                    <Button type="primary" onClick={() => setBilling('CONFIRM_PAYMENT')}>
-                      {billingNames.CONFIRM_PAYMENT}
-                    </Button>
-                  )}
-                {['SUBMITTED', 'AWAITING_PAYMENT'].includes(d.status) && (
-                  <Button onClick={() => setBilling('CANCEL')}>{billingNames.CANCEL}</Button>
-                )}
-                {d.status === 'CONFIRMED' &&
-                  d.paidAmount &&
-                  online.isSuccess &&
-                  !online.data?.some((p) => p.blocksOffline) && (
-                    <Button onClick={() => setBilling('REFUND')}>{billingNames.REFUND}</Button>
-                  )}
-                {online.isError && <Alert type="error" message={online.error.message} />}
-              </Space>
-            )}
-          </>
-        )}
-      </Drawer>
-      {billing &&
-        d &&
-        (() => {
-          const route = 'registrations/{id}/transition',
-            all = fieldsFor(route, 'post');
-          const field = { CONFIRM_PAYMENT: 'payment', REFUND: 'refund', CANCEL: 'reason' }[billing];
-          const schema = { properties: { [field]: all.properties![field] }, required: [field] };
-          return (
-            <FormSheet
-              title={billingNames[billing]}
-              schema={schema}
-              initial={{}}
-              close={() => setBilling(null)}
-              submit={async (draft) => {
-                await request('post', route, {
-                  keys: { id: d.id },
-                  body: { action: billing, ...payload(schema, draft) },
-                });
-                await Promise.all(
-                  [
-                    'registration',
-                    'registrations',
-                    'registration-stats',
-                    'dashboard',
-                    'desk',
-                    'registration-payment',
-                  ].map((k) => cache.invalidateQueries({ queryKey: [k] })),
-                );
-              }}
-            >
-              <p>
-                {d.no} · {d.teamName}
-              </p>
-            </FormSheet>
-          );
-        })()}
-      <Modal
-        open={!!action}
-        title={
-          action === 'APPROVE'
-            ? pick(['通过这笔报名？', 'Approve this entry?'])
-            : pick(['驳回这笔报名', 'Reject this entry'])
-        }
-        confirmLoading={review.isPending}
-        okButtonProps={{
-          disabled: d?.status !== 'SUBMITTED' || (action === 'REJECT' && !reason.trim()),
-        }}
-        onOk={() => review.mutate()}
-        onCancel={() => setAction(null)}
-      >
-        <p>
-          {d?.teamName} · {d?.no}
-        </p>
-        {action === 'REJECT' && (
-          <Input.TextArea
-            aria-label={pick(['驳回原因', 'Reason for rejection'])}
-            placeholder={pick(['填写给领队的原因', 'Reason for the team leader'])}
-            maxLength={200}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
+              },
+              {
+                title: pick(['赛事 / 组别', 'Event / division']),
+                render: (_, r) => (
+                  <>
+                    {r.event.name}
+                    <br />
+                    {r.division?.name}
+                  </>
+                ),
+              },
+              { title: pick(['人数', 'Members']), dataIndex: 'memberCount' },
+              { title: pick(['状态', 'Status']), render: (_, r) => <Tag>{names[r.status]}</Tag> },
+              {
+                title: pick(['提交时间', 'Submitted at']),
+                render: (_, r) => formatDateTime(r.submittedAt),
+              },
+            ]}
           />
-        )}
-      </Modal>
-    </PageContainer>
+        </Space>
+        <Drawer
+          rootClassName="event-sheet"
+          width="min(660px,100vw)"
+          open={!!open}
+          title={d?.teamName ?? title}
+          onClose={() => select(null)}
+        >
+          {detail.isError && <Alert message={detail.error.message} type="error" />}
+          {d && (
+            <>
+              <Descriptions
+                column={1}
+                bordered
+                size="small"
+                items={[
+                  [pick(['报名号', 'Entry number']), d.no],
+                  [pick(['状态', 'Status']), names[d.status]],
+                  [
+                    pick(['赛事 / 组别', 'Event / division']),
+                    d.event.name + ' · ' + (d.division?.name ?? '—'),
+                  ],
+                  [pick(['国家地区 / 城市', 'Country / city']), d.country.name + ' · ' + d.city],
+                  [pick(['单位', 'Organization']), d.organization],
+                  [
+                    pick(['领队', 'Leader']),
+                    [
+                      d.leaderName,
+                      d.leaderPhone.countryCode + ' ' + d.leaderPhone.number,
+                      d.leaderEmail,
+                    ].join(' · '),
+                  ],
+                  [pick(['参赛人数', 'Members']), d.memberCount],
+                  [
+                    pick(['需要邀请函', 'Invitation letter requested']),
+                    d.needInvitationLetter ? pick(['是', 'Yes']) : pick(['否', 'No']),
+                  ],
+                  [
+                    pick(['已收金额', 'Amount paid']),
+                    d.paidAmount ? (
+                      <Money amount={d.paidAmount.amount} currency={d.paidAmount.currency} />
+                    ) : (
+                      '—'
+                    ),
+                  ],
+                  [
+                    pick(['退款金额', 'Amount refunded']),
+                    d.refundAmount ? (
+                      <Money amount={d.refundAmount.amount} currency={d.refundAmount.currency} />
+                    ) : (
+                      '—'
+                    ),
+                  ],
+                  [pick(['节目', 'Program']), d.programTitle],
+                  [
+                    pick(['报价（人民币）', 'Quoted fee (CNY)']),
+                    new Intl.NumberFormat(locale, { style: 'currency', currency: 'CNY' }).format(
+                      d.quote.finalBase / 100,
+                    ),
+                  ],
+                  [pick(['备注', 'Notes']), d.remark],
+                  [pick(['审核原因', 'Review reason']), d.rejectReason],
+                  [
+                    pick(['队伍照片', 'Team photo']),
+                    d.teamPhoto?.url ? (
+                      <img src={d.teamPhoto.url} alt="" style={{ maxWidth: 240, maxHeight: 160 }} />
+                    ) : null,
+                  ],
+                  [pick(['队伍简介', 'Team introduction']), d.teamIntro],
+                  [
+                    pick(['队伍档案', 'Team profile']),
+                    d.teamSlug
+                      ? pick([
+                          '已关联独立公开的队伍档案，报名审核不修改其公开资料',
+                          'Linked to an independently published profile; approval does not change its public details',
+                        ])
+                      : pick([
+                          '审核通过只建立内部草稿；公开许可和团队权限分别处理',
+                          'Approval creates an internal draft; publication and team roles are separate',
+                        ]),
+                  ],
+                ].map(([label, children]) => ({ label, children: children ?? '—' }))}
+              />
+              {d.attachments.length > 0 && (
+                <List
+                  header={pick(['报名材料', 'Entry documents'])}
+                  dataSource={d.attachments}
+                  renderItem={(a) => (
+                    <List.Item>
+                      {
+                        <Button type="link" onClick={() => void attachment(a.id)}>
+                          {a.name}
+                        </Button>
+                      }
+                    </List.Item>
+                  )}
+                />
+              )}
+              <Timeline
+                style={{ marginTop: 24 }}
+                items={d.statusLogs.map((log) => ({
+                  children: (
+                    <>
+                      {names[log.status as Entry['status']] ?? log.status} ·{' '}
+                      {formatDateTime(log.at)} {log.remark}
+                    </>
+                  ),
+                }))}
+              />
+              {d.status === 'SUBMITTED' && can('registration:process') && (
+                <Space>
+                  <Button type="primary" onClick={() => setAction('APPROVE')}>
+                    {pick(['通过审核', 'Approve'])}
+                  </Button>
+                  <Button
+                    danger
+                    onClick={() => {
+                      setReason('');
+                      setAction('REJECT');
+                    }}
+                  >
+                    {pick(['驳回', 'Reject'])}
+                  </Button>
+                </Space>
+              )}
+              <PaymentRecords id={d.id} type="registrations" status={d.status} />
+              {d.teamId && can('registration:process') && can('result:write') && (
+                <RegistrationPublication key={d.id} entry={d} />
+              )}
+              {['CONFIRMED', 'AWAITING_PAYMENT'].includes(d.status) && (
+                <section style={{ margin: '24px 0' }}>
+                  <h3>{pick(['赛后资料', 'Post-event documents'])}</h3>
+                  <DocumentList
+                    route="registrations/{id}/documents"
+                    keys={{ id: d.id }}
+                    permission="registration:process"
+                    purpose="REGISTRATION_DOCUMENT"
+                    accept="application/pdf,image/jpeg,image/png,audio/mpeg,audio/mp4,.m4a"
+                    kinds={[
+                      { value: 'CERTIFICATE', label: ['获奖证书', 'Certificate'] },
+                      { value: 'JUDGE_AUDIO', label: ['评委录音点评', 'Judge recording'] },
+                      { value: 'OTHER', label: ['其他资料', 'Other'] },
+                    ]}
+                    hint={[
+                      '上传后领队会收到通知，可在官网“我的报名”下载（私有文件，链接 5 分钟有效）。',
+                      'The team leader is notified and downloads from My registrations (private, 5-minute links).',
+                    ]}
+                  />
+                </section>
+              )}
+              {can('registration:process') && (
+                <Space wrap>
+                  {d.status === 'AWAITING_PAYMENT' &&
+                    online.isSuccess &&
+                    !online.data?.some((p) => p.blocksOffline) && (
+                      <Button type="primary" onClick={() => setBilling('CONFIRM_PAYMENT')}>
+                        {billingNames.CONFIRM_PAYMENT}
+                      </Button>
+                    )}
+                  {['SUBMITTED', 'AWAITING_PAYMENT'].includes(d.status) && (
+                    <Button onClick={() => setBilling('CANCEL')}>{billingNames.CANCEL}</Button>
+                  )}
+                  {d.status === 'CONFIRMED' &&
+                    d.paidAmount &&
+                    online.isSuccess &&
+                    !online.data?.some((p) => p.blocksOffline) && (
+                      <Button onClick={() => setBilling('REFUND')}>{billingNames.REFUND}</Button>
+                    )}
+                  {online.isError && <Alert type="error" message={online.error.message} />}
+                </Space>
+              )}
+            </>
+          )}
+        </Drawer>
+        {billing &&
+          d &&
+          (() => {
+            const route = 'registrations/{id}/transition',
+              all = fieldsFor(route, 'post');
+            const field = { CONFIRM_PAYMENT: 'payment', REFUND: 'refund', CANCEL: 'reason' }[
+              billing
+            ];
+            const schema = { properties: { [field]: all.properties![field] }, required: [field] };
+            return (
+              <FormSheet
+                title={billingNames[billing]}
+                schema={schema}
+                initial={{}}
+                close={() => setBilling(null)}
+                submit={async (draft) => {
+                  await request('post', route, {
+                    keys: { id: d.id },
+                    body: { action: billing, ...payload(schema, draft) },
+                  });
+                  await Promise.all(
+                    [
+                      'registration',
+                      'registrations',
+                      'registration-stats',
+                      'dashboard',
+                      'desk',
+                      'registration-payment',
+                    ].map((k) => cache.invalidateQueries({ queryKey: [k] })),
+                  );
+                }}
+              >
+                <p>
+                  {d.no} · {d.teamName}
+                </p>
+              </FormSheet>
+            );
+          })()}
+        <Modal
+          open={!!action}
+          title={
+            action === 'APPROVE'
+              ? pick(['通过这笔报名？', 'Approve this entry?'])
+              : pick(['驳回这笔报名', 'Reject this entry'])
+          }
+          confirmLoading={review.isPending}
+          okButtonProps={{
+            disabled: d?.status !== 'SUBMITTED' || (action === 'REJECT' && !reason.trim()),
+          }}
+          onOk={() => review.mutate()}
+          onCancel={() => setAction(null)}
+        >
+          <p>
+            {d?.teamName} · {d?.no}
+          </p>
+          {action === 'APPROVE' && (
+            <p>
+              {pick([
+                '仅通过报名与名额审核，不公开队照、简介，也不授予团队管理权限。',
+                'Approves entry and quota only. Photos, introductions and team management roles require separate decisions.',
+              ])}
+            </p>
+          )}
+          {action === 'REJECT' && (
+            <Input.TextArea
+              aria-label={pick(['驳回原因', 'Reason for rejection'])}
+              placeholder={pick(['填写给领队的原因', 'Reason for the team leader'])}
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+        </Modal>
+      </PageContainer>
+    </div>
+  );
+}
+
+export function RegistrationsPage() {
+  const { me } = useAuth();
+  const [params] = useSearchParams();
+  return (
+    <RegistrationWorkspace
+      key={
+        navigationOwner(me) +
+        ':' +
+        (params.get('eventId') ?? '') +
+        ':' +
+        (params.get('status') ?? '')
+      }
+    />
   );
 }

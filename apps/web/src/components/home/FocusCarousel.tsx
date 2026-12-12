@@ -69,7 +69,7 @@ function Cta({ link, label }: { link: BannerItem['link']; label: string }) {
 
 /**
  * 焦点轮播（后台“轮播图”：赛事、新闻、公告、商品、培训宣传等）。PC 和手机各一套图；
- * 按 8 拍（4 秒）自动切换，指示器是一排点阵（docs/04 §5.1 ②）。
+ * 按 8 拍（4 秒）自动切换，指示器是一排点阵。
  */
 export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
   const t = useTranslations('home');

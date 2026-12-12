@@ -17,7 +17,7 @@ import { StatusStamp } from '../brand/StatusStamp';
 import { canCancelEntry, ENTRY_STAMP } from './entry-status';
 import { useConfirm } from '@xmarching/community-ui';
 
-/** 赛事报名：每条报名是一张票根，状态是印章（docs/04 §5.3） */
+/** 赛事报名：每条报名是一张票根，状态是印章 */
 function EventRegistrations() {
   const errorText = useErrorText();
   const t = useTranslations('registration');

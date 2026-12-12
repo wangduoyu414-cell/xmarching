@@ -1,18 +1,18 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, type ReactNode } from 'react';
 import { disabledFeature, errorText } from '@/lib/client';
-import { loginHref } from '@/lib/session';
+import { loginHref, loginReturnPath } from '@/lib/session';
 
 /** 空状态和出错用的日场插画（官网 public/art/empty，同一域名下直接引用） */
 const ART = {
-  empty: '/art/empty/no-results.webp',
+  empty: '/editions/2a84f70/art/empty/no-results.webp',
   lost: '/art/empty/not-found.webp',
   paused: '/art/empty/maintenance.webp',
   messages: '/art/empty/no-messages.webp',
   registrations: '/art/empty/no-registration.webp',
-  success: '/art/empty/success.webp',
+  success: '/editions/2a84f70/art/empty/success.webp',
 } as const;
 
 export function Illustration({
@@ -78,17 +78,34 @@ export function LoginCard({
   body?: string;
   returnPath?: string;
 }) {
-  const pathname = usePathname();
   return (
     <div className="card mx-4 mt-6 px-5 py-6">
       <p className="title text-lg">{title}</p>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         {body ?? '学堂和官网用同一个账号。登录后会回到这里。'}
       </p>
-      <a href={loginHref(returnPath ?? pathname)} className="btn btn-flag mt-5">
-        登录
-      </a>
+      {returnPath ? (
+        <a href={loginHref(returnPath)} className="btn btn-flag mt-5">
+          登录
+        </a>
+      ) : (
+        <Suspense
+          fallback={<span className="mt-5 block text-sm text-muted">正在准备登录入口…</span>}
+        >
+          <ContextLoginLink />
+        </Suspense>
+      )}
     </div>
+  );
+}
+
+/** Same finite return context as the global header; no arbitrary query forwarding. */
+function ContextLoginLink() {
+  const path = loginReturnPath(usePathname(), useSearchParams());
+  return (
+    <a href={loginHref(path)} className="btn btn-flag mt-5">
+      登录
+    </a>
   );
 }
 

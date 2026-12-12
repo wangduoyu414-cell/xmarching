@@ -19,6 +19,7 @@ const INQUIRY_STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 const DATE_FMT = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
   month: 'numeric',
   day: 'numeric',
   hour: '2-digit',
@@ -95,7 +96,7 @@ export function InquiriesPanel({ events }: { events: MyEvent[] }) {
             成绩问询（认证领队）
           </h2>
           <p className="mt-0.5 text-xs text-muted">
-            私密通道仅向组委会可见；答复将在规定工作日内回到此处，不会公开原问询正文。
+            原问询仅本团符合条件的认证领队和获授权的组委会人员可见。提交后可在这里查看答复期限和回复。
           </p>
         </div>
         {confirmedEvents.length > 0 && (
@@ -186,7 +187,7 @@ export function InquiriesPanel({ events }: { events: MyEvent[] }) {
                 </div>
                 <p className="mt-1.5 whitespace-pre-line text-muted">{inq.question}</p>
                 <p className="mt-1.5 font-num text-xs text-faint">
-                  提交于 {DATE_FMT.format(new Date(inq.createdAt))} · 预计最晚答复{' '}
+                  提交于 {DATE_FMT.format(new Date(inq.createdAt))} · 答复期限（北京时间）{' '}
                   {DATE_FMT.format(new Date(inq.answerDueAt))}
                 </p>
                 {inq.answer && (

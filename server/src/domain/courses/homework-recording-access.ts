@@ -133,6 +133,26 @@ export class HomeworkRecordingAccess {
     });
   }
 
+  /** Explicit binding withdrawal stops linked collections, without changing retention or attempts. */
+  async revokeCollectedRecordings(tx: GraphTx, bindingId: string) {
+    const requests = await tx.guardianRequest.findMany({
+      where: { bindingId, kind: 'HOMEWORK_RECORDING' },
+      select: { id: true },
+    });
+    if (requests.length) {
+      const where = {
+        recordingConsentId: { in: requests.map((request) => request.id) },
+        recordingRevokedAt: null,
+      };
+      const data = { recordingRevokedAt: new Date() };
+      await tx.homeworkSubmission.updateMany({
+        where,
+        data,
+      });
+      await tx.homeworkExpiredAttempt.updateMany({ where, data });
+    }
+  }
+
   // Called inside the family transaction as well as the student's offline choice. Lock the
   // assignment while checking its current scope, attempt limit and the single active request.
   async recordingTarget(
@@ -210,6 +230,9 @@ export class HomeworkRecordingAccess {
   }
 
   async submissionAccess(tx: GraphTx, p: Principal, id: string) {
+    // Match family withdrawal's user-before-assignment lock order. An approved read must not
+    // create a new collection after withdrawal has already marked the existing collections.
+    if (p.typ === 'user') await tx.$queryRaw`SELECT id FROM users WHERE id=${p.id} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
     const h = await this.row(tx, id);
     if (p.typ !== 'user' || !(await this.member(tx, p.id, h))) throw new BizException('FORBIDDEN');

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { Link, usePathname } from '@/i18n/navigation';
 import { isValidEmail, isValidPhone } from '@/lib/account-rules';
 import { api, call } from '@/lib/client';
+import { publicLoginHref } from '@/lib/public-return';
 import { useMe } from '@/lib/session';
 import type { ArticlePreview, EnrollmentView } from '@/lib/types';
 import { useErrorText } from '../account/errors';
@@ -43,7 +44,15 @@ const EMPTY: Participant = { name: '', birthDate: '', gender: '', idType: '', id
  * 培训、研学在线报名（11 月调整“活动报名表”）：联系人、电话、人数；活动要求逐人登记时按人数填写
  * 学员信息（证件号加密保存）。提交后给出报名号，在“我的 → 报名记录 → 活动报名”里查看。
  */
-export function EnrollmentForm({ articleId, activity }: { articleId: string; activity: Activity }) {
+export function EnrollmentForm({
+  articleId,
+  activity,
+  listQuery,
+}: {
+  articleId: string;
+  activity: Activity;
+  listQuery: Record<string, string>;
+}) {
   const t = useTranslations('enroll');
   const tf = useTranslations('form');
   const locale = useLocale();
@@ -154,7 +163,7 @@ export function EnrollmentForm({ articleId, activity }: { articleId: string; act
         <p className="mt-2 text-sm text-muted">{loading ? t('checking') : t('loginFirst')}</p>
         {!loading && (
           <Link
-            href={`/login?from=${encodeURIComponent(pathname + '#enroll')}`}
+            href={publicLoginHref(pathname, new URLSearchParams(listQuery), '#enroll')}
             className="btn btn-flag mt-5"
           >
             {t('login')}

@@ -1,9 +1,10 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
-import { BookOpen, Bot, Send, UserCheck } from 'lucide-react';
+import { BookOpen, Bot, Send } from 'lucide-react';
 import { useState } from 'react';
+import { HandoffPanel } from './HandoffPanel';
 import { AppBar } from '@/components/AppBar';
 import { LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
@@ -50,6 +51,11 @@ const isOffline = (err: unknown) =>
  * 明确标注 AI 身份与引用来源。
  */
 export function CompanionView({ initialLessonId }: { initialLessonId?: string }) {
+  const { me } = useMe();
+  return <CompanionSession key={me?.id ?? 'guest'} initialLessonId={initialLessonId} />;
+}
+
+function CompanionSession({ initialLessonId }: { initialLessonId?: string }) {
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const learning = useMyLearning(me);
@@ -63,25 +69,11 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [streamErr, setStreamErr] = useState('');
-  const [handoffReason, setHandoffReason] = useState('希望能请带队老师针对我的练习节奏再点拨一下');
-
   const usage = useQuery({
-    queryKey: ['companion-usage'],
+    queryKey: ['companion-usage', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/companion/usage')),
     enabled: Boolean(me),
     retry: false,
-  });
-
-  const handoff = useMutation({
-    mutationFn: () => {
-      if (!sessionId) throw new Error('请先向伴学发起一次提问');
-      return call(() =>
-        api.POST('/api/v1/companion/handoff', {
-          params: { header: { 'Idempotency-Key': idempotencyKey() } },
-          body: { sessionId, reason: handoffReason.trim() || '请求老师答疑' },
-        }),
-      );
-    },
   });
 
   /** 切换关联课时（含通用问答）：重置会话，避免把课时会话与通用会话的 sessionId 混发 */
@@ -91,7 +83,6 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
     setSessionId(null);
     setTurns([]);
     setStreamErr('');
-    handoff.reset();
   };
 
   /** 通用问答：普通 JSON 接口，一次返回回答与引用 */
@@ -404,40 +395,8 @@ export function CompanionView({ initialLessonId }: { initialLessonId?: string })
         {sessionId && !lessonId && (
           <p className="text-xs text-faint">选好具体的课时，才能请这门课的老师答疑。</p>
         )}
-        {sessionId && lessonId && (
-          <section className="card-flat space-y-2.5 p-4 text-sm">
-            <p className="flex items-center gap-1.5 font-semibold text-navy">
-              <UserCheck aria-hidden="true" className="size-4" />
-              想请老师看看？
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={handoffReason}
-                aria-label="想请老师看什么"
-                onChange={(e) => setHandoffReason(e.target.value)}
-                maxLength={200}
-                className="h-9 min-w-[14rem] flex-1 rounded-[3px] border border-line bg-white px-3 text-xs"
-              />
-              <button
-                type="button"
-                disabled={handoff.isPending || handoff.isSuccess}
-                onClick={() => handoff.mutate()}
-                className="btn btn-navy btn-sm h-9 disabled:opacity-50"
-              >
-                {handoff.isSuccess
-                  ? '已发给老师'
-                  : handoff.isPending
-                    ? '正在发给老师…'
-                    : '请老师答疑'}
-              </button>
-            </div>
-            {handoff.isError && <p className="text-xs text-zhu">{errorText(handoff.error)}</p>}
-            {handoff.isSuccess && (
-              <p className="text-xs text-lv-deep">
-                已经把这段对话发给老师。老师回复后会通知你，也可以在“我的 → 请老师答疑”里看。
-              </p>
-            )}
-          </section>
+        {sessionId && lessonId && me && !streaming && (
+          <HandoffPanel key={me.id + ':' + sessionId} sessionId={sessionId} studentId={me.id} />
         )}
       </div>
     </main>

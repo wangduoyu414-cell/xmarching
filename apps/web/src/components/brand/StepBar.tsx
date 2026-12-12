@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 
 /**
- * 步骤条：像行进图谱的 SET 1、SET 2……（docs/04 §2.2 队形点阵的“步骤条”用法）。
+ * 步骤条：像行进图谱的 SET 1、SET 2……。
  * 已走过的点实心字标蓝，当前点旗红，后面的点空心。
  */
 export function StepBar({ steps, current }: { steps: string[]; current: number }) {

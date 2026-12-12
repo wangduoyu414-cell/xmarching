@@ -14,7 +14,7 @@ import { formatMoney } from '@/lib/currency';
 import { fileSize } from '@/lib/file-size';
 import type { EntryStatus } from '@/lib/types';
 import { useErrorText } from '../account/errors';
-import { MePanel } from '../account/MeShell';
+import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { StatusStamp } from '../brand/StatusStamp';
 import { StepBar } from '../brand/StepBar';
@@ -59,10 +59,12 @@ export function RegistrationDetailView({ no }: { no: string }) {
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const { currencies } = useCurrency();
-  const key = ['registration', no];
+  const key = ['registration', no, useCurrentUser().id, locale];
   const entry = useQuery({
     queryKey: key,
-    queryFn: () => call(() => api.GET('/api/v1/registrations/{no}', { params: { path: { no } } })),
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/registrations/{no}', { params: { path: { no } }, signal })),
+    gcTime: 0,
   });
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
@@ -76,7 +78,7 @@ export function RegistrationDetailView({ no }: { no: string }) {
         <Loader2 className="size-8 animate-spin" aria-hidden="true" />
       </div>
     );
-  if (!entry.data)
+  if (entry.isError || !entry.data)
     return (
       <div className="text-center">
         <EmptyState text={entry.error ? errorText(entry.error) : t('notFound')} />

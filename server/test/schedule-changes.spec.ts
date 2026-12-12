@@ -46,7 +46,7 @@ const receipt = {
   supersededAt: null,
   notifiedAt: null,
 };
-function fixture() {
+function fixture(currentEvent = event) {
   const tx = {
     $queryRaw: jest.fn(),
     user: {
@@ -65,6 +65,8 @@ function fixture() {
     },
     eventScheduleChange: {
       create: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([{ ...change, receipts: [receipt] }]),
+      count: jest.fn().mockResolvedValue(1),
       findFirst: jest.fn().mockResolvedValue({ ...change, receipts: [receipt] }),
     },
     eventScheduleReceipt: {
@@ -78,7 +80,7 @@ function fixture() {
   const send = jest.fn().mockResolvedValue({ jobId: null });
   const service = new EventScheduleChanges(
     { client: { ...tx, $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } } as never,
-    { row: jest.fn().mockResolvedValue(event) } as never,
+    { row: jest.fn().mockResolvedValue(currentEvent) } as never,
     { send } as never,
     { write: jest.fn() } as never,
   );
@@ -159,6 +161,33 @@ test('only the addressed receipt is acknowledged and replay preserves its origin
     where: { changeId_registrationId: { registrationId: entry.id, changeId: change.id } },
     data: { acknowledgedAt: expect.any(Date) },
   });
+});
+test('archive keeps history but closes pending work on both sides and rejects writes', async () => {
+  const { tx, service, send } = fixture({ ...event, status: 'ARCHIVED' });
+  const [view] = await service.mine(entry.no, principal.id, 'en');
+  expect(view).toMatchObject({ canAcknowledge: false, acknowledgedAt: null, supersededAt: null });
+  const list = await service.list(event.id, { page: 1, pageSize: 10 }, 'en');
+  expect(list.items[0].recipients[0]).toMatchObject({ no: entry.no, canAcknowledge: false });
+  const error = { code: 'INVALID_STATE_TRANSITION' };
+  await expect(service.acknowledge(entry.no, change.id, principal)).rejects.toMatchObject(error);
+  await expect(
+    service.notify(event.id, change.id, { adminId: 'admin', ip: '', ua: '' }),
+  ).rejects.toMatchObject(error);
+  expect(send).not.toHaveBeenCalled();
+  expect(tx.eventScheduleReceipt.update).not.toHaveBeenCalled();
+});
+test('only current receipts are actionable, independently of inbox delivery', async () => {
+  const { tx, service } = fixture();
+  tx.eventScheduleReceipt.findMany.mockResolvedValueOnce([
+    receipt,
+    { ...receipt, notifiedAt: new Date() },
+    { ...receipt, acknowledgedAt: new Date() },
+    { ...receipt, supersededAt: new Date() },
+    { ...receipt, teamId: 'other' },
+    { ...receipt, change: { ...change, createdAt: new Date(0) } },
+  ]);
+  const views = await service.mine(entry.no, principal.id, 'en');
+  expect(views.map((view) => view.canAcknowledge)).toEqual([true, true, false, false]);
 });
 test('inbox targets the registering account regardless of follows and never marks a disabled delivery as sent', async () => {
   const { tx, send, service } = fixture();

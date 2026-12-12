@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * 节目页（思维导图 #25 完整节目视频、点赞、投票，#28 收藏）：播放器最大，下方像转播字幕条写节目、
- * 队伍、赛事；再是点赞、收藏、投票和同一赛事的其他节目（docs/04 §5.4）。
+ * 队伍、赛事；再是点赞、收藏、投票和同一赛事的其他节目。
  */
 export default async function WorkPage({ params }: Props) {
   const { locale, id } = await params;

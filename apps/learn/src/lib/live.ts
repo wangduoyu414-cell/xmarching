@@ -1,7 +1,7 @@
 /**
  * 学堂直播（09 §4.2、WP2.9 / FR-56）：直播课表与场次详情。
  * 时间一律按北京时间（Asia/Shanghai）展示。服务端入场票据有 MOCK 与 TRTC 两种结构，
- * 但学堂还没有接入任何音视频 SDK，见 LIVE_AV_ENABLED。
+ * 音视频适配层默认关闭，见 LIVE_AV_ENABLED。
  */
 import { useQuery } from '@tanstack/react-query';
 import type { ResponseData, Schemas } from '@xmarching/api-types';
@@ -23,9 +23,9 @@ export const LIVE_STATUS: Record<LiveSession['status'], { label: string; tone: s
 };
 
 /**
- * 学堂能不能收发音视频。现在没有接入 TRTC 等 SDK，所以是 false：无论服务端票据是 MOCK 还是 TRTC，
+ * 音视频仍保持关闭，只有受控验收通过后才能启用：无论服务端票据是 MOCK 还是 TRTC，
  * 直播间都按“同步课堂（无音视频）”显示，不出现“实时音视频”、举手连麦/上麦和老师端连麦控场；
- * 签到、弹幕、随堂测、同步课件照常。将来接入音视频时只改这一处，并补上推拉流实现（B11）。
+ * 签到、弹幕、随堂测、同步课件照常。TRTC 按需加载适配器不代表已完成真实音视频验收。
  */
 export const LIVE_AV_ENABLED: boolean = false;
 

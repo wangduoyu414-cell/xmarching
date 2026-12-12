@@ -9,6 +9,9 @@ import { I18nProvider, useI18n } from './i18n';
 import { menuLeaves, type MenuNode } from './menu';
 import { lazyPage, RouteScroll } from './LazyPage';
 
+const DailyContentPage = lazyPage(() =>
+  import('./pages/DailyContentPage').then((m) => m.DailyContentPage),
+);
 const IndustryReportsPage = lazyPage(() =>
   import('./ecosystem/IndustryReportsPage').then((m) => m.IndustryReportsPage),
 );
@@ -124,10 +127,15 @@ const RolesPage = lazyPage(() => import('./pages/RolesPage').then((m) => m.Roles
 const SecurityPage = lazyPage(() => import('./pages/SecurityPage').then((m) => m.SecurityPage));
 const NotFoundPage = lazyPage(() => import('./pages/StatusPages').then((m) => m.NotFoundPage));
 const DeskPage = lazyPage(() => import('./management/DeskPage').then((m) => m.DeskPage));
+const ResultsDesk = lazyPage(() =>
+  import('./management/results/ResultsDesk').then((m) => m.ResultsDesk),
+);
 const MarketingDesk = lazyPage(() => import('./management/Marketing').then((m) => m.MarketingDesk));
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
-const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
+const READY_PAGES: Partial<Record<string, (node: MenuNode) => ReactNode>> = {
+  '/content/daily': () => <DailyContentPage />,
+  '/review/results': (node) => <ResultsDesk name={node.name} />,
   '/ecosystem/industry-reports': () => <IndustryReportsPage />,
   '/ecosystem/elections': () => <ElectionsPage />,
   '/ecosystem/knowledge': () => <KnowledgePage />,
@@ -187,7 +195,7 @@ function pageFor(node: MenuNode) {
   const ready = READY_PAGES[node.path];
   return (
     <RequirePermission permission={node.permission}>
-      {ready ? ready() : <DeskPage key={node.path} node={node} />}
+      {ready ? ready(node) : <DeskPage key={node.path} node={node} />}
     </RequirePermission>
   );
 }

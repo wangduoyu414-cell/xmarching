@@ -7,7 +7,12 @@ import { pageResult } from '../../common/pagination';
 import { AiSource, CompanionProviders } from '../../infra/companion-provider';
 import { CommunityProviders } from '../../infra/community-providers';
 import { Jobs } from '../../jobs/jobs';
-import { CompanionSession, CompanionTurn, CompanionHandoff } from '../../generated/prisma/client';
+import {
+  CompanionSession,
+  CompanionTurn,
+  CompanionHandoff,
+  Prisma,
+} from '../../generated/prisma/client';
 import { Principal } from '../auth/sessions';
 import { lockConfiguration } from '../site/configuration';
 import { GraphAccess, GraphTx } from './graph-access';
@@ -18,6 +23,7 @@ import { activeRoles } from './identity';
 import { liveScopes } from './live-access';
 import { analyticsEnabled, recordActivity } from './activity-facts';
 import { certifiedCommunityUser } from './community-scope';
+import { handoffScope, sameSelection, shareableTurn } from './companion-handoff';
 import { schoolRecord } from './school-access';
 import { CompanionMessageInputDto, CompanionHandoffInputDto } from './live.dto';
 import {
@@ -90,7 +96,7 @@ export class Companion implements OnApplicationBootstrap {
       provider: m.provider,
       label: 'AI' as const,
       status: valid ? m.status : 'NO_EVIDENCE',
-      canHandoff: s.mode === 'LESSON',
+      canHandoff: s.mode === 'LESSON' && shareableTurn(m.status),
       createdAt: m.createdAt.toISOString(),
     };
   }
@@ -297,17 +303,28 @@ export class Companion implements OnApplicationBootstrap {
         const turns = id
           ? await tx.companionTurn.findMany({
               where: { sessionId: s.id },
-              orderBy: { createdAt: 'asc' },
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
               take: 100,
             })
           : [];
         items.push({
           ...schoolRecord(s),
+          ...(id && s.mode === 'LESSON'
+            ? {
+                handoffRecipients: await this.teachers(tx, s),
+                alreadyHandedOff: Boolean(
+                  await tx.companionHandoff.findUnique({
+                    where: { sessionId: s.id },
+                    select: { id: true },
+                  }),
+                ),
+              }
+            : {}),
           ...(s.lessonId ? { lessonId: s.lessonId } : {}),
           mode: s.mode,
           status: s.status,
           expiresAt: s.expiresAt.toISOString(),
-          turns: await Promise.all(turns.map((m) => this.viewTurn(tx, m, s, ctx.lesson))),
+          turns: await Promise.all(turns.reverse().map((m) => this.viewTurn(tx, m, s, ctx.lesson))),
         });
       }
       return id
@@ -357,7 +374,17 @@ export class Companion implements OnApplicationBootstrap {
       const { s } = await this.session(tx, p, input.sessionId);
       if (s.mode !== 'LESSON') throw new BizException('INVALID_STATE_TRANSITION');
       const old = await tx.companionHandoff.findUnique({ where: { sessionId: s.id } });
-      if (old)
+      const reason = companionPlain(input.reason);
+      if (!reason) throw new BizException('VALIDATION_FAILED');
+      if (old) {
+        const scope = handoffScope(old);
+        if (
+          !scope ||
+          old.reason !== reason ||
+          !sameSelection(scope.turns, input.turnIds) ||
+          !sameSelection(scope.recipients, input.teacherUserIds)
+        )
+          throw new BizException('VERSION_CONFLICT');
         return {
           taskId: old.id,
           sessionId: s.id,
@@ -365,21 +392,34 @@ export class Companion implements OnApplicationBootstrap {
           version: old.version,
           ...(old.teacherUserId ? { teacherUserId: old.teacherUserId } : {}),
         };
-      const reason = companionPlain(input.reason);
-      if (!reason || !(await tx.companionTurn.count({ where: { sessionId: s.id } })))
+      }
+      const turns = await tx.companionTurn.findMany({
+        where: { sessionId: s.id, userId: s.userId, id: { in: input.turnIds } },
+        select: { id: true, status: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      if (
+        !turns.length ||
+        turns.length !== input.turnIds.length ||
+        turns.some((t) => !shareableTurn(t.status))
+      )
         throw new BizException('VALIDATION_FAILED');
-      const teachers = await this.teachers(tx, s),
-        teacherUserId = teachers[0]?.id,
-        row = await tx.companionHandoff.create({
-          data: {
-            id: ulid(),
-            sessionId: s.id,
-            userId: s.userId,
-            reason,
-            teacherUserId,
-            status: teacherUserId ? 'ASSIGNED' : 'PENDING',
-          },
-        });
+      const eligible = new Set((await this.teachers(tx, s)).map((t) => t.id));
+      if (!input.teacherUserIds.length || input.teacherUserIds.some((id) => !eligible.has(id)))
+        throw new BizException('FORBIDDEN');
+      const teacherUserId = input.teacherUserIds[0];
+      const row = await tx.companionHandoff.create({
+        data: {
+          id: ulid(),
+          sessionId: s.id,
+          userId: s.userId,
+          reason,
+          teacherUserId,
+          sharedTurnIds: turns.map((t) => t.id),
+          recipientIds: input.teacherUserIds,
+          status: 'ASSIGNED',
+        },
+      });
       await this.graph.log(tx, p, actor, 'companion.handoff', 'companion_handoffs', row.id, null, {
         sessionId: s.id,
         status: row.status,
@@ -393,17 +433,22 @@ export class Companion implements OnApplicationBootstrap {
       };
     });
   }
-  private async task(tx: GraphTx, p: Principal, id: string) {
-    const r = await tx.companionHandoff.findUnique({ where: { id } });
+  private async task(tx: GraphTx, p: Principal, id: string, loaded?: CompanionHandoff) {
+    const r = loaded ?? (await tx.companionHandoff.findUnique({ where: { id } }));
     if (!r) throw new BizException('NOT_FOUND');
+    const scope = handoffScope(r);
+    if (!scope || r.status === 'CANCELLED') throw new BizException('NOT_FOUND');
     const ctx = await this.session(tx, p, r.sessionId, false);
+    if (ctx.s.userId !== r.userId || ctx.s.mode !== 'LESSON') throw new BizException('NOT_FOUND');
     if (
       p.typ !== 'admin' &&
       p.id !== r.userId &&
-      (p.id !== r.teacherUserId || !(await this.teachers(tx, ctx.s)).some((t) => t.id === p.id))
+      (!scope.recipients.includes(p.id) ||
+        p.id !== r.teacherUserId ||
+        !(await this.teachers(tx, ctx.s)).some((t) => t.id === p.id))
     )
       throw new BizException('FORBIDDEN');
-    return { r, ...ctx };
+    return { r, scope, ...ctx };
   }
   private async taskView(tx: GraphTx, r: CompanionHandoff) {
     const u = await tx.user.findUniqueOrThrow({ where: { id: r.userId } }),
@@ -423,29 +468,19 @@ export class Companion implements OnApplicationBootstrap {
       if (id) {
         const ctx = await this.task(tx, p, id),
           turns = await tx.companionTurn.findMany({
-            where: { sessionId: ctx.s.id },
-            orderBy: { createdAt: 'asc' },
-            take: 100,
+            where: { sessionId: ctx.s.id, userId: ctx.r.userId, id: { in: ctx.scope.turns } },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           });
+        if (turns.length !== ctx.scope.turns.length || turns.some((t) => !shareableTurn(t.status)))
+          throw new BizException('NOT_FOUND');
         return {
           ...(await this.taskView(tx, ctx.r)),
           turns: await Promise.all(turns.map((m) => this.viewTurn(tx, m, ctx.s, ctx.lesson))),
         };
       }
-      if (p.typ === 'admin') {
-        const where = q.status ? { status: q.status } : {};
-        const [rows, total] = await Promise.all([
-          tx.companionHandoff.findMany({
-            where,
-            orderBy: { createdAt: 'desc' },
-            skip: (q.page - 1) * q.pageSize,
-            take: q.pageSize,
-          }),
-          tx.companionHandoff.count({ where }),
-        ]);
-        return pageResult(await Promise.all(rows.map((r) => this.taskView(tx, r))), total, q);
-      }
       const where = {
+          sharedTurnIds: { not: Prisma.DbNull },
+          recipientIds: { not: Prisma.DbNull },
           ...(q.status ? { status: q.status } : {}),
           ...(p.typ === 'user' ? { OR: [{ userId: p.id }, { teacherUserId: p.id }] } : {}),
         },
@@ -453,7 +488,7 @@ export class Companion implements OnApplicationBootstrap {
         visible = [];
       for (const r of rows)
         try {
-          await this.task(tx, p, r.id);
+          await this.task(tx, p, r.id, r);
           visible.push(r);
         } catch (e) {
           if (
@@ -476,21 +511,23 @@ export class Companion implements OnApplicationBootstrap {
   async assignees(p: Principal, id: string) {
     return this.run(p, false, async (tx) => {
       if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
-      return this.teachers(tx, (await this.task(tx, p, id)).s);
+      const { s, scope } = await this.task(tx, p, id);
+      return (await this.teachers(tx, s)).filter((t) => scope.recipients.includes(t.id));
     });
   }
   async assign(p: Principal, id: string, input: CompanionAssignDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
       if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
-      const { r, s } = await this.task(tx, p, id);
+      const { r, s, scope } = await this.task(tx, p, id);
       if (r.version !== input.version) throw new BizException('VERSION_CONFLICT');
       if (
+        !scope.recipients.includes(input.teacherUserId) ||
         !['PENDING', 'ASSIGNED'].includes(r.status) ||
         !(await this.teachers(tx, s)).some((t) => t.id === input.teacherUserId)
       )
         throw new BizException('FORBIDDEN');
       const row = await tx.companionHandoff.update({
-        where: { id },
+        where: { id, version: input.version },
         data: { teacherUserId: input.teacherUserId, status: 'ASSIGNED', version: { increment: 1 } },
       });
       await this.graph.log(
@@ -520,7 +557,7 @@ export class Companion implements OnApplicationBootstrap {
       )
         throw new BizException('POLICY_DENIED', 403, { reason: 'CONTENT_REVIEW_FAILED' });
       const row = await tx.companionHandoff.update({
-        where: { id },
+        where: { id, version: input.version, teacherUserId: p.id },
         data: { reply: text, status: 'RESOLVED', version: { increment: 1 } },
       });
       await this.graph.log(

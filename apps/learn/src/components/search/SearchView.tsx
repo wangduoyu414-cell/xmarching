@@ -1,5 +1,6 @@
 'use client';
 
+import { useCommunityWrites } from '@/lib/features';
 import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import {
@@ -61,6 +62,7 @@ function saveRecent(list: string[]) {
  */
 export function SearchView({ q, type }: { q: string; type?: SearchType }) {
   const router = useRouter();
+  const canAsk = useCommunityWrites();
   const [text, setText] = useState(q);
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
@@ -231,11 +233,17 @@ export function SearchView({ q, type }: { q: string; type?: SearchType }) {
           ) : (
             <Empty
               title="没有找到"
-              body="换个说法试试；也可以去社区提问，写清声部、水平和场景。"
+              body={
+                canAsk
+                  ? '可以换个说法，或去社区提问，写清声部、水平和场景。'
+                  : '可以换个关键词，或浏览社区已公开的问答。'
+              }
               action={
-                <Link href="/community/ask" className="btn btn-navy btn-sm">
-                  去提问
-                </Link>
+                canAsk && (
+                  <Link href="/community/ask" className="btn btn-navy btn-sm">
+                    去提问
+                  </Link>
+                )
               }
             />
           )}

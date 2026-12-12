@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { useListReturn } from '../useListReturn';
+import { navigationOwner } from '../navigation-memory';
 import { PageContainer } from '@ant-design/pro-components';
 import { Alert, App, Button, Card, Form, Space } from 'antd';
 import { useState } from 'react';
@@ -8,16 +11,42 @@ import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { useRetryKey } from './shared';
 import { Inbox } from './OperationsPage';
+import { EventDutyImpact } from './EventDutyImpact';
 export function EventOperationsPage() {
+  const [context, setContext, owner] = useListReturn('event-operations', { id: '' });
+  return (
+    <EventOperationsWorkspace
+      key={owner + ':' + context.id}
+      id={context.id}
+      selectEvent={(id) => setContext({ id })}
+    />
+  );
+}
+function EventOperationsWorkspace({
+  id,
+  selectEvent,
+}: {
+  id: string;
+  selectEvent: (id: string) => void;
+}) {
   const { pick, locale } = useI18n(),
-    { can } = useAuth(),
+    { can, me } = useAuth(),
     { message } = App.useApp(),
     retry = useRetryKey();
-  const [id, setId] = useState(''),
-    [draft, setDraft] = useState<Row>(),
+  const [edited, setDraft] = useState<Row>(),
     [busy, setBusy] = useState(false),
     [revision, setRevision] = useState(0);
   const route = 'events/{id}/operations';
+  // Persist only the selected event ID; returning always reads the current server record.
+  const settings = useQuery({
+    queryKey: ['event-operations', navigationOwner(me), id],
+    enabled: !!id,
+    gcTime: 0,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    queryFn: () => request<Row>('get', route, { keys: { id } }),
+  });
+  const draft = edited ?? settings.data;
   const fields = [
     'mode',
     'liveSessionId',
@@ -44,16 +73,16 @@ export function EventOperationsPage() {
             labelText={pick(['赛事', 'Event'])}
             value={id}
             onChange={(v) => {
-              setId(String(v ?? ''));
-              setDraft(undefined);
+              selectEvent(String(v ?? ''));
             }}
           />
           <Button
-            disabled={!id || busy}
+            disabled={!id || busy || settings.isFetching}
             onClick={async () => {
               setBusy(true);
               try {
-                setDraft(await request<Row>('get', route, { keys: { id } }));
+                const { data } = await settings.refetch({ throwOnError: true });
+                setDraft(data);
               } catch (e) {
                 message.error((e as Error).message);
               } finally {
@@ -64,9 +93,10 @@ export function EventOperationsPage() {
             {pick(['读取设置', 'Load settings'])}
           </Button>
         </Space>
+        {settings.isError && <Alert type="error" showIcon message={settings.error.message} />}
         {draft && (
           <Card title={String(draft.eventName)}>
-            <Form layout="vertical">
+            <Form layout="vertical" disabled={busy || settings.isFetching}>
               <RecordFields
                 schema={fieldsFor(route, 'patch')}
                 omit={['version']}
@@ -89,7 +119,7 @@ export function EventOperationsPage() {
               {can('ecosystem_season:write') && (
                 <Button
                   type="primary"
-                  loading={busy}
+                  loading={busy || settings.isFetching}
                   onClick={async () => {
                     setBusy(true);
                     try {
@@ -103,7 +133,7 @@ export function EventOperationsPage() {
                         await request<Row>('patch', route, {
                           keys: { id },
                           body,
-                          idempotencyKey: retry(body),
+                          idempotencyKey: retry({ id, body }),
                         }),
                       );
                       message.success(pick(['已保存', 'Saved']));
@@ -126,7 +156,7 @@ export function EventOperationsPage() {
             extra={
               can('ecosystem_season:write') && can('ecosystem_operations:write') ? (
                 <Button
-                  loading={busy}
+                  loading={busy || settings.isFetching}
                   onClick={async () => {
                     setBusy(true);
                     try {
@@ -147,6 +177,7 @@ export function EventOperationsPage() {
               ) : null
             }
           >
+            <EventDutyImpact id={id} revision={revision} />
             <Inbox key={id + ':' + revision} eventId={id} />
           </Card>
         )}

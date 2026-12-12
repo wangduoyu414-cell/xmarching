@@ -1,10 +1,4 @@
 type Row = Record<string, unknown>;
-export type ResultWorkspace = {
-  working: Row[];
-  official: Row[];
-  revision: string;
-  hasDraft: boolean;
-};
 const fields = ['place', 'totalScore', 'award', 'awardLabel', 'showId', 'captions'];
 function canonical(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonical);

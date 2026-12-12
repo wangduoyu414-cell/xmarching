@@ -1,3 +1,6 @@
+// 官网只列招生达标课程，完整目录整页进入同域名下的学堂。
+export const LEARN_COURSES = '/learn/courses';
+
 type Course = { slug: string; lessonCount: number; catalogReady?: boolean };
 type Trial = { id: string; courseSlug: string; learnHref: string };
 

@@ -36,7 +36,7 @@ export function eventStatus(event: Pick<EventCard, 'phase' | 'registrationStatus
 }
 
 /**
- * 赛事票根：左边是赛事信息，右边撕口后是日期（按赛事所在时区和日期精度）和下一步按钮（docs/04 §5.2）。
+ * 赛事票根：左边是赛事信息，右边撕口后是日期（按赛事所在时区和日期精度）和下一步按钮。
  * 标出联盟在赛事里的角色和主办方；赛事官网报名的直接去官网；赛后按钮改为“查阅本届”。
  */
 export function EventTicket({

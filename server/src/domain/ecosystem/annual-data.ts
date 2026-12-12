@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { BizException } from '../../common/errors/biz.exception';
 import { requestLocale, resolveText } from '../../common/i18n';
 import { GraphTx } from './graph-access';
@@ -75,7 +76,19 @@ export async function annualSources(tx: GraphTx, year: number, language = 'zh-CN
     },
     orderBy: { id: 'asc' },
   });
-  return { year, lang, text, teams, events, shows, results };
+  const publication = await resultPublication(
+    tx,
+    events.map((e) => e.id),
+  );
+  return {
+    year,
+    lang,
+    text,
+    teams,
+    events,
+    shows,
+    results: results.filter((r) => publication(r.eventId, r.teamId) === null),
+  };
 }
 export type AnnualSources = Awaited<ReturnType<typeof annualSources>>;
 export type AnnualData = Pick<AnnualReviewDto, 'title' | 'metrics' | 'highlights'>;

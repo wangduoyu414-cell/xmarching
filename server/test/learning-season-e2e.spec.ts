@@ -374,7 +374,7 @@ describe('learning, season and team revamp', () => {
     ]);
   });
 
-  test('approval builds the team profile, teams join popularity voting and awards show with the flag code', async () => {
+  test('approval creates a private team, separate publication allows voting and authorized results', async () => {
     const eventId = ulid();
     created.events.push(eventId);
     const now = Date.now();
@@ -449,9 +449,9 @@ describe('learning, season and team revamp', () => {
     expect(approved.status).toBe('CONFIRMED');
     const team = await db.client.team.findUniqueOrThrow({ where: { id: approved.teamId } });
     created.teams.push(team.id);
-    expect(team.status).toBe('PUBLISHED');
-    expect(team.country).toBe('JP');
-    expect(JSON.stringify(team.intro)).toContain('<p>我们来自大阪。</p>');
+    expect(approved.publication).toMatchObject({ mode: 'NONE' });
+    expect(team).toMatchObject({ status: 'DRAFT', country: 'JP', intro: null });
+    await api.get('/api/v1/teams/' + team.slug).expect(404);
 
     const campaign = (
       await adminPost('vote-campaigns')
@@ -470,9 +470,11 @@ describe('learning, season and team revamp', () => {
         })
         .expect(201)
     ).body.data;
-    const imported = (
-      await adminPost(`vote-campaigns/${campaign.id}/items/import-teams`).expect(200)
-    ).body.data;
+    const importTeams = () =>
+      adminPost(`vote-campaigns/${campaign.id}/items/import-teams`).expect(200);
+    expect((await importTeams()).body.data).toEqual({ created: 0, existing: 0, skipped: 1 });
+    await adminPost(`teams/${team.id}/publish`).expect(200);
+    const imported = (await importTeams()).body.data;
     expect(imported).toEqual({ created: 1, existing: 0, skipped: 0 });
     await adminPost(`vote-campaigns/${campaign.id}/publish`).expect(200);
     const view = (await api.get('/api/v1/vote-campaigns/' + campaign.id).expect(200)).body.data;
@@ -483,11 +485,22 @@ describe('learning, season and team revamp', () => {
       .expect(200);
     const teamView = (await api.get('/api/v1/teams/' + team.slug).expect(200)).body.data;
     expect(teamView.votes[0]).toMatchObject({ voteCount: 1, rank: 1 });
+    expect(JSON.stringify(teamView)).not.toContain('我们来自大阪');
     const ranking = (
       await api.get('/api/v1/rankings?type=POPULAR&campaignId=' + campaign.id).expect(200)
     ).body.data;
     expect(ranking.entries[0].team.countryCode).toBe('JP');
 
+    await api
+      .put(`/api/admin/v1/registrations/${approved.id}/publication`)
+      .set(back)
+      .set('Cookie', admin)
+      .send({
+        mode: 'NAME',
+        reference: 'Organizer permission for this event only',
+        expectedUpdatedAt: approved.updatedAt,
+      })
+      .expect(200);
     await api
       .put(`/api/admin/v1/events/${eventId}/results`)
       .set(back)

@@ -224,6 +224,7 @@ const CHECKS = [
   { id: 'front.eslint', scope: 'front', fn: frontEslint },
   { id: 'front.prettier', scope: 'front', fn: frontPrettier },
   { id: 'front.tests', scope: 'front', fn: frontTests },
+  { id: 'boundaries', scope: 'both', fn: boundaries },
   { id: 'guards', scope: 'both', fn: guards },
   { id: 'server.eslint', scope: 'server', fn: serverEslint },
   { id: 'server.prettier', scope: 'server', fn: serverPrettier },
@@ -509,6 +510,11 @@ function contractSync() {
   };
 }
 
+function boundaries() {
+  const result = run(process.execPath, ['scripts/module-boundaries.mjs']);
+  return { ok: result.code === 0, tail: result.code === 0 ? '' : tail(result.out, 40) };
+}
+
 function guards() {
   const counts = {};
   const hits = {};
@@ -554,6 +560,9 @@ function compareAll(res, base) {
     }
     const prev = b[id];
     switch (id) {
+      case 'boundaries':
+        if (!r.ok) regressions.push(`boundaries：模块边界检查失败\n${indent(r.tail)}`);
+        break;
       case 'front.typecheck':
         if (!r.ok) regressions.push(`front.typecheck：类型检查失败\n${indent(r.tail)}`);
         break;
@@ -688,7 +697,7 @@ function printReport(rep, headSha) {
 
 function summary(id, r) {
   if (r.error) return '运行出错';
-  if (id === 'front.typecheck') return r.ok ? '通过' : '失败';
+  if (id === 'front.typecheck' || id === 'boundaries') return r.ok ? '通过' : '失败';
   if (id.endsWith('eslint')) return `错误 ${sum(Object.values(r.errors))}，警告 ${r.warnings}`;
   if (id.endsWith('prettier')) return `未格式化 ${r.unformatted.length}`;
   if (id === 'front.tests')

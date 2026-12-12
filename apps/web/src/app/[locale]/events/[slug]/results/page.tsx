@@ -1,3 +1,4 @@
+import { ResultTeamLink } from '@/components/review/ResultTeamLink';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
@@ -101,13 +102,13 @@ export default async function EventResultsPage({ params }: Props) {
                       </td>
                       <td className="py-3">
                         <span className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/teams/${entry.team.slug}`}
+                          <ResultTeamLink
+                            team={entry.team}
                             className="inline-flex items-center gap-2 font-serif font-bold text-navy hover:underline"
                           >
                             <CountryFlag code={entry.team.countryCode} />
                             {entry.team.name}
-                          </Link>
+                          </ResultTeamLink>
                           <AwardBadge award={entry.award} label={entry.awardLabel} />
                         </span>
                         {entry.captions.length > 0 && (

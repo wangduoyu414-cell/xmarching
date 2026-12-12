@@ -592,9 +592,10 @@ export class HomeworkService implements OnApplicationBootstrap {
           homeworkId: id,
           userId: p.id,
           recordingViewers: choice.status === 'APPROVED' ? rules.viewers : null,
+          recordingConsentId: choice.status === 'APPROVED' ? choice.request?.id : null,
           attempt: (prior?.attempt ?? expired?.attempt ?? 0) + 1,
           previousSubmissionId: prior?.id ?? expired?.submissionId,
-          ...(prior && prior.retainUntil > now
+          ...(prior && !prior.recordingRevokedAt && prior.retainUntil > now
             ? {
                 primaryCommentId: prior.primaryCommentId,
                 priorRequirement: prior.returnReason,
@@ -627,7 +628,8 @@ export class HomeworkService implements OnApplicationBootstrap {
   async submission(tx: GraphTx, p: Principal, id: string, teacher = false) {
     await tx.$queryRaw`SELECT id FROM homework_submissions WHERE id=${id} FOR UPDATE`;
     const s = await tx.homeworkSubmission.findUnique({ where: { id } });
-    if (!s || s.retainUntil <= new Date()) throw new BizException('NOT_FOUND');
+    if (!s || s.recordingRevokedAt || s.retainUntil <= new Date())
+      throw new BizException('NOT_FOUND');
     const h = await this.recording.row(tx, s.homeworkId),
       rules = await this.recording.rules(tx, h);
     const owns = p.typ === 'user' && s.userId === p.id;
@@ -707,6 +709,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         status: q.status,
         followUp: q.followUp,
         retainUntil: { gt: new Date() },
+        recordingRevokedAt: null,
       };
       const [rows, total] = await Promise.all([
         tx.homeworkSubmission.findMany({
@@ -868,18 +871,37 @@ export class HomeworkService implements OnApplicationBootstrap {
     )
       throw new BizException('NOT_FOUND');
     const previous =
-      old && old.retainUntil > new Date() ? (await this.submission(tx, p, old.id, true)).s : null;
+      old && !old.recordingRevokedAt && old.retainUntil > new Date()
+        ? (await this.submission(tx, p, old.id, true)).s
+        : null;
     const primary = previous?.primaryCommentId
       ? await this.primary(tx, previous.id, previous.primaryCommentId)
       : null;
-    return { s, h, previous, primary };
+    const expired = !old
+      ? await tx.homeworkExpiredAttempt.findFirst({
+          where: {
+            homeworkId: s.homeworkId,
+            userKey: userKey(s.homeworkId, s.userId),
+            submissionId: s.previousSubmissionId,
+          },
+        })
+      : null;
+    return {
+      s,
+      h,
+      previous,
+      primary,
+      previousWithdrawn: Boolean(old?.recordingRevokedAt || expired?.recordingRevokedAt),
+    };
   }
 
   async comparison(p: Principal, id: string) {
     return this.run(p, false, async (tx) => {
-      const { s, h, previous, primary } = await this.pair(tx, p, id);
+      const { s, h, previous, primary, previousWithdrawn } = await this.pair(tx, p, id);
       const name = (await tx.user.findUnique({ where: { id: s.userId } }))?.nickname;
-      const returnReason = previous?.returnReason ?? s.priorRequirement;
+      const returnReason = previousWithdrawn
+        ? null
+        : (previous?.returnReason ?? s.priorRequirement);
       // Reuse /media per submission for signed playback so each read rechecks membership
       // and the two independent retention deadlines. Never copy annotations onto the retry.
       return {
@@ -891,7 +913,7 @@ export class HomeworkService implements OnApplicationBootstrap {
           : {}),
         ...(returnReason ? { returnReason } : {}),
         ...(primary && previous?.originalTiming ? { originalTiming: previous.originalTiming } : {}),
-        ...(s.alignment ? { alignment: s.alignment } : {}),
+        ...(s.alignment && !previousWithdrawn ? { alignment: s.alignment } : {}),
       };
     });
   }
@@ -1138,6 +1160,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         const s = await tx.homeworkSubmission.findUnique({ where: { id } });
         if (
           !s ||
+          s.recordingRevokedAt ||
           s.retainUntil <= new Date() ||
           s.vodProvider !== this.env.get('VOD_PROVIDER') ||
           s.mediaStatus !== 'PENDING'
@@ -1284,6 +1307,8 @@ export class HomeworkService implements OnApplicationBootstrap {
                   attempt: s.attempt,
                   status: s.status,
                   sourceKey: sourceKey(s.homeworkId, s),
+                  recordingConsentId: s.recordingConsentId,
+                  recordingRevokedAt: s.recordingRevokedAt,
                 },
               });
             await tx.homeworkSubmission.delete({ where: { id: s.id } });

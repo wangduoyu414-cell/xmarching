@@ -9,7 +9,7 @@ const TONE: Record<StampTone, string> = {
   muted: 'border-muted/60 text-muted',
 };
 
-/** 状态印章：双线框、略微歪着盖上去（docs/04 §5.3“状态是印章”） */
+/** 状态印章：双线框、略微歪着盖上去 */
 export function StatusStamp({
   tone,
   children,

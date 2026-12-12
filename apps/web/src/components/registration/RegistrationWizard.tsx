@@ -7,7 +7,7 @@ import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { FileText, Loader2, Paperclip, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, usePathname } from '@/i18n/navigation';
@@ -85,7 +85,7 @@ function Spinner() {
 }
 
 /**
- * 在线报名（docs/04 §5.3）：SET 1 选组别 → SET 2 队伍与领队 → SET 3 材料 → SET 4 核对报价并提交。
+ * 在线报名：SET 1 选组别 → SET 2 队伍与领队 → SET 3 材料 → SET 4 核对报价并提交。
  * 需要登录；带 editNo 时是修改一条待审核或未通过的报名（未通过的修改后重新提交）。
  */
 export function RegistrationWizard({
@@ -97,12 +97,16 @@ export function RegistrationWizard({
 }) {
   const t = useTranslations('registration');
   const pathname = usePathname();
+  const locale = useLocale();
   const errorText = useErrorText();
   const { me, loading } = useMe({ required: true });
   const existing = useQuery({
-    queryKey: ['registration', editNo],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/registrations/{no}', { params: { path: { no: editNo ?? '' } } })),
+    queryKey: ['registration', editNo, me?.id, locale],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/registrations/{no}', { params: { path: { no: editNo ?? '' } }, signal }),
+      ),
+    gcTime: 0,
     enabled: !!editNo && !!me,
     retry: false,
   });
@@ -119,9 +123,9 @@ export function RegistrationWizard({
         }
       />
     );
-  if (!editNo) return <WizardForm event={event} me={me} />;
+  if (!editNo) return <WizardForm key={me.id} event={event} me={me} />;
 
-  const entry = existing.data;
+  const entry = existing.isSuccess ? existing.data : undefined;
   if (!entry || entry.event.id !== event.id || !canEditEntry(entry.status))
     return (
       <EmptyState
@@ -136,7 +140,7 @@ export function RegistrationWizard({
         }
       />
     );
-  return <WizardForm event={event} me={me} entry={entry} />;
+  return <WizardForm key={me.id + ':' + editNo} event={event} me={me} entry={entry} />;
 }
 
 function WizardForm({
@@ -166,11 +170,17 @@ function WizardForm({
     () => entry?.attachments.map(({ id, name, size }) => ({ id, name, size })) ?? [],
   );
   const [uploading, setUploading] = useState(false);
-  // 队伍照片：公开图片（AVATAR 用途），审核通过后成为队伍档案照片，用在投票页和成绩页
+  // 队伍照片使用私有报名附件，仅供报名人和审核人员查看。
   const [teamPhoto, setTeamPhoto] = useState<TeamPhoto | null>(() =>
     entry?.teamPhoto ? { id: entry.teamPhoto.id, url: entry.teamPhoto.url } : null,
   );
   const [photoUploading, setPhotoUploading] = useState(false);
+  useEffect(
+    () => () => {
+      if (teamPhoto?.url.startsWith('blob:')) URL.revokeObjectURL(teamPhoto.url);
+    },
+    [teamPhoto?.url],
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<RegistrationView | null>(null);
   // 失败时后端会释放这个键，原样重试是安全的；成功后整个表单换成结果页
@@ -386,7 +396,7 @@ function WizardForm({
     try {
       const file = await crop.editFile(source);
       if (!file) return;
-      const uploaded = await uploadFile(file, 'AVATAR');
+      const uploaded = await uploadFile(file, 'REGISTRATION_ATTACHMENT');
       setTeamPhoto({ id: uploaded.id, url: uploaded.url ?? URL.createObjectURL(file) });
     } catch (error) {
       setFormError(errorText(error));
@@ -440,7 +450,7 @@ function WizardForm({
               body: { eventId: event.id, ...body },
             }),
           );
-      queryClient.setQueryData(['registration', saved.no], saved);
+      queryClient.setQueryData(['registration', saved.no, me.id, locale], saved);
       void queryClient.invalidateQueries({ queryKey: ['my-registrations'] });
       setResult(saved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -583,7 +593,7 @@ function WizardForm({
                     <input
                       id="registration-team-photo"
                       type="file"
-                      accept="image/jpeg,image/png,image/webp"
+                      accept="image/jpeg,image/png"
                       className="sr-only"
                       disabled={photoUploading}
                       onChange={(event) => {

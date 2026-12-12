@@ -10,7 +10,7 @@ import { RegionalMembers } from './RegionalMembers';
 
 /**
  * 品牌介绍：杂志式长文——左侧赛场照片，右侧后台“关于我们”单页正文，首段首字下沉，
- * 中间放大一句文案原话（docs/04 §5.8）。
+ * 中间放大一句文案原话。
  */
 export function AboutIntro({ intro }: { intro: AboutView['intro'] }) {
   const t = useTranslations('about');
@@ -156,13 +156,17 @@ export function BaseCards({ bases }: { bases: BaseCard[] }) {
                 className="group flex h-full flex-col card transition-shadow hover:shadow-lift"
               >
                 <span className="relative block aspect-[16/10] overflow-hidden bg-navy/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
-                  <img
-                    src={base.cover.url}
-                    alt={base.cover.alt}
-                    loading="lazy"
-                    className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-march group-hover:scale-105"
-                  />
+                  {base.cover && (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
+                      <img
+                        src={base.cover.url}
+                        alt={base.cover.alt}
+                        loading="lazy"
+                        className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-march group-hover:scale-105"
+                      />
+                    </>
+                  )}
                   <span className="absolute left-3 top-3 bg-navy-deep/80 px-2 py-0.5 text-xs tracking-wider text-white">
                     {base.region}
                   </span>

@@ -5,6 +5,7 @@ import {
   PartialType,
   OmitType,
   IntersectionType,
+  PickType,
 } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -180,10 +181,45 @@ export class ArticlePatchDto extends PartialType(ArticleInputDto, { skipNullProp
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
 export class ArticlePublishDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    description: 'Version reviewed by the publisher; required for restricted daily publishers.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedVersion?: number;
   @ApiPropertyOptional({ type: String, format: 'date-time' })
   @IsOptional()
   @IsISO8601({ strict: true })
   scheduledAt?: string;
+}
+export class ArticleDraftFieldsDto extends PickType(ArticleInputDto, [
+  'title',
+  'summary',
+  'content',
+  'coverFileId',
+  'author',
+  'tags',
+  'seo',
+] as const) {}
+export class ArticleDraftVersionDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) baseVersion!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) draftVersion!: number;
+}
+export class ArticleDraftSaveDto extends ArticleDraftVersionDto {
+  @ApiProperty({ type: ArticleDraftFieldsDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => ArticleDraftFieldsDto)
+  fields!: ArticleDraftFieldsDto;
+}
+export class ArticleDraftViewDto extends ArticleDraftVersionDto {
+  @ApiProperty({ type: 'integer' }) articleVersion!: number;
+  @ApiProperty() hasDraft!: boolean;
+  @ApiProperty({ type: ArticleDraftFieldsDto }) fields!: ArticleDraftFieldsDto;
+  @ApiProperty({ type: ContentFileRefDto, nullable: true }) cover!: ContentFileRefDto | null;
 }
 export class ArticleQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ enum: CHANNELS }) @IsOptional() @IsIn(CHANNELS) channel?:
@@ -237,6 +273,7 @@ export class AdminArticleQueryDto extends PaginationDto {
   to?: string;
 }
 export class AdminArticleDto extends AdminContentDto {
+  @ApiProperty() hasDraft!: boolean;
   @ApiProperty({ type: String, nullable: true }) seasonId!: string | null;
   @ApiProperty() slug!: string;
   @ApiProperty() categoryCode!: string;

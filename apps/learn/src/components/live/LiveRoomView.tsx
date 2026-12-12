@@ -67,6 +67,9 @@ const Timeline3DPlayer = dynamic(
   () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
   { ssr: false, loading: () => <Skeleton rows={3} /> },
 );
+const LiveMediaPanel = dynamic(() => import('./LiveMediaPanel').then((m) => m.LiveMediaPanel), {
+  ssr: false,
+});
 
 /**
  * 完整互动直播间（WP2.9 / FR-56）：
@@ -80,11 +83,33 @@ const Timeline3DPlayer = dynamic(
  * - 随堂测交互、回放课时自动跳转、老师出勤列表与课后汇总（/attendance & /summary）
  */
 export function LiveRoomView({ id }: { id: string }) {
-  const confirm = useConfirm();
   const { me, loading } = useMe();
+  return (
+    <LiveRoomWorkspace key={`${id}:${me?.id ?? 'anonymous'}`} id={id} me={me} loading={loading} />
+  );
+}
+
+function LiveRoomWorkspace({
+  id,
+  me,
+  loading,
+}: {
+  id: string;
+  me: ReturnType<typeof useMe>['me'];
+  loading: boolean;
+}) {
+  const confirm = useConfirm();
+  const activeActor = useRef(true);
+  useEffect(() => {
+    activeActor.current = true;
+    return () => {
+      activeActor.current = false;
+    };
+  }, []);
   const queryClient = useQueryClient();
   const session = useLiveSession(id, me, true);
   const [ticket, setTicket] = useState<LiveJoin | null>(null);
+  const [mediaTicketVersion, setMediaTicketVersion] = useState(0);
   const [myAttendance, setMyAttendance] = useState<LiveAttendance | null>(null);
   const [bulletText, setBulletText] = useState('');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
@@ -172,14 +197,16 @@ export function LiveRoomView({ id }: { id: string }) {
         }),
       ),
     onSuccess: (data) => {
+      if (!activeActor.current || data.userId !== me?.id || data.sessionId !== id) return;
       setTicket(data);
+      setMediaTicketVersion((version) => version + 1);
       refresh();
     },
   });
 
   // 入场后每 30 秒自动发送心跳，累积服务端在线时长
   useEffect(() => {
-    if (!ticket || !isLive) return;
+    if (!ticket || !isLive || ticket.userId !== me?.id) return;
     const sendBeat = () => {
       void call(() =>
         api.POST('/api/v1/live/{id}/heartbeat', {
@@ -187,13 +214,15 @@ export function LiveRoomView({ id }: { id: string }) {
           body: buildAttendanceBody(),
         }),
       )
-        .then((att) => setMyAttendance(att))
+        .then((att) => {
+          if (activeActor.current) setMyAttendance(att);
+        })
         .catch(() => {});
     };
     sendBeat();
     const timer = window.setInterval(sendBeat, 30_000);
     return () => window.clearInterval(timer);
-  }, [ticket, isLive, id]);
+  }, [ticket, isLive, id, me?.id]);
 
   const checkIn = useMutation({
     mutationFn: () =>
@@ -290,7 +319,7 @@ export function LiveRoomView({ id }: { id: string }) {
     onSuccess: (att, vars) => {
       if (!vars.userId) setMyAttendance(att);
       // 获邀接受上麦后立即重新 join 获取新 TRTC 角色票据
-      if (vars.action === 'ACCEPT') join.mutate();
+      if (vars.action === 'ACCEPT' || (vars.action === 'STOP' && !vars.userId)) join.mutate();
       refresh();
     },
   });
@@ -529,6 +558,17 @@ export function LiveRoomView({ id }: { id: string }) {
               </div>
             </div>
 
+            {LIVE_AV_ENABLED &&
+              isLive &&
+              ticket?.provider === 'TRTC' &&
+              ticket.sessionId === id &&
+              myAttendance?.micStatus !== 'REMOVED' && (
+                <LiveMediaPanel
+                  key={mediaTicketVersion}
+                  ticket={ticket}
+                  canPublish={staff || myAttendance?.micStatus === 'ON'}
+                />
+              )}
             {/* 核心控制按钮行 */}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {isLive && (

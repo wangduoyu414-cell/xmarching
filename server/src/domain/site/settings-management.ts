@@ -1,3 +1,4 @@
+import { Principal } from '../auth/sessions';
 import { Injectable, Type as ClassType } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -64,7 +65,7 @@ export class SettingsManagement {
     if (!row) throw new BizException('NOT_FOUND');
     return this.present(row);
   }
-  async save(key: string, input: SettingWriteDto, actor: AuditActor) {
+  async save(key: string, input: SettingWriteDto, actor: AuditActor, principal?: Principal) {
     if (key !== 'site.social' && !Object.hasOwn(SETTING_TYPES, key))
       throw new BizException('NOT_FOUND');
     if (key === 'site.social') {
@@ -119,9 +120,16 @@ export class SettingsManagement {
           if (typeof id !== 'string' || id.length !== 26) fail('fileId');
           const row = await this.files.reference(
             tx,
-            { id: actor.adminId, typ: 'admin', sessionId: '', permissions: [] },
+            principal ?? { id: actor.adminId, typ: 'admin', sessionId: '', permissions: [] },
             id as string,
             [purpose],
+            key === 'homeHero'
+              ? [String((old.value as Record<string, unknown>).imageFileId)]
+              : key === 'site.social'
+                ? (old.value as unknown as SocialSettingItemDto[]).flatMap((item) =>
+                    [item.qrFileId, item.iconFileId].filter((id): id is string => !!id),
+                  )
+                : [],
           );
           if (row.bucket !== 'PUBLIC' || !row.mime.startsWith('image/')) fail('fileId');
           return row.id;

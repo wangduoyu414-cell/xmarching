@@ -438,9 +438,17 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
         const sources = await contentPackSources(tx, eventId, lang, this.graph, this.presentation),
           news = resolveText(row.newsDrafts, lang, await tx.locale.findMany());
         const selected = row.items as unknown as ContentPackItemDto[];
+        // A saved narrative may quote the withdrawn result even after its card is filtered out.
+        const withdrawnResult = selected.some(
+          (item) =>
+            ['RESULT', 'PARTICIPATION_CARD'].includes(item.type) &&
+            !sources.some(
+              (source) => source.type === item.type && source.targetId === item.targetId,
+            ),
+        );
         return {
           eventId,
-          news: news.value,
+          news: withdrawnResult ? '' : news.value,
           locale: news.locale ?? lang,
           isFallback: !!news.locale && news.locale !== lang,
           aiGenerated: row.aiGenerated,

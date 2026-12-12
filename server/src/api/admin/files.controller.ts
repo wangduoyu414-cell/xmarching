@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequireAnyPermissions, RequirePermissions } from '../../common/security';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { ApiDataResponse } from '../../common/openapi';
 import { HttpRequest } from '../../common/http';
@@ -20,25 +20,25 @@ import {
 @Controller('api/admin/v1')
 export class AdminFilesController {
   constructor(private readonly files: Files) {}
-  @RequirePermissions('file:write')
+  @RequireAnyPermissions('file:write', 'file:content')
   @Post('uploads/policy')
   @HttpCode(200)
   @ApiDataResponse(UploadPolicyDto)
   policy(@Body() input: AdminUploadDto, @Req() req: HttpRequest) {
     return this.files.policy(req.principal!, input.purpose, input, auditActor(req));
   }
-  @RequirePermissions('file:write')
+  @RequireAnyPermissions('file:write', 'file:content')
   @Post('uploads/:fileId/complete')
   @HttpCode(200)
   @ApiDataResponse(FileViewDto)
   complete(@Param('fileId') id: string, @Req() req: HttpRequest) {
     return this.files.complete(req.principal!, id, auditActor(req));
   }
-  @RequirePermissions('file:read')
+  @RequireAnyPermissions('file:read', 'file:content')
   @Get('files')
   @ApiDataResponse(AdminFileViewDto, { page: true })
-  list(@Query() q: FileQueryDto) {
-    return this.files.list(q);
+  list(@Query() q: FileQueryDto, @Req() req: HttpRequest) {
+    return this.files.list(q, req.principal!);
   }
   @RequirePermissions('file:write')
   @Patch('files/:id')

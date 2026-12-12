@@ -10,7 +10,7 @@ export function duration(seconds: number | null): string | null {
 }
 
 /**
- * 节目卡：移入时聚光灯扫过封面；节目名、队伍像转播字幕条压在画面下沿（docs/04 §5.4）。
+ * 节目卡：移入时聚光灯扫过封面；节目名、队伍像转播字幕条压在画面下沿。
  * 页面默认是浅色（日场）；放在深色区块里时用 dark。
  */
 export function WorkTile({ work, tone = 'light' }: { work: WorkCard; tone?: 'dark' | 'light' }) {

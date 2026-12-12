@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import sanitizeHtml from 'sanitize-html';
 import { Env } from '../../config/env';
 import { LText } from '../../common/i18n';
+import { BizException } from '../../common/errors/biz.exception';
 function absoluteUrl(value: string, schemes: string[]) {
   try {
     const url = new URL(value);
@@ -76,5 +77,28 @@ export class RichText {
     return Object.fromEntries(
       Object.entries(value).map(([locale, html]) => [locale, this.clean(html)]),
     );
+  }
+  /** Extract only sanitized public CDN image keys for CMS reference validation. */
+  imageKeys(value: LText) {
+    const keys = new Set<string>();
+    const root = new URL(this.env.get('CDN_BASE_URL'));
+    for (const html of Object.values(value))
+      sanitizeHtml(this.clean(html), {
+        allowedTags: ['img'],
+        transformTags: {
+          img: (tagName, attribs) => {
+            const url = new URL(attribs.src);
+            try {
+              keys.add(
+                decodeURIComponent(url.pathname.slice(root.pathname.replace(/\/$/, '').length + 1)),
+              );
+            } catch {
+              throw new BizException('VALIDATION_FAILED');
+            }
+            return { tagName, attribs };
+          },
+        },
+      });
+    return [...keys].sort();
   }
 }

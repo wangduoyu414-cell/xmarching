@@ -8,12 +8,18 @@ import { api, call, type Me } from './client';
 
 export type HandoffTask = ResponseData<'/api/v1/me/companion-handoffs', 'get'>['items'][number];
 
+export const handoffListKey = (userId: string | null | undefined) =>
+  ['companion-handoffs', userId] as const;
+export const handoffDetailKey = (userId: string, id: string) =>
+  ['companion-handoff', id, userId] as const;
+
 export function useHandoffs(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['companion-handoffs'],
+    queryKey: handoffListKey(me?.id),
     queryFn: () =>
       call(() => api.GET('/api/v1/me/companion-handoffs', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
+    gcTime: 0,
   });
 }
 

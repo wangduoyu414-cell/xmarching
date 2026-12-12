@@ -6,6 +6,7 @@ import { call, client } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { eventTime } from './EventFields';
+import { scheduleRecipients } from './scheduleRecipients';
 
 export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] }) {
   const { pick, locale } = useI18n();
@@ -69,8 +70,10 @@ export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] })
         loading={changes.isLoading}
         dataSource={changes.data?.items}
         renderItem={(change) => {
-          const pending = change.recipients.filter((r) => !r.acknowledgedAt);
-          const unsent = pending.filter((r) => !r.notifiedAt);
+          const { pending, acknowledged, readOnly, batchSize } = scheduleRecipients(
+            change.recipients,
+            event.status,
+          );
           const format = (value: string) => eventTime(value, change.timezone).replace('T', ' ');
           const slot = (s: Schemas['ScheduleSnapshotDto']) => (
             <span>
@@ -95,10 +98,18 @@ export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] })
                   {change.after ? slot(change.after) : pick(['已移除', 'Removed'])}
                 </div>
                 <Space wrap>
-                  <Tag color={pending.length ? 'orange' : 'default'}>
-                    {pick(['待确认', 'Pending'])} {pending.length} / {change.recipients.length}
-                  </Tag>
-                  {event.status === 'PUBLISHED' && can('event:publish') && unsent.length > 0 && (
+                  {pending.length > 0 && (
+                    <Tag color="orange">
+                      {pick(['待确认', 'Pending'])} {pending.length} /{' '}
+                      {pending.length + acknowledged.length}
+                    </Tag>
+                  )}
+                  {readOnly.length > 0 && (
+                    <Tag>
+                      {pick(['只读', 'Read only'])} {readOnly.length}
+                    </Tag>
+                  )}
+                  {can('event:publish') && batchSize > 0 && (
                     <Popconfirm
                       title={pick([
                         '向尚未收到通知且未确认的报名账号发送站内信？每次最多 50 条。',
@@ -110,7 +121,7 @@ export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] })
                         disabled={notify.isPending || changes.isFetching || changes.isError}
                         loading={notify.isPending && notify.variables === change.id}
                       >
-                        {pick(['发送站内信', 'Send inbox message'])} ({Math.min(50, unsent.length)})
+                        {pick(['发送站内信', 'Send inbox message'])} ({batchSize})
                       </Button>
                     </Popconfirm>
                   )}
@@ -123,20 +134,28 @@ export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] })
                       : pick(['未通知', 'Not notified'])}
                   </div>
                 ))}
-                {change.recipients.length > pending.length && (
+                {readOnly.length > 0 && (
                   <details>
                     <summary>
-                      {pick(['已确认', 'Acknowledged'])} (
-                      {change.recipients.length - pending.length})
+                      {pick(['当前无法确认或发送通知', 'Acknowledgements and notices unavailable'])}
                     </summary>
-                    {change.recipients.map(
-                      (r) =>
-                        r.acknowledgedAt && (
-                          <div key={r.no}>
-                            {r.teamName} · {r.no} · {format(r.acknowledgedAt)}
-                          </div>
-                        ),
-                    )}
+                    {readOnly.map((r) => (
+                      <div key={r.no}>
+                        {r.teamName} · {r.no}
+                      </div>
+                    ))}
+                  </details>
+                )}
+                {acknowledged.length > 0 && (
+                  <details>
+                    <summary>
+                      {pick(['已确认', 'Acknowledged'])} ({acknowledged.length})
+                    </summary>
+                    {acknowledged.map((r) => (
+                      <div key={r.no}>
+                        {r.teamName} · {r.no} · {format(r.acknowledgedAt!)}
+                      </div>
+                    ))}
                   </details>
                 )}
               </Space>

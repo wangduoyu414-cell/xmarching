@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { SystemIllustration } from '@/components/brand/SystemIllustration';
 import { Link } from '@/i18n/navigation';
 
-/** 页面出错“暂停演奏”（docs/04 §4）：停摆的节拍器，可以重试或回首页（多是后端暂时不可用） */
+/** 页面出错“暂停演奏”：停摆的节拍器，可以重试或回首页（多是后端暂时不可用） */
 export default function ErrorPage({ error, retry }: { error: Error; retry: () => void }) {
   const t = useTranslations('pages');
   useEffect(() => {

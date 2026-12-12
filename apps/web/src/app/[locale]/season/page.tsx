@@ -65,7 +65,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 /**
  * 赛季页：全年赛事按季度排成票根，可以只看联盟参与的赛事或全球收录的赛事，也可以切到往届；
  * 筹备中的赛季先发章程和规划；右侧是章程文件、赛季须知和报名咨询；最后是本届报道
- * （思维导图 #3–#5，docs/04 §5.2，11 月调整“比赛”）。
+ * （需求 R03–R05）。
  */
 export default function SeasonPage(props: Props) {
   return (
@@ -157,7 +157,7 @@ async function PageContent({ params, searchParams }: Props) {
                       href={seasonHref(item.isCurrent ? undefined : item.year, 'all')}
                       aria-current={active ? 'page' : undefined}
                       className={clsx(
-                        'inline-flex min-h-9 items-center gap-1.5 rounded-btn px-3 text-sm',
+                        'inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3 text-sm',
                         active
                           ? 'bg-navy font-semibold text-white'
                           : 'text-navy ring-1 ring-line hover:ring-navy',
@@ -189,14 +189,14 @@ async function PageContent({ params, searchParams }: Props) {
             </section>
           )}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            {alliance.length > 0 && global.length > 0 ? (
+            {(alliance.length > 0 && global.length > 0) || scope !== 'all' ? (
               <nav aria-label={t('filterLabel')} className="flex flex-wrap gap-2">
                 {filters.map((item) => (
                   <Link
                     key={item.scope}
                     href={seasonHref(linkYear, item.scope)}
                     aria-current={item.scope === scope ? 'page' : undefined}
-                    className={clsx('flag-tag', flagTone(item.scope === scope))}
+                    className={clsx('flag-tag min-h-11', flagTone(item.scope === scope))}
                   >
                     {item.label}
                     <span className="font-num opacity-70">{item.count}</span>

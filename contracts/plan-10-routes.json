@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "source": "docs/10-开发总计划-v1.md 附录 B",
+  "source": "XMarching API route baseline",
   "operations": [
     {
       "method": "GET",
@@ -11959,6 +11959,20 @@
       "operationId": "PlanSeasonAdminController_eventOperations"
     },
     {
+      "method": "GET",
+      "path": "/api/admin/v1/events/{id}/operations/impact",
+      "response": "EventDutyImpactDto",
+      "body": null,
+      "group": "season",
+      "audience": "admin",
+      "shape": null,
+      "query": null,
+      "permission": "ecosystem_season:read",
+      "description": "Read-only duty impact at the current event version; also requires ecosystem_operations:read.",
+      "implementation": "implemented",
+      "operationId": "PlanSeasonAdminController_eventDutyImpact"
+    },
+    {
       "method": "PATCH",
       "path": "/api/admin/v1/events/{id}/operations",
       "response": "EventOperationsDto",
@@ -13189,6 +13203,76 @@
       "description": null,
       "implementation": "implemented",
       "operationId": "PlanSeasonPublicController_seasonInquirySummary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/v1/articles/{id}/editorial-draft",
+      "response": "ArticleDraftViewDto",
+      "body": null,
+      "group": "content",
+      "audience": "admin",
+      "shape": "object",
+      "query": null,
+      "permission": "article:read",
+      "description": "Read the separate revision of a published NEWS article.",
+      "implementation": "implemented",
+      "operationId": "AdminArticlesController_draft"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/v1/articles/{id}/editorial-draft",
+      "response": "ArticleDraftViewDto",
+      "body": "ArticleDraftSaveDto",
+      "group": "content",
+      "audience": "admin",
+      "shape": "object",
+      "query": null,
+      "permission": "article:content",
+      "description": "Requires article:content OR article:write; saves an isolated revision with original and draft version checks.",
+      "implementation": "implemented",
+      "operationId": "AdminArticlesController_saveDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/articles/{id}/editorial-draft/discard",
+      "response": "ArticleDraftViewDto",
+      "body": "ArticleDraftVersionDto",
+      "group": "content",
+      "audience": "admin",
+      "shape": "object",
+      "query": null,
+      "permission": "article:content",
+      "description": "Requires article:content OR article:write; discards the revision without changing the live article.",
+      "implementation": "implemented",
+      "operationId": "AdminArticlesController_discardDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/v1/articles/{id}/editorial-draft/apply",
+      "response": "AdminArticleDto",
+      "body": "ArticleDraftVersionDto",
+      "group": "content",
+      "audience": "admin",
+      "shape": "object",
+      "query": null,
+      "permission": "article:publish",
+      "description": "Atomically apply the reviewed revision after checking both versions and public file references.",
+      "implementation": "implemented",
+      "operationId": "AdminArticlesController_applyDraft"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/intake",
+      "response": "IntakeDto",
+      "body": null,
+      "group": "foundation",
+      "audience": "public",
+      "shape": "array",
+      "query": null,
+      "permission": null,
+      "description": null,
+      "implementation": "implemented",
+      "operationId": "PlanFoundationPublicController_getIntake"
     }
   ]
 }

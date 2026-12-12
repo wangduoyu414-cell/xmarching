@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { DrillX } from '../brand/DrillX';
 
@@ -34,43 +34,57 @@ export function AcademyShowcase({ trialHref }: { trialHref?: string }) {
   ];
   return (
     <section className="relative overflow-hidden bg-card text-navy">
-      <DrillX className="pointer-events-none absolute -right-6 top-6 hidden h-64 text-navy/10 md:block" />
-      <div className="container-content relative py-12 md:py-16">
-        <p className="mb-3 font-num text-sm font-semibold tracking-[0.3em] text-faint">
-          {tn('academy')}
+      <DrillX className="pointer-events-none absolute right-[8%] top-5 hidden h-60 text-navy/10 lg:block" />
+      <div className="container-content relative py-8 md:py-12">
+        <p className="mb-3 flex flex-wrap items-baseline gap-x-3 text-sm font-semibold text-muted">
+          <span className="tracking-widest">{tn('academy')}</span>
+          {showEnglish && (
+            <span lang="en" className="font-num uppercase tracking-[0.16em] text-brass-dark">
+              Academy
+            </span>
+          )}
         </p>
-        <h1 className="max-w-3xl font-serif text-3xl font-bold leading-tight md:text-[2.75rem]">
+        <h1 className="max-w-3xl whitespace-pre-line text-balance font-serif text-[clamp(1.5rem,7.1vw,1.75rem)] font-bold leading-[1.32] [overflow-wrap:anywhere] md:text-[2.625rem] lg:max-w-[70%]">
           {t('heroTitle')}
         </h1>
-        {showEnglish && (
-          <p lang="en" className="mt-2 text-base text-faint">
-            Academy
-          </p>
-        )}
-        <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted md:text-base">
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted md:text-base">
           {t('academySub')}
         </p>
-        <p className="mt-6">
+        <p className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
           <a href={trialHref ?? LEARN_HOME} className="btn btn-flag">
             {trialHref ? t('heroCta') : tn('enterAcademy')}
             <ArrowRight className="size-4" aria-hidden="true" />
           </a>
+          <a
+            href="#activities"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy underline-offset-4 hover:underline"
+          >
+            {t('activitiesTitle')}
+            <ArrowDown className="size-4" aria-hidden="true" />
+          </a>
         </p>
-        <ul className="mt-10 grid gap-6 md:grid-cols-3">
+        <ul className="mt-7 grid max-md:divide-y max-md:divide-line max-md:border-y max-md:border-line md:mt-9 md:grid-cols-3 md:gap-5">
           {features.map((feature) => (
-            <li key={feature.title} className="card flex flex-col overflow-hidden">
-              <div className="relative aspect-[16/10] overflow-hidden bg-navy/10">
+            <li
+              key={feature.title}
+              className="flex min-w-0 items-start gap-4 overflow-hidden max-md:py-4 md:flex-col md:gap-0 md:rounded-card md:border-t-2 md:border-navy md:shadow-card"
+            >
+              <div className="relative aspect-square w-1/4 max-w-32 shrink-0 overflow-hidden bg-navy/10 max-md:rounded-card md:aspect-[16/9] md:w-full md:max-w-none">
                 <Image
                   src={feature.image}
-                  alt={feature.title}
+                  alt=""
                   fill
-                  sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
+                  sizes="(max-width: 767px) 25vw, (max-width: 1199px) 33vw, 380px"
                   className="object-cover"
                 />
               </div>
-              <div className="p-6">
-                <h2 className="font-serif text-lg font-bold leading-snug">{feature.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{feature.text}</p>
+              <div className="min-w-0 [overflow-wrap:anywhere] md:p-5">
+                <h2 className="font-serif text-base font-bold leading-snug md:text-lg">
+                  {feature.title}
+                </h2>
+                <p className="mt-1.5 text-pretty text-sm leading-relaxed text-muted md:text-balance">
+                  {feature.text}
+                </p>
               </div>
             </li>
           ))}

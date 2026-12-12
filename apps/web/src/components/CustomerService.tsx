@@ -17,7 +17,7 @@ export function CustomerService({ items }: { items: CSItem[] }) {
   return (
     <Popover.Root>
       <Popover.Trigger
-        className="fixed bottom-5 right-5 z-30 grid size-13 place-items-center rounded-full bg-navy text-white shadow-lg transition-colors hover:bg-navy-dark md:bottom-8 md:right-8"
+        className="fixed bottom-3 right-3 z-30 grid size-11 sm:bottom-5 sm:right-5 sm:size-13 place-items-center rounded-full bg-navy text-white shadow-lg transition-colors hover:bg-navy-dark md:bottom-8 md:right-8"
         aria-label={t('open')}
       >
         <Headset className="size-6" aria-hidden="true" />
@@ -32,7 +32,7 @@ export function CustomerService({ items }: { items: CSItem[] }) {
           <div className="mb-3 flex items-center justify-between">
             <p className="font-semibold text-navy">{t('title')}</p>
             <Popover.Close
-              className="rounded p-1 text-muted hover:text-ink"
+              className="grid size-11 place-items-center rounded text-muted hover:text-ink"
               aria-label={t('close')}
             >
               <X className="size-4" aria-hidden="true" />

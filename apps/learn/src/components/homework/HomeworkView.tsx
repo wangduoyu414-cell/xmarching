@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, PlayCircle } from 'lucide-react';
 import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
+import { TaskReturn } from '@/components/me/TaskReturn';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call } from '@/lib/client';
+import { api, call, type Me } from '@/lib/client';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import { targetText } from '@/lib/review-timing';
 import { useMe } from '@/lib/session';
@@ -24,29 +25,30 @@ export function HomeworkView({
   notice?: { submissionId?: string; commentId?: string };
 }) {
   const { me, loading } = useMe();
+  if (loading) return <Skeleton rows={3} />;
+  if (!me) return <LoginCard body="请登录后查看作业和老师的点评。" />;
+  return <HomeworkWorkspace key={`${me.id}:${id}`} id={id} notice={notice} me={me} />;
+}
+
+function HomeworkWorkspace({
+  id,
+  notice,
+  me,
+}: {
+  id: string;
+  notice?: { submissionId?: string; commentId?: string };
+  me: Me;
+}) {
   const homework = useQuery({
-    queryKey: ['homework', id],
-    queryFn: () => call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } } })),
-    enabled: Boolean(me),
+    queryKey: ['homework', id, me.id],
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } }, signal })),
     refetchOnWindowFocus: 'always',
-    refetchInterval: ({ state }) => (state.data?.recordingConsent === 'PENDING' ? 5000 : false),
+    refetchInterval: ({ state }) =>
+      ['PENDING', 'APPROVED'].includes(state.data?.recordingConsent ?? '') ? 5000 : false,
   });
 
   const body = () => {
-    if (loading) return <Skeleton rows={3} />;
-    if (!me) {
-      const query =
-        typeof notice?.submissionId === 'string' && typeof notice.commentId === 'string'
-          ? '?' +
-            new URLSearchParams({ submissionId: notice.submissionId, commentId: notice.commentId })
-          : '';
-      return (
-        <LoginCard
-          body="请登录后查看作业和老师的点评。"
-          returnPath={'/homework/' + encodeURIComponent(id) + query}
-        />
-      );
-    }
     if (homework.isPending) return <Skeleton rows={3} />;
     if (homework.isError)
       return <ErrorState error={homework.error} retry={() => void homework.refetch()} />;
@@ -110,7 +112,7 @@ export function HomeworkView({
 
   return (
     <main className="pb-10">
-      <AppBar title="作业" back="/" />
+      <AppBar title="作业" back="/" right={<TaskReturn />} />
       {body()}
     </main>
   );

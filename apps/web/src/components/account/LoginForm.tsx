@@ -1,4 +1,5 @@
 'use client';
+import { IntakeNotice, useIntake } from '../IntakeNotice';
 import { OAuthButtons } from './OAuth';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -58,11 +59,14 @@ async function login(body: {
 /** 登录：验证码登录（手机号或邮箱）、密码登录；未注册的号码验证后进入注册（04 文档 §1.4） */
 export function LoginForm({ from }: { from: string }) {
   const t = useTranslations('account');
+  const availability = useTranslations('intake');
   const tf = useTranslations('form');
   const locale = useLocale();
   const router = useRouter();
   const errorText = useErrorText();
   const { signedIn } = useSession();
+  const registration = useIntake({ kind: 'registration' });
+  const oauth = useIntake({ kind: 'oauth' });
   const [mode, setMode] = useState<Mode>('password');
   const [channel, setChannel] = useState<Channel>('EMAIL');
   const [formError, setFormError] = useState<string | null>(null);
@@ -164,6 +168,10 @@ export function LoginForm({ from }: { from: string }) {
     try {
       const result = await login(body);
       if ('needRegister' in result) {
+        if (registration.block) {
+          setFormError(availability(registration.block));
+          return;
+        }
         saveRegisterTicket({
           ticket: result.registerTicket,
           channel: result.channel,
@@ -190,7 +198,9 @@ export function LoginForm({ from }: { from: string }) {
 
   return (
     <FormProvider {...form}>
-      <OAuthButtons from={from} />
+      <IntakeNotice state={registration} />
+      {oauth.block === 'oauth' && <IntakeNotice state={oauth} />}
+      {!oauth.block && <OAuthButtons from={from} />}
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {flash && <Alert tone="success">{t(`flash.${flash}`)}</Alert>}
         <div
@@ -206,7 +216,7 @@ export function LoginForm({ from }: { from: string }) {
               aria-selected={mode === tab.value}
               onClick={() => switchTo({ mode: tab.value })}
               className={clsx(
-                '-mb-px border-b-2 pb-3 text-[15px] font-semibold transition-colors',
+                '-mb-px min-h-11 border-b-2 pb-2 text-[15px] font-semibold transition-colors',
                 mode === tab.value
                   ? 'border-accent text-navy'
                   : 'border-transparent text-muted hover:text-ink',
@@ -269,15 +279,17 @@ export function LoginForm({ from }: { from: string }) {
         >
           {t('loginSubmit')}
         </Button>
-        <p className="text-center text-sm text-muted">
-          {t('noAccount')}{' '}
-          <Link
-            href={'/register?from=' + encodeURIComponent(from)}
-            className="font-semibold text-navy hover:underline"
-          >
-            {t('goRegister')}
-          </Link>
-        </p>
+        {!registration.block && (
+          <p className="text-center text-sm text-muted">
+            {t('noAccount')}{' '}
+            <Link
+              href={'/register?from=' + encodeURIComponent(from)}
+              className="font-semibold text-navy hover:underline"
+            >
+              {t('goRegister')}
+            </Link>
+          </p>
+        )}
       </form>
     </FormProvider>
   );

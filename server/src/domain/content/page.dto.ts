@@ -30,6 +30,15 @@ export class PagePatchDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() requiresConsent?: boolean;
 }
 export class PagePublishDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    description: 'Version reviewed by the publisher; required for restricted daily publishers.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedVersion?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) changeNote?: string;
   @ApiProperty() @IsBoolean() requireReconsent!: boolean;
 }

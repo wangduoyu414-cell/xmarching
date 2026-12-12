@@ -129,7 +129,7 @@ export class TeachingReports {
       >(Prisma.sql`
         SELECT COUNT(*) submitted, COALESCE(SUM(s.status='GRADED'),0) graded, AVG(CASE WHEN s.status='GRADED' THEN s.grade END) average
         FROM homework_submissions s JOIN homework h ON h.id=s.homework_id
-        WHERE ${scope} AND s.status IN ('SUBMITTED','GRADED')
+        WHERE ${scope} AND s.status IN ('SUBMITTED','GRADED') AND s.recording_revoked_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM homework_submissions n WHERE n.homework_id=s.homework_id AND n.user_id=s.user_id AND n.attempt>s.attempt)`);
       let lessons: number | null = null;
       if (await analyticsEnabled(tx)) {
@@ -143,7 +143,7 @@ export class TeachingReports {
         JOIN homework_submissions s ON s.id=c.target_id JOIN homework h ON h.id=s.homework_id
         JOIN JSON_TABLE(c.skill_tags, '$[*]' COLUMNS(code VARCHAR(200) PATH '$')) j ON TRUE
         JOIN skill_nodes k ON k.code=j.code
-        WHERE ${scope} AND c.target_type='HOMEWORK_SUBMISSION' AND c.status='PUBLISHED'
+        WHERE ${scope} AND c.target_type='HOMEWORK_SUBMISSION' AND c.status='PUBLISHED' AND s.recording_revoked_at IS NULL
         GROUP BY j.code,k.name ORDER BY n DESC,j.code LIMIT 10`);
       const metrics: TeachingReportMetricDto[] = [
         { key: 'practice_participants', label: '打卡人数', value: Number(practice.participants) },

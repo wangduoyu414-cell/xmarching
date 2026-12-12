@@ -11,7 +11,7 @@ import { NavLinks, type NavItem } from './NavLinks';
 import { CurrencyMenu, LocaleMenu } from './PreferenceMenus';
 
 /**
- * 顶部：字标 · 首页 赛事 学堂 社区 名人堂 文创 关于我们 · 搜索 语言 币种 进入学堂 登录（docs/10 WP1.7、09 §2.3）。
+ * 顶部：字标 · 首页 赛事 学堂 社区 名人堂 文创 关于我们 · 搜索 语言 币种 进入学堂 登录。
  * 手机上右边是“进入学堂”小按钮和菜单。
  * “学堂”到学堂介绍页，“社区”到社区首页（赛季回顾从社区首页进入）；“教育”在页脚。下沿是随滚动前进的码线刻度尺。
  */
@@ -39,7 +39,7 @@ export function SiteHeader({ site }: { site: SiteView }) {
           <HeaderSocial />
           <Link
             href="/search"
-            className="rounded p-2 text-ink hover:text-navy"
+            className="grid size-11 shrink-0 place-items-center rounded text-ink hover:text-navy"
             aria-label={t('search')}
           >
             <Search className="size-5" aria-hidden="true" />
@@ -50,7 +50,10 @@ export function SiteHeader({ site }: { site: SiteView }) {
           </div>
           {/* 学堂是同一域名下的另一个应用（/learn），不加语言前缀，用普通链接整页进入 */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用（多区部署）要整页跳转 */}
-          <a href="/learn" className="btn btn-navy btn-sm mx-1 shrink-0 whitespace-nowrap">
+          <a
+            href="/learn"
+            className="header-academy btn btn-navy btn-sm mx-1 shrink-0 whitespace-nowrap"
+          >
             {t('enterAcademy')}
           </a>
           <div className="header-tools items-center">

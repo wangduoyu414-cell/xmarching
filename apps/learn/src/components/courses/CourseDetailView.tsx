@@ -78,62 +78,68 @@ export function CourseDetailView({ slug }: { slug: string }) {
   return (
     <main>
       <AppBar title={data.title} back="/courses" />
-      <div className="relative aspect-[16/9] overflow-hidden bg-surface">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN 或官网静态图 */}
-        <img src={courseArt(data)} alt="" className="size-full object-cover" />
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-1"
-          style={{ background: tone }}
-        />
-      </div>
-      <section className="bg-white px-4 pb-5 pt-4">
-        <div className="flex flex-wrap gap-1.5">
-          <span className="tag" style={{ ['--tag' as string]: tone }}>
-            {data.track.name}
-          </span>
-          <span className="tag">{LEVEL_LABEL[data.level]}</span>
-          <span className="tag">{ACCESS_LABEL[courseAccess(data)]}</span>
-          {data.learning?.system && <span className="tag">{data.learning.system}</span>}
-        </div>
-        <h2 className="title mt-2 text-[1.375rem] leading-snug">{data.title}</h2>
-        <p className="mt-1 text-sm text-faint">
-          {[`${data.lessonCount} 课时`, minutes(data.durationSec)].filter(Boolean).join(' · ')}
-        </p>
-        {data.sponsor && (
-          <SponsorBadge
-            variant="bar"
-            sponsor={data.sponsor}
-            isMinor={Boolean(me?.isMinor)}
-            noteText="赞助方不参与课程编辑与评价"
-            className="mt-3"
+      <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6 lg:px-4">
+        <div className="relative aspect-[16/9] overflow-hidden bg-surface lg:aspect-[4/3]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN 或官网静态图 */}
+          <img src={courseArt(data)} alt="" className="size-full object-cover" />
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-1"
+            style={{ background: tone }}
           />
-        )}
-        {data.teacher && (
-          <div className="mt-4 flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-navy ring-offset-2 ring-offset-white">
-              {data.teacher.photo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- 照片来自 CDN
-                <img src={data.teacher.photo.url} alt="" className="size-full object-cover" />
-              ) : (
-                <span className="title text-navy">{[...data.teacher.name][0]}</span>
-              )}
+        </div>
+        <section className="bg-white px-4 pb-5 pt-4 lg:bg-transparent lg:px-0 lg:pt-0">
+          <div className="flex flex-wrap gap-1.5">
+            <span className="tag" style={{ ['--tag' as string]: tone }}>
+              {data.track.name}
             </span>
-            <span>
-              <span className="block font-semibold">{data.teacher.name}</span>
-              <span className="block text-xs text-muted">{data.teacher.title}</span>
-            </span>
+            <span className="tag">{LEVEL_LABEL[data.level]}</span>
+            <span className="tag">{ACCESS_LABEL[courseAccess(data)]}</span>
+            {data.learning?.system && <span className="tag">{data.learning.system}</span>}
           </div>
-        )}
-        <AccessAction course={data} />
-        {(data.description || data.summary) && (
-          <p className="mt-5 whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
-            {data.description || data.summary}
+          <h2 className="title mt-2 text-[1.375rem] leading-snug">{data.title}</h2>
+          <p className="mt-1 text-sm text-faint">
+            {[`${data.lessonCount} 课时`, minutes(data.durationSec)].filter(Boolean).join(' · ')}
           </p>
-        )}
-      </section>
+          {data.sponsor && (
+            <SponsorBadge
+              variant="bar"
+              sponsor={data.sponsor}
+              isMinor={Boolean(me?.isMinor)}
+              noteText="赞助方不参与课程编辑与评价"
+              className="mt-3"
+            />
+          )}
+          {data.teacher && (
+            <div className="mt-4 flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-navy ring-offset-2 ring-offset-white">
+                {data.teacher.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- 照片来自 CDN
+                  <img src={data.teacher.photo.url} alt="" className="size-full object-cover" />
+                ) : (
+                  <span className="title text-navy">{[...data.teacher.name][0]}</span>
+                )}
+              </span>
+              <span>
+                <span className="block font-semibold">{data.teacher.name}</span>
+                <span className="block text-xs text-muted">{data.teacher.title}</span>
+              </span>
+            </div>
+          )}
+          <AccessAction course={data} />
+          {(data.description || data.summary) && (
+            <p className="mt-5 whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
+              {data.description || data.summary}
+            </p>
+          )}
+        </section>
+      </div>
 
       <section className="mt-3 pb-6">
+        <h2 className="title px-4 pt-3 text-lg">课时目录</h2>
+        {data.lessons.length === 0 && (
+          <p className="px-4 py-4 text-sm text-muted">课时正在准备中，可先浏览其他课程。</p>
+        )}
         {groups.map((group) => (
           <div key={group.stage?.id ?? 'all'} className="mt-4 px-4">
             {group.stage && (

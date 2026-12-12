@@ -1,4 +1,5 @@
-import { isDeepStrictEqual } from 'node:util';
+import { resultPublication, resultTeamVisible } from '../registrations/publication';
+import { resultPublicationPreview, requireResultPublication } from './result-publication';
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
 import { plainToInstance } from 'class-transformer';
@@ -6,10 +7,9 @@ import { validateSync } from 'class-validator';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
-import { Prisma, EventResult } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
-import { sha256 } from '../../common/crypto';
 import { validateLText, resolveText } from '../../common/i18n';
 import { flattenErrors } from '../../common/http';
 import { workbook } from '../../common/exports';
@@ -19,6 +19,13 @@ import { Jobs } from '../../jobs/jobs';
 import { PublicReview } from '../review/public-review';
 import { lockConfiguration } from '../site/configuration';
 import { ResultInputDto, ReplaceResultsDto, ResultCaptionInputDto } from './result.dto';
+import {
+  checkResultRevision,
+  planReplacement,
+  resultChanges,
+  resultKey,
+  resultWorkspace,
+} from './result-revisions';
 class ImportRowError extends Error {}
 const COLUMNS = [
   'divisionCode',
@@ -47,9 +54,6 @@ export class Results {
     if (!row) throw new BizException('NOT_FOUND');
     return row;
   }
-  private view(row: EventResult) {
-    return { ...row, divisionCode: row.divisionCode || null, totalScore: Number(row.totalScore) };
-  }
   async list(id: string) {
     return (await this.workspace(id)).working;
   }
@@ -57,31 +61,29 @@ export class Results {
     return this.db.client.$transaction(
       async (tx) => {
         await this.event(id, tx);
-        return this.readWorkspace(id, tx);
+        const current = (await this.readWorkspace(id, tx)).current;
+        return { ...current, publication: await resultPublicationPreview(tx, id, current.working) };
       },
       { isolationLevel: 'RepeatableRead' },
     );
   }
   private async readWorkspace(id: string, tx: Prisma.TransactionClient) {
     const [rows, draft] = await Promise.all([
-      this.snapshot(id, tx),
+      tx.eventResult.findMany({
+        where: { eventId: id },
+        orderBy: [{ divisionCode: 'asc' }, { place: 'asc' }, { sort: 'asc' }, { id: 'asc' }],
+      }),
       tx.resultDraft.findUnique({ where: { eventId: id } }),
     ]);
-    const working = draft ? (draft.items as unknown as typeof rows) : rows;
-    return {
-      working,
-      official: rows.filter((row) => row.published),
-      hasDraft: !!draft,
-      revision: sha256(JSON.stringify(draft ? { working, rows } : working)),
-    };
+    return { rows, current: resultWorkspace(rows, draft) };
   }
   async discard(id: string, expected: string, actor: AuditActor) {
     return this.db.client.$transaction(
       async (tx) => {
         await this.event(id, tx, true);
-        const current = await this.readWorkspace(id, tx);
-        if (!current.hasDraft || expected !== current.revision)
-          throw new BizException('VERSION_CONFLICT');
+        const { current } = await this.readWorkspace(id, tx);
+        if (!current.hasDraft) throw new BizException('VERSION_CONFLICT');
+        checkResultRevision(current, expected);
         await tx.resultDraft.delete({ where: { eventId: id } });
         await this.audit.write(
           {
@@ -93,7 +95,7 @@ export class Results {
           },
           tx,
         );
-        return this.readWorkspace(id, tx);
+        return (await this.readWorkspace(id, tx)).current;
       },
       { isolationLevel: 'ReadCommitted' },
     );
@@ -114,14 +116,6 @@ export class Results {
       create: { eventId: id, ...data },
       update: data,
     });
-  }
-  private async snapshot(id: string, tx: Prisma.TransactionClient) {
-    return (
-      await tx.eventResult.findMany({
-        where: { eventId: id },
-        orderBy: [{ divisionCode: 'asc' }, { place: 'asc' }, { sort: 'asc' }, { id: 'asc' }],
-      })
-    ).map((r) => this.view(r));
   }
   private async validate(input: ResultInputDto, eventId: string, tx: Prisma.TransactionClient) {
     const event = await this.event(eventId, tx),
@@ -249,25 +243,11 @@ export class Results {
         const event = await this.event(id, tx, true),
           keys = new Set<string>(),
           items = [];
-        const current = await this.readWorkspace(id, tx);
-        if (
-          (input.expectedRevision && input.expectedRevision !== current.revision) ||
-          ((current.hasDraft || current.official.length > 0) && !input.expectedRevision)
-        )
-          throw new BizException('VERSION_CONFLICT');
-        const correcting = current.official.length > 0;
-        const reason = input.correctionReason?.trim();
-        if (correcting && !input.items.length)
-          throw new BizException('VALIDATION_FAILED', 400, [
-            { field: 'items', message: 'Published results cannot be cleared by an empty revision' },
-          ]);
-        if (correcting && input.published && !reason)
-          throw new BizException('VALIDATION_FAILED', 400, [
-            { field: 'correctionReason', message: 'A public correction notice is required' },
-          ]);
+        const { current, rows: existing } = await this.readWorkspace(id, tx);
+        const { correcting, draftOnly, reason } = planReplacement(current, input);
         for (const item of input.items) {
           const normalized = await this.validate(item, event.id, tx),
-            key = normalized.divisionCode.toLowerCase() + ':' + normalized.teamId;
+            key = resultKey(normalized);
           if (keys.has(key))
             throw new BizException('VALIDATION_FAILED', 400, [
               { field: 'items', message: 'Duplicate team in division' },
@@ -275,8 +255,8 @@ export class Results {
           keys.add(key);
           items.push(normalized);
         }
-        const draftOnly = correcting && !input.published;
         const now = new Date();
+        if (input.published && !draftOnly) await requireResultPublication(tx, id, items);
         const rows = items.map((item, sort) => ({
           ...item,
           id: ulid(),
@@ -298,45 +278,12 @@ export class Results {
             tx,
           );
         } else {
-          // Participation cards, resume privacy and content links point at the result ID.
-          const existing = new Map(
-            (await tx.eventResult.findMany({ where: { eventId: id } })).map((r) => [
-              r.divisionCode.toLowerCase() + ':' + r.teamId,
-              r,
-            ]),
-          );
-          const added = [];
-          for (const row of rows) {
-            const key = row.divisionCode.toLowerCase() + ':' + row.teamId;
-            const prior = existing.get(key);
-            if (!prior) {
-              added.push(row);
-              continue;
-            }
-            existing.delete(key);
-            if (
-              prior.place === row.place &&
-              Number(prior.totalScore) === row.totalScore &&
-              prior.showId === row.showId &&
-              prior.award === row.award &&
-              prior.published === row.published &&
-              prior.sort === row.sort &&
-              isDeepStrictEqual(
-                prior.awardLabel,
-                row.awardLabel === Prisma.DbNull ? null : row.awardLabel,
-              ) &&
-              isDeepStrictEqual(prior.captions, JSON.parse(JSON.stringify(row.captions)))
-            )
-              continue;
-            await tx.eventResult.update({
-              where: { id: prior.id },
-              data: { ...row, id: prior.id },
-            });
+          const { added, updated, removed } = resultChanges(existing, rows);
+          for (const row of updated) {
+            await tx.eventResult.update({ where: { id: row.id }, data: row });
           }
-          if (existing.size)
-            await tx.eventResult.deleteMany({
-              where: { eventId: id, id: { in: [...existing.values()].map((r) => r.id) } },
-            });
+          if (removed.length)
+            await tx.eventResult.deleteMany({ where: { eventId: id, id: { in: removed } } });
           if (added.length) await tx.eventResult.createMany({ data: added });
           if (current.hasDraft) await tx.resultDraft.delete({ where: { eventId: id } });
           if (correcting && input.published && reason)
@@ -481,20 +428,14 @@ export class Results {
             pending.map((p) => p.input),
           );
           await this.event(id, tx, true);
-          const current = await this.readWorkspace(id, tx);
-          if (
-            (expectedRevision && expectedRevision !== current.revision) ||
-            (!expectedRevision && (current.hasDraft || current.official.length > 0))
-          )
-            throw new BizException('VERSION_CONFLICT');
+          const { current } = await this.readWorkspace(id, tx);
+          checkResultRevision(current, expectedRevision);
           const separate = current.official.length > 0;
-          const working = new Map(
-            current.working.map((r) => [(r.divisionCode ?? '').toLowerCase() + ':' + r.teamId, r]),
-          );
+          const working = new Map(current.working.map((row) => [resultKey(row), row]));
           for (const { n, input } of pending) {
             try {
               const item = await this.validate(input, id, tx);
-              const key = item.divisionCode.toLowerCase() + ':' + item.teamId;
+              const key = resultKey(item);
               if (seen.has(key))
                 throw new ImportRowError('Duplicate team in this worksheet division');
               const previous = working.get(key);
@@ -602,8 +543,9 @@ export class Results {
       ],
       { isolationLevel: 'RepeatableRead' },
     );
+    const publication = await resultPublication(this.db.client, [event.id]);
     const teams = await this.db.client.team.findMany({
-        where: { id: { in: rows.map((r) => r.teamId) }, status: 'PUBLISHED', deletedAt: null },
+        where: { id: { in: rows.map((r) => r.teamId) }, deletedAt: null },
       }),
       definitions = event.divisions as { code: string; name: unknown }[],
       codes = [...new Set(rows.map((r) => r.divisionCode))];
@@ -615,11 +557,21 @@ export class Results {
       codes.map(async (code) => {
         const entries = await Promise.all(
           rows
-            .filter((r) => r.divisionCode === code && teams.some((t) => t.id === r.teamId))
+            .filter(
+              (r) =>
+                r.divisionCode === code &&
+                teams.some(
+                  (t) =>
+                    t.id === r.teamId && resultTeamVisible(publication(event.id, t.id), t.status),
+                ),
+            )
             .map(async (r) => ({
               place: r.place,
               team: await this.review.teamRef(
-                teams.find((t) => t.id === r.teamId)!,
+                {
+                  ...teams.find((t) => t.id === r.teamId)!,
+                  ...(publication(event.id, r.teamId) === 'NAME' ? { logoFileId: null } : {}),
+                },
                 lang,
                 locales,
               ),

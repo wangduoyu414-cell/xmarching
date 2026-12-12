@@ -62,9 +62,17 @@ export function AskForm({ initialSpace }: { initialSpace?: string }) {
   });
   const valid = Boolean(chosen && title.trim().length >= 4 && body.trim());
 
-  if (loading) return <Skeleton rows={4} />;
-  if (!me) return <LoginCard body="登录后提问。学堂和官网用同一个账号。" />;
-  if (spaces.isPending) return <Skeleton rows={4} />;
+  if (loading || !me || spaces.isPending)
+    return (
+      <main>
+        <AppBar title="提问" back="/community" />
+        {loading || me ? (
+          <Skeleton rows={4} />
+        ) : (
+          <LoginCard body="登录后提问。学堂和官网用同一个账号。" />
+        )}
+      </main>
+    );
   if (!chosen)
     return (
       <main>

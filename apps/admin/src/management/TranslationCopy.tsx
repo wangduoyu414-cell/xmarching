@@ -1,3 +1,5 @@
+import { TranslationReadiness } from '../content/TranslationReadiness';
+import { translationFields, type TranslationKind } from '../content/translation-readiness';
 import { Alert, Descriptions } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '../i18n';
@@ -29,6 +31,10 @@ export function TranslationCopy({
   });
   if (!target || !id) return null;
   if (q.isError) return <Alert type="warning" message={q.error.message} />;
+  if (q.data && Object.hasOwn(translationFields, type))
+    return (
+      <TranslationReadiness kind={type as TranslationKind} record={q.data} language={language} />
+    );
   return (
     <Descriptions
       size="small"

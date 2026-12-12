@@ -3,7 +3,7 @@
  * 只动 `sets`、`tracks.performers` 的点位与 `segments` 的总长度，其余字段（动作、旁白等）原样保留。
  * 坐标：米，原点场地中心，x 向右、y 指向看台；2D 俯视图里看台在下方，所以 y 越大屏幕上越靠下。
  */
-import type { TimelineField, TimelineV1 } from '@xmarching/timeline';
+import type { TimelineField } from '@xmarching/timeline';
 import type { MarketItem } from '@/lib/market';
 
 export type RawTimeline = Record<string, unknown>;
@@ -15,13 +15,15 @@ export interface RawSet {
 
 export type Point = [number, number];
 
-/** 只提示不阻止的阈值集中放这里，负责人改阈值只改这一处 */
-export const DRILL_LIMITS = {
-  /** 两人距离小于这个值（米）标“可能相撞” */
-  collisionM: 0.6,
-  /** 每拍步幅超过这个值（米）标“步子太大” */
-  maxStepMPerBeat: 1.2,
-} as const;
+// 兼容原有编辑器和外部调用方，检查规则由独立模块维护。
+export {
+  DRILL_LIMITS,
+  drillWarnings,
+  type DrillWarning,
+  type CollisionWarning,
+  type StepWarning,
+  type MissingPositionWarning,
+} from './drill-warnings';
 
 /** 新增 set 默认的本段拍数 */
 export const NEW_SET_BEATS = 16;
@@ -369,103 +371,6 @@ export function clientToField(
   const offsetX = rect.left + (rect.width - bounds.width * scale) / 2;
   const offsetY = rect.top + (rect.height - bounds.height * scale) / 2;
   return [bounds.minX + (clientX - offsetX) / scale, bounds.minY + (clientY - offsetY) / scale];
-}
-
-export interface CollisionWarning {
-  kind: 'collision';
-  a: string;
-  b: string;
-  fromSetId: string;
-  toSetId: string;
-  atBeat: number;
-  distanceM: number;
-}
-
-export interface StepWarning {
-  kind: 'step';
-  performerId: string;
-  fromSetId: string;
-  toSetId: string;
-  perBeatM: number;
-}
-
-export type DrillWarning = CollisionWarning | StepWarning;
-
-/** 两人相对位置是 r + u·v，将原点投影到这条线段，取得整段最小间距。 */
-function closestApproach(a: Point, b: Point, c: Point, d: Point) {
-  const rx = a[0] - c[0],
-    ry = a[1] - c[1];
-  const vx = b[0] - d[0] - rx,
-    vy = b[1] - d[1] - ry;
-  const lengthSquared = vx * vx + vy * vy;
-  const u =
-    lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, -(rx * vx + ry * vy) / lengthSquared));
-  return { u, distance: Math.hypot(rx + u * vx, ry + u * vy) };
-}
-
-/**
- * 只提示不阻止：
- * - 每段内按线性插值检查任意两人距离，小于阈值报相撞，同一对同一段只报最近的一次；
- * - 每段步幅除以本段拍数，超过阈值报步子太大。
- * 只对两端都有点位的队员算（缺一端 set 的点位时行进路径不确定，不猜）。
- */
-export function drillWarnings(timeline: TimelineV1): DrillWarning[] {
-  const warnings: DrillWarning[] = [];
-  const sets = timeline.sets;
-  const metersPerUnit = ['yard', 'yd', 'yards'].includes(timeline.field.unit.toLowerCase())
-    ? 0.9144
-    : 1;
-  for (let i = 1; i < sets.length; i += 1) {
-    const from = sets[i - 1]!;
-    const to = sets[i]!;
-    const beats = to.count - from.count;
-    if (beats <= 0) continue;
-
-    for (const performer of timeline.performers) {
-      const a = performer.positions[from.id];
-      const b = performer.positions[to.id];
-      if (!a || !b) continue;
-      const perBeat = (metersPerUnit * Math.hypot(b[0] - a[0], b[1] - a[1])) / beats;
-      if (perBeat > DRILL_LIMITS.maxStepMPerBeat)
-        warnings.push({
-          kind: 'step',
-          performerId: performer.id,
-          fromSetId: from.id,
-          toSetId: to.id,
-          perBeatM: Number(perBeat.toFixed(2)),
-        });
-    }
-
-    const people = timeline.performers
-      .map((p) => ({
-        id: p.id,
-        from: p.positions[from.id],
-        to: p.positions[to.id],
-      }))
-      .filter((p) => p.from && p.to);
-    for (let x = 0; x < people.length; x += 1) {
-      for (let y = x + 1; y < people.length; y += 1) {
-        const { u, distance } = closestApproach(
-          people[x]!.from!,
-          people[x]!.to!,
-          people[y]!.from!,
-          people[y]!.to!,
-        );
-        const distanceM = distance * metersPerUnit;
-        if (distanceM < DRILL_LIMITS.collisionM)
-          warnings.push({
-            kind: 'collision',
-            a: people[x]!.id,
-            b: people[y]!.id,
-            fromSetId: from.id,
-            toSetId: to.id,
-            atBeat: Number((from.count + u * beats).toFixed(1)),
-            distanceM: Number(distanceM.toFixed(2)),
-          });
-      }
-    }
-  }
-  return warnings;
 }
 
 /** 一件作品最多带几个文件（与创作中心 MAX_ITEM_FILES 一致） */

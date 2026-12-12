@@ -97,7 +97,7 @@ const TRACK_ART: Record<string, string> = {
   MARCHING: '/art/courses/brass.webp',
   PERCUSSION: '/art/courses/percussion.webp',
   COLOR_GUARD: '/art/courses/guard.webp',
-  DRILL_DESIGN: '/art/courses/conducting.webp',
+  DRILL_DESIGN: '/editions/2a84f70/art/courses/conducting.webp',
 };
 
 export function courseArt(course: Pick<CourseCard, 'cover' | 'track'>): string {

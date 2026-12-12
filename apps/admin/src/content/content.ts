@@ -86,7 +86,7 @@ export async function uploadFile(file: File, purpose: UploadPurpose): Promise<Up
   );
 }
 
-type PreviewType = 'article' | 'page' | 'expert' | 'base' | 'product' | 'team' | 'work';
+type PreviewType = 'article' | 'page' | 'expert' | 'base' | 'product' | 'team' | 'work' | 'event';
 
 /**
  * 在官网打开草稿预览（token 30 分钟有效）。

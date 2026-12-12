@@ -12,6 +12,7 @@ import { followUpLabels } from '@/lib/review-timing';
 import { FollowUpAction } from './FollowUpAction';
 import type { WorkScope } from '@/lib/teach';
 import { RowLink } from './TeachHome';
+import { readReviewFilter, reviewHref, saveReviewFilter } from '@/lib/review-context';
 
 const TIME = new Intl.DateTimeFormat('zh-CN', {
   month: 'long',
@@ -25,10 +26,16 @@ const TIME = new Intl.DateTimeFormat('zh-CN', {
  * 待点评先核本团或本营的重交，再按提交时间看首交。
  * 点进去逐拍点评、评分，必要时退回重交。
  */
-export function ReviewQueue({ scope }: { scope: WorkScope }) {
-  const [onlyRetry, setOnlyRetry] = useState(false);
+export function ReviewQueue({ scope, userId }: { scope: WorkScope; userId: string }) {
+  const [onlyRetry, setOnlyRetry] = useState(() =>
+    readReviewFilter(
+      typeof window === 'undefined' ? undefined : window.sessionStorage,
+      userId,
+      scope,
+    ),
+  );
   const submissions = useQuery({
-    queryKey: ['submissions', 'manage', 'SUBMITTED', scope.type, scope.id],
+    queryKey: ['submissions', 'manage', 'SUBMITTED', scope.type, scope.id, userId],
     queryFn: ({ signal }) => submissionsFor(undefined, true, signal, scope),
   });
   const items = [...(submissions.data?.items ?? [])].sort(pendingOrder);
@@ -36,66 +43,94 @@ export function ReviewQueue({ scope }: { scope: WorkScope }) {
 
   return (
     <>
-      <Section
-        title="待点评"
-        more={
-          items.length ? <span className="font-num text-sm text-muted">{items.length}</span> : null
-        }
-      >
-        {submissions.isError ? (
-          <ErrorState error={submissions.error} retry={() => void submissions.refetch()} />
-        ) : submissions.isPending ? (
-          <Skeleton rows={2} />
-        ) : items.length ? (
-          <>
-            {retry.length > 0 && (
-              <button
-                className={clsx(
-                  'mb-2 min-h-10 rounded-[3px] px-3 text-sm font-semibold',
-                  onlyRetry ? 'bg-navy text-white' : 'bg-surface text-navy',
-                )}
-                aria-pressed={onlyRetry}
-                type="button"
-                onClick={() => setOnlyRetry(!onlyRetry)}
-              >
-                只看重交 · {retry.length}
-              </button>
-            )}
-            <ul className="space-y-2">
-              {(onlyRetry && retry.length ? retry : items).map((s) => (
-                <li key={s.id}>
-                  <RowLink
-                    href={`/teach/submissions/${s.id}`}
-                    title={`${s.userName ?? '学员'} · ${s.homeworkTitle ?? '作业'}`}
-                    meta={`${TIME.format(new Date(s.submittedAt))} 交的${s.attempt > 1 ? ' · 重交' : ''}${
-                      s.mediaStatus === 'FAILED'
-                        ? ' · 素材处理失败'
-                        : s.mediaStatus === 'EXPIRED'
-                          ? ' · 素材过期'
-                          : s.mediaStatus !== 'READY' && s.mediaStatus !== 'NONE'
-                            ? ' · 处理中'
-                            : ''
-                    }`}
-                    tag={s.attempt > 1 ? <span className="tag shrink-0">待复核</span> : undefined}
-                  />
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="text-sm text-muted">没有等你点评的作业。</p>
-        )}
-      </Section>
-      <FollowUpList scope={scope} kind="SECTION" key={'SECTION' + scope.type + scope.id} />
-      <FollowUpList scope={scope} kind="IN_PERSON" key={'IN_PERSON' + scope.type + scope.id} />
+      <div id="review-queue" className="scroll-mt-20">
+        <Section
+          title="待点评"
+          more={
+            items.length ? (
+              <span className="font-num text-sm text-muted">{items.length}</span>
+            ) : null
+          }
+        >
+          {submissions.isError ? (
+            <ErrorState error={submissions.error} retry={() => void submissions.refetch()} />
+          ) : submissions.isPending ? (
+            <Skeleton rows={2} />
+          ) : items.length ? (
+            <>
+              {(retry.length > 0 || onlyRetry) && (
+                <button
+                  className={clsx(
+                    'mb-2 min-h-10 rounded-[3px] px-3 text-sm font-semibold',
+                    onlyRetry ? 'bg-navy text-white' : 'bg-surface text-navy',
+                  )}
+                  aria-pressed={onlyRetry}
+                  type="button"
+                  onClick={() => {
+                    saveReviewFilter(window.sessionStorage, userId, scope, !onlyRetry);
+                    setOnlyRetry(!onlyRetry);
+                  }}
+                >
+                  只看重交 · {retry.length}
+                </button>
+              )}
+              <ul className="space-y-2">
+                {(onlyRetry ? retry : items).map((s) => (
+                  <li key={s.id}>
+                    <RowLink
+                      href={reviewHref(s.id, { ...scope, retry: onlyRetry })}
+                      title={`${s.userName ?? '学员'} · ${s.homeworkTitle ?? '作业'}`}
+                      meta={`${TIME.format(new Date(s.submittedAt))} 交的${s.attempt > 1 ? ' · 重交' : ''}${
+                        s.mediaStatus === 'FAILED'
+                          ? ' · 素材处理失败'
+                          : s.mediaStatus === 'EXPIRED'
+                            ? ' · 素材过期'
+                            : s.mediaStatus !== 'READY' && s.mediaStatus !== 'NONE'
+                              ? ' · 处理中'
+                              : ''
+                      }`}
+                      tag={s.attempt > 1 ? <span className="tag shrink-0">待复核</span> : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {onlyRetry && !retry.length && (
+                <p className="text-sm text-muted">重交队列已处理完，可取消筛选查看首交。</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-muted">没有等你点评的作业。</p>
+          )}
+        </Section>
+      </div>
+      <FollowUpList
+        userId={userId}
+        scope={scope}
+        kind="SECTION"
+        key={'SECTION' + scope.type + scope.id + userId}
+      />
+      <FollowUpList
+        userId={userId}
+        scope={scope}
+        kind="IN_PERSON"
+        key={'IN_PERSON' + scope.type + scope.id + userId}
+      />
     </>
   );
 }
 
-function FollowUpList({ scope, kind }: { scope: WorkScope; kind: 'SECTION' | 'IN_PERSON' }) {
+function FollowUpList({
+  scope,
+  kind,
+  userId,
+}: {
+  scope: WorkScope;
+  kind: 'SECTION' | 'IN_PERSON';
+  userId: string;
+}) {
   const [section, setSection] = useState('');
   const result = useQuery({
-    queryKey: ['submissions', 'manage', 'follow-up', scope.type, scope.id, kind],
+    queryKey: ['submissions', 'manage', 'follow-up', scope.type, scope.id, kind, userId],
     queryFn: ({ signal }) => submissionsFor(undefined, false, signal, scope, kind),
   });
   const items = (result.data?.items ?? []).filter((s) => s.followUp === kind);
@@ -141,7 +176,7 @@ function FollowUpList({ scope, kind }: { scope: WorkScope; kind: 'SECTION' | 'IN
                 {s.feedback && <p className="mt-1 whitespace-pre-line text-sm">{s.feedback}</p>}
                 <p className="mt-1 text-sm text-muted">查看复核依据 ›</p>
               </Link>
-              <FollowUpAction submission={s} />
+              <FollowUpAction submission={s} actorId={userId} />
             </li>
           ))}
         </ul>

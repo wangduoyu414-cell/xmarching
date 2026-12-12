@@ -52,7 +52,7 @@ export class BaseCardDto extends I18nInfoDto {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
   @ApiProperty() region!: string;
-  @ApiProperty({ type: ImageDto }) cover!: ImageDto;
+  @ApiProperty({ type: ImageDto, nullable: true }) cover!: ImageDto | null;
   @ApiProperty() summary!: string;
 }
 export class BaseDetailDto extends BaseCardDto {

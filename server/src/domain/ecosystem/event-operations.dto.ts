@@ -68,6 +68,27 @@ export class EventDutyPreparationDto {
   @ApiProperty({ type: 'string' }) eventId!: string;
   @ApiProperty({ type: 'string', isArray: true }) taskIds!: string[];
 }
+export class EventDutyImpactItemDto {
+  @ApiProperty() duty!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: String, nullable: true }) taskId!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) taskVersion!: number | null;
+  @ApiProperty() status!: string;
+  @ApiProperty({ type: String, nullable: true }) assigneeAdminId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) assigneeName!: string | null;
+  @ApiProperty() assigneeActive!: boolean;
+  @ApiProperty({ type: String, nullable: true }) currentDueAt!: string | null;
+  @ApiProperty() expectedDueAt!: string;
+  @ApiProperty() deadlineChanged!: boolean;
+}
+export class EventDutyImpactDto {
+  @ApiProperty() eventId!: string;
+  @ApiProperty({ type: 'integer' }) eventVersion!: number;
+  @ApiProperty() startAt!: string;
+  @ApiProperty() endAt!: string;
+  @ApiProperty() timezone!: string;
+  @ApiProperty({ type: [EventDutyImpactItemDto] }) duties!: EventDutyImpactItemDto[];
+}
 export class EventBroadcastDto {
   @ApiProperty({ type: 'string' }) eventId!: string;
   @ApiProperty({ enum: ['UPCOMING', 'ONGOING', 'ENDED'] }) phase!: 'UPCOMING' | 'ONGOING' | 'ENDED';

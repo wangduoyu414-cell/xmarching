@@ -29,7 +29,7 @@ function position(lat: number, lng: number) {
 
 /**
  * 名人堂世界分布：点阵世界地图（不画国界），名人所在城市或国家的点亮起并轻轻跳动；
- * 移入或用键盘聚焦一个点时列出这里的名人（思维导图 #6“最下方世界地图”，docs/04 §5.5）。
+ * 移入或用键盘聚焦一个点时列出这里的名人（需求 R06“最下方世界地图”）。
  */
 export function WorldMap({ points }: { points: ExpertDistribution['points'] }) {
   return (

@@ -46,12 +46,14 @@ describe('P1 seasons, events, schedule and public documents', () => {
       .set(headers)
       .set('Cookie', admin)
       .send(body);
-  const action = (path: string) =>
+  const action = (path: string, data: object = {}) =>
     api
       .post('/api/admin/v1/' + path)
       .set(headers)
       .set('Cookie', admin)
-      .send({});
+      .send(data);
+  const publishEvent = (row: { id: string; version: number }) =>
+    action('events/' + row.id + '/publish', { expectedVersion: row.version });
   const date = (offset: number) => new Date(Date.now() + offset).toISOString();
   const body = (suffix: string, extra: object = {}) => ({
     slug: 'event-' + run + '-' + suffix,
@@ -175,7 +177,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
   });
   test('same-season news uses the optional association, latest three visible NEWS articles only', async () => {
     const event = await create('events', body('news'));
-    await action('events/' + event.id + '/publish').expect(200);
+    await publishEvent(event).expect(200);
     const news = await db.client.articleCategory.findFirstOrThrow({ where: { channel: 'NEWS' } }),
       learning = await db.client.articleCategory.findFirstOrThrow({
         where: { channel: 'LEARNING' },
@@ -286,8 +288,8 @@ describe('P1 seasons, events, schedule and public documents', () => {
       }),
     );
     await api.get('/api/v1/events/' + a.slug).expect(404);
-    await action('events/' + a.id + '/publish').expect(200);
-    await action('events/' + b.id + '/publish').expect(200);
+    await publishEvent(a).expect(200);
+    await publishEvent(b).expect(200);
     const current = await api.get('/api/v1/seasons/current?lang=en').expect(200);
     expect(
       current.body.data.quarters
@@ -337,7 +339,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
         quota: 0,
       }),
     );
-    await action('events/' + row.id + '/publish').expect(200);
+    await publishEvent(row).expect(200);
     const first = await api.get('/api/v1/events/' + row.slug).expect(200);
     expect(first.body.data.registrationStatus).toBe('COMING_SOON');
     const wait = new Date(first.body.data.registrationOpensAt).getTime() - Date.now() + 30;
@@ -397,7 +399,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
         quota: 3,
       }),
     );
-    await action('events/' + row.id + '/publish').expect(200);
+    await publishEvent(row).expect(200);
     const original = await db.client.siteSetting.findUniqueOrThrow({
       where: { key: 'registration.config' },
     });
@@ -461,7 +463,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
   });
   test('event previews and soft-delete visibility, publication validation and JSON price storage', async () => {
     const row = await create('events', body('preview', { registrationMode: 'ONLINE' }));
-    await action('events/' + row.id + '/publish').expect(400);
+    await publishEvent(row).expect(400);
     const token = await api
       .post('/api/admin/v1/preview-tokens')
       .set(headers)
@@ -473,8 +475,8 @@ describe('P1 seasons, events, schedule and public documents', () => {
       .expect(200)
       .expect((r) => expect(r.headers['cache-control']).toContain('no-store'));
     const version = row.version;
-    await update(row.id, { registrationOpensAt: date(-1000) });
-    await action('events/' + row.id + '/publish').expect(200);
+    const revised = await update(row.id, { registrationOpensAt: date(-1000) });
+    await publishEvent(revised.body.data).expect(200);
     await patch('events/' + row.id, { version, name: { 'zh-CN': 'stale' } }).expect(409);
     const stored = await db.client.event.findUniqueOrThrow({ where: { id: row.id } });
     expect(stored.priceOverrides).toEqual({ USD: 2800 });
@@ -546,10 +548,10 @@ describe('P1 seasons, events, schedule and public documents', () => {
         .set('Cookie', admin)
         .send({ items: [{ id, sort: 3 }] })
         .expect(204);
-    await get('events/' + row.id)
+    const reviewed = await get('events/' + row.id)
       .expect(200)
       .expect((r) => expect(r.body.data.version).toBeGreaterThan(row.version));
-    await action('events/' + row.id + '/publish').expect(200);
+    await publishEvent(reviewed.body.data).expect(200);
     const teamId = ulid();
     teamIds.push(teamId);
     await db.client.team.create({

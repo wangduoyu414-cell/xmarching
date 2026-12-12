@@ -40,6 +40,8 @@ import type { PracticeDemo, DemoListener } from '@/lib/practice';
 import { useMe } from '@/lib/session';
 import { AssessmentPanel } from './AssessmentPanel';
 import { VideoPlayer } from './VideoPlayer';
+import { LessonCueSheet } from './LessonCueSheet';
+import { lessonCueContext } from '@/lib/lesson-cues';
 
 const Timeline3DPlayer = dynamic(
   () => import('./Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
@@ -64,9 +66,11 @@ export function LessonView({
   const [demo, setDemo] = useState<PracticeDemo>({ playing: false });
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const homework = useQuery({
-    queryKey: ['homework', homeworkId],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } } })),
+    queryKey: ['homework', homeworkId, me?.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } }, signal }),
+      ),
     enabled: Boolean(me && homeworkId && /^[a-z0-9_-]{1,26}$/i.test(homeworkId)),
   });
   const task = me && homework.isSuccess && homework.data.lesson?.id === id ? homework.data : null;
@@ -78,16 +82,19 @@ export function LessonView({
     !isPastDue(task.dueAt) &&
     (!task.submissionStatus || task.submissionStatus === 'RETURNED');
   const lesson = useQuery({
-    queryKey: ['lesson', id],
-    queryFn: () => call(() => api.GET('/api/v1/lessons/{id}', { params: { path: { id } } })),
+    queryKey: ['lesson', id, me?.id],
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/lessons/{id}', { params: { path: { id } }, signal })),
     enabled: !loading,
   });
   // 从课程页进来时带着课程标识；直接打开课时页时，课时详情返回 course.slug 后再拉课程目录供侧栏切换
   const resolvedSlug = courseSlug ?? lesson.data?.course.slug;
   const course = useQuery({
-    queryKey: ['course', resolvedSlug],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: resolvedSlug! } } })),
+    queryKey: ['course', resolvedSlug, me?.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/courses/{slug}', { params: { path: { slug: resolvedSlug! } }, signal }),
+      ),
     enabled: Boolean(resolvedSlug),
   });
   const item = course.data?.lessons.find((l) => l.id === id);
@@ -139,7 +146,7 @@ export function LessonView({
     return (
       <div className="relative scroll-mt-20 lg:flex lg:items-start lg:gap-2">
         <div className="min-w-0 flex-1">
-          <Playback key={data.id} lesson={data} onDemo={setDemo} />
+          <Playback key={`${me?.id ?? 'anonymous'}:${data.id}`} lesson={data} onDemo={setDemo} />
         </div>
         <div
           ref={setContainer}
@@ -550,9 +557,11 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
   const { me } = useMe();
   const stamped = useStampOnComplete(me, lesson.id);
   const play = useQuery({
-    queryKey: ['lesson-play', lesson.id],
-    queryFn: () =>
-      call(() => api.POST('/api/v1/lessons/{id}/play', { params: { path: { id: lesson.id } } })),
+    queryKey: ['lesson-play', lesson.id, me?.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.POST('/api/v1/lessons/{id}/play', { params: { path: { id: lesson.id } }, signal }),
+      ),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -574,10 +583,18 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
     lesson.kind === 'DRILL_3D' ||
     (lesson.kind === 'QUIZ' && Boolean(lesson.timelineId));
   const timeline = useQuery({
-    queryKey: ['lesson-timeline', lesson.id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: lesson.id } } })),
-    enabled: usesTimeline && Boolean(lesson.timelineId),
+    queryKey: ['lesson-timeline', lesson.id, me?.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: lesson.id } }, signal }),
+      ),
+    enabled: play.isSuccess && lesson.accessAllowed && usesTimeline && Boolean(lesson.timelineId),
+    // Reuse the existing authoritative read to detect withdrawal; do not renew play tokens.
+    refetchInterval: 5000,
+    refetchOnWindowFocus: 'always',
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
   });
   const progress = useMutation({
     mutationFn: (body: { positionSec: number; durationSec?: number }) =>
@@ -635,6 +652,14 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
       );
     const mode =
       lesson.kind === 'DRILL_3D' ? 'DRILL_3D' : lesson.kind === 'QUIZ' ? 'QUIZ' : 'AVATAR_3D';
+    const cueContext = lessonCueContext({
+      lessonId: lesson.id,
+      actorId: me?.id,
+      accessAllowed: lesson.accessAllowed,
+      playSucceeded: play.isSuccess,
+      timelineSucceeded: timeline.isSuccess,
+      receipt: timeline.data,
+    });
     return (
       <>
         <Timeline3DPlayer
@@ -643,6 +668,9 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
           onProgress={report}
           onDemo={onDemo}
         />
+        {cueContext && lesson.kind === 'DRILL_3D' && (
+          <LessonCueSheet key={cueContext} context={cueContext} timeline={parsedTimeline} />
+        )}
         {stamped.drop}
       </>
     );

@@ -22,8 +22,14 @@ describe('homework, private recordings and anchored reviews', () => {
     team = ulid(),
     otherTeam = ulid(),
     run = ulid(),
+    proxy = process.env.TRUST_PROXY,
+    testNetwork = randomUUID().replaceAll('-', '').slice(0, 16).match(/.{4}/g)!.join(':'),
     files: string[] = [],
     cookies: Record<string, string[]> = {};
+  let scenario = 0;
+  beforeEach(() => {
+    scenario++;
+  });
   const today = beijingDay(),
     todayN = dayNumber(today),
     monday = todayN - ((new Date(todayN * 86400000).getUTCDay() + 6) % 7);
@@ -54,6 +60,10 @@ describe('homework, private recordings and anchored reviews', () => {
         'X-Requested-With': back ? 'xmarching-admin' : 'xmarching-web',
         'Idempotency-Key': key,
         'User-Agent': 'homework-e2e',
+        // As in peak-load-e2e, trust only the local test proxy. Each scenario's synthetic
+        // participant has one stable documentation-range address, including retries.
+        // All real rate checks and account/scope authorization remain enabled.
+        'X-Forwarded-For': `2001:db8:${testNetwork}:${scenario.toString(16)}:${(users.indexOf(actor ?? '') + 2).toString(16)}`,
       });
     if (body) req.send(body);
     return req.expect((res) => {
@@ -61,12 +71,13 @@ describe('homework, private recordings and anchored reviews', () => {
     });
   }
   beforeAll(async () => {
+    process.env.TRUST_PROXY = '127.0.0.1,::1';
     app = await createApp();
     db = app.get(Db);
     flags = await db.client.featureFlag.findMany({
-      where: { key: { in: ['learning', 'analytics', 'graph', 'schools'] } },
+      where: { key: { in: ['learning', 'analytics', 'graph', 'schools', 'community'] } },
     });
-    for (const key of ['learning', 'analytics', 'graph', 'schools'])
+    for (const key of ['learning', 'analytics', 'graph', 'schools', 'community'])
       await db.client.featureFlag.upsert({
         where: { key },
         create: { key, enabled: true },
@@ -224,12 +235,14 @@ describe('homework, private recordings and anchored reviews', () => {
       await db.client.adminRole.deleteMany({ where: { roleId: role } });
       await db.client.role.deleteMany({ where: { id: role } });
       await db.client.admin.deleteMany({ where: { id: admin } });
-      for (const key of ['learning', 'analytics', 'graph', 'schools']) {
+      for (const key of ['learning', 'analytics', 'graph', 'schools', 'community']) {
         const f = flags?.find((f) => f.key === key);
         if (f) await db.client.featureFlag.update({ where: { key }, data: f });
         else await db.client.featureFlag.deleteMany({ where: { key } });
       }
     } finally {
+      if (proxy === undefined) delete process.env.TRUST_PROXY;
+      else process.env.TRUST_PROXY = proxy;
       await app?.close();
       scheduledMaintenance?.mockRestore();
       jest.restoreAllMocks();
@@ -1057,6 +1070,189 @@ describe('homework, private recordings and anchored reviews', () => {
     await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(422);
     await http(users[0], 'post', path + '/request-offline', { version: v2.version }).expect(422);
   });
+
+  test('explicit family withdrawal stops linked historical reads without deletion or restoring them on rebinding', async () => {
+    const family = await activeParent();
+    const h = await protectedExercise();
+    const consent = await recordingRequest(h);
+    await decision(consent.id, true).expect(200);
+    const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const first = (
+      await http(users[0], 'post', 'homework/' + h.id + '/submissions', { fileId }).expect(200)
+    ).body.data;
+    const path = submissionPath(first.id);
+    const comment = (
+      await http(users[2], 'post', path + '/comments', {
+        body: 'withdrawal-private-feedback',
+      }).expect(200)
+    ).body.data;
+    expect(
+      await db.client.homeworkSubmission.findUniqueOrThrow({ where: { id: first.id } }),
+    ).toMatchObject({ recordingConsentId: consent.id, recordingRevokedAt: null });
+    // Ordinary consent expiration and assignment version changes must not withdraw an existing collection.
+    await db.client.guardianRequest.update({
+      where: { id: consent.id },
+      data: { expiresAt: new Date(0) },
+    });
+    for (const actor of [users[0], users[2]]) await http(actor, 'get', path + '/media').expect(200);
+    await http(users[2], 'patch', 'homework/' + h.id, {
+      version: h.version,
+      title: '标题修订不撤回历史',
+    }).expect(200);
+    for (const actor of [users[0], users[2]]) await http(actor, 'get', path).expect(200);
+    for (const actor of [users[0], users[2]]) {
+      const accessible = await http(
+        actor,
+        'get',
+        'comments?targetType=HOMEWORK_SUBMISSION&targetId=' + first.id,
+      ).expect(200);
+      expect(accessible.body.data.items).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: comment.id })]),
+      );
+    }
+
+    await http(users[3], 'delete', 'me/guardian-bindings/' + family.id, {
+      reason: '明确解除该监护绑定',
+    }).expect(200);
+    for (const actor of [users[0], users[2]]) {
+      for (const suffix of ['', '/media', '/comments'])
+        await http(actor, 'get', path + suffix).expect(404);
+      await http(actor, 'get', 'files/' + fileId + '/url').expect(404);
+      const denied = await http(
+        actor,
+        'get',
+        'comments?targetType=HOMEWORK_SUBMISSION&targetId=' + first.id,
+      ).expect(404);
+      expect(denied.body.error.code).toBe('NOT_FOUND');
+    }
+    const queue = (
+      await http(users[2], 'get', 'manage/homework-submissions?homeworkId=' + h.id).expect(200)
+    ).body.data;
+    expect(queue.total).toBe(0);
+    expect(await db.client.file.findUniqueOrThrow({ where: { id: fileId } })).toMatchObject({
+      status: 'READY',
+    });
+    expect(await db.client.comment.findUniqueOrThrow({ where: { id: comment.id } })).toMatchObject({
+      body: 'withdrawal-private-feedback',
+    });
+    expect(
+      await db.client.homeworkSubmission.findUniqueOrThrow({ where: { id: first.id } }),
+    ).toMatchObject({ attempt: 1, recordingRevokedAt: expect.any(Date) });
+    expect(await studentDetail(h.id)).toMatchObject({
+      submissionId: first.id,
+      submissionStatus: 'SUBMITTED',
+    });
+    await activeParent();
+    for (const actor of [users[0], users[2]]) await http(actor, 'get', path + '/media').expect(404);
+  });
+
+  test('a separately authorized retry can be reviewed without revealing a withdrawn original', async () => {
+    const family = await activeParent();
+    const h = await protectedExercise();
+    await decision((await recordingRequest(h)).id, true).expect(200);
+    const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const first = (
+      await http(users[0], 'post', 'homework/' + h.id + '/submissions', { fileId }).expect(200)
+    ).body.data;
+    await http(users[2], 'post', submissionPath(first.id) + '/return', {
+      version: first.version,
+      reason: 'withdrawn-original-requirement',
+    }).expect(200);
+    await http(users[3], 'delete', 'me/guardian-bindings/' + family.id, {
+      reason: '停止旧授权',
+    }).expect(200);
+    await activeParent();
+    const fresh = await recordingRequest(h);
+    await decision(fresh.id, true).expect(200);
+    const retryFile = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const retry = (
+      await http(users[0], 'post', 'homework/' + h.id + '/submissions', {
+        fileId: retryFile,
+      }).expect(200)
+    ).body.data;
+    const pair = (await http(users[2], 'get', submissionPath(retry.id) + '/comparison').expect(200))
+      .body.data;
+    expect(pair).toMatchObject({ previousExpired: true, current: { id: retry.id } });
+    for (const key of ['previous', 'primaryComment', 'originalTiming', 'returnReason'])
+      expect(pair).not.toHaveProperty(key);
+    expect(JSON.stringify(pair)).not.toContain('withdrawn-original-requirement');
+    await http(users[2], 'post', submissionPath(retry.id) + '/recheck', {
+      version: retry.version,
+      outcome: 'UNDETERMINED',
+      feedback: '只核对本次，之后当面确认',
+    }).expect(200);
+    for (const actor of [users[0], users[2]])
+      await http(actor, 'get', submissionPath(first.id) + '/media').expect(404);
+  });
+
+  test.each([true, false])(
+    'withdrawal tracing survives ordinary cleanup (withdraw before cleanup: %s)',
+    async (withdrawFirst) => {
+      const family = await activeParent();
+      await activeParent(users[1]);
+      const h = await protectedExercise();
+      const originalConsent = await recordingRequest(h);
+      await decision(originalConsent.id, true).expect(200);
+      const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+      const first = (
+        await http(users[0], 'post', 'homework/' + h.id + '/submissions', { fileId }).expect(200)
+      ).body.data;
+      await http(users[2], 'post', submissionPath(first.id) + '/return', {
+        version: first.version,
+        reason: 'traced-private-original',
+      }).expect(200);
+      const changed = (
+        await http(users[2], 'patch', 'homework/' + h.id, {
+          version: h.version,
+          title: '重交要求版本',
+        }).expect(200)
+      ).body.data;
+      const otherConsent = (
+        await http(users[0], 'post', 'me/guardian-requests', consentFor(changed, users[1])).expect(
+          200,
+        )
+      ).body.data;
+      await decision(otherConsent.id, true, users[1]).expect(200);
+      const retryFile = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+      const retry = (
+        await http(users[0], 'post', 'homework/' + h.id + '/submissions', {
+          fileId: retryFile,
+        }).expect(200)
+      ).body.data;
+      const compare = async () =>
+        (await http(users[2], 'get', submissionPath(retry.id) + '/comparison').expect(200)).body
+          .data;
+      expect(await compare()).toHaveProperty('returnReason', 'traced-private-original');
+      const withdraw = () =>
+        http(users[3], 'delete', 'me/guardian-bindings/' + family.id, {
+          reason: '撤回首交对应绑定',
+        }).expect(200);
+      if (withdrawFirst) await withdraw();
+      await expire(first.id);
+      await app.get(HomeworkService).cleanup();
+      const expired = await db.client.homeworkExpiredAttempt.findFirstOrThrow({
+        where: { submissionId: first.id },
+      });
+      expect(expired.recordingConsentId).toBe(originalConsent.id);
+      expect(Boolean(expired.recordingRevokedAt)).toBe(withdrawFirst);
+      if (!withdrawFirst) {
+        expect(await compare()).toHaveProperty('returnReason', 'traced-private-original');
+        await withdraw();
+      }
+      const safe = await compare();
+      expect(safe).toMatchObject({ previousExpired: true, current: { id: retry.id } });
+      for (const key of ['previous', 'primaryComment', 'originalTiming', 'returnReason'])
+        expect(safe).not.toHaveProperty(key);
+      expect(JSON.stringify(safe)).not.toContain('traced-private-original');
+      await http(users[2], 'post', submissionPath(retry.id) + '/recheck', {
+        version: retry.version,
+        outcome: 'UNDETERMINED',
+        feedback: '仅核对新授权内容',
+      }).expect(200);
+      await activeParent();
+      expect(await compare()).not.toHaveProperty('returnReason');
+    },
+  );
 
   test('never starts a new video import for an orphaned private recording', async () => {
     const id = ulid();

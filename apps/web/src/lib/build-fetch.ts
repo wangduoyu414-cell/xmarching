@@ -11,7 +11,9 @@ export async function buildFetch(url: URL, init: RequestInit): Promise<Response>
     const wait = Math.max(1000, Number(header) * 1000) + 250 + Math.floor(Math.random() * 1200);
     if (wait > budget) break;
     budget -= wait;
-    await response.body?.cancel();
+    // Next retains a second stream for deduplication. Waiting for cancellation of
+    // just this branch can stall until that unused copy is read or discarded.
+    void response.body?.cancel().catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, wait));
     // A new signal bypasses per-render memoization of the earlier 429.
     response = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });

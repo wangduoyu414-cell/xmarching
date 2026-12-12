@@ -1,3 +1,4 @@
+import { ResultTeamLink } from './ResultTeamLink';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { SeasonWinners } from '@/lib/types';
@@ -63,8 +64,8 @@ export function WinnersBoard({
                       }
                       className="w-20 justify-center"
                     />
-                    <Link
-                      href={`/teams/${entry.team.slug}`}
+                    <ResultTeamLink
+                      team={entry.team}
                       className={
                         dark
                           ? 'flex min-w-0 items-center gap-2 text-white hover:underline'
@@ -73,7 +74,7 @@ export function WinnersBoard({
                     >
                       <CountryFlag code={entry.team.countryCode} />
                       <span className="truncate">{entry.team.name}</span>
-                    </Link>
+                    </ResultTeamLink>
                   </li>
                 ))}
               </ol>

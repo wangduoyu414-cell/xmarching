@@ -1,6 +1,8 @@
+import { TranslationReadiness } from '../content/TranslationReadiness';
 import { useState } from 'react';
 import {
   Alert,
+  App,
   Button,
   Card,
   Checkbox,
@@ -12,14 +14,17 @@ import {
   Space,
 } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { Schemas } from '@xmarching/api-types';
+import { ApiError, type Schemas } from '@xmarching/api-types';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
-import { pickText } from '../content/content';
+import { webUrl } from '../config';
+import { pickText, useContentLocales } from '../content/content';
+import { EditorVersionNotice } from '../content/EditorVersionNotice';
 import { ImageUpload, type ImageValue } from '../content/ImageUpload';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { eventTime, FieldGrid, LanguageSelect, TextField, utcTime } from './EventFields';
+import { eventPatch, usesEventRevision } from './eventDraft';
 type Event = Schemas['AdminEventDto'];
 type InputData = Schemas['EventInputDto'];
 type Fields = InputData & { cover?: ImageValue | null };
@@ -62,17 +67,25 @@ export function EventEditor({
   row,
   onClose,
   onSaved,
+  onReload,
+  onRevise,
 }: {
   row: Event | null;
   onClose: () => void;
   onSaved: (row: Event) => void;
+  onReload: (row: Event) => void;
+  onRevise: (id: string) => void;
 }) {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
     error = useApiErrorHandler(),
     write = can('event:write') && !row?.deletedAt;
+  const { modal } = App.useApp();
+  const { defaultLocale } = useContentLocales();
+  const publicEvent = usesEventRevision(row?.status);
   const [form] = Form.useForm<Fields>(),
-    [language, setLang] = useState('zh-CN'),
+    [language, setLang] = useState(defaultLocale),
+    [conflict, setConflict] = useState(false),
     [seasonPage, setSeasonPage] = useState(1),
     [problem, setProblem] = useState('');
   const seasons = useQuery({
@@ -86,6 +99,16 @@ export function EventEditor({
     enabled: can('season:read'),
   });
   const mode = Form.useWatch('registrationMode', form);
+  const currentDraft = Form.useWatch([], form) as Record<string, unknown> | undefined;
+  const original = defaults(row);
+  const scheduleChanged =
+    !!row &&
+    ['startAt', 'endAt', 'timezone'].some(
+      (key) =>
+        currentDraft &&
+        Object.hasOwn(currentDraft, key) &&
+        currentDraft[key] !== original[key as keyof Fields],
+    );
   const save = useMutation({
     mutationFn: async () => {
       const { cover, ...v } = form.getFieldsValue(true);
@@ -110,7 +133,7 @@ export function EventEditor({
         ? call(() =>
             client.PATCH('/api/admin/v1/events/{id}', {
               params: { path: { id: row.id } },
-              body: { ...body, version: row.version },
+              body: eventPatch(row, body),
             }),
           )
         : call(() => client.POST('/api/admin/v1/events', { body }));
@@ -121,10 +144,19 @@ export function EventEditor({
         setProblem(
           pick(['请核对当地时间和 IANA 时区。', 'Check local dates and the IANA time zone.']),
         );
-      else error(e, form);
+      else {
+        if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') setConflict(true);
+        error(e, form);
+      }
     },
   });
   const label = (zh: string, en: string) => pick([zh, en]);
+  const leave = (next: () => void) => {
+    if (save.isPending) return;
+    if (form.isFieldsTouched())
+      modal.confirm({ title: label('放弃未保存修改？', 'Discard unsaved changes?'), onOk: next });
+    else next();
+  };
   const localized = (
     key: string,
     zh: string,
@@ -155,26 +187,107 @@ export function EventEditor({
       open
       width="min(880px,100vw)"
       title={row ? pickText(row.name, locale) : label('新建赛事', 'New event')}
-      onClose={onClose}
+      onClose={() => leave(onClose)}
       extra={
         write && (
-          <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
-            {label('保存', 'Save')}
+          <Button
+            type="primary"
+            loading={save.isPending}
+            disabled={conflict || (publicEvent && !form.isFieldsTouched())}
+            onClick={() => form.submit()}
+          >
+            {publicEvent ? label('保存业务设置', 'Save settings') : label('保存草稿', 'Save draft')}
           </Button>
         )
       }
     >
       {problem && <Alert type="error" message={problem} />}
+      {row && conflict && (
+        <EditorVersionNotice
+          reload={async () => {
+            try {
+              onReload(
+                await call(() =>
+                  client.GET('/api/admin/v1/events/{id}', { params: { path: { id: row.id } } }),
+                ),
+              );
+            } catch (e) {
+              error(e);
+            }
+          }}
+        />
+      )}
+      {row && publicEvent && !row.deletedAt && (
+        <Alert
+          showIcon
+          type={row.hasDraft && write ? 'warning' : 'info'}
+          style={{ marginBottom: 12 }}
+          message={label(
+            '赛事名称、摘要、封面和介绍由图文改稿单独审核发布。',
+            'Name, summary, cover and description are reviewed and published separately.',
+          )}
+          description={
+            write &&
+            label(
+              row.hasDraft
+                ? '保存业务设置会立即生效，并使待审图文过期。请先处理改稿。'
+                : '保存后赛程、费用和报名设置等业务变更立即生效。',
+              row.hasDraft
+                ? 'Saving settings takes effect immediately and makes the pending revision stale. Review it first.'
+                : 'Schedule, fees and registration changes take effect immediately on save.',
+            )
+          }
+          action={
+            write || can('event:content') || row.hasDraft ? (
+              <Button onClick={() => leave(() => onRevise(row.id))}>
+                {row.hasDraft
+                  ? label('查看改稿', 'View revision')
+                  : label('图文改稿', 'Revise content')}
+              </Button>
+            ) : (
+              <Button
+                href={webUrl(language, '/events/' + encodeURIComponent(row.slug))}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {label('查看官网原文', 'View live event')}
+              </Button>
+            )
+          }
+        />
+      )}
       <Space style={{ marginBottom: 12 }}>
         {label('内容语言', 'Content language')}{' '}
         <LanguageSelect value={language} onChange={setLang} />
       </Space>
+      {scheduleChanged && (
+        <Alert
+          style={{ marginBottom: 12 }}
+          type="warning"
+          showIcon
+          message={pick([
+            '日期或时区有改动，请核对各语言图文中的日期说明。',
+            'Dates or timezone changed. Check date references in every language description.',
+          ])}
+        />
+      )}
+      <TranslationReadiness
+        kind="EVENT"
+        record={row ?? {}}
+        language={language}
+        draft={currentDraft}
+        dirty={form.isFieldsTouched()}
+        onSelectLanguage={setLang}
+      />
       <Form
         form={form}
         layout="vertical"
         initialValues={defaults(row)}
         disabled={!write}
-        onFinish={() => save.mutate()}
+        onFinish={() => {
+          if (write && !conflict && !save.isPending && (!publicEvent || form.isFieldsTouched()))
+            save.mutate();
+        }}
       >
         <FieldGrid>
           <Form.Item name="seasonId" label={label('赛季', 'Season')} rules={[{ required: true }]}>
@@ -215,20 +328,24 @@ export function EventEditor({
             <Input />
           </Form.Item>
         </FieldGrid>
-        {localized('name', '赛事名称', 'Event name')}
-        {localized('summary', '摘要', 'Summary', 'long')}
-        <Form.Item name="cover" label={label('封面', 'Cover')}>
-          {write ? (
-            <ImageUpload />
-          ) : (
-            <span>
-              {row?.coverFileId && (
-                <img src={row.coverFileId.url ?? ''} alt="" style={{ maxWidth: '100%' }} />
+        {(!publicEvent || row?.deletedAt) && (
+          <>
+            {localized('name', '赛事名称', 'Event name')}
+            {localized('summary', '摘要', 'Summary', 'long')}
+            <Form.Item name="cover" label={label('封面', 'Cover')}>
+              {write && (can('file:write') || can('file:content')) ? (
+                <ImageUpload />
+              ) : (
+                <span>
+                  {row?.coverFileId && (
+                    <img src={row.coverFileId.url ?? ''} alt="" style={{ maxWidth: '100%' }} />
+                  )}
+                </span>
               )}
-            </span>
-          )}
-        </Form.Item>
-        {localized('description', '赛事介绍与章程', 'Description and rules', 'rich')}
+            </Form.Item>
+            {localized('description', '赛事介绍与章程', 'Description and rules', 'rich')}
+          </>
+        )}
         <FieldGrid>
           <Form.Item
             name="timezone"

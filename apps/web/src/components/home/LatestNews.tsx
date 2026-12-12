@@ -10,7 +10,7 @@ import { SectionTitle } from '../ui/SectionTitle';
 
 /**
  * 最新资讯：像节目单——第一条配大图，其余按“黄铜日期 · 三角旗分类 · 标题”排成列表，
- * 移入时左侧码线上的小点向前踏一步（docs/04 §5.1 ⑥）。
+ * 移入时左侧码线上的小点向前踏一步。
  */
 export function LatestNews({ articles }: { articles: ArticleCard[] }) {
   const t = useTranslations('home');

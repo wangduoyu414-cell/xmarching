@@ -29,6 +29,7 @@ type Comparison = ResponseData<'/api/v1/homework-submissions/{id}/comparison', '
 type Alignment = NonNullable<Comparison['alignment']>;
 type Outcome = NonNullable<Submission['outcome']>;
 type Props = {
+  actorId: string;
   submission: Submission;
   homework: Homework;
   current: HTMLMediaElement | null;
@@ -36,14 +37,14 @@ type Props = {
   children: ReactNode;
   notes: ReactNode;
   drafting: boolean;
-  flow: { nextId: string | null; listHref: string } | null;
+  flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<string> } | null;
 };
 
 /** 首交、重交各自求签名和定位，不能用重交的权限延长首交的可见期。 */
 export function ReviewComparison(props: Props) {
   const { id } = props.submission;
   const pair = useQuery({
-    queryKey: ['submission-comparison', id],
+    queryKey: ['submission-comparison', id, props.actorId],
     queryFn: ({ signal }) =>
       call(() =>
         api.GET('/api/v1/homework-submissions/{id}/comparison', {
@@ -53,9 +54,7 @@ export function ReviewComparison(props: Props) {
       ),
     refetchInterval: (query) => {
       const until = query.state.data?.previous?.retainUntil;
-      return until
-        ? Math.min(2147483647, Math.max(1000, Date.parse(until) - Date.now() + 100))
-        : false;
+      return until ? Math.min(5000, Math.max(1000, Date.parse(until) - Date.now() + 100)) : false;
     },
     gcTime: 0,
   });
@@ -75,6 +74,7 @@ function playAtSpeed(player: HTMLMediaElement | null, speed: number) {
 }
 
 function Compare({
+  actorId,
   pair,
   submission,
   homework,
@@ -92,7 +92,7 @@ function Compare({
   const canAlign = Boolean(previous && homework.kind !== 'CHECKIN');
   const steady = timedPoint(point, pair.originalTiming);
   const priorMedia = useQuery({
-    queryKey: ['submission-media', oldId],
+    queryKey: ['submission-media', oldId, actorId],
     queryFn: ({ signal }) =>
       call(() =>
         api.GET('/api/v1/homework-submissions/{id}/media', {
@@ -265,7 +265,7 @@ function Compare({
         )}
         {pair.previousExpired ? (
           <p className="mt-1 text-sm text-muted">
-            首交已过保存期，无法直接比较。可参考退回说明，必要时当面核对。
+            首交原件已不可用，无法直接比较。可核对本次重交，必要时当面确认。
           </p>
         ) : (
           !primary && (
@@ -453,6 +453,7 @@ function Compare({
       <div className="grid gap-5 lg:grid-cols-2">
         {notes}
         <Recheck
+          actorId={actorId}
           submission={submission}
           flow={flow}
           drafting={drafting}
@@ -465,12 +466,13 @@ function Compare({
 }
 
 function Recheck({
+  actorId,
   submission,
   flow,
   alignment,
   drafting,
   needsDecision,
-}: Pick<Props, 'submission' | 'flow' | 'drafting'> & {
+}: Pick<Props, 'submission' | 'flow' | 'drafting' | 'actorId'> & {
   alignment?: Alignment;
   needsDecision: boolean;
 }) {
@@ -496,7 +498,10 @@ function Recheck({
         }),
       ),
     onSuccess: (record, action) => {
-      queryClient.setQueryData(['submission', submission.id], { ...submission, ...record });
+      queryClient.setQueryData(['submission', submission.id, actorId], {
+        ...submission,
+        ...record,
+      });
       for (const key of [
         'submission',
         'submissions',
@@ -506,11 +511,7 @@ function Recheck({
       ])
         void queryClient.invalidateQueries({ queryKey: [key] });
       if (action === 'next' && flow)
-        startLeaving(() =>
-          router.replace(
-            flow.nextId ? '/teach/submissions/' + flow.nextId : flow.listHref + '?done=1',
-          ),
-        );
+        startLeaving(async () => router.replace(await flow.resolveNext()));
     },
   });
   const disabled =
@@ -535,7 +536,7 @@ function Recheck({
           {submission.feedback && (
             <p className="mt-2 whitespace-pre-line text-sm">{submission.feedback}</p>
           )}
-          <FollowUpAction submission={submission} />
+          <FollowUpAction submission={submission} actorId={actorId} />
         </>
       ) : (
         <>

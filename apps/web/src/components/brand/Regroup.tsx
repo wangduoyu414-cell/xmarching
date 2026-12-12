@@ -33,7 +33,7 @@ const DRIFT: [number, number][] = [
 const FILL = ['#1a3a5c', '#b48a45', '#1a3a5c', '#b8322e'];
 
 /**
- * 404 的“归队”（docs/04 §4、§8 #13）：走散的点阵，按下按钮后聚回 X，再回到首页。
+ * 404 的“归队”：走散的点阵，按下按钮后聚回 X，再回到首页。
  * 系统设了“减少动态效果”时直接回首页。
  */
 export function Regroup({ label }: { label: string }) {

@@ -14,10 +14,12 @@ import {
 export function CourseTile({
   course,
   done,
+  layout = 'card',
 }: {
   course: CourseCard;
   /** 已学完的课时数 */
   done?: number;
+  layout?: 'card' | 'row';
 }) {
   const tone = TRACK_TONE[course.track.code] ?? 'var(--color-navy)';
   const progress =
@@ -26,7 +28,11 @@ export function CourseTile({
   return (
     <Link
       href={`/courses/${course.slug}`}
-      className="card-flat flex gap-3 overflow-hidden p-3 transition-shadow active:shadow-[0_0_0_1px_var(--color-line-strong)]"
+      className={
+        layout === 'row'
+          ? 'group flex gap-3 py-4 transition-colors hover:bg-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy'
+          : 'card-flat flex gap-3 overflow-hidden p-3 transition-shadow active:shadow-[0_0_0_1px_var(--color-line-strong)]'
+      }
     >
       <span
         className="relative grid size-[5.5rem] shrink-0 place-items-center overflow-hidden rounded-[3px] bg-surface"
@@ -51,7 +57,11 @@ export function CourseTile({
           {course.title}
         </span>
         <span className="mt-auto pt-1 text-xs text-faint">
-          {[course.teacher?.name, `${course.lessonCount} 课时`, minutes(course.durationSec)]
+          {[
+            course.teacher?.name,
+            course.lessonCount ? `${course.lessonCount} 课时` : '课时准备中',
+            minutes(course.durationSec),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </span>

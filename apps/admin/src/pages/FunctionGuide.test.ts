@@ -6,6 +6,12 @@ vi.mock('../i18n', () => ({ useI18n: () => ({}) }));
 const paths = (can: (p?: string) => boolean, search?: string) =>
   guideSections(can, search).flatMap((s) => s.entries.map((n) => n.path));
 describe('workbench feature guide', () => {
+  it('gives the restricted editor its daily workspace without configuration or operations', () => {
+    expect(paths((permission) => permission === 'editor:access')).toEqual([
+      '/content/daily',
+      '/account/security',
+    ]);
+  });
   it('gives every menu destination and personal account security exactly one home', () => {
     expect(paths(() => true).sort()).toEqual(
       [

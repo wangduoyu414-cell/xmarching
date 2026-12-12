@@ -86,7 +86,7 @@ export class ReplaceResultsDto {
   correctionReason?: string;
   @ApiPropertyOptional({
     description:
-      'SHA-256 of the last results list JSON. A concurrent change returns VERSION_CONFLICT.',
+      'Revision returned by the workspace. Includes both current rows and any working draft. A concurrent change returns VERSION_CONFLICT.',
   })
   @IsOptional()
   @Matches(/^[a-f0-9]{64}$/)
@@ -121,10 +121,22 @@ export class ResultRevisionDto {
   @ApiProperty() @Matches(/^[a-f0-9]{64}$/) expectedRevision!: string;
 }
 export class ResultWorkspaceDto {
+  @ApiPropertyOptional({ type: () => [ResultPublicationPreviewDto] })
+  publication?: ResultPublicationPreviewDto[];
   @ApiProperty({ type: [AdminResultDto] }) working!: AdminResultDto[];
   @ApiProperty({ type: [AdminResultDto] }) official!: AdminResultDto[];
   @ApiProperty() revision!: string;
   @ApiProperty() hasDraft!: boolean;
+}
+export class ResultPublicationPreviewDto {
+  @ApiProperty() teamId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) registrationStatus!: string | null;
+  @ApiProperty({ enum: ['NONE', 'NAME', 'EXISTING_PROFILE'] }) mode!: string;
+  @ApiProperty() visible!: boolean;
+  @ApiProperty() hasResult!: boolean;
+  @ApiProperty() photoVisible!: boolean;
+  @ApiProperty({ type: String, nullable: true }) reference!: string | null;
 }
 export class ImportResultsDto {
   @ApiPropertyOptional() @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedRevision?: string;

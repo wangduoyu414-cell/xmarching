@@ -125,6 +125,7 @@ function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
 type EditorProps = {
   value?: string;
   onChange?: (html: string) => void;
+  onBusy?: (busy: boolean) => void;
   disabled?: boolean;
   minHeight?: number;
 };
@@ -152,7 +153,7 @@ export function RichTextEditor(props: EditorProps) {
   }
   return <VisualEditor {...props} />;
 }
-function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: EditorProps) {
+function VisualEditor({ value, onChange, onBusy, disabled = false, minHeight = 320 }: EditorProps) {
   const { t, pick, locale } = useI18n();
   const crop = useImageCrop(locale, 'admin');
   const { can } = useAuth();
@@ -203,8 +204,9 @@ function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: Ed
     else handleError(error);
   };
   const insertImages = async (files: File[]) => {
-    if (disabled || uploading || !can('file:write')) return;
+    if (disabled || uploading || !(can('file:write') || can('file:content'))) return;
     setUploading(true);
+    onBusy?.(true);
     try {
       for (const source of files) {
         const file = await crop.editFile(source);
@@ -217,6 +219,7 @@ function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: Ed
       handleImageError(error);
     } finally {
       setUploading(false);
+      onBusy?.(false);
     }
   };
   const adjustSelected = async () => {
@@ -224,6 +227,7 @@ function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: Ed
     const node = editor.state.doc.nodeAt(pos);
     if (node?.type.name !== 'image') return;
     setUploading(true);
+    onBusy?.(true);
     try {
       const result = await crop.edit({ url: node.attrs.src });
       if (result?.kind !== 'crop' || editor.isDestroyed) return;
@@ -236,6 +240,7 @@ function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: Ed
       handleImageError(error);
     } finally {
       setUploading(false);
+      onBusy?.(false);
     }
   };
   const chain = () => editor.chain().focus();
@@ -358,14 +363,14 @@ function VisualEditor({ value, onChange, disabled = false, minHeight = 320 }: Ed
         <ToolButton
           title={t('editor.image')}
           icon={uploading ? <LoadingOutlined /> : <PictureOutlined />}
-          disabled={uploading || !can('file:write')}
+          disabled={uploading || !(can('file:write') || can('file:content'))}
           onClick={() => fileInput.current?.click()}
         />
         {state.image && (
           <ToolButton
             title={cropCopy(locale).title}
             icon={<EditOutlined />}
-            disabled={uploading || !can('file:write')}
+            disabled={uploading || !(can('file:write') || can('file:content'))}
             onClick={() => void adjustSelected()}
           />
         )}

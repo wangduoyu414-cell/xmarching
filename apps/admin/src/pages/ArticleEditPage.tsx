@@ -1,3 +1,7 @@
+import { EditorVersionNotice } from '../content/EditorVersionNotice';
+import { useEditorSnapshot } from '../content/useEditorSnapshot';
+import { navigationOwner } from '../navigation-memory';
+import { TranslationReadiness } from '../content/TranslationReadiness';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,7 +44,7 @@ import {
 } from '../content/content';
 import { ImageUpload, type ImageValue } from '../content/ImageUpload';
 import { LocaleTabs } from '../content/LocaleTabs';
-import { RichTextEditor } from '../content/RichTextEditor';
+import { RichTextEditor } from '../content/LazyRichTextEditor';
 import { StatusTag } from '../content/StatusTag';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
@@ -148,8 +152,13 @@ const EMPTY: FormValues = {
 /** 新建或编辑文章：各语言内容在同一页切换填写，不分语言的设置放右侧 */
 export function ArticleEditPage() {
   const { id } = useParams();
+  const { me } = useAuth();
+  return <ArticleEditPageWorkspace key={navigationOwner(me) + ':' + (id ?? 'new')} />;
+}
+function ArticleEditPageWorkspace() {
+  const { id } = useParams();
   const { t } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -168,17 +177,21 @@ export function ArticleEditPage() {
   const [busy, setBusy] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [scheduleAt, setScheduleAt] = useState<Dayjs | null>(null);
-  const canWrite = can('article:write');
+  const hasWrite = can('article:write');
   const canPublish = can('article:publish');
   const locale = activeLocale ?? defaultLocale;
+  const owner = navigationOwner(me);
+  const editorScope = owner + ':' + (id ?? 'new');
 
   const articleQuery = useQuery({
-    queryKey: ['article', id],
+    queryKey: ['article', id, owner],
     queryFn: () =>
       call(() => client.GET('/api/admin/v1/articles/{id}', { params: { path: { id: id! } } })),
     enabled: !!id,
   });
-  const article = articleQuery.data;
+  const [article, acceptSnapshot] = useEditorSnapshot(editorScope, articleQuery.data, dirty);
+  const canWrite =
+    hasWrite && (canPublish || !['PUBLISHED', 'SCHEDULED'].includes(article?.status ?? ''));
 
   const seasons = useQuery({
     queryKey: ['seasons', 'all'],
@@ -229,10 +242,19 @@ export function ArticleEditPage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
+  const currentDraft = Form.useWatch([], form) as unknown as Record<string, unknown> | undefined;
   const categoryCode = Form.useWatch('categoryCode', form);
   const hasActivity = Form.useWatch('hasActivity', form);
   const activityOnline = Form.useWatch('activityOnline', form);
   const channel = categories.data?.find((item) => item.code === categoryCode)?.channel;
+
+  const reloadLatest = async () => {
+    const { data } = await articleQuery.refetch({ throwOnError: true });
+    if (!data) return;
+    acceptSnapshot(data);
+    form.setFieldsValue(toForm(data));
+    setDirty(false);
+  };
 
   const showError = (error: unknown) => {
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
@@ -240,7 +262,7 @@ export function ArticleEditPage() {
         title: t('content.conflictTitle'),
         content: t('content.conflict'),
         okText: t('content.reload'),
-        onOk: () => articleQuery.refetch(),
+        onOk: reloadLatest,
       });
       return;
     }
@@ -303,7 +325,8 @@ export function ArticleEditPage() {
             }),
           )
         : await call(() => client.POST('/api/admin/v1/articles', { body }));
-      queryClient.setQueryData(['article', saved.id], saved);
+      queryClient.setQueryData(['article', saved.id, owner], saved);
+      acceptSnapshot(saved);
       setDirty(false);
       message.success(t('common.saved'));
       if (!article) navigate(`/articles/list/${saved.id}`, { replace: true });
@@ -334,17 +357,36 @@ export function ArticleEditPage() {
     }
   };
 
-  const publish = (scheduledAt?: Dayjs) =>
-    runAction(
-      (current) =>
-        call(() =>
-          client.POST('/api/admin/v1/articles/{id}/publish', {
-            params: { path: { id: current.id } },
-            body: scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {},
-          }),
-        ),
-      scheduledAt ? t('content.scheduled') : t('content.published'),
-    );
+  const publish = async (scheduledAt?: Dayjs) => {
+    const current = await saved();
+    if (!current) return;
+    modal.confirm({
+      title: scheduledAt ? t('content.schedule') : t('content.publishNow'),
+      width: 760,
+      content: <TranslationReadiness kind="ARTICLE" record={current} publication />,
+      onOk: async () => {
+        setBusy(true);
+        try {
+          await call(() =>
+            client.POST('/api/admin/v1/articles/{id}/publish', {
+              params: { path: { id: current.id } },
+              body: {
+                expectedVersion: current.version,
+                ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
+              },
+            }),
+          );
+          message.success(scheduledAt ? t('content.scheduled') : t('content.published'));
+          await articleQuery.refetch();
+        } catch (error) {
+          showError(error);
+          throw error;
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
+  };
 
   const offline = () =>
     modal.confirm({
@@ -388,10 +430,22 @@ export function ArticleEditPage() {
       onBack={() => navigate('/articles/list')}
       backIcon={<ArrowLeftOutlined />}
     >
+      {dirty && article && articleQuery.data && articleQuery.data.version > article.version && (
+        <EditorVersionNotice reload={reloadLatest} />
+      )}
+      {hasWrite && !canWrite && (
+        <Alert
+          type="info"
+          showIcon
+          message={t('content.offline')}
+          description="此文章已发布或等待定时发布，请由发布人员撤回后再修改。"
+          style={{ marginBottom: 16 }}
+        />
+      )}
       <Form<FormValues>
         form={form}
         layout="vertical"
-        disabled={!canWrite}
+        disabled={!canWrite || busy}
         onValuesChange={() => setDirty(true)}
       >
         <Row gutter={24}>
@@ -434,7 +488,7 @@ export function ArticleEditPage() {
                       item.isDefault ? [{ required: true, message: t('common.required') }] : []
                     }
                   >
-                    <RichTextEditor disabled={!canWrite} />
+                    <RichTextEditor disabled={!canWrite || busy} />
                   </Form.Item>
                   {hasActivity && (
                     <Form.Item
@@ -533,6 +587,15 @@ export function ArticleEditPage() {
                     )}
                   </Space>
                 </Card>
+                <TranslationReadiness
+                  kind="ARTICLE"
+                  record={article ?? {}}
+                  language={locale}
+                  draft={currentDraft}
+                  dirty={dirty}
+                  onSelectLanguage={setActiveLocale}
+                  onRefresh={articleQuery.refetch}
+                />
               </ConfigProvider>
               <Card title={t('articles.settings')} size="small">
                 <Form.Item

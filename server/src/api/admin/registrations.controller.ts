@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -34,6 +35,7 @@ import {
   RegistrationTransitionDto,
   RegistrationDocumentInputDto,
   RegistrationDocumentViewDto,
+  RegistrationPublicationDto,
 } from '../../domain/registrations/registration.dto';
 class RegistrationStatsQueryDto extends SiteQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) eventId?: string;
@@ -132,6 +134,21 @@ export class AdminRegistrationsController {
       id,
       input,
       { type: 'ADMIN', id: req.principal!.id, audit: auditActor(req) },
+      await this.settings.language(req),
+    );
+  }
+  @Put(':id/publication')
+  @RequirePermissions('registration:process', 'result:write')
+  @ApiDataResponse(AdminRegistrationDto)
+  async publication(
+    @Param('id') id: string,
+    @Body() input: RegistrationPublicationDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.transitions.publication(
+      id,
+      input,
+      auditActor(req),
       await this.settings.language(req),
     );
   }

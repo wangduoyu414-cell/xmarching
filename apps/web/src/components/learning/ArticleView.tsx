@@ -20,6 +20,7 @@ import { ServiceContact } from '../ServiceContact';
 import { categoryTone } from '../brand/category-tone';
 import { FlagTag } from '../brand/FlagTag';
 import { SectionTitle } from '../ui/SectionTitle';
+import { activityListHref } from '@/lib/learning-navigation';
 import { ArticleTile } from './ArticleTile';
 import { EnrollmentForm } from './EnrollmentForm';
 
@@ -51,14 +52,15 @@ export function ArticleView({
   article,
   site,
   enroll = true,
+  listQuery = {},
 }: {
   article: ArticlePreview;
   site: SiteView;
   enroll?: boolean;
+  listQuery?: Record<string, string>;
 }) {
   const t = useTranslations('learning');
   const tEnroll = useTranslations('enroll');
-  const tn = useTranslations('nav');
   const format = useFormatter();
   const locale = useLocale();
   const { activity } = article;
@@ -90,11 +92,11 @@ export function ArticleView({
           {/* 有右侧栏时标题和正文左对齐，没有时整体居中 */}
           <div className={clsx('max-w-4xl', !hasAside && 'mx-auto')}>
             <Link
-              href="/learning"
-              className="inline-flex items-center gap-1 text-sm text-muted hover:text-navy"
+              href={activityListHref(listQuery)}
+              className="inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-navy"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
-              {t('back', { section: tn('academy') })}
+              {t('back', { section: t('activitiesTitle') })}
             </Link>
             <p className="mt-5 flex flex-wrap items-center gap-3 text-sm">
               <FlagTag tone={categoryTone(article.category.code)}>{article.category.name}</FlagTag>
@@ -146,7 +148,7 @@ export function ArticleView({
           <RichContent html={article.content} />
           {enroll && activity && online && (
             <div className="mt-12">
-              <EnrollmentForm articleId={article.id} activity={activity} />
+              <EnrollmentForm articleId={article.id} activity={activity} listQuery={listQuery} />
             </div>
           )}
           {article.tags.length > 0 && (
@@ -167,7 +169,10 @@ export function ArticleView({
               className="mt-12 grid gap-4 border-t border-line pt-8 sm:grid-cols-2"
             >
               {article.prev ? (
-                <Link href={`/learning/${article.prev.slug}`} className="group block">
+                <Link
+                  href={{ pathname: `/learning/${article.prev.slug}`, query: listQuery }}
+                  className="group block"
+                >
                   <span className="flex items-center gap-1 text-xs text-muted">
                     <ArrowLeft className="size-3.5" aria-hidden="true" />
                     {t('prevArticle')}
@@ -180,7 +185,10 @@ export function ArticleView({
                 <span />
               )}
               {article.next && (
-                <Link href={`/learning/${article.next.slug}`} className="group block sm:text-right">
+                <Link
+                  href={{ pathname: `/learning/${article.next.slug}`, query: listQuery }}
+                  className="group block sm:text-right"
+                >
                   <span className="flex items-center gap-1 text-xs text-muted sm:justify-end">
                     {t('nextArticle')}
                     <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -306,7 +314,7 @@ export function ArticleView({
             <ul className="grid gap-6 md:grid-cols-3">
               {article.related.slice(0, 3).map((item) => (
                 <li key={item.id}>
-                  <ArticleTile article={item} />
+                  <ArticleTile article={item} listQuery={listQuery} />
                 </li>
               ))}
             </ul>

@@ -57,6 +57,11 @@ export const MENU: MenuNode[] = [
     icon: <FileTextOutlined />,
     children: [
       {
+        path: '/content/daily',
+        name: ['日常内容编辑', 'Daily content editing'],
+        permission: 'editor:access',
+      },
+      {
         path: '/domain/website/home',
         name: ['首页、单页与社媒', 'Home, pages & social'],
         children: [

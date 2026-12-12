@@ -124,7 +124,10 @@ export async function uploadMedia(
     | 'CLOUD_BAND_MEDIA'
     | 'ASSESSMENT_AUDIO' = 'HOMEWORK_MEDIA',
   homeworkId?: string,
+  /** Recheck the owning account at each asynchronous upload boundary. */
+  assertSession?: () => Promise<void>,
 ): Promise<string> {
+  await assertSession?.();
   const contentType = baseType(file.type) || 'application/octet-stream';
   const policy = await call(() =>
     api.POST('/api/v1/uploads/policy', {
@@ -137,6 +140,7 @@ export async function uploadMedia(
       },
     }),
   );
+  await assertSession?.();
   const form = new FormData();
   for (const [key, value] of Object.entries(policy.fields)) form.append(key, value);
   // 对象存储要求文件是表单的最后一项
@@ -154,6 +158,7 @@ export async function uploadMedia(
     xhr.onerror = () => reject(new UploadError('network'));
     xhr.send(form);
   });
+  await assertSession?.();
   const done = await call(() =>
     api.POST('/api/v1/uploads/{fileId}/complete', {
       params: { path: { fileId: policy.fileId } },

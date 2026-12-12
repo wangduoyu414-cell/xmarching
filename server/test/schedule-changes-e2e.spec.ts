@@ -238,6 +238,7 @@ describe('event schedule changes and registration acknowledgements', () => {
       before: null,
       after: { title: '检录' },
       acknowledgedAt: null,
+      canAcknowledge: true,
     });
     expect(await mine(b, 1)).toEqual([]);
     await list(a, 1).expect(404);
@@ -250,7 +251,7 @@ describe('event schedule changes and registration acknowledgements', () => {
     await event.send(first.id, 2).expect(403);
     const [review] = (await event.list().expect(200)).body.data.items;
     expect(review.recipients).toEqual([
-      { no: a, teamName: '队伍0', acknowledgedAt: null, notifiedAt: null },
+      { no: a, teamName: '队伍0', acknowledgedAt: null, notifiedAt: null, canAcknowledge: true },
     ]);
     expect(JSON.stringify(review)).not.toContain('leader@example.test');
     expect((await event.send(first.id).expect(200)).body.data.sent).toBe(1);
@@ -269,7 +270,7 @@ describe('event schedule changes and registration acknowledgements', () => {
       .set('Cookie', userCookies[0])
       .send({ all: true })
       .expect(204);
-    expect((await mine(a))[0].acknowledgedAt).toBeNull();
+    expect((await mine(a))[0]).toMatchObject({ acknowledgedAt: null, canAcknowledge: true });
     await ack(a, first.id).expect(204);
     expect(
       (await event.list().expect(200)).body.data.items[0].recipients[0].acknowledgedAt,
@@ -294,6 +295,7 @@ describe('event schedule changes and registration acknowledgements', () => {
       supersededAt: null,
     });
     expect(stale).toMatchObject({
+      canAcknowledge: false,
       before: { startAt: at(10) },
       after: { startAt: at(30) },
       supersededAt: expect.any(String),
@@ -306,7 +308,7 @@ describe('event schedule changes and registration acknowledgements', () => {
     await Promise.all([ack(a, latest.id).expect(204), ack(a, latest.id).expect(204)]);
     const [pending, confirmed] = await mine(a);
     expect(pending).toMatchObject({ id: shared.id, acknowledgedAt: null });
-    expect(confirmed.acknowledgedAt).toEqual(expect.any(String));
+    expect(confirmed).toMatchObject({ acknowledgedAt: expect.any(String), canAcknowledge: false });
     await ack(a, latest.id).expect(204);
     expect((await mine(a))[1].acknowledgedAt).toBe(confirmed.acknowledgedAt);
     await ack(b, shared.id, 1).expect(204);
@@ -345,6 +347,38 @@ describe('event schedule changes and registration acknowledgements', () => {
     await ack(b, last.id, 1).expect(422);
     expect(await mine(b, 1)).toEqual([]);
     expect((await event.list().expect(200)).body.data.items[0].recipients).toEqual([]);
+  });
+
+  test('archived events keep receipt history without reminders or further acknowledgements', async () => {
+    const event = await fixture();
+    const [a, b] = event.nos;
+    await event.create(null);
+    const [pending] = await mine(a);
+    await ack(b, pending.id, 1).expect(204);
+    await db.client.event.update({ where: { id: event.eventId }, data: { status: 'ARCHIVED' } });
+    expect((await mine(a))[0]).toMatchObject({
+      id: pending.id,
+      canAcknowledge: false,
+      acknowledgedAt: null,
+    });
+    expect((await mine(b, 1))[0]).toMatchObject({
+      canAcknowledge: false,
+      acknowledgedAt: expect.any(String),
+    });
+    const [review] = (await event.list().expect(200)).body.data.items;
+    expect(review.recipients).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ no: a, canAcknowledge: false, notifiedAt: null }),
+        expect.objectContaining({
+          no: b,
+          canAcknowledge: false,
+          acknowledgedAt: expect.any(String),
+        }),
+      ]),
+    );
+    await ack(a, pending.id).expect(422);
+    await event.send(pending.id).expect(422);
+    expect((await mine(a))[0].acknowledgedAt).toBeNull();
   });
 
   afterAll(async () => {

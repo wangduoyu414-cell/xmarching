@@ -22,6 +22,23 @@ it('respects Retry-After for static generation and retains the request headers',
   expect((await request).status).toBe(200);
   expect(get.mock.calls[1][1].headers['Accept-Language']).toBe('fr');
 });
+it('starts the retry timer even while Next holds an unread clone of a 429 body', async () => {
+  vi.useFakeTimers();
+  vi.stubEnv('NEXT_PHASE', PHASE_PRODUCTION_BUILD);
+  const response = new Response('limited', { status: 429, headers: { 'Retry-After': '1' } });
+  const retained = response.clone();
+  const get = vi.fn().mockResolvedValueOnce(response).mockResolvedValueOnce(new Response('ok'));
+  vi.stubGlobal('fetch', get);
+  try {
+    const request = buildFetch(url, {});
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect((await request).status).toBe(200);
+  } finally {
+    await retained.text();
+  }
+});
+
 it('keeps live requests immediate and rejects invalid or excessive retry intervals', async () => {
   const get = vi
     .fn()

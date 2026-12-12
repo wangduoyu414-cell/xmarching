@@ -1,5 +1,6 @@
 'use client';
 
+import { useCommunityWrites } from '@/lib/features';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ApiError, type ResponseData } from '@xmarching/api-types';
 import { Award, ChevronRight } from 'lucide-react';
@@ -383,6 +384,7 @@ function OrgInbox({ org }: { org: OrgRef }) {
 
 /** 爱好者：社区推荐里的问答，和社区首页“推荐 · 问答”是同一份，取前 3 条 */
 export function EnthusiastToday({ me }: { me: Me }) {
+  const canAsk = useCommunityWrites();
   const feed = useCommunityFeed(me, { tab: 'recommended', type: 'QUESTION' });
   if (feed.isError && disabledFeature(feed.error)) return null;
   const items = feed.data?.pages[0]?.items.slice(0, 3) ?? [];
@@ -410,12 +412,14 @@ export function EnthusiastToday({ me }: { me: Me }) {
       ) : (
         <p className="card-flat px-4 py-5 text-sm text-muted">
           社区里还没有提问。
-          <Link
-            href="/community/ask"
-            className="ml-1 font-semibold text-navy underline underline-offset-4"
-          >
-            去提第一个问题
-          </Link>
+          {canAsk && (
+            <Link
+              href="/community/ask"
+              className="ml-1 font-semibold text-navy underline underline-offset-4"
+            >
+              去提第一个问题
+            </Link>
+          )}
         </p>
       )}
     </Section>

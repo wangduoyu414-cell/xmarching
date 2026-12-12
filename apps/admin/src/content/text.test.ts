@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanText, pickText, sameText } from './text';
+import { cleanText, pickText, revisionText, sameText } from './text';
 
 const locales = [
   { code: 'zh-CN', name: '简体中文', isDefault: true },
@@ -28,5 +28,14 @@ describe('sameText', () => {
     expect(sameText({ 'zh-CN': 'a', en: 'b' }, { en: 'b', 'zh-CN': 'a' })).toBe(true);
     expect(sameText({ 'zh-CN': 'a', en: '' }, { 'zh-CN': 'a' })).toBe(true);
     expect(sameText({ 'zh-CN': 'a' }, { 'zh-CN': 'b' })).toBe(false);
+  });
+});
+
+describe('revisionText', () => {
+  it('保留停用语言，允许清空启用语言，不覆盖原始改稿', () => {
+    const original = { 'zh-CN': '旧', en: 'Old', ja: '<p>保存</p>' };
+    const result = revisionText(original, { 'zh-CN': ' 新 ', en: '', ja: '忽略' }, locales);
+    expect(result).toEqual({ 'zh-CN': '新', en: '', ja: '<p>保存</p>' });
+    expect(original).toEqual({ 'zh-CN': '旧', en: 'Old', ja: '<p>保存</p>' });
   });
 });

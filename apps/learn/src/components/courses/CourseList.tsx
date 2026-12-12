@@ -1,7 +1,8 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from '@/components/AppBar';
 import { CourseTile } from '@/components/CourseTile';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
@@ -16,10 +17,24 @@ const LEVELS: CourseCard['level'][] = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
  * 学过的课下面显示进度。
  */
 export function CourseList() {
+  return (
+    <Suspense fallback={<Skeleton rows={4} />}>
+      <CourseDirectory />
+    </Suspense>
+  );
+}
+
+function CourseDirectory() {
   const { me } = useMe();
   const courses = useCourses();
   const learning = useMyLearning(me);
-  const [track, setTrack] = useState<string | null>(null);
+  const router = useRouter();
+  const params = useSearchParams();
+  const track = params.get('track') || null;
+  const setTrack = (code: string | null) =>
+    router.replace(code ? `/courses?track=${encodeURIComponent(code)}` : '/courses', {
+      scroll: false,
+    });
 
   const tracks = useMemo(() => {
     const map = new Map<string, string>();
@@ -31,13 +46,15 @@ export function CourseList() {
 
   return (
     <main>
-      <AppBar title="课程" back="/" />
+      <AppBar title="课程目录" back="/" />
+      <div className="px-4 pt-6">
+        <h2 className="title text-2xl lg:text-3xl">从一节课开始练习</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          按方向选课，再从适合你的阶段开始。
+        </p>
+      </div>
       {tracks.length > 1 && (
-        <div
-          role="group"
-          aria-label="按方向筛选"
-          className="flex gap-2 overflow-x-auto px-4 pt-3 pb-1"
-        >
+        <div role="group" aria-label="按方向筛选" className="flex flex-wrap gap-2 px-4 pt-5 pb-1">
           {[[null, '全部'] as const, ...tracks].map(([code, name]) => (
             <button
               key={code ?? 'all'}
@@ -45,7 +62,7 @@ export function CourseList() {
               aria-pressed={track === code}
               onClick={() => setTrack(code)}
               className={clsx(
-                'h-9 shrink-0 rounded-[3px] px-3.5 text-sm font-semibold transition-colors',
+                'min-h-11 shrink-0 rounded-[3px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy',
                 track === code
                   ? 'bg-navy text-white'
                   : 'bg-white text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
@@ -66,7 +83,17 @@ export function CourseList() {
       ) : courses.isError ? (
         <ErrorState error={courses.error} retry={() => void courses.refetch()} />
       ) : !shown.length ? (
-        <Empty title="课程正在准备中" body="四个方向的初级课会先上线，开课后会在消息里通知你。" />
+        <Empty
+          title={track ? '这个方向暂无课程' : '课程正在准备中'}
+          body="可先看看其他方向，或稍后再来。"
+          action={
+            track && (
+              <button type="button" className="btn btn-ghost" onClick={() => setTrack(null)}>
+                查看全部课程
+              </button>
+            )
+          }
+        />
       ) : (
         LEVELS.map((level) => {
           const list = shown.filter((course) => course.level === level);
@@ -78,10 +105,10 @@ export function CourseList() {
                 {LEVEL_LABEL[level]}
                 <span className="font-num text-faint">{list.length}</span>
               </h2>
-              <ul className="space-y-3">
+              <ul className="divide-y divide-line border-y border-line lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
                 {list.map((course) => (
                   <li key={course.id}>
-                    <CourseTile course={course} done={done.get(course.id)} />
+                    <CourseTile course={course} done={done.get(course.id)} layout="row" />
                   </li>
                 ))}
               </ul>

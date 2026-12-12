@@ -167,12 +167,12 @@ function lensTransform(scene: Scene, lens: Lens): string {
 }
 
 /** 方形分段控件：外面一圈细线，选中项底部一道字标蓝粗线 */
-const segmented = 'flex flex-wrap rounded-btn bg-card shadow-card';
+const segmented = 'flex flex-wrap rounded-btn bg-card shadow-card max-sm:grow';
 const segment = (active: boolean) =>
   clsx(
-    'min-h-11 min-w-11 px-3 text-sm transition-colors [&+&]:border-l [&+&]:border-line',
+    'min-h-11 min-w-11 px-1 text-[13px] min-[360px]:px-2 min-[360px]:text-sm sm:px-3 transition-colors max-sm:grow [&+&]:border-l [&+&]:border-line',
     active
-      ? 'font-semibold text-navy shadow-[inset_0_-2px_0_var(--color-navy)]'
+      ? 'bg-surface font-semibold text-navy shadow-[inset_0_-2px_0_var(--color-navy)]'
       : 'text-muted hover:text-navy',
   );
 
@@ -206,11 +206,13 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
   const locale = useLocale();
   const sound = useSoundEnabled();
   const audioSupported = useSoundSupported();
-  const [lens, setLens] = useState<Lens>('all');
+  const [chosenLens, setLens] = useState<Lens>('all');
   const [drill, setDrill] = useState(false);
   const [set, setSet] = useState(0);
-  const { scale, mark } = scene.lenses[lens];
+  // 圆形和横排需要全景。保留用户选的实景镜头，退出演示或切回 X 队形时恢复。
   const moved = drill && set !== 0;
+  const lens = moved ? 'all' : chosenLens;
+  const { scale, mark } = scene.lenses[lens];
   const points = sets[drill ? set : 0]!;
 
   return (
@@ -231,7 +233,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
           {t('heroName')}
         </h1>
         {/* 分隔点跟在前一项后面，换行时行首不会出现孤立的“·” */}
-        <p className="mt-4 flex flex-wrap gap-x-2 text-[15px] tracking-wider text-ink">
+        <p className="mt-4 flex flex-wrap gap-x-2 text-[15px] tracking-wider text-ink max-[360px]:gap-x-1 max-[360px]:text-[13px] max-[360px]:tracking-normal">
           {t('tagline')
             .split(' · ')
             .map((part, index, parts) => (
@@ -248,7 +250,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
         <div className="mt-7 flex flex-wrap gap-3">
           <Link href="/season" className="btn btn-flag">
             {t('heroSeason', { year })}
-            <span className="count-off" aria-hidden="true">
+            <span className="count-off max-[360px]:hidden" aria-hidden="true">
               <i />
               <i />
               <i />
@@ -341,10 +343,35 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
             {t(LENS_KEYS[lens])}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-3 border-b border-line py-2 text-xs text-faint">
-          <span className="min-w-0 font-num tracking-wider [overflow-wrap:anywhere]">
-            {scene.caption ?? t('heroPlate', { year })}
+        {/* 小屏给右下方 44px 的悬浮客服留出触控间距。 */}
+        <div className="flex items-center justify-between gap-3 border-b border-line py-2 text-xs text-faint max-sm:mr-12">
+          <span aria-live="polite" aria-atomic="true" className="sr-only">
+            {[t(LENS_KEYS[lens]), drill && t(SET_KEYS[set]!)].filter(Boolean).join(' · ')}
           </span>
+          {drill ? (
+            <span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-muted">
+              {(['drums', 'brass', 'guard'] as const).map((key) => (
+                <span key={key} className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={clsx(
+                      'size-2 shrink-0 rounded-full',
+                      {
+                        drums: 'bg-zhu',
+                        brass: 'bg-teng-deep',
+                        guard: 'bg-qing',
+                      }[key],
+                    )}
+                  />
+                  {t(LENS_KEYS[key])}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="min-w-0 font-num tracking-wider [overflow-wrap:anywhere]">
+              {scene.caption ?? t('heroPlate', { year })}
+            </span>
+          )}
           {audioSupported && (
             <button
               type="button"
@@ -360,7 +387,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
             </button>
           )}
         </div>
-        <div className="mt-3 flex flex-wrap justify-between gap-3">
+        <div className="mt-3 flex flex-wrap justify-between gap-3 max-sm:mr-12">
           <div role="group" aria-label={t('lens')} className={segmented}>
             {(Object.keys(scene.lenses) as Lens[]).map((key) => (
               <button
@@ -378,7 +405,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:grow">
             <button
               type="button"
               aria-pressed={drill}
@@ -387,7 +414,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
                 if (drill) setSet(0);
               }}
               className={clsx(
-                'min-h-11 rounded-btn px-3 text-sm shadow-card transition-colors',
+                'min-h-11 rounded-btn px-1 text-[13px] min-[360px]:px-2 min-[360px]:text-sm sm:px-3 shadow-card transition-colors',
                 drill ? 'bg-navy font-semibold text-white' : 'bg-card text-ink hover:text-navy',
               )}
             >
@@ -402,7 +429,6 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
                   aria-label={t(SET_KEYS[index]!)}
                   onClick={() => {
                     setDrill(true);
-                    if (index !== 0) setLens('all');
                     setSet(index);
                     play('step');
                   }}
@@ -414,7 +440,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
             </div>
           </div>
         </div>
-        <figcaption className="mt-2 text-xs text-muted">
+        <figcaption className="mt-2 text-xs text-muted max-sm:mr-12">
           {drill ? t('drillCaption') : t('heroCaption')}
         </figcaption>
       </figure>

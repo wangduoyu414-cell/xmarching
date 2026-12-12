@@ -12,7 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequirePermissions, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
@@ -29,6 +29,9 @@ import {
   ArticleCategoryInputDto,
   ArticleCategoryPatchDto,
   CategoryQueryDto,
+  ArticleDraftSaveDto,
+  ArticleDraftVersionDto,
+  ArticleDraftViewDto,
 } from '../../domain/content/article.dto';
 @ApiTags('Article administration')
 @AdminAudience()
@@ -47,7 +50,7 @@ export class AdminArticlesController {
   @RequirePermissions('article:write')
   @ApiEmptyResponse()
   sort(@Body() input: ContentSortDto, @Req() req: HttpRequest) {
-    return this.articles.sort(input.items, auditActor(req));
+    return this.articles.sort(input.items, auditActor(req), req.principal!);
   }
   @Get(':id')
   @RequirePermissions('article:read')
@@ -56,44 +59,84 @@ export class AdminArticlesController {
     return this.articles.adminDetail(id);
   }
   @Post()
-  @RequirePermissions('article:write')
+  @RequireAnyPermissions('article:write', 'article:content')
   @ApiDataResponse(AdminArticleDto, { status: 201 })
   create(@Body() input: ArticleInputDto, @Req() req: HttpRequest) {
     return this.articles.save(input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('article:write')
+  @RequireAnyPermissions('article:write', 'article:content')
   @ApiDataResponse(AdminArticleDto)
   update(@Param('id') id: string, @Body() input: ArticlePatchDto, @Req() req: HttpRequest) {
     return this.articles.save(input, req.principal!, auditActor(req), id);
+  }
+  @Get(':id/editorial-draft')
+  @RequirePermissions('article:read')
+  @ApiDataResponse(ArticleDraftViewDto)
+  draft(@Param('id') id: string) {
+    return this.articles.draft(id);
+  }
+  @Put(':id/editorial-draft')
+  @RequireAnyPermissions('article:content', 'article:write')
+  @ApiDataResponse(ArticleDraftViewDto)
+  saveDraft(@Param('id') id: string, @Body() input: ArticleDraftSaveDto, @Req() req: HttpRequest) {
+    return this.articles.saveDraft(id, input, req.principal!, auditActor(req));
+  }
+  @Post(':id/editorial-draft/discard')
+  @HttpCode(200)
+  @RequireAnyPermissions('article:content', 'article:write')
+  @ApiDataResponse(ArticleDraftViewDto)
+  discardDraft(
+    @Param('id') id: string,
+    @Body() input: ArticleDraftVersionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.articles.discardDraft(id, input, req.principal!, auditActor(req));
+  }
+  @Post(':id/editorial-draft/apply')
+  @HttpCode(200)
+  @RequirePermissions('article:publish')
+  @ApiDataResponse(AdminArticleDto)
+  applyDraft(
+    @Param('id') id: string,
+    @Body() input: ArticleDraftVersionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.articles.applyDraft(id, input, req.principal!, auditActor(req));
   }
   @Post(':id/publish')
   @HttpCode(200)
   @RequirePermissions('article:publish')
   @ApiDataResponse(AdminArticleDto)
   publish(@Param('id') id: string, @Body() input: ArticlePublishDto, @Req() req: HttpRequest) {
-    return this.articles.publish(id, input.scheduledAt, auditActor(req));
+    return this.articles.publish(
+      id,
+      input.scheduledAt,
+      auditActor(req),
+      req.principal!,
+      input.expectedVersion,
+    );
   }
   @Post(':id/offline')
   @HttpCode(200)
   @RequirePermissions('article:publish')
   @ApiDataResponse(AdminArticleDto)
   offline(@Param('id') id: string, @Req() req: HttpRequest) {
-    return this.articles.action(id, 'offline', auditActor(req));
+    return this.articles.action(id, 'offline', auditActor(req), req.principal!);
   }
   @Delete(':id')
   @HttpCode(204)
   @RequirePermissions('article:write')
   @ApiEmptyResponse()
   async remove(@Param('id') id: string, @Req() req: HttpRequest) {
-    await this.articles.action(id, 'delete', auditActor(req));
+    await this.articles.action(id, 'delete', auditActor(req), req.principal!);
   }
   @Post(':id/restore')
   @HttpCode(200)
   @RequirePermissions('article:write')
   @ApiDataResponse(AdminArticleDto)
   restore(@Param('id') id: string, @Req() req: HttpRequest) {
-    return this.articles.action(id, 'restore', auditActor(req));
+    return this.articles.action(id, 'restore', auditActor(req), req.principal!);
   }
 }
 @ApiTags('Article categories')

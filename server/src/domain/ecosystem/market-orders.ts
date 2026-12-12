@@ -1,3 +1,4 @@
+import { requireOrderIntake } from '../orders/intake';
 import { PlatformFinance } from '../../infra/platform-finance';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -199,6 +200,7 @@ export class MarketOrders implements OnApplicationBootstrap {
           });
         return marketLicenseView(existing);
       }
+      requireOrderIntake(this.env.get('ORDER_INTAKE_CLOSED'), 'MARKET_ORDER');
       const policy = await this.access.policies.forScope(tx, 'market.commerce', {
           scopeType: 'PLATFORM',
           scopeId: 'PLATFORM',

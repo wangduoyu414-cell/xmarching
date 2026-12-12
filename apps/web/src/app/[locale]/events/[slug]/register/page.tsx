@@ -1,3 +1,4 @@
+import { registrationClosedReason } from '@/lib/event-registration';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -20,11 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t('title'), robots: { index: false } };
 }
 
-/** 报名为什么没开：仅咨询客服、未开始、已满、已截止，或整站暂未开放在线报名 */
-type Closed = 'disabled' | 'contact' | 'notOpen' | 'full' | 'closed';
-
 /**
- * 在线报名（docs/04 §5.3）：只有整站开放在线报名、赛事设为在线报名且正在报名时才显示表单；
+ * 在线报名：只有整站开放在线报名、赛事设为在线报名且正在报名时才显示表单；
  * ?edit=报名号 是修改自己的报名（待审核或未通过时），能否修改由后端判断。
  */
 export default async function EventRegisterPage({ params, searchParams }: Props) {
@@ -38,17 +36,7 @@ export default async function EventRegisterPage({ params, searchParams }: Props)
   ]);
   if (!event) notFound();
 
-  const closed: Closed | null = !site.features.eventOnlineRegistration
-    ? 'disabled'
-    : event.registrationMode !== 'ONLINE'
-      ? 'contact'
-      : event.phase === 'ENDED' || event.registrationStatus === 'CLOSED'
-        ? 'closed'
-        : event.registrationStatus === 'FULL'
-          ? 'full'
-          : event.registrationStatus !== 'OPEN'
-            ? 'notOpen'
-            : null;
+  const closed = registrationClosedReason(event, site.features.eventOnlineRegistration);
   const editNo = typeof edit === 'string' && edit ? edit : undefined;
 
   return (

@@ -1,15 +1,18 @@
+import { TranslationReadiness } from '../content/TranslationReadiness';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { PageContainer } from '@ant-design/pro-components';
-import { Alert, Button, Checkbox, Input, Popconfirm, Select, Space, Table, Tag } from 'antd';
+import { Alert, App, Button, Checkbox, Input, Popconfirm, Select, Space, Table, Tag } from 'antd';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Schemas } from '@xmarching/api-types';
+import { ApiError, type Schemas } from '@xmarching/api-types';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
-import { pickText } from '../content/content';
+import { openPreview, pickText, useContentLocales } from '../content/content';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { EventEditor } from './EventEditor';
+import { EventDraftDialog, EventDraftTag } from './EventDraftDialog';
+import { usesEventRevision } from './eventDraft';
 import { EventProgram } from './EventProgram';
 import { eventTime } from './EventFields';
 type Event = Schemas['AdminEventDto'];
@@ -19,11 +22,18 @@ export function EventsPage() {
     cache = useQueryClient(),
     err = useApiErrorHandler();
   const [editor, edit] = useState<Event | 'new' | null>(null),
+    [revisionId, revise] = useState<string>(),
     [program, setProgram] = useState<Event | null>(null),
     [page, setPage] = useState(1),
     [deleted, trash] = useState(false),
     [status, setStatus] = useState<Event['status']>(),
     [q, keyword] = useState('');
+  const { defaultLocale } = useContentLocales();
+  const refreshLists = () =>
+    Promise.all([
+      cache.invalidateQueries({ queryKey: ['events'] }),
+      cache.invalidateQueries({ queryKey: ['daily-content', 'event'] }),
+    ]);
   const list = useQuery({
     queryKey: ['events', page, q, status, locale, deleted],
     queryFn: () =>
@@ -34,13 +44,15 @@ export function EventsPage() {
       ),
   });
   const change = useMutation({
-    mutationFn: async ({
-      id,
-      action,
-    }: {
-      id: string;
-      action: 'publish' | 'archive' | 'delete' | 'restore';
-    }) => {
+    mutationFn: async (
+      input:
+        | {
+            id: string;
+            action: 'archive' | 'delete' | 'restore';
+          }
+        | { id: string; action: 'publish'; expectedVersion: number },
+    ) => {
+      const { id, action } = input;
       const params = { path: { id } };
       if (action === 'delete') {
         await call(() => client.DELETE('/api/admin/v1/events/{id}', { params }));
@@ -51,12 +63,21 @@ export function EventsPage() {
         return;
       }
       return action === 'publish'
-        ? call(() => client.POST('/api/admin/v1/events/{id}/publish', { params }))
+        ? call(() =>
+            client.POST('/api/admin/v1/events/{id}/publish', {
+              params,
+              body: { expectedVersion: input.expectedVersion },
+            }),
+          )
         : call(() => client.POST('/api/admin/v1/events/{id}/archive', { params }));
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['events'] }),
-    onError: (e) => err(e),
+    onSuccess: refreshLists,
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') void refreshLists();
+      err(e);
+    },
   });
+  const { modal } = App.useApp();
   const states = {
     DRAFT: pick(['草稿', 'Draft']),
     PUBLISHED: pick(['已发布', 'Published']),
@@ -138,7 +159,10 @@ export function EventsPage() {
           {
             title: pick(['状态', 'Status']),
             render: (_, e) => (
-              <Tag color={e.status === 'PUBLISHED' ? 'green' : undefined}>{states[e.status]}</Tag>
+              <Space wrap>
+                <Tag color={e.status === 'PUBLISHED' ? 'green' : undefined}>{states[e.status]}</Tag>
+                {!deleted && e.hasDraft && <EventDraftTag />}
+              </Space>
             ),
           },
           {
@@ -155,6 +179,16 @@ export function EventsPage() {
                 )
               ) : (
                 <Space wrap>
+                  {usesEventRevision(e.status) &&
+                    (can('event:write') || can('event:content') || e.hasDraft) && (
+                      <Button onClick={() => revise(e.id)}>
+                        {can('event:publish') && e.hasDraft
+                          ? pick(['审核改稿', 'Review revision'])
+                          : can('event:write') || can('event:content')
+                            ? pick(['图文改稿', 'Revise content'])
+                            : pick(['查看改稿', 'View revision'])}
+                      </Button>
+                    )}
                   <Button onClick={() => setProgram(e)}>
                     {pick(['日程与资料', 'Program and files'])}
                   </Button>
@@ -177,25 +211,50 @@ export function EventsPage() {
                     </Popconfirm>
                   )}
                   {can('event:publish') && e.status !== 'ARCHIVED' && (
-                    <Popconfirm
-                      title={
-                        e.status === 'DRAFT'
-                          ? pick(['向官网发布这个赛事？', 'Publish this event?'])
-                          : pick(['归档这个赛事？', 'Archive this event?'])
-                      }
-                      onConfirm={() =>
-                        change.mutate({
-                          id: e.id,
-                          action: e.status === 'DRAFT' ? 'publish' : 'archive',
+                    <Button
+                      disabled={change.isPending}
+                      onClick={() =>
+                        modal.confirm({
+                          title:
+                            e.status === 'DRAFT'
+                              ? pick(['向官网发布这个赛事？', 'Publish this event?'])
+                              : pick(['归档这个赛事？', 'Archive this event?']),
+                          width: e.status === 'DRAFT' ? 760 : undefined,
+                          content:
+                            e.status === 'DRAFT' ? (
+                              <>
+                                <Button
+                                  onClick={() =>
+                                    void openPreview('event', e.id, defaultLocale).catch(err)
+                                  }
+                                >
+                                  {pick(['预览赛事草稿', 'Preview event draft'])} · v{e.version}
+                                </Button>
+                                <TranslationReadiness kind="EVENT" record={e} publication />
+                              </>
+                            ) : e.hasDraft ? (
+                              pick([
+                                '归档会让待审图文过期。请先发布改稿，或在归档后退稿并重新编辑。',
+                                'Archiving makes the pending revision stale. Publish it first or discard it and edit again after archiving.',
+                              ])
+                            ) : undefined,
+                          onOk: async () => {
+                            try {
+                              await change.mutateAsync(
+                                e.status === 'DRAFT'
+                                  ? { id: e.id, action: 'publish', expectedVersion: e.version }
+                                  : { id: e.id, action: 'archive' },
+                              );
+                            } catch (error) {
+                              if (!(error instanceof ApiError && error.code === 'VERSION_CONFLICT'))
+                                throw error;
+                            }
+                          },
                         })
                       }
                     >
-                      <Button disabled={change.isPending}>
-                        {e.status === 'DRAFT'
-                          ? pick(['发布', 'Publish'])
-                          : pick(['归档', 'Archive'])}
-                      </Button>
-                    </Popconfirm>
+                      {e.status === 'DRAFT' ? pick(['发布', 'Publish']) : pick(['归档', 'Archive'])}
+                    </Button>
                   )}
                 </Space>
               ),
@@ -204,15 +263,21 @@ export function EventsPage() {
       />
       {editor && (
         <EventEditor
-          key={editor === 'new' ? 'new' : editor.id}
+          key={editor === 'new' ? 'new' : editor.id + ':' + editor.version}
           row={editor === 'new' ? null : editor}
           onClose={() => edit(null)}
+          onReload={edit}
+          onRevise={(id) => {
+            edit(null);
+            revise(id);
+          }}
           onSaved={() => {
             edit(null);
-            void cache.invalidateQueries({ queryKey: ['events'] });
+            void refreshLists();
           }}
         />
       )}
+      {revisionId && <EventDraftDialog id={revisionId} close={() => revise(undefined)} />}
       {program && <EventProgram event={program} onClose={() => setProgram(null)} />}
     </PageContainer>
   );

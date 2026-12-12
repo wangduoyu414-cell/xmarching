@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * 榜单（思维导图 #26）：人气榜（投票）、点赞榜、官方成绩分开；数字按计分牌样式（docs/04 §5.4）。
+ * 榜单（需求 R26）：人气榜（投票）、点赞榜、官方成绩分开；数字按计分牌样式。
  */
 export default async function RankingsPage({ params, searchParams }: Props) {
   const { locale } = await params;

@@ -48,7 +48,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   };
 }
 
-/** 搜索“检阅台”（docs/04 §5.10）：大搜索框，结果按赛事、文章、商品、人物分组，每组有类型图标 */
+/** 搜索“检阅台”：大搜索框，结果按赛事、文章、商品、人物分组，每组有类型图标 */
 export default async function SearchPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);

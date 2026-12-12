@@ -24,7 +24,11 @@ import { FEATURE_DEFAULTS, POLICY_CATALOG } from '../src/domain/ecosystem/policy
 import { PolicyValueDto } from '../src/domain/ecosystem/shared.dto';
 
 const read = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf8');
-const plan = read('docs/10-开发总计划-v1.md');
+const coverage = JSON.parse(read('contracts/coverage.json')) as {
+  adminResources: string[];
+  policyKeys: string[];
+  activityEvents: string[];
+};
 const manifest = JSON.parse(read('contracts/plan-10-routes.json')) as {
   operations: {
     method: string;
@@ -87,53 +91,21 @@ test('every planned operation has an exact OpenAPI method, DTO and implementatio
   }
   const normalized = Object.keys(openapi.paths).map((path) => path.replace(/\{[^}]+\}/g, '{}'));
   expect(new Set(normalized).size).toBe(normalized.length);
-  // All B9 resources must have at least one route; Chinese course-workbench label maps to courses.
-  const b9 = plan.split('### B9 ')[1].split('\n---')[0];
-  for (const match of b9.matchAll(/`([^`]+)`/g)) {
-    const prefix = '/api/admin/v1/' + match[1];
-    if (match[1].startsWith('/')) continue;
+  expect(coverage.adminResources).toHaveLength(65);
+  expect(new Set(coverage.adminResources).size).toBe(coverage.adminResources.length);
+  for (const resource of coverage.adminResources) {
+    const prefix = '/api/admin/v1/' + resource;
     expect(
       manifest.operations.some((op) => op.path === prefix || op.path.startsWith(prefix + '/')),
     ).toBe(true);
   }
 });
 
-test('Appendix C defaults and Appendix D events are complete without enabling new features', () => {
-  const keys = [
-    ...plan
-      .split('## 附录 C：')[1]
-      .split('## 附录 D：')[0]
-      .matchAll(/`([\w.]+)`/g),
-  ].map((m) => m[1]);
-  expect(POLICY_CATALOG.map((p) => p.key).sort()).toEqual(
-    [
-      ...keys,
-      'school.inviteDefaults',
-      'guardian.requests',
-      'learning.attendance',
-      'learning.commerce',
-      'community.contributions',
-      'org.subscription',
-      'matching.checklistReminderDays',
-      'live.limits',
-      'ai.usage',
-      'im.operations',
-      'im.channelPosting',
-      'matching.payments',
-      'assessment.storage',
-      'market.commerce',
-      'knowledge.review',
-      'cloudBand.limits',
-    ].sort(),
-  );
+test('policy defaults and activity events are complete without enabling new features', () => {
+  const { policyKeys: keys, activityEvents: events } = coverage;
+  expect(POLICY_CATALOG.map((p) => p.key).sort()).toEqual([...keys].sort());
   expect(new Set(keys).size).toBe(keys.length);
   expect(Object.values(FEATURE_DEFAULTS).every((enabled) => !enabled)).toBe(true);
-  const events = [
-    ...plan
-      .split('### D1 ')[1]
-      .split('### D2 ')[0]
-      .matchAll(/`([a-z_]+)`/g),
-  ].map((m) => m[1]);
   expect(Object.values(ACTIVITY_EVENTS).flat().sort()).toEqual(events.sort());
   expect(NOTIFICATION_CATALOG).toHaveLength(31);
   expect(NOTIFICATION_CATALOG.map((notice) => notice.key)).toEqual(

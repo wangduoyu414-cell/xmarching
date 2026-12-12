@@ -1,7 +1,7 @@
 /**
  * 点阵世界地图的陆地点：Natural Earth 1:50m 陆地（公有领域，经 world-atlas 2.0.2），
  * 按经纬度每 3° 取一个格子的中心点是否在陆地上，每行 120 个点用十六进制记录。
- * 从北纬 84° 开始向南共 48 行。重新生成见 docs/handoff/frontend-progress.md。
+ * 从北纬 84° 开始向南共 48 行。重新生成时用 d3-geo 的 geoContains 判断上述格子中心。
  */
 export const WORLD_STEP = 3;
 export const WORLD_TOP = 84;

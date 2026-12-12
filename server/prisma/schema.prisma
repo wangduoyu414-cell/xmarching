@@ -327,6 +327,8 @@ model Homework {
 
 model HomeworkSubmission {
   recordingViewers String? @map("recording_viewers") @db.VarChar(20)
+  recordingConsentId String? @map("recording_consent_id") @db.Char(26)
+  recordingRevokedAt DateTime? @map("recording_revoked_at") @db.DateTime(3)
   primaryCommentId String?   @map("primary_comment_id") @db.Char(26)
   originalTiming   Json?     @map("original_timing")
   priorRequirement String?   @map("prior_requirement") @db.Text
@@ -363,6 +365,7 @@ model HomeworkSubmission {
   @@index([homeworkId, followUp, submittedAt])
   @@index([userId, submittedAt])
   @@index([retainUntil])
+  @@index([recordingConsentId])
   @@map("homework_submissions")
 }
 
@@ -380,6 +383,8 @@ model HomeworkOfflineDemo {
 
 // Preserve attempt limits after retention cleanup without keeping media, comments or student names.
 model HomeworkExpiredAttempt {
+  recordingConsentId String? @map("recording_consent_id") @db.Char(26)
+  recordingRevokedAt DateTime? @map("recording_revoked_at") @db.DateTime(3)
   homeworkId   String   @map("homework_id") @db.Char(26)
   userKey      String   @map("user_key") @db.Char(64)
   attempt      Int
@@ -389,6 +394,7 @@ model HomeworkExpiredAttempt {
   homework     Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
 
   @@id([homeworkId, userKey, attempt])
+  @@index([recordingConsentId])
   @@map("homework_expired_attempts")
 }
 
@@ -1381,7 +1387,20 @@ model Season {
   @@map("seasons")
 }
 
+model EventEditorialDraft {
+  eventId      String   @id @map("event_id") @db.Char(26)
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  baseVersion  Int?     @map("base_version")
+  draftVersion Int      @map("draft_version")
+  fields       Json?
+  updatedBy    String?  @map("updated_by") @db.Char(26)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("event_editorial_drafts")
+}
+
 model Event {
+  editorialDraft             EventEditorialDraft?
   resultsPublishedAt         DateTime? @map("results_published_at") @db.DateTime(3)
   judgeNames                 Json? @map("judge_names")
   scoringExplanation         Json? @map("scoring_explanation")
@@ -1486,6 +1505,7 @@ model EventNotice {
 }
 
 model Registration {
+  publication            Json?
   showId                 String?                    @map("show_id") @db.Char(26)
   sourceCode             String?                    @map("source_code") @db.VarChar(48)
   id                     String                     @id @db.Char(26)
@@ -1656,6 +1676,7 @@ model ArticleCategory {
 }
 
 model Article {
+  editorialDraft Json? @map("editorial_draft")
   id              String        @id @db.Char(26)
   createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
@@ -4530,6 +4551,8 @@ model CompanionTurn {
 }
 
 model CompanionHandoff {
+  sharedTurnIds Json?   @map("shared_turn_ids")
+  recipientIds  Json?   @map("recipient_ids")
   id            String   @id @db.Char(26)
   sessionId     String   @unique @map("session_id") @db.Char(26)
   userId        String   @map("user_id") @db.Char(26)

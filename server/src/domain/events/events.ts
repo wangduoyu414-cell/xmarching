@@ -1,3 +1,5 @@
+import { assertEditorFields } from '../content/editor-policy';
+import { validateDraftFiles } from '../content/article-draft';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { businessRange } from '../../common/date-range';
 import { ulid } from 'ulid';
@@ -20,6 +22,17 @@ import { Translations } from '../content/translations';
 import { RichText } from '../content/rich-text';
 import { eventState, validateEventTiming } from './event-state';
 import {
+  assertEventDraftVersion,
+  eventCopy,
+  eventDraftState,
+  EventPreviewVersion,
+  normalizeEventCopy,
+} from './event-draft';
+import {
+  EVENT_COPY_FIELDS,
+  EventDraftFieldsDto,
+  EventDraftSaveDto,
+  EventDraftVersionDto,
   EventInputDto,
   EventPatchDto,
   AdminEventQueryDto,
@@ -125,7 +138,7 @@ export class Events implements OnApplicationBootstrap {
     if (!row) throw new BizException('NOT_FOUND');
     return row;
   }
-  private async view(row: Event, occupied?: number) {
+  private async view(row: Event, occupied?: number, hasDraft?: boolean) {
     const state = eventState(row, occupied ?? (await this.occupied([row.id])).get(row.id) ?? 0);
     // 裁判名单、评分说明和成绩发布时间由成绩问询接口管理，不随活动编辑接口返回。
     const {
@@ -136,6 +149,12 @@ export class Events implements OnApplicationBootstrap {
     } = row;
     return {
       ...event,
+      hasDraft:
+        hasDraft ??
+        !!(await this.db.client.eventEditorialDraft.findFirst({
+          where: { eventId: row.id, baseVersion: { not: null } },
+          select: { eventId: true },
+        })),
       coverFileId: await this.presentation.fileRef(row.coverFileId),
       memberDiscountRate: row.memberDiscountRate === null ? null : Number(row.memberDiscountRate),
       phase: state.phase,
@@ -146,6 +165,200 @@ export class Events implements OnApplicationBootstrap {
   }
   async detail(id: string) {
     return this.view(await this.row(id));
+  }
+  private async draftView(state: ReturnType<typeof eventDraftState>) {
+    return { ...state, cover: await this.presentation.fileRef(state.fields.coverFileId ?? null) };
+  }
+  async draft(id: string) {
+    const state = await this.db.client.$transaction(
+      async (tx) =>
+        eventDraftState(
+          await this.row(id, tx),
+          await tx.eventEditorialDraft.findUnique({ where: { eventId: id } }),
+        ),
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return this.draftView(state);
+  }
+  async previewVersion(id: string): Promise<EventPreviewVersion> {
+    return this.db.client.$transaction(
+      async (tx) => {
+        const row = await this.row(id, tx);
+        if (row.deletedAt) throw new BizException('NOT_FOUND');
+        const draft = await tx.eventEditorialDraft.findUnique({
+          where: { eventId: id },
+          select: { draftVersion: true },
+        });
+        return { eventVersion: row.version, draftVersion: draft?.draftVersion ?? 0 };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+  async previewRow(id: string, expected: EventPreviewVersion) {
+    return this.db.client.$transaction(
+      async (tx) => {
+        const row = await this.row(id, tx);
+        if (row.deletedAt) throw new BizException('NOT_FOUND');
+        const draft = await tx.eventEditorialDraft.findUnique({ where: { eventId: id } });
+        if (
+          row.version !== expected.eventVersion ||
+          (draft?.draftVersion ?? 0) !== expected.draftVersion
+        )
+          throw new BizException('VERSION_CONFLICT');
+        if (!draft?.fields) return row;
+        const fields = normalizeEventCopy(
+          eventDraftState(row, draft).fields,
+          await tx.locale.findMany(),
+          this.rich,
+        );
+        return { ...row, ...fields };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+  private async validateCopyFiles(
+    tx: Prisma.TransactionClient,
+    p: Principal,
+    fields: EventDraftFieldsDto,
+    retained: EventDraftFieldsDto[],
+  ) {
+    const images = (copy: EventDraftFieldsDto) => ({
+      coverFileId: copy.coverFileId,
+      content: copy.description,
+    });
+    await validateDraftFiles(tx, p, images(fields), retained.map(images), this.files, this.rich);
+  }
+  // All changes serialize on the parent event, even before the first draft exists.
+  private async lockedDraft(
+    tx: Prisma.TransactionClient,
+    id: string,
+    input: EventDraftVersionDto,
+    action: 'save' | 'discard' | 'apply',
+  ) {
+    const row = await this.row(id, tx, true);
+    const state = eventDraftState(
+      row,
+      await tx.eventEditorialDraft.findUnique({ where: { eventId: id } }),
+    );
+    assertEventDraftVersion(state, input, action);
+    return { row, state };
+  }
+  private async writeDraft(
+    tx: Prisma.TransactionClient,
+    row: Event,
+    actor: AuditActor,
+    draftVersion: number,
+    fields: EventDraftFieldsDto | null,
+  ) {
+    // A cleared draft keeps its counter, so a stale review can never target a later draft.
+    const data = {
+      baseVersion: fields ? row.version : null,
+      draftVersion: draftVersion + 1,
+      fields: fields ? (fields as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+      updatedBy: actor.adminId,
+    };
+    return tx.eventEditorialDraft.upsert({
+      where: { eventId: row.id },
+      create: { eventId: row.id, ...data },
+      update: data,
+    });
+  }
+  async saveDraft(id: string, input: EventDraftSaveDto, p: Principal, actor: AuditActor) {
+    assertEditorFields(p, 'event', input.fields);
+    const result = await this.db.client.$transaction(
+      async (tx) => {
+        const { row, state } = await this.lockedDraft(tx, id, input, 'save');
+        const fields = normalizeEventCopy(
+          input.fields,
+          await tx.locale.findMany(),
+          this.rich,
+          state.fields,
+        );
+        await this.validateCopyFiles(tx, p, fields, [eventCopy(row), state.fields]);
+        const draft = await this.writeDraft(tx, row, actor, state.draftVersion, fields);
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'event.draft.save',
+            resourceType: 'events',
+            resourceId: id,
+            after: { baseVersion: row.version, draftVersion: draft.draftVersion },
+          },
+          tx,
+        );
+        return eventDraftState(row, draft);
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.draftView(result);
+  }
+  async discardDraft(id: string, input: EventDraftVersionDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.includes('event:publish')) throw new BizException('FORBIDDEN');
+    const result = await this.db.client.$transaction(
+      async (tx) => {
+        const { row, state } = await this.lockedDraft(tx, id, input, 'discard');
+        const draft = await this.writeDraft(tx, row, actor, state.draftVersion, null);
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'event.draft.discard',
+            resourceType: 'events',
+            resourceId: id,
+            after: { baseVersion: state.baseVersion, draftVersion: draft.draftVersion },
+          },
+          tx,
+        );
+        return eventDraftState(row, draft);
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.draftView(result);
+  }
+  async applyDraft(id: string, input: EventDraftVersionDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.includes('event:publish')) throw new BizException('FORBIDDEN');
+    const saved = await this.db.client.$transaction(
+      async (tx) => {
+        const { row, state } = await this.lockedDraft(tx, id, input, 'apply');
+        const locales = await tx.locale.findMany();
+        const fields = normalizeEventCopy(state.fields, locales, this.rich);
+        await this.validateCopyFiles(tx, p, fields, [state.fields]);
+        const next = { ...row, ...fields };
+        await this.validate(next, tx, true);
+        const copyText = ['name', 'summary', 'description'];
+        const meta = manualTranslationMeta(row, next, copyText, row.translationMeta, locales);
+        const updated = await tx.event.update({
+          where: { id },
+          data: {
+            ...fields,
+            version: { increment: 1 },
+            updatedBy: actor.adminId,
+            translationMeta: meta as unknown as Prisma.InputJsonValue,
+          },
+        });
+        await this.writeDraft(tx, row, actor, state.draftVersion, null);
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'event.draft.apply',
+            resourceType: 'events',
+            resourceId: id,
+            before: { ...eventCopy(row), version: row.version },
+            after: {
+              ...eventCopy(updated),
+              version: updated.version,
+              draftVersion: state.draftVersion,
+            },
+          },
+          tx,
+        );
+        await this.translations.prepareAuto(tx, 'EVENT', id, actor, copyText);
+        return updated;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    await this.changes.changed('EVENT', saved);
+    await this.translations.wake();
+    return this.view(saved, undefined, false);
   }
   async list(q: AdminEventQueryDto) {
     const range = businessRange(q);
@@ -176,9 +389,17 @@ export class Events implements OnApplicationBootstrap {
       }),
       this.db.client.event.count({ where }),
     ]);
-    const occupied = await this.occupied(rows.map((r) => r.id));
+    const ids = rows.map((r) => r.id);
+    const [occupied, drafts] = await Promise.all([
+      this.occupied(ids),
+      this.db.client.eventEditorialDraft.findMany({
+        where: { eventId: { in: ids }, baseVersion: { not: null } },
+        select: { eventId: true },
+      }),
+    ]);
+    const pending = new Set(drafts.map((draft) => draft.eventId));
     return pageResult(
-      await Promise.all(rows.map((r) => this.view(r, occupied.get(r.id) ?? 0))),
+      await Promise.all(rows.map((r) => this.view(r, occupied.get(r.id) ?? 0, pending.has(r.id)))),
       total,
       q,
     );
@@ -186,7 +407,6 @@ export class Events implements OnApplicationBootstrap {
   private async validate(
     row: EventInputDto | Event,
     tx: Prisma.TransactionClient,
-    p: Principal,
     publishing: boolean,
   ) {
     const timing = {
@@ -213,11 +433,6 @@ export class Events implements OnApplicationBootstrap {
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'country', message: 'Unknown country' },
       ]);
-    if (row.coverFileId) {
-      const f = await this.files.reference(tx, p, row.coverFileId, ['CONTENT_IMAGE']);
-      if (f.bucket !== 'PUBLIC' || !f.mime.startsWith('image/'))
-        throw new BizException('FILE_NOT_READY');
-    }
     await this.prices.validate(row.priceBase, row.priceOverrides as Record<string, number>);
     const locales = await tx.locale.findMany();
     validateLText(row.name, locales, true, 'name');
@@ -232,6 +447,7 @@ export class Events implements OnApplicationBootstrap {
     }
   }
   async save(input: EventInputDto | EventPatchDto, p: Principal, actor: AuditActor, id?: string) {
+    assertEditorFields(p, 'event', input, !id);
     const locales = await this.db.client.locale.findMany();
     const raw = Object.fromEntries(
       Object.entries(input).filter(([k, v]) => k !== 'version' && v !== undefined),
@@ -249,6 +465,12 @@ export class Events implements OnApplicationBootstrap {
           if (old?.deletedAt) throw new BizException('INVALID_STATE_TRANSITION');
           if (old && old.version !== (input as EventPatchDto).version)
             throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
+          const publicCopy = old && old.status !== 'DRAFT';
+          if (
+            publicCopy &&
+            (!p.permissions.includes('event:write') || EVENT_COPY_FIELDS.some((key) => key in raw))
+          )
+            throw new BizException('FORBIDDEN', 403, { reason: 'USE_EDITORIAL_DRAFT' });
           const next: Record<string, unknown> = { ...old, ...raw };
           for (const field of nullable) if (next[field] === undefined) next[field] = null;
           for (const field of textKeys) {
@@ -260,7 +482,7 @@ export class Events implements OnApplicationBootstrap {
                 ? null
                 : { ...((old?.[field] ?? {}) as LText), ...((raw[field] ?? {}) as LText) };
           }
-          for (const field of ['description', 'notes'])
+          for (const field of publicCopy ? ['notes'] : ['description', 'notes'])
             next[field] = this.rich.localized(next[field] as LText);
           for (const field of ['venue', 'seo'] as const) {
             const prev = (old?.[field] ?? {}) as Record<string, unknown>,
@@ -291,7 +513,14 @@ export class Events implements OnApplicationBootstrap {
           next.allianceRole ??= 'HOST';
           next.datePrecision ??= 'DAY';
           next.sort ??= 0;
-          await this.validate(next as unknown as Event, tx, p, !!old && old.status !== 'DRAFT');
+          await this.validate(next as unknown as Event, tx, !!publicCopy);
+          if (!publicCopy)
+            await this.validateCopyFiles(
+              tx,
+              p,
+              eventCopy(next as unknown as Event),
+              old ? [eventCopy(old)] : [],
+            );
           const prior = translationBefore(old, next.divisions as EventDivisionDto[]),
             after = flatten(next);
           const data: Record<string, unknown> = {
@@ -316,6 +545,7 @@ export class Events implements OnApplicationBootstrap {
             'publishedAt',
           ])
             delete data[key];
+          if (publicCopy) for (const key of EVENT_COPY_FIELDS) delete data[key];
           if (data.feeNote === null) data.feeNote = Prisma.DbNull;
           if (data.organizer === null) data.organizer = Prisma.DbNull;
           const saved = old
@@ -359,13 +589,23 @@ export class Events implements OnApplicationBootstrap {
     action: 'publish' | 'archive' | 'delete' | 'restore',
     p: Principal,
     actor: AuditActor,
+    expectedVersion?: number,
   ) {
     const row = await this.db.client.$transaction(
       async (tx) => {
         const old = await this.row(id, tx, true);
         if (action === 'restore' ? !old.deletedAt : !!old.deletedAt)
           throw new BizException('INVALID_STATE_TRANSITION');
-        if (action === 'publish') await this.validate(old, tx, p, true);
+        if (action === 'publish') {
+          if (!p.permissions.includes('event:publish')) throw new BizException('FORBIDDEN');
+          if (expectedVersion === undefined) throw new BizException('VALIDATION_FAILED');
+          if (expectedVersion !== old.version)
+            throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
+          if (old.status === 'PUBLISHED') throw new BizException('INVALID_STATE_TRANSITION');
+          await this.validate(old, tx, true);
+          const fields = eventCopy(old);
+          await this.validateCopyFiles(tx, p, fields, [fields]);
+        }
         if (action === 'archive' && old.status !== 'PUBLISHED')
           throw new BizException('INVALID_STATE_TRANSITION');
         const saved = await tx.event.update({

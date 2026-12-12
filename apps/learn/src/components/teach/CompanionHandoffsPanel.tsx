@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { MessageSquareReply, Send } from 'lucide-react';
 import Link from 'next/link';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
-import { type HandoffTask, useHandoffs } from '@/lib/handoffs';
+import { handoffDetailKey, handoffListKey, type HandoffTask, useHandoffs } from '@/lib/handoffs';
 import { useMe } from '@/lib/session';
 
 type Task = HandoffTask;
@@ -65,10 +65,10 @@ export function CompanionHandoffsPanel({ view }: { view: 'teacher' | 'me' }) {
     return (
       <section className="px-4 pt-4">
         <Heading title="学员请老师答疑">
-          学员在 AI 伴学里点了“请老师答疑”，这里能看到他们和 AI 的完整对话，直接回复就行。
+          这里只显示学员勾选并转交给你的问答。回复后学员会收到通知。
         </Heading>
         {toMe.length ? (
-          <HandoffList side="teacher" items={toMe} />
+          <HandoffList key={me.id} userId={me.id} side="teacher" items={toMe} />
         ) : (
           <Empty title="还没有学员请你答疑" body="学员在 AI 伴学里请你答疑时，会出现在这里。" />
         )}
@@ -79,10 +79,10 @@ export function CompanionHandoffsPanel({ view }: { view: 'teacher' | 'me' }) {
     <>
       <section className="px-4 pt-4">
         <Heading title="我问老师的">
-          在 AI 伴学里选好课时、点“请老师答疑”，对话会发给这门课的老师。老师回复后会通知你。
+          在 AI 伴学里选好课时，勾选问答和老师，预览后确认发送。老师回复后会通知你。
         </Heading>
         {asked.length ? (
-          <HandoffList side="asker" items={asked} />
+          <HandoffList key={me.id} userId={me.id} side="asker" items={asked} />
         ) : (
           <Empty
             title="还没有请老师答疑"
@@ -98,7 +98,7 @@ export function CompanionHandoffsPanel({ view }: { view: 'teacher' | 'me' }) {
       {toMe.length > 0 && (
         <section className="px-4 pt-8">
           <Heading title="学员问我的">学员请你答疑的问题，回复后学员会收到通知。</Heading>
-          <HandoffList side="teacher" items={toMe} />
+          <HandoffList key={me.id} userId={me.id} side="teacher" items={toMe} />
         </section>
       )}
     </>
@@ -117,7 +117,7 @@ function Heading({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function HandoffList({ side, items }: { side: Side; items: Task[] }) {
+function HandoffList({ side, items, userId }: { side: Side; items: Task[]; userId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const activeId = items.some((t) => t.id === selectedId) ? selectedId : (items[0]?.id ?? null);
 
@@ -156,33 +156,49 @@ function HandoffList({ side, items }: { side: Side; items: Task[] }) {
           );
         })}
       </ul>
-      {activeId && <HandoffDetail key={activeId} id={activeId} side={side} />}
+      {activeId && (
+        <HandoffDetail key={userId + side + activeId} userId={userId} id={activeId} side={side} />
+      )}
     </div>
   );
 }
 
-function HandoffDetail({ id, side }: { id: string; side: Side }) {
+function HandoffDetail({ id, side, userId }: { id: string; side: Side; userId: string }) {
   const queryClient = useQueryClient();
   const [replyText, setReplyText] = useState('');
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   const detail = useQuery({
-    queryKey: ['companion-handoff', id],
+    queryKey: handoffDetailKey(userId, id),
+    gcTime: 0,
     queryFn: () =>
       call(() => api.GET('/api/v1/companion/handoffs/{id}', { params: { path: { id } } })),
   });
 
   const reply = useMutation({
-    mutationFn: () =>
-      call(() =>
+    mutationFn: async () => {
+      const version = detail.data!.version;
+      const text = replyText.trim();
+      const current = await call(() => api.GET('/api/v1/me'));
+      if (!active.current || current.id !== userId)
+        throw new Error('登录账号已变化，请重新打开答疑后回复。');
+      return call(() =>
         api.POST('/api/v1/companion/handoffs/{id}/reply', {
           params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
-          body: { version: detail.data!.version, text: replyText.trim() },
+          body: { version, text },
         }),
-      ),
+      );
+    },
     onSuccess: () => {
       setReplyText('');
-      void queryClient.invalidateQueries({ queryKey: ['companion-handoffs'] });
-      void queryClient.invalidateQueries({ queryKey: ['companion-handoff', id] });
+      void queryClient.invalidateQueries({ queryKey: handoffListKey(userId) });
+      void queryClient.invalidateQueries({ queryKey: handoffDetailKey(userId, id) });
     },
   });
 

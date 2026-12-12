@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * 赛季回顾（思维导图 #25–#26，docs/04 §5.4）：往届海报切换赛季；本季获奖（队名前是国旗，11 月调整）；
+ * 赛季回顾（需求 R25–R26）：往届海报切换赛季；本季获奖（队名前是国旗）；
  * 当前投票；本赛季节目墙；人气榜前五。日场浅色。
  */
 export default async function ReviewPage({ params, searchParams }: Props) {

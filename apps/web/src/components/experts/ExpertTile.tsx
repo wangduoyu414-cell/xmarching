@@ -3,7 +3,7 @@ import type { ExpertCard } from '@/lib/types';
 import { ExpertPortrait } from './ExpertPortrait';
 
 /**
- * 名人卡（日场）：圆形肖像带金线，下面是姓名、地区和头衔（docs/04 §5.5 的布局，样式按日场收严肃）。
+ * 名人卡（日场）：圆形肖像带金线，下面是姓名、地区和头衔。
  * 首页“名人堂一瞥”、名人堂照片墙和关于我们共用。
  */
 export function ExpertTile({ expert }: { expert: ExpertCard }) {

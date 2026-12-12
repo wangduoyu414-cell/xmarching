@@ -4,10 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Film, Music, RefreshCw, Sliders, Upload, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
-import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { useEffect, useRef, useState } from 'react';
+import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
+import { submissionLifetime } from '@/lib/submission-attempt';
 import { uploadMedia } from '@/lib/homework';
 import { BandRecorder } from './BandRecorder';
+import { BandAudition } from './BandAudition';
 import { useMe } from '@/lib/session';
 import { useConfirm } from '@xmarching/community-ui';
 
@@ -25,6 +27,7 @@ const MIX_STATUS: Record<string, string> = {
   FAILED: '合成失败',
   CANCELLED: '已失效',
 };
+class BandSessionChanged extends Error {}
 
 /**
  * 云乐团多轨合奏模块（WP1.9 云乐团）：
@@ -33,8 +36,38 @@ const MIX_STATUS: Record<string, string> = {
  * - 所有音视频均直接走权限受控的 /{id}/media 接口播放，绝不通过通用文件签名公开传播。
  */
 export function CloudBandPanel({ challengeId, bpm }: { challengeId: string; bpm?: number }) {
-  const confirm = useConfirm();
   const { me } = useMe();
+  if (!me) return null;
+  return (
+    <CloudBandWorkspace
+      key={`${me.id}:${challengeId}`}
+      me={me}
+      challengeId={challengeId}
+      bpm={bpm}
+    />
+  );
+}
+
+function CloudBandWorkspace({
+  challengeId,
+  bpm,
+  me,
+}: {
+  challengeId: string;
+  bpm?: number;
+  me: Me;
+}) {
+  const confirm = useConfirm();
+  const [lifetime] = useState(submissionLifetime);
+  useEffect(() => {
+    lifetime.start();
+    return lifetime.stop;
+  }, [lifetime]);
+  const assertSession = async () => {
+    if (!lifetime.active()) throw new BandSessionChanged();
+    const current = await call(() => api.GET('/api/v1/me'));
+    if (!lifetime.active() || current.id !== me.id) throw new BandSessionChanged();
+  };
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
@@ -111,7 +144,10 @@ export function CloudBandPanel({ challengeId, bpm }: { challengeId: string; bpm?
         file.name,
         (ratio) => setUploadPct(Math.round(ratio * 100)),
         'CLOUD_BAND_MEDIA',
+        undefined,
+        assertSession,
       );
+      await assertSession();
       await call(() =>
         api.POST('/api/v1/cloud-band-tracks', {
           params: { header: { 'Idempotency-Key': idempotencyKey() } },
@@ -130,7 +166,11 @@ export function CloudBandPanel({ challengeId, bpm }: { challengeId: string; bpm?
       refresh();
       return true;
     } catch (err) {
-      setUploadErr(errorText(err));
+      setUploadErr(
+        err instanceof BandSessionChanged
+          ? '登录账号或合奏范围已变化，请重新选择素材。'
+          : errorText(err),
+      );
       return false;
     } finally {
       setUploading(false);
@@ -360,19 +400,40 @@ export function CloudBandPanel({ challengeId, bpm }: { challengeId: string; bpm?
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
-                            disabled={patchTrack.isPending || tr.offsetMs === tr.suggestedOffsetMs}
-                            onClick={() =>
-                              patchTrack.mutate({
-                                id: tr.id,
-                                version: tr.version,
-                                offsetMs: tr.suggestedOffsetMs,
-                              })
-                            }
+                            disabled={patchTrack.isPending || offsetMs === tr.suggestedOffsetMs}
+                            onClick={async () => {
+                              if (
+                                offsetMs !== 0 &&
+                                !(await confirm({
+                                  title: '用建议替换当前手调偏移？',
+                                  body: `当前 ${draft.offsetMs} ms，建议 ${tr.suggestedOffsetMs} ms。填入后可先试听，保存才会生效。`,
+                                  confirmText: '填入建议',
+                                }))
+                              )
+                                return;
+                              setEdits((previous) => ({
+                                ...previous,
+                                [tr.id]: { ...draft, offsetMs: String(tr.suggestedOffsetMs) },
+                              }));
+                            }}
                           >
-                            {tr.offsetMs === tr.suggestedOffsetMs ? '已采用建议' : '采用建议'}{' '}
+                            {offsetMs === tr.suggestedOffsetMs ? '当前为建议值' : '填入建议'}{' '}
                             {tr.suggestedOffsetMs} ms
                           </button>
                         )}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={patchTrack.isPending || offsetMs === 0}
+                          onClick={() =>
+                            setEdits((previous) => ({
+                              ...previous,
+                              [tr.id]: { ...draft, offsetMs: '0' },
+                            }))
+                          }
+                        >
+                          还原原始偏移
+                        </button>
                         <label className="w-24">
                           偏移（毫秒）
                           <input
@@ -485,6 +546,9 @@ export function CloudBandPanel({ challengeId, bpm }: { challengeId: string; bpm?
           count={Math.ceil((tracks.data?.total ?? 0) / 50)}
           change={setTrackPage}
         />
+        {isLeader && tracks.isSuccess && (
+          <BandAudition tracks={trackList} bpm={bpm} edits={edits} />
+        )}
         {(patchTrack.isError || withdraw.isError) && (
           <p className="text-xs text-zhu">{errorText(patchTrack.error ?? withdraw.error)}</p>
         )}

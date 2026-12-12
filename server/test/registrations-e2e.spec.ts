@@ -4,8 +4,12 @@ import { Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { Workbook } from 'exceljs';
+import sharp from 'sharp';
+import { Providers } from '../src/infra/providers';
+import { pendingObjectKey } from '../src/domain/files/files';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
+import { Env } from '../src/config/env';
 import { RedisStore } from '../src/infra/redis';
 import { Sessions } from '../src/domain/auth/sessions';
 import { RegistrationTransitions } from '../src/domain/registrations/transitions';
@@ -24,7 +28,8 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     seasonId: string;
   const users: User[] = [],
     cookies: string[][] = [],
-    eventIds: string[] = [];
+    eventIds: string[] = [],
+    photoIds: string[] = [];
   const run = ulid(),
     front = { Origin: 'http://localhost:3001', 'X-Requested-With': 'xmarching-web' },
     back = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
@@ -209,6 +214,9 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
         where: { entityType: 'REGISTRATION', entityId: { in: registrations.map((r) => r.id) } },
       });
       await db.client.registration.deleteMany({ where: { targetId: { in: eventIds } } });
+      await db.client.resultDraft.deleteMany({ where: { eventId: { in: eventIds } } });
+      await db.client.resultCorrection.deleteMany({ where: { eventId: { in: eventIds } } });
+      await db.client.eventResult.deleteMany({ where: { eventId: { in: eventIds } } });
       await db.client.event.deleteMany({ where: { id: { in: eventIds } } });
       if (seasonId) await db.client.season.delete({ where: { id: seasonId } });
       await db.client.membership.deleteMany({ where: { userId: { in: ids } } });
@@ -217,6 +225,9 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       await db.client.notificationDelivery.deleteMany({ where: { userId: { in: ids } } });
       await db.client.userSession.deleteMany({ where: { userId: { in: ids } } });
       await db.client.user.deleteMany({ where: { id: { in: ids } } });
+      for (const file of await db.client.file.findMany({ where: { id: { in: photoIds } } }))
+        await app.get(Providers).storage.deleteObject(file.bucket, file.objectKey);
+      await db.client.file.deleteMany({ where: { id: { in: photoIds } } });
     }
     await app?.close();
     delete process.env.DEV_FIXED_VERIFY_CODE;
@@ -549,5 +560,177 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       ).body.data.status,
     ).toBe('CANCELLED');
     await submit(paid.id).expect(201);
+  });
+  test('closed paid intake keeps free registration independent; approval, permission and publication are separate', async () => {
+    const free = await event({ priceBase: 0 }),
+      paid = await event();
+    const env = app.get(Env),
+      previous = env.values.ORDER_INTAKE_CLOSED;
+    const graph = await db.client.featureFlag.findUnique({ where: { key: 'graph' } });
+    await db.client.featureFlag.upsert({
+      where: { key: 'graph' },
+      create: { key: 'graph', enabled: true },
+      update: { enabled: true },
+    });
+    env.values.ORDER_INTAKE_CLOSED = 'REGISTRATION';
+    let approved: { id: string; teamId: string; updatedAt: string };
+    try {
+      expect((await submit(paid.id, 10).expect(503)).body.error.details.reason).toBe(
+        'ORDER_INTAKE_CLOSED',
+      );
+      const no = (await submit(free.id, 10, { teamIntro: 'Reviewers only' }).expect(201)).body.data
+        .no;
+      approved = (await transition(await idFor(no), 'APPROVE').expect(200)).body.data;
+      expect(approved).toMatchObject({
+        status: 'CONFIRMED',
+        publication: { mode: 'NONE' },
+        showId: null,
+      });
+      expect(
+        await db.client.team.findUniqueOrThrow({ where: { id: approved.teamId } }),
+      ).toMatchObject({ status: 'DRAFT', logoFileId: null, intro: null });
+      expect(await db.client.teamMember.count({ where: { teamId: approved.teamId } })).toBe(0);
+      expect(
+        await db.client.scopeRole.count({ where: { scopeType: 'TEAM', scopeId: approved.teamId } }),
+      ).toBe(0);
+    } finally {
+      env.values.ORDER_INTAKE_CLOSED = previous;
+      if (graph)
+        await db.client.featureFlag.update({
+          where: { key: 'graph' },
+          data: { enabled: graph.enabled },
+        });
+      else await db.client.featureFlag.delete({ where: { key: 'graph' } });
+    }
+    const entry = { teamId: approved!.teamId, place: 1, totalScore: 88, captions: [] };
+    const resultUrl = '/api/admin/v1/events/' + free.id + '/results';
+    await api
+      .put(resultUrl)
+      .set(back)
+      .set('Cookie', admin)
+      .send({ items: [entry], published: true })
+      .expect(400);
+    await api
+      .put(resultUrl)
+      .set(back)
+      .set('Cookie', admin)
+      .send({ items: [entry], published: false })
+      .expect(200);
+    const permissionUrl = '/api/admin/v1/registrations/' + approved!.id + '/publication';
+    const granted = (
+      await api
+        .put(permissionUrl)
+        .set(back)
+        .set('Cookie', admin)
+        .send({
+          mode: 'NAME',
+          reference: 'Organizer written permission',
+          expectedUpdatedAt: approved!.updatedAt,
+        })
+        .expect(200)
+    ).body.data;
+    await api
+      .put(resultUrl)
+      .set(back)
+      .set('Cookie', admin)
+      .send({ items: [entry], published: true })
+      .expect(200);
+    const publicUrl = '/api/v1/events/' + free.slug + '/results';
+    expect(
+      (await api.get(publicUrl).expect(200)).body.data.divisions[0].entries[0].team,
+    ).toMatchObject({ id: approved!.teamId, logo: null, publicProfile: false });
+    await api
+      .put(permissionUrl)
+      .set(back)
+      .set('Cookie', admin)
+      .send({ mode: 'NONE', reference: 'Outdated window', expectedUpdatedAt: approved!.updatedAt })
+      .expect(409);
+    await api
+      .put(permissionUrl)
+      .set(back)
+      .set('Cookie', admin)
+      .send({ mode: 'NONE', reference: 'Written withdrawal', expectedUpdatedAt: granted.updatedAt })
+      .expect(200);
+    expect(
+      (await api.get(publicUrl).expect(200)).body.data.divisions.flatMap(
+        (d: { entries: unknown[] }) => d.entries,
+      ),
+    ).toEqual([]);
+    expect(
+      await db.client.eventResult.count({ where: { eventId: free.id, published: true } }),
+    ).toBe(1);
+  });
+  test('new registration photos use private uploads while original legacy references remain editable', async () => {
+    const bytes = await sharp({
+      create: { width: 16, height: 16, channels: 3, background: '#123456' },
+    })
+      .png()
+      .toBuffer();
+    const upload = async (purpose: 'AVATAR' | 'REGISTRATION_ATTACHMENT') => {
+      const policy = (
+        await api
+          .post('/api/v1/uploads/policy')
+          .set(front)
+          .set('Cookie', cookies[10])
+          .set('Idempotency-Key', randomUUID())
+          .send({ purpose, fileName: 'team.png', contentType: 'image/png', size: bytes.length })
+          .expect(200)
+      ).body.data;
+      photoIds.push(policy.fileId);
+      const file = await db.client.file.findUniqueOrThrow({ where: { id: policy.fileId } });
+      expect(file.bucket).toBe(purpose === 'AVATAR' ? 'PUBLIC' : 'PRIVATE');
+      await app
+        .get(Providers)
+        .storage.putObject(file.bucket, pendingObjectKey(file.objectKey), bytes, 'image/png');
+      await api
+        .post('/api/v1/uploads/' + file.id + '/complete')
+        .set(front)
+        .set('Cookie', cookies[10])
+        .expect(200);
+      return file.id;
+    };
+    const privateId = await upload('REGISTRATION_ATTACHMENT'),
+      oldId = await upload('AVATAR');
+    const fixture = await event({ priceBase: 0 });
+    expect(
+      (await submit(fixture.id, 10, { teamPhotoFileId: oldId }).expect(422)).body.error.code,
+    ).toBe('FILE_NOT_READY');
+    const created = (await submit(fixture.id, 10, { teamPhotoFileId: privateId }).expect(201)).body
+      .data;
+    expect(created.teamPhoto).toMatchObject({ id: privateId });
+    expect(created.teamPhoto.url).toContain('?');
+    await api
+      .get('/api/v1/registrations/' + created.no)
+      .set('Cookie', cookies[0])
+      .expect(404);
+    await api
+      .get('/api/v1/files/' + privateId + '/url')
+      .set('Cookie', cookies[0])
+      .expect(404);
+    const id = await idFor(created.no);
+    expect(
+      (
+        await api
+          .get('/api/admin/v1/registrations/' + id)
+          .set('Cookie', admin)
+          .expect(200)
+      ).body.data.teamPhoto.id,
+    ).toBe(privateId);
+    // Emulate a pre-migration record; retaining it does not grant reuse on a different entry.
+    await db.client.registration.update({ where: { id }, data: { teamPhotoFileId: oldId } });
+    const { eventId: _eventId, ...update } = body(fixture.id, 10, { teamPhotoFileId: oldId });
+    void _eventId;
+    await api
+      .put('/api/v1/registrations/' + created.no)
+      .set(front)
+      .set('Cookie', cookies[10])
+      .set('Idempotency-Key', randomUUID())
+      .send(update)
+      .expect(200);
+    expect(
+      (await db.client.registration.findUniqueOrThrow({ where: { id } })).teamPhotoFileId,
+    ).toBe(oldId);
+    const another = await event({ priceBase: 0 });
+    await submit(another.id, 10, { teamPhotoFileId: oldId }).expect(422);
   });
 });

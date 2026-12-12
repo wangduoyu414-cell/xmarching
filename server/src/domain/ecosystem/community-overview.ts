@@ -1,3 +1,5 @@
+import { Env } from '../../config/env';
+import { communityWrites } from '../../config/intake';
 import { Injectable } from '@nestjs/common';
 import { resolveText } from '../../common/i18n';
 import { Prisma } from '../../generated/prisma/client';
@@ -8,6 +10,7 @@ import { beijingDay, dayStart, fallbackSeasonYear } from './metrics';
 @Injectable()
 export class CommunityOverview {
   constructor(
+    private readonly env: Env,
     private readonly db: Db,
     private readonly community: CommunityAccess,
   ) {}
@@ -139,6 +142,7 @@ export class CommunityOverview {
         ).length;
       }
       return {
+        writeEnabled: communityWrites(this.env),
         year,
         phase: phase
           ? {

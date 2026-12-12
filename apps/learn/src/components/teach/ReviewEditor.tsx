@@ -1,5 +1,6 @@
 'use client';
 import { submissionReviews, submissionsFor } from '@/lib/homework-pages';
+import { submissionLifetime } from '@/lib/submission-attempt';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
@@ -13,7 +14,8 @@ import { ReviewList } from '@/components/review/ReviewPlayer';
 import { ShapeLayer } from '@/components/review/ShapeLayer';
 import { useMediaSource } from '@/components/review/useMediaSource';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
+import { reviewHref, reviewListHref, type ReviewContext } from '@/lib/review-context';
 import {
   baseType,
   clock,
@@ -56,32 +58,68 @@ const TIME = new Intl.DateTimeFormat('zh-CN', {
   minute: '2-digit',
   timeZone: 'Asia/Shanghai',
 });
+class ReviewSessionChanged extends Error {}
 
 /**
  * 逐拍点评（WP2.11“老师逐拍点评：标注、语音”，验收“老师的标注在学生端对位显示”）。
  * 播到要说的地方点“在这里点评”：画面停住，在上面圈、画箭头或线，填拍号、文字、技能，也可以录一段语音。
  * 右边是已有的点评、总评和评分；第一次提交可以退回重交。
  */
-export function ReviewEditor({ id }: { id: string }) {
+export function ReviewEditor({ id, context }: { id: string; context?: ReviewContext | null }) {
   const { me, loading } = useMe();
+  if (loading) return <Skeleton rows={4} />;
+  if (!me) return <LoginCard />;
+  return <ReviewWorkspace key={`${me.id}:${id}`} id={id} me={me} context={context} />;
+}
+
+function ReviewWorkspace({
+  id,
+  me,
+  context,
+}: {
+  id: string;
+  me: Me;
+  context?: ReviewContext | null;
+}) {
   const queryClient = useQueryClient();
+  const [lifetime] = useState(submissionLifetime);
+  useEffect(() => {
+    lifetime.start();
+    return lifetime.stop;
+  }, [lifetime]);
+  const assertSession = useCallback(async () => {
+    if (!lifetime.active()) throw new ReviewSessionChanged();
+    const current = await call(() => api.GET('/api/v1/me'));
+    if (!lifetime.active() || current.id !== me.id) throw new ReviewSessionChanged();
+  }, [lifetime, me.id]);
+  const assertReview = useCallback(async () => {
+    await assertSession();
+    await call(() => api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } } }));
+    await assertSession();
+  }, [assertSession, id]);
   const submission = useQuery({
-    queryKey: ['submission', id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } } })),
+    queryKey: ['submission', id, me.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } }, signal }),
+      ),
     enabled: Boolean(me),
     refetchInterval: (query) =>
       ['PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING'].includes(
         query.state.data?.mediaStatus ?? '',
       )
         ? 20000
-        : false,
+        : query.state.data?.mediaStatus === 'READY'
+          ? 5000
+          : false,
   });
   const homeworkId = submission.data?.homeworkId;
   const homework = useQuery({
-    queryKey: ['homework', homeworkId],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } } })),
+    queryKey: ['homework', homeworkId, me.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } }, signal }),
+      ),
     enabled: Boolean(me && homeworkId),
   });
   const kind = homework.data?.kind;
@@ -89,23 +127,43 @@ export function ReviewEditor({ id }: { id: string }) {
     me && submission.data?.mediaStatus === 'READY' && kind && kind !== 'CHECKIN',
   );
   const media = useQuery({
-    queryKey: ['submission-media', id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } } })),
-    enabled: ready,
+    queryKey: ['submission-media', id, me.id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } }, signal }),
+      ),
+    enabled: ready && !submission.isError,
     staleTime: 4 * 60_000,
   });
   const reviews = useQuery({
-    queryKey: ['submission-reviews', id],
+    queryKey: ['submission-reviews', id, me.id],
     queryFn: ({ signal }) => submissionReviews(id, signal),
     enabled: Boolean(me && submission.isSuccess),
   });
   // 同一作业里还没点评的提交，用来找“下一份”。只取待点评的：服务端按交上来的时间倒序分页，
   // 不加筛选时超过一页会漏掉最早交的
+  const scope =
+    context &&
+    homework.data?.scopeId === context.id &&
+    (homework.data.scopeType === 'CAMP' ? 'CAMP' : 'TEAM') === context.type
+      ? {
+          ...context,
+          name: '',
+          role: context.type === 'CAMP' ? ('CAMP_HEAD' as const) : ('TEAM_COACH' as const),
+        }
+      : undefined;
   const queue = useQuery({
-    queryKey: ['submissions', 'manage', 'homework', homeworkId, 'SUBMITTED'],
-    queryFn: ({ signal }) => submissionsFor(homeworkId!, true, signal),
-    enabled: Boolean(me && homeworkId),
+    queryKey: [
+      'submissions',
+      'manage',
+      'review',
+      scope?.type,
+      scope?.id,
+      scope ? undefined : homeworkId,
+      me.id,
+    ],
+    queryFn: ({ signal }) => submissionsFor(scope ? undefined : homeworkId!, true, signal, scope),
+    enabled: Boolean(homework.isSuccess),
   });
 
   // 播放
@@ -204,30 +262,37 @@ export function ReviewEditor({ id }: { id: string }) {
 
   const save = useMutation({
     mutationFn: async () => {
+      const draft = structuredClone({
+        body: body.trim(),
+        ...(interval && kind !== 'CHECKIN'
+          ? {
+              anchor: {
+                ...interval,
+                ...(count ? { count: Number(count) } : {}),
+                ...(setName.trim() ? { set: setName.trim() } : {}),
+                ...(shapes.length ? { shapes: shapes.map(formatShape) } : {}),
+              },
+            }
+          : {}),
+        ...(tags.length ? { skillTags: tags } : {}),
+      });
+      await assertReview();
       const audioFileId = voice
         ? await uploadMedia(
             voice,
             `review.${baseType(voice.type).endsWith('webm') ? 'webm' : 'm4a'}`,
             () => {},
             'HOMEWORK_FEEDBACK',
+            undefined,
+            assertReview,
           )
         : undefined;
+      await assertReview();
       return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/comments', {
           params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
-            body: body.trim(),
-            ...(interval && kind !== 'CHECKIN'
-              ? {
-                  anchor: {
-                    ...interval,
-                    ...(count ? { count: Number(count) } : {}),
-                    ...(setName.trim() ? { set: setName.trim() } : {}),
-                    ...(shapes.length ? { shapes: shapes.map(formatShape) } : {}),
-                  },
-                }
-              : {}),
-            ...(tags.length ? { skillTags: tags } : {}),
+            ...draft,
             ...(audioFileId ? { audioFileId } : {}),
           },
         }),
@@ -254,8 +319,25 @@ export function ReviewEditor({ id }: { id: string }) {
   const flow =
     homeworkId && queue.isSuccess && s
       ? {
-          nextId: nextToReview(queue.data.items, s),
-          listHref: '/teach/homework/' + homeworkId,
+          nextId: nextToReview(
+            queue.data.items.filter((row) => !scope?.retry || row.attempt === 2),
+            s,
+          ),
+          listHref: scope ? reviewListHref(scope) : '/teach/homework/' + homeworkId,
+          resolveNext: async () => {
+            const listHref = scope ? reviewListHref(scope) : '/teach/homework/' + homeworkId;
+            try {
+              const fresh = await queue.refetch();
+              if (fresh.isError || !fresh.data) return listHref;
+              const next = nextToReview(
+                fresh.data.items.filter((row) => !scope?.retry || row.attempt === 2),
+                s,
+              );
+              return next ? reviewHref(next, scope) : listHref;
+            } catch {
+              return listHref;
+            }
+          },
         }
       : null;
 
@@ -285,8 +367,6 @@ export function ReviewEditor({ id }: { id: string }) {
       </section>
     );
 
-  if (loading) return <Skeleton rows={4} />;
-  if (!me) return <LoginCard />;
   if (submission.isPending || (submission.isSuccess && homework.isPending))
     return <Skeleton rows={4} />;
   if (submission.isError)
@@ -511,6 +591,7 @@ export function ReviewEditor({ id }: { id: string }) {
         mediaError ||
         duration === 0) && (
         <Composer
+          assertAllowed={assertReview}
           startMs={kind === 'CHECKIN' ? null : startMs}
           count={count}
           setCount={setCount}
@@ -526,7 +607,9 @@ export function ReviewEditor({ id }: { id: string }) {
           saving={save.isPending}
           error={
             save.isError
-              ? errorText(save.error)
+              ? save.error instanceof ReviewSessionChanged
+                ? '登录账号已变化，旧点评已停止提交。请刷新后重新核对。'
+                : errorText(save.error)
               : count && !validCount(Number(count))
                 ? '拍号应为 1 到 100000 的整数。'
                 : shapes.length > 200
@@ -598,11 +681,12 @@ export function ReviewEditor({ id }: { id: string }) {
     >
       <AppBar
         title={s?.attempt === 2 ? '重交复核' : '点评作业'}
-        back={homeworkId ? `/teach/homework/${homeworkId}` : '/teach'}
+        back={flow?.listHref ?? (homeworkId ? `/teach/homework/${homeworkId}` : '/teach')}
       />
       {header()}
       {s && s.attempt === 2 && h ? (
         <ReviewComparison
+          actorId={me.id}
           submission={s}
           homework={h}
           flow={flow}
@@ -626,6 +710,7 @@ export function ReviewEditor({ id }: { id: string }) {
 type SetState<T> = (value: T) => void;
 
 function Composer(props: {
+  assertAllowed: () => Promise<void>;
   startMs: number | null;
   count: string;
   setCount: SetState<string>;
@@ -769,7 +854,7 @@ function Composer(props: {
           </div>
         ) : (
           <div className="mt-2">
-            <AudioRecorder onRecorded={props.setVoice} />
+            <AudioRecorder onRecorded={props.setVoice} assertAllowed={props.assertAllowed} />
           </div>
         )}
       </div>
@@ -845,7 +930,7 @@ function Verdict({
     feedback?: string;
     attempt: number;
   };
-  flow: { nextId: string | null; listHref: string } | null;
+  flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<string> } | null;
   canReturn: boolean;
   returning: boolean;
   setReturning: (value: boolean) => void;
@@ -973,13 +1058,7 @@ function Verdict({
                     grade.mutate('next', {
                       // 用替换而不是新开一页：连着批完，返回键仍回到来的地方，不用一份份退回去
                       onSuccess: () =>
-                        startLeaving(() =>
-                          router.replace(
-                            flow.nextId
-                              ? `/teach/submissions/${flow.nextId}`
-                              : `${flow.listHref}?done=1`,
-                          ),
-                        ),
+                        startLeaving(async () => router.replace(await flow.resolveNext())),
                     })
                   }
                   className="btn btn-ghost disabled:opacity-50"

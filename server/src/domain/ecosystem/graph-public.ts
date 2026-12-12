@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { Injectable } from '@nestjs/common';
 import { BizException } from '../../common/errors/biz.exception';
 import { resolveText } from '../../common/i18n';
@@ -157,7 +158,12 @@ export class GraphPublic {
         status: { in: ['PUBLISHED', 'ARCHIVED'] },
       },
     });
+    const publication = await resultPublication(
+      this.db,
+      events.map((e) => e.id),
+    );
     const results = rows.flatMap((row) => {
+      if (publication(row.eventId, row.teamId) === 'NONE') return [];
       const event = events.find((e) => e.id === row.eventId);
       if (!event) return [];
       const division = (event.divisions as { code: string; name: unknown }[]).find(

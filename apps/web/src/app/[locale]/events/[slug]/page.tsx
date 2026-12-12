@@ -70,7 +70,9 @@ export default async function EventPage({ params }: Props) {
           <DisclosureBlock disclosures={disclosures} />
         </div>
       )}
-      <AskLink type="EVENT" id={event.id} name={event.name} />
+      <div className="container-content mt-8">
+        <AskLink type="EVENT" id={event.id} name={event.name} />
+      </div>
       <ContentSocial accounts={site.social} />
       <EditorialLinks type="EVENT" id={event.id} locale={locale} />
     </>

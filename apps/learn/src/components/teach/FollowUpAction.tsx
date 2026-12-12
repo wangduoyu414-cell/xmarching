@@ -26,7 +26,13 @@ export function ScoreInput({
   );
 }
 
-export function FollowUpAction({ submission }: { submission: Submission }) {
+export function FollowUpAction({
+  submission,
+  actorId,
+}: {
+  submission: Submission;
+  actorId: string;
+}) {
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
   const [score, setScore] = useState('');
@@ -43,7 +49,10 @@ export function FollowUpAction({ submission }: { submission: Submission }) {
         }),
       ),
     onSuccess: (record) => {
-      queryClient.setQueryData(['submission', submission.id], { ...submission, ...record });
+      queryClient.setQueryData(['submission', submission.id, actorId], {
+        ...submission,
+        ...record,
+      });
       for (const key of [
         'submission',
         'submissions',

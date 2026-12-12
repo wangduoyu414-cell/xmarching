@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { TeachHome } from '@/components/teach/TeachHome';
+import { teachingTarget } from '@/lib/teach';
 
 export const metadata: Metadata = { title: '工作台' };
 
@@ -13,11 +14,5 @@ export default async function TeachPage({
   searchParams: Promise<{ team?: string; camp?: string; tab?: string; live?: string }>;
 }) {
   const { team, camp, tab, live } = await searchParams;
-  return (
-    <TeachHome
-      initial={team ? `TEAM:${team}` : camp ? `CAMP:${camp}` : undefined}
-      initialTab={tab}
-      highlight={live}
-    />
-  );
+  return <TeachHome initial={teachingTarget({ team, camp })} initialTab={tab} highlight={live} />;
 }

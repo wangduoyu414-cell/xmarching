@@ -1,13 +1,18 @@
+import { useListReturn, useReturnRow } from '../useListReturn';
+import { TranslationReadiness } from '../content/TranslationReadiness';
+import { ArticleDraftDialog, ArticleDraftTag } from '../content/ArticleDraftDialog';
+import { hasArticleRevision } from './dailyContent';
 import { PlusOutlined, PushpinFilled } from '@ant-design/icons';
 import {
   PageContainer,
   ProTable,
   type ActionType,
   type ProColumns,
+  type ProFormInstance,
 } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { App, Button, Space, Tooltip, theme } from 'antd';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { call, client, MAX_PAGE_SIZE } from '../api';
 import { useAuth } from '../auth';
@@ -25,6 +30,12 @@ import { useI18n } from '../i18n';
 import { formatDateTime } from '../utils';
 
 const STATUSES: ArticleStatus[] = ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'OFFLINE'];
+const EMPTY_FILTERS = {
+  q: undefined,
+  channel: undefined,
+  categoryCode: undefined,
+  status: undefined,
+};
 
 interface Filters {
   q?: string;
@@ -50,7 +61,7 @@ export function useArticleCategories() {
 /** 文章列表：新闻、公告、培训、研学（03 文档 D8） */
 export function ArticlesPage() {
   const { token } = theme.useToken();
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const { can } = useAuth();
   const { modal, message } = App.useApp();
   const navigate = useNavigate();
@@ -58,7 +69,19 @@ export function ArticlesPage() {
   const { defaultLocale } = useContentLocales();
   const categories = useArticleCategories();
   const actionRef = useRef<ActionType>(null);
-  const [tab, setTab] = useState<Filters['tab']>('active');
+  const formRef = useRef<ProFormInstance | undefined>(undefined);
+  const [context, setContext, owner] = useListReturn('articles:list', {
+    tab: 'active' as Filters['tab'],
+    page: 1,
+    pageSize: 20,
+    filters: { ...EMPTY_FILTERS } as Omit<Filters, 'tab'>,
+    anchor: undefined as string | undefined,
+  });
+  const { tab, page, pageSize, filters } = context;
+  const [ready, setReady] = useState(false);
+  const [revisionId, setRevisionId] = useState<string>();
+  const returnRef = useReturnRow(owner + ':articles:list', context.anchor, ready);
+  const rememberRow = (id: string) => setContext((state) => ({ ...state, anchor: id }));
   const canWrite = can('article:write');
   const canPublish = can('article:publish');
 
@@ -79,7 +102,7 @@ export function ArticlesPage() {
 
   const confirmAct = (
     title: string,
-    content: string,
+    content: ReactNode,
     action: () => Promise<unknown>,
     done: string,
     danger = false,
@@ -87,6 +110,7 @@ export function ArticlesPage() {
     modal.confirm({
       title,
       content,
+      width: typeof content === 'string' ? undefined : 760,
       okButtonProps: { danger },
       onOk: () => act(action, done),
     });
@@ -106,7 +130,7 @@ export function ArticlesPage() {
             </Tooltip>
           )}
           {tab === 'active' ? (
-            <Link to={`/articles/list/${row.id}`}>
+            <Link to={`/articles/list/${row.id}`} onClick={() => rememberRow(row.id)}>
               {pickText(row.title as LText, defaultLocale)}
             </Link>
           ) : (
@@ -144,7 +168,12 @@ export function ArticlesPage() {
       valueEnum: Object.fromEntries(
         STATUSES.map((status) => [status, { text: t(`content.status.${status}`) }]),
       ),
-      render: (_, row) => <StatusTag status={row.status} scheduledAt={row.scheduledAt} />,
+      render: (_, row) => (
+        <Space wrap>
+          <StatusTag status={row.status} scheduledAt={row.scheduledAt} />
+          {tab === 'active' && hasArticleRevision(row) && <ArticleDraftTag />}
+        </Space>
+      ),
     },
     {
       title: t('articles.publishedAt'),
@@ -183,7 +212,7 @@ export function ArticlesPage() {
               ]
             : [];
         return [
-          <Link key="edit" to={`/articles/list/${row.id}`}>
+          <Link key="edit" to={`/articles/list/${row.id}`} onClick={() => rememberRow(row.id)}>
             {canWrite ? t('common.edit') : t('common.view')}
           </Link>,
           <a
@@ -192,16 +221,26 @@ export function ArticlesPage() {
           >
             {t('common.preview')}
           </a>,
+          hasArticleRevision(row) && (canPublish || canWrite || can('article:content')) && (
+            <a key="revision" onClick={() => setRevisionId(row.id)}>
+              {canPublish
+                ? pick(['审核改稿', 'Review revision'])
+                : pick(['继续改稿', 'Edit revision'])}
+            </a>
+          ),
           canPublish && (row.status === 'DRAFT' || row.status === 'OFFLINE') && (
             <a
               key="publish"
               onClick={() =>
                 confirmAct(
                   t('content.publish'),
-                  t('articles.publishConfirm', { title }),
+                  <TranslationReadiness kind="ARTICLE" record={row} publication />,
                   () =>
                     call(() =>
-                      client.POST('/api/admin/v1/articles/{id}/publish', { ...path, body: {} }),
+                      client.POST('/api/admin/v1/articles/{id}/publish', {
+                        ...path,
+                        body: { expectedVersion: row.version },
+                      }),
                     ),
                   t('content.published'),
                 )
@@ -255,54 +294,107 @@ export function ArticlesPage() {
         { key: 'deleted', tab: t('common.recycleBin') },
       ]}
       tabActiveKey={tab}
-      onTabChange={(key) => setTab(key as Filters['tab'])}
+      onTabChange={(key) =>
+        setContext((state) => ({
+          ...state,
+          tab: key as Filters['tab'],
+          page: 1,
+          anchor: undefined,
+        }))
+      }
     >
-      <ProTable<ArticleListItem, Filters>
-        rowKey="id"
-        actionRef={actionRef}
-        columns={columns}
-        params={{ tab }}
-        search={{ labelWidth: 'auto' }}
-        pagination={{ defaultPageSize: 20, showSizeChanger: true }}
-        scroll={{ x: 'max-content' }}
-        request={async (params) => {
-          try {
-            const result = await call(() =>
-              client.GET('/api/admin/v1/articles', {
-                params: {
-                  query: {
-                    page: params.current,
-                    pageSize: params.pageSize,
-                    q: params.q?.trim() || undefined,
-                    channel: params.channel,
-                    categoryCode: params.categoryCode,
-                    status: params.status,
-                    deleted: params.tab === 'deleted' ? true : undefined,
-                  },
-                },
-              }),
-            );
-            return { data: result.items, total: result.total, success: true };
-          } catch (error) {
-            handleError(error);
-            return { data: [], total: 0, success: false };
+      <div ref={returnRef}>
+        <ProTable<ArticleListItem, Filters>
+          rowKey="id"
+          actionRef={actionRef}
+          columns={columns}
+          params={{ ...EMPTY_FILTERS, ...filters, tab }}
+          formRef={formRef}
+          search={{ labelWidth: 'auto' }}
+          form={{ initialValues: filters }}
+          onSubmit={(values) =>
+            setContext((state) => ({
+              ...state,
+              page: 1,
+              anchor: undefined,
+              filters: {
+                q: values.q,
+                channel: values.channel,
+                categoryCode: values.categoryCode,
+                status: values.status,
+              },
+            }))
           }
-        }}
-        toolBarRender={() =>
-          tab === 'active' && canWrite
-            ? [
-                <Button
-                  key="create"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate('/articles/list/new')}
-                >
-                  {t('articles.create')}
-                </Button>,
-              ]
-            : []
-        }
-      />
+          onReset={() => {
+            formRef.current?.setFieldsValue(EMPTY_FILTERS);
+            setContext((state) => ({
+              ...state,
+              page: 1,
+              filters: { ...EMPTY_FILTERS },
+              anchor: undefined,
+            }));
+          }}
+          onLoad={() => setReady(true)}
+          pagination={{
+            current: page,
+            pageSize,
+            showSizeChanger: true,
+            onChange: (page, pageSize) =>
+              setContext((state) =>
+                state.page === page && state.pageSize === pageSize
+                  ? state
+                  : { ...state, page, pageSize, anchor: undefined },
+              ),
+          }}
+          scroll={{ x: 'max-content' }}
+          request={async (params) => {
+            try {
+              const result = await call(() =>
+                client.GET('/api/admin/v1/articles', {
+                  params: {
+                    query: {
+                      page: params.current,
+                      pageSize: params.pageSize,
+                      q: params.q?.trim() || undefined,
+                      channel: params.channel,
+                      categoryCode: params.categoryCode,
+                      status: params.status,
+                      deleted: params.tab === 'deleted' ? true : undefined,
+                    },
+                  },
+                }),
+              );
+              return { data: result.items, total: result.total, success: true };
+            } catch (error) {
+              handleError(error);
+              return { data: [], total: 0, success: false };
+            }
+          }}
+          toolBarRender={() =>
+            tab === 'active' && canWrite
+              ? [
+                  <Button
+                    key="create"
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate('/articles/list/new')}
+                  >
+                    {t('articles.create')}
+                  </Button>,
+                ]
+              : []
+          }
+        />
+      </div>
+      {revisionId && (
+        <ArticleDraftDialog
+          id={revisionId}
+          close={() => {
+            setRevisionId(undefined);
+            void actionRef.current?.reload();
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

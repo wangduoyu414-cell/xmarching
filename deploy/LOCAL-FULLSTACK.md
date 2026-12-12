@@ -1,76 +1,121 @@
-# 本地整站镜像与启动
+# 本机运行官网、学堂、后台和 API
 
-只用于本机开发验收，端口保持 API 3000、官网 3001、管理后台 3002。
-官网使用 Next standalone，后台使用 Vite 构建产物及 Nginx。后台数据库、队列、搜索、存储和测试邮箱继续复用现有 Compose。
-不新建第二套业务数据库，不包含 Claude 未提交的页面，不用于发布生产。
+交付方在本机调试与验收，使用独立测试数据。日常内容编辑使用分配的后台账号，无需安装开发环境。以下命令从仓库根目录执行，容器镜像示例使用 Bash 和 Docker Compose v2。
 
-## 1. 构建
+[服务端初始化](../server/README.md#本机启动) · [本机展示库](beijing-acceptance/README.md#本机展示库) · [运维手册](OPERATIONS.md) · [发布检查](../docs/release.md)
 
-先按 `server/README.md` 初始化本地环境并启动后端。确认 `http://localhost:3000/api/v1/health` 正常。
-Next 构建会读取公开内容进行预渲染，因此构建时后端必须可访问；不会在构建镜像中注入数据库密码或后端 `.env`。
+## 四端联调
 
-在项目根目录执行，COMMIT 换成包含本文件和 Dockerfile 的实际提交：
+1. 按服务端说明启动后端，确认 [API 健康检查](http://localhost:3000/api/v1/health)成功。前后端使用同一套数据和服务地址。
+2. 在根目录运行 `pnpm install --frozen-lockfile`。分别在三个终端运行 `pnpm dev:web`、`pnpm dev:learn` 和 `pnpm dev:admin`。
+3. 用同一浏览器从 [官网](http://localhost:3001/zh-cn)进入[学堂](http://localhost:3001/learn)，另开[管理后台](http://localhost:3002)。默认配置下保留 `localhost` 主机名。直接访问学堂 3081 可排查渲染，带 Cookie 的写操作应从配置的站点来源发起。
 
-```sh
-deploy/build-frontends.sh local COMMIT
+| 服务 | 默认端口 | 联调配置 |
+|---|---:|---|
+| API | 3000 | `WEB_ORIGIN` 和 `ADMIN_ORIGIN` 精确匹配访问来源。`REVALIDATE_URL` 指向官网 `/api/revalidate` |
+| 官网 | 3001 | `API_ORIGIN` 指向 API，`LEARN_ORIGIN` 指向学堂。按[转发规则](../apps/web/next.config.ts)区分 `/learn` 与官网 `/learning` |
+| 学堂 | 3081 | `API_ORIGIN` 指向 API，`SITE_ORIGIN` 指向官网。应用路径前缀固定为 `/learn` |
+| 后台 | 3002 | [Vite](../apps/admin/vite.config.ts)用 `API_PROXY_TARGET` 转发同源 `/api` 请求 |
+
+刷新缓存时，官网与后端需配置相同的 `REVALIDATE_SECRET`，只在服务端注入。容器访问宿主机官网用 `host.docker.internal`，Linux 环境需核实该名称和网关可达。浏览器访问本机对象存储用 `localhost:9000`，不要使用容器内部服务名。
+
+## 从固定提交核验镜像
+
+先用[本机 Compose](docker-compose.yml)运行后端。构建机必须能通过 Docker 的 `host-gateway` 访问宿主机 API。无法访问时使用源码联调，保持本机端口仅在受控网络可见。退出占用 3001、3002 的本项目开发服务。
+
+```bash
+REVISION=$(git rev-parse --verify HEAD)
+bash deploy/build-frontends.sh local "$REVISION"
+export LEARN_IMAGE="xmarching-learn:local-${REVISION:0:12}"
+export WEB_IMAGE="xmarching-web:local-${REVISION:0:12}"
+export ADMIN_IMAGE="xmarching-admin:local-${REVISION:0:12}"
+local_ui() {
+  docker compose --env-file server/.env -f deploy/docker-compose.yml \
+    -f deploy/docker-compose.frontends.yml "$@"
+}
+local_ui config --quiet
+local_ui up -d --no-build --no-deps server web learn admin
+local_ui ps -a
 ```
 
-脚本从该提交导出 Git 快照、锁定依赖安装并构建两个镜像，最后输出 `WEB_IMAGE` 和 `ADMIN_IMAGE`。
-构建期间 `server:3000` 通过 Docker 的 host-gateway 指向宿主机现有 API；运行期间同一名称指向 Compose 的 server 服务。
-Mac/Windows Docker Desktop 可使用该路径；Linux 上若后端仅绑定宿主机回环地址，需先提供构建机可达的 API，不能为构建随意开放公网端口。
-两镜像带完整 revision 标签。脚本不提交、不推送、不启动容器、不读取 `.env`，临时快照退出时清理。
+[构建脚本](build-frontends.sh)从已提交的快照生成 `web`、`admin`、`learn` 三个镜像，工作区未提交修改不在内。镜像含本机地址与测试配置，只供本机使用。上面的命令复用已构建的后端镜像和现有数据卷，服务启动会执行本机迁移和基础种子。
 
-本地镜像编译时显式设置 MOCK 人机验证及 `SITE_NOINDEX=true`。镜像名带 `local-`，不可用于生产。
-`SITE_ORIGIN`、前端公开配置及 Vite 变量包含在构建产物中；修改公开站点地址或人机验证组件后必须重新构建，不能只改容器环境变量。
+生成官网静态页时，公开 GET 如果收到 429 和有效的秒数格式 `Retry-After`，会在[构建请求](../apps/web/src/lib/build-fetch.ts)内按限流窗口退避。单次生成最多重试 5 次，累计等待不超过 135 秒，普通页面访问不使用此重试。排查时核对限流响应和[复制响应流的回归测试](../apps/web/src/lib/build-fetch.test.ts)，不要为通过构建放开线上限制。
 
-## 2. 启动
+### 同源与权限验证
 
-先停止当前占用 3001/3002 的开发服务（只停止已确认属于本项目的进程）。保留后端和所有数据卷。
-把构建输出填入下面两个变量；无需把它们或任何密钥写入 Git：
+- [本机前端覆盖文件](docker-compose.frontends.yml)在内部启动学堂。用官网端口打开 `/learn`、`/learn/` 和学堂静态资源，确认 `/zh-cn/learning` 仍为官网课程目录，登录后写操作保持同源。构建与运行时的 `LEARN_ORIGIN` 都应为 `http://learn:3081`。
+- [后台镜像代理](nginx/admin.conf)只额外放行 `GET /api/v1/site` 与 `GET /api/v1/countries`。验证验证码、国家选项、后台登录，以及其他访客接口与这两个接口的写请求被拒。执行 `node --test deploy/routing.test.mjs` 检查模板规则，实际转发仍需容器实测。
 
-```sh
-export WEB_IMAGE=xmarching-web:local-COMMIT前12位
-export ADMIN_IMAGE=xmarching-admin:local-COMMIT前12位
-docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml config --quiet
-docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml up -d --no-build --no-deps server web admin
-```
+### 切回源码
 
-不要添加 `--build`：前端使用上一步的不可变快照，后端沿用当前已构建的本地镜像。
-这里的 `--no-deps` 以前述基础服务已启动为前提，避免为了切换应用容器重复启动初始化任务。
-覆盖文件只把后端刷新地址切为 `http://web:3001/api/revalidate`，并注入同一个刷新密钥到官网。
-仅官网获得 `REVALIDATE_SECRET`；管理员静态站点不获得后端密钥。
-后端启动仍遵循原本地 Compose 的迁移与幂等 seed 行为；生产启动策略见 `OPERATIONS.md`。
+在保留上述变量和 `local_ui` 函数的同一终端执行，再按“四端联调”启动前端。恢复后端原有的宿主机缓存刷新地址。保留数据卷，不使用 `down -v`。
 
-入口：官网 `http://localhost:3001/zh-cn`；后台 `http://localhost:3002`；API 文档 `http://localhost:3000/api/docs/`；测试邮箱 `http://localhost:8025`。
-官网浏览器 `/api` 由 Next 同源转发；官网 SSR 直连 `server:3000`；后台 `/api/admin/` 由容器 Nginx 转发。
-MinIO 上传/图片地址仍为浏览器可访问的 localhost:9000，不得替换为浏览器无法解析的容器名称。
-
-## 3. 最小验收
-
-1. 三个容器健康，官网中文/英文首页、学习交流详情、后台登录页及其 JS/CSS 返回正常。
-2. 已有本地测试账号登录；Cookie 经前端同源代理传递，刷新后 `/me` 仍可读，退出后不可读。后台同理验证 `/auth/me`。
-3. 既有文章图片可下载；上传一个无个人信息的测试图片，完成文件确认后可访问；不为测试修改真实账号或正式内容。
-4. 从后端容器向官网刷新接口请求：正确密钥 200，错误密钥 401；验证一次已存在页面的缓存更新。
-5. 当前提交仍缺失的业务页面保持原状态，不能将“打包成功”记为这些页面已完成。
-
-无需为了打包重跑全部业务套件。UI 交互验收使用当前已完成页面，业务数据检查使用已有接口。
-
-## 4. 切回源码开发
-
-在同一终端保留上面的 WEB_IMAGE/ADMIN_IMAGE；新终端先按当前运行版本重新设置这两个非秘密变量，再执行：
-
-```sh
-docker compose --env-file server/.env -f deploy/docker-compose.yml -f deploy/docker-compose.frontends.yml stop web admin
+```bash
+local_ui stop web learn admin
 docker compose --env-file server/.env -f deploy/docker-compose.yml up -d --no-deps --no-build server
-pnpm dev:web
-# 另一个终端：pnpm dev:admin
 ```
 
-第二条命令恢复原后端的 `host.docker.internal:3001` 刷新地址。数据库、Redis、搜索、存储卷和 `.env` 都保留。
-不使用 `down -v`，不清理别人构建的镜像，不把源码工作区替换为构建快照。
+<a id="trial-data"></a>
 
-## 5. 与生产的边界
+## 隔离演练与定向清理
 
-同一个 Dockerfile 可构建正式优化产物，但本地脚本只产生 MOCK 验收镜像。
-正式构建需要实际公开 URL、已实现的人机验证组件及正式 API 可达性，随后按 `OPERATIONS.md` 使用固定镜像引用、正式证书和配置。
-前端页面依然由 Claude 开发；本次只补构建、反向代理和本地运行接法，不改变 `apps/`、`packages/`。
+[演练脚本](../server/scripts/trial-data.ts)只接受回环地址的专用库，库名限 `xmarching_test`、`xmarching_trial` 或其加下划线及小写字母数字后缀的变体。先在专用库完成迁移与基础种子。运行前向当前进程提供 `TRIAL_DATABASE_URL`、`TRIAL_OUTBOUND=OFF` 和关闭或模拟的外部服务配置。脚本不自动加载应用配置。导入时通过 `TRIAL_PASSWORD` 提供至少 16 位的本机演练口令，不写入文件或命令行。试用口令只用于新建的合成身份，与展示账号分开。
+
+在仓库根目录执行。以下示例库名为 `xmarching_test_review`。先核对预览中的目标库和标记，再执行写入。换到其他专用库须同步替换确认值。
+
+```sh
+pnpm --dir server exec tsx scripts/trial-data.ts --scenario teaching
+pnpm --dir server exec tsx scripts/trial-data.ts --scenario event
+pnpm --dir server exec tsx scripts/trial-data.ts --scenario teaching --apply --confirm-database xmarching_test_review --confirm-scenario teaching
+pnpm --dir server exec tsx scripts/trial-data.ts --scenario event --apply --confirm-database xmarching_test_review --confirm-scenario event
+```
+
+教学场景含一团十二人和两次排练，赛事场景含两队和两次改期。重复导入应复用同一批编号。遇冲突先查样本归属，禁止批量覆盖。验收完保留脱敏结果，再按所选场景清理。只删除清单登记的基线记录，演练中新增的其他关联记录不自动删除。外键冲突会使事务回滚。
+
+```sh
+pnpm --dir server exec tsx scripts/trial-data.ts --scenario teaching --reset --confirm-database xmarching_test_review --confirm-scenario teaching
+pnpm --dir server exec tsx scripts/trial-data.ts --scenario event --reset --confirm-database xmarching_test_review --confirm-scenario event
+```
+
+<a id="experience"></a>
+
+## 本机浏览器检查
+
+四端启动后从仓库根目录运行 [体验检查](../scripts/experience-check.mjs)。需要本机 Playwright 和 Chromium。模块未安装在项目内时，`PLAYWRIGHT_PATH` 指向本机已安装的 Playwright 模块，`CHROME_PATH` 可指定 Chrome 可执行文件。以下为 Bash 命令，默认站点与后台端口为 3001、3002。
+
+```sh
+EXPERIENCE_SITE=http://localhost:3001 EXPERIENCE_ADMIN=http://localhost:3002 \
+  EXPERIENCE_REPORT=experience.json node scripts/experience-check.mjs
+```
+
+浏览器只访问回环服务，使用匿名会话。检查八语首页、320 至 1440 像素宽度、官网课程与学堂分流、社区、赛季、登录、后台、Tab 焦点、减弱动效、关闭 WebGL、断网后重新载入和限速。报告记录响应、首屏绘制、页面等待时间、传输量和脚本数量。站点运行在限制注册的配置下时，另设 `EXPERIENCE_READ_ONLY=1` 逐一核实八语注册提示和表单关闭。用相同设备和数据复测后再比较。模拟场景不能证明微信授权、摄录、中断后提交、真实移动网络或多用户容量通过。
+
+### 跨页面联调
+
+用启用注册、含当季赛事、行进课程和培训分类的本机演示环境运行[跨页面联调](../scripts/journey-check.mjs)。沿用上面的 Playwright 配置，官网和后台地址要与后台构建时的官网外链一致。
+
+```sh
+EXPERIENCE_SITE=http://localhost:3001 EXPERIENCE_ADMIN=http://localhost:3002 \
+  JOURNEY_REPORT=journey.json node scripts/journey-check.mjs
+```
+
+脚本在 390 和 1440 像素宽度下点击真实入口。检查镜头复位、赛季到赛事、活动分类与登录回退、课程方向与详情返回、指定乐团直播到注册、社区提问及后台外链。筛选同时核对地址和页面选中项。未提供账号时只读，不提交报名、注册或提问。
+
+另在八语下连续切换两次活动分类、后退并检查登录目标。若有公开的本地视频样课，将 `EXPERIENCE_SAMPLE_COURSE` 设为课程 slug，另有媒体端口时用 `EXPERIENCE_MEDIA` 指定回环源地址。此时允许匿名请求课时播放，并检查实际解码和时间前进。
+
+同源会话检查可在本机进程环境单独传入 `EXPERIENCE_LOGIN` 和 `EXPERIENCE_PASSWORD`，只使用专用演示会员。脚本将实际登录，检查活动分类、锚点、官网中英文版与学堂的「我的进度」、详情链接来源及同源会员状态。个人进度至少启用一个可见模块。不要将凭据写入脚本、报告或版本库。预览地址临时与后台构建地址不一致时可用 `EXPERIENCE_SKIP_ADMIN=1` 单独排查官网和学堂，最终联验须恢复后台检查。
+
+## 资料预览与验收
+
+需要单独预览资料时，使用[资料版覆盖文件](docker-compose.public-preview.yml)。它以独立项目名隔离数据卷，启用 `SEED_PUBLIC_CONTENT` 并关闭开发演示种子。在另一个终端启动官网，访问 `http://127.0.0.1:3011`。使用支持 `!reset` 和 `!override` 的 Compose 版本。
+
+```bash
+docker compose --env-file server/.env -p xmarching-public-preview \
+  -f deploy/docker-compose.yml -f deploy/docker-compose.public-preview.yml up -d --build
+API_ORIGIN=http://127.0.0.1:3010 SITE_ORIGIN=http://127.0.0.1:3011 \
+  SITE_NOINDEX=true SITE_DEMO=false XMARCHING_WEB_BUILD_DIR=.local/web-preview \
+  pnpm --dir apps/web exec next dev --port 3011
+```
+
+验收时记录运行方式、版本和结果。依次验证首页和学堂跳转、后台登录与权限、刷新后会话、退出、私有资源拒绝越权、图片上传确认和文章从草稿到公开页的刷新。用无个人信息的样本，验证切换账号不串数据。本机测试邮件在 [Mailpit](http://localhost:8025)查看，真实服务和真机另按发布检查执行。

@@ -1,3 +1,7 @@
+import { EditorVersionNotice } from '../content/EditorVersionNotice';
+import { useEditorSnapshot } from '../content/useEditorSnapshot';
+import { navigationOwner } from '../navigation-memory';
+import { TranslationReadiness } from '../content/TranslationReadiness';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +28,7 @@ import {
   Typography,
 } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
 import { webUrl } from '../config';
@@ -39,11 +43,12 @@ import {
   type TranslationStatus,
 } from '../content/content';
 import { LocaleTabs } from '../content/LocaleTabs';
-import { RichTextEditor } from '../content/RichTextEditor';
+import { RichTextEditor } from '../content/LazyRichTextEditor';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { formatDateTime } from '../utils';
 import { hasUnpublishedChanges, PAGE_PATHS } from './PagesPage';
+import { dailyAboutTab, pageReturnPath } from './dailyContent';
 
 interface FormValues {
   title: LText;
@@ -62,10 +67,19 @@ interface PublishValues {
  */
 export function PageEditPage() {
   const { key = '' } = useParams();
-  const { t } = useI18n();
-  const { can } = useAuth();
+  const { me } = useAuth();
+  return <PageEditPageWorkspace key={navigationOwner(me) + ':' + (key ?? 'new')} />;
+}
+function PageEditPageWorkspace() {
+  const { key = '' } = useParams();
+  const { t, pick } = useI18n();
+  const { can, me } = useAuth();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const returnPath = pageReturnPath(key, search.get('from'), can);
+  const fromDaily = returnPath === dailyAboutTab;
+  const back = () => void navigate(returnPath, { replace: fromDaily });
   const queryClient = useQueryClient();
   const handleError = useApiErrorHandler();
   const { locales, defaultLocale, loading: localesLoading } = useContentLocales();
@@ -73,6 +87,7 @@ export function PageEditPage() {
   const [publishForm] = Form.useForm<PublishValues>();
   const [activeLocale, setActiveLocale] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [publishSnapshot, setPublishSnapshot] = useState<ContentPage | null>(null);
   const [busy, setBusy] = useState(false);
   const dirtyRef = useRef(false);
   const [dirty, setDirtyState] = useState(false);
@@ -80,16 +95,19 @@ export function PageEditPage() {
     dirtyRef.current = value;
     setDirtyState(value);
   }, []);
-  const canWrite = can('page:write');
-  const canPublish = can('page:publish');
+  const canWrite = can('page:write') || (key === 'ABOUT_INTRO' && can('page:ABOUT_INTRO:write'));
+  const canPublish =
+    can('page:publish') || (key === 'ABOUT_INTRO' && can('page:ABOUT_INTRO:publish'));
   const locale = activeLocale ?? defaultLocale;
+  const owner = navigationOwner(me);
+  const editorScope = owner + ':' + (key ?? 'new');
 
   const pageQuery = useQuery({
-    queryKey: ['content-page', key],
+    queryKey: ['content-page', key, owner],
     queryFn: () =>
       call(() => client.GET('/api/admin/v1/pages/{key}', { params: { path: { key } } })),
   });
-  const page = pageQuery.data;
+  const [page, acceptSnapshot] = useEditorSnapshot(editorScope, pageQuery.data, dirty);
   const versions = useQuery({
     queryKey: ['content-page', key, 'versions'],
     queryFn: () =>
@@ -131,7 +149,21 @@ export function PageEditPage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
+  const currentDraft = Form.useWatch([], form) as unknown as Record<string, unknown> | undefined;
   const requiresConsent = Form.useWatch('requiresConsent', form);
+
+  const reloadLatest = async () => {
+    const { data } = await pageQuery.refetch({ throwOnError: true });
+    if (!data) return;
+    acceptSnapshot(data);
+    form.setFieldsValue({
+      title: data.title,
+      content: data.content,
+      requiresConsent: data.requiresConsent,
+    });
+    setPublishing(false);
+    setDirty(false);
+  };
 
   const showError = (error: unknown) => {
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
@@ -139,7 +171,7 @@ export function PageEditPage() {
         title: t('content.conflictTitle'),
         content: t('content.conflict'),
         okText: t('content.reload'),
-        onOk: () => pageQuery.refetch(),
+        onOk: reloadLatest,
       });
       return;
     }
@@ -147,7 +179,7 @@ export function PageEditPage() {
   };
 
   const save = async (): Promise<ContentPage | null> => {
-    if (!page) return null;
+    if (!page || !canWrite) return null;
     try {
       await form.validateFields();
     } catch (failure) {
@@ -167,11 +199,12 @@ export function PageEditPage() {
             version: page.version,
             title: cleanText(values.title, locales),
             content: cleanText(values.content, locales),
-            requiresConsent: values.requiresConsent,
+            ...(can('page:write') ? { requiresConsent: values.requiresConsent } : {}),
           },
         }),
       );
-      queryClient.setQueryData(['content-page', key], saved);
+      queryClient.setQueryData(['content-page', key, owner], saved);
+      acceptSnapshot(saved);
       setDirty(false);
       message.success(t('pages.draftSaved'));
       return saved;
@@ -184,13 +217,20 @@ export function PageEditPage() {
   };
 
   const saved = async () => (dirty ? save() : page);
+  const saveDraft = async () => {
+    if (await save()) {
+      if (fromDaily) back();
+    }
+  };
 
   const preview = async () => {
     if (await saved()) openPreview('page', key, locale).catch(handleError);
   };
 
   const startPublish = async () => {
-    if (!(await saved())) return;
+    const current = await saved();
+    if (!current) return;
+    setPublishSnapshot(current);
     publishForm.resetFields();
     setPublishing(true);
   };
@@ -202,8 +242,9 @@ export function PageEditPage() {
         client.POST('/api/admin/v1/pages/{key}/publish', {
           params: { path: { key } },
           body: {
+            expectedVersion: publishSnapshot!.version,
             changeNote: values.changeNote?.trim() || undefined,
-            requireReconsent: !!values.requireReconsent,
+            requireReconsent: can('page:publish') && !!values.requireReconsent,
           },
         }),
       );
@@ -217,12 +258,16 @@ export function PageEditPage() {
     }
   };
 
-  if (pageQuery.isError)
+  if (pageQuery.isError && !page)
     return (
       <Result
         status="404"
         title={t('pages.notFound')}
-        extra={<Button onClick={() => navigate('/pages')}>{t('pages.backToList')}</Button>}
+        extra={
+          <Button onClick={back}>
+            {fromDaily ? pick(['返回日常编辑', 'Back to daily editing']) : t('pages.backToList')}
+          </Button>
+        }
       />
     );
   if (localesLoading || !page) return <Skeleton active style={{ padding: 24 }} />;
@@ -241,15 +286,18 @@ export function PageEditPage() {
     <PageContainer
       title={pickText(page.title, defaultLocale)}
       subTitle={<code>{page.key}</code>}
-      onBack={() => navigate('/pages')}
+      onBack={back}
       backIcon={<ArrowLeftOutlined />}
     >
+      {dirty && page && pageQuery.data && pageQuery.data.version > page.version && (
+        <EditorVersionNotice reload={reloadLatest} />
+      )}
       <Row gutter={24}>
         <Col xs={24} xl={17}>
           <Form<FormValues>
             form={form}
             layout="vertical"
-            disabled={!canWrite}
+            disabled={!canWrite || busy}
             onValuesChange={() => setDirty(true)}
           >
             <Card>
@@ -279,7 +327,7 @@ export function PageEditPage() {
                       item.isDefault ? [{ required: true, message: t('common.required') }] : []
                     }
                   >
-                    <RichTextEditor disabled={!canWrite} minHeight={480} />
+                    <RichTextEditor disabled={!canWrite || busy} minHeight={480} />
                   </Form.Item>
                 </div>
               ))}
@@ -292,7 +340,7 @@ export function PageEditPage() {
                 extra={t('pages.requiresConsentHint')}
                 style={{ marginBottom: 0 }}
               >
-                <Switch />
+                <Switch disabled={!can('page:write')} />
               </Form.Item>
             </Card>
           </Form>
@@ -313,8 +361,15 @@ export function PageEditPage() {
                   <Alert type="warning" showIcon message={t('pages.unpublishedHint')} />
                 )}
                 {canWrite && (
-                  <Button block loading={busy} onClick={() => void save()}>
-                    {t('pages.saveDraft')}
+                  <Button block loading={busy} onClick={() => void saveDraft()}>
+                    {fromDaily
+                      ? pick(['保存草稿并返回', 'Save draft and return'])
+                      : t('pages.saveDraft')}
+                  </Button>
+                )}
+                {fromDaily && (
+                  <Button block disabled={busy} onClick={back}>
+                    {dirty ? t('common.cancel') : pick(['返回日常编辑', 'Back to daily editing'])}
                   </Button>
                 )}
                 <Button block disabled={busy} onClick={() => void preview()}>
@@ -338,6 +393,15 @@ export function PageEditPage() {
                 </Typography.Text>
               </Space>
             </Card>
+            <TranslationReadiness
+              kind="PAGE"
+              record={page}
+              language={locale}
+              draft={currentDraft}
+              dirty={dirty}
+              onSelectLanguage={setActiveLocale}
+              onRefresh={pageQuery.refetch}
+            />
             <Card title={t('pages.history')} size="small">
               {versions.data?.length ? (
                 <List
@@ -386,10 +450,11 @@ export function PageEditPage() {
             onFinish={(values) => void publish(values)}
           >
             <Typography.Paragraph type="secondary">{t('pages.publishHint')}</Typography.Paragraph>
+            <TranslationReadiness kind="PAGE" record={publishSnapshot ?? page} publication />
             <Form.Item name="changeNote" label={t('pages.changeNote')}>
               <Input.TextArea autoSize={{ minRows: 2 }} maxLength={500} showCount />
             </Form.Item>
-            {requiresConsent && (
+            {requiresConsent && can('page:publish') && (
               <Form.Item
                 name="requireReconsent"
                 valuePropName="checked"

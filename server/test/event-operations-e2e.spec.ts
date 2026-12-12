@@ -278,9 +278,44 @@ describe('event broadcast switch and duty preparation', () => {
       version: assigned.version,
       reason: 'Duty drill complete',
     }).expect(200);
+    const beforeImpact = (await http(true, 'get', route + '/impact').expect(200)).body.data;
+    expect(beforeImpact.duties).toHaveLength(5);
+    expect(beforeImpact.duties.find((d: { taskId: string }) => d.taskId === task.id)).toMatchObject(
+      { status: 'DONE', assigneeAdminId: admin, assigneeActive: true, deadlineChanged: false },
+    );
+    const savedTasks = await db.client.opsTask.findMany({
+      where: { id: { in: first.taskIds } },
+      orderBy: { id: 'asc' },
+    });
+    const sourceEvent = await db.client.event.findUniqueOrThrow({ where: { id: event } });
+    for (const shift of [3600000, 7200000]) {
+      await db.client.event.update({
+        where: { id: event },
+        data: {
+          startAt: new Date(+sourceEvent.startAt + shift),
+          endAt: new Date(+sourceEvent.endAt + shift),
+          version: { increment: 1 },
+        },
+      });
+      const impact = (await http(true, 'get', route + '/impact').expect(200)).body.data;
+      expect(impact.eventVersion).toBeGreaterThan(beforeImpact.eventVersion);
+      expect(
+        impact.duties.filter((d: { deadlineChanged: boolean }) => d.deadlineChanged),
+      ).toHaveLength(5);
+      expect(impact.duties.find((d: { taskId: string }) => d.taskId === task.id)).toMatchObject({
+        status: 'DONE',
+        assigneeAdminId: admin,
+      });
+    }
+    expect(
+      await db.client.opsTask.findMany({
+        where: { id: { in: first.taskIds } },
+        orderBy: { id: 'asc' },
+      }),
+    ).toEqual(savedTasks);
     await db.client.event.update({
       where: { id: event },
-      data: { endAt: new Date(Date.now() - 1) },
+      data: { startAt: new Date(Date.now() - 3600000), endAt: new Date(Date.now() - 1) },
     });
     expect((await http(false, 'get', pub).expect(200)).body.data).toMatchObject({
       phase: 'ENDED',

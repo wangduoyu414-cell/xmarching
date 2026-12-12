@@ -1,5 +1,6 @@
 'use client';
 
+import { useCommunityWrites } from '@/lib/features';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
@@ -365,6 +366,7 @@ function Actions({
   onRemoved: () => void;
   className: string;
 }) {
+  const canWrite = useCommunityWrites();
   return (
     <div className={`flex flex-wrap items-center gap-x-4 ${className}`}>
       {own ? (
@@ -376,7 +378,7 @@ function Actions({
         )
       ) : (
         <>
-          <Useful post={post} />
+          {canWrite && <Useful post={post} />}
           <Report targetId={post.id} />
         </>
       )}

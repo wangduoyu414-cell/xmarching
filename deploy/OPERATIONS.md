@@ -1,93 +1,107 @@
-# 后端部署与维护
+# XMarching 部署与运维
 
-北京验收站的官网和后台登录页可直接通过 HTTPS 打开。两站使用本项目独立的数据库、账号和邮件收件箱。实际部署、入口与恢复命令见[北京验收站](beijing-acceptance/README.md)，公开运营需要甲方办理的事项见[开通清单](../docs/handoff/client-launch-checklist.md)。
+**交付方负责开发、部署、账号权限、外部服务、监控、备份和故障恢复。** 甲方内容人员按核准范围自助编发。先落实[编辑分权](../docs/plan.md#p03)，不直接发放预置 CONTENT_EDITOR。未能隔离的字段由交付方代录。交付方提供按职责授权的账号，保管部署凭据，负责处理配置、权限和发布异常。
 
-## 当前范围
+[项目说明](../docs/README.md) · [发布检查与批准](../docs/release.md) · [本机联调](LOCAL-FULLSTACK.md) · [北京验收站](beijing-acceptance/README.md) · [接口兼容](../contracts/CHANGELOG.md)
 
-本仓库提供单机Compose模板、Nginx配置和本地验证过的备份/隔离恢复工具；官网与后台的本地镜像也已交付，构建、启动和切回源码开发见[本地整站运行](LOCAL-FULLSTACK.md)。真实生产未部署；正式域名、证书、服务器配置和供应商账号仍需就位，不能直接发布含MOCK配置的本地前端镜像。已具备Frankfurter日更汇率、Turnstile、阿里云国际站翻译/短信/OSS/点播、SMTP，以及微信/QQ/Google/Apple登录适配；Azure翻译保留。真实云账号和平台浏览器验收尚未执行。真实支付受商户主体/结算币种约束、小红书网站登录缺适用的正式协议，仍待接入；本地MOCK流程不等于生产功能。生产拒绝MOCK，不能把NODE_ENV改为development后向公网开放。已选服务配置和验收边界见[后端接续](../docs/handoff/backend-production-progress.md)。
+## 生产环境与发布前置
 
-API、BullMQ worker和定时任务在同一后端进程；MySQL保存业务与通知待投递记录，Redis保存队列/限流/短期票据，Meilisearch可从数据库重建。生产文件使用阿里云OSS，亦保留S3兼容适配；两个bucket默认私有，仅通过审核的公共文件单独设为公开读。数据库、Redis、搜索不发布宿主端口，只有Nginx发布80/443。模板不提供主机故障高可用，也不承诺零停机升级。
+[生产 Compose](docker-compose.production.yml)是单机模板。Nginx 对外提供 HTTPS，API 与 BullMQ 任务在同一进程。MySQL 保存业务和投递记录，Redis 保存队列与短期状态，搜索可从数据库重建。数据库、缓存、搜索和应用内部端口不直接开放。升级要预留维护窗口。
 
-## 配置与发布
+**交付方在目标环境逐项核验下列配置。** 未完成时保持相应入口关闭。
 
-1. 后端配置由server/.env.production.example复制到server/.env.production，权限600；Compose镜像/基础设施配置从deploy/.env.production.example复制到仓库外的私有文件（下文用/secure/xmarching-compose.env）。二者的应用数据库密码和搜索密钥须一致。根数据库密码仅放Compose配置，不能交给API容器。
-2. 使用受审查提交构建一次后端镜像，记录完整Git SHA与镜像digest，后续环境使用同一镜像。Dockerfile有构建/运行阶段，最终使用node用户；为保留迁移和基础seed工具，运行镜像仍包含Prisma/tsx。构建上下文排除.env、.local、node_modules和生成目录。前端应用代码由Claude交付，可使用deploy/frontend.Dockerfile的web/admin目标构建，分别监听3001/3002；正式构建须提供实际站点地址和人机验证公开配置，不能使用仅本地验收的build-frontends.sh输出。
-3. 替换Nginx中的www.example.com/admin.example.com；分别把完整证书链和私钥挂载到deploy/certs/www与admin。私钥不能进Git。实际反代地址必须和TRUST_PROXY一致；模板为固定172.30.88.10，只信任该地址。若子网与现有网络冲突，需要一起修改Compose和TRUST_PROXY。公网经过CDN/多级代理时，重新确认转发头的信任范围。
-4. 先检查配置与镜像，再备份。Compose使用下列命令前缀：
+| 检查项 | 落地要求 |
+|---|---|
+| 学堂路由 | [前端镜像](frontend.Dockerfile)和 Compose 通过内网服务名连接学堂。[生产网关](nginx/production.conf)把 `/learn` 与 `/learn/` 下的请求转发到 3081。实测学堂首页、分包、深链与会话，`/learning` 继续由官网处理 |
+| 后台登录与编辑 | 后台域在管理 API 之外放行 `GET /api/v1/site` 和 `GET /api/v1/countries`。检查验证码、登录、语言和国家选项，同时检查其他用户接口及这两条路径的写请求被拒。官网域继续拒绝后台 API、Swagger 和模拟回调 |
+| 页面刷新和上传 | 官网与 API 运行时须配置同一 `REVALIDATE_SECRET`，后端 `REVALIDATE_URL` 直达内网官网 `/api/revalidate`，公网请求应被拒。核实 `API_ORIGIN`、`SITE_ORIGIN`、对象存储 CORS、上传方式和代理请求体上限，实测公私文件和大媒体 |
+| 试用范围 | [应用模板](../server/.env.production.example)采用 `USER_WRITE_MODE=READ_ONLY`、`COMMUNITY_READ_ONLY=true`。只对既有试用人写入时改为 `INVITED`，在 `USER_WRITE_IDS` 填逗号分隔的用户 ID。通过 `USER_WRITE_UNTIL` 选填 UTC 截止时间（如 `2027-01-10T12:00:00Z`），到期后持有旧会话也不能继续写入。开放注册需改为 `OPEN`，社区写入另行审批。变更后重建 API 容器，验证邀请内外两种身份和旧标签页。匿名注册、第三方登录在受限模式关闭，原账号密码登录、恢复及注销保留。后台权限与通道回调各自校验 |
+| 停止新增收费 | 在 `ORDER_INTAKE_CLOSED` 填业务代码，以逗号分隔。可单独停止 `ORDER`、`MARKET_ORDER`、`LEARN_ORDER`、`REGISTRATION`、`ORG_SUBSCRIPTION`、`MATCHING_DEAL`。保留原单查询、支付回调、退款、已获许可与免费活动。若同时限制所有用户写入，需由后台办理存量写操作 |
 
-```sh
-docker compose --env-file /secure/xmarching-compose.env -f deploy/docker-compose.production.yml config --quiet
-docker compose --env-file /secure/xmarching-compose.env -f deploy/docker-compose.production.yml pull
-docker compose --env-file /secure/xmarching-compose.env -f deploy/docker-compose.production.yml up -d mysql redis meilisearch
-docker compose --env-file /secure/xmarching-compose.env -f deploy/docker-compose.production.yml run --rm migrate
+1. 使用批准的源码构建 [API](../server/Dockerfile) 和 `web`、`learn`、`admin` 目标。构建时提供实际公开地址、可达的 API 和公开验证配置。记录提交号、平台、镜像摘要、配置版本、迁移清单和兼容回退版本。本机 `local-` 镜像不用于发布。
+2. 按[应用模板](../server/.env.production.example)准备 `server/.env.production`，按[部署模板](.env.production.example)准备仓库外的受限配置。示例路径为 `/secure/xmarching-compose.env`。两份配置中的业务库密码和搜索密钥须一致，数据库管理密码只交给基础设施。文件权限限定运维账号。严禁将密钥写进镜像、源码或验收记录。
+3. 替换网关示例域名，在 `deploy/certs/www` 和 `deploy/certs/admin` 提供各自的 `fullchain.pem` 与 `privkey.pem`。`TRUST_PROXY` 只信任实际代理 IP 或网段。更换网络或增加 CDN 时重新验证来源和转发头。
+4. 使用 `NODE_ENV=production` 与 HTTPS。按[配置校验](../server/src/config/env.ts)接入短信、SMTP、对象存储、点播、人机验证、翻译和汇率。公私桶分离。关闭开发种子、固定验证码、Swagger 与模拟通道。新账号注册前检查对应语言的正式协议和监护人须知。
+
+## 发布步骤
+
+从已核验的发布目录根部用 Bash 分段执行。命令适用于上述模板，增加服务或覆盖文件后同步更新同一组 Compose 参数。先确认目标主机、项目名、卷和容量。每一步失败都停止后续切换。
+
+```bash
+ENV_FILE=/secure/xmarching-compose.env
+COMPOSE_FILE=deploy/docker-compose.production.yml
+BACKUP_DIR=/secure/backups/xmarching
+production_stack() {
+  docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+}
+production_stack config --quiet
+production_stack ps -a
+production_stack pull
 ```
 
-首次安装才运行`run --rm migrate pnpm db:seed`建立基础数据和初始管理员，SEED_DEMO保持false。后端服务重启不自动迁移/seed。确认迁移完成后启动server/web/admin，后端health就绪后用`run --rm nginx nginx -t`校验并启动nginx。真实供应商未配置时，server拒绝启动是预期的上线阻断。
+- **首次安装**使用 `production_stack up -d mysql redis meilisearch`，确认依赖可用。准备真实存储桶、权限和回调。核对目标为空库后执行迁移，随后仅首次运行 `production_stack run --rm --no-deps migrate pnpm db:seed` 创建基础数据及初始管理员。首次登录改密并启用多因素验证。
+- **已有环境**先执行下节备份，核对备份与恢复条件。核对实际迁移状态、在途订单和待处理任务。涉及不兼容变更时先进入维护状态，处理完进行中的写入并执行 `production_stack stop server`，同步停止任务。禁止用展示或开发种子覆盖已有内容。
 
-5. 通过真实域名检查HTTP→HTTPS、证书链、/api/v1/health、管理员登录后再访问/auth/me、官网语言/内容/图片/上传、任务错误和页面刷新。核对当前容器镜像digest与批准候选。不能只以容器running或单次health为上线通过。
-
-Nginx会覆盖客户端提供的X-Forwarded-*，阻止官网域访问后台API、Swagger和MOCK入口；后台域只把/api/admin/交给后端。证书续期由服务器已有的ACME工具负责，续期后先`nginx -t`再reload；本仓库没有代申请域名、安装生产证书或创建云账户。
-
-## 备份与恢复
-
-每日运行，命令需要在项目根目录执行；路径含空格时加引号：
-
-```sh
-deploy/backup-mysql.sh /secure/xmarching-compose.env deploy/docker-compose.production.yml /secure/backups/xmarching
-deploy/restore-mysql-isolated.sh /secure/xmarching-compose.env deploy/docker-compose.production.yml /secure/backups/xmarching/ARCHIVE.sql.gz xmarching_restore_20261101
+```bash
+production_stack run --rm --no-deps migrate
+production_stack run --rm --no-deps migrate pnpm exec prisma migrate status
 ```
 
-备份使用事务一致性mysqldump，压缩后校验并生成SHA-256旁文件；输出权限由umask077限制。脚本不会自动删除旧备份。恢复只创建全新的`xmarching_restore_*`数据库，不接受业务库名，不覆盖已有库。root只负责创建库/授权及统计，导入SQL使用仅有该库权限的临时账号（通过本机openssl产生随机凭据，退出时删除）；即使SQL含USE或跨库表名也不能访问原业务库。导入失败保留隔离目标供排查；异常断电可能留下xm_restore_开头的临时账号，应确认无恢复进程后删除，不能不查状态就重复运行。
+核实迁移完整，再启动应用。下列整站命令要求已补齐前置配置，包括名为 `learn` 的服务。等待 API 健康、各前端可访问后再执行网关检查。
 
-cron示例（服务器本地时区，每日02:15）：
-
-```cron
-15 2 * * * cd /srv/xmarching && /bin/bash deploy/backup-mysql.sh /secure/xmarching-compose.env deploy/docker-compose.production.yml /secure/backups/xmarching >> /secure/logs/xmarching-backup.log 2>&1
+```bash
+production_stack up -d --no-deps server web learn admin
+production_stack ps -a
+production_stack run --rm --no-deps nginx nginx -t
+production_stack up -d --no-deps nginx
+production_stack exec -T nginx nginx -t && production_stack exec -T nginx nginx -s reload
 ```
 
-备份包含个人资料，压缩不是加密。生产须放在受限的加密磁盘，并复制到负责人批准的加密异地存储；保留周期和删除策略由运营负责人确定。数据库备份不包含OSS/S3文件、点播源文件、Redis队列和密钥：对象存储需开启版本/生命周期及备份，密钥单独安全备份。每次恢复演练核对迁移历史、基础字典、内容、交易和加密资料可读性；需要以应用访问时使用隔离的Redis DB、搜索前缀和测试邮件，不把恢复库接上生产队列。
+检查 HTTPS 跳转、证书链、`/api/v1/health`、官网与学堂登录、后台登录和受限账号拒绝越权。用授权样本完成草稿、预览、发布、缓存刷新和撤下。检查上传、私有下载、搜索、任务错误、通知、在途回调与实际镜像摘要。按[发布检查](../docs/release.md)记录结果，满足开放条件后再恢复流量。
 
-灾难恢复时先暂停入口和worker，核对数据库/文件备份时间，再决定恢复；恢复旧数据后支付、短信、邮件可能已在外部发生，必须先对账和处理待投递记录，不能直接重播全部任务。不要把恢复数据库当作普通应用回滚。
+## 数据保护、恢复和回退
 
-2026-11-29 本地演练已恢复 69 迁移/218 表，9 张关键表计数一致，临时恢复账号和库已清理，备份保留在受限本地目录。证据为 `server/.local/full-plan/hardening-{backup,restore,restore-check,restore-cleanup}.log`；不代表生产恢复、异地容灾或主机故障切换通过。
+每日及每次迁移前备份。使用上述变量，主机需具备 Bash、Docker Compose、gzip、shasum 和 OpenSSL。避免与 DDL 同时运行。
 
-## 回滚
+```bash
+bash deploy/backup-mysql.sh "$ENV_FILE" "$COMPOSE_FILE" "$BACKUP_DIR"
+```
 
-每次保留上个镜像digest、配置版本和密钥环引用。没有结构/持久状态变化的补丁可在检查兼容性后切回旧镜像并重新验收；不要自动逆向执行SQL迁移。新增支付表本身兼容，但写入在线收款渠道、生成新任务或切换密钥后，回退到不理解它们的旧版本需先关闭相关入口并清理/暂停待处理任务，通常优先向前修复。P3成绩字段非空迁移不会删数据，但旧写法写NULL会失败。OAuth新增可空密文列与旧代码结构兼容，但开启真实Apple后必须保留令牌撤销、撤销时间和通知处理能力；不能回退到仅MOCK版本后继续接受解绑/注销。短信新版把发送结果不明置为终态，不得回退旧worker盲目重发。不能凭“上个镜像还在”就承诺可直接回滚。
+[备份工具](backup-mysql.sh)生成事务一致的 `.sql.gz` 和同名 `.sha256`。确认两份文件完整并保存至受限加密存储及异地副本。另备份对象及其版本、点播源文件、配置和恢复所需的密钥环。单份 SQL 不含这些资源或 Redis 队列。按保留策略管理副本，核实可恢复性后再清理过期备份。
 
-## 日常维护
+恢复演练时将 `ARCHIVE` 设为实际备份的完整路径。下列命令在同一 MySQL 实例上新建隔离库，先检查可用容量。生产实例资源不足时在独立恢复环境操作。
 
-赛事负载：本地 200 个独立客户端地址同时入场、心跳及官网首页接口均通过，p95 为 5.94/5.83/1.40 秒；现有每 IP 每分钟 300 次限流仍生效。真实媒体、北京主机峰值和同一出口多人场景尚未验收。
+```bash
+: "${ARCHIVE:?Set the verified SQL archive path}"
+RESTORE_DB="xmarching_restore_$(date -u +%Y%m%d%H%M%S)"
+bash deploy/restore-mysql-isolated.sh "$ENV_FILE" "$COMPOSE_FILE" "$ARCHIVE" "$RESTORE_DB"
+```
 
-- 直播在后台赛事播出设置切换已验证的 CDN 备用地址，或切 OFF 并填写提示。
-- 海报每进程 2 个渲染、20 个等待，最多排队 15 秒；忙时返回 503/POSTER_BUSY、Retry-After:5。队列不持久化，成功时仍复核来源与隐私。
-- 搜索故障共享熔断 30 秒，503/SEARCH_UNAVAILABLE、Retry-After:30；前台引导首页导航继续浏览，不执行全库扫描兜底。
-- 任务告警去重、失败恢复和通知原子入库已在本地验证；外部健康、证书和备份年龄探针及异地备份仍需正式环境配置。
+[恢复工具](restore-mysql-isolated.sh)校验摘要并用临时受限账号导入，拒绝覆盖已有库，不切换业务流量。若中断，检查残留隔离库与 `xm_restore_` 临时账号，确认无恢复进程后再处理。对照迁移记录、关键表计数、内容、交易、密文可读性及媒体抽样。恢复库使用隔离队列、索引和禁止外发的测试通道。
 
-- 健康：外部定时检查/api/v1/health、证书剩余有效期和备份最后成功时间；任务连续失败、短信额度、汇率过期由现有alerts.check处理。后台设置告警接收邮箱；SENTRY_DSN接错误聚合（默认不发送个人资料），没有真实DSN时不会向外发送。本轮没有替负责人创建告警账户。
-- 日志：Compose各服务采用json-file，单文件10MB、最多5份；通过docker compose logs查看。Nginx访问日志不记录query/Cookie，避免OAuth或播放票据进入日志。另管理备份cron日志与审计保留期，定期检查磁盘空间；不要直接截断Docker日志文件。
-- 支付：每日03:30比较模拟平台账本，后台payments/reconciliation查看差异。真实平台接入后需替换平台账单来源。迟到付款、金额差异先核实再处理，不直接改业务表。
-- 搜索：生产后端容器内运行`node dist/scripts/search-rebuild.js`，直接使用镜像中已编译的脚本，适用于只读文件系统；本地源码开发可用`pnpm search:rebuild`先编译再运行。从数据库重建临时索引后交换。测试前缀test_content_与开发/生产索引分开。
-- 汇率：后台手工写入完整汇率后锁定fx.config.locked；锁定时使用最新人工快照，报价订单保留提交时的汇率。恢复自动刷新前确认供应商可用，解除锁定并刷新；不得直接改历史订单金额。
-- 免费汇率：`FX_PROVIDER=FRANKFURTER`无需key，`fx.config.refreshMinutes`建议1440（实际间隔最低1440），`staleAfterCycles=3`表示3天。保存源数据日期，周末不伪造新行情；失败保留旧快照并按过期状态告警。
-- Turnstile：在Cloudflare添加官网/后台域名，站点key给前端，secret仅存后端。前端按`/site.captcha`和交接中的action渲染组件后再切换`CAPTCHA_PROVIDER=TURNSTILE`；正式域名实际完成一次挑战、登录及失败重试。更换sitekey需同时更新前后端配置。
-- 阿里云：短信签名/模板与区域、DirectMail域名认证、OSS私有桶及CORS、点播转码模板/回调/Type A鉴权，按[服务交接](../docs/handoff/backend-aliyun-services.md)逐项配置并小量实测。阿里云翻译为当前首选，按[翻译交接](../docs/handoff/backend-aliyun.md)配置；免费额度用完可能产生费用，控制台预算告警需负责人设置。
-- 第三方登录：配置与前端回调接法见[OAuth交接](../docs/handoff/backend-oauth.md)。生产用LIVE；应用密钥仅留服务端。Apple撤销失败时凭据保留、解绑返回503、最终注销保持待处理；核对任务错误及平台连通性后重试，不能直接清空身份表。
-- Azure备选：创建F0资源，配置key与资源region；首次用一篇小文章验证真实翻译、术语、富文本和人工译文保护。查看月用量，超过F0额度会停止，不自动改收费套餐。任务失败的鉴权/额度/频率原因见交接；修正配置后由后台重新提交任务。
-- 内容：先保存草稿、检查翻译和预览，再发布；协议使用版本发布，需重新同意时明确勾选。定时发布和页面缓存刷新由worker处理。
-- 账号：初始管理员首次登录改密，启用TOTP；按角色分配权限。停用管理员、重置密码或解绑身份会撤销相应会话。证件查看按权限审计，不把测试凭据写进交接或Git。
+- **应用回退**先暂停受影响入口。确认上一版本能读取现有结构、密文、业务状态和待处理任务，再切回已记录的镜像与配置，复跑健康和关键业务检查。没有兼容版本时保持隔离并向前修复。
+- **数据恢复**先冻结写入及相关任务，核对数据库、媒体和外部渠道时间点。先在隔离库验证并评估切换造成的数据差异，按发布卡批准范围执行恢复。对账完成前不批量重播支付、短信或邮件。禁止用自动反向迁移或覆盖业务库代替回退。
 
-## 加密密钥轮换
+回退前核对收件与到期计次的两条迁移 `20261212090000_homework_recording_withdrawal` 和 `20261212091000_homework_expired_consent`。禁止切回忽略 `recordingRevokedAt` 的旧程序。用已撤权样本验证原件、点评和新签名均被拒，重新授权只作用于新收件。
 
-ID_ENCRYPTION_KEYS同时用于会员证件、管理员TOTP、待投递通知和Apple刷新令牌。不要只迁移会员后删除旧钥匙。
+## 日常巡检
 
-1. 在受限配置里加入新编号的32字节密钥，先让所有进程持有新旧钥匙；暂时仍以旧编号写入。备份密钥环和数据库，验证恢复所需的旧密钥保留。
-2. 更新ID_ENCRYPTION_ACTIVE_KEY为新编号并重建全部后端/worker实例。保留旧钥匙，等待旧进程退出，避免继续写旧版本。
-3. 运行`pnpm keys:reencrypt`只读验证所有密文可解并统计旧版本，再显式运行`pnpm keys:reencrypt --apply`分批改写。工具仅输出计数，使用原密文比对更新，避免覆盖并发编辑或已发送通知。遇错保留旧钥匙，排查后可以从现状继续。
-4. 再次只读检查outdated为0；确认Redis中尚未完成的TOTP设置及OAuth绑定/注册票据已过期（最后一个旧密钥进程退出后至少60分钟，覆盖绑定后再注册的两级票据），备份保留期内仍需保存恢复旧备份所需的密钥。换密文会使未完成的管理员MFA票据失效，重新登录即可。
+| 项目 | 操作 |
+|---|---|
+| 健康和容量 | 监测 API、页面、队列积压、持续失败、证书到期、磁盘与备份年龄。用 `production_stack logs --tail 100 server` 在受限终端定位请求编号，分享前脱敏。证书续期后先执行网关检查再重载 |
+| 搜索和汇率 | 搜索异常先查服务与索引，必要时在容器执行 `production_stack exec -T server node dist/scripts/search-rebuild.js`。汇率过期检查供应商和人工锁定状态，保留历史订单报价 |
+| 身份与外部服务 | 核对账号权限、登录审计、授权撤销、额度、失败告警和回调。单独验收 OAuth、微信、直播、即时通信、伴学和内容审核。未启用的能力保持关闭，模型生成的内容先由内容人员核对再发布 |
+| 投递 | 运营摘要使用 `OPS_DIGEST_MODE` 和已验证的邮件或企业微信配置。发送状态不明时按记录号查渠道，避免重复外发。平台接收与用户已读分别记录 |
 
-HASH_PEPPER用于证件/身份哈希，不等于加密密钥，不能随上述过程直接替换。JWT密钥更换会使已有登录失效，安排明确窗口再做。本轮只交付工具和测试，没有轮换本地现有密钥。
+### 支付与对账
 
-## 参考
+对照[渠道判断](../server/src/domain/payments/channels.ts)和[配置模板](../server/.env.production.example)。未获准收款时关闭线上支付。启用前核对商户主体、业务范围、结算币种、支付宝或微信签约方式、正式域名、回调验签与退款。网关使用 `PAYMENT_MODE=GATEWAY`，站点启用 `features.onlinePayment`，商城还需 `order.config.mode=ONLINE_PAYMENT`。市场和撮合另需平台能力。沙箱、模拟和真实商户凭据分开保管。
 
-代理配置依据[NGINX proxy模块](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)与[Express可信代理说明](https://expressjs.com/en/guide/behind-proxies/)，日志参数依据[Docker json-file日志说明](https://docs.docker.com/engine/logging/drivers/json-file/)。恢复导入采用[MySQL binary-mode](https://dev.mysql.com/doc/refman/8.0/en/mysql-command-options.html)禁用批处理中的客户端命令，并关闭LOCAL INFILE。部署时选择已修复安全问题的具体镜像并固定digest；本地模板验证用NGINX 1.30.6，验证不能替代正式服务器环境检查。
+回调路径为 `/api/v1/payments/notify/alipay` 和 `/api/v1/payments/notify/wechat`。回跳只查询状态，成功以服务端验签和交易核对为准。每日核对渠道账单与支付流水。迟到款、退款异常和结果不明的交易保留原单号查证。暂停新收款时保留处理在途回调、退款和对账所需的商户配置。
+
+### 密钥轮换
+
+1. 备份数据库和密钥环，在 `ID_ENCRYPTION_KEYS` 中加入新编号的 32 字节密钥。先让所有实例持有新旧密钥，再切换 `ID_ENCRYPTION_ACTIVE_KEY`，确认旧写入进程已退出。
+2. 运行 `production_stack exec -T server pnpm keys:reencrypt` 只读核验。[工具](../server/scripts/reencrypt.ts)覆盖会员与培训证件、管理员双因素认证、通知、身份令牌、认领与认证、作业源文件、兑换码和创作者结算资料。任何密文解密失败时保留旧钥并排查。
+3. 在变更窗口执行 `production_stack exec -T server pnpm keys:reencrypt --apply`。复跑只读核验，若存在并发变更或 `outdated` 不为零，保留旧钥并处理剩余记录。
+4. 核验缓存票据到期，尤其注意连续的 OAuth 绑定与注册票据。最后一个旧进程退出后至少保留旧钥 60 分钟，并按备份周期单独保管恢复密钥。`HASH_PEPPER` 与 JWT 签名密钥分别制定变更方案。

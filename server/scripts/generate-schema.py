@@ -1,9 +1,16 @@
-"""One-time transcription of docs/03-后端执行计划/02-数据模型.md; review schema before migrations."""
+"""Reproduce the initial 61-table schema from an archived Markdown specification."""
+import argparse
 from pathlib import Path
 import re
-src=Path(__file__).resolve().parents[2]/'docs/03-后端执行计划/02-数据模型.md'
-out=Path(__file__).resolve().parents[1]/'prisma/schema.prisma'
-sections=re.split(r'^### \d+\.\d+ ',src.read_text(),flags=re.M)[1:]
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("source", type=Path, help="Archived table specification")
+parser.add_argument("output", type=Path, help="New scratch file for comparison")
+args = parser.parse_args()
+src, out = args.source, args.output
+if out.exists():
+    parser.error("Choose a new file to avoid overwriting an existing schema.")
+sections=re.split(r'^### \d+\.\d+ ',src.read_text(encoding='utf-8'),flags=re.M)[1:]
 names='Locale Currency ExchangeRateSnapshot SiteSetting GlossaryTerm Country File Sequence StatusLog Admin Role AdminRole AdminSession AuditLog TranslationTask User UserSession UserIdentity VerificationLog Consent AccountDeletion UserAddress MembershipLevel Membership Season Event EventScheduleItem EventMedia Registration Banner Partner ArticleCategory Article Page PageVersion AboutStat Base Leader ExpertSpecialty Expert CustomerService Message NewsletterSubscriber NotificationTemplate Notification NotificationDelivery ProductCategory Product ProductSku InventoryLog Order OrderItem Team Work WorkLike Favorite VoteCampaign VoteItem VoteRecord VoteDailyCounter EventResult'.split()
 assert len(sections)==len(names)==61
 snake=lambda n: re.sub(r'(?<!^)([A-Z])',r'_\1',n).lower()
@@ -89,5 +96,6 @@ datasource db {
   provider = "mysql"
 }
 '''
-out.write_text(header+'\n'+'\n\n'.join('enum '+n+' {\n  '+'\n  '.join(v)+'\n}' for n,v in enums.items())+'\n\n'+'\n\n'.join(models)+'\n')
+with out.open('x', encoding='utf-8') as fp:
+ fp.write(header+'\n'+'\n\n'.join('enum '+n+' {\n  '+'\n  '.join(v)+'\n}' for n,v in enums.items())+'\n\n'+'\n\n'.join(models)+'\n')
 print(f'Wrote {len(models)} tables, {len(enums)} enums. Inferred field types: {", ".join(inferred)}')

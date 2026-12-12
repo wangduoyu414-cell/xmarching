@@ -368,12 +368,44 @@ describe('grounded companion, handoff and usage limits', () => {
     );
     expect(refused.some((e) => e.event === 'HANDOFF')).toBe(true);
     expect(refused.find((e) => e.event === 'DELTA')!.text).toContain('超出了');
-    const handoff = (
-      await http(student, 'post', 'companion/handoff', {
-        sessionId,
-        reason: '请老师解释本课练习',
-      }).expect(200)
-    ).body.data;
+    const preview = (await http(student, 'get', 'companion/sessions/' + sessionId).expect(200)).body
+      .data;
+    expect(preview.handoffRecipients.map((row: { id: string }) => row.id)).toContain(teacher);
+    const choice = {
+      sessionId,
+      reason: '请老师解释本课练习',
+      turnIds: [preview.turns[0].id],
+      teacherUserIds: [teacher],
+    };
+    await http(student, 'post', 'companion/handoff', { sessionId, reason: choice.reason }).expect(
+      400,
+    );
+    await http(student, 'post', 'companion/handoff', {
+      ...choice,
+      teacherUserIds: [stranger],
+    }).expect(403);
+    await http(student, 'post', 'companion/handoff', { ...choice, turnIds: [ulid()] }).expect(400);
+    const handoff = (await http(student, 'post', 'companion/handoff', choice).expect(200)).body
+      .data;
+    await http(student, 'post', 'companion/messages', {
+      lessonId: lesson,
+      sessionId,
+      message: '下一次如何练习预备拍？',
+    }).expect(200);
+    for (const account of [teacher, admin]) {
+      const scoped = (
+        await http(
+          account,
+          'get',
+          (account === admin ? 'companion-handoffs/' : 'companion/handoffs/') + handoff.taskId,
+        ).expect(200)
+      ).body.data;
+      expect(scoped.turns.map((row: { id: string }) => row.id)).toEqual(choice.turnIds);
+    }
+    await http(student, 'post', 'companion/handoff', {
+      ...choice,
+      turnIds: [preview.turns[1].id],
+    }).expect(409);
     expect(handoff.teacherUserId).toBe(teacher);
     await http(stranger, 'get', 'companion/handoffs/' + handoff.taskId).expect(403);
     await db.client.verification.update({ where: { id: proof }, data: { status: 'REVOKED' } });
@@ -456,6 +488,10 @@ describe('grounded companion, handoff and usage limits', () => {
     });
     expect((await http(student, 'get', 'companion/usage').expect(200)).body.data.remaining).toBe(0);
     await http(student, 'post', 'companion/messages', body).expect(429);
+    await db.client
+      .$executeRaw`UPDATE companion_handoffs SET shared_turn_ids = NULL WHERE id = ${handoff.taskId}`;
+    await http(teacher, 'get', 'companion/handoffs/' + handoff.taskId).expect(404);
+    await http(admin, 'get', 'companion-handoffs/' + handoff.taskId).expect(404);
     await db.client.featureFlag.update({ where: { key: 'companion' }, data: { enabled: false } });
     await http(student, 'get', 'companion/sessions/' + sessionId).expect(403);
   });

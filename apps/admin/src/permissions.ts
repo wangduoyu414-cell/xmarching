@@ -2,6 +2,14 @@ import type { Bilingual } from './i18n';
 
 /** 03 文档的原有权限，加已交付生态模块的权限。 */
 export const PERMISSIONS = [
+  'file:content',
+  'editor:access',
+  'article:content',
+  'event:content',
+  'product:content',
+  'setting:content',
+  'page:ABOUT_INTRO:write',
+  'page:ABOUT_INTRO:publish',
   'dashboard:view',
   'banner:read',
   'banner:write',
@@ -73,6 +81,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const RESOURCE_NAMES: Record<string, Bilingual> = {
   dashboard: ['工作台', 'Dashboard'],
+  editor: ['日常编辑', 'Daily editing'],
   banner: ['轮播图', 'Banners'],
   partner: ['合作方 Logo', 'Partners'],
   article: ['文章与分类', 'Articles'],
@@ -106,6 +115,10 @@ const RESOURCE_NAMES: Record<string, Bilingual> = {
 };
 
 const ACTION_NAMES: Record<string, Bilingual> = {
+  'ABOUT_INTRO:write': ['联盟介绍草稿', 'About introduction draft'],
+  'ABOUT_INTRO:publish': ['发布联盟介绍', 'Publish about introduction'],
+  access: ['进入', 'Access'],
+  content: ['核准内容编辑', 'Approved content editing'],
   view: ['查看', 'View'],
   read: ['查看', 'View'],
   write: ['编辑', 'Edit'],
@@ -131,7 +144,8 @@ export interface PermissionGroup {
 /** 按资源分组，用于角色编辑 */
 export const PERMISSION_GROUPS: PermissionGroup[] = PERMISSIONS.reduce<PermissionGroup[]>(
   (groups, code) => {
-    const [resource, action] = code.split(':') as [string, string];
+    const [resource, ...parts] = code.split(':');
+    const action = parts.join(':');
     let group = groups.find((g) => g.resource === resource);
     if (!group) {
       group = { resource, name: RESOURCE_NAMES[resource] ?? [resource, resource], items: [] };

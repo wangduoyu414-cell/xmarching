@@ -17,6 +17,7 @@ import {
   IsInt,
   IsIn,
   ArrayMinSize,
+  ArrayUnique,
 } from 'class-validator';
 import { PlanRecordDto, PlanListQueryDto } from './shared.dto';
 
@@ -330,6 +331,24 @@ export class CompanionEventDto {
 }
 
 export class CompanionHandoffInputDto {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 100, uniqueItems: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(26, { each: true })
+  turnIds!: string[];
+
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 8, uniqueItems: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(8)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(26, { each: true })
+  teacherUserIds!: string[];
+
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
   @MaxLength(64)

@@ -12,6 +12,8 @@ import {
   timeText,
   beijingInput,
   counts,
+  rehearsalRoster,
+  type RehearsalFilter,
   type Rehearsal,
   type RehearsalBoard,
   type Seat,
@@ -352,25 +354,46 @@ function PlanForm({
   );
 }
 function Roster({ session, started, ...base }: Base & { session: Rehearsal; started: boolean }) {
-  const c = counts(session.seats);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState<RehearsalFilter>('all');
+  const [section, setSection] = useState('');
+  const sections = [
+    ...new Set(session.seats.flatMap((s) => (s.sectionCode ? [s.sectionCode] : []))),
+  ];
+  const currentSection = sections.includes(section) ? section : '';
+  const scoped = rehearsalRoster(session.seats, 'all', currentSection);
+  const c = counts(scoped);
   const options = [
-    ['all', '全部', session.seats.length],
+    ['all', '全部', scoped.length],
+    ['yes', '预计到场', c.yes],
     ['pending', '意向待定', c.pending],
     ['no', '不能到', c.no],
     ['position', '位置待核', c.position],
-    ...(started ? [['unmarked', '未点名', c.unmarked]] : []),
-  ] as const;
-  const shown = session.seats.filter(
-    (s) =>
-      filter === 'all' ||
-      (filter === 'pending' && (!s.intent || s.intent === 'UNSURE')) ||
-      (filter === 'no' && s.intent === 'NO') ||
-      (filter === 'position' && s.confirmation !== 'READY') ||
-      (filter === 'unmarked' && !s.attendance),
-  );
+    ...(started
+      ? [
+          ['arrived', '实际到场', c.arrived],
+          ['absent', '实际缺席', c.absent],
+          ['unmarked', '未点名', c.unmarked],
+        ]
+      : []),
+  ] as [RehearsalFilter, string, number][];
+  const shown = rehearsalRoster(session.seats, filter, currentSection);
   return (
     <div className="mt-3 text-sm">
+      <label className="block font-semibold">
+        按声部看本场名单
+        <select
+          className={field}
+          value={currentSection}
+          onChange={(event) => setSection(event.target.value)}
+        >
+          <option value="">全部声部 · {session.seats.length} 人</option>
+          {sections.map((code) => (
+            <option key={code} value={code}>
+              {sectionLabel(code)} · {rehearsalRoster(session.seats, 'all', code).length} 人
+            </option>
+          ))}
+        </select>
+      </label>
       <p>
         预计到场 {c.yes} 人 ·{' '}
         {started ? '实际到场 ' + c.arrived + ' 人，缺席 ' + c.absent + ' 人' : '点名将在开始后开放'}
@@ -381,7 +404,7 @@ function Roster({ session, started, ...base }: Base & { session: Rehearsal; star
             key={key}
             aria-pressed={filter === key}
             className={filter === key ? action : alt}
-            onClick={() => setFilter(String(key))}
+            onClick={() => setFilter(key)}
           >
             {title} {num}
           </button>

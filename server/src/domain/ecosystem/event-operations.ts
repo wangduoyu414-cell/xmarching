@@ -12,13 +12,8 @@ import { EcosystemOperations, requireOperator } from './operations';
 import { communityText } from './community-rules';
 import { EventOperationsInputDto } from './event-operations.dto';
 import { clinicLiveAudience } from './clinic-live';
-export const EVENT_DUTIES = [
-  { key: 'broadcast', title: '直播与降级', offset: -3600000, anchor: 'start' },
-  { key: 'registration', title: '报名与现场支持', offset: -3600000, anchor: 'start' },
-  { key: 'moderation', title: '社区与未成年人安全', offset: 0, anchor: 'start' },
-  { key: 'results', title: '成绩发布与问询', offset: 3600000, anchor: 'end' },
-  { key: 'content', title: '48 小时内容包与参演卡', offset: 48 * 3600000, anchor: 'end' },
-] as const;
+import { EVENT_DUTIES, eventDutyImpact } from './event-duty-impact';
+export { EVENT_DUTIES } from './event-duty-impact';
 export function broadcastUrl(value?: string | null) {
   if (!value?.trim()) return null;
   const url = value.trim();
@@ -95,6 +90,38 @@ export class EventOperations {
   }
   get(p: Principal, id: string) {
     return this.run(p, false, (tx) => this.view(tx, id));
+  }
+  impact(p: Principal, id: string) {
+    return this.run(p, false, async (tx) => {
+      await tx.$queryRaw`SELECT id FROM events WHERE id=${id} FOR SHARE`;
+      const event = await this.event(tx, id);
+      const tasks = await tx.opsTask.findMany({
+        where: {
+          source: 'SYSTEM',
+          refType: 'MANUAL',
+          refId: { in: EVENT_DUTIES.map((d) => `event:${id}:${d.key}`) },
+        },
+      });
+      const owners = await tx.admin.findMany({
+        where: { id: { in: tasks.flatMap((t) => (t.assigneeAdminId ? [t.assigneeAdminId] : [])) } },
+        select: { id: true, displayName: true, status: true, deletedAt: true },
+      });
+      return {
+        eventId: id,
+        eventVersion: event.version,
+        startAt: event.startAt.toISOString(),
+        endAt: event.endAt.toISOString(),
+        timezone: event.timezone,
+        duties: eventDutyImpact(event, tasks).map((duty) => {
+          const owner = owners.find((a) => a.id === duty.assigneeAdminId);
+          return {
+            ...duty,
+            assigneeName: owner?.displayName ?? null,
+            assigneeActive: !!owner && owner.status === 'ACTIVE' && !owner.deletedAt,
+          };
+        }),
+      };
+    });
   }
   async save(p: Principal, id: string, input: EventOperationsInputDto, actor: AuditActor) {
     const result = await this.run(p, true, async (tx) => {

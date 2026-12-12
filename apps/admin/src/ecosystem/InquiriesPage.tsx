@@ -1,7 +1,8 @@
+import { navigationOwner } from '../navigation-memory';
 import { PageContainer } from '@ant-design/pro-components';
 import { Alert, App, Button, Form, Space, Tabs } from 'antd';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ResourceTable } from '../management/Resources';
 import { RecordFields, ReferenceSelect } from '../management/Fields';
 import { fieldsFor, request, type Row } from '../management/model';
@@ -126,9 +127,24 @@ function ResultsSettings() {
 }
 export function InquiriesPage() {
   const { pick } = useI18n(),
-    { can } = useAuth();
+    { can, me } = useAuth();
+  const location = useLocation(),
+    navigate = useNavigate();
+  const state = location.state as { source?: string; owner?: string; recordId?: string } | null;
+  const fromInbox = state?.source === 'inbox' && state.owner === navigationOwner(me);
+  const recordId =
+    fromInbox && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(state?.recordId ?? '')
+      ? state!.recordId
+      : undefined;
   return (
-    <PageContainer title={pick(['成绩问询', 'Results inquiries'])}>
+    <PageContainer
+      title={pick(['成绩问询', 'Results inquiries'])}
+      extra={
+        fromInbox ? (
+          <Button onClick={() => navigate(-1)}>{pick(['返回待办', 'Back to inbox'])}</Button>
+        ) : undefined
+      }
+    >
       <Space direction="vertical" style={{ width: '100%' }}>
         <Alert
           showIcon
@@ -157,6 +173,8 @@ export function InquiriesPage() {
               label: pick(['问询处理', 'Inquiries']),
               children: (
                 <ResourceTable
+                  navigationKey={recordId ? 'inquiries:task:' + recordId : 'inquiries'}
+                  initialRecordId={recordId}
                   resource={{
                     list: 'inquiries',
                     detail: 'inquiries/{id}',

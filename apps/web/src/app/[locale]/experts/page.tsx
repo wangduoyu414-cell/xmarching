@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * 名人堂（基础文案“专家团队改为名人堂”，思维导图 #6）：排在第一位的名人做成首席大版面，
- * 其余排成方阵照片墙，可按专长筛选；最下方是点阵世界分布图（docs/04 §5.5）。
+ * 其余排成方阵照片墙，可按专长筛选；最下方是点阵世界分布图。
  */
 export default function ExpertsPage(props: Props) {
   return (

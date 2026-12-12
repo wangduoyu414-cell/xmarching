@@ -20,7 +20,7 @@ import { getCurrentSeason, getHome, getSite } from '@/lib/api';
 
 /**
  * 首页：看台视角首屏 → 焦点轮播 → 五项入口 → 近期赛事 → 赛季回顾 → 最新资讯 → 走进基地 →
- * 联盟故事 → 名人堂 → 合作与交流（docs/04 §5.1）。标题下沿保留球场刻度。
+ * 联盟故事 → 名人堂 → 合作与交流。标题下沿保留球场刻度。
  */
 export default function HomePage(props: { params: Promise<{ locale: AppLocale }> }) {
   return (

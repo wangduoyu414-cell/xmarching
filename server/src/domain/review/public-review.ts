@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { resultPublication } from '../registrations/publication';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
 import { Env } from '../../config/env';
@@ -30,6 +31,7 @@ export class PublicReview {
   ) {}
   async teamRef(row: Team, lang: string, locales: Locale[]) {
     return {
+      publicProfile: row.status === 'PUBLISHED',
       id: row.id,
       slug: row.slug,
       name: resolveText(row.name, lang, locales).value,
@@ -39,8 +41,10 @@ export class PublicReview {
   }
   async teamCard(row: Team, lang: string, locales: Locale[]) {
     const country = await this.db.client.country.findUnique({ where: { code: row.country } });
+    const { publicProfile: _publicProfile, ...reference } = await this.teamRef(row, lang, locales);
+    void _publicProfile;
     return {
-      ...(await this.teamRef(row, lang, locales)),
+      ...reference,
       country: { code: row.country, name: resolveText(country?.name, lang, locales).value },
       city: resolveText(row.city, lang, locales).value,
       type: row.type,
@@ -126,7 +130,12 @@ export class PublicReview {
         status: { in: ['PUBLISHED', 'ARCHIVED'] },
       },
     });
+    const publication = await resultPublication(
+      this.db.client,
+      events.map((e) => e.id),
+    );
     const resultViews = results
+      .filter((r) => publication(r.eventId, r.teamId) !== 'NONE')
       .flatMap((r) => {
         const e = events.find((e) => e.id === r.eventId);
         if (!e) return [];

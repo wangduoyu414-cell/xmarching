@@ -1,12 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { memberDisplayName } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
 import { GuardianInvite } from '@/components/me/GuardianInvite';
-import { LoginCard, Skeleton } from '@/components/States';
+import { ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { MemberTasks } from './MemberTasks';
 import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
 import { isAvailable, useFeatures } from '@/lib/features';
 import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
@@ -40,12 +42,14 @@ const FEATURE_BY_ME_KEY: Partial<Record<MeLinkKey, string>> = {
  * 教学组把工作台入口放第一，其他身份保持原来的顺序。
  */
 export function MeView() {
-  const { me, loading } = useMe();
+  const { me, loading, error } = useMe();
   const personas = usePersonas(me);
-  const learning = useMyLearning(me);
+  const features = useFeatures();
+  const learningOn = features.isSuccess && isAvailable(features.data, 'learning');
+  const learning = useMyLearning(learningOn ? me : null);
   const scopes = useScopes(me);
   const myOrgs = useQuery({
-    queryKey: ['my-orgs'],
+    queryKey: ['my-orgs', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
     enabled: Boolean(me),
     staleTime: 5 * 60_000,
@@ -53,7 +57,6 @@ export function MeView() {
   });
   const queryClient = useQueryClient();
   // 功能没开放或外部服务没接通时隐藏对应入口（E2-F）；没返回先当作可用
-  const features = useFeatures();
   const linksFor = (keys: readonly MeLinkKey[]): MeLink[] =>
     keys
       .filter((k) => {
@@ -86,6 +89,13 @@ export function MeView() {
   });
 
   if (loading) return <Skeleton rows={4} />;
+  if (error)
+    return (
+      <ErrorState
+        error={error}
+        retry={() => void queryClient.invalidateQueries({ queryKey: ['me'] })}
+      />
+    );
   if (!me)
     return (
       <main>
@@ -94,6 +104,8 @@ export function MeView() {
       </main>
     );
 
+  const displayName = memberDisplayName(me) ?? '我的账号';
+  const tasks = me.status === 'ACTIVE' && !me.pendingConsents.length && <MemberTasks me={me} />;
   const identity = (inside: boolean) => (
     <section className={inside ? 'mt-5' : 'mt-5 px-4'}>
       <div className="mb-2 flex items-center justify-between">
@@ -162,10 +174,14 @@ export function MeView() {
     </section>
   );
 
-  const learningSection = (
+  const learningSection = learningOn && (
     <section className="mt-6 px-4">
       <h2 className="title mb-2 text-[1.0625rem]">我的学习</h2>
-      {learning.data?.length ? (
+      {learning.isPending ? (
+        <Skeleton rows={1} />
+      ) : learning.isError ? (
+        <ErrorState error={learning.error} retry={() => void learning.refetch()} />
+      ) : learning.data?.length ? (
         <ul className="card-flat divide-y divide-line">
           {learning.data.map((item) => (
             <li key={item.course.id}>
@@ -238,11 +254,11 @@ export function MeView() {
             // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
             <img src={me.avatar.url} alt="" className="size-full object-cover" />
           ) : (
-            <span className="title text-2xl text-navy">{[...me.nickname][0]}</span>
+            <span className="title text-2xl text-navy">{[...displayName][0]}</span>
           )}
         </span>
         <span className="min-w-0">
-          <span className="title block truncate text-xl">{me.nickname}</span>
+          <span className="title block truncate text-xl">{displayName}</span>
           {primary && (
             <span className="mt-1 inline-block text-sm text-muted">
               主身份：{PERSONA_LABEL[primary.persona]}
@@ -260,6 +276,7 @@ export function MeView() {
             <LinkList links={linksFor(MINOR_COMMON)} />
           </section>
           {guardian}
+          {tasks}
           <details className="group mt-6 px-4">
             <summary className="card-flat flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
@@ -289,6 +306,7 @@ export function MeView() {
       ) : (
         <>
           {teachFirst && workbench}
+          {tasks}
           {identity(false)}
           {guardian}
           {!teachFirst && workbench}

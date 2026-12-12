@@ -25,7 +25,7 @@ export function DraftProfile({ type, data }: { type: string; data: ProfileDraft 
     const base = data as BaseDetail;
     title = base.name;
     body = base.content;
-    photos = [base.cover, ...base.gallery];
+    photos = base.cover ? [base.cover, ...base.gallery] : base.gallery;
   } else if (type === 'product') {
     const product = data as ProductDetail;
     title = product.name;

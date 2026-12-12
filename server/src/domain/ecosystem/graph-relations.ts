@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { resumeSources } from './resume-sources';
 import { Injectable } from '@nestjs/common';
 import { Locale, resolveText } from '../../common/i18n';
@@ -236,9 +237,19 @@ export class GraphRelations {
           sort: link.sort,
         });
       }
+      const publication = await resultPublication(
+        tx,
+        events.map((e) => e.id),
+      );
       return {
         workIds: works.map((r) => r.id),
-        resultIds: results.filter((r) => events.some((e) => e.id === r.eventId)).map((r) => r.id),
+        resultIds: results
+          .filter(
+            (r) =>
+              events.some((e) => e.id === r.eventId) &&
+              (p || publication(r.eventId, String(show.teamId)) !== 'NONE'),
+          )
+          .map((r) => r.id),
         music,
       };
     };

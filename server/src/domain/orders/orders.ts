@@ -1,3 +1,5 @@
+import { Env } from '../../config/env';
+import { requireOrderIntake } from './intake';
 import { acquisitionCode } from '../marketing/sources';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -47,6 +49,7 @@ export class Orders {
     private readonly presentation: ContentPresentation,
     private readonly changes: TranslationStore,
     private readonly rate: RateLimit,
+    private readonly env: Env,
   ) {}
   async view(row: Order, lang: string, admin = false) {
     const [items, locales, logs, config, customerServices] = await Promise.all([
@@ -274,6 +277,7 @@ export class Orders {
         );
   }
   async create(input: OrderInputDto, req: HttpRequest, lang: string) {
+    requireOrderIntake(this.env.get('ORDER_INTAKE_CLOSED'), 'ORDER');
     await this.quotes.config();
     const p = req.principal!;
     await this.rate.submission('order', p.id);

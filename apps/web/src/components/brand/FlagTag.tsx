@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import type { RegistrationStatus } from '@/lib/types';
 
-/** 分类用旗面四色；状态用浅底深字，并且永远带文字（docs/04 §3.1） */
+/** 分类用旗面四色；状态用浅底深字，并且永远带文字 */
 export type FlagTone =
   | 'red'
   | 'yellow'

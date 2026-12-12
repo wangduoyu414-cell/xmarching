@@ -215,6 +215,7 @@ describe('P3 result entry, Excel import and rankings', () => {
     const result = (await api.get(`/api/v1/events/${slug}/results?lang=en`).expect(200)).body.data;
     expect(result.divisions[0]).toMatchObject({ code: null, name: 'Overall' });
     expect(result.divisions[0].entries[0].captions[0].name).toBe('Music');
+    expect(result.divisions[0].entries[0].team.publicProfile).toBe(true);
     expect(
       (await api.get('/api/v1/teams/result-team-' + run.toLowerCase() + '-0').expect(200)).body.data
         .results[0].totalScore,
@@ -229,7 +230,9 @@ describe('P3 result entry, Excel import and rankings', () => {
     for (let i = 0; i < 3; i++)
       await publish(events[i], [item(teams[0], scoresA[i]), item(teams[1], scoresB[i], null, 2)]);
     const url = `/api/v1/rankings?type=OFFICIAL&seasonId=${seasonId}`;
-    const latest = (await api.get(url + '&lang=en').expect(200)).body.data.entries;
+    const board = (await api.get(url + '&lang=en').expect(200)).body.data;
+    expect(board.officialSortBy).toBe('LATEST');
+    const latest = board.entries;
     expect(latest[0]).toMatchObject({
       rank: 1,
       latestScore: 90.333,
@@ -246,7 +249,13 @@ describe('P3 result entry, Excel import and rankings', () => {
       .set('Cookie', admin)
       .send({ version: setting.version, value: { officialSortBy: 'AVG_LAST_3' } })
       .expect(200);
-    expect((await api.get(url).expect(200)).body.data.entries[0].team.id).toBe(teams[1]);
+    const average = (await api.get(url).expect(200)).body.data;
+    expect(average.officialSortBy).toBe('AVG_LAST_3');
+    expect(average.entries[0]).toMatchObject({
+      team: { id: teams[1] },
+      avgLast3: 88.333,
+      latestScore: 85,
+    });
     await publish(events[2], [
       item(teams[0], 90.333),
       item(teams[1], 85, null, 2),
@@ -254,9 +263,13 @@ describe('P3 result entry, Excel import and rankings', () => {
     ]);
     const grouped = (await api.get(url + '&division=OPEN&lang=en').expect(200)).body.data;
     expect(grouped.division).toEqual({ code: 'OPEN', name: 'Open' });
+    expect(grouped.officialSortBy).toBe('AVG_LAST_3');
     expect(grouped.entries).toHaveLength(1);
-    const likes = (await api.get(`/api/v1/rankings?type=LIKES&seasonId=${seasonId}`).expect(200))
-      .body.data.entries;
+    const likesBoard = (
+      await api.get(`/api/v1/rankings?type=LIKES&seasonId=${seasonId}`).expect(200)
+    ).body.data;
+    expect(likesBoard).not.toHaveProperty('officialSortBy');
+    const likes = likesBoard.entries;
     expect(likes.map((e: { rank: number }) => e.rank)).toEqual([1, 1, 3]);
     const id = ulid();
     campaigns.push(id);
@@ -370,7 +383,7 @@ describe('P3 result entry, Excel import and rankings', () => {
       divisionCode: null,
     });
   });
-  test('revisions preserve public standings, require a current draft and keep the first release clock', async () => {
+  test('revisions preserve public standings, require a current revision and keep the first release clock', async () => {
     const event = events[0];
     const url = '/api/admin/v1/events/' + event + '/results';
     const get = async () =>
@@ -430,6 +443,14 @@ describe('P3 result entry, Excel import and rankings', () => {
     expect(
       (await db.client.event.findUniqueOrThrow({ where: { id: event } })).resultsPublishedAt,
     ).toEqual(record.resultsPublishedAt);
+    const clean = await get();
+    const direct = [item(teams[0], 89.8)];
+    await update(direct, true, clean.revision, 'Additional score correction').expect(200);
+    await update(items, true, clean.revision, 'Stale edit').expect(409);
+    const corrected = await get();
+    expect(corrected.hasDraft).toBe(false);
+    expect(corrected.official[0]).toMatchObject({ id: clean.official[0].id, totalScore: 89.8 });
+    expect((await live()).divisions[0].entries[0].totalScore).toBe(89.8);
   });
   test('vote privacy retention clears network identifiers only after campaign end plus configured retention', async () => {
     const ids: string[] = [];
@@ -475,5 +496,151 @@ describe('P3 result entry, Excel import and rankings', () => {
       '127.0.0.1',
     );
     await app.get(Jobs).revalidate(['rankings']);
+  });
+  test('publication roster distinguishes name-only, private, awaiting-payment and confirmed teams without requiring site registration for external teams', async () => {
+    const eventId = ulid(),
+      fixtureTeams = [ulid(), ulid(), ulid(), ulid()],
+      userId = ulid();
+    events.push(eventId);
+    teams.push(...fixtureTeams);
+    await db.client.event.create({
+      data: {
+        id: eventId,
+        seasonId,
+        slug: 'permission-' + eventId.toLowerCase(),
+        name: { en: 'Permission fixture' },
+        summary: {},
+        description: {},
+        startAt: new Date('2014-01-01'),
+        endAt: new Date('2014-01-02'),
+        timezone: 'Asia/Shanghai',
+        country: 'CN',
+        city: {},
+        venue: {},
+        divisions: [],
+        priceOverrides: {},
+        allowInvitationLetter: false,
+        notes: {},
+        featured: false,
+        status: 'ARCHIVED',
+        seo: {},
+      },
+    });
+    for (const [i, id] of fixtureTeams.entries())
+      await db.client.team.create({
+        data: {
+          id,
+          slug: 'permission-team-' + id.toLowerCase(),
+          name: { en: 'Permission team ' + i },
+          country: 'CN',
+          city: {},
+          type: 'OTHER',
+          socials: [],
+          status: i === 0 ? 'DRAFT' : 'PUBLISHED',
+        },
+      });
+    await db.client.user.create({
+      data: {
+        id: userId,
+        nickname: 'Permission fixture',
+        status: 'ACTIVE',
+        isMinor: false,
+        locale: 'en',
+        registerChannel: 'EMAIL',
+        registeredIp: '127.0.0.1',
+      },
+    });
+    try {
+      for (const [i, teamId] of fixtureTeams.slice(0, 3).entries())
+        await db.client.registration.create({
+          data: {
+            id: ulid(),
+            no: 'R' + ulid().slice(-18),
+            targetType: 'EVENT',
+            targetId: eventId,
+            userId,
+            teamId,
+            teamName: 'Permission team ' + i,
+            teamNameKey: 'permission team ' + i,
+            country: 'CN',
+            city: 'City',
+            leaderName: 'Leader',
+            leaderPhoneCountryCode: '+86',
+            leaderPhone: '13800000000',
+            leaderEmail: 'leader@example.test',
+            memberCount: 12,
+            needInvitationLetter: false,
+            attachments: [],
+            quote: {},
+            locale: 'en',
+            submittedAt: new Date(),
+            status: i === 1 ? 'AWAITING_PAYMENT' : 'CONFIRMED',
+            publication: {
+              mode: i === 2 ? 'NONE' : 'NAME',
+              reference: 'Written permission',
+              decidedAt: new Date().toISOString(),
+            },
+          },
+        });
+      const all = fixtureTeams.map((id, i) => item(id, 90 - i, null, i + 1));
+      await put(eventId, all, false).expect(200);
+      const workspace = (
+        await api
+          .get('/api/admin/v1/events/' + eventId + '/results/workspace')
+          .set('Cookie', admin)
+          .expect(200)
+      ).body.data;
+      expect(workspace.publication).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            teamId: fixtureTeams[0],
+            mode: 'NAME',
+            visible: true,
+            photoVisible: false,
+            registrationStatus: 'CONFIRMED',
+          }),
+          expect.objectContaining({
+            teamId: fixtureTeams[1],
+            visible: true,
+            registrationStatus: 'AWAITING_PAYMENT',
+          }),
+          expect.objectContaining({ teamId: fixtureTeams[2], mode: 'NONE', visible: false }),
+          expect.objectContaining({
+            teamId: fixtureTeams[3],
+            registrationStatus: null,
+            visible: true,
+          }),
+        ]),
+      );
+      await put(eventId, all).expect(400);
+      await put(
+        eventId,
+        all.filter((r) => r.teamId !== fixtureTeams[2]),
+      ).expect(200);
+      const publicResult = (
+        await api.get('/api/v1/events/permission-' + eventId.toLowerCase() + '/results').expect(200)
+      ).body.data;
+      expect(
+        publicResult.divisions[0].entries.map((r: { team: { id: string } }) => r.team.id),
+      ).toEqual([fixtureTeams[0], fixtureTeams[1], fixtureTeams[3]]);
+      expect(publicResult.divisions[0].entries[0].team).toMatchObject({
+        publicProfile: false,
+        logo: null,
+      });
+      expect(publicResult.divisions[0].entries[2].team.publicProfile).toBe(true);
+      const board = (
+        await api.get(`/api/v1/rankings?type=OFFICIAL&seasonId=${seasonId}`).expect(200)
+      ).body.data;
+      expect(
+        board.entries.some((r: { team: { id: string } }) => r.team.id === fixtureTeams[2]),
+      ).toBe(false);
+      expect(
+        board.entries.find((r: { team: { id: string } }) => r.team.id === fixtureTeams[0]).team
+          .publicProfile,
+      ).toBe(false);
+    } finally {
+      await db.client.registration.deleteMany({ where: { targetId: eventId } });
+      await db.client.user.delete({ where: { id: userId } });
+    }
   });
 });

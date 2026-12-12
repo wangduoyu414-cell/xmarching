@@ -6,7 +6,7 @@ import { Reveal } from '../brand/Reveal';
 import { ExpertTile } from '../experts/ExpertTile';
 import { SectionTitle } from '../ui/SectionTitle';
 
-/** 名人堂一瞥：取后台“推荐”的名人，按名人堂顺序取前四位（docs/04 §5.1 ⑨） */
+/** 名人堂一瞥：取后台“推荐”的名人，按名人堂顺序取前四位 */
 export function HallGlimpse({ experts }: { experts: ExpertCard[] }) {
   const t = useTranslations('home');
   if (experts.length === 0) return null;

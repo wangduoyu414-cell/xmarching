@@ -8,6 +8,7 @@ import { validateContentSafety } from './content-safety';
 import { validateRtc } from './rtc';
 import { validateCompanion } from './companion';
 import { validateOpsDigest } from './ops-digest';
+import { validateIntake } from './intake';
 import { validateIm } from './im';
 import { validateClinicAi } from './clinic-ai';
 import { validateWechatNotify } from './wechat-notify';
@@ -321,6 +322,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     if (env.DEV_FIXED_VERIFY_CODE) errors.push('DEV_FIXED_VERIFY_CODE is prohibited in production');
     if (env.SWAGGER_ENABLED === 'true') errors.push('SWAGGER_ENABLED must be false in production');
   }
+  validateIntake(env, errors);
   validateIm(env, errors);
   validateWecom(env, errors);
   validateWechatNotify(env, errors);

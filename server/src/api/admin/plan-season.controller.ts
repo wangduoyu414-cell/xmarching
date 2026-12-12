@@ -3,6 +3,7 @@ import {
   EventOperationsDto,
   EventOperationsInputDto,
   EventDutyPreparationDto,
+  EventDutyImpactDto,
 } from '../../domain/ecosystem/event-operations.dto';
 import { ContentPacks } from '../../domain/ecosystem/content-packs';
 import { Inquiries } from '../../domain/ecosystem/inquiries';
@@ -273,5 +274,14 @@ export class PlanSeasonAdminController {
     return planWrite(this.idem, req, () =>
       this.eventOps.prepare(req.principal!, id, auditActor(req)),
     );
+  }
+  @Get('events/:id/operations/impact')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'PlanSeasonAdminController_eventDutyImpact' })
+  @ApiExtension('x-implementation', 'implemented')
+  @RequirePermissions('ecosystem_season:read', 'ecosystem_operations:read')
+  @ApiDataResponse(EventDutyImpactDto)
+  eventDutyImpact(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.eventOps.impact(req.principal!, id);
   }
 }

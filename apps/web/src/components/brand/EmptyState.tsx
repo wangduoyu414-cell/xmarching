@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SystemIllustration, type EmptyIllustration } from './SystemIllustration';
 
-/** 散开的队员：几个点围成一个松散的圈，像队形还没集合（docs/04 §4“空页面”） */
+/** 散开的队员：几个点围成一个松散的圈，像队形还没集合 */
 const DOTS: [number, number, 'brass' | 'navy' | 'red'][] = [
   [30, 18, 'brass'],
   [52, 12, 'navy'],

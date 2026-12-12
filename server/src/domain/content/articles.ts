@@ -1,3 +1,8 @@
+import {
+  assertEditorFields,
+  assertArticleEditable,
+  assertContentPublishVersion,
+} from './editor-policy';
 import { Translations } from './translations';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { businessRange } from '../../common/date-range';
@@ -20,11 +25,22 @@ import { ContentPresentation, availableLocales, localizedInfo } from './presenta
 import { CustomerServices } from './customer-services';
 import { manualTranslationMeta } from './translation-meta';
 import {
+  articleDraftFields,
+  assertDraftArticle,
+  assertDraftVersions,
+  normalizeDraftFields,
+  readArticleDraft,
+  validateDraftFiles,
+  withoutArticleDraft,
+} from './article-draft';
+import {
   ActivityInputDto,
   AdminArticleQueryDto,
   ArticleInputDto,
   ArticlePatchDto,
   ArticleQueryDto,
+  ArticleDraftSaveDto,
+  ArticleDraftVersionDto,
 } from './article.dto';
 const visible = (): Prisma.ArticleWhereInput => ({
   status: 'PUBLISHED',
@@ -72,7 +88,8 @@ export class Articles implements OnApplicationBootstrap {
   }
   private async adminView(row: Article) {
     return {
-      ...row,
+      ...withoutArticleDraft(row),
+      hasDraft: !!readArticleDraft(row).fields,
       coverFileId: await this.presentation.fileRef(row.coverFileId),
       ...(await this.presentation.metadata(row, [row.title, row.content])),
     };
@@ -80,6 +97,168 @@ export class Articles implements OnApplicationBootstrap {
   async adminDetail(id: string) {
     const row = await this.db.client.article.findUnique({ where: { id } });
     if (!row) throw new BizException('NOT_FOUND');
+    return this.adminView(row);
+  }
+  private async draftView(row: Article) {
+    const draft = readArticleDraft(row);
+    const fields = draft.fields ?? articleDraftFields(row);
+    return {
+      articleVersion: row.version,
+      baseVersion: draft.fields ? draft.baseVersion : row.version,
+      draftVersion: draft.draftVersion,
+      hasDraft: !!draft.fields,
+      fields,
+      cover: await this.presentation.fileRef(fields.coverFileId ?? null),
+    };
+  }
+  async draft(id: string) {
+    const row = await assertDraftArticle(
+      this.db.client,
+      await this.db.client.article.findUnique({ where: { id } }),
+    );
+    return this.draftView(row);
+  }
+  async saveDraft(id: string, input: ArticleDraftSaveDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.some((grant) => ['article:content', 'article:write'].includes(grant)))
+      throw new BizException('FORBIDDEN');
+    const row = await this.db.client.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
+        const old = await assertDraftArticle(tx, await tx.article.findUnique({ where: { id } }));
+        const prior = assertDraftVersions(old, input);
+        const fields = normalizeDraftFields(input.fields, await tx.locale.findMany(), this.rich);
+        await validateDraftFiles(
+          tx,
+          p,
+          fields,
+          [articleDraftFields(old), ...(prior.fields ? [prior.fields] : [])],
+          this.files,
+          this.rich,
+        );
+        const editorialDraft = {
+          baseVersion: old.version,
+          draftVersion: prior.draftVersion + 1,
+          fields,
+        };
+        const saved = await tx.article.update({
+          where: { id },
+          data: {
+            editorialDraft: editorialDraft as unknown as Prisma.InputJsonValue,
+            updatedAt: old.updatedAt,
+          },
+        });
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'article.draft.save',
+            resourceType: 'articles',
+            resourceId: id,
+            after: {
+              baseVersion: editorialDraft.baseVersion,
+              draftVersion: editorialDraft.draftVersion,
+            },
+          },
+          tx,
+        );
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.draftView(row);
+  }
+  async discardDraft(id: string, input: ArticleDraftVersionDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.some((grant) => ['article:content', 'article:write'].includes(grant)))
+      throw new BizException('FORBIDDEN');
+    const row = await this.db.client.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
+        const old = await assertDraftArticle(tx, await tx.article.findUnique({ where: { id } }));
+        const prior = assertDraftVersions(old, input, true);
+        const saved = await tx.article.update({
+          where: { id },
+          data: {
+            editorialDraft: {
+              baseVersion: old.version,
+              draftVersion: prior.draftVersion + 1,
+              fields: null,
+            },
+            updatedAt: old.updatedAt,
+          },
+        });
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'article.draft.discard',
+            resourceType: 'articles',
+            resourceId: id,
+            after: { draftVersion: prior.draftVersion + 1 },
+          },
+          tx,
+        );
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.draftView(row);
+  }
+  async applyDraft(id: string, input: ArticleDraftVersionDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.includes('article:publish')) throw new BizException('FORBIDDEN');
+    const row = await this.db.client.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
+        const old = await assertDraftArticle(tx, await tx.article.findUnique({ where: { id } }));
+        const draft = assertDraftVersions(old, input);
+        if (!draft.fields) throw new BizException('INVALID_STATE_TRANSITION');
+        const locales = await tx.locale.findMany();
+        const fields = normalizeDraftFields(draft.fields, locales, this.rich);
+        await validateDraftFiles(
+          tx,
+          p,
+          fields,
+          [articleDraftFields(old), draft.fields],
+          this.files,
+          this.rich,
+        );
+        const meta = manualTranslationMeta(
+          texts(old),
+          texts({ ...old, ...fields }),
+          Object.keys(texts(old)),
+          old.translationMeta,
+          locales,
+        );
+        const saved = await tx.article.update({
+          where: { id },
+          data: {
+            ...fields,
+            seo: fields.seo as unknown as Prisma.InputJsonValue,
+            translationMeta: meta as unknown as Prisma.InputJsonValue,
+            editorialDraft: {
+              baseVersion: old.version + 1,
+              draftVersion: draft.draftVersion + 1,
+              fields: null,
+            },
+            version: { increment: 1 },
+            updatedBy: actor.adminId,
+          },
+        });
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'article.draft.apply',
+            resourceType: 'articles',
+            resourceId: id,
+            before: { ...articleDraftFields(old), version: old.version },
+            after: { ...articleDraftFields(saved), version: saved.version },
+          },
+          tx,
+        );
+        await this.translations.prepareAuto(tx, 'ARTICLE', id, actor);
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    await this.changed(row);
+    await this.translations.wake();
     return this.adminView(row);
   }
   async adminList(q: AdminArticleQueryDto) {
@@ -122,6 +301,7 @@ export class Articles implements OnApplicationBootstrap {
     actor: AuditActor,
     id?: string,
   ) {
+    assertEditorFields(p, 'article', input, !id);
     const locales = await this.db.client.locale.findMany(),
       defaultLocale = locales.find((l) => l.isDefault)!.code;
     for (const field of ['title', 'summary', 'content'] as const)
@@ -158,13 +338,23 @@ export class Articles implements OnApplicationBootstrap {
             old = await tx.article.findUnique({ where: { id } });
             if (!old) throw new BizException('NOT_FOUND');
             if (old.deletedAt) throw new BizException('INVALID_STATE_TRANSITION');
+            assertArticleEditable(old.status, p.permissions);
+            if (old.status === 'PUBLISHED' && !p.permissions.includes('article:write'))
+              throw new BizException('FORBIDDEN', 403, { reason: 'USE_EDITORIAL_DRAFT' });
             if (old.version !== (input as ArticlePatchDto).version)
               throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
           }
           oldRow = old;
           const categoryCode = input.categoryCode ?? old!.categoryCode;
           await tx.$queryRaw`SELECT code FROM article_categories WHERE code=${categoryCode} FOR UPDATE`;
-          if (!(await tx.articleCategory.findUnique({ where: { code: categoryCode } })))
+          const category = await tx.articleCategory.findUnique({ where: { code: categoryCode } });
+          if (
+            !id &&
+            !p.permissions.includes('article:write') &&
+            (category?.channel !== 'NEWS' || !category.enabled)
+          )
+            throw new BizException('FORBIDDEN');
+          if (!category)
             throw new BizException('VALIDATION_FAILED', 400, [
               { field: 'categoryCode', message: 'Category not found' },
             ]);
@@ -179,7 +369,13 @@ export class Articles implements OnApplicationBootstrap {
             seasonId = season.id;
           }
           if (input.coverFileId)
-            await this.files.reference(tx, p, input.coverFileId, ['CONTENT_IMAGE']);
+            await this.files.reference(
+              tx,
+              p,
+              input.coverFileId,
+              ['CONTENT_IMAGE'],
+              old?.coverFileId ? [old.coverFileId] : [],
+            );
           const title = { ...((old?.title ?? {}) as LText), ...input.title },
             summary = { ...((old?.summary ?? {}) as LText), ...input.summary },
             content = {
@@ -261,8 +457,8 @@ export class Articles implements OnApplicationBootstrap {
               action: old ? 'article.update' : 'article.create',
               resourceType: 'articles',
               resourceId: saved.id,
-              before: old ?? undefined,
-              after: saved,
+              before: old ? withoutArticleDraft(old) : undefined,
+              after: withoutArticleDraft(saved),
             },
             tx,
           );
@@ -277,7 +473,13 @@ export class Articles implements OnApplicationBootstrap {
     await this.changed(row, oldRow);
     return this.adminView(row);
   }
-  async publish(id: string, scheduledAt: string | undefined, actor: AuditActor) {
+  async publish(
+    id: string,
+    scheduledAt: string | undefined,
+    actor: AuditActor,
+    principal: Principal,
+    expectedVersion?: number,
+  ) {
     const at = scheduledAt ? new Date(scheduledAt) : null;
     if (at && at <= new Date()) throw new BizException('VALIDATION_FAILED');
     const row = await this.db.client.$transaction(
@@ -285,6 +487,7 @@ export class Articles implements OnApplicationBootstrap {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
         const old = await tx.article.findUnique({ where: { id } });
         if (!old || old.deletedAt) throw new BizException('NOT_FOUND');
+        assertContentPublishVersion(principal, 'article', old.version, expectedVersion);
         const locales = await tx.locale.findMany();
         validateLText(old.title, locales, true, 'title');
         validateLText(old.content, locales, true, 'content');
@@ -318,12 +521,18 @@ export class Articles implements OnApplicationBootstrap {
     await this.translations.wake();
     return this.adminView(row);
   }
-  async action(id: string, action: 'offline' | 'delete' | 'restore', actor: AuditActor) {
+  async action(
+    id: string,
+    action: 'offline' | 'delete' | 'restore',
+    actor: AuditActor,
+    p: Principal,
+  ) {
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
         const old = await tx.article.findUnique({ where: { id } });
         if (!old) throw new BizException('NOT_FOUND');
+        assertArticleEditable(old.status, p.permissions);
         if (action === 'restore' ? !old.deletedAt : !!old.deletedAt)
           throw new BizException('INVALID_STATE_TRANSITION');
         const data: Prisma.ArticleUpdateInput =
@@ -354,7 +563,7 @@ export class Articles implements OnApplicationBootstrap {
     await this.changed(row);
     return this.adminView(row);
   }
-  async sort(items: { id: string; sort: number }[], actor: AuditActor) {
+  async sort(items: { id: string; sort: number }[], actor: AuditActor, p: Principal) {
     const rows = await this.db.client.$transaction(
       async (tx) => {
         const changed: Article[] = [];
@@ -362,6 +571,7 @@ export class Articles implements OnApplicationBootstrap {
           await tx.$queryRaw`SELECT id FROM articles WHERE id=${item.id} FOR UPDATE`;
           const row = await tx.article.findUnique({ where: { id: item.id } });
           if (!row || row.deletedAt) throw new BizException('NOT_FOUND');
+          assertArticleEditable(row.status, p.permissions);
           changed.push(
             await tx.article.update({
               where: { id: item.id },

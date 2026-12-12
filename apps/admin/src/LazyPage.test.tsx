@@ -5,13 +5,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { menuLeaves } from './menu';
 import { lazyPage, shouldResetScroll } from './LazyPage';
 
-const { createRouter, loaded } = vi.hoisted(() => ({
+const { createRouter, loaded, editorLoaded } = vi.hoisted(() => ({
   createRouter: vi.fn<(routes: RouteObject[]) => void>(),
   loaded: vi.fn(),
+  editorLoaded: vi.fn(),
 }));
 vi.mock('react-router', () => ({ createBrowserRouter: createRouter }));
 vi.mock('react-router/dom', () => ({ RouterProvider: () => null }));
 vi.mock('antd', () => ({ Space: 'span', Spin: 'span' }));
+vi.mock('@ant-design/pro-components', () => ({ PageContainer: 'section' }));
+vi.mock('./content/RichTextEditor', () => {
+  editorLoaded();
+  return { RichTextEditor: ({ value }: { value?: string }) => <div>{value}</div> };
+});
 vi.mock('./api', () => ({ queryClient: {} }));
 vi.mock('./auth', () => ({
   AuthProvider: () => null,
@@ -77,5 +83,16 @@ describe('admin route loading', () => {
     expect(shouldResetScroll('/orders', '/orders', '', 'REPLACE')).toBe(false);
     expect(shouldResetScroll('/orders', '/messages', '#message', 'PUSH')).toBe(false);
     expect(shouldResetScroll('/orders', '/messages', '', 'POP')).toBe(false);
+  });
+
+  it('loads the results workspace and shared form modules without requesting the rich text editor', async () => {
+    await import('./management/results/ResultsDesk');
+    await import('./events/EventFields');
+    await import('./management/Fields');
+    const { RichTextEditor } = await import('./content/LazyRichTextEditor');
+    expect(editorLoaded).not.toHaveBeenCalled();
+    expect(await html(<RichTextEditor value="stored HTML" />)).toContain('stored HTML');
+    expect(await html(<RichTextEditor value="updated HTML" />)).toContain('updated HTML');
+    expect(editorLoaded).toHaveBeenCalledTimes(1);
   });
 });

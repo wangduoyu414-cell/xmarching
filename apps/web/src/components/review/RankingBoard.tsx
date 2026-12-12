@@ -1,8 +1,10 @@
+import { ResultTeamLink } from './ResultTeamLink';
 import { clsx } from 'clsx';
 import { Heart, Lock } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { RankingView } from '@/lib/types';
+import { OfficialBoard } from './OfficialBoard';
 import { CountryFlag } from '../brand/CountryFlag';
 
 type Entry = RankingView['entries'][number];
@@ -54,13 +56,13 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
                   {work.title}
                 </Link>
               ) : entry.team ? (
-                <Link
-                  href={`/teams/${entry.team.slug}`}
+                <ResultTeamLink
+                  team={entry.team}
                   className="flex items-center gap-2 truncate font-medium text-navy hover:underline"
                 >
                   <CountryFlag code={entry.team.countryCode} />
                   <span className="truncate">{entry.team.name}</span>
-                </Link>
+                </ResultTeamLink>
               ) : null}
               {work?.team && (
                 <span className="flex items-center gap-1.5 truncate text-xs text-muted">
@@ -106,104 +108,13 @@ function ColumnBoard({ view, entries }: { view: RankingView; entries: Entry[] })
   );
 }
 
-const PODIUM = [
-  { place: 2, height: 'h-20', tone: 'from-[#c9c9c9] to-[#8f8f8f]' },
-  { place: 1, height: 'h-28', tone: 'from-[#e3c27a] to-[#a8792f]' },
-  { place: 3, height: 'h-14', tone: 'from-[#d39a68] to-[#8a5a33]' },
-] as const;
-
-/** 官方成绩：前三名站上领奖台（金银铜），其余列表显示最近成绩、近三场平均和场次 */
-function OfficialBoard({ entries }: { entries: Entry[] }) {
-  const t = useTranslations('review');
-  const format = useFormatter();
-  const score = (value: number | undefined) =>
-    value === undefined ? '—' : format.number(value, { maximumFractionDigits: 2 });
-  const remaining = entries.filter((entry) => entry.rank > 3);
-  return (
-    <div>
-      <div className="mx-auto grid max-w-xl grid-cols-3 items-end gap-3">
-        {PODIUM.map(({ place, height, tone }) => {
-          const winners = entries.filter((entry) => entry.rank === place);
-          if (!winners.length) return <div key={place} />;
-          return (
-            <div key={place} className="text-center">
-              {winners.map((entry) => (
-                <div key={entry.team?.id ?? entry.team?.slug}>
-                  {entry.team && (
-                    <Link
-                      href={`/teams/${entry.team.slug}`}
-                      className="mb-2 block text-sm font-medium text-navy hover:underline"
-                    >
-                      <CountryFlag code={entry.team.countryCode} className="mr-1.5" />
-                      {entry.team.name}
-                    </Link>
-                  )}
-                  <p className="score-reveal mb-2 font-num text-xl text-navy">
-                    {score(entry.latestScore)}
-                  </p>
-                </div>
-              ))}
-              <div
-                className={clsx(
-                  'grid place-items-center bg-gradient-to-b font-num text-3xl text-navy-deep',
-                  height,
-                  tone,
-                )}
-              >
-                {place}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {remaining.length > 0 && (
-        <table className="mt-8 w-full text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-xs text-muted">
-              <th className="py-2 font-normal">{t('rank')}</th>
-              <th className="py-2 font-normal">{t('team')}</th>
-              <th className="py-2 text-right font-normal">{t('latestScore')}</th>
-              <th className="hidden py-2 text-right font-normal sm:table-cell">{t('avgLast3')}</th>
-              <th className="hidden py-2 text-right font-normal sm:table-cell">
-                {t('eventsCount')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {remaining.map((entry) => (
-              <tr key={`${entry.rank}-${entry.team?.id}`} className="border-b border-line">
-                <td className="py-2.5 font-num text-muted">{entry.rank}</td>
-                <td className="py-2.5">
-                  {entry.team && (
-                    <Link href={`/teams/${entry.team.slug}`} className="text-navy hover:underline">
-                      <CountryFlag code={entry.team.countryCode} className="mr-1.5" />
-                      {entry.team.name}
-                    </Link>
-                  )}
-                </td>
-                <td className="py-2.5 text-right font-num text-navy">{score(entry.latestScore)}</td>
-                <td className="hidden py-2.5 text-right font-num text-muted sm:table-cell">
-                  {score(entry.avgLast3)}
-                </td>
-                <td className="hidden py-2.5 text-right font-num text-muted sm:table-cell">
-                  {entry.eventsCount ?? '—'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-}
-
-/** 三种榜单分开展示（docs/04 §5.4）：人气榜（投票）、点赞榜、官方成绩 */
+/** 三种榜单分开展示：人气榜（投票）、点赞榜、官方成绩 */
 export function RankingBoard({ view, limit }: { view: RankingView; limit?: number }) {
   const t = useTranslations('review');
   const entries = limit ? view.entries.slice(0, limit) : view.entries;
   if (entries.length === 0) return <p className="py-6 text-sm text-muted">{t('rankingEmpty')}</p>;
   return view.type === 'OFFICIAL' ? (
-    <OfficialBoard entries={entries} />
+    <OfficialBoard entries={entries} sortBy={view.officialSortBy} />
   ) : (
     <ColumnBoard view={view} entries={entries} />
   );

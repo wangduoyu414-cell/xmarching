@@ -36,7 +36,7 @@ const PHOTOS = [
 
 /**
  * 教育（基础文案新增的服务入口）：回答“在哪里学、学什么、跟谁学”——实训基地、走进基地、
- * 声部图鉴、师资培训与最新培训信息（docs/04 §5.7）。
+ * 声部图鉴、师资培训与最新培训信息。
  */
 export default async function EducationPage({ params }: Props) {
   const { locale } = await params;

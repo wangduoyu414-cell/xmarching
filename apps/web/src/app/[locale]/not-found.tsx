@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Regroup } from '@/components/brand/Regroup';
 
-/** 404“队形走散了”（docs/04 §4）：散落的点阵，点“归队”聚回 X 后回到首页 */
+/** 404“队形走散了”：散落的点阵，点“归队”聚回 X 后回到首页 */
 export default function NotFound() {
   const t = useTranslations('pages');
   return (

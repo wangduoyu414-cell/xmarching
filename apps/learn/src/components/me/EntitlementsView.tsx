@@ -1,7 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { TaskReturn } from './TaskReturn';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
@@ -10,7 +11,7 @@ import { CompleteProfile } from './CompleteProfile';
 import { isPastDue } from '@/lib/homework';
 import { useCourses } from '@/lib/learn';
 import { payMethod, runPayment, yuan } from '@/lib/pay';
-import { useMe } from '@/lib/session';
+import { taskOrder, useMe } from '@/lib/session';
 
 const SOURCE: Record<string, string> = {
   GROUP: '学校或乐团开通',
@@ -32,24 +33,30 @@ const DATE = new Intl.DateTimeFormat('zh-CN', {
 });
 
 /** 开通与兑换码（09 §2.2 `/learn/me/entitlements`）：兑换码、已开通的课程和有效期、学堂订单 */
-export function EntitlementsView() {
+export function EntitlementsView({ orderId: requested }: { orderId?: string }) {
+  const orderId = taskOrder(requested);
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const courses = useCourses();
   const paymentAvailable = canPay(useFeatures().data, 'learning');
   const entitlements = useQuery({
-    queryKey: ['entitlements'],
+    queryKey: ['entitlements', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/entitlements')),
     enabled: Boolean(me),
   });
   const orders = useQuery({
-    queryKey: ['learn-orders'],
+    queryKey: ['learn-orders', me?.id],
     refetchInterval: (q) =>
       q.state.data?.items.some((item) => item.status === 'PENDING_PAYMENT') ? 5000 : false,
     queryFn: () =>
       call(() => api.GET('/api/v1/me/learn-orders', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
   });
+  const selectedOrder = useRef<HTMLLIElement>(null);
+  const found = orders.isSuccess && orders.data.items.some((o) => o.id === orderId);
+  useEffect(() => {
+    if (found) selectedOrder.current?.focus();
+  }, [found, orderId]);
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
@@ -94,7 +101,7 @@ export function EntitlementsView() {
 
   return (
     <main className="pb-8">
-      <AppBar title="开通与兑换码" back="/me" />
+      <AppBar title="开通与兑换码" back="/me" right={<TaskReturn />} />
       {loading ? (
         <Skeleton rows={3} />
       ) : !me ? (
@@ -167,11 +174,22 @@ export function EntitlementsView() {
             )}
           </Section>
 
-          {(orders.data?.items.length ?? 0) > 0 && (
+          {orders.isError && (
+            <ErrorState error={orders.error} retry={() => void orders.refetch()} />
+          )}
+          {orderId && orders.isSuccess && !found && (
+            <p className="mx-4 mt-4 text-sm text-muted">当前账号的近期订单中没有这笔记录。</p>
+          )}
+          {orders.isSuccess && orders.data.items.length > 0 && (
             <Section title="学堂订单">
               <ul className="space-y-2">
                 {orders.data!.items.map((o) => (
-                  <li key={o.id} className="card-flat px-4 py-3">
+                  <li
+                    key={o.id}
+                    ref={o.id === orderId ? selectedOrder : undefined}
+                    tabIndex={o.id === orderId ? -1 : undefined}
+                    className="card-flat scroll-mt-32 px-4 py-3 focus:outline-2 focus:outline-navy"
+                  >
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="font-semibold">
                         {o.packageName} · {o.months} 个月

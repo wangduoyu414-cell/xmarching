@@ -44,7 +44,6 @@ import {
   clientToField,
   deletePerformer,
   deleteSet,
-  drillWarnings,
   getField,
   getSets,
   isEditableWorkStatus,
@@ -66,6 +65,10 @@ import {
   type SnapMode,
 } from './drill-model';
 import { RevisionPanel } from './RevisionPanel';
+import { DrillWarnings } from './DrillWarnings';
+import { PersonalCueSheet } from './PersonalCueSheet';
+import { TeachingMappingPanel } from './TeachingMappingPanel';
+import { drillWarnings } from './drill-warnings';
 import { revisionScope } from './drill-revisions';
 import { readRevision } from './drill-comparison';
 
@@ -306,12 +309,12 @@ function EditorInner({ userId }: { userId: string }) {
     return () => clearTimeout(timer);
   }, [raw, storageKey]);
 
-  const showChange = (setId?: string, performerId?: string) => {
+  const locate = (setId?: string, performerId?: string, comparison = false) => {
     const index = sets.findIndex((set) => set.id === setId);
     if (index >= 0) setSetIndex(index);
     setSelected(performerId ? [performerId] : []);
     setFocused(performerId ?? null);
-    setLookingAt(true);
+    setLookingAt(comparison);
     requestAnimationFrame(() => {
       const target = performerId ? positionRef.current : setBarRef.current;
       (target ?? setBarRef.current)?.scrollIntoView({ block: 'center' });
@@ -535,6 +538,16 @@ function EditorInner({ userId }: { userId: string }) {
     null;
   const focusedPos =
     focusedPerformer && currentSet ? focusedPerformer.positions[currentSet.id] : undefined;
+  const missing =
+    !focusedPos && focusedPerformer && currentSet
+      ? warnings.find(
+          (w) =>
+            w.kind === 'missing' &&
+            w.performerId === focusedPerformer.id &&
+            w.setId === currentSet.id,
+        )
+      : undefined;
+  const estimate = missing?.kind === 'missing' ? missing.estimate : undefined;
 
   const bounds = viewBounds(field, VIEW_PAD);
   const gridLines = useMemo(() => {
@@ -850,7 +863,7 @@ function EditorInner({ userId }: { userId: string }) {
               key={scope}
               scope={scope}
               raw={raw}
-              onLocate={showChange}
+              onLocate={(setId, performerId) => locate(setId, performerId, true)}
               onRestore={(next) => {
                 commit(next);
                 setSetIndex(0);
@@ -1426,10 +1439,17 @@ function EditorInner({ userId }: { userId: string }) {
                     {currentSet.id}
                     {selected.length > 1 ? `，共选中 ${selected.length} 人` : ''}
                   </p>
+                  {!focusedPos && (
+                    <p className="mt-1 text-sm text-muted">
+                      {estimate
+                        ? '点位缺失。下方是预览推算值，核对并应用坐标后才会写入。'
+                        : '此人没有可参考的站位，请输入实际坐标。'}
+                    </p>
+                  )}
                   <NumericEditor
-                    key={`${focusedPerformer.id}-${currentSet.id}`}
+                    key={JSON.stringify([focusedPerformer.id, currentSet.id, focusedPos, estimate])}
                     performerId={focusedPerformer.id}
-                    pos={focusedPos}
+                    pos={focusedPos ?? estimate}
                     onApply={(point) =>
                       commit(setPosition(raw, currentSet.id, focusedPerformer.id, point))
                     }
@@ -1523,43 +1543,15 @@ function EditorInner({ userId }: { userId: string }) {
                 </p>
               )}
             </section>
-            <section className="card px-4 py-3 text-sm" aria-label="队形提示">
-              <p className="title text-base">提示（只提醒，不阻止保存）</p>
-              {warnings.length === 0 ? (
-                <p className="mt-1 text-muted">
-                  没有发现可能相撞或步子太大的地方。相撞指任意时刻两人距离小于 0.6
-                  米；步子太大指每拍走超过 1.2 米。
-                </p>
-              ) : (
-                <ul className="mt-1 space-y-1">
-                  {warnings.slice(0, 12).map((warning, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span
-                        className="tag mt-0.5 shrink-0"
-                        style={{
-                          ['--tag' as string]:
-                            warning.kind === 'collision'
-                              ? 'var(--color-zhu)'
-                              : 'var(--color-teng-text)',
-                        }}
-                      >
-                        {warning.kind === 'collision' ? '可能相撞' : '步子太大'}
-                      </span>
-                      <span>
-                        {warning.kind === 'collision'
-                          ? `${warning.a} 与 ${warning.b} 在 Set ${warning.fromSetId}→${warning.toSetId} 之间第 ${warning.atBeat} 拍附近只有 ${warning.distanceM} 米`
-                          : `${warning.performerId} 在 Set ${warning.fromSetId}→${warning.toSetId} 每拍走 ${warning.perBeatM} 米`}
-                      </span>
-                    </li>
-                  ))}
-                  {warnings.length > 12 && (
-                    <li className="text-muted">
-                      还有 {warnings.length - 12} 条提示，修前面的再看。
-                    </li>
-                  )}
-                </ul>
-              )}
-            </section>
+            {parsed.ok && sets.length > 0 && performers.length > 0 && (
+              <DrillWarnings warnings={warnings} onLocate={locate} />
+            )}
+            {parsed.ok && sets.length > 0 && performers.length > 0 && (
+              <PersonalCueSheet timeline={parsed.data} />
+            )}
+            {parsed.ok && sets.length > 0 && performers.length > 0 && (
+              <TeachingMappingPanel raw={raw} userId={userId} />
+            )}
           </div>
         </div>
       </div>
@@ -1603,8 +1595,8 @@ function NumericEditor({
   pos: Point | undefined;
   onApply: (point: Point) => void;
 }) {
-  const [xText, setXText] = useState(() => (pos ? String(snapValue(pos[0], 'off')) : '0'));
-  const [yText, setYText] = useState(() => (pos ? String(snapValue(pos[1], 'off')) : '0'));
+  const [xText, setXText] = useState(() => (pos ? String(snapValue(pos[0], 'off')) : ''));
+  const [yText, setYText] = useState(() => (pos ? String(snapValue(pos[1], 'off')) : ''));
   const valid =
     Number.isFinite(Number(xText)) &&
     xText.trim() !== '' &&
@@ -1622,7 +1614,7 @@ function NumericEditor({
         x（米，右正）
         <input
           type="number"
-          step={0.1}
+          step="any"
           inputMode="decimal"
           aria-label={`${performerId} 的 x 坐标（米）`}
           value={xText}
@@ -1634,7 +1626,7 @@ function NumericEditor({
         y（米，朝看台正）
         <input
           type="number"
-          step={0.1}
+          step="any"
           inputMode="decimal"
           aria-label={`${performerId} 的 y 坐标（米）`}
           value={yText}

@@ -1,3 +1,5 @@
+import { assertContentPublishVersion } from './editor-policy';
+import { Principal } from '../auth/sessions';
 import { Translations } from './translations';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -111,12 +113,13 @@ export class Pages {
     await this.changed(key);
     return this.adminView(row);
   }
-  async publish(key: string, input: PagePublishDto, actor: AuditActor) {
+  async publish(key: string, input: PagePublishDto, actor: AuditActor, principal: Principal) {
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT \`key\` FROM pages WHERE \`key\`=${key} FOR UPDATE`;
         const old = await tx.page.findUnique({ where: { key } });
         if (!old) throw new BizException('NOT_FOUND');
+        assertContentPublishVersion(principal, 'page', old.version, input.expectedVersion);
         const locales = await tx.locale.findMany();
         validateLText(old.title, locales, true, 'title');
         validateLText(old.content, locales, true, 'content');

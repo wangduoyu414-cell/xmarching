@@ -16,12 +16,14 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, Suspense, useContext, useEffect, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import type { Me } from '@/lib/client';
 import { useMe } from '@/lib/session';
 import { Alert } from '../ui/form';
 import { useSite } from '../providers/AppProviders';
+import { AccountLink } from './AccountLink';
 
 const CurrentUser = createContext<Me | null>(null);
 
@@ -56,6 +58,21 @@ export function useMeSections() {
   );
 }
 
+function TaskReturn() {
+  const sources = useSearchParams().getAll('from');
+  const from = sources.length === 1 ? sources[0] : null;
+  const t = useTranslations('tasks');
+  const className =
+    'mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4';
+  if (from !== 'learn-me' && from !== 'web-me') return null;
+  const academy = from === 'learn-me';
+  return (
+    <AccountLink className={className} href={academy ? '/learn/me#tasks' : '/me#tasks'}>
+      {academy ? t('backLearn') : t('backWeb')}
+    </AccountLink>
+  );
+}
+
 /** 需要登录：未登录跳到登录页，登录后回到原页面 */
 export function MeShell({ children }: { children: ReactNode }) {
   const t = useTranslations('me');
@@ -82,7 +99,7 @@ export function MeShell({ children }: { children: ReactNode }) {
   const restricted = me.status === 'DELETION_PENDING' && pathname !== '/me';
 
   return (
-    <CurrentUser.Provider value={me}>
+    <CurrentUser.Provider key={me.id} value={me}>
       <div className="container-content grid gap-8 py-8 md:py-12 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label={t('title')} className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           <ul className="flex gap-1 lg:flex-col">
@@ -108,6 +125,11 @@ export function MeShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
         <div className="min-w-0">
+          {pathname !== '/me' && (
+            <Suspense fallback={null}>
+              <TaskReturn />
+            </Suspense>
+          )}
           {restricted ? <Alert tone="warning">{t('restrictedDuringDeletion')}</Alert> : children}
         </div>
       </div>

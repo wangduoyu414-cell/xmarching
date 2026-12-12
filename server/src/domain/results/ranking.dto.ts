@@ -31,6 +31,11 @@ export class RankingEntryDto {
 }
 export class RankingViewDto {
   @ApiProperty({ enum: ['POPULAR', 'LIKES', 'OFFICIAL'] }) type!: string;
+  @ApiPropertyOptional({
+    enum: ['LATEST', 'AVG_LAST_3'],
+    description: 'OFFICIAL only. Ranks and ties use latestScore or avgLast3 respectively.',
+  })
+  officialSortBy?: 'LATEST' | 'AVG_LAST_3';
   @ApiProperty({ type: RankingCampaignDto, nullable: true }) campaign!: RankingCampaignDto | null;
   @ApiProperty({ type: WorkSeasonDto, nullable: true }) season!: WorkSeasonDto | null;
   @ApiProperty({ type: RankingDivisionDto, nullable: true }) division!: RankingDivisionDto | null;

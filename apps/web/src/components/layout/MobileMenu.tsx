@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useMe, useSession } from '@/lib/session';
 import type { SiteLocale } from '@/lib/types';
+import { SiteLoginLink } from '../account/SiteLoginLink';
 import { DrillX } from '../brand/DrillX';
 import { useCurrency } from '../CurrencyProvider';
 import { isActive, type NavItem } from './NavLinks';
@@ -15,7 +16,7 @@ import { useChangeLocale, useSwitchableLocales } from './PreferenceMenus';
 
 const chip = (active: boolean) =>
   clsx(
-    'rounded border px-3 py-1.5 text-sm',
+    'min-h-11 rounded border px-3 py-1.5 text-sm',
     active ? 'border-navy bg-navy text-white' : 'border-line text-ink hover:border-navy',
   );
 
@@ -36,7 +37,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
-        className="header-menu rounded p-2 text-ink hover:text-navy"
+        className="header-menu min-h-11 min-w-11 rounded p-2 text-ink hover:text-navy"
         aria-label={t('menu')}
       >
         <Menu className="size-6" aria-hidden="true" />
@@ -50,7 +51,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               {t('main')}
             </Dialog.Title>
             <Dialog.Close
-              className="rounded p-2 text-muted hover:text-ink"
+              className="grid size-11 shrink-0 place-items-center rounded text-muted hover:text-ink"
               aria-label={t('closeMenu')}
             >
               <X className="size-5" aria-hidden="true" />
@@ -141,13 +142,12 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
             </div>
           ) : (
             <div className="mt-8 grid gap-3">
-              <Link
-                href="/login"
+              <SiteLoginLink
                 onClick={() => setOpen(false)}
                 className="rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
               >
                 {t('login')}
-              </Link>
+              </SiteLoginLink>
             </div>
           )}
         </Dialog.Content>

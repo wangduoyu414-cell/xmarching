@@ -10,12 +10,15 @@ import { managedTasks } from '@/lib/homework-pages';
 import { dueText, HOMEWORK_KIND } from '@/lib/homework';
 import type { WorkScope } from '@/lib/teach';
 import { RowLink } from './TeachHome';
+import { useMe } from '@/lib/session';
 
 /** 本团（或本营）的作业：进行中的在前；布置新作业 */
 export function HomeworkPanel({ scope }: { scope: WorkScope }) {
+  const { me } = useMe();
   const homework = useQuery({
-    queryKey: ['homework', 'manage', scope.type, scope.id],
+    queryKey: ['homework', 'manage', scope.type, scope.id, me?.id],
     queryFn: ({ signal }) => managedTasks(scope, signal),
+    enabled: Boolean(me),
   });
   const items = [...(homework.data?.items ?? [])].sort(
     (a, b) =>

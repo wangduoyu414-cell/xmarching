@@ -50,12 +50,13 @@ export function HomeworkDetail({
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const homework = useQuery({
-    queryKey: ['homework', id],
-    queryFn: () => call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } } })),
+    queryKey: ['homework', id, me?.id],
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } }, signal })),
     enabled: Boolean(me),
   });
   const submissions = useQuery({
-    queryKey: ['submissions', 'manage', 'homework', id],
+    queryKey: ['submissions', 'manage', 'homework', id, me?.id],
     queryFn: ({ signal }) => submissionsFor(id, false, signal),
     enabled: Boolean(me),
   });

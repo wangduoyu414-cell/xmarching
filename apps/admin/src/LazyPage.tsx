@@ -1,5 +1,6 @@
 import { Button, Result, Space, Spin } from 'antd';
-import { Component, lazy, Suspense, useLayoutEffect, useRef, type FunctionComponent } from 'react';
+import { useLayoutEffect, useRef, type FunctionComponent } from 'react';
+import { lazyComponent } from './components/lazyComponent';
 import { useLocation, useNavigationType } from 'react-router';
 import { useI18n } from './i18n';
 
@@ -39,39 +40,9 @@ function PageFailure({ retry }: { retry: () => void }) {
   );
 }
 
-class PageImportError extends Error {}
-
-/** Call at module scope. Authentication and permission guards run before the page import. */
+/** Only rendered after the route's authentication and permission checks. */
 export function lazyPage<P extends object>(load: () => Promise<FunctionComponent<P>>) {
-  async function importPage(): Promise<{ default: FunctionComponent<P> }> {
-    try {
-      return { default: await load() };
-    } catch (cause) {
-      // React.lazy caches a rejected promise. The retry button and the next
-      // visit both need a new lazy object; successful pages stay cached.
-      Page = lazy(importPage);
-      throw new PageImportError('Page import failed', { cause });
-    }
-  }
-
-  let Page = lazy(importPage);
-  return class LazyPage extends Component<P, { failed: boolean; active: typeof Page }> {
-    state = { failed: false, active: Page };
-    static getDerivedStateFromError(error: unknown) {
-      if (!(error instanceof PageImportError)) throw error;
-      return { failed: true };
-    }
-    render() {
-      if (this.state.failed)
-        return <PageFailure retry={() => this.setState({ failed: false, active: Page })} />;
-      const Current = this.state.active;
-      return (
-        <Suspense fallback={<LoadingPage />}>
-          <Current {...this.props} />
-        </Suspense>
-      );
-    }
-  };
+  return lazyComponent(load, LoadingPage, PageFailure);
 }
 
 export function shouldResetScroll(previous: string, next: string, hash: string, action: string) {

@@ -21,6 +21,8 @@ COPY packages/image-editor packages/image-editor
 COPY packages/timeline packages/timeline
 
 FROM dependencies AS web-build
+ARG LEARN_ORIGIN=http://learn:3081
+ENV LEARN_ORIGIN=$LEARN_ORIGIN
 ARG API_ORIGIN=http://server:3000
 ARG SITE_ORIGIN
 ARG SITE_NOINDEX=false
@@ -57,6 +59,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3081 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=learn-build --chown=node:node /app/apps/learn/.next/standalone ./
 COPY --from=learn-build --chown=node:node /app/apps/learn/.next/static ./apps/learn/.next/static
+COPY --from=learn-build --chown=node:node /app/apps/learn/public ./apps/learn/public
 USER node
 EXPOSE 3081
 CMD ["node", "apps/learn/server.js"]

@@ -8,7 +8,29 @@ import {
   parseTeachTab,
   TEACH_TAB_KEYS,
   teachQuery,
+  teachingScope,
+  teachingTarget,
 } from './teach';
+
+it('空、重复、团营混合深链保留失效状态，只有未传目标才能初选', () => {
+  expect(teachingTarget({})).toBeUndefined();
+  expect(teachingTarget({ team: '' })).toBe('INVALID');
+  expect(teachingTarget({ team: ['one', 'two'] })).toBe('INVALID');
+  expect(teachingTarget({ team: 'one', camp: 'two' })).toBe('INVALID');
+  expect(teachingTarget({ team: 'one' })).toBe('TEAM:one');
+});
+
+it('失效深链、撤权和未选择时不自动切换到另一个教学范围', () => {
+  const scopes = workScopes([
+    { scopeType: 'TEAM', scopeId: 'one', role: 'TEAM_COACH' },
+    { scopeType: 'CAMP', scopeId: 'two', role: 'CAMP_HEAD' },
+  ] as never);
+  expect(teachingScope(scopes, 'TEAM:missing')).toBeUndefined();
+  expect(teachingScope(scopes, null)).toBeUndefined();
+  expect(teachingScope(scopes, 'TEAM:one')?.id).toBe('one');
+  expect(teachingScope(scopes.slice(1), 'TEAM:one')).toBeUndefined();
+  expect(teachingScope(scopes, 'TEAM:two')).toBeUndefined();
+});
 
 it('声部长单独不能布置作业，兼任教练时不受接口顺序影响', () => {
   const roles = [

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { PERMISSION_GROUPS, PERMISSIONS } from './permissions';
 
 describe('permissions', () => {
-  it('保留原 63 个权限并加入生态基础模块的读写权限，没有重复', () => {
-    expect(PERMISSIONS).toHaveLength(65);
-    expect(new Set(PERMISSIONS).size).toBe(65);
+  it('保留原权限并加入独立的日常编辑授权，没有重复', () => {
+    expect(PERMISSIONS).toHaveLength(73);
+    expect(new Set(PERMISSIONS).size).toBe(73);
+    expect(PERMISSIONS).toContain('file:content');
+    expect(PERMISSIONS).toContain('page:ABOUT_INTRO:publish');
     expect(PERMISSIONS).toContain('ecosystem_foundation:read');
     expect(PERMISSIONS).toContain('ecosystem_foundation:write');
   });

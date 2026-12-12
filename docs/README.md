@@ -1,24 +1,27 @@
-# 文档导航
+# XMarching 文档
 
-| 要做的事 | 先读 | 如何判断有效范围 |
+[项目与本地启动](../README.md) · [现有功能](current.md) · [118 项功能清单](catalog.md) · [分批执行计划](plan.md) · [发布与外部验收](release.md)
+
+## 按工作查阅
+
+| 要完成的事 | 从哪里开始 | 交付结果 |
 |---|---|---|
-| 查看官网优化、分排、赛程及成绩修订 | [工作流验收](handoff/workflows-2026-12-11.md) | 核对每个入口的可用范围、版本与权限、迁移和验收证据 |
-| 看前一轮本地交付 | [本地验收记录](handoff/local-acceptance-2026-12-11.md) | 区分自动验证、浏览器模拟、缺失素材和外部验收 |
-| 看最终如何使用 | [16 最终使用与交互全景](16-最终使用与交互全景.md) · [离线交互稿](research/从入团到演出.html) · [功能全图](research/从入团到演出.html#map) | 对照不同角色的一天、跨端操作和各自权限，区分设计目标与当前实现 |
-| 看行业产品怎样解决相同问题 | [15 行业产品与开源项目对照研究](15-行业产品与开源项目对照研究.md) · [同拍对照原型](research/同一拍的两次提交.html) | 比较产品机制、源码、复现样本与取舍，区别设计建议和已上线能力 |
-| 继续做产品 | [14 设计与体验推进计划](14-设计与体验推进计划.md) | 按用户路径、页面状态和成功标准排期 |
-| 查看设计依据 | [09 最终站点说明](09-最终站点说明-v4.md) · [日场样张](09-附-日场视觉样张.html) | 视觉与产品定位沿用日场方向，交互细节以最新任务决策为准 |
-| 对照任务 | [48 张卡片](handoff/agent-plan/README.md#7-卡片索引) · [历史工作包](handoff/build-tracker.md) | 卡片正文记录立项时的现状。状态与未验项目看索引和验收记录 |
-| 改接口或字段 | [接口日志](../contracts/CHANGELOG.md) · [请求表](handoff/frontend-requests.md) · [数据模型](../server/prisma/schema.prisma) | 从 DTO 导出 OpenAPI，重建类型后联测 |
-| 做展示 | [展示库说明](../deploy/beijing-acceptance/README.md#本机展示库) · [拍摄清单](showcase-videos/README.md) | 仓库中列出的文件名不代表已经交付媒体 |
-| 准备对外开放 | [外部验收与发布卡](handoff/release-checklist.md) | 真实账号、许可、真机、通道和线上环境单独留证 |
+| 了解网站、学堂与后台 | [现有功能与角色](current.md) | 确认公开信息、个人操作和编辑权限 |
+| 选择交付范围 | [按业务查功能](catalog.md)或[按需求查编号](catalog.md#requirements) | 每项都有现状、责任、下一步、验收与页面落点 |
+| 安排开发和联测 | [首版](plan.md#first)、[按需](plan.md#optional)、[补强](plan.md#improve)、[专项](plan.md#special) | 按前置关系选工作包，逐项核代码、测试和停用办法 |
+| 维护独立功能 | [模块边界](current.md#boundaries)与[接口兼容](../contracts/CHANGELOG.md) | 保持单一业务写入口，更新契约与调用端 |
+| 准备运行环境 | [服务端](../server/README.md)、[本地联调](../deploy/LOCAL-FULLSTACK.md)与[独立展示库](../deploy/beijing-acceptance/README.md#本机展示库) | 开发、展示、测试、生产数据分离 |
+| 接收和审核素材 | [授权清单](release.md#assets)、[演示文件](showcase-videos/README.md)、[种子来源](../server/prisma/seed/assets/README.md) | 逐份确认用途、期限、可见范围与撤回人 |
+| 发布与值守 | [北京站](../deploy/beijing-acceptance/README.md)、[运维](../deploy/OPERATIONS.md)、[发布清单](release.md) | 逐入口签收，记录故障恢复与复开条件 |
 
-## 历史资料怎么用
+## 历史原件
 
-[01](01-项目规划.md) 和 [02](02-技术方案与前后端协作.md) 记录项目初衷与技术协作。[03](03-后端执行计划/) 和 [10](10-开发总计划-v1.md) 用于追溯工作包。04 至 08 保留早期视觉、社区提案与交互原型，不能据此认定某个功能已经上线。
+当前行为、实施顺序和外部验收以本页顶部四份文档为准。旧交接记录、研究、演示和素材清单保留原目录。历史交接中的本机路径、私有会话及旧版本链接按原文留存，不能作为现行操作入口。
 
-[11](11-全站真实感演示物料与Muse视频提示词.md) 是素材规划。[12](12-完成后的站点-功能原理与可编辑范围.md) 与 [13](13-完成后的网页结构-交互与各端呼应.md) 描述目标形态。调研、服务器交接和旧截图保留原日期，部署前重新取得状态与版本证据。
+[原件清单](originals.sha256)记录官网和学堂素材、[种子图片与来源](../server/prisma/seed/assets/README.md)、[人物和赛季介绍](../server/prisma/seed/jinbao-2026.json)、[原文档案](../server/prisma/seed/editorial-archive.ts)及历史资料。两分支同名的 15 张图片保留 `fb0607c` 的原网址，`2a84f70` 版本在 [版本目录](../apps/web/public/editions/2a84f70)，现行页面仍引用对应的日场版本。演示视频同时保留[原说明](showcase-videos/original-fb0607c.md)与[核对版](showcase-videos/README.md)。
 
-## 维护约定
+运行 `pnpm check:docs` 时同时[逐项校验](../scripts/check-originals.mjs)原件。图片按字节核对，文本仅统一换行后核对。更新资料请另存新版本，再按授权切换引用。保留文件不代表获准公开。
 
-对用户统一写 XMarching。产品里“学堂”指训练入口，“跟练镜”只提供对照，“节拍与站位示意”用于队形讲解。“已播放”“已交”“待重交”“老师已确认”各有独立含义。调整规则时一起核查页面、通知、服务端限制、契约、自动化用例和本目录指引。
+## 更新规则
+
+现有行为只写在功能介绍，单项范围和状态只改功能清单。工作包维护前置结果、涉及文件和验证顺序。外部条件统一在发布清单复验，运行命令分别放在对应服务手册。更新后从仓库根目录运行 `pnpm check:docs`。

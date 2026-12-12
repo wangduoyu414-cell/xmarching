@@ -1,3 +1,4 @@
+import { resultPublication } from '../registrations/publication';
 import { ulid } from 'ulid';
 import { RedisStore } from '../../infra/redis';
 import { FeedCandidate, rankFeed, feedSection } from './community-ranking';
@@ -472,6 +473,11 @@ export class CommunityContentFeed {
         } else if (r.type === 'RESULT') {
           const result = await tx.eventResult.findFirst({ where: { id: r.id, published: true } });
           if (!result) return null;
+          const publication = (await resultPublication(tx, [result.eventId]))(
+            result.eventId,
+            result.teamId,
+          );
+          if (publication === 'NONE') return null;
           const [team, event] = await Promise.all([
             publicTeam(result.teamId),
             tx.event.findFirst({
@@ -486,7 +492,7 @@ export class CommunityContentFeed {
           item.title = label(team.name) + ' · ' + label(event.name);
           item.excerpt = label(result.awardLabel) || String(result.totalScore);
           item.author = author(label(team.name), 'TEAM');
-          item.cover = await image(team.logoFileId);
+          item.cover = await image(publication === 'NAME' ? null : team.logoFileId);
           item.webHref = prefix + '/events/' + event.slug + '/results';
         } else if (r.type === 'OPPORTUNITY') {
           const o = await tx.opportunity.findFirst({

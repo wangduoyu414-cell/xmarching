@@ -1,10 +1,11 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsIn,
   IsInt,
   IsISO8601,
@@ -212,6 +213,29 @@ export class EventInputDto {
 export class EventPatchDto extends PartialType(EventInputDto, { skipNullProperties: false }) {
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
+export class EventPublishDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) expectedVersion!: number;
+}
+export const EVENT_COPY_FIELDS = ['name', 'summary', 'description', 'coverFileId'] as const;
+export class EventDraftFieldsDto extends PickType(EventInputDto, EVENT_COPY_FIELDS) {}
+export class EventDraftVersionDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) baseVersion!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) @IsInt() @Min(0) draftVersion!: number;
+}
+export class EventDraftSaveDto extends EventDraftVersionDto {
+  @ApiProperty({ type: EventDraftFieldsDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EventDraftFieldsDto)
+  fields!: EventDraftFieldsDto;
+}
+export class EventDraftViewDto extends EventDraftVersionDto {
+  @ApiProperty({ type: 'integer' }) eventVersion!: number;
+  @ApiProperty() hasDraft!: boolean;
+  @ApiProperty({ type: EventDraftFieldsDto }) fields!: EventDraftFieldsDto;
+  @ApiProperty({ type: ContentFileRefDto, nullable: true }) cover!: ContentFileRefDto | null;
+}
 export class AdminEventQueryDto extends CatalogQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
   @ApiPropertyOptional({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] })
@@ -274,6 +298,7 @@ export class EventQueryDto extends PublicContentQueryDto {
   featured?: boolean;
 }
 export class AdminEventDto extends AdminContentDto {
+  @ApiProperty() hasDraft!: boolean;
   @ApiProperty() slug!: string;
   @ApiProperty() seasonId!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } }) name!: Record<

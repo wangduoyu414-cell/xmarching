@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, MaxLength, IsInt, Min } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 import { PlanRecordDto } from './shared.dto';
+import { ScopeAssigneeDto } from './identity.dto';
 import { CompanionCitationDto } from './live.dto';
 export class KnowledgeAskDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) sessionId?: string;
@@ -27,6 +28,10 @@ export class CompanionTurnDto {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 export class CompanionSessionDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: () => ScopeAssigneeDto, isArray: true })
+  handoffRecipients?: ScopeAssigneeDto[];
+  @ApiPropertyOptional()
+  alreadyHandedOff?: boolean;
   @ApiPropertyOptional() lessonId?: string;
   @ApiProperty({ enum: ['LESSON', 'KNOWLEDGE'] }) mode!: string;
   @ApiProperty() status!: string;

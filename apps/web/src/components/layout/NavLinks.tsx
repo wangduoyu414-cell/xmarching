@@ -14,7 +14,7 @@ export function isActive(pathname: string, href: string): boolean {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** 顶部导航：当前栏目下方插一面红色三角旗，其他栏目移入时旗子半透明摆动；“学堂”直接无缝进入 /learn */
+/** 顶部导航：当前栏目下方插一面红色三角旗，其他栏目移入时旗子半透明摆动；“学堂”展示官网介绍，右侧独立入口进入 /learn */
 export function NavLinks({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
   return (

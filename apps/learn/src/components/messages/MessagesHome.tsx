@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
+import { TaskReturn } from '@/components/me/TaskReturn';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
 import { useFeatureAvailable } from '@/lib/features';
@@ -18,7 +19,7 @@ import {
   useImUnread,
   useMyChannels,
 } from '@/lib/im';
-import { useMe } from '@/lib/session';
+import { taskOrigin, useMe } from '@/lib/session';
 import { ChannelThread, ConversationThread } from './ChatThread';
 import { NotificationList, ReadAllButton } from './Notifications';
 
@@ -32,7 +33,7 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
   const { me, loading } = useMe();
   const router = useRouter();
   const unread = useQuery({
-    queryKey: ['unread'],
+    queryKey: ['unread', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/notifications/unread-count')),
     enabled: Boolean(me),
     staleTime: 60_000,
@@ -46,15 +47,17 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
     <main className="pb-8">
       <AppBar
         title="消息"
-        right={(imOn ? tab : 'notices') === 'notices' && count > 0 ? <ReadAllButton /> : null}
+        right={
+          <>
+            <TaskReturn />
+            {(imOn ? tab : 'notices') === 'notices' && count > 0 && <ReadAllButton />}
+          </>
+        }
       />
       {loading ? (
         <Skeleton />
       ) : !me ? (
-        <LoginCard
-          returnPath={'/messages?' + new URLSearchParams(chat ? { tab, chat } : { tab })}
-          body="登录后能和乐团、老师聊天，收到报名、作业、审核结果等通知。"
-        />
+        <LoginCard body="登录后能和乐团、老师聊天，收到报名、作业、审核结果等通知。" />
       ) : (
         <>
           {imOn ? (
@@ -71,9 +74,13 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
                     type="button"
                     role="tab"
                     aria-selected={tab === key}
-                    onClick={() =>
-                      router.replace(key === 'chat' ? '/messages' : '/messages?tab=notices')
-                    }
+                    onClick={() => {
+                      const params = new URLSearchParams();
+                      if (key === 'notices') params.set('tab', key);
+                      const from = taskOrigin(new URLSearchParams(window.location.search));
+                      if (from) params.set('from', from);
+                      router.replace('/messages' + (params.size ? '?' + params : ''));
+                    }}
                     className={clsx(
                       'inline-flex h-9 items-center gap-1.5 rounded-[3px] px-4 text-sm font-semibold',
                       tab === key

@@ -191,6 +191,10 @@ export class PublicWorksQueryDto extends PublicContentQueryDto {
   featured?: boolean;
 }
 export class TeamRefDto {
+  @ApiPropertyOptional({
+    description: 'False when only the name is authorized and no public profile exists',
+  })
+  publicProfile?: boolean;
   @ApiProperty() id!: string;
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;

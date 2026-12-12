@@ -6,7 +6,7 @@ import { RichContent } from '../RichContent';
 
 /**
  * 名人大版面（日场）：大幅圆形肖像带金线，姓名、地区、头衔、专长和简介依次排开。
- * 名人堂首席和人物详情页共用（docs/04 §5.5）。
+ * 名人堂首席和人物详情页共用。
  */
 export function ExpertProfile({
   expert,
