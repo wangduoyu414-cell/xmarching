@@ -120,6 +120,9 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
               : t('refundedNote')}
           </p>
         )}
+        {data.status === 'CANCELLED' && (
+          <PaymentPanel business="ORDER" no={orderNo} amountBase={data.totalBase} readOnly />
+        )}
         {data.status === 'AWAITING_PAYMENT' && (
           <div className="mt-6 border-l-4 border-brass bg-surface p-4 text-sm">
             <p className="font-semibold text-navy">{t('paymentTitle')}</p>

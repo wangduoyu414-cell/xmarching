@@ -160,6 +160,10 @@ export class CourseTrackDto {
   @ApiProperty() name!: string;
 }
 export class CourseCardDto extends I18nInfoDto {
+  @ApiPropertyOptional({
+    description: '仅课程目录返回。当前课程的封面、简介、级别、视频与已发布的 3D 示意均达标。',
+  })
+  catalogReady?: boolean;
   @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiPropertyOptional({
     type: LearnCourseConfigDto,

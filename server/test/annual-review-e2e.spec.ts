@@ -358,7 +358,7 @@ describe('annual reviews and published yearbook', () => {
     );
     await http(adminId, 'post', `yearbook/${year}/publish`, { version: draft.version }).expect(200);
     const pub = await http(null, 'get', `yearbook/${year}`).expect(200);
-    expect(pub.headers['cache-control']).toBe('no-store');
+    expect(pub.headers['cache-control']).toBe('private, no-store');
     expect(JSON.stringify(pub.body)).not.toContain('PRIVATE_');
     expect(pub.body.data.results).toHaveLength(1);
     for (const lang of ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'de', 'es'])

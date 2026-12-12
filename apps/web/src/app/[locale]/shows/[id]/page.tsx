@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { SectionRetry } from '@/components/ui/SectionRetry';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ArchiveActions } from '@/components/archive/ArchiveActions';
@@ -13,7 +15,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { getResultsDiscussion, getShow } from '@/lib/api';
 import { oneOf } from '@/lib/archive';
 import { alternateLanguages, shareCard } from '@/lib/seo';
-import type { ShowCredit } from '@/lib/types';
+import type { ShowCredit, ShowPublic } from '@/lib/types';
 
 type Props = { params: Promise<{ locale: AppLocale; id: string }> };
 
@@ -36,31 +38,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ShowPage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const [t, te, format, show] = await Promise.all([
+  const [t, format, show] = await Promise.all([
     getTranslations('archive'),
-    getTranslations('eventExtras'),
     getFormatter(),
     getShow(locale, id),
   ]);
   if (!show) notFound();
-  const uniqueEventIds = [...new Set(show.results.map((r) => r.event.id))];
-  const discussions = await Promise.all(
-    uniqueEventIds.map(async (eventId) => ({
-      eventId,
-      event: show.results.find((r) => r.event.id === eventId)!.event,
-      discussion: await getResultsDiscussion(locale, eventId),
-    })),
-  );
-  const activeDiscussions = discussions.filter(
-    (item) =>
-      item.discussion &&
-      (item.discussion.cooldownActive ||
-        item.discussion.inquiryEnabled ||
-        item.discussion.resultsPublishedAt),
-  );
-  const RULES = ['OFF', 'VERIFIED_TRUST_1', 'ADULTS'] as const;
-  const dt = (v: string) =>
-    format.dateTime(new Date(v), { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
     <>
@@ -73,12 +56,17 @@ export default async function ShowPage({ params }: Props) {
               {show.team.name}
             </Link>
             {' · '}
-            {t('seasonYear', { year: show.season.year })}
+            <Link
+              href={{ pathname: '/season', query: { year: show.season.year } }}
+              className="hover:underline"
+            >
+              {t('seasonYear', { year: show.season.year })}
+            </Link>
           </span>
         }
       />
-      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+      <div className="container-content grid gap-10 py-12 [overflow-wrap:anywhere] md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ArchiveFace name={show.title} image={show.cover} />
           <ArchiveActions targetType="SHOW" targetId={show.id} title={show.title} />
           <dl className="space-y-2 text-sm">
@@ -93,14 +81,37 @@ export default async function ShowPage({ params }: Props) {
           {show.bpm ? (
             <p className="font-num text-sm text-muted">{t('tempo', { bpm: show.bpm })}</p>
           ) : null}
+          <nav
+            aria-label={t('show')}
+            className="flex flex-wrap gap-x-4 text-sm font-semibold text-navy"
+          >
+            {show.works.length > 0 && (
+              <a href="#videos" className="inline-flex min-h-11 items-center hover:underline">
+                {t('videos')}
+              </a>
+            )}
+            <a href="#credits" className="inline-flex min-h-11 items-center hover:underline">
+              {t('credits')}
+            </a>
+            {show.results.length > 0 && (
+              <a href="#results" className="inline-flex min-h-11 items-center hover:underline">
+                {t('results')}
+              </a>
+            )}
+            {show.music.length > 0 && (
+              <a href="#music" className="inline-flex min-h-11 items-center hover:underline">
+                {t('music')}
+              </a>
+            )}
+          </nav>
         </aside>
         <div className="min-w-0 space-y-14">
           {show.description && (
             <p className="whitespace-pre-line leading-relaxed text-ink">{show.description}</p>
           )}
 
-          {show.works.length > 0 && (
-            <section>
+          {show.works.length > 0 ? (
+            <section id="videos" className="scroll-mt-24">
               <SectionTitle title={t('videos')} en="Videos" />
               <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
                 {show.works.map((work) => (
@@ -110,9 +121,11 @@ export default async function ShowPage({ params }: Props) {
                 ))}
               </ul>
             </section>
+          ) : (
+            <p className="text-sm text-muted">{t('noPublicVideo')}</p>
           )}
 
-          <Reveal as="section">
+          <Reveal as="section" id="credits" className="scroll-mt-24">
             <SectionTitle title={t('credits')} en="Credits" />
             {show.credits.length ? (
               <ul className="divide-y divide-line border-y border-line">
@@ -124,7 +137,7 @@ export default async function ShowPage({ params }: Props) {
                     <span className="w-28 shrink-0 text-sm text-muted">
                       {t(`role.${credit.role}`)}
                     </span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-[1_1_8rem]">
                       <CreditName credit={credit} />
                       {(credit.roleNote || credit.sectionCode) && (
                         <span className="ml-2 text-sm text-muted">
@@ -142,7 +155,7 @@ export default async function ShowPage({ params }: Props) {
           </Reveal>
 
           {show.results.length > 0 && (
-            <Reveal as="section">
+            <Reveal as="section" id="results" className="scroll-mt-24">
               <SectionTitle title={t('results')} en="Results" />
               <ol className="divide-y divide-line border-y border-line">
                 {show.results.map((result) => (
@@ -168,43 +181,14 @@ export default async function ShowPage({ params }: Props) {
                   </li>
                 ))}
               </ol>
-              {activeDiscussions.length > 0 && (
-                <div className="mt-4 space-y-3">
-                  {activeDiscussions.map(({ eventId, event, discussion }) => (
-                    <div
-                      key={eventId}
-                      className="card space-y-1.5 px-4 py-3 text-sm leading-relaxed"
-                    >
-                      <p className="font-semibold text-navy">
-                        {event.name} · {t('showCooldownNote')}
-                      </p>
-                      {discussion!.cooldownActive && discussion!.cooldownUntil && (
-                        <p>
-                          <b className="text-navy">
-                            {te('cooldown', { date: dt(discussion!.cooldownUntil) })}
-                          </b>
-                          {oneOf(RULES, discussion!.postingRule) && (
-                            <span className="ml-1">{te(`rule.${discussion!.postingRule}`)}</span>
-                          )}
-                        </p>
-                      )}
-                      {discussion!.inquiryEnabled && discussion!.submitUntil && (
-                        <p className="text-muted">
-                          {te('inquiry', {
-                            date: dt(discussion!.submitUntil),
-                            days: discussion!.answerDays,
-                          })}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+              <Suspense fallback={null}>
+                <ShowDiscussions results={show.results} locale={locale} />
+              </Suspense>
             </Reveal>
           )}
 
           {show.music.length > 0 && (
-            <Reveal as="section">
+            <Reveal as="section" id="music" className="scroll-mt-24">
               <SectionTitle title={t('music')} en="Music" />
               <ul className="space-y-4">
                 {show.music.map((item) => (
@@ -258,4 +242,73 @@ function CreditName({ credit }: { credit: ShowCredit }) {
       </Link>
     );
   return <span className="font-semibold text-ink">{name}</span>;
+}
+
+/** Discussion rules may be fetched separately for several events. Keep the archive readable meanwhile. */
+async function ShowDiscussions({
+  results,
+  locale,
+}: {
+  results: ShowPublic['results'];
+  locale: AppLocale;
+}) {
+  const [t, te, format] = await Promise.all([
+    getTranslations('archive'),
+    getTranslations('eventExtras'),
+    getFormatter(),
+  ]);
+  const uniqueEventIds = [...new Set(results.map((r) => r.event.id))];
+  const discussions = await Promise.all(
+    uniqueEventIds.map(async (eventId) => ({
+      eventId,
+      event: results.find((r) => r.event.id === eventId)!.event,
+      discussion: await getResultsDiscussion(locale, eventId).catch(() => undefined),
+    })),
+  );
+  const activeDiscussions = discussions.filter(
+    (item) =>
+      item.discussion &&
+      (item.discussion.cooldownActive ||
+        item.discussion.inquiryEnabled ||
+        item.discussion.resultsPublishedAt),
+  );
+  const RULES = ['OFF', 'VERIFIED_TRUST_1', 'ADULTS'] as const;
+  const dt = (v: string) =>
+    format.dateTime(new Date(v), { dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    <>
+      {activeDiscussions.length > 0 && (
+        <div className="mt-4 space-y-3">
+          {activeDiscussions.map(({ eventId, event, discussion }) => (
+            <div key={eventId} className="card space-y-1.5 px-4 py-3 text-sm leading-relaxed">
+              <p className="font-semibold text-navy">
+                {event.name} · {t('showCooldownNote')}
+              </p>
+              {discussion!.cooldownActive && discussion!.cooldownUntil && (
+                <p>
+                  <b className="text-navy">
+                    {te('cooldown', { date: dt(discussion!.cooldownUntil) })}
+                  </b>
+                  {oneOf(RULES, discussion!.postingRule) && (
+                    <span className="ml-1">{te(`rule.${discussion!.postingRule}`)}</span>
+                  )}
+                </p>
+              )}
+              {discussion!.inquiryEnabled && discussion!.submitUntil && (
+                <p className="text-muted">
+                  {te('inquiry', {
+                    date: dt(discussion!.submitUntil),
+                    days: discussion!.answerDays,
+                  })}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {discussions.some((item) => item.discussion === undefined) && (
+        <SectionRetry label={t('showCooldownNote')} />
+      )}
+    </>
+  );
 }

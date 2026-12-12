@@ -343,13 +343,45 @@ describe('creator market purchase, private licensed assets and monthly payout', 
       .storage.putObject('PRIVATE', pendingObjectKey(stored.objectKey), bytes, 'application/pdf');
     await http(creator, 'post', 'uploads/' + stored.id + '/complete').expect(200);
     await http(creator, 'get', 'files/' + stored.id + '/url').expect(404);
+    const drill = Buffer.from(
+      JSON.stringify({
+        bpm: 120,
+        sets: [
+          { id: 'A', count: 0 },
+          { id: 'B', count: 8 },
+        ],
+      }),
+    );
+    const uploadDrill = async (content: Buffer, status: number) => {
+      const policy = (
+        await http(creator, 'post', 'uploads/policy', {
+          ...uploadInput,
+          fileName: 'drill.json',
+          contentType: 'application/json',
+          size: content.length,
+        }).expect(200)
+      ).body.data;
+      files.push(policy.fileId);
+      const file = await db.client.file.findUniqueOrThrow({ where: { id: policy.fileId } });
+      await app
+        .get(Providers)
+        .storage.putObject(
+          'PRIVATE',
+          pendingObjectKey(file.objectKey),
+          content,
+          'application/json',
+        );
+      await http(creator, 'post', 'uploads/' + file.id + '/complete').expect(status);
+      return file.id;
+    };
+    const drillId = await uploadDrill(drill, 200);
     let item = (
       await http(creator, 'post', 'studio/items', {
         creatorId,
         kind: 'SCORE',
         title: 'Fixture score',
         description: 'Licensed test score',
-        fileIds: [stored.id],
+        fileIds: [stored.id, drillId],
         price: 10000,
         currency: 'CNY',
       }).expect(200)
@@ -423,6 +455,12 @@ describe('creator market purchase, private licensed assets and monthly payout', 
       .expect(200);
     const zip = unzipSync(result.body);
     expect(strFromU8(zip['LICENSE.txt'])).toContain(buyer);
+    const licensedDrill = Object.entries(zip).find(([name]) => name.endsWith('.json'))![1];
+    expect(JSON.parse(strFromU8(licensedDrill))).toMatchObject({
+      bpm: 120,
+      xmarchingLicense: { buyer, license: order.watermarkCode },
+    });
+    await uploadDrill(Buffer.from(licensedDrill), 400);
     const downloaded = Object.entries(zip).find(([name]) => name.endsWith('.pdf'))![1];
     expect((await PDFDocument.load(downloaded)).getSubject()).toContain(order.watermarkCode);
     await writeFile('.local/full-plan/market-watermarked.pdf', downloaded);
@@ -437,6 +475,7 @@ describe('creator market purchase, private licensed assets and monthly payout', 
         guardianUserId: buyer,
       }).expect(200)
     ).body.data;
+    expect(consent.itemVersion).toBe(item.version);
     await http(outsider, 'post', `market-consents/${consent.id}/decide`, {
       version: consent.version,
       decision: 'APPROVE',

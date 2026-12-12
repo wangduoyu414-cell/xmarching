@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
@@ -16,8 +16,13 @@ const RELATIONSHIPS = ['父亲', '母亲', '其他监护人'] as const;
  */
 export function BindChild({ childUserId, code }: { childUserId: string; code: string }) {
   const { me, loading } = useMe();
+  const qc = useQueryClient();
   const [relationship, setRelationship] = useState<(typeof RELATIONSHIPS)[number]>('母亲');
   const bind = useMutation({
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['children'] });
+      void qc.invalidateQueries({ queryKey: ['guardian-requests'] });
+    },
     mutationFn: () =>
       call(() =>
         api.POST('/api/v1/me/children/bind', {
@@ -41,7 +46,8 @@ export function BindChild({ childUserId, code }: { childUserId: string; code: st
       return (
         <LoginCard
           title="家长先登录"
-          body="登录后确认绑定。还没有账号的，用微信或手机号注册即可。"
+          body="请用家长自己的账号登录，登录后会回到这张邀请。"
+          returnPath={'/children/bind?' + new URLSearchParams({ child: childUserId, code })}
         />
       );
     if (bind.isSuccess)
@@ -49,7 +55,7 @@ export function BindChild({ childUserId, code }: { childUserId: string; code: st
         <Empty
           art="success"
           title={bind.data.status === 'APPROVED' ? '已绑定' : '已提交，等孩子确认'}
-          body="绑定后能看到孩子本周的练习，处理需要家长同意的事。"
+          body="请孩子在学堂的「我的」里核对你的昵称，确认绑定后才能查看练习和处理授权。"
           action={
             <Link href="/children" className="btn btn-flag">
               去看孩子

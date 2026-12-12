@@ -1,5 +1,23 @@
 # 接口与数据规格变更记录
 
+## 2026-12-11 · 作业复核、排练、赛程确认与成绩修订
+
+- 学堂作业可携带练习目标、主点评、定位信息、单次录制授权与线下核对。新增 comparison、recheck、resolve-follow-up 和线下示范相关操作。旧客户端暂存的无作业编号文件仍为私有，关联提交时重新校验。过期原始媒体清理后保留限制重交所需的最少记录。
+- 学堂团队排练以 teams/{id}/rehearsals 和 manage/teams/{id}/rehearsals 分开本人和管理范围。写入携带幂等键，调整排练需 version，回复及点名同时检查 seatVersion。位置确认、预计出席和实际到场分别记录。
+- 赛程变更按有效报名生成收件记录，报名账号在本人报名下确认。管理端可查看确认情况和发送站内通知。通知模板通过现有种子补齐。详情见[变更实现](../server/src/domain/events/schedule-changes.ts)。
+- 已发布成绩增加 GET /api/admin/v1/events/{id}/results/workspace 获取当前草稿、官方版和 revision。**后台与 API 需配套升级**。已发布后导入、保存及重新发布传 expectedRevision，重新发布另需 correctionReason。草稿可放弃，正式版保留同组同队成绩编号和首次公布时间。公开结果增加 corrections，只返回更正说明和时间。自建客户端请先升级读写流程。
+- 增量迁移自 20261211060000_result_workspace 至 20261211121000_rehearsal_privacy。升级、范围与测试见[工作流验收](../docs/handoff/workflows-2026-12-11.md)。
+
+## 2026-12-11 · 学生入团、合奏、课程与通知
+
+- E1 引入 POST /api/v1/auth/register-student。未满 18 岁使用独立登录名，2–50 个英文字母、数字、下划线、点或连字符，不得全为数字。按小写判重，保留历史邮箱别名冲突保护。原成人接口保留必填检查。学生可以不填真实姓名与职业，业务需要时返回 PROFILE_INCOMPLETE 并引导补齐。
+- 默认未满 14 岁需家长短信，站点配置可以提高该年龄门槛。家长手机号不写入学生已验证的个人手机号。验证码场景增加 GUARDIAN_REGISTER、GUARDIAN_RESET，找回支持 username。邀请入团与注册共用事务，返回结果区分已加入与待审。注册监护同意、与账号绑定、业务授权分别判断。旧声明不回填已验证标记。
+- /me 增加 policyMinor 和可选 username，站点认证配置增加 studentRegistrationEnabled。监护请求可返回 consumed，作品授权包含 itemVersion。历史通知地址有学堂内兼容跳转。FR-59 为规则拒绝提供规则键或业务原因。
+- A8、B9 新增 GET /api/v1/cloud-band-access/{id}，id 为挑战 ID。返回 canManage、canViewMixes、canSubmit、团队时长与轨数限制，负责人可见已选轨数。挑战 bpm 为可选整数 40–240，缺省按 80。分轨 suggestedOffsetMs 为可选整数，范围 ±5000 毫秒，负责人用现有 PATCH 明确采用。成员列表在分页前限定本人有效分轨、版本和文件，成片必须就绪且未过期，详情和媒体独立授权。
+- FR-58 增加课件 DEMO，NONE 表示关闭课件。市场拒绝已含 xmarchingLicense 的时间轴再次出售，课件继续兼容合法授权文件。脚本和网页目录按相同素材标准判断 catalogReady，缺失时官网不推荐，内部学堂访问规则不变。
+- 管理后台 GET /api/admin/v1/auth/session 对访客返回 admin 为空，登录时返回本人信息，禁止缓存。续期仍经原刷新流程。活动后台响应移除额外泄出的裁判与问询字段。
+- 迁移 20261211010000_cloud_band_tempo 和 20261211030000_student_registration。先迁移并部署兼容接口，再更新客户端。
+
 ## 2026-12-11 · 功能开关带上外部服务是否接通（E2-S）
 
 - `FeatureFlagDto`（公开 `GET /api/v1/features`、后台 `GET /api/admin/v1/features` 与 `PUT /api/admin/v1/features/{key}` 共用）新增三个字段（纯加法，原 `key`/`enabled`/`description`/`version` 不变）：必填 `available: boolean`（开关已打开且硬依赖的外部服务已接通）；可选 `unavailableReason: 'FLAG_OFF' | 'PROVIDER_OFF'`（仅 `available` 为 false 时给出，开关未开优先报 `FLAG_OFF`）；可选 `missingProviders: ('IM' | 'COMPANION' | 'PAYMENT')[]`（该开关依赖但未接通的外部服务，含部分依赖，无则不给此字段；开关未开时也照样给出，供后台打开前提醒）。

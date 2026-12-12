@@ -219,7 +219,7 @@ export class MatchingDeals {
         'quote_awarded',
         '合作已提交交付',
         '核对交付材料后由双方确认完成。',
-        '/learn/deals/' + id + '/delivery',
+        '/learn/deals/' + id,
       );
       await this.access.graph.log(
         tx,
@@ -294,7 +294,7 @@ export class MatchingDeals {
           'quote_awarded',
           '合作已完成',
           '可补充演职员署名、装备墙并评价本次合作。',
-          '/learn/deals/' + id + '/completed',
+          '/learn/deals/' + id,
         );
       }
       await this.access.graph.log(
@@ -360,7 +360,7 @@ export class MatchingDeals {
         'quote_awarded',
         cancelled ? '合作已取消' : '合作方申请取消',
         '请在成交详情查看原因。',
-        '/learn/deals/' + id + '/cancel',
+        '/learn/deals/' + id,
       );
       await this.access.graph.log(
         tx,

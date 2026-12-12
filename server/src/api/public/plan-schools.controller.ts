@@ -1,6 +1,13 @@
+import { TeamRehearsals } from '../../domain/ecosystem/rehearsals';
+import {
+  RehearsalBoardDto,
+  RehearsalPlanDto,
+  RollCallDto,
+  RehearsalReplyDto,
+} from '../../domain/ecosystem/rehearsals.dto';
 import { Settings } from '../../domain/site/settings';
 import { Controller, Body, Query, Req, Param, Get, Post, Delete, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
+import { ApiQuery, ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
 import { Public } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
@@ -39,12 +46,117 @@ import { PlanListQueryDto, PlanReasonDto, PlanOkDto } from '../../domain/ecosyst
 export class PlanSchoolsPublicController {
   constructor(
     private readonly settings: Settings,
+    private readonly rehearsals: TeamRehearsals,
     private readonly schools: EcosystemSchools,
     private readonly invites: TeamInvites,
     private readonly guardians: Guardians,
     private readonly idem: Idempotency,
     private readonly rate: RateLimit,
   ) {}
+  @Get('teams/:id/rehearsals')
+  @ApiOperation({
+    operationId: 'PlanSchoolsPublicController_myRehearsals',
+    summary: 'GET /api/v1/teams/:id/rehearsals',
+    description:
+      'Team-specific access. Participants can only read and reply to their own current assignments.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(RehearsalBoardDto)
+  @ApiQuery({ name: 'focus', required: false, type: String })
+  async myRehearsals(
+    @Param('id') id: string,
+    @Req() req: HttpRequest,
+    @Query('focus') focus?: string,
+  ) {
+    return this.rehearsals.board(req.principal!, id, false, focus);
+  }
+  @Get('manage/teams/:id/rehearsals')
+  @ApiOperation({
+    operationId: 'PlanSchoolsPublicController_manageRehearsals',
+    summary: 'GET /api/v1/manage/teams/:id/rehearsals',
+    description:
+      'Team-specific access. Participants can only read and reply to their own current assignments.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(RehearsalBoardDto)
+  async manageRehearsals(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.rehearsals.board(req.principal!, id, true);
+  }
+  @Post('manage/teams/:id/rehearsals')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @ApiOperation({
+    operationId: 'PlanSchoolsPublicController_saveRehearsal',
+    summary: 'POST /api/v1/manage/teams/:id/rehearsals',
+    description:
+      'Team-specific access. Participants can only read and reply to their own current assignments.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PlanOkDto)
+  async saveRehearsal(
+    @Param('id') id: string,
+    @Body() input: RehearsalPlanDto,
+    @Req() req: HttpRequest,
+  ) {
+    await this.rate.check('school:saveRehearsal:' + req.principal!.id, 90, 3600000);
+    return planWrite(this.idem, req, () =>
+      this.rehearsals.plan(req.principal!, id, input, auditActor(req)),
+    );
+  }
+  @Post('teams/:id/rehearsals/:session/reply')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @ApiOperation({
+    operationId: 'PlanSchoolsPublicController_replyRehearsal',
+    summary: 'POST /api/v1/teams/:id/rehearsals/:session/reply',
+    description:
+      'Team-specific access. Participants can only read and reply to their own current assignments.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'session', type: String })
+  @ApiDataResponse(PlanOkDto)
+  async replyRehearsal(
+    @Param('id') id: string,
+    @Param('session') session: string,
+    @Body() input: RehearsalReplyDto,
+    @Req() req: HttpRequest,
+  ) {
+    await this.rate.check('school:replyRehearsal:' + req.principal!.id, 90, 3600000);
+    return planWrite(this.idem, req, () =>
+      this.rehearsals.respond(req.principal!, id, session, input, auditActor(req)),
+    );
+  }
+  @Post('manage/teams/:id/rehearsals/:session/roll-call')
+  @PlanMutation()
+  @HttpCode(200)
+  @TransactionalAudit()
+  @ApiOperation({
+    operationId: 'PlanSchoolsPublicController_rollCall',
+    summary: 'POST /api/v1/manage/teams/:id/rehearsals/:session/roll-call',
+    description:
+      'Team-specific access. Participants can only read and reply to their own current assignments.',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'session', type: String })
+  @ApiDataResponse(PlanOkDto)
+  async rollCall(
+    @Param('id') id: string,
+    @Param('session') session: string,
+    @Body() input: RollCallDto,
+    @Req() req: HttpRequest,
+  ) {
+    await this.rate.check('school:rollCall:' + req.principal!.id, 1500, 3600000);
+    return planWrite(this.idem, req, () =>
+      this.rehearsals.respond(req.principal!, id, session, input, auditActor(req)),
+    );
+  }
   @Get('schools')
   @Public()
   @ApiOperation({

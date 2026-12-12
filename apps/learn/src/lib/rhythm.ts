@@ -138,3 +138,80 @@ export function pairHits(
   });
   return { offsetsMs, extra: hits.length - used.size };
 }
+
+export const RHYTHM_RULE = {
+  exactMs: 30,
+  closeMs: 80,
+  exact: 100,
+  close: 60,
+  far: 20,
+  missed: 0,
+} as const;
+
+export function gradeBeat(offset: number | null) {
+  const r = RHYTHM_RULE;
+  if (offset === null) return { label: '漏拍', points: r.missed };
+  if (Math.abs(offset) <= r.exactMs) return { label: '准', points: r.exact };
+  if (Math.abs(offset) <= r.closeMs)
+    return { label: offset < 0 ? '稍早' : '稍晚', points: r.close };
+  return { label: offset < 0 ? '明显早' : '明显晚', points: r.far };
+}
+
+export function rhythmScore(offsetsMs: readonly (number | null)[]) {
+  if (!offsetsMs.length) return 0;
+  return offsetsMs.reduce<number>((sum, x) => sum + gradeBeat(x).points, 0) / offsetsMs.length;
+}
+
+/** 静音拍只比较实际击打之间的间隔，包含漏拍或多敲造成的长短间隔。 */
+export function stability(hitsSec: readonly number[], bpm: number) {
+  if (hitsSec.length < 3) return null;
+  const intervals = hitsSec.slice(1).map((hit, i) => (hit - hitsSec[i]!) * 1000);
+  const { mean, sd } = meanSd(intervals);
+  if (!mean || mean <= 0) return null;
+  return { sdMs: sd, deltaBpm: 60000 / mean - bpm, count: hitsSec.length };
+}
+
+export function rhythmReport(offsets: readonly (number | null)[], bpm: number) {
+  const hits = offsets.filter((x): x is number => x !== null);
+  const abs = hits.map(Math.abs);
+  const values = {
+    bpm,
+    beatCount: offsets.length,
+    durationSeconds: (offsets.length * 60) / bpm,
+    ...(hits.length
+      ? {
+          meanOffsetMs: meanSd(hits).mean!,
+          meanAbsoluteErrorMs: meanSd(abs).mean!,
+          maxErrorMs: Math.max(...abs),
+        }
+      : {}),
+  };
+  return {
+    kind: 'RHYTHM' as const,
+    score: rhythmScore(offsets),
+    completion: offsets.length ? (100 * hits.length) / offsets.length : 0,
+    metrics: Object.entries(values).map(([key, v]) => ({
+      key,
+      value: String(Math.round(v * 1000) / 1000),
+    })),
+  };
+}
+
+export function practiceBeats(now: number, bpm: number, audible: boolean) {
+  const interval = 60 / bpm;
+  const all = beatSchedule(now + 0.65, interval, 12);
+  const beats = all.slice(4);
+  return { interval, all, beats, clicks: audible ? all : all.slice(0, 4) };
+}
+
+/** 先裁掉预备拍，避免把预备拍回声算入额外击打。 */
+export function playingHits(
+  hits: readonly number[],
+  beats: readonly number[],
+  interval: number,
+  latencySec: number,
+) {
+  const start = beats[0]! - interval / 2 + latencySec;
+  const end = beats[beats.length - 1]! + interval / 2 + latencySec;
+  return hits.filter((t) => t >= start && t < end);
+}

@@ -27,6 +27,7 @@ export const FEATURE_PROVIDER_DEPENDENCIES: Partial<Record<FeatureKey, FeatureDe
   im: { hard: ['IM'], soft: [] },
   companion: { hard: ['COMPANION'], soft: [] },
   commercial: { hard: [], soft: ['PAYMENT'] },
+  learning: { hard: [], soft: ['PAYMENT'] },
   market: { hard: [], soft: ['PAYMENT'] },
 };
 

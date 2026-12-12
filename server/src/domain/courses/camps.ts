@@ -406,6 +406,7 @@ export class Camps {
       title: c.title,
       kind: c.kind,
       rules: c.rules,
+      ...(c.bpm != null ? { bpm: c.bpm } : {}),
       scopeType: c.scopeType,
       scopeId: c.scopeId,
       ...(c.sectionCode ? { sectionCode: c.sectionCode } : {}),
@@ -491,12 +492,14 @@ export class Camps {
           m.scopeId !== old.scopeId ||
           (m.sectionCode ?? null) !== old.sectionCode ||
           m.kind !== old.kind ||
+          (m.kind === 'CLOUD_BAND' && (m.bpm ?? 80) !== (old.bpm ?? 80)) ||
           ('status' in input && input.status === 'DRAFT'))
       )
         throw new BizException('INVALID_STATE_TRANSITION');
       const data = {
         title: m.title.trim(),
         rules: m.rules.trim(),
+        bpm: m.kind === 'CLOUD_BAND' ? (m.bpm ?? null) : null,
         kind: m.kind,
         scopeType: m.scopeType,
         scopeId: m.scopeId,

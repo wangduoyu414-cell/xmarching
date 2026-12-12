@@ -421,7 +421,8 @@ export class EcosystemClaims implements OnModuleInit {
     if (input.subjectType === 'ORG' && !(await this.access.orgAllowed(tx, p, input.subjectId)))
       throw new BizException('FORBIDDEN');
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-    if (input.type !== 'REAL_NAME' && policyMinor(user)) throw new BizException('POLICY_DENIED');
+    if (input.type !== 'REAL_NAME' && policyMinor(user))
+      throw new BizException('POLICY_DENIED', 403, { reason: 'VERIFICATION_ADULT_REQUIRED' });
   }
   async createVerification(
     p: Principal,

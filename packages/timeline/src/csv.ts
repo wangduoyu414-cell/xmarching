@@ -104,7 +104,7 @@ function parseRows(csv: string): { fields: string[]; line: number }[] {
 
 export function csvToTimeline(csv: string, meta: CsvTimelineMeta = {}): Record<string, unknown> {
   const bpm = meta.bpm ?? 100;
-  if (!(bpm >= 30 && bpm <= 240)) throw new CsvFormatError('速度应在 30–240 拍每分钟之间');
+  if (!(bpm >= 20 && bpm <= 300)) throw new CsvFormatError('速度应在 20–300 拍每分钟之间');
   const field = {
     width: meta.field?.width ?? 24,
     depth: meta.field?.depth ?? 16,

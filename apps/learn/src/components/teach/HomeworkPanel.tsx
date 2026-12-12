@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { type CSSProperties } from 'react';
-import { Section, Skeleton } from '@/components/States';
+import { ErrorState, Section, Skeleton } from '@/components/States';
 import { sectionLabel } from '@/lib/learn';
-import { api, call } from '@/lib/client';
+import { managedTasks } from '@/lib/homework-pages';
 import { dueText, HOMEWORK_KIND } from '@/lib/homework';
 import type { WorkScope } from '@/lib/teach';
 import { RowLink } from './TeachHome';
@@ -15,17 +15,7 @@ import { RowLink } from './TeachHome';
 export function HomeworkPanel({ scope }: { scope: WorkScope }) {
   const homework = useQuery({
     queryKey: ['homework', 'manage', scope.type, scope.id],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/manage/homework', {
-          params: {
-            query: {
-              ...(scope.type === 'TEAM' ? { teamId: scope.id } : { campId: scope.id }),
-              pageSize: 50,
-            },
-          },
-        }),
-      ),
+    queryFn: ({ signal }) => managedTasks(scope, signal),
   });
   const items = [...(homework.data?.items ?? [])].sort(
     (a, b) =>
@@ -44,7 +34,9 @@ export function HomeworkPanel({ scope }: { scope: WorkScope }) {
         </Link>
       }
     >
-      {homework.isPending ? (
+      {homework.isError ? (
+        <ErrorState error={homework.error} retry={() => void homework.refetch()} />
+      ) : homework.isPending ? (
         <Skeleton rows={2} />
       ) : items.length ? (
         <ul className="space-y-2">

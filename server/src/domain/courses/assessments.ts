@@ -267,7 +267,9 @@ export class Assessments implements OnApplicationBootstrap {
           input.accepted &&
           (!state.enabled || (state.guardianRequired && !state.guardianApproved))
         )
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, {
+            reason: !state.enabled ? 'ASSESSMENT_DISABLED' : 'GUARDIAN_CONSENT_REQUIRED',
+          });
         await tx.assessmentConsent.upsert({
           where: { userId_kind: { userId: p.id, kind: input.kind } },
           create: { id: ulid(), userId: p.id, kind: input.kind, accepted: input.accepted },

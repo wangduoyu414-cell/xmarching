@@ -6,11 +6,12 @@ import {
   LIVE_DEMO_TIMELINE,
   LIVE_TIMELINE_UNAVAILABLE,
   presentationOptions,
+  presentationSeconds,
   studentTimelineSource,
 } from './live-presentation';
 
 const pres = (
-  kind: 'NONE' | 'TIMELINE' | 'LESSON',
+  kind: 'DEMO' | 'NONE' | 'TIMELINE' | 'LESSON',
   positionSeconds = 0,
   playing = false,
   resourceId?: string,
@@ -57,6 +58,18 @@ describe('presentationOptions', () => {
 });
 
 describe('isPresActive', () => {
+  it('DEMO 暂停于零仍显示，NONE 关闭，演示不取课时', () => {
+    expect(DEMO_PRESENTATION_OPTION.kind).toBe('DEMO');
+    expect(isPresActive(pres('DEMO'))).toBe(true);
+    expect(studentTimelineSource(pres('DEMO'))).toEqual({ fetchLessonId: null, notice: null });
+    expect(isPresActive(pres('NONE'))).toBe(false);
+  });
+  it('按课件控制时间保留分数秒，暂停、时钟回退与播放结束均不越界', () => {
+    expect(presentationSeconds(1, true, 1000, 1125, 5)).toBe(1.125);
+    expect(presentationSeconds(1.25, false, 1000, 8000, 5)).toBe(1.25);
+    expect(presentationSeconds(1, true, 1000, 500, 5)).toBe(1);
+    expect(presentationSeconds(1, true, 1000, 8000, 5)).toBe(5);
+  });
   it('没有 presentation 或“关闭课件”（NONE、0 秒、未播放）：不显示舞台', () => {
     expect(isPresActive(null)).toBe(false);
     expect(isPresActive(undefined)).toBe(false);

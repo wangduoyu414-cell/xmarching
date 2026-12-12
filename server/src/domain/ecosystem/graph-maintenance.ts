@@ -1,4 +1,5 @@
 import { mergeMatchingParty } from './matching-merge';
+import { updateDraftLinks } from './history-drafts';
 import { TranslationStore } from '../content/translation-store';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
@@ -162,10 +163,7 @@ export class GraphMaintenance {
                 where: { showId: source },
                 data: { showId: target, version: { increment: 1 } },
               });
-              await tx.eventResult.updateMany({
-                where: { showId: source },
-                data: { showId: target },
-              });
+              await this.resultLinks(tx, 'showId', source, target);
               await tx.credit.updateMany({
                 where: { showId: source },
                 data: { showId: target, version: { increment: 1 } },
@@ -428,6 +426,46 @@ export class GraphMaintenance {
     });
   }
 
+  private async resultLinks(
+    tx: GraphTx,
+    field: 'teamId' | 'showId',
+    source: string,
+    target: string,
+  ) {
+    const match = { [field]: source };
+    const [rows, drafts] = await Promise.all([
+      tx.eventResult.findMany({ where: match, select: { eventId: true } }),
+      // Include draft-only rows; the published result need not have this reference yet.
+      tx.resultDraft.findMany({
+        where: { items: { array_contains: [match] } },
+        select: { eventId: true },
+      }),
+    ]);
+    await updateDraftLinks(
+      tx,
+      [...rows, ...drafts].map((r) => r.eventId),
+      (_eventId, row) => (row[field] === source ? { ...row, [field]: target } : row),
+    );
+    await tx.eventResult.updateMany({ where: match, data: { [field]: target } });
+    // Keep the original card/credit ids and each owner's visibility and resume choices.
+    await tx.participationCard.updateMany({
+      where: match,
+      data: { [field]: target, version: { increment: 1 } },
+    });
+    // The same rehearsal keeps the same member/user seats and their private answers.
+    // Only its references and session version change, invalidating stale edit forms.
+    await tx.teamRehearsal.updateMany({
+      where: match,
+      data: { [field]: target, version: { increment: 1 } },
+    });
+    if (field === 'teamId') {
+      const oldLink = '/learn/teams?teamId=' + source + '&rehearsal=';
+      const newLink = '/learn/teams?teamId=' + target + '&rehearsal=';
+      await tx.$executeRaw`UPDATE notifications SET link=REPLACE(link,${oldLink},${newLink}), updated_at=NOW(3)
+        WHERE \`key\`='team_notice' AND link LIKE ${oldLink + '%'}`;
+    }
+  }
+
   private async team(tx: GraphTx, source: string, target: string) {
     const from = await tx.team.findUniqueOrThrow({ where: { id: source } }),
       to = await tx.team.findUniqueOrThrow({ where: { id: target } });
@@ -466,7 +504,7 @@ export class GraphMaintenance {
       where: { teamId: source },
       data: { teamId: target, version: { increment: 1 } },
     });
-    await tx.eventResult.updateMany({ where: { teamId: source }, data: { teamId: target } });
+    await this.resultLinks(tx, 'teamId', source, target);
     await tx.eventScheduleItem.updateMany({ where: { teamId: source }, data: { teamId: target } });
     await tx.voteItem.updateMany({ where: { teamId: source }, data: { teamId: target } });
     await tx.teamMember.updateMany({

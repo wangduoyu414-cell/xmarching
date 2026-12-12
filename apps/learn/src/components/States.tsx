@@ -69,15 +69,23 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 }
 
 /** 需要登录的页面：说明为什么要登录，登录后回到这一页 */
-export function LoginCard({ title = '登录后继续', body }: { title?: string; body?: string }) {
+export function LoginCard({
+  title = '登录后继续',
+  body,
+  returnPath,
+}: {
+  title?: string;
+  body?: string;
+  returnPath?: string;
+}) {
   const pathname = usePathname();
   return (
     <div className="card mx-4 mt-6 px-5 py-6">
       <p className="title text-lg">{title}</p>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        {body ?? '学堂和官网用同一个账号，微信或手机号都能登录。'}
+        {body ?? '学堂和官网用同一个账号。登录后会回到这里。'}
       </p>
-      <a href={loginHref(pathname)} className="btn btn-flag mt-5">
+      <a href={loginHref(returnPath ?? pathname)} className="btn btn-flag mt-5">
         登录
       </a>
     </div>

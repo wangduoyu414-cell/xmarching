@@ -7,6 +7,8 @@ import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { useMe } from '@/lib/session';
+import { awaitingMyDecision, isCurrentConsent } from '@/lib/guardians';
+import { useFeatureAvailable } from '@/lib/features';
 
 const KIND: Record<string, string> = {
   BIND: '绑定为家长',
@@ -15,6 +17,7 @@ const KIND: Record<string, string> = {
   CAMERA: '使用摄像头跟练',
   OPPORTUNITY: '投递机会',
   RAW_AUDIO: '保存原始录音',
+  HOMEWORK_RECORDING: '作业录制',
 };
 /** 周报里后端给出可信来源的计数，其余不显示 */
 const METRICS: {
@@ -59,13 +62,18 @@ export function ChildrenView() {
 
 function Children({ me }: { me: Me }) {
   const queryClient = useQueryClient();
+  const marketEnabled = useFeatureAvailable('market');
   const children = useQuery({
     queryKey: ['children', me.id],
     queryFn: () => call(() => api.GET('/api/v1/me/children')),
+    refetchOnWindowFocus: 'always',
+    refetchInterval: (q) => (q.state.data?.some((c) => c.status === 'PENDING') ? 5000 : false),
   });
   const requests = useQuery({
     queryKey: ['guardian-requests', me.id],
     queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30_000,
   });
   const decide = useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
@@ -83,16 +91,23 @@ function Children({ me }: { me: Me }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['guardian-requests'] });
       void queryClient.invalidateQueries({ queryKey: ['children'] });
+      void queryClient.invalidateQueries({ queryKey: ['homework'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-homework'] });
     },
   });
 
   if (children.isError)
     return <ErrorState error={children.error} retry={() => void children.refetch()} />;
   const names = new Map(children.data?.map((child) => [child.id, child.nickname]));
-  const pending = requests.data?.filter((r) => r.status === 'PENDING') ?? [];
+  const pending = awaitingMyDecision(requests.data, me.id).filter(
+    (r) => r.kind !== 'HOMEWORK_RECORDING' || isCurrentConsent(r),
+  );
 
   return (
     <>
+      {requests.isError && (
+        <ErrorState error={requests.error} retry={() => void requests.refetch()} />
+      )}
       {pending.length > 0 && (
         <Section title="等你同意">
           <ul className="space-y-2">
@@ -102,18 +117,20 @@ function Children({ me }: { me: Me }) {
                   <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
                   {names.get(request.childUserId) ?? '孩子'} · {KIND[request.kind] ?? request.kind}
                 </p>
-                <p className="mt-1 text-sm text-muted">{request.summary}</p>
+                <p className="mt-1 whitespace-pre-line break-words text-sm text-muted">
+                  {request.summary}
+                </p>
                 <p className="mt-1 text-xs text-faint">
                   {BEIJING_DAY.format(new Date(request.expiresAt))} 前处理
                 </p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={decide.isPending}
                     onClick={() => decide.mutate({ id: request.id, approve: true })}
                     className="btn btn-flag btn-sm"
                   >
-                    同意
+                    {request.kind === 'HOMEWORK_RECORDING' ? '同意本次录制' : '同意'}
                   </button>
                   <button
                     type="button"
@@ -121,7 +138,7 @@ function Children({ me }: { me: Me }) {
                     onClick={() => decide.mutate({ id: request.id, approve: false })}
                     className="btn btn-ghost btn-sm"
                   >
-                    拒绝
+                    {request.kind === 'HOMEWORK_RECORDING' ? '不同意，改线下示范' : '拒绝'}
                   </button>
                 </div>
               </li>
@@ -131,7 +148,7 @@ function Children({ me }: { me: Me }) {
         </Section>
       )}
 
-      <MarketConsents names={names} />
+      {marketEnabled && <MarketConsents names={names} userId={me.id} />}
 
       <Section title="我的孩子">
         {children.isPending ? (
@@ -238,12 +255,14 @@ export function ChildWeekly({ id }: { id: string }) {
 }
 
 /** 孩子想买作品授权时，家长在这里同意或拒绝（金额、乐团和赛季都写在请求里） */
-function MarketConsents({ names }: { names: Map<string, string> }) {
+function MarketConsents({ names, userId }: { names: Map<string, string>; userId: string }) {
   const queryClient = useQueryClient();
   const list = useQuery({
-    queryKey: ['market-consents'],
+    queryKey: ['market-consents', userId],
     queryFn: () =>
-      call(() => api.GET('/api/v1/me/market-consents', { params: { query: { pageSize: 20 } } })),
+      call(() => api.GET('/api/v1/me/market-consents', { params: { query: { pageSize: 100 } } })),
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30_000,
     retry: false,
   });
   const decide = useMutation({
@@ -256,7 +275,10 @@ function MarketConsents({ names }: { names: Map<string, string> }) {
       ),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['market-consents'] }),
   });
-  const pending = (list.data?.items ?? []).filter((c) => c.status === 'PENDING');
+  const pending = (list.data?.items ?? []).filter(
+    (c) => c.guardianUserId === userId && c.status === 'PENDING' && isCurrentConsent(c),
+  );
+  if (list.isError) return <ErrorState error={list.error} retry={() => void list.refetch()} />;
   if (!pending.length) return null;
   return (
     <Section title="作品购买待同意">

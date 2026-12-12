@@ -20,6 +20,10 @@ import { ContentSortDto } from '../../domain/content/shared.dto';
 import { Seasons } from '../../domain/events/seasons';
 import { Events } from '../../domain/events/events';
 import { EventChildren } from '../../domain/events/event-children';
+import { EventScheduleChanges } from '../../domain/events/schedule-changes';
+import { AdminScheduleChangeDto } from '../../domain/events/schedule-changes.dto';
+import { PaginationDto } from '../../common/pagination';
+import { Settings } from '../../domain/site/settings';
 import {
   SeasonInputDto,
   SeasonPatchDto,
@@ -199,7 +203,34 @@ export class AdminEventsController {
 @TransactionalAudit()
 @Controller('api/admin/v1/events/:eventId')
 export class AdminEventChildrenController {
-  constructor(private readonly children: EventChildren) {}
+  constructor(
+    private readonly children: EventChildren,
+    private readonly changes: EventScheduleChanges,
+    private readonly settings: Settings,
+  ) {}
+
+  @Get('schedule-changes')
+  @RequirePermissions('event:read', 'registration:read')
+  @ApiDataResponse(AdminScheduleChangeDto, { page: true })
+  async scheduleChanges(
+    @Param('eventId') eventId: string,
+    @Query() query: PaginationDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.changes.list(eventId, query, await this.settings.language(req));
+  }
+
+  @Post('schedule-changes/:id/notify')
+  @HttpCode(200)
+  @RequirePermissions('event:read', 'registration:read', 'event:publish')
+  @ApiDataResponse(EventNotifyResultDto)
+  notifySchedule(
+    @Param('eventId') eventId: string,
+    @Param('id') id: string,
+    @Req() req: HttpRequest,
+  ) {
+    return this.changes.notify(eventId, id, auditActor(req));
+  }
 
   @Get('schedule-items')
   @RequirePermissions('event:read')

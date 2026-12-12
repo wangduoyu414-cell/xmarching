@@ -23,6 +23,7 @@ describe('P1 notification template administration', () => {
     admin: string[],
     adminId: string,
     originalBasic: Prisma.JsonValue,
+    originalContact: Prisma.JsonValue,
     emailId: string;
   const run = randomUUID().slice(0, 8),
     prefix = 'TEST_' + run.toUpperCase(),
@@ -69,6 +70,15 @@ describe('P1 notification template administration', () => {
     originalBasic = (
       await db.client.siteSetting.findUniqueOrThrow({ where: { key: 'site.basic' } })
     ).value;
+    originalContact = (
+      await db.client.siteSetting.findUniqueOrThrow({ where: { key: 'site.contact' } })
+    ).value;
+    await db.client.siteSetting.update({
+      where: { key: 'site.contact' },
+      data: {
+        value: { ...(originalContact as Prisma.JsonObject), email: 'footer@example.test' },
+      },
+    });
     jest.spyOn(app.get(Providers).email, 'send').mockImplementation(async (p) => {
       emails.push(p);
       return { messageId: 'test-' + ulid() };
@@ -122,6 +132,11 @@ describe('P1 notification template administration', () => {
     jest.restoreAllMocks();
     if (db) {
       await db.client.$connect();
+      if (originalContact)
+        await db.client.siteSetting.update({
+          where: { key: 'site.contact' },
+          data: { value: originalContact as Prisma.InputJsonValue },
+        });
       if (originalBasic)
         await db.client.siteSetting.update({
           where: { key: 'site.basic' },
@@ -189,7 +204,7 @@ describe('P1 notification template administration', () => {
     expect(sent.html).toContain('<p>Hello Test value</p>');
     expect(sent.html).toContain(fileId + '.png');
     expect(sent.html).toContain('International Marching Arts Alliance');
-    expect(sent.html).toContain('info@xmarching.org');
+    expect(sent.html).toContain('footer@example.test');
     const audit = await db.client.auditLog.findFirstOrThrow({
       where: { action: 'notification-template.test', resourceId: emailId },
     });

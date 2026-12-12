@@ -269,6 +269,7 @@ export class MarketConsentInputDto extends MarketPurchaseInputDto {
   @ApiProperty() @IsString() @MaxLength(64) guardianUserId!: string;
 }
 export class MarketConsentDto extends PlanRecordDto {
+  @ApiProperty({ type: 'integer' }) itemVersion!: number;
   @ApiProperty() childUserId!: string;
   @ApiProperty() guardianUserId!: string;
   @ApiProperty() itemId!: string;

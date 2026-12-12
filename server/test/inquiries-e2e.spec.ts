@@ -330,6 +330,7 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
       if (ownSpace) await db.client.space.deleteMany({ where: { id: space } });
       await db.client.resultsInquiry.deleteMany({ where: { eventId: event } });
       await db.client.registration.deleteMany({ where: { id: registration } });
+      await db.client.resultCorrection.deleteMany({ where: { eventId: event } });
       await db.client.eventResult.deleteMany({ where: { eventId: event } });
       await db.client.show.deleteMany({ where: { id: show } });
       await db.client.event.deleteMany({ where: { id: event } });
@@ -368,6 +369,9 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
       .resultsPublishedAt!;
     await http(admin, 'put', `events/${event}/results`, {
       published: true,
+      expectedRevision: (await http(admin, 'get', `events/${event}/results/workspace`).expect(200))
+        .body.data.revision,
+      correctionReason: 'Transcription corrected',
       items: [{ ...result, totalScore: 91 }],
     }).expect(200);
     expect(

@@ -1,72 +1,130 @@
-import { IndustryReportsPage } from './ecosystem/IndustryReportsPage';
-import { ElectionsPage } from './ecosystem/ElectionsPage';
-import { KnowledgePage } from './ecosystem/KnowledgePage';
-import { MarketPage } from './ecosystem/MarketPage';
-import { AssessmentsPage } from './ecosystem/AssessmentsPage';
-import { AlumniPage } from './ecosystem/AlumniPage';
-import { EventOperationsPage } from './ecosystem/EventOperationsPage';
-import { CompanionPage } from './ecosystem/CompanionPage';
-import { InquiriesPage } from './ecosystem/InquiriesPage';
-import { ContentPacksPage } from './ecosystem/ContentPacksPage';
-import { ResumeCertificatesPage } from './ecosystem/ResumeCertificatesPage';
-import { SettlementsPage } from './ecosystem/SettlementsPage';
-import { ImPage } from './ecosystem/ImPage';
-import { LivePage } from './ecosystem/LivePage';
-import { ChecklistsPage } from './ecosystem/ChecklistsPage';
-import { OpportunitiesPage } from './ecosystem/OpportunitiesPage';
-import { MatchingPage } from './ecosystem/MatchingPage';
-import { OrgBillingPage } from './ecosystem/OrgBillingPage';
-import { GearPage } from './ecosystem/GearPage';
-import { CommunityPage } from './ecosystem/CommunityPage';
-import { ModerationPage } from './ecosystem/ModerationPage';
-import { LearningCommercePage } from './ecosystem/LearningCommercePage';
-import { HomeHeroPage } from './pages/HomeHeroPage';
-import { CampsPage } from './ecosystem/CampsPage';
-import { HomeworkPage } from './ecosystem/HomeworkPage';
-import { AttendancePage } from './ecosystem/AttendancePage';
-import { CurriculumPage } from './ecosystem/CurriculumPage';
-import { SchoolsPage } from './ecosystem/SchoolsPage';
-import { SearchPage } from './ecosystem/SearchPage';
-import { YearbookPage } from './ecosystem/YearbookPage';
-import { ClaimsPage } from './ecosystem/ClaimsPage';
-import { GraphPage } from './ecosystem/GraphPage';
-import { MetricsPage } from './ecosystem/MetricsPage';
-import { OperationsPage } from './ecosystem/OperationsPage';
-import { ScopeRolesPage } from './ecosystem/ScopeRolesPage';
-import { FoundationSettingsPage } from './ecosystem/FoundationSettingsPage';
-import { PolicyCenterPage } from './ecosystem/PolicyCenterPage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { createBrowserRouter, Outlet } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { AdminHomePage } from './AdminHomePage';
-import { AdminLayout } from './AdminLayout';
 import { queryClient } from './api';
 import { AuthProvider, RequireAuth, RequirePermission } from './auth';
 import { I18nProvider, useI18n } from './i18n';
 import { menuLeaves, type MenuNode } from './menu';
-import { SeasonsPage } from './events/SeasonsPage';
-import { EventsPage } from './events/EventsPage';
-import { RegistrationsPage } from './events/RegistrationsPage';
-import { MessagesPage } from './pages/MessagesPage';
-import { AdminsPage } from './pages/AdminsPage';
-import { ArticleCategoriesPage } from './pages/ArticleCategoriesPage';
-import { ArticleEditPage } from './pages/ArticleEditPage';
-import { ArticlesPage } from './pages/ArticlesPage';
-import { AuditLogsPage } from './pages/AuditLogsPage';
-import { ChangePasswordPage } from './pages/ChangePasswordPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { LoginPage } from './pages/LoginPage';
-import { MembershipLevelsPage } from './pages/MembershipLevelsPage';
-import { MembershipsPage } from './pages/MembershipsPage';
-import { PageEditPage } from './pages/PageEditPage';
-import { PagesPage } from './pages/PagesPage';
-import { RolesPage } from './pages/RolesPage';
-import { SecurityPage } from './pages/SecurityPage';
-import { NotFoundPage } from './pages/StatusPages';
-import { DeskPage } from './management/DeskPage';
-import { MarketingDesk } from './management/Marketing';
+import { lazyPage, RouteScroll } from './LazyPage';
+
+const IndustryReportsPage = lazyPage(() =>
+  import('./ecosystem/IndustryReportsPage').then((m) => m.IndustryReportsPage),
+);
+const ElectionsPage = lazyPage(() =>
+  import('./ecosystem/ElectionsPage').then((m) => m.ElectionsPage),
+);
+const KnowledgePage = lazyPage(() =>
+  import('./ecosystem/KnowledgePage').then((m) => m.KnowledgePage),
+);
+const MarketPage = lazyPage(() => import('./ecosystem/MarketPage').then((m) => m.MarketPage));
+const AssessmentsPage = lazyPage(() =>
+  import('./ecosystem/AssessmentsPage').then((m) => m.AssessmentsPage),
+);
+const AlumniPage = lazyPage(() => import('./ecosystem/AlumniPage').then((m) => m.AlumniPage));
+const EventOperationsPage = lazyPage(() =>
+  import('./ecosystem/EventOperationsPage').then((m) => m.EventOperationsPage),
+);
+const CompanionPage = lazyPage(() =>
+  import('./ecosystem/CompanionPage').then((m) => m.CompanionPage),
+);
+const InquiriesPage = lazyPage(() =>
+  import('./ecosystem/InquiriesPage').then((m) => m.InquiriesPage),
+);
+const ContentPacksPage = lazyPage(() =>
+  import('./ecosystem/ContentPacksPage').then((m) => m.ContentPacksPage),
+);
+const ResumeCertificatesPage = lazyPage(() =>
+  import('./ecosystem/ResumeCertificatesPage').then((m) => m.ResumeCertificatesPage),
+);
+const SettlementsPage = lazyPage(() =>
+  import('./ecosystem/SettlementsPage').then((m) => m.SettlementsPage),
+);
+const ImPage = lazyPage(() => import('./ecosystem/ImPage').then((m) => m.ImPage));
+const LivePage = lazyPage(() => import('./ecosystem/LivePage').then((m) => m.LivePage));
+const ChecklistsPage = lazyPage(() =>
+  import('./ecosystem/ChecklistsPage').then((m) => m.ChecklistsPage),
+);
+const OpportunitiesPage = lazyPage(() =>
+  import('./ecosystem/OpportunitiesPage').then((m) => m.OpportunitiesPage),
+);
+const MatchingPage = lazyPage(() => import('./ecosystem/MatchingPage').then((m) => m.MatchingPage));
+const OrgBillingPage = lazyPage(() =>
+  import('./ecosystem/OrgBillingPage').then((m) => m.OrgBillingPage),
+);
+const GearPage = lazyPage(() => import('./ecosystem/GearPage').then((m) => m.GearPage));
+const CommunityPage = lazyPage(() =>
+  import('./ecosystem/CommunityPage').then((m) => m.CommunityPage),
+);
+const ModerationPage = lazyPage(() =>
+  import('./ecosystem/ModerationPage').then((m) => m.ModerationPage),
+);
+const LearningCommercePage = lazyPage(() =>
+  import('./ecosystem/LearningCommercePage').then((m) => m.LearningCommercePage),
+);
+const HomeHeroPage = lazyPage(() => import('./pages/HomeHeroPage').then((m) => m.HomeHeroPage));
+const CampsPage = lazyPage(() => import('./ecosystem/CampsPage').then((m) => m.CampsPage));
+const HomeworkPage = lazyPage(() => import('./ecosystem/HomeworkPage').then((m) => m.HomeworkPage));
+const AttendancePage = lazyPage(() =>
+  import('./ecosystem/AttendancePage').then((m) => m.AttendancePage),
+);
+const CurriculumPage = lazyPage(() =>
+  import('./ecosystem/CurriculumPage').then((m) => m.CurriculumPage),
+);
+const SchoolsPage = lazyPage(() => import('./ecosystem/SchoolsPage').then((m) => m.SchoolsPage));
+const SearchPage = lazyPage(() => import('./ecosystem/SearchPage').then((m) => m.SearchPage));
+const YearbookPage = lazyPage(() => import('./ecosystem/YearbookPage').then((m) => m.YearbookPage));
+const ClaimsPage = lazyPage(() => import('./ecosystem/ClaimsPage').then((m) => m.ClaimsPage));
+const GraphPage = lazyPage(() => import('./ecosystem/GraphPage').then((m) => m.GraphPage));
+const MetricsPage = lazyPage(() => import('./ecosystem/MetricsPage').then((m) => m.MetricsPage));
+const OperationsPage = lazyPage(() =>
+  import('./ecosystem/OperationsPage').then((m) => m.OperationsPage),
+);
+const ScopeRolesPage = lazyPage(() =>
+  import('./ecosystem/ScopeRolesPage').then((m) => m.ScopeRolesPage),
+);
+const FoundationSettingsPage = lazyPage(() =>
+  import('./ecosystem/FoundationSettingsPage').then((m) => m.FoundationSettingsPage),
+);
+const PolicyCenterPage = lazyPage(() =>
+  import('./ecosystem/PolicyCenterPage').then((m) => m.PolicyCenterPage),
+);
+const AdminHomePage = lazyPage(() => import('./AdminHomePage').then((m) => m.AdminHomePage));
+const AdminLayout = lazyPage(() => import('./AdminLayout').then((m) => m.AdminLayout));
+const SeasonsPage = lazyPage(() => import('./events/SeasonsPage').then((m) => m.SeasonsPage));
+const EventsPage = lazyPage(() => import('./events/EventsPage').then((m) => m.EventsPage));
+const RegistrationsPage = lazyPage(() =>
+  import('./events/RegistrationsPage').then((m) => m.RegistrationsPage),
+);
+const MessagesPage = lazyPage(() => import('./pages/MessagesPage').then((m) => m.MessagesPage));
+const AdminsPage = lazyPage(() => import('./pages/AdminsPage').then((m) => m.AdminsPage));
+const ArticleCategoriesPage = lazyPage(() =>
+  import('./pages/ArticleCategoriesPage').then((m) => m.ArticleCategoriesPage),
+);
+const ArticleEditPage = lazyPage(() =>
+  import('./pages/ArticleEditPage').then((m) => m.ArticleEditPage),
+);
+const ArticlesPage = lazyPage(() => import('./pages/ArticlesPage').then((m) => m.ArticlesPage));
+const AuditLogsPage = lazyPage(() => import('./pages/AuditLogsPage').then((m) => m.AuditLogsPage));
+const ChangePasswordPage = lazyPage(() =>
+  import('./pages/ChangePasswordPage').then((m) => m.ChangePasswordPage),
+);
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage').then((m) => m.DashboardPage));
+const LoginPage = lazyPage(() => import('./pages/LoginPage').then((m) => m.LoginPage));
+const MembershipLevelsPage = lazyPage(() =>
+  import('./pages/MembershipLevelsPage').then((m) => m.MembershipLevelsPage),
+);
+const MembershipsPage = lazyPage(() =>
+  import('./pages/MembershipsPage').then((m) => m.MembershipsPage),
+);
+const PageEditPage = lazyPage(() => import('./pages/PageEditPage').then((m) => m.PageEditPage));
+const PagesPage = lazyPage(() => import('./pages/PagesPage').then((m) => m.PagesPage));
+const RolesPage = lazyPage(() => import('./pages/RolesPage').then((m) => m.RolesPage));
+const SecurityPage = lazyPage(() => import('./pages/SecurityPage').then((m) => m.SecurityPage));
+const NotFoundPage = lazyPage(() => import('./pages/StatusPages').then((m) => m.NotFoundPage));
+const DeskPage = lazyPage(() => import('./management/DeskPage').then((m) => m.DeskPage));
+const MarketingDesk = lazyPage(() => import('./management/Marketing').then((m) => m.MarketingDesk));
 
 /** 单独编排的页面。目录型入口共用 DeskPage。 */
 const READY_PAGES: Partial<Record<string, () => ReactNode>> = {
@@ -129,7 +187,7 @@ function pageFor(node: MenuNode) {
   const ready = READY_PAGES[node.path];
   return (
     <RequirePermission permission={node.permission}>
-      {ready ? ready() : <DeskPage node={node} />}
+      {ready ? ready() : <DeskPage key={node.path} node={node} />}
     </RequirePermission>
   );
 }
@@ -137,6 +195,7 @@ function pageFor(node: MenuNode) {
 function Root() {
   return (
     <AuthProvider>
+      <RouteScroll />
       <Outlet />
     </AuthProvider>
   );

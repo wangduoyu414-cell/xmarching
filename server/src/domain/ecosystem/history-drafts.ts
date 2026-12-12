@@ -54,6 +54,60 @@ export function similarHistoryNames(rows: Named[]) {
   return { pairs, truncated: false };
 }
 
+/** Use the same event lock as result publication/discard. A workspace may contain a
+ * separately imported revision with a different row id, score, or publication state. */
+export async function updateDraftLinks(
+  tx: GraphTx,
+  eventIds: string[],
+  remap: (eventId: string, row: Prisma.JsonObject) => Prisma.JsonObject,
+) {
+  const ids = [...new Set(eventIds)].sort();
+  if (!ids.length) return;
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM events WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`,
+  );
+  const drafts = await tx.resultDraft.findMany({ where: { eventId: { in: ids } } });
+  for (const draft of drafts) {
+    if (!Array.isArray(draft.items))
+      throw new BizException('INVALID_STATE_TRANSITION', 422, {
+        message: '成绩修订稿格式异常，请先核对',
+      });
+    let modified = false;
+    const identities = new Set<string>();
+    const items = draft.items.map((row) => {
+      if (
+        !row ||
+        typeof row !== 'object' ||
+        Array.isArray(row) ||
+        row.eventId !== draft.eventId ||
+        typeof row.teamId !== 'string' ||
+        (row.divisionCode != null && typeof row.divisionCode !== 'string')
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 422, {
+          message: '成绩修订稿中的赛事或队伍信息不完整，请先核对',
+        });
+      const next = remap(draft.eventId, row);
+      if (next !== row) modified = true;
+      const key = resultIdentity(draft.eventId, String(next.teamId), row.divisionCode);
+      if (identities.has(key))
+        throw new BizException('INVALID_STATE_TRANSITION', 422, {
+          message: '合并会在成绩修订稿内造成同组同队重复，请先核对',
+        });
+      identities.add(key);
+      return next;
+    });
+    if (!modified) continue;
+    const changed = await tx.resultDraft.updateMany({
+      where: { eventId: draft.eventId, updatedAt: draft.updatedAt },
+      data: { items },
+    });
+    if (changed.count !== 1) throw new BizException('VERSION_CONFLICT');
+  }
+}
+
+const resultIdentity = (eventId: string, teamId: string, division?: string | null) =>
+  [eventId, teamId, division ?? ''].join(':').toLowerCase();
+
 /** No publication, ownership or account roles are inferred from historical content. */
 export async function archiveDrafts(tx: GraphTx, apply = false) {
   if (apply) await lockConfiguration(tx);
@@ -254,6 +308,30 @@ export async function archiveDrafts(tx: GraphTx, apply = false) {
     }
   for (const r of works) if (!r.showId) attach('work', r.id, r.teamId!, r.seasonId);
   if (apply) {
+    // Mirror only references being added to their previously unlinked official row.
+    // A deliberately different show, an unlinked revision of an already linked row,
+    // or a draft-only team remains an operator decision.
+    const resultLinks = new Map(
+      links.filter((l) => l.kind === 'eventResult').map((l) => [l.id, l.showId]),
+    );
+    const linkedResults = results.filter((r) => resultLinks.has(r.id));
+    const showByEntry = new Map(
+      linkedResults.map((r) => [
+        resultIdentity(r.eventId, r.teamId, r.divisionCode),
+        resultLinks.get(r.id)!,
+      ]),
+    );
+    await updateDraftLinks(
+      tx,
+      linkedResults.map((r) => r.eventId),
+      (eventId, row) => {
+        if (row.showId != null) return row;
+        const showId = showByEntry.get(
+          resultIdentity(eventId, String(row.teamId), row.divisionCode as string | null),
+        );
+        return showId ? { ...row, showId } : row;
+      },
+    );
     if (newOrgs.length)
       await tx.region.upsert({
         where: { code: 'UNASSIGNED' },
@@ -287,7 +365,13 @@ export async function archiveDrafts(tx: GraphTx, apply = false) {
       } else {
         const old = results.find((r) => r.id === link.id)!;
         changed = await tx.eventResult.updateMany({
-          where: { ...where, teamId: old.teamId, eventId: old.eventId },
+          where: {
+            ...where,
+            teamId: old.teamId,
+            eventId: old.eventId,
+            divisionCode: old.divisionCode,
+            updatedAt: old.updatedAt,
+          },
           data,
         });
       }

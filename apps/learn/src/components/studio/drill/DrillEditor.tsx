@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@xmarching/community-ui';
 import {
   CsvFormatError,
   csvToTimeline,
@@ -29,6 +30,7 @@ import { sectionLabel } from '@/lib/learn';
 import { uploadMedia } from '@/lib/homework';
 import { useMe } from '@/lib/session';
 import {
+  canPublishTimeline,
   TIMELINE_FILE_MAX_BYTES,
   timelineFileName,
   timelineFileText,
@@ -63,6 +65,9 @@ import {
   type RawTimeline,
   type SnapMode,
 } from './drill-model';
+import { RevisionPanel } from './RevisionPanel';
+import { revisionScope } from './drill-revisions';
+import { readRevision } from './drill-comparison';
 
 const Timeline3DPlayer = dynamic(
   () => import('@/components/lesson/Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
@@ -119,7 +124,7 @@ function fileBaseName(raw: RawTimeline): string {
 export function DrillEditor() {
   const { me, loading } = useMe();
   const creators = useQuery({
-    queryKey: ['studio-creators'],
+    queryKey: ['studio-creators', me?.id],
     queryFn: () =>
       call(() => api.GET('/api/v1/studio/creators', { params: { query: { pageSize: 20 } } })),
     enabled: Boolean(me),
@@ -151,7 +156,7 @@ export function DrillEditor() {
         </section>
       </main>
     );
-  return <EditorInner />;
+  return <EditorInner key={me.id} userId={me.id} />;
 }
 
 interface DragState {
@@ -161,13 +166,24 @@ interface DragState {
   moved: boolean;
 }
 
-function EditorInner() {
+function EditorInner({ userId }: { userId: string }) {
   const narrow = useNarrowScreen();
   const [workId] = useState(() => {
     const work = new URLSearchParams(window.location.search).get('work');
     return work ? work.slice(0, 64) : 'default';
   });
-  const storageKey = `${STORAGE_PREFIX}${workId}`;
+  const scope = revisionScope(userId, workId);
+  const storageKey = 'xm.studio.drill.v2:' + scope;
+  // v1 未记录账号。保留原键，只在作者手动确认后载入一份副本。
+  const oldKey = STORAGE_PREFIX + workId;
+  const confirm = useConfirm();
+  const [hasLegacy, setHasLegacy] = useState(() => {
+    try {
+      return localStorage.getItem(oldKey) !== null;
+    } catch {
+      return false;
+    }
+  });
   const [hadDraft] = useState(() => {
     try {
       return localStorage.getItem(storageKey) !== null;
@@ -198,6 +214,8 @@ function EditorInner() {
   const [box, setBox] = useState<{ a: Point; b: Point } | null>(null);
   const [notice, setNotice] = useState('');
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [draftError, setDraftError] = useState(false);
+  const [lookingAt, setLookingAt] = useState(false);
   const [previewRaw, setPreviewRaw] = useState<RawTimeline>(raw);
   // 存为作品文件（B7-F 同一条路）：标题、进度；同一内容只传一次
   const [saveTitle, setSaveTitle] = useState(() =>
@@ -211,6 +229,8 @@ function EditorInner() {
   const [attaching, setAttaching] = useState(false);
   const [loadWorkBusy, setLoadWorkBusy] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const positionRef = useRef<HTMLDivElement | null>(null);
+  const setBarRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const boxRef = useRef<{ start: Point; additive: boolean } | null>(null);
   const dragSetRef = useRef<number | null>(null);
@@ -218,13 +238,15 @@ function EditorInner() {
   // 带 ?work=<作品 id> 时先读作品：标题写进页头，存文件直接 PATCH 挂到这件作品上
   const workItemId = workId === 'default' ? null : workId;
   const workQuery = useQuery({
-    queryKey: ['studio-item', workId],
+    queryKey: ['studio-item', workId, userId],
     queryFn: () =>
       call(() => api.GET('/api/v1/studio/items/{id}', { params: { path: { id: workId } } })),
     enabled: workItemId !== null,
   });
   const workItem = workQuery.data ?? null;
   const workEditable = workItem ? isEditableWorkStatus(workItem.status) : false;
+  const localVersions =
+    (!workItemId || (workQuery.isSuccess && workEditable)) && canPublishTimeline(raw);
 
   const sets = useMemo(() => getSets(raw), [raw]);
   const beats = useMemo(() => segmentBeats(raw), [raw]);
@@ -276,12 +298,52 @@ function EditorInner() {
       try {
         localStorage.setItem(storageKey, JSON.stringify(raw));
         setSavedAt(new Date());
+        setDraftError(false);
       } catch {
-        // 存不下（隐私模式或超限）就这一次不存，不打断编辑
+        setDraftError(true);
       }
     }, 600);
     return () => clearTimeout(timer);
   }, [raw, storageKey]);
+
+  const showChange = (setId?: string, performerId?: string) => {
+    const index = sets.findIndex((set) => set.id === setId);
+    if (index >= 0) setSetIndex(index);
+    setSelected(performerId ? [performerId] : []);
+    setFocused(performerId ?? null);
+    setLookingAt(true);
+    requestAnimationFrame(() => {
+      const target = performerId ? positionRef.current : setBarRef.current;
+      (target ?? setBarRef.current)?.scrollIntoView({ block: 'center' });
+    });
+  };
+
+  async function recoverLegacy() {
+    if (!localVersions || !hasLegacy) return;
+    if (
+      !(await confirm({
+        title: '确认是自己在此设备上留下的旧稿？',
+        body: '旧版没有记录账号，无法自动核实作者。仅可恢复你自己的草稿。恢复后副本将自动保存在当前账号下，旧稿保留。当前编辑可撤销。',
+        confirmText: '确认本人旧稿并恢复',
+      }))
+    )
+      return;
+    try {
+      const text = localStorage.getItem(oldKey);
+      if (!text) throw new Error('本机已找不到旧稿。');
+      const restored = await readRevision(new Blob([text], { type: 'application/json' }));
+      commit(restored.raw);
+      setSetIndex(0);
+      setSelected([]);
+      setFocused(null);
+      setHasLegacy(false);
+      setNotice('已恢复旧稿副本，可以撤销。');
+    } catch (error) {
+      setNotice(
+        '恢复失败，旧稿已保留。' + (error instanceof Error ? error.message : '请检查本机存储。'),
+      );
+    }
+  }
 
   // 3D 预览防抖：拖动中每帧换时间轴会重建舞台，停手 350ms 后再喂
   useEffect(() => {
@@ -416,6 +478,7 @@ function EditorInner() {
   async function importFile(file: File, kind: 'csv' | 'json') {
     setNotice('');
     try {
+      if (file.size > TIMELINE_FILE_MAX_BYTES) throw new Error('文件超过 2 MB，请精简后再导入。');
       const text = await file.text();
       if (kind === 'csv') {
         const converted = csvToTimeline(text, {
@@ -432,6 +495,8 @@ function EditorInner() {
         parseTimelineV1(json);
         if (!json || typeof json !== 'object' || Array.isArray(json))
           throw new Error('JSON 应是一个时间轴对象');
+        if (!canPublishTimeline(json))
+          throw new Error('带购买许可的时间轴可在课程中使用，不能重新上架为作品。');
         commit(json as RawTimeline);
       }
       setSetIndex(0);
@@ -533,6 +598,13 @@ function EditorInner() {
 
   async function saveAsWorkFile() {
     if (!saveText || !parsed.ok || !workItem || !workEditable) return;
+    if (!canPublishTimeline(raw)) {
+      setSaveFailure({
+        text: saveText,
+        message: '带购买许可的时间轴可在课程中使用，不能重新上架为作品。',
+      });
+      return;
+    }
     const again = uploaded.get(saveText);
     if (again) {
       await attachToWork(again.id, again.name);
@@ -591,6 +663,7 @@ function EditorInner() {
           continue;
         }
         if (!json || typeof json !== 'object' || Array.isArray(json)) continue;
+        if (!canPublishTimeline(json)) continue;
         parseTimelineV1(json);
         commit(json as RawTimeline);
         setSetIndex(0);
@@ -758,10 +831,37 @@ function EditorInner() {
           </span>
         </div>
         <p className="mt-1.5 text-xs text-muted" role="status">
-          草稿自动存在这台设备上，刷新不丢。
+          {draftError ? '本机自动保存失败，请先导出 JSON 备份。' : '当前稿在本机自动保存。'}
           {savedAt ? ` 上次保存 ${savedAt.toLocaleTimeString('zh-CN')}` : ''}
           {notice ? ` ${notice}` : ''}
         </p>
+        <div id="drill-comparison" className="scroll-mt-20">
+          {localVersions && hasLegacy && (
+            <button
+              type="button"
+              onClick={() => void recoverLegacy()}
+              className="min-h-11 text-sm font-semibold text-navy underline"
+            >
+              恢复本机未记录账号的旧稿
+            </button>
+          )}
+          {localVersions && (
+            <RevisionPanel
+              key={scope}
+              scope={scope}
+              raw={raw}
+              onLocate={showChange}
+              onRestore={(next) => {
+                commit(next);
+                setSetIndex(0);
+                setSelected([]);
+                setFocused(null);
+                setLookingAt(false);
+                setNotice('本机版本已恢复，可撤销。');
+              }}
+            />
+          )}
+        </div>
         {/* 存为作品文件：从作品进入时上传后 PATCH 挂到这件作品上；随手画（不带 work）只提示去向，不显示按钮 */}
         {workItemId ? (
           <div className="card-flat mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm">
@@ -872,7 +972,19 @@ function EditorInner() {
 
         {/* set 条 */}
         {sets.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-stretch gap-2" aria-label="set 列表">
+          <div
+            ref={setBarRef}
+            className="mt-3 flex flex-wrap items-stretch gap-2"
+            aria-label="set 列表"
+          >
+            {lookingAt && (
+              <a
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline"
+                href="#drill-comparison"
+              >
+                回到差异清单
+              </a>
+            )}
             {sets.map((set, index) => (
               <div
                 key={set.id}
@@ -912,7 +1024,9 @@ function EditorInner() {
                   )}
                 >
                   Set {set.id}
-                  <span className="block text-[10px] font-normal">第 {set.count + 1} 拍到位</span>
+                  {set.count > 0 && (
+                    <span className="block text-[10px] font-normal">第 {set.count} 拍末到位</span>
+                  )}
                 </button>
                 {index === 0 ? (
                   <span className="text-muted">起点</span>
@@ -1298,7 +1412,15 @@ function EditorInner() {
               </ul>
 
               {focusedPerformer && currentSet && (
-                <div className="card-flat mt-3 px-3 py-3">
+                <div ref={positionRef} className="card-flat mt-3 px-3 py-3">
+                  {lookingAt && (
+                    <a
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline"
+                      href="#drill-comparison"
+                    >
+                      回到差异清单
+                    </a>
+                  )}
                   <p className="font-semibold">
                     {focusedPerformer.id}（{sectionLabel(focusedPerformer.section)}）· Set{' '}
                     {currentSet.id}

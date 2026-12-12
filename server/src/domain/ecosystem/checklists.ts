@@ -551,7 +551,7 @@ export class Checklists implements OnApplicationBootstrap {
               'checklist_due',
               '赛季清单待办提醒',
               item.title,
-              `/learn/teams/${team.id}/checklists/${item.checklistId}`,
+              `/learn/events?eventId=${event.id}&teamId=${team.id}`,
             );
             sent++;
           }

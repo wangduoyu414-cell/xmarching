@@ -16,3 +16,13 @@ allowBuilds:
 
   ffmpeg-static: true
   ffprobe-static: true
+overrides:
+  'cross-spawn@7': '7.1.2'
+  'alipay-sdk@4.14.0>urllib': '4.9.2'
+  '@darabonba/typescript@1.0.5>ws': '8.23.2'
+  '@prisma/config@7.10.1>effect': '3.22.6'
+  'exceljs@4.4.0>unzipper': '0.12.5'
+  'exceljs@4.4.0>uuid': '11.1.1'
+  'archiver-utils@2.1.0>glob': '14.0.9'
+  'archiver-utils@3.0.4>glob': '14.0.9'
+  '@sentry/bundler-plugins@11.10.0>glob': '14.0.9'

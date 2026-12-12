@@ -34,7 +34,7 @@ const STATUS: Record<string, string> = {
  * 乐团（09 §4.3）：加入了乐团就是乐团主页（本周任务、打卡墙、队形名册、日程），
  * 在几个乐团里可以切换；下面用邀请码加入别的乐团，以及在审核中的申请。
  */
-export function MyTeams() {
+export function MyTeams({ initialTeam, focus }: { initialTeam?: string; focus?: string }) {
   const { me, loading } = useMe();
   const joined = useMemberships(me);
   const all = useQuery({
@@ -42,7 +42,7 @@ export function MyTeams() {
     queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
     enabled: Boolean(me),
   });
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialTeam ?? null);
   const list = joined.data ?? [];
   const current = list.find((m) => m.teamId === picked) ?? list[0];
   const others = (all.data?.items ?? []).filter((m) => !list.some((j) => j.id === m.id));
@@ -82,7 +82,13 @@ export function MyTeams() {
               ))}
             </div>
           )}
-          {current && <TeamHome membership={current} />}
+          {current && (
+            <TeamHome
+              key={current.teamId}
+              membership={current}
+              focus={current.teamId === initialTeam ? focus : undefined}
+            />
+          )}
           <JoinByCode first={!current} />
           {!current && (
             <section className="mt-4 px-4">

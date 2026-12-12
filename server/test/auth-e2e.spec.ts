@@ -29,7 +29,7 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
   });
   const email = () => `${run}.${randomUUID().slice(0, 8)}@example.test`;
   const send = (
-    target: { phone?: ReturnType<typeof phone>; email?: string },
+    target: { phone?: ReturnType<typeof phone>; email?: string; username?: string },
     scene = 'REGISTER',
     cookies?: string[],
   ) => {
@@ -263,11 +263,18 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
       birthDate,
       guardian: { name: '监护人', phone: phone(), consentVersion: 1 },
     };
-    const minor = await register('EMAIL', valid);
-    expect(minor.user.isMinor).toBe(true);
-    expect(
-      await db.client.consent.count({ where: { userId: minor.id, docKey: 'GUARDIAN_NOTICE' } }),
-    ).toBe(1);
+    await api
+      .post('/api/v1/auth/register')
+      .set(headers)
+      .send({ ...valid, verify: { channel: 'EMAIL', code: '123456' } })
+      .expect(422)
+      .expect((r) => expect(r.body.error.code).toBe('MINOR_CONSENT_REQUIRED'));
+    await api
+      .post('/api/v1/auth/register')
+      .set(headers)
+      .send({ ...valid, registerTicket: 'X'.repeat(48) })
+      .expect(422)
+      .expect((r) => expect(r.body.error.code).toBe('MINOR_CONSENT_REQUIRED'));
     const original = await db.client.siteSetting.findUniqueOrThrow({
       where: { key: 'auth.policy' },
     });
@@ -291,6 +298,318 @@ describe('P1 accounts with real database, Redis, queue and OpenAPI responses', (
       });
     }
   });
+  test('E1 an existing teen without a username cannot change age, while ordinary profile updates and adult corrections still work', async () => {
+    const birthDate = `${new Date().getUTCFullYear() - 16}-01-01`;
+    const legacy = await register('EMAIL', { ...body(), birthDate });
+    expect(legacy.user).toMatchObject({ isMinor: false, policyMinor: true });
+    expect(legacy.user.username).toBeUndefined();
+    const patch = (cookies: string[], data: object) =>
+      api.patch('/api/v1/me').set(headers).set('Cookie', cookies).send(data);
+    await patch(legacy.cookies, { birthDate: '1990-01-01' })
+      .expect(400)
+      .expect((r) =>
+        expect(r.body.error).toMatchObject({
+          code: 'VALIDATION_FAILED',
+          details: { field: 'birthDate' },
+        }),
+      );
+    await patch(legacy.cookies, { birthDate, nickname: '新昵称' })
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data).toMatchObject({ birthDate, nickname: '新昵称', policyMinor: true }),
+      );
+    const adult = await register();
+    await patch(adult.cookies, { birthDate: '1991-01-01' })
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data).toMatchObject({ birthDate: '1991-01-01', policyMinor: false }),
+      );
+  });
+  test('E1 guardian SMS is bound to purpose and username, parent can register independently, recovery revokes child sessions only', async () => {
+    const guardianPhone = phone(),
+      username = 'Drum_' + run;
+    const student = {
+      username,
+      nickname: '小鼓手',
+      birthDate: `${new Date().getUTCFullYear() - 12}-01-01`,
+      password,
+      consents: body().consents,
+      guardian: { phone: guardianPhone, consentVersion: 1 },
+      verify: { channel: 'SMS', code: '123456' },
+    };
+    const create = (input: object) =>
+      api.post('/api/v1/auth/register-student').set(headers).send(input);
+    const target = { phone: guardianPhone, username };
+    const clearIntervalLimit = () =>
+      redis.client.del(
+        'code-limit:SMS:target:' +
+          sha256(guardianPhone.countryCode + guardianPhone.number) +
+          ':interval',
+      );
+    await send({ phone: guardianPhone }, 'GUARDIAN_REGISTER').expect(400);
+    await send(target, 'GUARDIAN_REGISTER').expect(200);
+    await create({ ...student, username: 'sibling_' + run })
+      .expect(400)
+      .expect((r) => expect(r.body.error.code).toBe('VERIFY_CODE_INVALID'));
+    await create({ ...student, guardian: undefined, phone: guardianPhone }).expect(422);
+    await create({ ...student, verify: undefined, registerTicket: 'X'.repeat(48) }).expect(400);
+    const registered = await create(student).expect(201),
+      user = registered.body.data.user;
+    expect(user).toMatchObject({
+      username: username.toLowerCase(),
+      isMinor: true,
+      policyMinor: true,
+      realName: '',
+      phone: null,
+      email: null,
+    });
+    expect(
+      await db.client.consent.count({ where: { userId: user.id, docKey: 'GUARDIAN_NOTICE' } }),
+    ).toBe(1);
+    expect(
+      await db.client.userPersona.count({
+        where: { userId: user.id, persona: 'STUDENT', primary: true },
+      }),
+    ).toBe(1);
+    expect(await db.client.user.findUnique({ where: { id: user.id } })).toMatchObject({
+      guardianPhone: guardianPhone.countryCode + guardianPhone.number,
+      guardianPhoneVerifiedAt: expect.any(Date),
+      verifiedPhoneKey: null,
+      verifiedEmailKey: null,
+    });
+    const cookies = registered.headers['set-cookie'];
+    await api
+      .patch('/api/v1/me')
+      .set(headers)
+      .set('Cookie', cookies)
+      .send({ birthDate: '1990-01-01' })
+      .expect(400);
+    await api
+      .patch('/api/v1/me')
+      .set(headers)
+      .set('Cookie', cookies)
+      .send({ guardian: { phone: phone(), name: '其他家长', consentVersion: 1 } })
+      .expect(400);
+    await api
+      .patch('/api/v1/me')
+      .set(headers)
+      .set('Cookie', cookies)
+      .send({ realName: '学生姓名' })
+      .expect(200);
+    await clearIntervalLimit();
+    const parent = await register('SMS', body(guardianPhone));
+    const login = (secret: string) =>
+      api
+        .post('/api/v1/auth/login')
+        .set(headers)
+        .send({ method: 'PASSWORD', identifier: { type: 'USERNAME', username }, password: secret });
+    const session = await login(password).expect(200);
+    await clearIntervalLimit();
+    await send(target, 'GUARDIAN_RESET').expect(200);
+    const newPassword = 'NewStudent123';
+    const reset = (name?: string) =>
+      api.post('/api/v1/auth/password/reset').set(headers).send({
+        channel: 'SMS',
+        phone: guardianPhone,
+        username: name,
+        code: '123456',
+        newPassword,
+      });
+    for (const name of [undefined, 'wrong_' + run]) await reset(name).expect(400);
+    await reset(username.toLowerCase()).expect(204);
+    await reset(username).expect(400);
+    for (const cookie of [cookies, session.headers['set-cookie']])
+      await api.get('/api/v1/me').set('Cookie', cookie).expect(401);
+    await api.get('/api/v1/me').set('Cookie', parent.cookies).expect(200);
+    await login(password).expect(401);
+    const restored = await login(newPassword).expect(200);
+    const restoredCookies = restored.headers['set-cookie'] as unknown as string[];
+    await clearIntervalLimit();
+    await api
+      .post('/api/v1/auth/codes')
+      .set(headers)
+      .set('Cookie', restoredCookies)
+      .send({ channel: 'SMS', scene: 'VERIFY_OLD', captchaTicket: 'dev-pass' })
+      .expect(200);
+    await api
+      .post('/api/v1/me/verify-old')
+      .set(headers)
+      .set('Cookie', parent.cookies)
+      .send({ channel: 'SMS', code: '123456' })
+      .expect(400);
+    const proof = await api
+      .post('/api/v1/me/verify-old')
+      .set(headers)
+      .set('Cookie', restoredCookies)
+      .send({ channel: 'SMS', code: '123456' })
+      .expect(200);
+    const personal = phone();
+    await send({ phone: personal }, 'VERIFY_NEW', restoredCookies).expect(200);
+    await api
+      .put('/api/v1/me/phone')
+      .set(headers)
+      .set('Cookie', restoredCookies)
+      .send({ phone: personal, ticket: proof.body.data.ticket, code: '123456' })
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data.phone).toMatchObject({ number: personal.number, verified: true }),
+      );
+  });
+  test('E1 a teen can verify one personal contact, duplicate username and failed invite are atomic', async () => {
+    const username = 'teen_' + run,
+      owner = email();
+    const create = (input: object) =>
+      api.post('/api/v1/auth/register-student').set(headers).send(input);
+    const profile = {
+      username,
+      nickname: '学生',
+      password,
+      consents: body().consents,
+      email: owner,
+      birthDate: `${new Date().getUTCFullYear() - 16}-01-01`,
+      verify: { channel: 'EMAIL', code: '123456' },
+    };
+    await send({ email: owner }).expect(200);
+    await create({ ...profile, username: '13612345678' }).expect(400);
+    await create({ ...profile, birthDate: '1990-01-01' }).expect(400);
+    const result = await create(profile).expect(201);
+    expect(result.body.data.user).toMatchObject({
+      policyMinor: true,
+      isMinor: false,
+      phone: null,
+      email: { address: owner, verified: true },
+    });
+    const duplicate = email();
+    await send({ email: duplicate }).expect(200);
+    await create({ ...profile, username: username.toUpperCase(), email: duplicate })
+      .expect(409)
+      .expect((r) => expect(r.body.error.code).toBe('USERNAME_TAKEN'));
+    const other = 'other_' + run,
+      contact = email();
+    await send({ email: contact }).expect(200);
+    const flag = await db.client.featureFlag.findUniqueOrThrow({ where: { key: 'schools' } });
+    await create({
+      ...profile,
+      username: other,
+      email: contact,
+      inviteCode: 'invalid-' + run,
+    }).expect(flag.enabled ? 404 : 403);
+    expect(await db.client.user.findUnique({ where: { username: other } })).toBeNull();
+  });
+  test.each([false, true])(
+    'E1 teacher invite enrollment is atomic with autoConfirm=%s',
+    async (autoConfirm) => {
+      const teacher = await register(),
+        teamId = ulid(),
+        code = ulid(),
+        inviteId = ulid(),
+        studentPhone = phone();
+      await db.client.team.create({
+        data: {
+          id: teamId,
+          slug: 'student-' + teamId,
+          name: { 'zh-CN': '报名测试乐团' },
+          country: 'CN',
+          city: {},
+          type: 'SCHOOL',
+          socials: [],
+          status: 'DRAFT',
+        },
+      });
+      await db.client.scopeRole.create({
+        data: {
+          id: ulid(),
+          userId: teacher.id,
+          scopeType: 'TEAM',
+          role: 'TEAM_ADMIN',
+          scopeId: teamId,
+          status: 'ACTIVE',
+          assignedBy: teacher.id,
+        },
+      });
+      await db.client.teamInvite.create({
+        data: {
+          id: inviteId,
+          teamId,
+          code,
+          createdBy: teacher.id,
+          creatorType: 'user',
+          maxUses: 1,
+          autoConfirm,
+          expiresAt: new Date(Date.now() + 60000),
+        },
+      });
+      const flags = await db.client.featureFlag.findMany({
+        where: { key: { in: ['schools', 'operations'] } },
+      });
+      const key = 'team.inviteAutoConfirm';
+      const previous = await db.client.automationRule.findUnique({ where: { key } });
+      try {
+        await db.client.featureFlag.updateMany({
+          where: { key: { in: ['schools', 'operations'] } },
+          data: { enabled: true },
+        });
+        await db.client.automationRule.upsert({
+          where: { key },
+          update: { enabled: true },
+          create: {
+            id: ulid(),
+            key,
+            enabled: true,
+            params: [{ key: 'policyKey', value: key }],
+            updatedBy: teacher.id,
+          },
+        });
+        const username = (autoConfirm ? 'drummer_' : 'flute_') + run;
+        if (autoConfirm)
+          await send({ phone: studentPhone, username }, 'GUARDIAN_REGISTER').expect(200);
+        else await send({ phone: studentPhone }).expect(200);
+        const student = {
+          username,
+          nickname: '小号手',
+          password,
+          consents: body().consents,
+          ...(autoConfirm
+            ? { guardian: { phone: studentPhone, consentVersion: 1 } }
+            : { phone: studentPhone }),
+          birthDate: `${new Date().getUTCFullYear() - (autoConfirm ? 13 : 16)}-01-01`,
+          verify: { channel: 'SMS', code: '123456' },
+          inviteCode: code,
+        };
+        const result = await api
+          .post('/api/v1/auth/register-student')
+          .set(headers)
+          .send(student)
+          .expect(201);
+        expect(result.body.data).toMatchObject({
+          teamId,
+          joinStatus: autoConfirm ? 'CONFIRMED' : 'PENDING',
+          user: { phone: autoConfirm ? null : { verified: true }, email: null },
+        });
+        const userId = result.body.data.user.id,
+          member = await db.client.teamMember.findFirstOrThrow({ where: { teamId, userId } });
+        expect(member.status).toBe(autoConfirm ? 'CONFIRMED' : 'PENDING');
+        expect(
+          await db.client.teamInviteUse.count({ where: { inviteId, userId, memberId: member.id } }),
+        ).toBe(1);
+        expect(
+          await db.client.teamInvite.findUniqueOrThrow({ where: { id: inviteId } }),
+        ).toMatchObject({ usedCount: 1 });
+      } finally {
+        for (const flag of flags)
+          await db.client.featureFlag.update({
+            where: { key: flag.key },
+            data: { enabled: flag.enabled },
+          });
+        if (previous)
+          await db.client.automationRule.update({
+            where: { key },
+            data: { enabled: previous.enabled },
+          });
+        else await db.client.automationRule.deleteMany({ where: { key } });
+      }
+    },
+  );
   test('A1-7 claiming a contact clears unverified copies and queues notification', async () => {
     const shared = phone();
     const first = await register('EMAIL', body(shared));

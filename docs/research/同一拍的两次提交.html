@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="zh-CN" data-dir="swiss">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>同一拍的两次提交 · XMarching 教学交互研究</title>
+    <style>
+      /* project.css */
+      /* 与学堂日场配色一致。 */
+      :root {
+        --font-num: Barlow, 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif;
+        --fs-2xs: 11px;
+        --fs-xs: 12px;
+        --fs-sm: 13px;
+        --fs-md: 14px;
+        --fs-lg: 16px;
+        --fs-xl: 18px;
+        --fs-2xl: 22px;
+        --fs-3xl: 28px;
+        --fs-4xl: 36px;
+        --color-navy: #1a3a5c;
+        --color-navy-deep: #122b45;
+        --color-paper: #f4f7fb;
+        --color-card: #ffffff;
+        --color-ink: #1a3a5c;
+        --color-muted: #4a5f75;
+        --color-faint: #5e7184;
+        --color-line: #dce3ec;
+        --color-line-strong: #c3cdd9;
+        --color-surface: #edf2f7;
+        --color-zhu: #d6402e;
+        --color-zhu-soft: #fde3de;
+        --color-teng: #f5b731;
+        --color-teng-deep: #c48a16;
+        /* 小字（<14px）专用文字色：白底对比度 5.64:1；装饰、大字、图标仍用 teng-deep */
+        --color-teng-text: #8a5f0b;
+        --color-teng-soft: #fff1cc;
+        --cjk-sans:
+          'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Source Han Sans SC',
+          'Microsoft YaHei', sans-serif;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+    </style>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--color-paper);
+        color: var(--color-navy-deep);
+        font: 16px/1.65 var(--cjk-sans);
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        accent-color: var(--color-navy);
+        cursor: pointer;
+        color: inherit;
+      }
+      button,
+      select {
+        min-height: 44px;
+        border: 1px solid var(--color-line-strong);
+        padding: 8px 16px;
+        background: var(--color-card);
+        font-weight: 600;
+        border-radius: 3px;
+      }
+      button:hover,
+      select:hover {
+        background: var(--color-surface);
+      }
+      :focus-visible {
+        outline: 3px solid var(--color-teng-deep);
+        outline-offset: 3px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: var(--fs-2xl);
+      }
+      h3 {
+        font-size: var(--fs-xl);
+      }
+      strong,
+      b {
+        font-weight: 750;
+      }
+      .p-wrap {
+        width: min(1200px, 92%);
+        margin: auto;
+      }
+      header {
+        background: var(--color-card);
+        border-bottom: 1px solid var(--color-line);
+      }
+      .p-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header .p-row {
+        height: 68px;
+      }
+      .p-brand {
+        font-family: var(--font-num);
+        font-size: var(--fs-3xl);
+        font-weight: 900;
+        letter-spacing: -1px;
+        color: var(--color-navy);
+      }
+      .p-x {
+        position: relative;
+        display: inline-block;
+        border-bottom: 4px solid var(--color-teng);
+        line-height: 1.05;
+        margin-right: 1px;
+      }
+      .p-k {
+        font-size: var(--fs-md);
+        color: var(--color-muted);
+      }
+      .p-paper {
+        margin-top: 28px;
+        margin-bottom: 36px;
+      }
+      .p-hero {
+        display: grid;
+        grid-template-columns: 1fr 240px;
+        align-items: center;
+        gap: 24px;
+        margin-bottom: 22px;
+      }
+      h1 {
+        line-height: 1.2;
+        font-size: clamp(30px, 4vw, 46px);
+        letter-spacing: -0.03em;
+        margin: 5px 0 9px;
+      }
+      .p-hero p {
+        color: var(--color-muted);
+      }
+      .p-hero svg {
+        width: 100%;
+        color: var(--color-navy);
+      }
+      .p-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 338px;
+        align-items: start;
+        gap: 20px;
+      }
+      .p-board {
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        padding: 24px;
+      }
+      .p-part {
+        padding: 19px 0;
+        border-bottom: 1px solid var(--color-line);
+      }
+      .p-menu {
+        display: flex;
+        align-items: center;
+      }
+      .p-menu button {
+        border-radius: 0;
+        font-size: var(--fs-md);
+      }
+      .p-menu button + button {
+        border-left: 0;
+      }
+      button[aria-pressed='true'] {
+        background: var(--color-navy);
+        border-color: var(--color-navy);
+        color: var(--color-card);
+      }
+      .p-time {
+        font:
+          bold 33px/1.15 Arial,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        color: var(--color-navy);
+      }
+      .p-time small {
+        font: 14px var(--cjk-sans);
+        padding-left: 5px;
+      }
+      .p-track {
+        display: block;
+        width: 100%;
+        margin-top: 9px;
+        overflow: visible;
+      }
+      .p-note {
+        font-size: var(--fs-md);
+        line-height: 1.6;
+        color: var(--color-muted);
+      }
+      .p-note b {
+        color: var(--color-navy-deep);
+      }
+      .p-tip {
+        padding: 15px 18px;
+        background: var(--color-teng-soft);
+        font-size: var(--fs-lg);
+        margin: 16px 0 0;
+      }
+      .p-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        border-block: 1px solid var(--color-line);
+        padding: 18px 0;
+        margin-top: 15px;
+      }
+      .p-controls label {
+        font-size: var(--fs-md);
+        display: block;
+      }
+      .p-controls output {
+        font-weight: bold;
+        color: var(--color-navy);
+      }
+      input[type='range'] {
+        display: block;
+        width: 100%;
+        margin: 4px 0;
+        height: 34px;
+      }
+      .p-count {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 5px;
+        margin-top: 10px;
+      }
+      .p-count button {
+        padding: 0;
+        font-size: var(--fs-xl);
+      }
+      .p-count [data-mark] {
+        border-bottom: 4px solid var(--color-teng);
+      }
+      .p-steps {
+        padding-top: 16px;
+      }
+      .p-check {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: var(--fs-md);
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .p-check input {
+        width: 19px;
+        height: 19px;
+        margin: 0;
+      }
+      .p-task {
+        background: var(--color-navy-deep);
+        color: var(--color-card);
+        padding: 22px 24px;
+      }
+      .p-task p {
+        font-size: var(--fs-md);
+        color: var(--color-line);
+      }
+      .p-task h2 {
+        margin: 8px 0 5px;
+        font-size: var(--fs-2xl);
+        line-height: 1.35;
+      }
+      .p-task b {
+        color: var(--color-teng);
+      }
+      .p-task blockquote {
+        padding-top: 12px;
+        border-top: 1px solid var(--color-muted);
+        margin: 19px 0 6px;
+        font-size: var(--fs-xl);
+      }
+      .p-choice {
+        display: block;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--color-line);
+        cursor: pointer;
+      }
+      .p-choice input {
+        width: 18px;
+        height: 18px;
+        margin: 0 10px 0 0;
+        vertical-align: middle;
+      }
+      .p-choice:has(:checked) {
+        font-weight: bold;
+      }
+      .p-choice:has(:disabled) {
+        color: var(--color-muted);
+        cursor: default;
+      }
+      .p-result {
+        background: var(--color-surface);
+        padding: 14px;
+        margin-top: 14px;
+        font-size: var(--fs-lg);
+      }
+      .p-action {
+        padding-top: 16px;
+      }
+      .p-reset {
+        background: none;
+        color: var(--color-navy);
+        padding: 5px 10px;
+        font-size: var(--fs-md);
+      }
+      .p-steps .p-row h3 {
+        font-size: var(--fs-lg);
+      }
+      footer {
+        border-top: 1px solid var(--color-line);
+        padding: 18px 0;
+        margin-top: 20px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 950px) {
+        .p-layout {
+          grid-template-columns: 1fr;
+        }
+        .p-hero {
+          grid-template-columns: 1fr 150px;
+        }
+        .p-side {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      @media (max-width: 650px) {
+        .p-wrap {
+          width: 93%;
+        }
+        .p-paper {
+          margin-top: 19px;
+        }
+        .p-hero {
+          display: block;
+          margin-bottom: 17px;
+        }
+        .p-hero svg {
+          display: none;
+        }
+        .p-hero p {
+          font-size: var(--fs-md);
+        }
+        .p-side {
+          display: block;
+        }
+        header .p-row {
+          height: 56px;
+        }
+        .p-k {
+          font-size: var(--fs-sm);
+        }
+        .p-brand {
+          font-size: var(--fs-2xl);
+        }
+        .p-board,
+        .p-task {
+          padding: 16px;
+        }
+        .p-menu {
+          width: 100%;
+        }
+        .p-menu button {
+          flex: 1;
+          padding-inline: 4px;
+        }
+        .p-count {
+          gap: 3px;
+        }
+        .p-count button {
+          font-size: var(--fs-lg);
+        }
+        .p-part {
+          padding: 14px 0;
+        }
+        .p-tip {
+          padding: 12px;
+          font-size: var(--fs-md);
+        }
+        .p-time {
+          font-size: var(--fs-3xl);
+        }
+        .p-controls {
+          gap: 12px;
+        }
+        .p-controls label span {
+          display: block;
+        }
+        .p-controls output {
+          display: block;
+        }
+        .p-steps .p-row {
+          gap: 3px;
+        }
+        .p-note {
+          font-size: var(--fs-sm);
+        }
+        .p-action .p-row {
+          gap: 4px;
+        }
+        .p-task h2 {
+          font-size: var(--fs-2xl);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        body {
+          background: var(--color-card);
+        }
+        .p-layout {
+          display: block;
+        }
+        .p-menu,
+        .p-reset,
+        input[type='range'] {
+          display: none;
+        }
+        .p-side {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+        .p-task {
+          color: var(--color-ink);
+          background: var(--color-card);
+        }
+        .p-task p,
+        .p-task b {
+          color: inherit;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="p-wrap p-row">
+        <span class="p-brand"><span class="p-x">X</span>Marching</span
+        ><span class="p-k">教学设计研究　/　交互样稿</span>
+      </div>
+    </header>
+    <main class="p-wrap p-paper">
+      <div class="p-hero">
+        <div>
+          <div class="p-k">教师视角　·　铜管组 07　·　八步滑步　/　第 2 次提交</div>
+          <h1>两段录像，第 5 拍在哪？</h1>
+          <p>先切换定位方式，再调整重交的速度和起点。时间线使用模拟数据，不读取真实录像。</p>
+        </div>
+        <svg viewBox="0 0 260 100" aria-hidden="true">
+          <g stroke="var(--color-line-strong)" fill="none">
+            <path d="M4 6h252v88H4zM45 6v88M87 6v88M130 6v88M173 6v88M215 6v88M4 50h252" />
+            <path
+              stroke="currentColor"
+              stroke-dasharray="3 5"
+              d="M20 77L48 68 76 59 104 50 132 41 160 32 188 23 216 14"
+            />
+          </g>
+          <g fill="currentColor">
+            <circle cx="20" cy="77" r="5" />
+            <circle cx="48" cy="68" r="5" />
+            <circle cx="76" cy="59" r="5" />
+            <circle cx="104" cy="50" r="5" />
+            <circle
+              cx="132"
+              cy="41"
+              r="9"
+              fill="var(--color-teng)"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+            <circle cx="160" cy="32" r="5" />
+            <circle cx="188" cy="23" r="5" />
+            <circle cx="216" cy="14" r="5" />
+          </g>
+        </svg>
+      </div>
+      <div class="p-layout">
+        <div class="p-board">
+          <div class="p-row">
+            <h2>两次录制对照</h2>
+            <div class="p-menu" role="group" aria-label="定位方式">
+              <button id="beat" aria-pressed="true">按同一拍</button
+              ><button id="time" aria-pressed="false">按同一秒</button>
+            </div>
+          </div>
+          <div class="p-part" id="first">
+            <div class="p-row">
+              <div>
+                <h3>首交 · 已退回</h3>
+                <p class="p-note">96 BPM　·　第 1 拍在 2.00 秒</p>
+              </div>
+              <div class="p-time"><span id="at1">4.50</span><small>秒</small></div>
+            </div>
+            <svg class="p-track" id="track1" role="img"></svg>
+          </div>
+          <div hidden id="expired" class="p-part">
+            <h3>首交录像已过保存期限</h3>
+            <p class="p-note">保留可读的文字点评。原画面和标注不再显示。</p>
+          </div>
+          <div class="p-part">
+            <div class="p-row">
+              <div>
+                <h3>重交 · 待复核</h3>
+                <p class="p-note" id="meta"></p>
+              </div>
+              <div class="p-time"><span id="at2"></span><small>秒</small></div>
+            </div>
+            <svg class="p-track" id="track2" role="img"></svg>
+          </div>
+          <div class="p-tip" id="explain" role="status"></div>
+          <div class="p-steps">
+            <div class="p-row">
+              <h3>查看第几拍</h3>
+              <span class="p-note">下划线标记点评 · 红色游标定位</span>
+            </div>
+            <div id="counts" class="p-count" role="group" aria-label="选择拍次"></div>
+          </div>
+          <div class="p-controls">
+            <label for="bpm"
+              ><span>重交速度　</span><output id="bpmValue" for="bpm"></output
+              ><input id="bpm" type="range" min="80" max="144" step="4" value="120"
+            /></label>
+            <label for="start"
+              ><span>第 1 拍起点　</span><output id="startValue" for="start"></output
+              ><input id="start" type="range" min="0" max="2.5" step="0.25" value="0.75"
+            /></label>
+          </div>
+          <div class="p-row p-action">
+            <label class="p-check"><input type="checkbox" id="gone" />模拟首交录像已过期</label
+            ><button class="p-reset" id="reset">恢复示例</button>
+          </div>
+        </div>
+        <aside class="p-side">
+          <div class="p-task">
+            <p>本次优先看　/　A 段</p>
+            <h2>第 5 拍的落脚位置</h2>
+            <p>老师要求　·　<b>96 BPM</b>　·　完整 8 拍</p>
+            <blockquote>看脚跟和场地横线的关系。这次先把第 5 拍的落点做准。</blockquote>
+          </div>
+          <div class="p-board">
+            <h2 id="judge">模拟老师的判断</h2>
+            <p class="p-note" id="condition"></p>
+            <div role="radiogroup" aria-labelledby="judge">
+              <label class="p-choice"
+                ><input type="radio" name="choice" value="yes" />同一要领已改善</label
+              >
+              <label class="p-choice"
+                ><input type="radio" name="choice" value="no" />下次分排再练</label
+              >
+              <label class="p-choice"
+                ><input type="radio" name="choice" value="unknown" />素材无法判断</label
+              >
+            </div>
+            <div id="result" class="p-result" role="status"></div>
+          </div>
+        </aside>
+      </div>
+      <footer class="p-note">
+        <b>试一试</b>　先切到“按同一秒”，再把速度调回 96 BPM、起点调到 2.00
+        秒，观察两种定位何时一致。<br />本例只演示固定速度下的时间换算。遇到变速或剪辑需重新标记对应事件。判断仅用于预览，不会上传、保存或通知学生。
+      </footer>
+    </main>
+    <script>
+      /* demo.js */
+      const byId = (id) => document.getElementById(id);
+      const radios = [...document.querySelectorAll('[name=choice]')];
+      let step = 5,
+        mode = 'beat';
+      const beats = Array.from({ length: 8 }, (_, i) => i + 1);
+      function setStep(n) {
+        step = n;
+        redraw(true);
+      }
+      beats.forEach((n) => {
+        const b = document.createElement('button');
+        b.textContent = n;
+        b.setAttribute('aria-label', '定位到第' + n + '拍');
+        if (n === 5) b.dataset.mark = 'yes';
+        b.onclick = () => setStep(n);
+        byId('counts').append(b);
+      });
+      function diagram(id, first, tempo, cursor, limit) {
+        const el = byId(id),
+          w = Math.max(225, el.getBoundingClientRect().width),
+          x = (t) => 14 + (t / limit) * (w - 28);
+        const dx = 60 / tempo;
+        const navy = 'var(--color-navy)',
+          muted = 'var(--color-muted)',
+          yellow = 'var(--color-teng)',
+          line = 'var(--color-line)',
+          red = 'var(--color-zhu)';
+        const pin = x(first + (step - 1) * dx);
+        el.setAttribute('viewBox', '0 0 ' + w + ' 86');
+        el.setAttribute(
+          'aria-label',
+          '第 ' +
+            step +
+            ' 拍从 ' +
+            (first + (step - 1) * dx).toFixed(2) +
+            ' 秒开始，游标在 ' +
+            cursor.toFixed(2) +
+            ' 秒。',
+        );
+        let a =
+          '<rect x="14" y="27" height="30" width="' + (w - 28) + '" fill="var(--color-surface)"/>';
+        for (let i = 0; i <= limit; i++) {
+          const p = x(i);
+          a += '<path d="M' + p + ' 26v38" stroke="' + line + '"/>';
+          if (w > 390 || i % 2 === 0)
+            a +=
+              '<text x="' +
+              p +
+              '" y="80" text-anchor="middle" font-size="12" fill="' +
+              muted +
+              '">' +
+              i +
+              's</text>';
+        }
+        const x0 = x(first);
+        a +=
+          '<rect x="' +
+          x0 +
+          '" y="27" height="30" width="' +
+          (x(first + 8 * dx) - x0) +
+          '" fill="' +
+          navy +
+          '"/>';
+        for (const n of beats) {
+          const at = x(first + (n - 1) * dx),
+            end = x(first + n * dx);
+          if (n === step)
+            a +=
+              '<rect x="' +
+              at +
+              '" y="27" width="' +
+              (end - at) +
+              '" height="30" fill="' +
+              yellow +
+              '"/>';
+          a +=
+            '<path d="M' +
+            at +
+            ' 27v30" stroke="var(--color-card)" opacity=".45"/><text x="' +
+            (at + end) / 2 +
+            '" y="47" fill="' +
+            (n === step ? navy : 'var(--color-card)') +
+            '" font-size="' +
+            (end - at < 18 ? 12 : 14) +
+            '" font-weight="700" text-anchor="middle">' +
+            n +
+            '</text>';
+        }
+        a += '<path d="M' + pin + ' 22v38" stroke="' + navy + '" stroke-width="1.5"/>';
+        const p = x(cursor);
+        a +=
+          '<path d="M' +
+          p +
+          ' 18v46" stroke="' +
+          red +
+          '" stroke-width="2.5"/><path d="M' +
+          p +
+          ' 22l-6 -10h12z" fill="' +
+          red +
+          '"/>';
+        el.innerHTML = a;
+      }
+      function redraw(clear) {
+        if (clear) radios.forEach((r) => (r.checked = false));
+        const gone = byId('gone').checked,
+          tempo = +byId('bpm').value,
+          first = +byId('start').value;
+        if (gone) mode = 'beat';
+        const at = 2 + ((step - 1) * 60) / 96,
+          target = first + ((step - 1) * 60) / tempo,
+          cursor = mode === 'beat' ? target : at;
+        const diff = at - target,
+          aligned = Math.abs(target - cursor) < 1e-6;
+        const limit = Math.max(8, Math.ceil((first + (8 * 60) / tempo) / 2) * 2);
+        byId('first').hidden = gone;
+        byId('expired').hidden = !gone;
+        byId('time').disabled = gone;
+        byId('beat').setAttribute('aria-pressed', String(mode === 'beat'));
+        byId('time').setAttribute('aria-pressed', String(mode === 'time'));
+        byId('at1').textContent = gone ? '' : at.toFixed(2);
+        byId('at2').textContent = cursor.toFixed(2);
+        byId('bpmValue').textContent = tempo + ' BPM';
+        byId('startValue').textContent = first.toFixed(2) + ' 秒';
+        byId('meta').textContent = tempo + ' BPM　·　第 1 拍在 ' + first.toFixed(2) + ' 秒';
+        if (gone) byId('track1').replaceChildren();
+        else diagram('track1', 2, 96, at, limit);
+        diagram('track2', first, tempo, cursor, limit);
+        [...byId('counts').children].forEach((el, i) =>
+          el.setAttribute('aria-pressed', String(i + 1 === step)),
+        );
+        const delay = Math.abs(diff).toFixed(2) + ' 秒';
+        const targetText = '重交的第 ' + step + ' 拍在 ' + target.toFixed(2) + ' 秒。';
+        let explain = targetText;
+        if (gone) explain += '仅能复核当前录像，不能据此判断两次变化。';
+        else if (Math.abs(diff) < 1e-6) explain += '此处两版的同一拍恰好在同一秒开始。';
+        else if (aligned)
+          explain += '两个红色游标相差 ' + delay + '，但都落在第 ' + step + ' 拍的起点。';
+        else
+          explain +=
+            '沿用首交秒数会' + (diff > 0 ? '晚' : '早') + ' ' + delay + '。切回“按同一拍”再比较。';
+        byId('explain').textContent = explain;
+        const blocked = gone || !aligned || step !== 5;
+        const caution =
+          tempo === 96
+            ? '所选速度与老师要求一致。'
+            : '重交速度与要求不同，落点改善也不代表已按原速完成。';
+        byId('condition').textContent = gone
+          ? '首交已过期，不能确认前后变化。'
+          : step !== 5
+            ? '请回到老师标记的第 5 拍，复核同一条要求。'
+            : !aligned
+              ? '两段录像没有对准目标拍，请改用“按同一拍”。'
+              : caution;
+        radios[0].disabled = blocked;
+        for (const r of radios) if (r.disabled) r.checked = false;
+        const choice = radios.find((r) => r.checked)?.value;
+        byId('result').textContent =
+          choice === 'yes'
+            ? tempo === 96
+              ? '反馈预览 · 第 5 拍落点已改善。下一次练习检查八拍是否连续。'
+              : '反馈预览 · 落点已改善。下次请按 96 BPM 再练一遍。'
+            : choice === 'no'
+              ? '分排预览 · 铜管 07 加入下一次落点练习。本次作业不再开放重交。'
+              : choice === 'unknown'
+                ? '记录预览 · 本次不计入改善率，单列为无法判断。'
+                : '请选择一个判断，预览学生或老师接下来会看到什么。';
+      }
+      byId('time').onclick = () => {
+        mode = 'time';
+        redraw(true);
+      };
+      byId('beat').onclick = () => {
+        mode = 'beat';
+        redraw(true);
+      };
+      for (const id of ['bpm', 'start', 'gone']) byId(id).oninput = () => redraw(true);
+      radios.forEach((r) => (r.onchange = () => redraw(false)));
+      byId('reset').onclick = () => {
+        byId('bpm').value = 120;
+        byId('start').value = 0.75;
+        byId('gone').checked = false;
+        step = 5;
+        mode = 'beat';
+        redraw(true);
+      };
+      window.addEventListener('resize', () => redraw(false));
+      redraw(true);
+    </script>
+  </body>
+</html>

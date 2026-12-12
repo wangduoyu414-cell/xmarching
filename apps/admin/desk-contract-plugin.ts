@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
-import type { DeskContract, FieldSchema } from './src/management/contract';
+import type { DeskContract, FieldSchema } from './src/management/contract.ts';
 
 const specFile = fileURLToPath(new URL('../../contracts/openapi.json', import.meta.url));
 

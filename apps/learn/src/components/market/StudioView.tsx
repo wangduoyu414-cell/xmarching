@@ -18,6 +18,7 @@ import { money } from '@/lib/matching';
 import { useMe } from '@/lib/session';
 import {
   TIMELINE_FILE_MAX_BYTES,
+  canPublishTimeline,
   timelineFileName,
   timelineFileText,
   timelineSaveError,
@@ -560,6 +561,11 @@ function TimelinePreviewBox({
     if (!trimmed) return null;
     try {
       const json: unknown = JSON.parse(trimmed);
+      if (!canPublishTimeline(json))
+        return {
+          ok: false as const,
+          error: '已购授权文件仅供指定乐团在授权赛季使用，不能作为新作品上传。',
+        };
       return { ok: true as const, data: parseTimelineV1(json), text: timelineFileText(json) };
     } catch (error) {
       if (error instanceof TimelineFormatError) return { ok: false as const, error: error.message };

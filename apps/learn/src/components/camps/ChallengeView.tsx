@@ -90,7 +90,9 @@ export function ChallengeView({ id }: { id: string }) {
             {checkIn.isError && (
               <p className="mt-3 text-sm text-zhu">{checkInErrorText(checkIn.error)}</p>
             )}
-            {c.kind === 'CLOUD_BAND' && <CloudBandPanel challengeId={c.id} />}
+            {c.kind === 'CLOUD_BAND' && (
+              <CloudBandPanel key={me.id + c.id} challengeId={c.id} bpm={c.bpm} />
+            )}
           </section>
         )
       )}

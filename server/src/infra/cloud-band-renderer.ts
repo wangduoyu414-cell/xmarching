@@ -14,8 +14,14 @@ export function cloudBinary(tool: 'ffmpeg' | 'ffprobe'): string {
   const binary: unknown = createRequire(__filename)(tool + '-static');
   return typeof binary === 'string' ? binary : (binary as { path: string }).path;
 }
-export async function cloudCommand(tool: 'ffmpeg' | 'ffprobe', args: string[], timeout = 45000) {
+export async function cloudCommand(
+  tool: 'ffmpeg' | 'ffprobe',
+  args: string[],
+  timeout = 45000,
+  cwd?: string,
+) {
   return exec(cloudBinary(tool), args, {
+    cwd,
     timeout,
     maxBuffer: 1024 * 1024,
     windowsHide: true,
@@ -56,6 +62,7 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
     '5000000',
   ];
   try {
+    const [width, height] = inputs.length <= 4 ? [640, 360] : [426, 240];
     const normalized: string[] = [];
     for (const [i, input] of inputs.entries()) {
       const source = join(dir, `${i}.source`),
@@ -81,8 +88,8 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
       const cut = Math.max(0, -input.offsetMs / 1000),
         delay = Math.max(0, input.offsetMs / 1000);
       const v = video
-        ? `[0:v:0]trim=start=${cut},setpts=PTS-STARTPTS,fps=25,scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,setsar=1,tpad=start_duration=${delay}:start_mode=add:stop_duration=${duration}:stop_mode=add,trim=duration=${duration}[v]`
-        : `color=c=black:s=320x180:r=25:d=${duration}[v]`;
+        ? `[0:v:0]trim=start=${cut},setpts=PTS-STARTPTS,fps=25,scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,tpad=start_duration=${delay}:start_mode=add:stop_duration=${duration}:stop_mode=add,trim=duration=${duration}[v]`
+        : `color=c=black:s=${width}x${height}:r=25:d=${duration}[v]`;
       const a = audio
         ? `[0:a:0]atrim=start=${cut},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${input.gain},adelay=${Math.round(delay * 1000)}:all=1,apad,atrim=duration=${duration}[a]`
         : `anullsrc=r=48000:cl=stereo,atrim=duration=${duration}[a]`;
@@ -127,7 +134,7 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
     const output = join(dir, 'mix.mp4'),
       columns = Math.ceil(Math.sqrt(inputs.length));
     const layout = inputs
-      .map((_, i) => `${(i % columns) * 320}_${Math.floor(i / columns) * 180}`)
+      .map((_, i) => `${(i % columns) * width}_${Math.floor(i / columns) * height}`)
       .join('|');
     const videos = inputs.map((_, i) => `[${i}:v:0]`).join(''),
       audios = inputs.map((_, i) => `[${i}:a:0]`).join('');

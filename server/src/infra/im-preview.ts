@@ -158,7 +158,7 @@ export async function renderImPreview(bytes: Buffer, mime: string, mark: string)
     )
       throw new BizException('FILE_TYPE_NOT_ALLOWED');
     const label = mark
-      ? `,drawtext=textfile='${text}':fontcolor=white:fontsize=14:box=1:boxcolor=black@0.7:boxborderw=5:x=10:y=h-th-10`
+      ? `,drawtext=textfile='mark.txt':fontcolor=white:fontsize=14:box=1:boxcolor=black@0.7:boxborderw=5:x=10:y=h-th-10`
       : '';
     const filter = video
       ? `scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1${label}`
@@ -207,6 +207,7 @@ export async function renderImPreview(bytes: Buffer, mime: string, mark: string)
         output,
       ],
       45000,
+      dir,
     );
     const result = await readFile(output);
     const check = JSON.parse(

@@ -1,5 +1,6 @@
 'use client';
 
+import { RehearsalPanel } from './RehearsalPanel';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
@@ -8,7 +9,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ScopeWall } from '@/components/checkin/ScopeWall';
-import { Section } from '@/components/States';
+import { actionableTasks, myTasks, taskLabel } from '@/lib/homework-pages';
+import { ErrorState, Section } from '@/components/States';
 import { beijingToday, type Membership } from '@/lib/checkin';
 import { api, call, disabledFeature, idempotencyKey } from '@/lib/client';
 import { useFeatureAvailable } from '@/lib/features';
@@ -37,10 +39,10 @@ const TIME = new Intl.DateTimeFormat('zh-CN', {
 });
 
 /**
- * 乐团主页（成员视角，09 §4.3）：本周任务、打卡墙、队形名册、日程。
+ * 乐团主页（成员视角，09 §4.3）：进行中的任务、打卡墙、队形名册、日程。
  * 名册按开关显示昵称，未成年人只显示为点；频道、装备墙、节目与署名随消息和社区模块接入。
  */
-export function TeamHome({ membership }: { membership: Membership }) {
+export function TeamHome({ membership, focus }: { membership: Membership; focus?: string }) {
   const team = membership.team!;
   return (
     <>
@@ -61,6 +63,7 @@ export function TeamHome({ membership }: { membership: Membership }) {
         </div>
       </section>
       <Tasks teamId={team.id} />
+      <RehearsalPanel teamId={team.id} focus={focus} />
       <ScopeWall
         scope={{ type: 'TEAM', id: team.id, name: team.name, membership }}
         today={beijingToday()}
@@ -75,17 +78,14 @@ export function TeamHome({ membership }: { membership: Membership }) {
 function Tasks({ teamId }: { teamId: string }) {
   const homework = useQuery({
     queryKey: ['my-homework', 'team', teamId],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/me/homework', {
-          params: { query: { teamId, status: 'OPEN', pageSize: 20 } },
-        }),
-      ),
+    queryFn: ({ signal }) => myTasks(teamId, signal),
   });
-  const items = homework.data?.items ?? [];
+  const items = actionableTasks(homework.data?.items ?? []);
   return (
     <Section title="本周任务">
-      {homework.isPending ? (
+      {homework.isError ? (
+        <ErrorState error={homework.error} retry={() => void homework.refetch()} />
+      ) : homework.isPending ? (
         <div className="h-16 animate-pulse rounded-[4px] bg-surface" />
       ) : items.length ? (
         <ul className="space-y-2">
@@ -102,11 +102,7 @@ function Tasks({ teamId }: { teamId: string }) {
                   </span>
                 </span>
                 <span className="tag shrink-0">
-                  {h.submissionStatus === 'RETURNED'
-                    ? '要重交'
-                    : h.submissionStatus
-                      ? '已交'
-                      : '待交'}
+                  {taskLabel(h.submissionStatus, h.recordingConsent)}
                 </span>
                 <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
               </Link>
@@ -114,7 +110,7 @@ function Tasks({ teamId }: { teamId: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">这周没有布置作业。</p>
+        <p className="text-sm text-muted">暂无进行中的作业。</p>
       )}
     </Section>
   );

@@ -7,8 +7,10 @@ import { ApiError } from '@xmarching/api-types';
 import { api, call } from '@/lib/client';
 import { Button, Alert } from '../ui/form';
 import { useErrorText } from '../account/errors';
+import { useCompleteProfile } from '../account/CompleteProfile';
 
-type Method = 'PC' | 'WAP' | 'JSAPI' | 'H5' | 'NATIVE' | 'PAYPAL';
+import { zonedTime } from '@/lib/format';
+import { receiptMessage, supportedMethods, type Method } from '@/lib/payment-state';
 type Business = 'ORDER' | 'REGISTRATION';
 type Bridge = {
   invoke(
@@ -17,31 +19,28 @@ type Bridge = {
     cb: (result: { err_msg: string }) => void,
   ): void;
 };
-function environmentMethod(method: string, mobile: boolean, inWechat: boolean) {
-  if (method === 'PAYPAL') return false;
-  if (method === 'PC') return !mobile;
-  if (method === 'WAP') return mobile;
-  if (method === 'NATIVE') return !mobile;
-  return method === 'JSAPI' ? inWechat : mobile && !inWechat;
-}
 export function PaymentPanel({
   business,
   no,
   amountBase,
+  readOnly = false,
 }: {
   business: Business;
   no: string;
   amountBase: number;
+  readOnly?: boolean;
 }) {
   const t = useTranslations('onlinePay'),
     locale = useLocale(),
     errorText = useErrorText(),
     cache = useQueryClient();
+  const pages = useTranslations('pages');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [qr, setQr] = useState('');
+    [qr, setQr] = useState<{ id: string; image: string } | null>(null);
   const options = useQuery({
     queryKey: ['payment-options', business],
+    enabled: !readOnly,
     queryFn: () =>
       call(() =>
         api.GET('/api/v1/payment-options', { params: { query: { businessType: business } } }),
@@ -60,15 +59,18 @@ export function PaymentPanel({
   const current = payment.data;
   const status = current?.status;
   useEffect(() => {
-    if (!status || !['PAID', 'REFUNDING', 'REFUNDED'].includes(status)) return;
+    if (readOnly || !status || !['PAID', 'REFUNDING', 'REFUNDED'].includes(status)) return;
     void cache.invalidateQueries({
       queryKey: [business === 'ORDER' ? 'order' : 'registration', no],
     });
     void cache.invalidateQueries({
       queryKey: [business === 'ORDER' ? 'my-orders' : 'my-registrations'],
     });
-  }, [status, business, no, cache]); // Refresh the business after a verified transition.
+  }, [status, business, no, cache, readOnly]); // Refresh the business after a verified transition.
+  const profile = useCompleteProfile();
+  const receipt = receiptMessage(current);
   async function act(method?: Method) {
+    if (readOnly || busy || payment.isError || payment.isPending || receipt) return;
     setError('');
     setBusy(true);
     try {
@@ -78,7 +80,7 @@ export function PaymentPanel({
             ? '/api/v1/orders/{no}/payment/close'
             : '/api/v1/registrations/{no}/payment/close';
         await call(() => api.POST(close, { params: { path: { no } } }));
-        setQr('');
+        setQr(null);
         return;
       }
       const create =
@@ -93,19 +95,26 @@ export function PaymentPanel({
           },
         }),
       );
+      if (p.status !== 'CREATED') return;
       if (p.channelMode === 'MOCK' && p.mockUrl) {
         location.assign(p.mockUrl);
         return;
       }
       const checkout = p.checkout;
-      if (!checkout) return;
+      if (!checkout) {
+        setError(t('closing'));
+        return;
+      }
       if (checkout.kind === 'redirect' && checkout.url) {
         location.assign(checkout.url);
         return;
       }
       if (checkout.kind === 'qr' && checkout.url) {
         const encoder = await import('qrcode');
-        setQr(await encoder.toDataURL(checkout.url, { width: 240, margin: 4 }));
+        setQr({
+          id: p.id,
+          image: await encoder.toDataURL(checkout.url, { width: 240, margin: 4 }),
+        });
         return;
       }
       const bridge = (window as Window & { WeixinJSBridge?: Bridge }).WeixinJSBridge;
@@ -115,6 +124,7 @@ export function PaymentPanel({
       }
       bridge.invoke('getBrandWCPayRequest', checkout.parameters, () => void payment.refetch());
     } catch (e) {
+      if (method && profile.request(e, () => void act(method))) return;
       const reason = e instanceof ApiError ? (e.details as { reason?: string })?.reason : '';
       setError(
         reason === 'WECHAT_IDENTITY_REQUIRED'
@@ -126,23 +136,60 @@ export function PaymentPanel({
             : errorText(e),
       );
     } finally {
-      void payment.refetch();
+      await payment.refetch();
       setBusy(false);
     }
   }
-  if (options.isError || payment.isError)
-    return <Alert>{errorText(options.error || payment.error)}</Alert>;
-  if (!options.data) return null;
-  const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  const wx = /MicroMessenger/i.test(userAgent),
-    mobile = wx || /Android|iPhone|iPad|Mobile/i.test(userAgent);
+  const refresh = () => {
+    void payment.refetch();
+    if (!readOnly && options.isError) void options.refetch();
+    void cache.invalidateQueries({
+      queryKey: [business === 'ORDER' ? 'order' : 'registration', no],
+    });
+  };
+  const refreshButton = (
+    <Button type="button" variant="outline" disabled={busy || payment.isFetching} onClick={refresh}>
+      {t('refresh')}
+    </Button>
+  );
+
+  if (receipt && current) {
+    return (
+      <div className="mt-3 space-y-3 text-sm">
+        <Alert tone={receipt === 'lateReceipt' ? 'warning' : 'info'}>
+          {t(receipt)}
+          {current.paidAt && (
+            <p className="mt-1">{t('paidAt', { time: zonedTime(current.paidAt, locale) })}</p>
+          )}
+        </Alert>
+        {receipt !== 'refunded' && refreshButton}
+      </div>
+    );
+  }
+  if (payment.isError || (!readOnly && options.isError))
+    return (
+      <div className="mt-3 space-y-3">
+        <Alert tone="error">{errorText(payment.error || options.error)}</Alert>
+        {refreshButton}
+      </div>
+    );
+  if (readOnly) return null;
+  if (!options.data || payment.isPending)
+    return (
+      <p role="status" className="mt-2 text-muted">
+        {pages('loading')}
+      </p>
+    );
   const active = current?.status === 'CREATED';
-  const methods = options.data.methods.filter(
-    (m) => environmentMethod(m, mobile, wx) && (!active || m === current.method),
-  ) as Method[];
+  const methods = supportedMethods(
+    options.data.methods,
+    typeof navigator === 'undefined' ? '' : navigator.userAgent,
+    active ? current.method : undefined,
+  );
   if (!methods.length && !active) return null;
   return (
     <section className="mt-3 space-y-3" aria-label={t('payment')}>
+      {profile.dialog}
       <p>
         {t('amount', {
           amount: new Intl.NumberFormat(locale, { style: 'currency', currency: 'CNY' }).format(
@@ -165,17 +212,20 @@ export function PaymentPanel({
           </Button>
         )}
       </div>
-      {qr && active && (
+      {qr && active && qr.id === current.id && (
         <div className="w-fit text-center">
-          <Image unoptimized width={200} height={200} src={qr} alt={t('scan')} />
+          <Image
+            unoptimized
+            width={200}
+            height={200}
+            className="h-auto max-w-full"
+            src={qr.image}
+            alt={t('scan')}
+          />
           <p>{t('scan')}</p>
         </div>
       )}
-      {active && (
-        <button type="button" className="underline" onClick={() => void payment.refetch()}>
-          {t('refresh')}
-        </button>
-      )}
+      {active && refreshButton}
     </section>
   );
 }

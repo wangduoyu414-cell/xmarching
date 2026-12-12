@@ -9,7 +9,7 @@ import { RateLimit } from '../../common/redis-tools';
 import { resolveText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { HttpRequest } from '../../common/http';
-import { lockAccount } from '../auth/account-state';
+import { lockAccount, requireStudentName } from '../auth/account-state';
 import { lockConfiguration } from '../site/configuration';
 import { registrationSelection } from '../ecosystem/graph-registration';
 import { Verification } from '../auth/verification';
@@ -350,7 +350,7 @@ export class Registrations {
       row = await this.db.client.$transaction(
         async (tx) => {
           await lockConfiguration(tx);
-          await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
+          requireStudentName(await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId }));
           if ((await this.consents.pending(p.id, lang, tx)).length)
             throw new BizException('CONSENT_REQUIRED');
           const old = no

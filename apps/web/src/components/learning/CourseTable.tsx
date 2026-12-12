@@ -1,6 +1,7 @@
 import { SponsorBadge } from '@xmarching/community-ui';
 import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { isCatalogReady } from '@/lib/academy-catalog';
 import type { CourseCard, CourseCatalog } from '@/lib/types';
 import { SectionTitle } from '../ui/SectionTitle';
 
@@ -62,14 +63,16 @@ function CourseCell({ courses }: { courses: CourseCard[] }) {
 
 /**
  * 学堂课程目录：行是课程方向（行进、打击乐、旗舞、行进编导），列是初级、中级、高级。
- * 只展示已上架课程的卡片，点击直接进入学堂对应课程页；整行都没有课程的方向不显示；
- * 全部没有课程（或目录接口不可用）时显示一句“课程陆续上架中”和学堂入口。
+ * 只展示达到招生标准的课程卡片，点击直接进入学堂对应课程页；整行都没有课程的方向不显示；
+ * 区分暂无可学课程和目录接口不可用。
  */
 export function CourseTable({ catalog }: { catalog: CourseCatalog | null }) {
   const t = useTranslations('learning');
+  const tn = useTranslations('nav');
   const matching = (track: string, level: string) =>
-    catalog?.courses.filter((course) => course.track.code === track && course.level === level) ??
-    [];
+    catalog?.courses.filter(
+      (course) => isCatalogReady(course) && course.track.code === track && course.level === level,
+    ) ?? [];
   const visibleTracks =
     catalog?.tracks.filter((track) =>
       catalog.levels.some((level) => matching(track.code, level).length > 0),
@@ -80,9 +83,9 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog | null }) {
         <div className="container-content">
           <SectionTitle title={t('coursesTitle')} en="Courses" />
           <p className="-mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm leading-relaxed text-muted md:text-base">
-            {t('coursesComingSoon')}
+            {catalog ? t('coursesComingSoon') : t('coursesUnavailable')}
             <a href={LEARN_HOME} className="link-yard">
-              {t('heroCta')}
+              {tn('enterAcademy')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </a>
           </p>

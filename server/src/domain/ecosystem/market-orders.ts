@@ -281,7 +281,7 @@ export class MarketOrders implements OnApplicationBootstrap {
         currency: r.currency,
       }))
     )
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { reason: 'GUARDIAN_CONSENT_REQUIRED' });
   }
   async authorizeReceipt(tx: GraphTx, r: MarketLicense, receipt?: Payment) {
     try {
@@ -331,7 +331,7 @@ export class MarketOrders implements OnApplicationBootstrap {
       'market_purchase',
       '授权已开通',
       '作品授权仅适用于所选乐团和赛季，可领取带授权水印的文件。',
-      '/learn/market/licenses',
+      '/learn/market',
     );
   }
   async refundAllowed(tx: GraphTx, r: MarketLicense) {
@@ -448,7 +448,7 @@ export class MarketOrders implements OnApplicationBootstrap {
         false,
       ))
     )
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { reason: 'GUARDIAN_CONSENT_REQUIRED' });
     if (
       r.paymentId &&
       !(await tx.payment.count({ where: { id: r.paymentId, status: 'PAID', exception: null } }))
@@ -463,6 +463,7 @@ export class MarketOrders implements OnApplicationBootstrap {
       childUserId: r.childUserId,
       guardianUserId: r.guardianUserId,
       itemId: r.itemId,
+      itemVersion: r.itemVersion,
       title: item?.title ?? '已撤下的作品',
       teamId: r.teamId,
       seasonId: r.seasonId,
@@ -514,7 +515,7 @@ export class MarketOrders implements OnApplicationBootstrap {
         'guardian_consent',
         '创作者市场购买确认',
         `确认授权「${item.title.slice(0, 60)}」，金额 CNY ${(item.price / 100).toFixed(2)}。`,
-        '/learn/market/consents',
+        '/learn/children',
       );
       await this.access.graph.log(
         tx,

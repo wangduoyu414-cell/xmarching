@@ -674,7 +674,7 @@ export class Matching implements OnApplicationBootstrap {
         'request_matched',
         '需求收到报价',
         '进入比价表查看报价与沟通。',
-        '/learn/quotes/' + row.id,
+        '/learn/requests/' + r.id,
       );
       await this.access.graph.log(
         tx,

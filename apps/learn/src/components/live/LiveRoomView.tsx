@@ -56,6 +56,8 @@ import {
   isPresActive,
   LIVE_DEMO_TIMELINE,
   presentationOptions,
+  presentationSeconds,
+  LIVE_TIMELINE_UNAVAILABLE,
   studentTimelineSource,
 } from '@/lib/live-presentation';
 import { useMe } from '@/lib/session';
@@ -124,20 +126,17 @@ export function LiveRoomView({ id }: { id: string }) {
     enabled: Boolean(me && fetchLessonId),
     retry: false,
   });
-  const timelineNotice = studentTimelineSource(
-    s?.presentation,
-    syncedLessonTimeline.isError,
-  ).notice;
+  const presentationKind = s?.presentation?.kind;
   const liveTimeline = useMemo(() => {
-    if (syncedLessonTimeline.data?.data) {
-      try {
-        return parseTimelineV1(syncedLessonTimeline.data.data, syncedLessonTimeline.data.cues);
-      } catch {
-        return LIVE_DEMO_TIMELINE;
-      }
+    if (presentationKind === 'NONE' || presentationKind === 'DEMO') return LIVE_DEMO_TIMELINE;
+    if (!fetchLessonId || syncedLessonTimeline.isError || !syncedLessonTimeline.data?.data)
+      return null;
+    try {
+      return parseTimelineV1(syncedLessonTimeline.data.data, syncedLessonTimeline.data.cues);
+    } catch {
+      return null;
     }
-    return LIVE_DEMO_TIMELINE;
-  }, [syncedLessonTimeline.data]);
+  }, [presentationKind, fetchLessonId, syncedLessonTimeline.isError, syncedLessonTimeline.data]);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['live-session', id] });
@@ -298,7 +297,7 @@ export function LiveRoomView({ id }: { id: string }) {
 
   const updatePresentation = useMutation({
     mutationFn: (body: {
-      kind: 'NONE' | 'TIMELINE' | 'LESSON';
+      kind: 'DEMO' | 'NONE' | 'TIMELINE' | 'LESSON';
       resourceId?: string;
       positionSeconds: number;
       playing: boolean;
@@ -366,17 +365,12 @@ export function LiveRoomView({ id }: { id: string }) {
   const pendingMessages = allMessages.filter((m) => m.status === 'PENDING_REVIEW');
   const pres = s.presentation;
   const presActive = isPresActive(pres);
-  const syncedSeconds = presActive
-    ? Math.max(
-        0,
-        Math.round(
-          pres.positionSeconds +
-            (pres.playing && pres.serverAt
-              ? Math.max(0, (nowMs - Date.parse(pres.serverAt)) / 1000)
-              : 0),
-        ),
-      )
-    : 0;
+  const demoPresentation = pres.kind === 'DEMO' || pres.kind === 'NONE';
+  const duration = liveTimeline ? (60 * liveTimeline.totalBeats) / liveTimeline.bpm : 86400;
+  const anchor = pres.serverAt ? Date.parse(pres.serverAt) : session.dataUpdatedAt;
+  const secondsAt = (now: number) =>
+    presentationSeconds(pres.positionSeconds, pres.playing, anchor, now, duration);
+  const syncedSeconds = presActive ? secondsAt(nowMs) : 0;
   // 老师端下拉当前项：没手动选过时跟随正在同步的课时，否则是演示队形
   const presValue =
     presChoice ??
@@ -388,8 +382,9 @@ export function LiveRoomView({ id }: { id: string }) {
   const presIsCurrent =
     presOption.kind === 'LESSON'
       ? pres.kind === 'LESSON' && pres.resourceId === presOption.value
-      : pres.kind === 'NONE';
-  const startSeconds = presIsCurrent ? syncedSeconds : 0;
+      : demoPresentation;
+  const startSeconds = () =>
+    presIsCurrent && secondsAt(Date.now()) < duration ? secondsAt(Date.now()) : 0;
 
   return (
     <main className="pb-12">
@@ -458,7 +453,7 @@ export function LiveRoomView({ id }: { id: string }) {
                         <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
                           <Presentation aria-hidden="true" className="size-4" />
                           同步跟练课件（
-                          {pres.kind === 'NONE'
+                          {demoPresentation
                             ? '演示队形'
                             : pres.kind === 'TIMELINE'
                               ? '3D 队形时间轴'
@@ -466,21 +461,42 @@ export function LiveRoomView({ id }: { id: string }) {
                           ）
                         </p>
                         <p className="font-num text-xs font-semibold text-white">
-                          当前进度 {syncedSeconds} 秒 · {pres.playing ? '全员同步播放中' : '已暂停'}
+                          当前进度 {Math.floor(syncedSeconds)} 秒 ·{' '}
+                          {syncedSeconds >= duration
+                            ? '已播放完'
+                            : pres.playing
+                              ? '同步播放中'
+                              : '已暂停'}
                         </p>
                       </div>
-                      {timelineNotice && (
-                        <p className="text-xs leading-relaxed text-white/75">{timelineNotice}</p>
+                      {liveTimeline ? (
+                        <div className="text-ink">
+                          <Timeline3DPlayer
+                            key={pres.resourceId ?? 'demo'}
+                            timeline={liveTimeline}
+                            mode={liveTimeline.performers.length > 1 ? 'DRILL_3D' : 'AVATAR_3D'}
+                            externalSec={pres.positionSeconds}
+                            externalAt={anchor}
+                            externalPlaying={Boolean(pres.playing)}
+                            onProgress={() => {}}
+                          />
+                        </div>
+                      ) : fetchLessonId && syncedLessonTimeline.isPending ? (
+                        <p role="status">正在读取课件…</p>
+                      ) : (
+                        <p role="alert">
+                          {LIVE_TIMELINE_UNAVAILABLE}
+                          {fetchLessonId && (
+                            <button
+                              type="button"
+                              className="ml-2 underline"
+                              onClick={() => void syncedLessonTimeline.refetch()}
+                            >
+                              重试
+                            </button>
+                          )}
+                        </p>
                       )}
-                      <div className="text-ink">
-                        <Timeline3DPlayer
-                          timeline={liveTimeline}
-                          mode="DRILL_3D"
-                          externalSec={syncedSeconds}
-                          externalPlaying={Boolean(pres.playing)}
-                          onProgress={() => {}}
-                        />
-                      </div>
                     </div>
                   ) : (
                     <p className="text-center text-sm text-white/75">
@@ -719,10 +735,10 @@ export function LiveRoomView({ id }: { id: string }) {
                         ? {
                             kind: 'LESSON',
                             resourceId: presOption.value,
-                            positionSeconds: startSeconds,
+                            positionSeconds: startSeconds(),
                             playing: true,
                           }
-                        : { kind: 'NONE', positionSeconds: startSeconds, playing: true },
+                        : { kind: 'DEMO', positionSeconds: startSeconds(), playing: true },
                     )
                   }
                   className="btn btn-flag btn-sm h-9"
@@ -734,22 +750,14 @@ export function LiveRoomView({ id }: { id: string }) {
                   type="button"
                   disabled={updatePresentation.isPending || !presActive}
                   onClick={() =>
-                    // 暂停的是正在同步的课件（与下拉当前选的无关）；演示队形暂停时进度至少 1 秒，
-                    // 以免与“关闭课件”（NONE、0 秒、未播放）混淆
-                    updatePresentation.mutate(
-                      pres.kind === 'NONE'
-                        ? {
-                            kind: 'NONE',
-                            positionSeconds: Math.max(1, syncedSeconds),
-                            playing: false,
-                          }
-                        : {
-                            kind: pres.kind,
-                            resourceId: pres.resourceId,
-                            positionSeconds: syncedSeconds,
-                            playing: false,
-                          },
-                    )
+                    updatePresentation.mutate({
+                      kind: demoPresentation ? 'DEMO' : pres.kind,
+                      ...(!demoPresentation && pres.resourceId
+                        ? { resourceId: pres.resourceId }
+                        : {}),
+                      positionSeconds: secondsAt(Date.now()),
+                      playing: false,
+                    })
                   }
                   className="btn btn-ghost btn-sm h-9"
                 >

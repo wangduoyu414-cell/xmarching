@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -6,6 +6,7 @@ import {
   IsArray,
   IsEmail,
   IsIn,
+  IsDefined,
   IsInt,
   IsOptional,
   IsString,
@@ -26,6 +27,8 @@ export const SCENES = [
   'VERIFY_CONTACT',
   'DELETE_ACCOUNT',
   'BIND',
+  'GUARDIAN_REGISTER',
+  'GUARDIAN_RESET',
 ] as const;
 export type CodeScene = (typeof SCENES)[number];
 export class PhoneDto {
@@ -42,6 +45,13 @@ export class TargetDto {
   @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
 }
 export class SendCodeDto extends TargetDto {
+  @ApiPropertyOptional({
+    description:
+      'Required for GUARDIAN_REGISTER and GUARDIAN_RESET. Codes are bound to this student login name.',
+  })
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9_.-]{2,50}$/)
+  username?: string;
   @ApiProperty({ enum: SCENES }) @IsIn(SCENES) scene!: CodeScene;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2048) captchaTicket?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(128) bindTicket?: string;
@@ -153,6 +163,44 @@ export class RegisterDto extends ProfileDto {
   @Type(() => ConsentInputDto)
   consents!: ConsentInputDto[];
 }
+export class StudentGuardianDto {
+  @ApiProperty({ type: PhoneDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => PhoneDto)
+  phone!: PhoneDto;
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) consentVersion!: number;
+}
+export class StudentRegisterDto extends PickType(RegisterDto, [
+  'nickname',
+  'birthDate',
+  'password',
+  'consents',
+  'verify',
+  'registerTicket',
+] as const) {
+  @ApiProperty({ pattern: '^(?![0-9]+$)[A-Za-z0-9_.-]{2,50}$' })
+  @Matches(/^(?![0-9]+$)[A-Za-z0-9_.-]{2,50}$/)
+  username!: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 50) realName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 50) occupation?: string;
+  @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  @ApiPropertyOptional({ type: PhoneDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PhoneDto)
+  phone?: PhoneDto;
+  @ApiPropertyOptional({
+    type: StudentGuardianDto,
+    description:
+      'Required below max(14, minorAgeThreshold). Use a GUARDIAN_REGISTER SMS code in verify.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => StudentGuardianDto)
+  guardian?: StudentGuardianDto;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Za-z0-9_-]{1,128}$/) inviteCode?: string;
+}
 export class UpdateMeDto extends PartialType(ProfileDto) {
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
@@ -165,6 +213,12 @@ export class UpdateMeDto extends PartialType(ProfileDto) {
   currency?: string | null;
 }
 export class ResetPasswordDto extends TargetDto {
+  @ApiPropertyOptional({
+    description: 'With username, require GUARDIAN_RESET SMS for the verified guardian phone.',
+  })
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9_.-]{2,50}$/)
+  username?: string;
   @ApiProperty() @Matches(/^\d{6}$/) code!: string;
   @ApiProperty() @IsString() @Length(1, 32) newPassword!: string;
 }

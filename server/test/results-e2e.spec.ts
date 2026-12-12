@@ -50,6 +50,27 @@ describe('P3 result entry, Excel import and rankings', () => {
       .set(back)
       .set('Cookie', admin)
       .send({ items, published });
+  const revision = async (id: string) =>
+    (
+      await api
+        .get('/api/admin/v1/events/' + id + '/results/workspace')
+        .set('Cookie', admin)
+        .expect(200)
+    ).body.data.revision as string;
+  async function publish(id: string, items: object[]) {
+    const expectedRevision = await revision(id);
+    return api
+      .put('/api/admin/v1/events/' + id + '/results')
+      .set(back)
+      .set('Cookie', admin)
+      .send({
+        published: true,
+        items,
+        expectedRevision,
+        correctionReason: 'Updated standings after checking original results',
+      })
+      .expect(200);
+  }
   beforeAll(async () => {
     process.env.ADMIN_BOOTSTRAP_USERNAME = 'results_' + run.slice(-12);
     process.env.ADMIN_BOOTSTRAP_PASSWORD = 'ResultsTestPassword123';
@@ -165,6 +186,8 @@ describe('P3 result entry, Excel import and rankings', () => {
       await db.client.voteRecord.deleteMany({ where: { campaignId: { in: campaigns } } });
       await db.client.voteItem.deleteMany({ where: { campaignId: { in: campaigns } } });
       await db.client.voteCampaign.deleteMany({ where: { id: { in: campaigns } } });
+      await db.client.resultDraft.deleteMany({ where: { eventId: { in: events } } });
+      await db.client.resultCorrection.deleteMany({ where: { eventId: { in: events } } });
       await db.client.eventResult.deleteMany({ where: { eventId: { in: events } } });
       await db.client.work.deleteMany({ where: { id: { in: works } } });
       await db.client.team.deleteMany({ where: { id: { in: teams } } });
@@ -204,10 +227,7 @@ describe('P3 result entry, Excel import and rankings', () => {
     const scoresA = [70.111, 80.222, 90.333],
       scoresB = [90, 90, 85];
     for (let i = 0; i < 3; i++)
-      await put(events[i], [
-        item(teams[0], scoresA[i]),
-        item(teams[1], scoresB[i], null, 2),
-      ]).expect(200);
+      await publish(events[i], [item(teams[0], scoresA[i]), item(teams[1], scoresB[i], null, 2)]);
     const url = `/api/v1/rankings?type=OFFICIAL&seasonId=${seasonId}`;
     const latest = (await api.get(url + '&lang=en').expect(200)).body.data.entries;
     expect(latest[0]).toMatchObject({
@@ -227,11 +247,11 @@ describe('P3 result entry, Excel import and rankings', () => {
       .send({ version: setting.version, value: { officialSortBy: 'AVG_LAST_3' } })
       .expect(200);
     expect((await api.get(url).expect(200)).body.data.entries[0].team.id).toBe(teams[1]);
-    await put(events[2], [
+    await publish(events[2], [
       item(teams[0], 90.333),
       item(teams[1], 85, null, 2),
       item(teams[2], 91.123, 'OPEN'),
-    ]).expect(200);
+    ]);
     const grouped = (await api.get(url + '&division=OPEN&lang=en').expect(200)).body.data;
     expect(grouped.division).toEqual({ code: 'OPEN', name: 'Open' });
     expect(grouped.entries).toHaveLength(1);
@@ -321,12 +341,13 @@ describe('P3 result entry, Excel import and rankings', () => {
         alt: {},
       },
     });
+    const expectedRevision = await revision(events[0]);
     const result = (
       await api
         .post(`/api/admin/v1/events/${events[0]}/results/import`)
         .set(back)
         .set('Cookie', admin)
-        .send({ fileId: id })
+        .send({ fileId: id, expectedRevision })
         .expect(200)
     ).body.data;
     expect(result.imported).toBe(1);
@@ -336,11 +357,79 @@ describe('P3 result entry, Excel import and rankings', () => {
       await api.get(`/api/admin/v1/events/${events[0]}/results`).set('Cookie', admin).expect(200)
     ).body.data;
     expect(rows).toHaveLength(3);
+    expect(await db.client.resultDraft.count({ where: { eventId: events[0] } })).toBe(1);
+    expect(
+      await db.client.eventResult.count({ where: { eventId: events[0], published: true } }),
+    ).toBeGreaterThan(0);
+    expect(
+      await db.client.eventResult.count({ where: { eventId: events[0], published: false } }),
+    ).toBe(0);
     expect(rows.find((r: { teamId: string }) => r.teamId === teams[2])).toMatchObject({
       published: false,
       totalScore: 90.125,
       divisionCode: null,
     });
+  });
+  test('revisions preserve public standings, require a current draft and keep the first release clock', async () => {
+    const event = events[0];
+    const url = '/api/admin/v1/events/' + event + '/results';
+    const get = async () =>
+      (
+        await api
+          .get(url + '/workspace')
+          .set('Cookie', admin)
+          .expect(200)
+      ).body.data;
+    const record = await db.client.event.findUniqueOrThrow({ where: { id: event } });
+    const live = async () =>
+      (await api.get('/api/v1/events/' + record.slug + '/results').expect(200)).body.data;
+    const original = await live();
+    const update = (
+      items: object[],
+      published: boolean,
+      expectedRevision: string,
+      correctionReason?: string,
+    ) =>
+      api
+        .put(url)
+        .set(back)
+        .set('Cookie', admin)
+        .send({ items, published, expectedRevision, correctionReason });
+    const items = [item(teams[0], 89.7)];
+    const current = await get();
+    const first = current.revision as string;
+    await update(items, false, first).expect(200);
+    const draft = await get();
+    expect(draft.hasDraft).toBe(true);
+    expect(draft.working[0].totalScore).toBe(89.7);
+    expect(draft.official[0].totalScore).not.toBe(89.7);
+    expect(await live()).toEqual(original);
+    await put(event, items, true).expect(409);
+    await update(items, true, first, 'stale').expect(409);
+    await update(items, true, draft.revision, '   ').expect(400);
+    await api
+      .post(url + '/discard')
+      .set(back)
+      .set('Cookie', admin)
+      .send({ expectedRevision: draft.revision })
+      .expect(200);
+    expect((await get()).hasDraft).toBe(false);
+    expect(await live()).toEqual(original);
+    await update(items, false, (await get()).revision).expect(200);
+    const reason = 'Corrected transcription of the total';
+    await update(items, true, (await get()).revision, reason).expect(200);
+    const final = await live();
+    expect(final.divisions[0].entries[0].totalScore).toBe(89.7);
+    expect(final.corrections).toHaveLength(original.corrections.length + 1);
+    expect(Object.keys(final.corrections[0]).sort()).toEqual(['publishedAt', 'reason']);
+    expect(final.corrections[0].reason).toBe(reason);
+    expect((await get()).hasDraft).toBe(false);
+    expect((await get()).official[0].id).toBe(
+      current.official.find((r: { teamId: string }) => r.teamId === teams[0]).id,
+    );
+    expect(
+      (await db.client.event.findUniqueOrThrow({ where: { id: event } })).resultsPublishedAt,
+    ).toEqual(record.resultsPublishedAt);
   });
   test('vote privacy retention clears network identifiers only after campaign end plus configured retention', async () => {
     const ids: string[] = [];

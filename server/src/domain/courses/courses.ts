@@ -1,3 +1,4 @@
+import { CatalogMetadata, courseCatalogReady } from './catalog-readiness';
 import { beijingDay } from './checkin-rules';
 import { CheckIns } from './checkins';
 import {
@@ -61,7 +62,12 @@ export class Courses {
     });
     return rows.map((r) => ({ code: r.code, name: resolveText(r.name, lang, locales).value }));
   }
-  private async card(row: Course, lang: string, locales: Locale[]) {
+  private async card(
+    row: Course,
+    lang: string,
+    locales: Locale[],
+    catalog?: ReadonlyMap<string, CatalogMetadata>,
+  ) {
     const [track, teacher, lessons, cover] = await Promise.all([
       this.db.client.expertSpecialty.findUnique({ where: { code: row.track } }),
       row.teacherId
@@ -92,6 +98,16 @@ export class Courses {
         : null,
       access: row.access,
       ...(row.learnAccess ? { learning: await courseLearning(this.db.client, row) } : {}),
+      ...(catalog
+        ? {
+            catalogReady: courseCatalogReady(
+              row,
+              lessons,
+              catalog.get(row.id),
+              this.env.get('VOD_PROVIDER'),
+            ),
+          }
+        : {}),
       lessonCount: ready.length,
       durationSec: ready.reduce(
         (n, l) => n + (l.durationSec ?? (l.video as unknown as StoredVideo).durationSec ?? 0),
@@ -109,10 +125,24 @@ export class Courses {
         orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }, { id: 'asc' }],
       }),
     ]);
+    // Fetch only aggregate readiness metadata. No timeline JSON or video IDs
+    // are added to the catalog response, including for members-only content.
+    const metadata = rows.length
+      ? await this.db.client.$queryRaw<CatalogMetadata[]>`
+      SELECT c.id AS courseId, f.id AS coverId, COUNT(tl.id) AS timelineCount
+      FROM courses c
+      LEFT JOIN files f ON f.id=c.cover_file_id AND f.status='READY' AND f.bucket='PUBLIC'
+      LEFT JOIN lessons l ON l.course_id=c.id AND l.deleted_at IS NULL AND l.kind IN ('AVATAR_3D','DRILL_3D')
+      LEFT JOIN lesson_timelines tl ON tl.id=l.timeline_id AND tl.lesson_id=l.id AND tl.status='PUBLISHED'
+        AND tl.duration_sec > 0 AND JSON_TYPE(tl.data)='OBJECT'
+      WHERE c.id IN (${Prisma.join(rows.map((row) => row.id))})
+      GROUP BY c.id, f.id`
+      : [];
+    const catalog = new Map(metadata.map((facts) => [facts.courseId, facts]));
     return {
       tracks,
       levels: [...COURSE_LEVELS],
-      courses: await Promise.all(rows.map((r) => this.card(r, lang, locales))),
+      courses: await Promise.all(rows.map((r) => this.card(r, lang, locales, catalog))),
     };
   }
   async list(q: CourseQueryDto, lang: string) {

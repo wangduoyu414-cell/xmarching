@@ -47,9 +47,9 @@ export class LiveQuizDto {
   @ApiPropertyOptional() correctIndex?: number;
 }
 export class LivePresentationDto {
-  @ApiProperty({ enum: ['NONE', 'TIMELINE', 'LESSON'] })
-  @IsIn(['NONE', 'TIMELINE', 'LESSON'])
-  kind!: 'NONE' | 'TIMELINE' | 'LESSON';
+  @ApiProperty({ enum: ['NONE', 'DEMO', 'TIMELINE', 'LESSON'] })
+  @IsIn(['NONE', 'DEMO', 'TIMELINE', 'LESSON'])
+  kind!: 'NONE' | 'DEMO' | 'TIMELINE' | 'LESSON';
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) resourceId?: string;
   @ApiProperty({ minimum: 0, maximum: 86400 })
   @IsNumber()

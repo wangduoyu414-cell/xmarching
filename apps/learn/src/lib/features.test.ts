@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { isAvailable } from './features';
+import { isAvailable, canPay } from './features';
 
 const available = { key: 'companion', available: true };
 const unavailable = { key: 'im', available: false };
+
+it('支付通道不可用仍可浏览作品，不能发起收费购买', () => {
+  expect(canPay(undefined, 'learning')).toBe(false);
+  expect(canPay([{ key: 'learning', available: true }], 'learning')).toBe(true);
+  const market = { key: 'market', available: true, missingProviders: ['PAYMENT' as const] };
+  expect(isAvailable([market], 'market')).toBe(true);
+  expect(canPay([market], 'market')).toBe(false);
+});
 
 describe('isAvailable', () => {
   it('服务端明确 available === true 时可用', () => {

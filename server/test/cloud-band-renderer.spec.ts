@@ -71,7 +71,7 @@ describe('cloud-band bounded real media renderer', () => {
       );
       expect(probe.streams).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ codec_name: 'h264', width: 640, height: 180 }),
+          expect.objectContaining({ codec_name: 'h264', width: 1280, height: 360 }),
           expect.objectContaining({ codec_name: 'aac', sample_rate: '48000' }),
         ]),
       );

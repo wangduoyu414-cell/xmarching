@@ -1,3 +1,4 @@
+import { buildFetch } from './build-fetch';
 import { unstable_cache } from 'next/cache';
 import type {
   AboutView,
@@ -91,7 +92,7 @@ async function apiGet<T>(
 ): Promise<T> {
   const url = new URL(`/api/v1${path}`, API_ORIGIN);
   url.searchParams.set('lang', locale);
-  const response = await fetch(url, {
+  const response = await buildFetch(url, {
     headers: { Accept: 'application/json', 'Accept-Language': locale, ...headers },
     ...(cache === 'no-store' ? { cache: 'no-store' } : { next: cache }),
   });

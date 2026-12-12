@@ -518,7 +518,7 @@ export class Companion implements OnApplicationBootstrap {
         (await this.safety.safety.inspect({ requestId: ulid(), text, imageIds: [] })).verdict !==
           'PASS'
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { reason: 'CONTENT_REVIEW_FAILED' });
       const row = await tx.companionHandoff.update({
         where: { id },
         data: { reply: text, status: 'RESOLVED', version: { increment: 1 } },

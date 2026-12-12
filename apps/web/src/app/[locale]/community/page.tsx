@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { FeedCard } from '@/components/community/FeedCard';
 import { ForYou } from '@/components/community/ForYou';
 import { SeasonClock } from '@/components/community/SeasonClock';
-import { Link } from '@/i18n/navigation';
+import { Link, redirect } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getCommunityFeed, getCommunityOverview } from '@/lib/api';
 import { alternateLanguages } from '@/lib/seo';
@@ -52,6 +52,9 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const sp = await searchParams;
+  const clinicId = one(sp.clinicId);
+  if (clinicId && /^[a-zA-Z0-9_-]+$/.test(clinicId))
+    redirect({ href: '/community/clinics/' + clinicId, locale });
   const tab = one(sp.tab) === 'latest' ? 'latest' : 'recommended';
   const type = FEED_TYPES.find((x) => x === one(sp.type));
   const [t, tg, format, overview, feed] = await Promise.all([

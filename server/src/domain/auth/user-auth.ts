@@ -1,4 +1,7 @@
 import { analyticsEnabled, recordActivity } from '../ecosystem/activity-facts';
+import { policyMinor } from '../ecosystem/policies';
+import { TeamInvites } from '../ecosystem/team-invites';
+import { lockConfiguration } from '../site/configuration';
 import { Injectable } from '@nestjs/common';
 import { assertOAuthProof, attachOAuth, lockOAuth, OAuthProof } from './oauth-identity';
 import argon2 from 'argon2';
@@ -17,12 +20,14 @@ import { resolveText } from '../../common/i18n';
 import { lockAccount } from './account-state';
 import { Files } from '../files/files';
 import { Sessions } from './sessions';
-import { Verification, CodeTarget } from './verification';
+import { Verification, CodeTarget, canRecoverStudent } from './verification';
 import { Consents, REGISTRATION_CONSENTS } from './consents';
 import { AuthPolicy, Settings, businessDate } from '../site/settings';
 import { Notifications } from '../notifications/notifications';
 import {
   RegisterDto,
+  StudentRegisterDto,
+  StudentGuardianDto,
   UpdateMeDto,
   UserLoginDto,
   ResetPasswordDto,
@@ -47,6 +52,7 @@ export class UserAuth {
     private readonly notifications: Notifications,
     private readonly files: Files,
     private readonly env: Env,
+    private readonly invites: TeamInvites,
   ) {}
   async user(id: string, tx: Prisma.TransactionClient = this.db.client) {
     const user = await tx.user.findUnique({ where: { id } });
@@ -119,7 +125,7 @@ export class UserAuth {
   }
   private password(
     password: string,
-    user: { phone?: string | null; email?: string | null },
+    user: { phone?: string | null; email?: string | null; username?: string | null },
     policy: AuthPolicy,
   ) {
     if (
@@ -127,7 +133,7 @@ export class UserAuth {
       password.length > 32 ||
       !/[a-z]/i.test(password) ||
       !/\d/.test(password) ||
-      [user.phone, user.email]
+      [user.phone, user.email, user.username]
         .filter(Boolean)
         .some((x) => x!.toLowerCase() === password.toLowerCase())
     )
@@ -135,7 +141,11 @@ export class UserAuth {
         { field: 'password', message: 'Password does not meet the configured policy' },
       ]);
   }
-  private async profile(input: Partial<ProfileDto>, policy: AuthPolicy) {
+  private async profile(
+    input: Partial<ProfileDto> | StudentRegisterDto,
+    policy: AuthPolicy,
+    registration: 'student' | 'standard',
+  ) {
     if (input.nickname !== undefined) {
       if (typeof input.nickname !== 'string') throw new BizException('VALIDATION_FAILED');
       const cfg = await this.settings.get<{ sensitiveWords: string[] }>('moderation.config');
@@ -143,6 +153,7 @@ export class UserAuth {
         throw new BizException('VALIDATION_FAILED');
     }
     if (
+      'country' in input &&
       input.country &&
       !(await this.db.client.country.findUnique({ where: { code: input.country } }))
     )
@@ -161,12 +172,17 @@ export class UserAuth {
     if (age > 120) throw new BizException('VALIDATION_FAILED');
     const isMinor = age < policy.minorAgeThreshold;
     if (isMinor && policy.minorPolicy === 'BLOCK') throw new BizException('MINOR_NOT_ALLOWED');
-    if (isMinor && !input.guardian) throw new BizException('MINOR_CONSENT_REQUIRED');
-    if (isMinor) await this.codes.target('SMS', input.guardian!.phone);
+    if (registration === 'student' && age >= 18)
+      throw new BizException('VALIDATION_FAILED', 400, { field: 'birthDate' });
+    if (
+      age < Math.max(14, policy.minorAgeThreshold) &&
+      (registration !== 'student' || !input.guardian)
+    )
+      throw new BizException('MINOR_CONSENT_REQUIRED');
     return { birthDate: date, isMinor };
   }
   private async guardian(
-    input: GuardianDto | undefined,
+    input: GuardianDto | StudentGuardianDto | undefined,
     isMinor: boolean,
     lang: string,
     tx: Prisma.TransactionClient,
@@ -176,7 +192,7 @@ export class UserAuth {
     if (!input || !current[0] || input.consentVersion !== current[0].version)
       throw new BizException('MINOR_CONSENT_REQUIRED');
     return {
-      guardianName: input.name,
+      guardianName: 'name' in input ? input.name : null,
       guardianPhone: input.phone.countryCode + input.phone.number,
       guardianConsentAt: new Date(),
     };
@@ -205,6 +221,8 @@ export class UserAuth {
       : null;
     return {
       id: u.id,
+      ...(u.username ? { username: u.username } : {}),
+      policyMinor: policyMinor(u),
       nickname: u.nickname,
       avatar: avatar
         ? {
@@ -248,53 +266,100 @@ export class UserAuth {
     return { user, pendingConsents: user.pendingConsents };
   }
   async register(input: RegisterDto, req: HttpRequest, res: Response, lang: string) {
+    return this.createAccount(input, req, res, lang);
+  }
+  async registerStudent(input: StudentRegisterDto, req: HttpRequest, res: Response, lang: string) {
+    return this.createAccount(input, req, res, lang, input);
+  }
+  private async createAccount(
+    input: RegisterDto | StudentRegisterDto,
+    req: HttpRequest,
+    res: Response,
+    lang: string,
+    student?: StudentRegisterDto,
+  ) {
+    const policy = await this.settings.get<AuthPolicy>('auth.policy');
+    const profile = (await this.profile(input, policy, student ? 'student' : 'standard'))!;
     if (!!input.registerTicket === !!input.verify) throw new BizException('VALIDATION_FAILED');
-    const phone = await this.codes.target('SMS', input.phone),
-      email = await this.codes.target('EMAIL', undefined, input.email);
+    const username = student?.username.toLowerCase();
+    const parent = student?.guardian;
+    if (parent && (input.registerTicket || input.verify?.channel !== 'SMS'))
+      throw new BizException('VALIDATION_FAILED');
+    const phone = input.phone ? await this.codes.target('SMS', input.phone) : undefined,
+      email = input.email ? await this.codes.target('EMAIL', undefined, input.email) : undefined;
+    if (!student && (!phone || !email)) throw new BizException('VALIDATION_FAILED');
+    if (email?.value.endsWith('@xmarching.local')) throw new BizException('VALIDATION_FAILED');
+    this.password(
+      input.password,
+      { phone: input.phone?.number, email: email?.value, username },
+      policy,
+    );
     let verified: CodeTarget & { oauth?: OAuthProof };
-    if (input.registerTicket) {
+    if (parent) {
+      verified = await this.codes.target('SMS', parent.phone);
+      if (phone?.value === verified.value)
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'phone' });
+      await this.codes.consume(verified, 'GUARDIAN_REGISTER', input.verify!.code, username);
+    } else if (input.registerTicket) {
       const raw = await this.redis.client.getdel('register:' + sha256(input.registerTicket));
       if (!raw) throw new BizException('VERIFY_CODE_INVALID');
       verified = JSON.parse(raw) as CodeTarget;
-      if (verified.value !== (verified.channel === 'SMS' ? phone.value : email.value))
+      if (verified.value !== (verified.channel === 'SMS' ? phone?.value : email?.value))
         throw new BizException('VALIDATION_FAILED');
     } else {
-      verified = input.verify!.channel === 'SMS' ? phone : email;
+      const target = input.verify!.channel === 'SMS' ? phone : email;
+      if (!target) throw new BizException('VALIDATION_FAILED');
+      verified = target;
       await this.codes.consume(verified, 'REGISTER', input.verify!.code);
     }
-    const policy = await this.settings.get<AuthPolicy>('auth.policy');
-    this.password(input.password, { phone: input.phone.number, email: email.value }, policy);
-    const profile = (await this.profile(input, policy))!;
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
     const id = ulid();
-    const affected = await this.db.client.$transaction(
+    const { affected, membership } = await this.db.client.$transaction(
       async (tx) => {
+        if (student) await lockConfiguration(tx);
         if (verified.oauth) {
           assertOAuthProof(verified.oauth, this.env);
           await lockOAuth(tx, verified.oauth);
         }
-        await this.contactLocks(tx, [phone, email]);
-        await this.available(tx, phone);
-        await this.available(tx, email);
+        const contacts = [phone, email].filter((t): t is CodeTarget => !!t);
+        // Reserve the legacy <login>@xmarching.local alias as well. A guardian's
+        // phone never becomes a student's verified or unverified login contact.
+        const alias = username
+          ? { channel: 'EMAIL' as const, value: username + '@xmarching.local' }
+          : null;
+        await this.contactLocks(tx, alias ? [...contacts, alias] : contacts);
+        if (
+          username &&
+          alias &&
+          (await tx.user.findFirst({
+            where: { OR: [{ username }, { verifiedEmailKey: alias.value }] },
+            select: { id: true },
+          }))
+        )
+          throw new BizException('USERNAME_TAKEN');
+        for (const contact of contacts) await this.available(tx, contact);
         await this.consents.validate(input.consents, REGISTRATION_CONSENTS, lang, tx);
-        const guardian = await this.guardian(input.guardian, profile.isMinor, lang, tx);
+        const guardian = await this.guardian(parent, !!parent, lang, tx);
         const locale = await tx.locale.findUniqueOrThrow({ where: { code: lang } });
-        const cleared = await this.clearUnverified(tx, verified, id);
+        const cleared = parent ? [] : await this.clearUnverified(tx, verified, id);
         await tx.user.create({
           data: {
             id,
+            username,
             nickname: input.nickname,
             realName: input.realName,
-            phoneCountryCode: input.phone.countryCode,
-            phone: input.phone.number,
-            email: email.value,
-            ...(verified.channel === 'SMS'
-              ? { phoneVerifiedAt: new Date(), verifiedPhoneKey: phone.value }
-              : { emailVerifiedAt: new Date(), verifiedEmailKey: email.value }),
+            phoneCountryCode: input.phone?.countryCode,
+            phone: input.phone?.number,
+            email: email?.value,
+            ...(parent
+              ? { guardianPhoneVerifiedAt: new Date() }
+              : verified.channel === 'SMS'
+                ? { phoneVerifiedAt: new Date(), verifiedPhoneKey: verified.value }
+                : { emailVerifiedAt: new Date(), verifiedEmailKey: verified.value }),
             ...profile,
             occupation: input.occupation,
-            country: input.country,
-            region: input.region,
+            country: 'country' in input ? input.country : undefined,
+            region: 'region' in input ? input.region : undefined,
             passwordHash,
             locale: lang,
             currency: locale.defaultCurrency,
@@ -317,9 +382,25 @@ export class UserAuth {
         const accepted: ConsentInputDto[] = input.consents.filter((c) =>
           REGISTRATION_CONSENTS.includes(c.key),
         );
-        if (profile.isMinor)
-          accepted.push({ key: 'GUARDIAN_NOTICE', version: input.guardian!.consentVersion });
+        if (parent) accepted.push({ key: 'GUARDIAN_NOTICE', version: parent.consentVersion });
         await this.consents.record(id, accepted, lang, req, tx);
+        if (student)
+          await tx.userPersona.create({
+            data: {
+              id: ulid(),
+              userId: id,
+              persona: 'STUDENT',
+              primary: true,
+              status: 'SELF_DECLARED',
+            },
+          });
+        const member = student?.inviteCode
+          ? await this.invites.joinNewStudent(tx, id, student.inviteCode, {
+              adminId: id,
+              ip: req.ip ?? '',
+              ua: req.get('user-agent') ?? '',
+            })
+          : null;
         const wxIdentityId = verified.oauth ? await attachOAuth(tx, verified.oauth, id) : undefined;
         await this.sessions.issue(
           'user',
@@ -330,18 +411,22 @@ export class UserAuth {
           tx,
           wxIdentityId,
         );
-        return cleared;
+        return {
+          affected: cleared,
+          membership: member ? { teamId: member.teamId, joinStatus: member.status } : {},
+        };
       },
-      { isolationLevel: 'ReadCommitted' },
+      { isolationLevel: 'ReadCommitted', timeout: 30000 },
     );
     await this.notifyRemoved(affected);
-    return this.result(id, lang);
+    return { ...(await this.result(id, lang)), ...membership };
   }
   async login(input: UserLoginDto, req: HttpRequest, res: Response, lang: string) {
     let user: User | null;
     let expectedHash: string | null | undefined;
     let proof: CodeTarget;
     let loginKey: string | undefined;
+    let loginName: string | undefined;
     if (input.method === 'PASSWORD') {
       if (!input.identifier || !input.password) throw new BizException('VALIDATION_FAILED');
       const t =
@@ -378,7 +463,12 @@ export class UserAuth {
         )
           throw new BizException('CAPTCHA_FAILED');
       }
-      user = await this.codes.lookup(t);
+      if (input.identifier.type === 'USERNAME') {
+        const username = input.identifier.username!.toLowerCase();
+        user = await this.db.client.user.findUnique({ where: { username } });
+        if (user) loginName = username;
+        else user = await this.codes.lookup(t);
+      } else user = await this.codes.lookup(t);
       if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, input.password))) {
         const count = Number(
           await this.redis.client.eval(
@@ -428,8 +518,10 @@ export class UserAuth {
         if (expectedHash !== undefined && current.passwordHash !== expectedHash)
           throw new BizException('LOGIN_FAILED');
         if (
-          (proof.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey) !==
-          proof.value
+          loginName
+            ? current.username !== loginName
+            : (proof.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey) !==
+              proof.value
         )
           throw new BizException('LOGIN_FAILED');
         if (loginKey) {
@@ -466,11 +558,32 @@ export class UserAuth {
     );
     return this.result(user.id, lang);
   }
+  private assertProfileChange(user: User, input: UpdateMeDto) {
+    if (user.username && input.guardian)
+      throw new BizException('VALIDATION_FAILED', 400, { field: 'guardian' });
+    // Legacy accounts may have neither a username nor the under-14 flag.
+    // Respect their current age, while still allowing a first date on an incomplete adult profile.
+    if (
+      input.birthDate !== undefined &&
+      input.birthDate !== user.birthDate?.toISOString().slice(0, 10) &&
+      (user.username || user.isMinor || (user.birthDate && policyMinor(user)))
+    )
+      throw new BizException('VALIDATION_FAILED', 400, { field: 'birthDate' });
+  }
   async update(id: string, input: UpdateMeDto, req: HttpRequest, lang: string) {
     for (const field of ['realName', 'nickname', 'birthDate', 'occupation', 'locale'] as const)
       if (input[field] === null) throw new BizException('VALIDATION_FAILED');
+    const existing = await this.user(id);
+    this.assertProfileChange(existing, input);
+    // A profile edit must not remove or replace the verified recovery contact.
+    const keepBirthDate =
+      existing.username || input.birthDate === existing.birthDate?.toISOString().slice(0, 10);
     const policy = await this.settings.get<AuthPolicy>('auth.policy'),
-      profile = await this.profile(input, policy);
+      profile = await this.profile(
+        keepBirthDate ? { ...input, birthDate: undefined } : input,
+        policy,
+        'standard',
+      );
     if (
       input.locale &&
       !(await this.db.client.locale.findFirst({ where: { code: input.locale, enabled: true } }))
@@ -483,7 +596,8 @@ export class UserAuth {
       throw new BizException('CURRENCY_NOT_SUPPORTED');
     await this.db.client.$transaction(
       async (tx) => {
-        await this.lockUser(tx, id, true, req.principal?.sessionId);
+        const current = await this.lockUser(tx, id, true, req.principal?.sessionId);
+        this.assertProfileChange(current, input);
         if (input.avatarFileId) {
           const avatar = await this.files.reference(tx, req.principal!, input.avatarFileId, [
             'AVATAR',
@@ -516,15 +630,30 @@ export class UserAuth {
   }
   async reset(input: ResetPasswordDto) {
     const t = await this.codes.target(input.channel, input.phone, input.email);
-    await this.codes.consume(t, 'RESET_PASSWORD', input.code);
-    const user = await this.codes.lookup(t);
+    const username = input.username?.toLowerCase();
+    await this.codes.consume(
+      t,
+      username ? 'GUARDIAN_RESET' : 'RESET_PASSWORD',
+      input.code,
+      username,
+    );
+    const user = username
+      ? await this.db.client.user.findUnique({ where: { username } })
+      : await this.codes.lookup(t);
+    if (username && !canRecoverStudent(user, t, username))
+      throw new BizException('VERIFY_CODE_INVALID');
     if (!user) throw new BizException('VERIFY_CODE_INVALID');
     this.password(input.newPassword, user, await this.settings.get<AuthPolicy>('auth.policy'));
     const passwordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
     await this.db.client.$transaction(
       async (tx) => {
         const current = await this.lockUser(tx, user.id, true);
-        if ((t.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey) !== t.value)
+        if (
+          username
+            ? !canRecoverStudent(current, t, username)
+            : (t.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey) !==
+              t.value
+        )
           throw new BizException('VERIFY_CODE_INVALID');
         await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
         await this.revoke(tx, user.id, 'PASSWORD_RESET');
@@ -588,6 +717,11 @@ export class UserAuth {
     );
     return { ticket, expiresIn: 900 };
   }
+  private previousContact(user: User, channel: Channel): Channel {
+    if (channel === 'EMAIL' && user.verifiedEmailKey) return 'EMAIL';
+    if (user.verifiedPhoneKey || !user.verifiedEmailKey) return 'SMS';
+    return 'EMAIL';
+  }
   async changeContact(
     id: string,
     t: CodeTarget,
@@ -601,11 +735,12 @@ export class UserAuth {
     if (!raw) throw new BizException('VERIFY_CODE_INVALID');
     const verified = JSON.parse(raw) as { userId: string; channel: Channel; target: string };
     const u = await this.user(id),
-      oldChannel: Channel = (t.channel === 'SMS' ? u.verifiedPhoneKey : u.verifiedEmailKey)
-        ? t.channel
-        : t.channel === 'SMS'
-          ? 'EMAIL'
-          : 'SMS';
+      oldChannel = this.previousContact(u, t.channel);
+    if (
+      (u.guardianPhoneVerifiedAt && u.guardianPhone === t.value) ||
+      t.value.endsWith('@xmarching.local')
+    )
+      throw new BizException('VALIDATION_FAILED');
     if (
       verified.userId !== id ||
       verified.channel !== oldChannel ||
@@ -617,13 +752,7 @@ export class UserAuth {
       async (tx) => {
         await this.contactLocks(tx, [t], id);
         const current = await this.lockUser(tx, id, true, sessionId);
-        const currentOldChannel: Channel = (
-          t.channel === 'SMS' ? current.verifiedPhoneKey : current.verifiedEmailKey
-        )
-          ? t.channel
-          : t.channel === 'SMS'
-            ? 'EMAIL'
-            : 'SMS';
+        const currentOldChannel = this.previousContact(current, t.channel);
         if (currentOldChannel !== oldChannel) throw new BizException('VERIFY_CODE_INVALID');
         if (this.codes.own(current, oldChannel).value !== verified.target)
           throw new BizException('VERIFY_CODE_INVALID');

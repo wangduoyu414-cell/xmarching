@@ -37,7 +37,7 @@ export function Field({
 }) {
   const t = useTranslations('form');
   return (
-    <div className={className}>
+    <div className={clsx('min-w-0', className)}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <label htmlFor={htmlFor} className="flex items-baseline gap-2 text-sm font-medium text-ink">
           {label}
@@ -47,11 +47,15 @@ export function Field({
       </div>
       {children}
       {error ? (
-        <p role="alert" className="mt-1.5 text-sm text-accent">
+        <p id={htmlFor && htmlFor + '-help'} role="alert" className="mt-1.5 text-sm text-accent">
           {error}
         </p>
       ) : (
-        hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>
+        hint && (
+          <p id={htmlFor && htmlFor + '-help'} className="mt-1.5 text-xs text-muted">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );
@@ -82,7 +86,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed',
+        'inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed',
         BUTTON_VARIANTS[variant],
         className,
       )}
@@ -171,7 +175,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex rounded border border-line bg-surface p-1"
+      className="inline-flex flex-wrap rounded border border-line bg-surface p-1"
     >
       {options.map((option) => (
         <button

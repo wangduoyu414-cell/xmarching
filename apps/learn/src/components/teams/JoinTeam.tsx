@@ -3,15 +3,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
-import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { Empty, ErrorState, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
-import { useMe } from '@/lib/session';
+import { useMe, useSiteLocale, siteHref, learnPath, loginHref } from '@/lib/session';
 
 const DATE = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
 
 /** 邀请码落地页（09 §2.5 `/learn/join/[code]`）：乐团名、有效期；登录后一键入团 */
 export function JoinTeam({ code }: { code: string }) {
   const { me, loading } = useMe();
+  const locale = useSiteLocale();
+  const from = '/join/' + encodeURIComponent(code);
   const queryClient = useQueryClient();
   const invite = useQuery({
     queryKey: ['invite', code],
@@ -26,7 +28,10 @@ export function JoinTeam({ code }: { code: string }) {
           body: {},
         }),
       ),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['my-teams'] }),
+    onSuccess: () => {
+      for (const key of ['my-teams', 'personas', 'tabs'])
+        void queryClient.invalidateQueries({ queryKey: [key] });
+    },
   });
 
   const body = () => {
@@ -58,23 +63,33 @@ export function JoinTeam({ code }: { code: string }) {
             : '邀请码已过期或人数已满，请向老师要新的。'}
           {data.available && data.requiresApproval ? '，提交后由乐团管理员审核。' : ''}
         </p>
-        {!me ? (
-          <LoginCard title="登录后入团" body="学堂和官网用同一个账号，微信或手机号都能登录。" />
-        ) : (
-          data.available && (
-            <>
-              {join.isError && <p className="mt-4 text-sm text-zhu">{errorText(join.error)}</p>}
-              <button
-                type="button"
-                onClick={() => join.mutate()}
-                disabled={join.isPending}
-                className="btn btn-flag mt-5 w-full disabled:opacity-50"
-              >
-                {join.isPending ? '提交中…' : data.requiresApproval ? '申请加入' : '加入乐团'}
-              </button>
-            </>
-          )
-        )}
+        {!me
+          ? data.available && (
+              <div className="mt-5 space-y-4">
+                <a
+                  href={siteHref('/register?from=' + encodeURIComponent(learnPath(from)), locale)}
+                  className="btn btn-flag w-full"
+                >
+                  注册并{data.requiresApproval ? '申请入团' : '加入乐团'}
+                </a>
+                <a href={loginHref(from, locale)} className="btn btn-ghost w-full">
+                  已有账号，登录后加入
+                </a>
+              </div>
+            )
+          : data.available && (
+              <>
+                {join.isError && <p className="mt-4 text-sm text-zhu">{errorText(join.error)}</p>}
+                <button
+                  type="button"
+                  onClick={() => join.mutate()}
+                  disabled={join.isPending}
+                  className="btn btn-flag mt-5 w-full disabled:opacity-50"
+                >
+                  {join.isPending ? '提交中…' : data.requiresApproval ? '申请加入' : '加入乐团'}
+                </button>
+              </>
+            )}
       </div>
     );
   };

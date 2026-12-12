@@ -1,5 +1,9 @@
 import { Prisma } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
+export function requireStudentName(user: { username?: string | null; realName?: string | null }) {
+  if (user.username && (user.realName?.trim().length ?? 0) < 2)
+    throw new BizException('PROFILE_INCOMPLETE', 422, { fields: ['realName'] });
+}
 export async function lockAccount(
   tx: Prisma.TransactionClient,
   id: string,

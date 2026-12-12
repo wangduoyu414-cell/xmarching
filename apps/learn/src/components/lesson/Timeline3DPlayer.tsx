@@ -16,6 +16,8 @@ import type {
 import { clsx } from 'clsx';
 import { CheckCircle2, HelpCircle, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DemoListener } from '@/lib/practice';
+import { presentationSeconds } from '@/lib/live-presentation';
 import { BeatPlayer } from './BeatPlayer';
 
 const SPEEDS = [60, 80, 100] as const;
@@ -35,8 +37,16 @@ const DRILL_CAMS: { key: DrillCameraMode; label: string }[] = [
   { key: 'me', label: '我的位置' },
 ];
 
-function useMetronome() {
+function useMetronome(active: boolean) {
   const ctx = useRef<AudioContext | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    return () => {
+      const audio = ctx.current;
+      ctx.current = null;
+      if (audio && audio.state !== 'closed') void audio.close().catch(() => undefined);
+    };
+  }, [active]);
   return useCallback((accent: boolean) => {
     try {
       ctx.current ??= new AudioContext();
@@ -68,12 +78,16 @@ export function Timeline3DPlayer({
   mode,
   onProgress,
   externalSec,
+  externalAt,
+  onDemo,
   externalPlaying,
 }: {
   timeline: TimelineV1;
   mode: 'AVATAR_3D' | 'DRILL_3D' | 'QUIZ';
   onProgress: (positionSec: number) => void;
   externalSec?: number;
+  externalAt?: number;
+  onDemo?: DemoListener;
   externalPlaying?: boolean;
 }) {
   const isDrill = mode === 'DRILL_3D' || (mode !== 'AVATAR_3D' && timeline.performers.length > 1);
@@ -91,7 +105,7 @@ export function Timeline3DPlayer({
   const [mySpot, setMySpot] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [checkedQuiz, setCheckedQuiz] = useState<Record<string, boolean>>({});
-  const click = useMetronome();
+  const click = useMetronome(playing && metro && !webglFailed);
 
   const total = Math.max(1, timeline.totalBeats);
   const lastBeatIndex = useRef(-1);
@@ -99,19 +113,42 @@ export function Timeline3DPlayer({
   const secAt = useCallback((b: number) => (b * 60) / timeline.bpm, [timeline.bpm]);
 
   const isLiveSynced = externalSec != null;
-  const externalBeat = isLiveSynced
-    ? Math.min(total - 0.01, Math.max(0, (externalSec * timeline.bpm) / 60))
-    : null;
-  const shownBeat = externalBeat ?? beat;
-  const activePlaying = isLiveSynced ? Boolean(externalPlaying) : playing;
+  const shownBeat = beat;
+  const activePlaying = isLiveSynced ? Boolean(externalPlaying) && beat < total : playing;
 
-  // 同步外部直播课件进度（如 LiveRoomView 按 serverAt 校准），仅驱动外部 3D 舞台
   useEffect(() => {
-    if (externalBeat == null) return;
-    beatRef.current = externalBeat;
-    avatarCtrl.current?.setBeat(externalBeat);
-    drillCtrl.current?.setBeat(externalBeat);
-  }, [externalBeat]);
+    if (!onDemo || webglFailed) return;
+    onDemo({ playing, durationSec: secAt(total), bpm: timeline.bpm });
+    return () => onDemo({ playing: false });
+  }, [onDemo, playing, secAt, total, timeline.bpm, webglFailed]);
+
+  // 3D 和无 WebGL 的平面拍点共用同一时钟，跳到后台再回来时也按时间戳对齐。
+  useEffect(() => {
+    if (externalSec == null) return;
+    let frame = 0;
+    let previous = -1;
+    const origin = externalAt ?? Date.now();
+    const step = (now: number) => {
+      const sec = presentationSeconds(
+        externalSec,
+        !!externalPlaying,
+        origin,
+        Date.now(),
+        secAt(total),
+      );
+      const next = Math.min(total, (sec * timeline.bpm) / 60);
+      beatRef.current = next;
+      avatarCtrl.current?.setBeat(next);
+      drillCtrl.current?.setBeat(next);
+      if (previous < 0 || now - previous > 50 || next >= total) {
+        setBeat(next);
+        previous = now;
+      }
+      if (externalPlaying && sec < secAt(total)) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [externalAt, externalSec, externalPlaying, secAt, total, timeline.bpm]);
 
   // 挂载 Three.js 3D 舞台
   useEffect(() => {
@@ -147,7 +184,7 @@ export function Timeline3DPlayer({
 
   // 高帧率节拍时钟驱动 3D 姿势/队形与节拍器（3D 舞台 60fps 渲染，React UI 仅节流 ~10Hz / 整拍更新）
   useEffect(() => {
-    if (!playing || isLiveSynced) return;
+    if (!playing || isLiveSynced || webglFailed) return;
     let raf = 0;
     let last = performance.now();
     let lastUiSync = last;
@@ -188,6 +225,7 @@ export function Timeline3DPlayer({
   }, [
     playing,
     isLiveSynced,
+    webglFailed,
     speed,
     timeline.bpm,
     timeline.sheet.beats,
@@ -209,16 +247,23 @@ export function Timeline3DPlayer({
 
   const togglePlay = () => {
     if (beatRef.current >= total - 0.05) seekBeat(0);
-    setPlaying((p) => {
-      if (!p && metro) click(true);
-      return !p;
-    });
+    if (!playing && metro) {
+      lastBeatIndex.current = Math.floor(beatRef.current);
+      click(true);
+    }
+    setPlaying(!playing);
   };
 
   if (webglFailed) {
     return (
       <div className="space-y-4">
-        <BeatPlayer sheet={timeline.sheet} onProgress={onProgress} />
+        <BeatPlayer
+          sheet={timeline.sheet}
+          onProgress={onProgress}
+          onDemo={onDemo}
+          externalBeat={isLiveSynced ? shownBeat : undefined}
+          externalPlaying={activePlaying}
+        />
         {timeline.quizCues.length > 0 && (
           <QuizSection
             cues={timeline.quizCues}
@@ -356,7 +401,7 @@ export function Timeline3DPlayer({
                       : 'border border-line bg-surface/60 text-navy hover:border-navy',
                   )}
                 >
-                  Set {s.id} · 第 {s.count + 1} 拍
+                  Set {s.id} · {s.count === 0 ? '起点' : `第 ${s.count} 拍末`}
                 </button>
               );
             })}
@@ -423,6 +468,7 @@ export function Timeline3DPlayer({
                 <button
                   key={val}
                   type="button"
+                  disabled={isLiveSynced}
                   aria-pressed={speed === val}
                   onClick={() => setSpeed(val)}
                   className={clsx(
@@ -436,12 +482,13 @@ export function Timeline3DPlayer({
             </div>
             <button
               type="button"
+              disabled={isLiveSynced}
               onClick={() => setMetro((m) => !m)}
-              aria-pressed={metro}
+              aria-pressed={metro && !isLiveSynced}
               aria-label="节拍器"
               className="grid size-10 shrink-0 place-items-center rounded-[3px] text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
             >
-              {metro ? (
+              {metro && !isLiveSynced ? (
                 <Volume2 aria-hidden="true" className="size-4" />
               ) : (
                 <VolumeX aria-hidden="true" className="size-4" />

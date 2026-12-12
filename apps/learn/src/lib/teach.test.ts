@@ -3,10 +3,23 @@ import {
   beijingInputAfter,
   beijingInputToIso,
   leaveTeams,
+  canAssign,
+  workScopes,
   parseTeachTab,
   TEACH_TAB_KEYS,
   teachQuery,
 } from './teach';
+
+it('声部长单独不能布置作业，兼任教练时不受接口顺序影响', () => {
+  const roles = [
+    { scopeType: 'TEAM', scopeId: '1', role: 'SECTION_LEADER' },
+    { scopeType: 'TEAM', scopeId: '1', role: 'TEAM_COACH' },
+  ];
+  expect(canAssign(workScopes([roles[0]] as never)[0]!)).toBe(false);
+  expect(canAssign(workScopes(roles as never)[0]!)).toBe(true);
+  expect(canAssign(workScopes([...roles].reverse() as never)[0]!)).toBe(true);
+  expect(canAssign({ type: 'CAMP', role: 'CAMP_HEAD' })).toBe(true);
+});
 
 describe('教师工作台的地址栏状态（B12）', () => {
   it('认得的标签原样返回，认不出来、没传的回到“出勤与作业”', () => {

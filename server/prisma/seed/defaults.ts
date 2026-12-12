@@ -54,6 +54,7 @@ for (const key of [
   'ENROLLMENT_CANCELLED',
 ])
   channels[key] = ['EMAIL', 'INBOX'];
+channels.EVENT_SCHEDULE_CHANGED = ['INBOX'];
 channels.ADMIN_NEW_ENROLLMENT = ['EMAIL'];
 const jpeg = ['image/jpeg', 'image/png', 'image/webp'];
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

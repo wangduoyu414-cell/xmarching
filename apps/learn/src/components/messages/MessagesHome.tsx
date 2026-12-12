@@ -51,7 +51,10 @@ export function MessagesHome({ tab, chat }: { tab: Tab; chat?: string }) {
       {loading ? (
         <Skeleton />
       ) : !me ? (
-        <LoginCard body="登录后能和乐团、老师聊天，收到报名、作业、审核结果等通知。" />
+        <LoginCard
+          returnPath={'/messages?' + new URLSearchParams(chat ? { tab, chat } : { tab })}
+          body="登录后能和乐团、老师聊天，收到报名、作业、审核结果等通知。"
+        />
       ) : (
         <>
           {imOn ? (

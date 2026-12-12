@@ -272,7 +272,7 @@ export class Inquiries implements OnModuleInit {
       'inquiry_result',
       '成绩问询已答复',
       '请在成绩问询中查看联盟答复。',
-      '/learn/me/inquiries',
+      '/learn/events',
     );
     if (complete)
       await this.ops.completeFromDomain(
@@ -330,7 +330,7 @@ export class Inquiries implements OnModuleInit {
         'inquiry_result',
         '成绩问询处理结果',
         '请查看问询处理说明。',
-        '/learn/me/inquiries',
+        '/learn/events',
       );
     if (complete && ['CLOSED', 'REJECTED'].includes(status))
       await this.ops.completeFromDomain(tx, 'INQUIRY', 'RESULTS_INQUIRY', row.id, actor, reason);

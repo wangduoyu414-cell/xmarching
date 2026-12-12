@@ -86,3 +86,51 @@ SHOWCASE_ADMIN_PASSWORD='…' SHOWCASE_MEMBER_PASSWORD='…' \
 # 需要重置已有后台管理员口令时，在上面命令末尾追加：--reset-admin-password
 # 非本机库另须负责人明确授权后显式追加：--allow-acceptance
 ```
+
+## 本机展示库
+
+2026-12-11 更新。本文前面的主机状态属于历史发布记录。本节只用于本机，不连接北京。正式发布另见[外部验收与发布卡](../../docs/handoff/release-checklist.md)。
+
+### 分开数据和账号
+
+| 用途 | 数据库 | 规则 |
+|---|---|---|
+| 开发 | 本机开发库 | 需要时单独启用 `SEED_DEMO=true`。不要清除已有数据 |
+| 测试 | `xmarching_test` 或带测试后缀的专库 | 配合 `TEST_REDIS_URL` 的 15 号库，使用独立对象存储与索引 |
+| 展示 | `xmarching_showcase` | 基础种子和本脚本。专用 Redis、搜索、两只本地对象存储桶。保留管理账号强制改密 |
+| 发布 | 另建正式库 | 不运行展示脚本，不复制合成用户、测试协议或演示授权 |
+
+在本机 MySQL 管理客户端执行下列建库语句，再给专用本机账号授予该库所需的权限。不要给展示账号开发库和生产库权限。
+
+```sql
+CREATE DATABASE xmarching_showcase CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+```
+
+按[服务端本机说明](../../server/README.md)启动依赖，沿用配置示例的变量名，把展示配置放在忽略目录或以当前进程环境变量提供。不要在已连接开发库的终端直接运行导入。重点检查以下项目。
+
+- `DATABASE_URL` 形如 `mysql://USER:PASSWORD@127.0.0.1:3307/xmarching_showcase`。替换占位符并对账号、口令做 URL 编码。脚本仅允许本机专库，拒绝测试库、正式环境和混用其他种子。
+- `NODE_ENV=development`、`SEED_DEMO=false`、`SEED_PUBLIC_CONTENT=false`、`STORAGE_PROVIDER=MOCK`、`VOD_PROVIDER=MOCK`。存储地址指向本机。展示桶专用，公开资源与私有媒体分开。不要在本机展示环境配置真实服务凭据。
+- 使用独立的 `ADMIN_BOOTSTRAP_PASSWORD`、`SHOWCASE_ADMIN_PASSWORD` 和 `SHOWCASE_MEMBER_PASSWORD`。后两项必须通过当前终端环境提供，至少 16 位且不相同，脚本在读 dotenv 前校验。已有管理员不会自动重置口令，首次登录应按提示改密。
+- 示例采用本机 3000 端口。并行展示时为 API 改端口，并对应调整 `APP_BASE_URL`、`WEB_ORIGIN`、`ADMIN_ORIGIN`、回调和前端代理。隔离所有会执行任务的服务。
+
+从仓库根目录运行，遇错先停下检查目标库。这里不使用旧的 `ingest-showcase.mjs`。
+
+```sh
+pnpm --dir server exec prisma generate
+pnpm --dir server db:migrate
+pnpm --dir server db:seed
+pnpm --dir server build
+node deploy/beijing-acceptance/populate-showcase.mjs --video-dir ./docs/showcase-videos
+node deploy/beijing-acceptance/check-demo-markers.mjs
+node deploy/beijing-acceptance/check-content-readiness.mjs
+```
+
+`--video-dir` 可指向另一份经许可的 MP4 目录。省略时仍按默认目录寻找文件。素材清单见[视频说明](../../docs/showcase-videos/README.md)。没有文件时不会生成视频内容，不能假定所有条目可播。脚本会更新同名展示数据和展示用户，选择正确的媒体目录后再导入。V15 作为展示视频存在公开副本，只能使用已同意公开的表演示范。真实学员作业禁止进入该目录。
+
+脚本为模拟存储设置展示桶的公开资源路径。已配置好桶策略或本机兼容服务不支持该操作时，可传 `--keep-bucket-policy` 保留现有策略，再单独核验读权限。视频时长由 ffprobe 实测，缺失 V17 时不发布可播放回放。无声或无画面的错误素材应退回制作方。通过一条已知时长的视频，核对源文件、课时、课程接口和播放器四处。
+
+### 启动和只读检查
+
+使用相同的展示配置启动 `pnpm --dir server dev`。另开三个终端分别运行 `pnpm dev:web`、`pnpm dev:learn`、`pnpm dev:admin`。官网和学堂使用 `API_ORIGIN`，后台使用 `API_PROXY_TARGET`，都指向展示 API。学堂的 `SITE_ORIGIN` 指向官网。检查官网 3001、学堂 3081/learn、后台 3002。展示数据不含最终协议时，注册会提示暂不可用。
+
+两只检查脚本只读，建议使用仅有 SELECT 权限的账号。支持 `--env-file` 和 `--server-dir`，传参前可单独运行 `--help`。退出 0 表示本项达标，1 表示命中演示标记或内容不足，2 表示运行或配置问题。开发演示库应能检出标记，展示库必须为零。内容检查比较数据库时间与点播元数据，无法替代原始文件、授权、教练身份和真机播放复核。

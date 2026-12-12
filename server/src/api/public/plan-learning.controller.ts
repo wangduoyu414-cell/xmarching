@@ -22,7 +22,11 @@ import { HomeworkPatchDto, HomeworkGradeInputDto } from '../../domain/ecosystem/
 import { HomeworkService } from '../../domain/courses/homework';
 import {
   HomeworkQueryDto,
+  HomeworkConfirmOfflineInputDto,
   HomeworkReturnInputDto,
+  HomeworkComparisonDto,
+  HomeworkRecheckInputDto,
+  HomeworkFollowUpInputDto,
   HomeworkSubmissionQueryDto,
   HomeworkReviewInputDto,
   HomeworkReviewDto,
@@ -363,6 +367,50 @@ export class PlanLearningPublicController {
     return planWrite(this.idem, req, () => this.camps.enroll(req.principal!, id, auditActor(req)));
   }
 
+  @Post('homework/:id/request-offline')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkRequestOffline',
+    summary: 'POST /api/v1/homework/{id}/request-offline',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PlanOkDto)
+  postHomeworkRequestOffline(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: PlanVersionDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.requestOffline(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('manage/homework/:id/confirm-offline')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkConfirmOffline',
+    summary: 'POST /api/v1/manage/homework/{id}/confirm-offline',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(PlanOkDto)
+  postHomeworkConfirmOffline(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkConfirmOfflineInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.confirmOffline(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
   @Post('homework/:id/submissions')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_postHomeworkIdSubmissions',
@@ -405,7 +453,7 @@ export class PlanLearningPublicController {
     if (
       (await this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '')).priceHidden
     )
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { key: 'pay.iosWechatHidePrice' });
     return planWrite(this.idem, req, async () =>
       learningPaymentView(
         await this.payments.pay('LEARN_ORDER', id, learningPayInput(input, this.env), req),
@@ -657,6 +705,63 @@ export class PlanLearningPublicController {
     );
   }
 
+  @Get('homework-submissions/:id/comparison')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getHomeworkComparison',
+    summary: 'GET /api/v1/homework-submissions/{id}/comparison',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkComparisonDto)
+  getHomeworkComparison(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.homework.comparison(req.principal!, id);
+  }
+
+  @Post('homework-submissions/:id/recheck')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkRecheck',
+    summary: 'POST /api/v1/homework-submissions/{id}/recheck',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkSubmissionDto)
+  postHomeworkRecheck(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkRecheckInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.recheck(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
+  @Post('homework-submissions/:id/resolve-follow-up')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_postHomeworkResolveFollowUp',
+    summary: 'POST /api/v1/homework-submissions/{id}/resolve-follow-up',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @PlanMutation()
+  @TransactionalAudit()
+  @HttpCode(200)
+  @ApiParam({ name: 'id', type: String })
+  @ApiDataResponse(HomeworkSubmissionDto)
+  postHomeworkResolveFollowUp(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Body() input: HomeworkFollowUpInputDto,
+  ) {
+    return planWrite(this.idem, req, () =>
+      this.homework.resolveFollowUp(req.principal!, id, input, auditActor(req)),
+    );
+  }
+
   @Get('homework-submissions/:id/comments')
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getHomeworkComments',
@@ -818,7 +923,7 @@ export class PlanLearningPublicController {
     if (
       (await this.learningOrders.get(req.principal!, id, req.get('user-agent') ?? '')).priceHidden
     )
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { key: 'pay.iosWechatHidePrice' });
     return learningPaymentView(await this.payments.status('LEARN_ORDER', id, req.principal!.id));
   }
   @Post('learn-orders/:id/payment/close')

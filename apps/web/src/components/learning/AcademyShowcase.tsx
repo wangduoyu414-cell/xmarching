@@ -11,7 +11,7 @@ const LEARN_HOME = '/learn';
  * 三张卡用现成的日场静态素材（public/art 下已有图），不为展示页引入 3D 包或视频。
  * 进入学堂用现有写法：站内普通链接整页跳 /learn（同域名另一个应用，不带语言前缀、不写死域名）。
  */
-export function AcademyShowcase() {
+export function AcademyShowcase({ trialHref }: { trialHref?: string }) {
   const t = useTranslations('learning');
   const tn = useTranslations('nav');
   const showEnglish = useLocale() !== 'en';
@@ -51,8 +51,8 @@ export function AcademyShowcase() {
           {t('academySub')}
         </p>
         <p className="mt-6">
-          <a href={LEARN_HOME} className="btn btn-flag">
-            {t('heroCta')}
+          <a href={trialHref ?? LEARN_HOME} className="btn btn-flag">
+            {trialHref ? t('heroCta') : tn('enterAcademy')}
             <ArrowRight className="size-4" aria-hidden="true" />
           </a>
         </p>

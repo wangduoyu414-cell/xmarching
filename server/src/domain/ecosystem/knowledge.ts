@@ -424,7 +424,7 @@ export class Knowledge implements OnApplicationBootstrap {
         scopeId: 'PLATFORM',
       });
       if (!policy.value.fields?.some((f) => f.key === 'cards' && f.value === 'true'))
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'ai.drafts' });
       const selected = await this.selected(tx, input.sourcePostIds),
         people = await tx.person.findMany({
           where: {

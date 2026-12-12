@@ -243,7 +243,7 @@ export class Alumni implements OnApplicationBootstrap {
             'graduation_recorded',
             '已记录毕业与校友身份',
             '你的乐团已确认毕业记录，可在校友入口领取纪念海报。',
-            '/learn/alumni',
+            '/learn/me/alumni',
           );
         }
         await recordTeamChange(tx, {
@@ -306,7 +306,7 @@ export class Alumni implements OnApplicationBootstrap {
           'graduation_recorded',
           '毕业记录已撤销',
           '乐团已更正毕业记录，原纪念海报的在线核验已失效。',
-          '/learn/alumni',
+          '/learn/me/alumni',
         );
       return this.view(tx, row, 'zh-CN');
     });
@@ -440,7 +440,7 @@ export class Alumni implements OnApplicationBootstrap {
               'opportunity_digest',
               '本周校友机会',
               opportunities.map((o) => o.title).join('；'),
-              '/learn/alumni',
+              '/learn/me/alumni',
             );
           await tx.alumniPreference.update({
             where: { userId: user.id },

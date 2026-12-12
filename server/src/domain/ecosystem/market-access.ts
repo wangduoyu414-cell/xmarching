@@ -90,7 +90,7 @@ export class MarketAccess {
       if (p?.typ === 'user') {
         const fields = (await this.policies.forDomain(tx, 'market.access', p.id)).value.fields!;
         if (fields.find((f) => f.key === 'upload')?.value !== 'true')
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { key: 'market.access' });
       }
     }
     return row;
@@ -143,7 +143,7 @@ export class MarketAccess {
     if (!user || user.status !== 'ACTIVE') throw new BizException('FORBIDDEN');
     const fields = (await this.policies.forDomain(tx, 'market.access', userId)).value.fields!;
     if (fields.find((f) => f.key === 'purchase')?.value === 'OFF')
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { key: 'market.access' });
     const team = await tx.team.findFirst({
         where: { id: teamId, status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
       }),

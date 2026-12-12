@@ -1,3 +1,4 @@
+import { requireStudentName } from '../auth/account-state';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import { ulid } from 'ulid';
@@ -797,6 +798,13 @@ export class OrgBilling implements OnApplicationBootstrap {
       const sub = await tx.orgSubscription.findUnique({ where: { id } });
       if (!sub) throw new BizException('NOT_FOUND');
       await this.authorize(tx, p, sub.orgId);
+      if (p.typ === 'user')
+        requireStudentName(
+          await tx.user.findUniqueOrThrow({
+            where: { id: p.id },
+            select: { username: true, realName: true },
+          }),
+        );
       if (!sub.paidAt || sub.status === 'CANCELLED' || !sub.payAmount)
         throw new BizException('INVALID_STATE_TRANSITION');
       const old = await tx.orgInvoiceRequest.findUnique({ where: { subscriptionId: id } });

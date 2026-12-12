@@ -58,8 +58,8 @@ export class TimelineFormatError extends Error {
   }
 }
 
-const MIN_BPM = 30;
-const MAX_BPM = 240;
+const MIN_BPM = 20;
+const MAX_BPM = 300;
 const MAX_BEATS = 20_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,10 +76,31 @@ export function parseTimeline(input: unknown): Required<Pick<TimelineData, 'bpm'
   const bpm = typeof input.bpm === 'number' ? input.bpm : NaN;
   if (!(bpm >= MIN_BPM && bpm <= MAX_BPM))
     throw new TimelineFormatError(`速度应在 ${MIN_BPM}–${MAX_BPM} 拍每分钟之间`);
-  if (!Array.isArray(input.segments) || input.segments.length === 0)
-    throw new TimelineFormatError('没有分段');
+  let lastSet = 0;
+  if (input.sets !== undefined) {
+    if (!Array.isArray(input.sets)) throw new TimelineFormatError('关键队形列表无效');
+    for (const set of input.sets) {
+      const count = isRecord(set) ? int(set.count) : null;
+      if (
+        !isRecord(set) ||
+        typeof set.id !== 'string' ||
+        !set.id.trim() ||
+        count === null ||
+        count < 0 ||
+        count > MAX_BEATS
+      )
+        throw new TimelineFormatError('关键队形的编号或拍号无效');
+      lastSet = Math.max(lastSet, count);
+    }
+  }
+  const rows =
+    (input.segments === undefined || (Array.isArray(input.segments) && !input.segments.length)) &&
+    lastSet > 0
+      ? [{ from: 0, to: lastSet, type: 'exercise' }]
+      : input.segments;
+  if (!Array.isArray(rows) || !rows.length) throw new TimelineFormatError('没有分段');
   let previous = 0;
-  const segments = input.segments.map((raw, i): TimelineSegment => {
+  const segments = rows.map((raw, i): TimelineSegment => {
     if (!isRecord(raw)) throw new TimelineFormatError(`第 ${i + 1} 段不是对象`);
     const from = int(raw.from);
     const to = int(raw.to);
@@ -88,13 +109,24 @@ export function parseTimeline(input: unknown): Required<Pick<TimelineData, 'bpm'
     previous = to;
     if (typeof raw.type !== 'string' || !raw.type)
       throw new TimelineFormatError(`第 ${i + 1} 段缺少类型`);
+    const repeat = raw.repeat === undefined ? 1 : int(raw.repeat);
+    if (repeat === null || repeat < 1 || repeat > MAX_BEATS)
+      throw new TimelineFormatError('重复次数必须是正整数且不超过时间轴拍数上限');
     const pattern = raw.pattern;
     if (pattern !== undefined) {
       if (
         !Array.isArray(pattern) ||
-        pattern.some((step) => !isRecord(step) || !(int(step.counts) ?? 0) || !step.dir)
+        pattern.some(
+          (step) =>
+            !isRecord(step) ||
+            (int(step.counts) ?? 0) <= 0 ||
+            typeof step.dir !== 'string' ||
+            !step.dir.trim(),
+        )
       )
         throw new TimelineFormatError(`第 ${i + 1} 段的动作方向不对`);
+      if (pattern.reduce((sum, step) => sum + step.counts, 0) * repeat !== to - from)
+        throw new TimelineFormatError(`第 ${i + 1} 段动作总拍数与起止拍不一致`);
     }
     return raw as unknown as TimelineSegment;
   });
@@ -143,6 +175,17 @@ export function expandBeats(input: unknown, locale = 'zh-CN'): BeatSheet {
   const { bpm, segments } = parseTimeline(input);
   const beats: Beat[] = [];
   segments.forEach((segment, s) => {
+    // 段间留白也占用绝对拍号，避免后面的走位和旁白提前。
+    const gap = segment.from - beats.length;
+    for (let i = 0; i < gap; i++)
+      beats.push({
+        index: beats.length,
+        segment: s,
+        type: 'hold',
+        title: '保持',
+        count: i + 1,
+        counts: gap,
+      });
     const title = segmentTitle(segment, locale);
     const total = segment.to - segment.from;
     const steps = segment.pattern?.length
@@ -169,16 +212,6 @@ export function expandBeats(input: unknown, locale = 'zh-CN'): BeatSheet {
         });
       }
     }
-    // 方向的拍数加起来不够这一段时，剩下的拍按“保持”补齐，保证总拍数和起止一致
-    for (; offset < total; offset += 1)
-      beats.push({
-        index: segment.from + offset,
-        segment: s,
-        type: segment.type,
-        title,
-        count: offset + 1,
-        counts: total,
-      });
   });
   return { bpm, beats, durationMs: Math.round((beats.length * 60_000) / bpm) };
 }

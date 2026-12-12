@@ -414,7 +414,8 @@ export class Im implements OnApplicationBootstrap {
           scopeId: input.teamId,
         })
       ).value.choice;
-      if (policy === 'OFF' && !isManager) throw new BizException('POLICY_DENIED');
+      if (policy === 'OFF' && !isManager)
+        throw new BizException('POLICY_DENIED', 403, { key: 'chat.group.create' });
       const members = [...new Set([p.id, ...input.memberIds])],
         config = await this.access.config(tx);
       if (members.length > config.maxGroupMembers) throw new BizException('VALIDATION_FAILED');
@@ -632,7 +633,8 @@ export class Im implements OnApplicationBootstrap {
         for (const id of [p.id, userId]) {
           const value = (await this.access.policies.forDomain(tx, 'social.friendRequest', id)).value
             .choice;
-          if (value === 'OFF') throw new BizException('POLICY_DENIED');
+          if (value === 'OFF')
+            throw new BizException('POLICY_DENIED', 403, { key: 'social.friendRequest' });
           if (value === 'VERIFY') pending = true;
         }
       return this.conversationView(
@@ -934,7 +936,7 @@ export class Im implements OnApplicationBootstrap {
           await this.access.policies.forDomain(tx, 'guardian.visibility', childId)
         ).value.fields?.find((f) => f.key === 'dmContactList')?.value !== 'true'
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'guardian.visibility' });
       const cutoff = new Date(Date.now() - (await this.access.config(tx)).retentionDays * 86400000);
       const rows = await tx.imConversation.findMany({
         where: { OR: [{ userA: childId }, { userB: childId }], lastMessageAt: { gte: cutoff } },

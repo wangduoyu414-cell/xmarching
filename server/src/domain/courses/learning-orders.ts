@@ -338,12 +338,12 @@ export class LearningOrders implements OnApplicationBootstrap {
   ) {
     await this.groupAllowed(tx, p, group.buyerType, group.buyerId);
     const user = await tx.user.findUniqueOrThrow({ where: { id: p.id } });
-    if (
-      policyMinor(user) ||
-      (await this.policies.forDomain(tx, 'purchase.virtual', p.id)).value.choice !== 'ON' ||
-      (await this.hidden(tx, ua))
-    )
-      throw new BizException('POLICY_DENIED');
+    if (policyMinor(user))
+      throw new BizException('POLICY_DENIED', 403, { reason: 'GROUP_PURCHASE_ADULT_REQUIRED' });
+    if ((await this.policies.forDomain(tx, 'purchase.virtual', p.id)).value.choice !== 'ON')
+      throw new BizException('POLICY_DENIED', 403, { key: 'purchase.virtual' });
+    if (await this.hidden(tx, ua))
+      throw new BizException('POLICY_DENIED', 403, { key: 'pay.iosWechatHidePrice' });
   }
   async locked(tx: GraphTx, id: string, actor: OrderActor, ua?: string) {
     await lockConfiguration(tx);

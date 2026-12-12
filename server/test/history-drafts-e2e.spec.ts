@@ -151,10 +151,28 @@ test('historical conversion previews, links only unambiguous records and preserv
               published: true,
             },
           });
+          const draftRow = {
+            eventId,
+            id: ulid(),
+            teamId,
+            divisionCode: null,
+            totalScore: 93.25,
+            showId: null,
+            published: false,
+          };
+          const draftOnly = { ...draftRow, id: ulid(), divisionCode: 'OPEN' };
+          const editor = ulid();
+          await tx.resultDraft.create({
+            data: { eventId, updatedBy: editor, items: [draftRow, draftOnly] },
+          });
           const before = await tx.show.count();
           const preview = await archiveDrafts(tx);
           expect(preview.applied).toBe(false);
           expect(await tx.show.count()).toBe(before);
+          expect((await tx.resultDraft.findUniqueOrThrow({ where: { eventId } })).items).toEqual([
+            draftRow,
+            draftOnly,
+          ]);
           const first = await archiveDrafts(tx, true);
           expect(first.created.people).toBeGreaterThanOrEqual(1);
           const person = await tx.person.findUniqueOrThrow({ where: { expertId } });
@@ -189,6 +207,15 @@ test('historical conversion previews, links only unambiguous records and preserv
             published: true,
             showId: show.id,
           });
+          expect(await tx.resultDraft.findUnique({ where: { eventId } })).toMatchObject({
+            updatedBy: editor,
+            items: [{ ...draftRow, showId: show.id }, draftOnly],
+          });
+          // An intentional unlink in an independent revision must survive replay.
+          await tx.resultDraft.update({
+            where: { eventId },
+            data: { items: [draftRow, draftOnly] },
+          });
           await tx.person.update({
             where: { id: person.id },
             data: { displayName: '人工核实后的姓名', visibility: 'TEAM' },
@@ -200,6 +227,10 @@ test('historical conversion previews, links only unambiguous records and preserv
           const stable = JSON.stringify(await tx.show.findUnique({ where: { id: show.id } }));
           const second = await archiveDrafts(tx, true);
           expect(second.created).toEqual({ people: 0, organizations: 0, shows: 0 });
+          expect((await tx.resultDraft.findUniqueOrThrow({ where: { eventId } })).items).toEqual([
+            draftRow,
+            draftOnly,
+          ]);
           expect(second.linked).toEqual({ registrations: 0, works: 0, results: 0 });
           expect(JSON.stringify(await tx.show.findUnique({ where: { id: show.id } }))).toBe(stable);
           expect(await tx.person.findUnique({ where: { id: person.id } })).toMatchObject({

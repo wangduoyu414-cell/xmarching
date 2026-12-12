@@ -168,6 +168,8 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { id: user.id },
             data: {
               status: 'DELETED',
+              username: null,
+              guardianPhoneVerifiedAt: null,
               nickname: 'deleted_' + user.id.slice(-6),
               realName: null,
               phoneCountryCode: null,
@@ -190,6 +192,11 @@ export class AccountDeletion implements OnApplicationBootstrap {
               registeredIp: '',
               disabledReason: null,
             },
+          });
+          await tx.rehearsalSeat.deleteMany({ where: { userId: user.id } });
+          await tx.teamRehearsal.updateMany({
+            where: { createdBy: user.id },
+            data: { createdBy: null },
           });
           await tx.userSession.deleteMany({ where: { userId: user.id } });
           const wechat = await tx.userIdentity.findMany({

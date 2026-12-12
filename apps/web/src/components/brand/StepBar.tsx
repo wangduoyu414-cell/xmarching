@@ -8,7 +8,7 @@ export function StepBar({ steps, current }: { steps: string[]; current: number }
   return (
     <ol className="flex">
       {steps.map((label, index) => (
-        <li key={label} className="relative flex-1">
+        <li key={label} className="relative min-w-0 flex-1 [overflow-wrap:anywhere]">
           {index > 0 && (
             <span
               aria-hidden="true"

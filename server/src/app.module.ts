@@ -85,6 +85,7 @@ import { OrgBilling } from './domain/ecosystem/org-billing';
 import { OrgCenter } from './domain/ecosystem/org-center';
 import { Camps } from './domain/courses/camps';
 import { HomeworkService } from './domain/courses/homework';
+import { HomeworkRecordingAccess } from './domain/courses/homework-recording-access';
 import { CheckIns } from './domain/courses/checkins';
 import { Curriculum } from './domain/courses/curriculum';
 import { EcosystemClaims } from './domain/ecosystem/claims';
@@ -100,6 +101,7 @@ import { GraphPublic } from './domain/ecosystem/graph-public';
 import { GraphRelations } from './domain/ecosystem/graph-relations';
 import { GraphOrganizations } from './domain/ecosystem/graph-organizations';
 import { SchoolAccess } from './domain/ecosystem/school-access';
+import { TeamRehearsals } from './domain/ecosystem/rehearsals';
 import { EcosystemSchools } from './domain/ecosystem/schools';
 import { TeamInvites } from './domain/ecosystem/team-invites';
 import { Guardians } from './domain/ecosystem/guardians';
@@ -241,6 +243,7 @@ import { EventsController } from './api/public/events.controller';
 import { Seasons } from './domain/events/seasons';
 import { Events } from './domain/events/events';
 import { EventChildren } from './domain/events/event-children';
+import { EventScheduleChanges } from './domain/events/schedule-changes';
 import { SeasonDocuments } from './domain/events/season-documents';
 import { EventFollows } from './domain/events/event-follows';
 import { Courses } from './domain/courses/courses';
@@ -512,6 +515,7 @@ import { CommunityProviders } from './infra/community-providers';
     EcosystemActivity,
     SchoolAccess,
     EcosystemSchools,
+    TeamRehearsals,
     TeamInvites,
     GraphAccess,
     Disclosures,
@@ -565,11 +569,13 @@ import { CommunityProviders } from './infra/community-providers';
     Seasons,
     Events,
     EventChildren,
+    EventScheduleChanges,
     SeasonDocuments,
     EventFollows,
     Courses,
     Curriculum,
     CheckIns,
+    HomeworkRecordingAccess,
     HomeworkService,
     Camps,
     LearningOrders,

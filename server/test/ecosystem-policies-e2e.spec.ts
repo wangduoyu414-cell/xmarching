@@ -278,7 +278,9 @@ describe('layered policies: real HTTP / MySQL / Redis', () => {
     await http('get', resolveUrl('chat.dm.student'), 'uminor').expect(403);
     await http('get', '/api/admin/v1/policy-keys', 'limited').expect(403);
     const keys = (await http('get', '/api/admin/v1/policy-keys').expect(200)).body.data;
-    expect(keys).toHaveLength(55);
+    expect(keys.map((entry: { key: string }) => entry.key).sort()).toEqual(
+      POLICY_CATALOG.map((entry) => entry.key).sort(),
+    );
     expect(
       keys
         .find((k: { key: string }) => k.key === 'channel.confidential')
@@ -300,7 +302,7 @@ describe('layered policies: real HTTP / MySQL / Redis', () => {
       'get',
       resolveUrl('chat.dm.student', { channelId: 'unregistered' }),
       'uminor',
-    ).expect(422);
+    ).expect(404);
     await http('get', resolveUrl('unknown.key'), 'uminor').expect(404);
   });
   test('school lock, strict inheritance, actual hierarchy, idempotency, versions and cache refresh', async () => {

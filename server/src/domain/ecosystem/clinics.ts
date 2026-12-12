@@ -495,7 +495,7 @@ export class Clinics {
         input.status === 'ACCEPTED'
           ? '投稿已接收，可等待专家点评。'
           : '本次投稿未接收，请联系活动负责人。',
-        '/learn/community/clinics/' + r.sessionId,
+        '/learn/clinics/' + r.sessionId,
       );
       await this.access.access.log(
         tx,
@@ -559,7 +559,7 @@ export class Clinics {
         'clinic_update',
         '看片会点评已完成',
         '专家已完成点评，可查看时间点、追问并选择可见范围。',
-        '/learn/community/clinics/' + r.sessionId,
+        '/learn/clinics/' + r.sessionId,
       );
       await this.access.access.log(
         tx,
@@ -622,7 +622,7 @@ export class Clinics {
           scopeId: 'PLATFORM',
         })
       ).value.fields?.find((f) => f.key === 'grading')?.value === 'true';
-    if (!enabled) throw new BizException('POLICY_DENIED');
+    if (!enabled) throw new BizException('POLICY_DENIED', 403, { key: 'ai.drafts' });
     return r;
   }
   async draft(p: Principal, id: string, actor?: AuditActor) {

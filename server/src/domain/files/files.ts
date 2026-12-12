@@ -2,8 +2,8 @@ import { marketPdf } from '../ecosystem/market-watermark';
 import { MarketAccess } from '../ecosystem/market-access';
 import { lockConfiguration } from '../site/configuration';
 import { AssessmentAccess } from '../courses/assessment-access';
+import { HomeworkRecordingAccess } from '../courses/homework-recording-access';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import Ajv from 'ajv';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
 import { Audit, AuditActor } from '../../common/audit';
@@ -23,19 +23,8 @@ import { ADMIN_PURPOSES, FileQueryDto, USER_PURPOSES, UploadInputDto } from './d
 import { MIME_EXT, sniffFile } from './sniff';
 import { policyMinor } from '../ecosystem/policies';
 import { activeRoles } from '../ecosystem/identity';
-import { TIMELINE_SCHEMA } from '../courses/timeline';
-export const MARKET_TIMELINE_MAX_BYTES = 2 * 1024 * 1024;
-const validateMarketTimeline = new Ajv({ allErrors: false, strict: false }).compile(
-  TIMELINE_SCHEMA,
-);
-function validMarketTimeline(bytes: Buffer) {
-  try {
-    const value: unknown = JSON.parse(bytes.toString('utf8'));
-    return validateMarketTimeline(value);
-  } catch {
-    return false;
-  }
-}
+import { MARKET_TIMELINE_MAX_BYTES, validMarketTimeline } from '../courses/timeline';
+export { MARKET_TIMELINE_MAX_BYTES };
 interface Limit {
   mime: string[];
   maxBytes: number;
@@ -53,6 +42,7 @@ export class Files implements OnApplicationBootstrap {
     private readonly jobs: Jobs,
     private readonly admins: AdminAuth,
     private readonly audit: Audit,
+    private readonly homeworkAccess: HomeworkRecordingAccess,
   ) {
     this.jobs.register('files.cleanupPending', () => this.cleanup());
   }
@@ -85,7 +75,14 @@ export class Files implements OnApplicationBootstrap {
   private async limit(purpose: FilePurpose) {
     return (await this.settings.get<Record<FilePurpose, Limit>>('upload.limits'))[purpose];
   }
-  async policy(p: Principal, purpose: FilePurpose, input: UploadInputDto, actor?: AuditActor) {
+  async policy(
+    p: Principal,
+    purpose: FilePurpose,
+    input: UploadInputDto & { homeworkId?: string },
+    actor?: AuditActor,
+  ) {
+    if (input.homeworkId !== undefined && (purpose !== 'HOMEWORK_MEDIA' || !input.homeworkId))
+      throw new BizException('VALIDATION_FAILED');
     const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
     const limit = await this.limit(purpose);
@@ -128,9 +125,11 @@ export class Files implements OnApplicationBootstrap {
     });
     await this.db.client.$transaction(
       async (tx) => {
-        if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET')
+        if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET' || input.homeworkId)
           await lockConfiguration(tx);
         await this.writer(tx, p);
+        if (input.homeworkId)
+          await this.homeworkAccess.upload(tx, p, input.homeworkId, input.contentType);
         if (purpose === 'MARKET_ASSET') await this.marketAccess.upload(tx, p);
         if (purpose === 'ASSESSMENT_AUDIO')
           await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');

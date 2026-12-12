@@ -11,6 +11,26 @@ export function isValidEmail(email: string): boolean {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+export function validUsername(value: string): boolean {
+  return /^(?![0-9]+$)[A-Za-z0-9_.-]{2,50}$/.test(value.trim());
+}
+
+/** 仅直接入团链接附带自动加入的意图，其他回跳地址（尤其家长绑定码）保持不变。 */
+export function teamInviteCode(from: string): string | undefined {
+  return /^\/learn\/join\/([A-Za-z0-9_-]{1,128})\/?(?:[?#].*)?$/.exec(from)?.[1];
+}
+
+export function registrationMode(
+  age: number | null,
+  threshold: number,
+  enabled: boolean,
+  guardianChosen: boolean,
+) {
+  const student = enabled && age !== null && age >= 0 && age < 18;
+  const guardianRequired = student && age < Math.max(14, threshold);
+  return { student, guardianRequired, guardian: student && (guardianRequired || guardianChosen) };
+}
+
 /** 用户密码：长度 minLength–32，同时包含字母和数字，不能等于手机号或邮箱 */
 export function passwordProblem(
   password: string,

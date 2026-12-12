@@ -44,7 +44,12 @@ function maskedContact(me: Me, channel: Channel): string {
   return me.email ? maskEmail(me.email.address) : '';
 }
 
+/** 没有已验证的本人联系方式时，学生可用注册时的监护人手机验证身份。 */
+function usesGuardianProof(me: Me) {
+  return !!me.username && !me.phone?.verified && !me.email?.verified;
+}
 function verifiedChannels(me: Me): Channel[] {
+  if (usesGuardianProof(me)) return ['SMS'];
   return [
     ...(me.phone?.verified ? (['SMS'] as const) : []),
     ...(me.email?.verified ? (['EMAIL'] as const) : []),
@@ -56,7 +61,13 @@ function useSendToMe(onError: (message: string) => void) {
   const errorText = useErrorText();
   const me = useCurrentUser();
   return async (channel: Channel, scene: CodeScene): Promise<number | null> => {
-    const target = contactOf(me, channel);
+    // 监护人号码不传回客户端，服务端按当前学生账号读取。
+    const target =
+      channel === 'SMS' &&
+      usesGuardianProof(me) &&
+      (scene === 'VERIFY_OLD' || scene === 'DELETE_ACCOUNT')
+        ? {}
+        : contactOf(me, channel);
     if (!target) return null;
     try {
       return await sendCode({ channel, scene, ...target });
@@ -167,7 +178,9 @@ function PasswordSection() {
               )}
               <CodeField
                 onSend={() => sendToMe(channel, 'VERIFY_OLD')}
-                hint={t('codeWillBeSent', { target: maskedContact(me, channel) })}
+                hint={t('codeWillBeSent', {
+                  target: usesGuardianProof(me) ? ta('guardianPhone') : maskedContact(me, channel),
+                })}
               />
             </>
           )}
@@ -470,7 +483,9 @@ function ChangeContactModal({ channel, onClose }: { channel: Channel; onClose: (
             )}
             <CodeField
               onSend={() => sendToMe(proof, 'VERIFY_OLD')}
-              hint={t('codeWillBeSent', { target: maskedContact(me, proof) })}
+              hint={t('codeWillBeSent', {
+                target: usesGuardianProof(me) ? ta('guardianPhone') : maskedContact(me, proof),
+              })}
             />
             {error && <Alert tone="error">{error}</Alert>}
             <Button type="submit" loading={oldForm.formState.isSubmitting} className="w-full">
@@ -638,7 +653,9 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
             )}
             <CodeField
               onSend={() => sendToMe(channel, 'DELETE_ACCOUNT')}
-              hint={t('codeWillBeSent', { target: maskedContact(me, channel) })}
+              hint={t('codeWillBeSent', {
+                target: usesGuardianProof(me) ? ta('guardianPhone') : maskedContact(me, channel),
+              })}
             />
             <Field label={t('deleteReason')} optional htmlFor="delete-reason">
               <textarea

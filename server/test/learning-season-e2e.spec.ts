@@ -216,10 +216,11 @@ describe('learning, season and team revamp', () => {
 
     const catalog = (await api.get('/api/v1/courses/catalog').expect(200)).body.data;
     expect(catalog.levels).toEqual(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']);
-    expect(catalog.courses.some((c: { slug: string }) => c.slug === slug)).toBe(true);
+    expect(catalog.courses).toContainEqual(expect.objectContaining({ slug, catalogReady: false }));
 
     const anonymous = (await api.get('/api/v1/courses/' + slug).expect(200)).body.data;
     expect(anonymous.accessState).toBe('LOGIN_REQUIRED');
+    expect(anonymous).not.toHaveProperty('catalogReady');
     expect(anonymous.lessons).toHaveLength(2);
     await api.post(`/api/v1/lessons/${lesson.id}/play`).set(front).expect(401);
 

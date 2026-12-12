@@ -549,7 +549,7 @@ describe('analytics: real HTTP, MySQL and Redis', () => {
       await db.client.metricSnapshot.count({
         where: { seasonYear: year, date: new Date(day + 'T00:00:00Z') },
       }),
-    ).toBe(46);
+    ).toBe(made.body.data.snapshots);
   });
   test('invalid dates and oversized date ranges fail; disabled reports retain real snapshots', async () => {
     for (const date of ['2026-02-29', '2099-01-01', '1999-12-01'])

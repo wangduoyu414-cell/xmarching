@@ -2,12 +2,11 @@
  * 直播“同步课件”的纯函数（A5）。服务端规则（server/src/domain/ecosystem/live.ts presentation()）：
  * - LESSON：resourceId 是本场直播绑定课程里的课时 id；
  * - TIMELINE：resourceId 是已发布时间轴 id（旧数据，学堂不再发送）；
- * - NONE：不校验资源。“演示队形”和“关闭课件”都用 NONE，只靠 positionSeconds、playing 区分，
- *   所以舞台显隐只能用这里的 isPresActive 判断（FR-58 请求服务端加 DEMO 后去掉这个约定）。
+ * - DEMO：明确选择示范队形；保留对旧版 NONE 播放状态的读取。
  */
 import { parseTimelineV1, type TimelineV1 } from '@xmarching/timeline';
 
-export type PresentationKind = 'NONE' | 'TIMELINE' | 'LESSON';
+export type PresentationKind = 'DEMO' | 'NONE' | 'TIMELINE' | 'LESSON';
 
 export interface PresentationLike {
   kind: PresentationKind;
@@ -21,17 +20,31 @@ export const DEMO_PRESENTATION_VALUE = 'demo';
 export interface PresentationOption {
   value: string;
   label: string;
-  kind: 'NONE' | 'LESSON';
+  kind: 'DEMO' | 'LESSON';
 }
 
 export const DEMO_PRESENTATION_OPTION: PresentationOption = {
   value: DEMO_PRESENTATION_VALUE,
   label: '演示队形（不绑定课件）',
-  kind: 'NONE',
+  kind: 'DEMO',
 };
 
-export const LIVE_TIMELINE_UNAVAILABLE =
-  '老师同步的课件你暂时无法查看（未开通或已下架），当前显示演示队形';
+export const LIVE_TIMELINE_UNAVAILABLE = '同步课件暂时无法显示，请核对课时权限或请老师检查时间轴。';
+
+/** serverAt 记录最后一次控制动作的时间。保留秒的小数，暂停和结束时固定位置。 */
+export function presentationSeconds(
+  position: number,
+  playing: boolean,
+  serverAt: number | undefined,
+  nowMs: number,
+  duration = 86400,
+) {
+  const delta =
+    playing && serverAt !== undefined && Number.isFinite(serverAt)
+      ? Math.max(0, nowMs - serverAt) / 1000
+      : 0;
+  return Math.min(duration, Math.max(0, position + delta));
+}
 
 /** 本场直播绑定课程的 slug：从课程列表按 id 找，找不到返回 null */
 export function courseSlugForSession(
@@ -63,14 +76,15 @@ export function isPresActive(presentation: PresentationLike | null | undefined):
 }
 
 /**
- * 学员端时间轴从哪来：LESSON 按课时拉时间轴，拉不到（403/404）就提示并显示演示队形；
+ * 学员端时间轴从哪来：LESSON 按课时拉时间轴，拉不到（403/404）就提示并暂停显示；
  * TIMELINE（旧数据）不请求，直接提示；NONE 显示演示队形，不提示。
  */
 export function studentTimelineSource(
   presentation: PresentationLike | null | undefined,
   fetchFailed = false,
 ): { fetchLessonId: string | null; notice: string | null } {
-  if (!presentation || presentation.kind === 'NONE') return { fetchLessonId: null, notice: null };
+  if (!presentation || presentation.kind === 'NONE' || presentation.kind === 'DEMO')
+    return { fetchLessonId: null, notice: null };
   if (presentation.kind === 'TIMELINE')
     return { fetchLessonId: null, notice: LIVE_TIMELINE_UNAVAILABLE };
   if (!presentation.resourceId) return { fetchLessonId: null, notice: LIVE_TIMELINE_UNAVAILABLE };
@@ -81,7 +95,7 @@ export function studentTimelineSource(
 }
 
 /**
- * 老师选“演示队形”、或同步的课时拿不到时间轴时，直播间舞台用的内置 32 拍示范（4 个 Set）。
+ * 老师明确选“演示队形”时，直播间舞台用的内置 32 拍示范（4 个 Set）。
  * Set 用 count 写绝对拍号；每段都要有 type。模块加载时就解析：格式不对会让整个直播间打不开，
  * 所以 live-presentation.test.ts 里有一条用例兜底。
  */

@@ -133,6 +133,8 @@ export function courseAccess(course: CourseCard): Access {
 
 export function minutes(sec: number | null | undefined): string {
   if (!sec) return '';
+  if (sec < 60) return String(sec) + ' 秒';
+  if (sec < 600 && sec % 60) return Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒';
   const m = Math.max(1, Math.round(sec / 60));
   return m >= 60
     ? `${Math.floor(m / 60)} 小时 ${m % 60 ? `${m % 60} 分` : ''}`.trim()

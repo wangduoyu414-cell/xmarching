@@ -30,6 +30,8 @@ export default {
   IDEMPOTENCY_IN_PROGRESS: '同一个请求正在处理中',
   CONSENT_OUTDATED: '提交的协议版本不是最新版本',
   MINOR_CONSENT_REQUIRED: '未成年人需要提供监护人信息并同意',
+  USERNAME_TAKEN: '这个登录名已有人使用，请换一个',
+  PROFILE_INCOMPLETE: '请补充所需的个人资料后继续',
   MINOR_NOT_ALLOWED: '当前设置不允许未成年人自行注册',
   CONTACT_NOT_VERIFIED: '该手机号或邮箱还没有验证',
   REGISTRATION_CLOSED: '报名未开放、已截止或只能联系客服',

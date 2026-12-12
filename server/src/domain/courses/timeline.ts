@@ -6,6 +6,7 @@ import type { TimelineCueDto } from '../ecosystem/learning.dto';
 
 const text: SchemaObject = { type: 'string', minLength: 1, maxLength: 200 };
 const count: SchemaObject = { type: 'number', minimum: 0, maximum: 100000 };
+const beat: SchemaObject = { type: 'integer', minimum: 0, maximum: 20000 };
 const localized: SchemaObject = {
   type: 'object',
   minProperties: 1,
@@ -43,17 +44,18 @@ export const TIMELINE_SCHEMA: SchemaObject = object(
       },
       ['width', 'depth', 'unit'],
     ),
-    sets: list(object({ id: text, count }, ['id', 'count'])),
+    sets: list(object({ id: text, count: beat }, ['id', 'count'])),
     segments: list(
       object(
         {
-          ...interval,
+          from: beat,
+          to: beat,
           type: text,
           id: text,
           stance: text,
           cue: localized,
           pattern: list(
-            object({ dir: text, counts: { type: 'number', minimum: 0.01, maximum: 1000 } }, [
+            object({ dir: text, counts: { type: 'integer', minimum: 1, maximum: 1000 } }, [
               'dir',
               'counts',
             ]),
@@ -125,7 +127,7 @@ export type TimelineData = {
   segments?: {
     from: number;
     to: number;
-    pattern?: { counts: number }[];
+    pattern?: { counts: number; dir: string }[];
     repeat?: number;
     camera?: { at: number }[];
   }[];
@@ -171,11 +173,12 @@ export function timelineContent(cues: TimelineCueDto[], data?: Record<string, un
       performers = new Set<string>();
     previous = -1;
     for (const s of d.sets ?? []) {
-      if (sets.has(s.id) || s.count <= previous) bad();
+      if (!s.id.trim() || sets.has(s.id) || s.count <= previous) bad();
       sets.add(s.id);
       previous = s.count;
       at(s.count);
     }
+    if (!d.segments?.length && lastCount === 0) bad();
     previous = -1;
     for (const s of d.segments ?? []) {
       range(s);
@@ -183,8 +186,8 @@ export function timelineContent(cues: TimelineCueDto[], data?: Record<string, un
       previous = s.to;
       if (
         s.pattern &&
-        Math.abs(s.pattern.reduce((n, p) => n + p.counts, 0) * (s.repeat ?? 1) - (s.to - s.from)) >
-          0.001
+        (s.pattern.some((p) => !p.dir.trim()) ||
+          s.pattern.reduce((n, p) => n + p.counts, 0) * (s.repeat ?? 1) !== s.to - s.from)
       )
         bad();
       for (const c of s.camera ?? []) {
@@ -237,4 +240,31 @@ export function assertSkillGraph(nodes: { code: string; prerequisites: string[] 
     done.add(code);
   };
   for (const n of nodes) visit(n.code);
+}
+
+// Apply the same checks to uploaded JSON and existing assets when submitted
+// for review. A purchased timeline may be used in a lesson but not resold.
+export const MARKET_TIMELINE_MAX_BYTES = 2 * 1024 * 1024;
+export function validMarketTimeline(bytes: Buffer) {
+  if (!bytes.length || bytes.length > MARKET_TIMELINE_MAX_BYTES) return false;
+  try {
+    const value: unknown = JSON.parse(bytes.toString('utf8'));
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      Object.hasOwn(value, 'xmarchingLicense')
+    )
+      return false;
+    // Leave room for the license written during download, even at the
+    // course payload limit. Identifiers are ASCII and at most 200 chars.
+    const id = 'x'.repeat(200);
+    timelineContent([], {
+      ...value,
+      xmarchingLicense: { license: id, buyer: id, team: id, season: id },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -1,7 +1,20 @@
+import { resultChanges, type ResultWorkspace } from './resultChanges';
 import { SocialDesk } from './SocialDesk';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Descriptions, Select, Space, Table, Tabs } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Descriptions,
+  Input,
+  Popconfirm,
+  Select,
+  Space,
+  Table,
+  Tabs,
+} from 'antd';
 import contract from 'virtual:desk-contract';
 import { useAuth } from '../auth';
 import { downloadExport } from '../api';
@@ -312,7 +325,8 @@ export function ResultsDesk() {
   const q = useQuery({
     queryKey: ['desk', 'results', id],
     enabled: !!id,
-    queryFn: () => request<Row[]>('get', 'events/{id}/results', { keys: { id } }),
+    queryFn: () =>
+      request<ResultWorkspace>('get', 'events/{id}/results/workspace', { keys: { id } }),
   });
   const cols = [
     'place',
@@ -347,7 +361,7 @@ export function ResultsDesk() {
       const data = await uploadFile(file, 'RESULT_IMPORT');
       const result = await request<Row>('post', 'events/{id}/results/import', {
         keys: { id },
-        body: { fileId: data.id },
+        body: { fileId: data.id, expectedRevision: q.data?.revision },
       });
       setReport(result);
       await q.refetch();
@@ -390,7 +404,7 @@ export function ResultsDesk() {
                   <label>
                     {pick(['导入成绩草稿', 'Import draft results'])}
                     <input
-                      disabled={uploading}
+                      disabled={uploading || !q.data || q.isFetching}
                       type="file"
                       accept=".xlsx"
                       onChange={(e) => {
@@ -401,7 +415,10 @@ export function ResultsDesk() {
                     />
                   </label>
                 )}
-                <Button disabled={!q.data} onClick={() => setEdit(true)}>
+                <Button
+                  disabled={!q.data || uploading || q.isFetching}
+                  onClick={() => setEdit(true)}
+                >
                   {pick(['编辑 / 发布成绩', 'Edit or publish results'])}
                 </Button>
               </>
@@ -409,12 +426,49 @@ export function ResultsDesk() {
           </Space>
           {q.isError && <Alert type="error" message={q.error.message} />}
           {report && <Descriptions column={1} items={describe(report, locale)} />}
+          {q.data?.hasDraft && (
+            <>
+              <Alert
+                type="info"
+                showIcon
+                message={pick([
+                  '正在查看修订草稿，官网仍显示上次发布的成绩。',
+                  'Viewing a draft. The previous results remain public.',
+                ])}
+                action={
+                  can('result:write') && (
+                    <Popconfirm
+                      title={pick([
+                        '放弃本场全部未发布修订？',
+                        'Discard all unpublished revisions?',
+                      ])}
+                      onConfirm={async () => {
+                        try {
+                          await request('post', 'events/{id}/results/discard', {
+                            keys: { id },
+                            body: { expectedRevision: q.data?.revision },
+                          });
+                          setReport(null);
+                          await q.refetch();
+                        } catch (err) {
+                          message.error((err as Error).message);
+                        }
+                      }}
+                    >
+                      <Button disabled={uploading}>{pick(['放弃草稿', 'Discard draft'])}</Button>
+                    </Popconfirm>
+                  )
+                }
+              />
+              <ResultDiff official={q.data.official} next={q.data.working} />
+            </>
+          )}
           <Table
             loading={q.isFetching}
             rowKey={(r) => String(r.id)}
-            pagination={false}
+            pagination={{ defaultPageSize: 25, showSizeChanger: true }}
             scroll={{ x: 'max-content' }}
-            dataSource={q.data ?? []}
+            dataSource={q.data?.working ?? []}
             columns={cols.map((k) => ({
               title: label(k, locale),
               key: k,
@@ -426,7 +480,7 @@ export function ResultsDesk() {
       {edit && q.data && (
         <ResultEditor
           id={id}
-          rows={q.data}
+          workspace={q.data}
           schema={resultSchema}
           cleanItems={cleanItems}
           close={() => setEdit(false)}
@@ -436,58 +490,142 @@ export function ResultsDesk() {
     </Space>
   );
 }
+function ResultDiff({ official, next }: { official: Row[]; next: Row[] }) {
+  const { pick, locale } = useI18n();
+  const changes = resultChanges(official, next);
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      <strong>
+        {pick(['本次变动', 'Changed entries'])} · {changes.length}
+      </strong>
+      <Table
+        size="small"
+        pagination={{ pageSize: 6, hideOnSinglePage: true }}
+        rowKey="key"
+        scroll={{ x: 530 }}
+        dataSource={changes}
+        columns={[
+          {
+            title: pick(['组别 / 团队', 'Division / Team']),
+            render: (_, c) => <span style={{ overflowWrap: 'anywhere' }}>{c.key}</span>,
+          },
+          {
+            title: pick(['当前公开', 'Public']),
+            render: (_, c) =>
+              c.from
+                ? c.changed.map((k) => (
+                    <div key={k}>
+                      {label(k, locale)} {display(c.from?.[k], locale)}
+                    </div>
+                  ))
+                : pick(['新增', 'New']),
+          },
+          {
+            title: pick(['本次提交', 'Proposed']),
+            render: (_, c) =>
+              c.to
+                ? c.changed.map((k) => (
+                    <div key={k}>
+                      {label(k, locale)} {display(c.to?.[k], locale)}
+                    </div>
+                  ))
+                : pick(['将移除', 'Removed']),
+          },
+        ]}
+      />
+    </Space>
+  );
+}
 function ResultEditor({
   id,
-  rows,
+  workspace,
   schema,
   cleanItems,
   close,
   saved,
 }: {
   id: string;
-  rows: Row[];
+  workspace: ResultWorkspace;
   schema: import('./contract').FieldSchema;
   cleanItems: (r: Row[]) => Row[];
   close: () => void;
   saved: () => Promise<void>;
 }) {
   const { pick } = useI18n(),
-    [baseline] = useState(rows);
-  const mixed = baseline.some((r) => r.published) && baseline.some((r) => !r.published);
-  const [publication, setPublication] = useState<boolean | undefined>(
-    mixed ? undefined : baseline.length > 0 && baseline.every((r) => r.published),
-  );
+    { modal } = App.useApp(),
+    [snapshot] = useState(workspace),
+    [reason, setReason] = useState('');
+  const baseline = snapshot.working;
+  const correcting = snapshot.official.length > 0;
+  const [publication, setPublication] = useState(false);
   return (
     <FormSheet
       title={pick(['成绩与发布状态', 'Results and publication'])}
       schema={schema}
-      omit={['published', 'expectedRevision']}
+      omit={['published', 'expectedRevision', 'correctionReason']}
       initial={{ items: cleanItems(baseline) }}
       close={close}
       submit={async (v) => {
-        if (publication === undefined)
-          throw new Error(
-            pick(['请选择整场成绩的发布状态', 'Choose the publication state for all results']),
-          );
-        const hash = await crypto.subtle.digest(
-          'SHA-256',
-          new TextEncoder().encode(JSON.stringify(baseline)),
-        );
-        const expectedRevision = Array.from(new Uint8Array(hash), (b) =>
-          b.toString(16).padStart(2, '0'),
-        ).join('');
+        const input = payload(schema, v);
+        const next = rowsOf(input.items);
+        if (publication) {
+          if (!next.length) throw new Error(pick(['请先添加成绩', 'Add at least one result']));
+          if (correcting && !reason.trim())
+            throw new Error(pick(['请填写公开更正说明', 'Enter a public correction notice']));
+          const ok = await modal.confirm({
+            title: pick(['确认整场发布范围', 'Confirm the complete results list']),
+            width: 780,
+            okText: pick(['确认发布', 'Publish']),
+            cancelText: pick(['返回编辑', 'Keep editing']),
+            content: (
+              <>
+                <p>
+                  {pick([
+                    '官网榜单、节目与团队荣誉将采用此次发布的成绩。首次公布时间和问询期限保持不变。',
+                    'The public standings and linked records will reflect these results. The original release date and inquiry window are preserved.',
+                  ])}
+                </p>
+                {correcting && <p style={{ overflowWrap: 'anywhere' }}>{reason.trim()}</p>}
+                <ResultDiff official={snapshot.official} next={next} />
+              </>
+            ),
+          });
+          if (!ok)
+            throw new Error(
+              pick(['尚未发布，编辑内容已保留。', 'Not published. Your edits are still here.']),
+            );
+        }
         await request('put', 'events/{id}/results', {
           keys: { id },
-          body: { ...payload(schema, v), published: publication, expectedRevision },
+          body: {
+            ...input,
+            published: publication,
+            expectedRevision: snapshot.revision,
+            ...(publication && correcting ? { correctionReason: reason.trim() } : {}),
+          },
         });
         await saved();
       }}
     >
+      {publication && correcting && (
+        <label>
+          {pick([
+            '公开更正说明（请勿填写私人问询信息）',
+            'Public correction notice (exclude private information)',
+          ])}
+          <Input.TextArea
+            maxLength={400}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            showCount
+          />
+        </label>
+      )}
       <label>
         {pick(['整场成绩的发布状态', 'Publication for every result'])}
         <Select
           style={{ width: '100%' }}
-          value={publication === undefined ? undefined : String(publication)}
+          value={String(publication)}
           onChange={(v) => setPublication(v === 'true')}
           options={[
             { value: 'false', label: pick(['全部保存为草稿', 'Save all as draft']) },

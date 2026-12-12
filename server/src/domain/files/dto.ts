@@ -7,6 +7,7 @@ import {
   IsString,
   Length,
   MaxLength,
+  Matches,
   Min,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
@@ -48,6 +49,13 @@ export class UploadInputDto {
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) size!: number;
 }
 export class UserUploadDto extends UploadInputDto {
+  @ApiPropertyOptional({
+    description:
+      'Current assignment for private HOMEWORK_MEDIA preflight. Final submission always revalidates access.',
+  })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  homeworkId?: string;
   @ApiProperty({ enum: USER_PURPOSES }) @IsIn(USER_PURPOSES) purpose!: FilePurpose;
 }
 export class AdminUploadDto extends UploadInputDto {

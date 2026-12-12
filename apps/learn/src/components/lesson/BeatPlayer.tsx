@@ -1,6 +1,7 @@
 'use client';
 
 import { beatMs, dirLabel, phaseLabel, type BeatSheet } from '@xmarching/timeline';
+import type { DemoListener } from '@/lib/practice';
 import { clsx } from 'clsx';
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,8 +9,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const SPEEDS = [60, 80, 100] as const;
 
 /** 节拍器：第 1 拍重音（09 §4.2）。用 WebAudio 发一个短促的方波 */
-function useClick() {
+function useClick(active: boolean) {
   const ctx = useRef<AudioContext | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    return () => {
+      const audio = ctx.current;
+      ctx.current = null;
+      if (audio && audio.state !== 'closed') void audio.close().catch(() => undefined);
+    };
+  }, [active]);
   return useCallback((accent: boolean) => {
     try {
       ctx.current ??= new AudioContext();
@@ -38,16 +47,30 @@ function useClick() {
 export function BeatPlayer({
   sheet,
   onProgress,
+  onDemo,
+  externalBeat,
+  externalPlaying,
 }: {
   sheet: BeatSheet;
   onProgress: (positionSec: number) => void;
+  onDemo?: DemoListener;
+  externalBeat?: number;
+  externalPlaying?: boolean;
 }) {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const [localIndex, setIndex] = useState(0);
+  const [localPlaying, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(100);
   const [sound, setSound] = useState(true);
-  const click = useClick();
+  const click = useClick(localPlaying && sound);
   const total = sheet.beats.length;
+  const synced = externalBeat != null;
+  const playing = synced ? !!externalPlaying : localPlaying;
+  const index = synced ? Math.min(total - 1, Math.floor(externalBeat)) : localIndex;
+  useEffect(() => {
+    if (!onDemo || synced) return;
+    onDemo({ playing, bpm: sheet.bpm, durationSec: (total * 60) / sheet.bpm });
+    return () => onDemo({ playing: false });
+  }, [onDemo, playing, total, sheet.bpm, synced]);
   const beat = sheet.beats[Math.min(index, total - 1)]!;
   const finished = index >= total - 1 && !playing;
   // 原速下的秒数，用来记进度
@@ -59,7 +82,7 @@ export function BeatPlayer({
   }, [index]);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || synced) return;
     const step = beatMs(sheet.bpm, speed);
     let next = performance.now() + step;
     let timer = 0;
@@ -79,17 +102,16 @@ export function BeatPlayer({
     };
     timer = window.setTimeout(tick, step);
     return () => window.clearTimeout(timer);
-  }, [playing, speed, sheet.bpm, total, onProgress, secAt]);
+  }, [playing, synced, speed, sheet.bpm, total, onProgress, secAt]);
 
   // 每一拍响一下：每个方向的第 1 拍重音
   useEffect(() => {
-    if (playing && sound) click(beat.count === 1);
-  }, [index, playing, sound, beat.count, click]);
+    if (playing && sound && !synced) click(beat.count === 1);
+  }, [index, playing, sound, beat.count, click, synced]);
 
   const toggle = () => {
     if (finished) setIndex(0);
     setPlaying((p) => !p);
-    if (!playing && sound) click(true);
   };
   const seconds = Math.round((total * beatMs(sheet.bpm, speed)) / 1000);
   const elapsed = Math.round(((index + 1) * beatMs(sheet.bpm, speed)) / 1000);
@@ -136,6 +158,7 @@ export function BeatPlayer({
 
       <div className="px-4 pt-4">
         <input
+          disabled={synced}
           type="range"
           min={0}
           max={total - 1}
@@ -157,62 +180,64 @@ export function BeatPlayer({
           </span>
         </div>
 
-        <div className="mt-4 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? '暂停' : finished ? '从头再练一遍' : '开始'}
-            className="grid size-14 shrink-0 place-items-center rounded-full bg-navy text-white active:scale-95"
-          >
-            {playing ? (
-              <Pause aria-hidden="true" className="size-6" />
-            ) : finished ? (
-              <RotateCcw aria-hidden="true" className="size-6" />
-            ) : (
-              <Play aria-hidden="true" className="size-6 translate-x-0.5" />
-            )}
-          </button>
-          <div
-            role="group"
-            aria-label="速度"
-            className="flex flex-1 rounded-[3px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-          >
-            {SPEEDS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={speed === value}
-                onClick={() => setSpeed(value)}
-                className={clsx(
-                  'h-11 flex-1 font-num text-sm font-semibold first:rounded-l-[3px] last:rounded-r-[3px]',
-                  speed === value ? 'bg-navy text-white' : 'text-navy',
-                )}
-              >
-                {value}%
-              </button>
-            ))}
+        {!synced && (
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={playing ? '暂停' : finished ? '从头再练一遍' : '开始'}
+              className="grid size-14 shrink-0 place-items-center rounded-full bg-navy text-white active:scale-95"
+            >
+              {playing ? (
+                <Pause aria-hidden="true" className="size-6" />
+              ) : finished ? (
+                <RotateCcw aria-hidden="true" className="size-6" />
+              ) : (
+                <Play aria-hidden="true" className="size-6 translate-x-0.5" />
+              )}
+            </button>
+            <div
+              role="group"
+              aria-label="速度"
+              className="flex flex-1 rounded-[3px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+            >
+              {SPEEDS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={speed === value}
+                  onClick={() => setSpeed(value)}
+                  className={clsx(
+                    'h-11 flex-1 font-num text-sm font-semibold first:rounded-l-[3px] last:rounded-r-[3px]',
+                    speed === value ? 'bg-navy text-white' : 'text-navy',
+                  )}
+                >
+                  {value}%
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSound((s) => !s)}
+              aria-pressed={sound}
+              aria-label="节拍器"
+              className="grid size-11 shrink-0 place-items-center rounded-[3px] text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+            >
+              {sound ? (
+                <Volume2 aria-hidden="true" className="size-5" />
+              ) : (
+                <VolumeX aria-hidden="true" className="size-5" />
+              )}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setSound((s) => !s)}
-            aria-pressed={sound}
-            aria-label="节拍器"
-            className="grid size-11 shrink-0 place-items-center rounded-[3px] text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-          >
-            {sound ? (
-              <Volume2 aria-hidden="true" className="size-5" />
-            ) : (
-              <VolumeX aria-hidden="true" className="size-5" />
-            )}
-          </button>
-        </div>
-        {finished && (
+        )}
+        {!synced && finished && (
           <p className="mt-4 rounded-[3px] bg-lv-soft px-4 py-3 text-sm font-semibold text-lv-deep">
             这一节练完了。可以换 60% 慢速再练一遍，看清每个方向的伸展和还原。
           </p>
         )}
         <p className="mt-4 text-xs leading-relaxed text-faint">
-          跟着拍数做，中间那排小格是这个方向的每一拍。3D 示范员上线后，会按同一份拍点表示范动作。
+          此设备暂用平面拍点表。中间的小格对应当前动作的拍数。
         </p>
       </div>
     </div>

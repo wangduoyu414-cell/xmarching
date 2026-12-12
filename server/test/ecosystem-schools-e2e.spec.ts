@@ -397,6 +397,112 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
       }),
     ).toMatchObject({ status: 'APPROVED' });
   });
+  test('team rehearsals isolate personal positions, preserve independent replies, and enforce roll call time', async () => {
+    const manages = '/api/v1/manage/teams/' + teamId + '/rehearsals',
+      mine = '/api/v1/teams/' + teamId + '/rehearsals';
+    const a = ulid(),
+      b = ulid();
+    const startsAt = new Date(Date.now() + 86400000).toISOString();
+    const plan = {
+      title: 'Wind',
+      edition: '6',
+      venue: 'East',
+      startsAt,
+      seats: [
+        { memberId: a, position: '07' },
+        { memberId: b, position: '08' },
+      ],
+    };
+    const list = async () =>
+      (await http('get', manages, 'teacher').expect(200)).body.data.sessions[0];
+    await db.client.teamMember.createMany({
+      data: [
+        { id: a, userId: userIds.child },
+        { id: b, userId: userIds.child2 },
+      ].map((r) => ({ ...r, teamId, status: 'CONFIRMED', role: 'MEMBER', joinMethod: 'INVITE' })),
+    });
+    try {
+      await http('post', manages, 'stranger', plan).expect(403);
+      await http('get', mine, 'stranger').expect(403);
+      await http('post', manages, 'teacher', {
+        ...plan,
+        seats: [{ memberId: ulid(), position: 'outside' }],
+      }).expect(400);
+      await http('post', manages, 'teacher', plan).expect(200);
+      const { id } = await list();
+      const personal = (await http('get', mine, 'child').expect(200)).body.data;
+      expect(personal.members).toHaveLength(0);
+      expect(personal.sessions[0].seats).toHaveLength(1);
+      expect(personal.sessions[0].seats[0]).toMatchObject({
+        memberId: a,
+        position: '07',
+        intent: null,
+        attendance: null,
+      });
+      expect(personal.sessions[0].seats[0]).not.toHaveProperty('userId');
+      const reply = mine + '/' + id + '/reply';
+      const answers = { seatVersion: 1, version: 1, confirmation: 'READY', intent: 'NO' };
+      await http('post', reply, 'child', answers).expect(200);
+      await http('post', reply, 'child', answers).expect(409);
+      await http('post', reply, 'child2', { ...answers, intent: 'YES' }).expect(200);
+      const revision = {
+        ...plan,
+        id,
+        version: 1,
+        edition: '7',
+        seats: [{ memberId: a, position: '07 plus two' }, plan.seats[1]],
+      };
+      await http('post', manages, 'teacher', revision).expect(200);
+      await http('post', manages, 'teacher', revision).expect(409);
+      expect((await list()).seats).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            memberId: a,
+            intent: 'NO',
+            confirmation: null,
+            previous: '07',
+            attendance: null,
+          }),
+          expect.objectContaining({
+            memberId: b,
+            intent: 'YES',
+            confirmation: 'READY',
+            attendance: null,
+          }),
+        ]),
+      );
+      await http('post', reply, 'child', { ...answers, seatVersion: 3 }).expect(409);
+      await http('post', manages, 'teacher', { ...revision, version: 2, venue: 'West' }).expect(
+        200,
+      );
+      expect((await list()).seats).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ memberId: b, intent: null, confirmation: 'READY' }),
+        ]),
+      );
+      const mark = { version: 3, seatVersion: 3, memberId: b, attendance: 'PRESENT' };
+      await http('post', manages + '/' + id + '/roll-call', 'teacher', mark).expect(400);
+      await db.client.teamRehearsal.update({
+        where: { id },
+        data: { startsAt: new Date(Date.now() - 1000) },
+      });
+      await http('post', manages + '/' + id + '/roll-call', 'child', mark).expect(403);
+      await http('post', manages + '/' + id + '/roll-call', 'teacher', mark).expect(200);
+      await http('post', reply, 'child', { ...answers, version: 3, seatVersion: 4 }).expect(400);
+      expect((await list()).seats).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ memberId: b, attendance: 'PRESENT', intent: null }),
+        ]),
+      );
+      await db.client.teamMember.update({ where: { id: a }, data: { status: 'LEFT' } });
+      await http('get', mine, 'child').expect(403);
+      expect((await list()).seats).toHaveLength(1);
+    } finally {
+      await db.client.rehearsalSeat.deleteMany({ where: { memberId: { in: [a, b] } } });
+      await db.client.teamRehearsal.deleteMany({ where: { teamId } });
+      await db.client.teamMember.deleteMany({ where: { id: { in: [a, b] } } });
+    }
+  });
   test('last invite slot is atomic; retries do not consume twice; removed members need approval', async () => {
     await db.client.automationRule.update({
       where: { key: 'team.inviteAutoConfirm' },
@@ -435,6 +541,12 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
     await db.client.featureFlag.update({ where: { key: 'schools' }, data: { enabled: true } });
     const { invitation, input, pending } = await bind('parent', 'child', 'CHILD', 'child');
     expect(pending.responderUserId).toBe(userIds.parent);
+    expect(pending.summary).toContain('Schools child');
+    expect(
+      await db.client.notification.findFirst({
+        where: { userId: userIds.parent, key: 'guardian_consent', link: '/learn/children' },
+      }),
+    ).not.toBeNull();
     expect(
       await db.client.guardianInvitation.findUnique({ where: { id: invitation.id } }),
     ).not.toHaveProperty('code');
@@ -610,6 +722,13 @@ describe('schools, team invitations and guardians: HTTP / MySQL / Redis', () => 
   });
   test('child-issued binding requires the child to confirm; deletion removes consent and private records', async () => {
     const { pending } = await bind('child2', 'parent2', 'GUARDIAN', 'child2');
+    expect(pending.responderUserId).toBe(userIds.child2);
+    expect(pending.summary).toContain('Schools parent2');
+    expect(
+      await db.client.notification.findFirst({
+        where: { userId: userIds.child2, key: 'guardian_consent', link: '/learn/me#guardian' },
+      }),
+    ).not.toBeNull();
     await http('post', '/api/v1/guardian-requests/' + pending.id + '/approve', 'parent2', {
       reason: '不能代替孩子',
     }).expect(404);

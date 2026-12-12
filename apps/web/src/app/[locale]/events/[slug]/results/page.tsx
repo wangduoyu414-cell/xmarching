@@ -53,6 +53,24 @@ export default async function EventResultsPage({ params }: Props) {
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('backToEvent')}
         </Link>
+        {results.corrections?.length > 0 && (
+          <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-navy">
+            <h2 className="font-semibold">{t('correctionHistory')}</h2>
+            <ol className="mt-2 space-y-2">
+              {results.corrections.map(({ publishedAt, reason }, index) => (
+                <li key={publishedAt + index} className="break-words">
+                  <time dateTime={publishedAt} className="mr-3 text-xs text-muted">
+                    {format.dateTime(new Date(publishedAt), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </time>
+                  {reason}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         {results.divisions.length === 0 ? (
           <div className="mt-8">
             <EmptyState text={t('resultsEmpty')} />

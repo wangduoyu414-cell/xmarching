@@ -560,7 +560,8 @@ export class CommunityContentFeed {
             return null;
           item.title = clinic.title;
           item.excerpt = clinic.date.toISOString();
-          item.webHref = prefix + '/community?clinicId=' + r.id;
+          item.webHref = prefix + '/community/clinics/' + r.id;
+          item.learnHref = '/learn/clinics/' + r.id;
         }
         item.learnHref ||= item.webHref;
         return item;

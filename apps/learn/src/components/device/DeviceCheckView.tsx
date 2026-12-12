@@ -1,5 +1,7 @@
 'use client';
 
+import { approvedGuardian as findGuardian } from '@/lib/guardians';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Camera, CheckCircle2, Copy, Mic, ShieldCheck } from 'lucide-react';
@@ -229,6 +231,7 @@ export function DeviceCheckView() {
   const ctxsRef = useRef(new Set<AudioContext>());
   const timersRef = useRef(new Map<number, () => void>());
   const runTokenRef = useRef(0);
+  const cameraEpoch = useRef(0);
   const camStreamRef = useRef<MediaStream | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
@@ -253,6 +256,7 @@ export function DeviceCheckView() {
 
   const cleanupAll = useCallback(() => {
     runTokenRef.current += 1;
+    cameraEpoch.current += 1;
     for (const [id, resolve] of timersRef.current) {
       window.clearTimeout(id);
       resolve();
@@ -317,13 +321,13 @@ export function DeviceCheckView() {
   const guardians = useQuery({
     queryKey: ['guardian-bindings'],
     queryFn: () => call(() => api.GET('/api/v1/me/guardian-bindings')),
-    enabled: Boolean(me?.isMinor),
+    enabled: Boolean(me && consents.data?.some((c) => c.guardianRequired)),
     retry: false,
   });
   const guardianRequests = useQuery({
     queryKey: ['guardian-requests'],
     queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
-    enabled: Boolean(me?.isMinor),
+    enabled: Boolean(me && consents.data?.some((c) => c.guardianRequired)),
     retry: false,
   });
 
@@ -354,10 +358,15 @@ export function DeviceCheckView() {
 
   const camConsent = consents.data?.find((c) => c.kind === 'CAMERA');
   const camBlockedMinor = Boolean(camConsent?.guardianRequired && !camConsent.guardianApproved);
-  const canRunCamera = Boolean(camConsent?.enabled && camConsent.accepted && !camBlockedMinor);
-  const approvedGuardian = (Array.isArray(guardians.data) ? guardians.data : []).find(
-    (g) => g.status === 'APPROVED',
+  const canRunCamera = Boolean(
+    !updateConsent.isPending &&
+    consents.isSuccess &&
+    me &&
+    camConsent?.enabled &&
+    camConsent.accepted &&
+    !camBlockedMinor,
   );
+  const approvedGuardian = findGuardian(guardians.data, me?.id);
   const pendingCamReq = (guardianRequests.data ?? []).some(
     (r) => r.kind === 'CAMERA' && r.status === 'PENDING',
   );
@@ -380,7 +389,19 @@ export function DeviceCheckView() {
     setCamActive(false);
   };
 
+  useEffect(() => {
+    if (!canRunCamera) return;
+    return () => {
+      cameraEpoch.current += 1;
+      camStreamRef.current?.getTracks().forEach((t) => t.stop());
+      camStreamRef.current = null;
+      setCamActive(false);
+    };
+  }, [canRunCamera, me?.id]);
+
   const startCamera = async () => {
+    if (!canRunCamera || !me) return;
+    const token = cameraEpoch.current;
     if (!navigator.mediaDevices?.getUserMedia) {
       camResultRef.current = 'unsupported';
       setCamDetail('这个浏览器用不了摄像头。请换手机或电脑上的浏览器打开。');
@@ -392,6 +413,10 @@ export function DeviceCheckView() {
         video: { facingMode: 'user', width: 320, height: 240 },
         audio: false,
       });
+      if (token !== cameraEpoch.current || document.hidden || camStreamRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       camStreamRef.current = stream;
       streamsRef.current.add(stream);
       setCamActive(true);
@@ -399,7 +424,8 @@ export function DeviceCheckView() {
       updateMediaStatus();
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => undefined);
+        await videoRef.current.play();
+        if (token !== cameraEpoch.current || camStreamRef.current !== stream) return;
       }
       const track = stream.getVideoTracks()[0];
       const settings = track?.getSettings();
@@ -409,8 +435,10 @@ export function DeviceCheckView() {
       const size = width && height ? `${width}×${height}` : '分辨率未知';
       camResultRef.current = 'pass';
       updateMediaStatus();
-      setCamDetail(`摄像头画面正常（${size}${fps}），镜像显示中。看完点头“停止摄像头”就释放。`);
+      setCamDetail(`摄像头画面正常（${size}${fps}），镜像显示中。看完点“停止摄像头”就释放。`);
     } catch (error) {
+      if (token !== cameraEpoch.current) return;
+      stopCamera();
       camResultRef.current = 'fail';
       updateMediaStatus();
       setCamDetail(mediaPermissionHint(error, 'camera'));
@@ -443,6 +471,10 @@ export function DeviceCheckView() {
       await ctx.resume();
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-gum');
       const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+      if (micCtxRef.current !== ctx || document.hidden) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       micStreamRef.current = stream;
       streamsRef.current.add(stream);
       setMicActive(true);
@@ -727,6 +759,24 @@ export function DeviceCheckView() {
         windowSec: 0.3,
       });
       const grade = gradeLoopback(paired.offsetsMs);
+      if (record.capture !== run.mode || record.sampleRate !== run.sampleRate) {
+        clearLatency(latencyStore(), deviceKey(navigator.userAgent), route);
+        setSavedEpoch((n) => n + 1);
+        setLoopStatus('fail');
+        setLoopDetail('本机收音方式或采样率已变化，请回到第 3 步重新校准。');
+        return;
+      }
+      if (
+        !saveLatency(latencyStore(), deviceKey(navigator.userAgent), route, {
+          ...record,
+          loopback: grade.grade,
+        })
+      ) {
+        setLoopStatus('fail');
+        setLoopDetail('回环结果无法保存在本机。请检查浏览器存储权限。');
+        return;
+      }
+      setSavedEpoch((n) => n + 1);
       const values = paired.offsetsMs.filter((v): v is number => v !== null);
       const text = `${meanSdText(values)}，命中 ${grade.hits}/8`;
       if (grade.grade === 'GOOD') {
@@ -734,7 +784,7 @@ export function DeviceCheckView() {
         setLoopDetail(`本机评测精度：好。${text}。`);
       } else if (grade.grade === 'FAIR') {
         setLoopStatus('fair');
-        setLoopDetail(`本机评测精度：一般。${text}。偏差有点大，评测结果仅供参考。`);
+        setLoopDetail(`本机评测精度：一般。${text}。本机暂时只开放静音拍。`);
       } else {
         setLoopStatus('fail');
         setLoopDetail(`本机评测精度：不建议评测。${text}。换个安静环境或有线耳机再测一次。`);
@@ -906,7 +956,7 @@ export function DeviceCheckView() {
         <StepCard
           no={2}
           title="摄像头与麦克风"
-          desc="摄像头要登录并同意说明（和课时页跟练同一套规则）；麦克风本机分析不用同意，游客也能测。"
+          desc="摄像头要登录并同意说明（和课时页跟练同一套规则）；麦克风只在你点击测试并允许使用后开启，声音仅在本机分析。"
           status={mediaStatus}
         >
           <div className="mt-3 space-y-3">
@@ -998,7 +1048,7 @@ export function DeviceCheckView() {
               </button>
               <button
                 type="button"
-                disabled={!caps?.getUserMedia || !caps?.audioContext}
+                disabled={calibRunning || loopRunning || !caps?.getUserMedia || !caps?.audioContext}
                 onClick={micActive ? stopMic : () => void startMic()}
                 className="btn btn-ghost btn-sm disabled:opacity-50"
               >
@@ -1032,7 +1082,7 @@ export function DeviceCheckView() {
                   key={value}
                   type="button"
                   aria-pressed={route === value}
-                  disabled={calibRunning}
+                  disabled={calibRunning || loopRunning}
                   onClick={() => selectRoute(value)}
                   className={clsx('btn btn-sm', route === value ? 'btn-navy' : 'btn-ghost')}
                 >
@@ -1071,13 +1121,19 @@ export function DeviceCheckView() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={calibRunning || !caps?.audioContext || !caps?.getUserMedia}
+                disabled={
+                  calibRunning ||
+                  loopRunning ||
+                  micActive ||
+                  !caps?.audioContext ||
+                  !caps?.getUserMedia
+                }
                 onClick={() => void runCalibration()}
                 className="btn btn-navy btn-sm disabled:opacity-50"
               >
                 {calibRunning ? '校准中，听着响声…' : saved ? '重新校准' : '开始校准'}
               </button>
-              {saved && !calibRunning && (
+              {saved && !calibRunning && !loopRunning && (
                 <button type="button" onClick={clearSaved} className="btn btn-ghost btn-sm">
                   清掉本机存值
                 </button>
@@ -1107,6 +1163,8 @@ export function DeviceCheckView() {
                 loopRunning ||
                 route === 'BLUETOOTH' ||
                 !saved ||
+                calibRunning ||
+                micActive ||
                 saved.method !== 'ECHO' ||
                 !caps?.audioContext ||
                 !caps?.getUserMedia

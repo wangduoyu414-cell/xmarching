@@ -32,8 +32,11 @@ import {
   type LessonPlay,
 } from '@/lib/client';
 import { useFeatureAvailable } from '@/lib/features';
+import { isPastDue, recordingAllowed } from '@/lib/homework';
+import { targetText } from '@/lib/review-timing';
 import { minutes } from '@/lib/learn';
 import { lessonOpen, neighborLessons } from '@/lib/lesson-nav';
+import type { PracticeDemo, DemoListener } from '@/lib/practice';
 import { useMe } from '@/lib/session';
 import { AssessmentPanel } from './AssessmentPanel';
 import { VideoPlayer } from './VideoPlayer';
@@ -48,8 +51,32 @@ const Timeline3DPlayer = dynamic(
  * 手机和电脑同一个顺序（B4）：播放器 → 标题 → 上一节 / 下一节 → 要领与常见错误 → 收起的跟练工具。
  * 电脑上课程目录在右侧栏，手机上在最后。
  */
-export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string }) {
+export function LessonView({
+  id,
+  courseSlug,
+  homeworkId,
+}: {
+  id: string;
+  courseSlug?: string;
+  homeworkId?: string;
+}) {
   const { me, loading } = useMe();
+  const [demo, setDemo] = useState<PracticeDemo>({ playing: false });
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const homework = useQuery({
+    queryKey: ['homework', homeworkId],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } } })),
+    enabled: Boolean(me && homeworkId && /^[a-z0-9_-]{1,26}$/i.test(homeworkId)),
+  });
+  const task = me && homework.isSuccess && homework.data.lesson?.id === id ? homework.data : null;
+  const record =
+    task &&
+    task.kind !== 'CHECKIN' &&
+    recordingAllowed(task) &&
+    task.status === 'OPEN' &&
+    !isPastDue(task.dueAt) &&
+    (!task.submissionStatus || task.submissionStatus === 'RETURNED');
   const lesson = useQuery({
     queryKey: ['lesson', id],
     queryFn: () => call(() => api.GET('/api/v1/lessons/{id}', { params: { path: { id } } })),
@@ -109,7 +136,17 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
       );
     if (data.kind === 'QUIZ' && !data.timelineId)
       return <Empty title="小测即将上线" body="课程工坊里的小测上线后，在这里作答。" />;
-    return <Playback lesson={data} />;
+    return (
+      <div className="relative scroll-mt-20 lg:flex lg:items-start lg:gap-2">
+        <div className="min-w-0 flex-1">
+          <Playback key={data.id} lesson={data} onDemo={setDemo} />
+        </div>
+        <div
+          ref={setContainer}
+          className="pointer-events-none absolute inset-0 lg:static lg:empty:hidden"
+        />
+      </div>
+    );
   };
 
   const shown = lesson.data ?? fallback;
@@ -122,7 +159,20 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
 
   return (
     <main className="min-h-dvh bg-paper pb-10">
-      <AppBar title={shown?.title ?? '课时'} back={back} />
+      <AppBar title={shown?.title ?? '课时'} back={task ? '/homework/' + task.id : back} />
+      {task && (
+        <div className="mx-4 my-3 flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-surface px-3 py-2 text-sm">
+          <p className="min-w-0 break-words font-semibold text-navy">
+            老师要求 · {task.practiceTarget ? targetText(task.practiceTarget) : task.title}
+          </p>
+          <Link
+            href={'/homework/' + task.id + (record ? '#submit-practice' : '')}
+            className="btn btn-ghost btn-sm"
+          >
+            {record ? '回作业按要求录制' : '回到作业'}
+          </Link>
+        </div>
+      )}
       <div
         className={clsx(
           hasSidebar &&
@@ -137,14 +187,33 @@ export function LessonView({ id, courseSlug }: { id: string; courseSlug?: string
                 {shown.course.title} · {kind.label}
                 {shown.durationSec ? ` · ${minutes(shown.durationSec)}` : ''}
               </p>
-              <h2 className="title mt-1 text-[1.25rem] leading-snug">{shown.title}</h2>
+              <h2 className="title mt-1 text-[1.25rem] leading-snug">
+                {shown.title}
+                {(shown.kind === 'DRILL_3D' || shown.kind === 'AVATAR_3D') && (
+                  <span className="ml-2 inline-block rounded bg-surface px-2 py-1 align-middle text-xs font-medium text-muted">
+                    节拍与站位示意
+                  </span>
+                )}
+              </h2>
+              {(shown.kind === 'DRILL_3D' || shown.kind === 'AVATAR_3D') && (
+                <p className="mt-2 text-sm text-muted">
+                  3D 小人只演示节拍、步伐和站位。乐器、旗舞和指挥的技术动作请看真人视频课时。
+                </p>
+              )}
               {shown.summary && (
                 <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
               )}
               {nav && slug && <LessonNav nav={nav} slug={slug} />}
               <Guidance tips={shown.tips} mistakes={shown.mistakes} />
               {me && (
-                <PracticeTools key={shown.id} lessonId={shown.id} canAssess={shown.accessAllowed} />
+                <PracticeTools
+                  key={shown.id}
+                  lessonId={shown.id}
+                  lessonSec={shown.durationSec}
+                  container={container}
+                  demo={demo}
+                  canAssess={shown.accessAllowed}
+                />
               )}
             </section>
           )}
@@ -348,18 +417,28 @@ function NavCell({
 
 /**
  * 跟练工具（B4）：默认收起，免得把要领挤到下面。第一次展开才加载自测面板，
- * 摄像头、麦克风的隐私说明和同意在面板最上面；之后收起只是隐藏，不打断正在做的自测。
+ * 摄像头、麦克风的隐私说明和同意在面板最上面；收起即释放摄像头与麦克风。
  */
-function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: boolean }) {
+function PracticeTools({
+  lessonId,
+  canAssess,
+  lessonSec,
+  container,
+  demo,
+}: {
+  lessonId: string;
+  canAssess: boolean;
+  lessonSec?: number;
+  container: HTMLDivElement | null;
+  demo: PracticeDemo;
+}) {
   const companionOn = useFeatureAvailable('companion');
   const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
   const ref = useRef<HTMLElement | null>(null);
   const panelId = `lesson-tools-${lessonId}`;
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    setLoaded(true);
     if (!next) return;
     // 工具条在屏幕下半截时，展开后把它挪到顶栏下面，隐私说明就落在第一屏
     requestAnimationFrame(() => {
@@ -371,7 +450,7 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
   };
   // 设备自检始终显示（不依赖任何开关），副标题按实际内容拼
   const subtitle = [
-    ...(canAssess ? ['姿态跟练、打击乐 8 拍自测'] : []),
+    ...(canAssess ? ['跟练镜、打击乐 8 拍自测'] : []),
     ...(companionOn ? ['问 AI 伴学、请老师答疑'] : []),
     '设备自检',
   ].join('、');
@@ -397,7 +476,7 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
         />
       </button>
       <div id={panelId} hidden={!open}>
-        {loaded && (
+        {open && (
           <>
             <div className="mt-3 flex flex-wrap gap-2">
               {companionOn && (
@@ -413,7 +492,14 @@ function PracticeTools({ lessonId, canAssess }: { lessonId: string; canAssess: b
                 设备自检
               </Link>
             </div>
-            {canAssess && <AssessmentPanel lessonId={lessonId} />}
+            {canAssess && (
+              <AssessmentPanel
+                lessonId={lessonId}
+                lessonSec={lessonSec}
+                container={container}
+                demo={demo}
+              />
+            )}
           </>
         )}
       </div>
@@ -459,7 +545,7 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
 }
 
 /** 先领播放凭证（同一账号在别处开始播放后失效），再按模式挑播放器 */
-function Playback({ lesson }: { lesson: Lesson }) {
+function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) {
   const queryClient = useQueryClient();
   const { me } = useMe();
   const stamped = useStampOnComplete(me, lesson.id);
@@ -551,14 +637,19 @@ function Playback({ lesson }: { lesson: Lesson }) {
       lesson.kind === 'DRILL_3D' ? 'DRILL_3D' : lesson.kind === 'QUIZ' ? 'QUIZ' : 'AVATAR_3D';
     return (
       <>
-        <Timeline3DPlayer timeline={parsedTimeline} mode={mode} onProgress={report} />
+        <Timeline3DPlayer
+          timeline={parsedTimeline}
+          mode={mode}
+          onProgress={report}
+          onDemo={onDemo}
+        />
         {stamped.drop}
       </>
     );
   }
   return (
     <>
-      <VideoStage play={play.data} onProgress={report} />
+      <VideoStage play={play.data} onProgress={report} onDemo={onDemo} />
       {stamped.drop}
     </>
   );
@@ -592,7 +683,15 @@ function useStampOnComplete(me: ReturnType<typeof useMe>['me'], lessonId: string
   };
 }
 
-function VideoStage({ play, onProgress }: { play: LessonPlay; onProgress: (sec: number) => void }) {
+function VideoStage({
+  play,
+  onProgress,
+  onDemo,
+}: {
+  play: LessonPlay;
+  onProgress: (sec: number) => void;
+  onDemo: DemoListener;
+}) {
   if (play.mode === 'HLS' && play.hlsUrl)
     return (
       <VideoPlayer
@@ -600,6 +699,7 @@ function VideoStage({ play, onProgress }: { play: LessonPlay; onProgress: (sec: 
         watermark={play.watermark}
         resumeAt={play.resumeAt}
         onProgress={onProgress}
+        onDemo={onDemo}
       />
     );
   return (

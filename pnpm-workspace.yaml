@@ -1,4 +1,4 @@
-# 前端工作区：官网、管理后台和共用包。server/ 有自己的 pnpm 工作区，不在这里。
+# 前端工作区：官网、学堂、管理后台和共用包。server/ 有自己的 pnpm 工作区，不在这里。
 packages:
   - 'apps/*'
   - 'packages/*'
@@ -6,3 +6,5 @@ packages:
 allowBuilds:
   '@parcel/watcher': false
   '@swc/core': false
+overrides:
+  '@ant-design/pro-layout>path-to-regexp': 8.4.2

@@ -2,6 +2,7 @@
 
 import { clsx } from 'clsx';
 import { FlipHorizontal2, Repeat, RotateCcw, RotateCw, X } from 'lucide-react';
+import type { DemoListener } from '@/lib/practice';
 import { nativeHls } from '@/lib/hls';
 import { useEffect, useRef, useState } from 'react';
 
@@ -22,14 +23,44 @@ export function VideoPlayer({
   watermark,
   resumeAt,
   onProgress,
+  onDemo,
 }: {
   src: string;
   watermark: string;
   resumeAt: number;
   onProgress: (positionSec: number) => void;
+  onDemo?: DemoListener;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = video.current;
+    if (!el || !onDemo || failed) return;
+    let playing = false;
+    const sync = (event: Event) => {
+      if (event.type === 'playing' || event.type === 'seeked')
+        playing = !el.paused && !el.seeking && el.readyState >= 3;
+      else if (event.type !== 'durationchange' && event.type !== 'loadedmetadata') playing = false;
+      onDemo({ playing, durationSec: el.duration });
+    };
+    const events = [
+      'playing',
+      'pause',
+      'waiting',
+      'seeking',
+      'seeked',
+      'ended',
+      'emptied',
+      'error',
+      'loadedmetadata',
+      'durationchange',
+    ];
+    events.forEach((name) => el.addEventListener(name, sync));
+    return () => {
+      events.forEach((name) => el.removeEventListener(name, sync));
+      onDemo({ playing: false });
+    };
+  }, [src, onDemo, failed]);
   const [spot, setSpot] = useState({ x: 8, y: 10 });
   const [mirrored, setMirrored] = useState(false);
   const [rate, setRate] = useState<number>(1);

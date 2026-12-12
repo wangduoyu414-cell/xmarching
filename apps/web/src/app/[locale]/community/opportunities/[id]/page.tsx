@@ -70,7 +70,6 @@ export default async function OpportunityPage({ params }: Props) {
         {item.status === 'OPEN' && (
           <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-line pt-6">
             {/* 学堂是同一域名下的另一个应用，跨应用要整页跳转 */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 同上 */}
             <a href={`/learn/opportunities?apply=${item.id}`} className="btn btn-flag">
               {t('apply')}
             </a>

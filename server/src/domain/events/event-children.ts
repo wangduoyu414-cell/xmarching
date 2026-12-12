@@ -10,6 +10,7 @@ import { Files } from '../files/files';
 import { ContentPresentation } from '../content/presentation';
 import { TranslationStore } from '../content/translation-store';
 import { Events } from './events';
+import { EventScheduleChanges } from './schedule-changes';
 import {
   ScheduleInputDto,
   SchedulePatchDto,
@@ -25,6 +26,7 @@ export class EventChildren {
     private readonly files: Files,
     private readonly presentation: ContentPresentation,
     private readonly changes: TranslationStore,
+    private readonly scheduleChanges: EventScheduleChanges,
   ) {}
   private async parent(
     eventId: string,
@@ -69,7 +71,7 @@ export class EventChildren {
       validateLText(input.description, locales);
     const saved = await this.db.client.$transaction(
       async (tx) => {
-        await this.parent(eventId, tx, true);
+        const event = await this.parent(eventId, tx, true);
         const old = id ? await tx.eventScheduleItem.findFirst({ where: { id, eventId } }) : null;
         if (id && !old) throw new BizException('NOT_FOUND');
         const title = { ...((old?.title as LText) ?? {}), ...input.title };
@@ -105,6 +107,7 @@ export class EventChildren {
         const row = old
           ? await tx.eventScheduleItem.update({ where: { id }, data })
           : await tx.eventScheduleItem.create({ data: { ...data, id: ulid(), eventId } });
+        await this.scheduleChanges.record(tx, event, old, row);
         await this.audit.write(
           {
             ...actor,
@@ -185,14 +188,16 @@ export class EventChildren {
   async remove(eventId: string, id: string, type: 'schedule' | 'media', actor: AuditActor) {
     await this.db.client.$transaction(
       async (tx) => {
-        await this.parent(eventId, tx, true);
+        const event = await this.parent(eventId, tx, true);
         const old =
           type === 'schedule'
             ? await tx.eventScheduleItem.findFirst({ where: { id, eventId } })
             : await tx.eventMedia.findFirst({ where: { id, eventId } });
         if (!old) throw new BizException('NOT_FOUND');
-        if (type === 'schedule') await tx.eventScheduleItem.delete({ where: { id } });
-        else await tx.eventMedia.delete({ where: { id } });
+        if ('startAt' in old) {
+          await tx.eventScheduleItem.delete({ where: { id } });
+          await this.scheduleChanges.record(tx, event, old, null);
+        } else await tx.eventMedia.delete({ where: { id } });
         await this.audit.write(
           {
             ...actor,

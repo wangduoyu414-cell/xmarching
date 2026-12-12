@@ -71,6 +71,10 @@ describe('P1 registered user administration', () => {
     await seed(db.client);
     await app.init();
     api = contractRequest(app);
+    const guest = await api.get('/api/admin/v1/auth/session').expect(200);
+    expect(guest.body.data).toEqual({ admin: null });
+    expect(guest.headers['cache-control']).toContain('no-store');
+    await api.get('/api/admin/v1/auth/me').expect(401);
     const r = await api
       .post('/api/admin/v1/auth/login')
       .set(back)
@@ -78,6 +82,9 @@ describe('P1 registered user administration', () => {
       .expect(200);
     admin = r.headers['set-cookie'] as unknown as string[];
     adminId = r.body.data.admin.id;
+    const session = await api.get('/api/admin/v1/auth/session').set('Cookie', admin).expect(200);
+    expect(session.body.data.admin.id).toBe(adminId);
+    await api.get('/api/admin/v1/auth/session').set('Cookie', 'xm_admin_rt=expired').expect(401);
     await api
       .put('/api/admin/v1/auth/password')
       .set(back)

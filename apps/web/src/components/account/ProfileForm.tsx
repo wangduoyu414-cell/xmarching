@@ -66,13 +66,13 @@ export function ProfileForm() {
           realName: z
             .string()
             .trim()
-            .min(2, tf('length', { min: 2, max: 50 }))
+            .min(me.username && !me.realName ? 0 : 2, tf('length', { min: 2, max: 50 }))
             .max(50, tf('length', { min: 2, max: 50 })),
           birthDate: z.string(),
           occupation: z
             .string()
             .trim()
-            .min(1, tf('required'))
+            .min(me.username && !me.occupation ? 0 : 1, tf('required'))
             .max(50, tf('length', { min: 1, max: 50 })),
           country: z.string(),
           region: z
@@ -88,6 +88,7 @@ export function ProfileForm() {
         .superRefine((v, ctx) => {
           const issue = (path: (string | number)[], message: string) =>
             ctx.addIssue({ code: 'custom', path, message });
+          if (v.realName.length === 1) issue(['realName'], tf('length', { min: 2, max: 50 }));
           if (!isValidBirthDate(v.birthDate, today)) issue(['birthDate'], tf('invalidBirthDate'));
           const age = ageOn(v.birthDate, today);
           const becomesMinor =
@@ -100,7 +101,17 @@ export function ProfileForm() {
             if (!v.guardianAgree) issue(['guardianAgree'], tf('mustAgree'));
           }
         }),
-    [tf, today, me.isMinor, me.birthDate, minorAgeThreshold, minorPolicy],
+    [
+      tf,
+      today,
+      me.isMinor,
+      me.birthDate,
+      me.username,
+      me.realName,
+      me.occupation,
+      minorAgeThreshold,
+      minorPolicy,
+    ],
   );
 
   const form = useForm<Values>({
@@ -178,9 +189,29 @@ export function ProfileForm() {
           <form onSubmit={onSubmit} noValidate className="space-y-6">
             <div className="grid gap-5 sm:grid-cols-2">
               <TextField name="nickname" label={ta('nickname')} autoComplete="nickname" />
-              <TextField name="realName" label={ta('realName')} autoComplete="name" />
-              <TextField name="birthDate" type="date" label={ta('birthDate')} max={today} />
-              <TextField name="occupation" label={ta('occupation')} />
+              {me.username && (
+                <Field label={ta('username')}>
+                  <p className="text-sm">{me.username}</p>
+                </Field>
+              )}
+              <TextField
+                name="realName"
+                label={ta('realName')}
+                autoComplete="name"
+                optional={Boolean(me.username && !me.realName)}
+              />
+              <TextField
+                name="birthDate"
+                type="date"
+                disabled={!!me.username}
+                label={ta('birthDate')}
+                max={today}
+              />
+              <TextField
+                name="occupation"
+                optional={Boolean(me.username && !me.occupation)}
+                label={ta('occupation')}
+              />
               <Field label={ta('country')} optional htmlFor="profile-country">
                 <CountrySelect name="country" id="profile-country" />
               </Field>

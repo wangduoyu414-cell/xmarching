@@ -39,7 +39,7 @@ describe('homework, private recordings and anchored reviews', () => {
   const section = 'HW' + run;
   function http(
     actor: string | null,
-    method: 'get' | 'post' | 'patch',
+    method: 'get' | 'post' | 'patch' | 'delete',
     path: string,
     body?: object,
     key = randomUUID(),
@@ -64,9 +64,9 @@ describe('homework, private recordings and anchored reviews', () => {
     app = await createApp();
     db = app.get(Db);
     flags = await db.client.featureFlag.findMany({
-      where: { key: { in: ['learning', 'analytics', 'graph'] } },
+      where: { key: { in: ['learning', 'analytics', 'graph', 'schools'] } },
     });
-    for (const key of ['learning', 'analytics', 'graph'])
+    for (const key of ['learning', 'analytics', 'graph', 'schools'])
       await db.client.featureFlag.upsert({
         where: { key },
         create: { key, enabled: true },
@@ -208,6 +208,8 @@ describe('homework, private recordings and anchored reviews', () => {
       await db.client.policySetting.deleteMany({
         where: { scopeType: 'TEAM', scopeId: { in: [team, otherTeam] } },
       });
+      await db.client.guardianRequest.deleteMany({ where: { childUserId: users[0] } });
+      await db.client.guardianBinding.deleteMany({ where: { childUserId: users[0] } });
       await db.client.activityEvent.deleteMany({ where: { userId: { in: users } } });
       await db.client.scopeRole.deleteMany({ where: { userId: { in: users } } });
       await db.client.teamMember.deleteMany({ where: { teamId: { in: [team, otherTeam] } } });
@@ -222,7 +224,7 @@ describe('homework, private recordings and anchored reviews', () => {
       await db.client.adminRole.deleteMany({ where: { roleId: role } });
       await db.client.role.deleteMany({ where: { id: role } });
       await db.client.admin.deleteMany({ where: { id: admin } });
-      for (const key of ['learning', 'analytics', 'graph']) {
+      for (const key of ['learning', 'analytics', 'graph', 'schools']) {
         const f = flags?.find((f) => f.key === key);
         if (f) await db.client.featureFlag.update({ where: { key }, data: f });
         else await db.client.featureFlag.deleteMany({ where: { key } });
@@ -234,7 +236,12 @@ describe('homework, private recordings and anchored reviews', () => {
     }
   });
 
-  async function recording(actor: string, mime = 'video/mp4', purpose = 'HOMEWORK_MEDIA') {
+  async function recording(
+    actor: string,
+    mime = 'video/mp4',
+    purpose = 'HOMEWORK_MEDIA',
+    homeworkId?: string,
+  ) {
     const data =
       mime === 'video/quicktime'
         ? Buffer.from('0000001466747970717420200000000071742020', 'hex')
@@ -246,6 +253,7 @@ describe('homework, private recordings and anchored reviews', () => {
     const p = (
       await http(actor, 'post', 'uploads/policy', {
         purpose,
+        homeworkId,
         fileName:
           mime === 'video/quicktime'
             ? 'fixture.mov'
@@ -580,6 +588,518 @@ describe('homework, private recordings and anchored reviews', () => {
     expect(
       await db.client.file.count({ where: { id: { in: files, notIn: expiredFiles } } }),
     ).toBeGreaterThan(0);
+  });
+  const practiceTarget = { set: 'A', fromCount: 3, toCount: 8, targetCount: 5, bpm: 96 };
+  const originalTiming = { firstBeatMs: 2000, bpm: 96 };
+  const beat = { mode: 'BEAT', firstBeatMs: 750, bpm: 120, currentMs: 2750 };
+  const exercise = () => ({
+    scopeType: 'SECTION',
+    scopeId: team,
+    sectionCode: section,
+    title: '铜管第五拍',
+    instructions: '从第三拍起，核对第五拍落点',
+    practiceTarget,
+    kind: 'AUDIO',
+    dueAt: new Date(Date.now() + 3 * 86400000).toISOString(),
+  });
+  const submissionPath = (id: string) => 'homework-submissions/' + id;
+  const expire = (id: string) =>
+    db.client.homeworkSubmission.update({
+      where: { id },
+      data: { retainUntil: new Date(Date.now() - 1000) },
+    });
+  async function resubmit() {
+    const h = (await http(users[2], 'post', 'homework', exercise()).expect(200)).body.data;
+    expect(h.practiceTarget).toEqual(practiceTarget);
+    const assignment = 'homework/' + h.id;
+    const teacher = (await http(users[2], 'get', assignment).expect(200)).body.data;
+    expect(teacher.missingStudents).toEqual([{ userId: users[0], userName: 'Check-in learner 0' }]);
+    const student = (await http(users[0], 'get', assignment).expect(200)).body.data;
+    expect(student).toMatchObject({
+      mediaEnabled: true,
+      retentionDays: expect.any(Number),
+      viewers: expect.any(String),
+    });
+    expect(student).not.toHaveProperty('missingStudents');
+    const first = (
+      await http(users[0], 'post', assignment + '/submissions', {
+        fileId: await recording(users[0], 'audio/aac'),
+      }).expect(200)
+    ).body.data;
+    const path = submissionPath(first.id);
+    const primary = (
+      await http(users[2], 'post', path + '/comments', {
+        body: '先把落点踩准',
+        anchor: { set: 'A', count: 5, startMs: 4478, shapes: ['old-annotation'] },
+      }).expect(200)
+    ).body.data;
+    const command = {
+      version: 1,
+      reason: '先练第五拍',
+      primaryCommentId: primary.id,
+      originalTiming,
+    };
+    await http(users[2], 'post', path + '/return', { ...command, primaryCommentId: ulid() }).expect(
+      404,
+    );
+    await http(users[2], 'post', path + '/return', {
+      ...command,
+      originalTiming: { ...originalTiming, bpm: 120 },
+    }).expect(400);
+    const returned = (await http(users[2], 'post', path + '/return', command).expect(200)).body
+      .data;
+    expect(returned).toMatchObject({
+      status: 'RETURNED',
+      primaryCommentId: primary.id,
+      originalTiming,
+    });
+    const notice = await db.client.notification.findFirstOrThrow({
+      where: {
+        userId: users[0],
+        key: 'homework_feedback',
+        title: '作业需要重交',
+        link: '/learn/' + assignment + '?submissionId=' + first.id + '&commentId=' + primary.id,
+      },
+    });
+    expect(notice.body).not.toContain(primary.body);
+    const current = (
+      await http(users[0], 'post', assignment + '/submissions', {
+        fileId: await recording(users[0], 'audio/aac'),
+      }).expect(200)
+    ).body.data;
+    expect(current).toMatchObject({ attempt: 2, previousSubmissionId: first.id });
+    expect(current).not.toHaveProperty('primaryCommentId');
+    return { h, assignment, first, primary, current, path: submissionPath(current.id) };
+  }
+  test('compares one linked retry, validates beat alignment and limits the actionable queue to current teachers', async () => {
+    await http(users[2], 'post', 'homework', {
+      ...exercise(),
+      practiceTarget: { ...practiceTarget, targetCount: 9 },
+    }).expect(400);
+    const { h, assignment, first, primary, current, path } = await resubmit();
+    await http(users[2], 'patch', assignment, {
+      version: h.version,
+      practiceTarget: { ...practiceTarget, bpm: 120 },
+    }).expect(422);
+    await http(users[2], 'get', submissionPath(first.id) + '/comparison').expect(422);
+    for (const id of [users[0], users[1], users[3]]) {
+      await http(id, 'get', path + '/comparison').expect(404);
+      await http(id, 'post', path + '/recheck', {
+        version: 1,
+        feedback: 'x',
+        outcome: 'IMPROVED',
+      }).expect(404);
+    }
+    const pair = (await http(users[2], 'get', path + '/comparison').expect(200)).body.data;
+    expect(pair).toMatchObject({
+      current: { id: current.id, attempt: 2 },
+      previous: { id: first.id, status: 'RETURNED' },
+      previousExpired: false,
+      originalTiming,
+      returnReason: '先练第五拍',
+      primaryComment: { id: primary.id, anchor: { set: 'A', count: 5, startMs: 4478 } },
+    });
+    expect(JSON.stringify(pair.current)).not.toContain('old-annotation');
+    const input = {
+      version: 1,
+      feedback: '下一次分排看铜管',
+      outcome: 'NEEDS_PRACTICE',
+      alignment: beat,
+      grade: 87,
+    };
+    await http(users[2], 'post', path + '/recheck', {
+      ...input,
+      alignment: { ...beat, currentMs: 4500 },
+    }).expect(400);
+    await http(users[2], 'post', path + '/recheck', { ...input, grade: 101 }).expect(400);
+    const key = randomUUID();
+    const final = (await http(users[2], 'post', path + '/recheck', input, key).expect(200)).body
+      .data;
+    expect(final).toMatchObject({
+      status: 'GRADED',
+      outcome: 'NEEDS_PRACTICE',
+      followUp: 'SECTION',
+      grade: 87,
+      version: 2,
+    });
+    expect(
+      (await http(users[2], 'post', path + '/recheck', input, key).expect(200)).body.data,
+    ).toEqual(final);
+    await http(users[2], 'post', path + '/recheck', input).expect(409);
+    await http(users[2], 'post', path + '/grade', {
+      version: 2,
+      grade: 0,
+      feedback: 'overwrite',
+    }).expect(422);
+    await http(users[2], 'post', path + '/return', { version: 2, reason: 'more' }).expect(422);
+    expect(
+      (await http(users[2], 'get', path + '/comparison').expect(200)).body.data.alignment,
+    ).toEqual(beat);
+    expect((await http(users[0], 'get', path).expect(200)).body.data.outcome).toBe(
+      'NEEDS_PRACTICE',
+    );
+    const queue =
+      'manage/homework-submissions?teamId=' +
+      team +
+      '&sectionCode=' +
+      section +
+      '&followUp=SECTION&homeworkId=' +
+      h.id;
+    expect((await http(users[2], 'get', queue).expect(200)).body.data).toMatchObject({
+      total: 1,
+      items: [{ id: current.id, scopeId: team, sectionCode: section }],
+    });
+    expect((await http(users[3], 'get', queue).expect(200)).body.data.total).toBe(0);
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: users[0] },
+    });
+    await db.client.teamMember.update({ where: { id: member.id }, data: { sectionCode: 'OTHER' } });
+    try {
+      await http(users[2], 'get', path + '/comparison').expect(404);
+      await http(users[2], 'get', submissionPath(first.id) + '/media').expect(404);
+      await http(users[2], 'post', path + '/resolve-follow-up', { version: 2 }).expect(404);
+      expect((await http(users[2], 'get', queue).expect(200)).body.data.total).toBe(0);
+    } finally {
+      await db.client.teamMember.update({
+        where: { id: member.id },
+        data: { sectionCode: section },
+      });
+    }
+    await http(users[2], 'post', path + '/resolve-follow-up', { version: 2, grade: 100 }).expect(
+      400,
+    );
+    expect(
+      (await http(users[2], 'post', path + '/resolve-follow-up', { version: 2 }).expect(200)).body
+        .data,
+    ).toMatchObject({ followUp: 'DONE', version: 3, outcome: 'NEEDS_PRACTICE', grade: 87 });
+    expect((await http(users[2], 'get', queue).expect(200)).body.data.total).toBe(0);
+    await http(users[0], 'post', assignment + '/submissions', { fileId: ulid() }).expect(409);
+  });
+  test('stores manual alignment and an improved result without creating a task or assigning a score', async () => {
+    const { path } = await resubmit();
+    const alignment = { mode: 'MANUAL', originalMs: 4400, currentMs: 3020 };
+    const input = { version: 1, outcome: 'IMPROVED', feedback: '第五拍已改善', alignment };
+    const result = (await http(users[2], 'post', path + '/recheck', input).expect(200)).body.data;
+    expect(result).toMatchObject({ outcome: 'IMPROVED', feedback: input.feedback });
+    expect(result).not.toHaveProperty('followUp');
+    expect(result).not.toHaveProperty('grade');
+    expect(
+      (await http(users[2], 'get', path + '/comparison').expect(200)).body.data.alignment,
+    ).toEqual(alignment);
+    await http(users[2], 'post', path + '/resolve-follow-up', { version: 2 }).expect(422);
+  });
+  test('keeps only the retry requirement when the first recording expires and never resets the attempt limit', async () => {
+    const { first, path, current, assignment } = await resubmit();
+    await expire(first.id);
+    await http(users[2], 'get', submissionPath(first.id) + '/media').expect(404);
+    const read = async () =>
+      (await http(users[2], 'get', path + '/comparison').expect(200)).body.data;
+    expect(await read()).toMatchObject({ previousExpired: true, returnReason: '先练第五拍' });
+    await app.get(HomeworkService).cleanup();
+    const pair = await read();
+    expect(pair).toMatchObject({ previousExpired: true, returnReason: '先练第五拍' });
+    for (const key of ['primaryComment', 'previous', 'originalTiming'])
+      expect(pair).not.toHaveProperty(key);
+    expect(JSON.stringify(pair)).not.toContain('old-annotation');
+    const input = { version: 1, outcome: 'UNDETERMINED', feedback: '下次当面核对' };
+    await http(users[2], 'post', path + '/recheck', { ...input, alignment: beat }).expect(400);
+    await http(users[2], 'post', path + '/recheck', { ...input, grade: 0 }).expect(400);
+    const result = (await http(users[2], 'post', path + '/recheck', input).expect(200)).body.data;
+    expect(result).toMatchObject({ outcome: 'UNDETERMINED', followUp: 'IN_PERSON' });
+    expect(result).not.toHaveProperty('grade');
+    const resolved = (
+      await http(users[2], 'post', path + '/resolve-follow-up', { version: 2, grade: 92 }).expect(
+        200,
+      )
+    ).body.data;
+    expect(resolved).toMatchObject({ grade: 92, followUp: 'DONE', resolvedAt: expect.any(String) });
+    await expire(current.id);
+    await http(users[2], 'get', path + '/comparison').expect(404);
+    await app.get(HomeworkService).cleanup();
+    const student = (await http(users[0], 'get', assignment).expect(200)).body.data;
+    expect(student).toMatchObject({ submissionExpired: true, submissionStatus: 'GRADED' });
+    expect(student).not.toHaveProperty('submissionId');
+    expect((await http(users[2], 'get', assignment).expect(200)).body.data.missingStudents).toEqual(
+      [],
+    );
+    await http(users[0], 'post', assignment + '/submissions', { fileId: ulid() }).expect(409);
+  });
+  const protectedExercise = async () =>
+    (
+      await http(users[2], 'post', 'homework', {
+        ...exercise(),
+        requiresRecordingConsent: true,
+      }).expect(200)
+    ).body.data as { id: string; version: number };
+  const consentFor = (h: { id: string; version: number }, guardianUserId = users[3]) => ({
+    kind: 'HOMEWORK_RECORDING',
+    targetId: h.id,
+    targetVersion: h.version,
+    guardianUserId,
+  });
+  const policyFor = (homeworkId: string) => ({
+    purpose: 'HOMEWORK_MEDIA',
+    contentType: 'audio/aac',
+    size: 7,
+    fileName: 'fixture.aac',
+    homeworkId,
+  });
+  const activeParent = (guardianUserId = users[3]) => {
+    const ids = { childUserId: users[0], guardianUserId };
+    return db.client.guardianBinding.upsert({
+      where: { childUserId_guardianUserId: ids },
+      create: { id: ulid(), ...ids, status: 'APPROVED', relationship: '母亲', boundAt: new Date() },
+      update: { status: 'APPROVED', boundAt: new Date() },
+    });
+  };
+  const recordingRequest = async (h: { id: string; version: number }) =>
+    (await http(users[0], 'post', 'me/guardian-requests', consentFor(h)).expect(200)).body.data;
+  const decision = (id: string, approve: boolean, actor = users[3]) =>
+    http(actor, 'post', 'guardian-requests/' + id + (approve ? '/approve' : '/reject'), {
+      reason: approve ? '我已确认' : '家长私密理由',
+    });
+  const studentDetail = async (id: string) =>
+    (await http(users[0], 'get', 'homework/' + id).expect(200)).body.data;
+  const teacherDetail = async (id: string) =>
+    (await http(users[2], 'get', 'homework/' + id).expect(200)).body.data;
+
+  test('a student without a guardian can choose a non-recorded demonstration even if the media policy is off', async () => {
+    await http(users[2], 'post', 'homework', {
+      ...exercise(),
+      kind: 'CHECKIN',
+      requiresRecordingConsent: true,
+    }).expect(400);
+    const h = await protectedExercise();
+    const path = 'homework/' + h.id;
+    const action = path + '/request-offline';
+    const input = { version: h.version };
+    await db.client.policySetting.create({
+      data: {
+        id: ulid(),
+        key: 'homework.video',
+        scopeType: 'TEAM',
+        scopeId: team,
+        updatedBy: admin,
+        value: {
+          kind: 'OBJECT',
+          fields: [
+            { key: 'enabled', value: 'false' },
+            { key: 'retentionDays', value: '30' },
+            { key: 'viewers', value: 'PRIVATE' },
+          ],
+        },
+      },
+    });
+    try {
+      await http(users[1], 'post', action, input).expect(404);
+      await http(users[0], 'post', action, { version: 99 }).expect(409);
+      await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(403);
+      await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
+      await http(users[0], 'post', action, input).expect(200);
+      expect(await studentDetail(h.id)).toMatchObject({
+        mediaEnabled: false,
+        recordingConsent: 'OFFLINE',
+      });
+      const teacher = await teacherDetail(h.id);
+      expect(teacher).not.toHaveProperty('missingStudents');
+      expect(teacher.offlineStudents).toEqual([
+        { userId: users[0], userName: 'Check-in learner 0' },
+      ]);
+      await http(users[2], 'post', 'manage/' + path + '/confirm-offline', {
+        ...input,
+        userId: users[0],
+      }).expect(200);
+      expect((await studentDetail(h.id)).recordingConsent).toBe('OFFLINE_DONE');
+    } finally {
+      await db.client.policySetting.deleteMany({ where: { key: 'homework.video', scopeId: team } });
+    }
+    await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
+  });
+
+  test('one family rejection routes to offline demonstration, without disclosing the family reason or recording a submission', async () => {
+    await activeParent();
+    await activeParent(users[1]);
+    const h = await protectedExercise();
+    const path = 'homework/' + h.id;
+    expect(await studentDetail(h.id)).toMatchObject({
+      requiresRecordingConsent: true,
+      recordingConsent: 'REQUIRED',
+    });
+    await http(users[3], 'get', path).expect(404);
+    await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(403);
+    await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
+    const pending = await recordingRequest(h);
+    expect(pending).toMatchObject({
+      ...consentFor(h),
+      status: 'PENDING',
+      responderUserId: users[3],
+    });
+    expect(pending.summary).toMatch(/录音.*老师.*保留\d+天.*线下示范/);
+    expect((await recordingRequest(h)).id).toBe(pending.id);
+    await http(users[0], 'post', 'me/guardian-requests', consentFor(h, users[1])).expect(422);
+    expect((await studentDetail(h.id)).recordingConsent).toBe('PENDING');
+    await http(users[0], 'post', path + '/request-offline', { version: h.version }).expect(422);
+    await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(403);
+    await decision(pending.id, true, users[0]).expect(404);
+    await decision(pending.id, true, users[1]).expect(404);
+    await decision(pending.id, false).expect(200);
+    await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
+    await http(users[0], 'post', 'me/guardian-requests', consentFor(h, users[1])).expect(422);
+    await http(users[2], 'patch', path, {
+      version: h.version,
+      requiresRecordingConsent: false,
+    }).expect(422);
+    const student = await studentDetail(h.id);
+    expect(student.recordingConsent).toBe('OFFLINE');
+    expect(student).not.toHaveProperty('offlineStudents');
+    const teacher = await teacherDetail(h.id);
+    expect(teacher.missingStudents).toEqual([]);
+    expect(teacher.offlineStudents).toEqual([{ userId: users[0], userName: 'Check-in learner 0' }]);
+    expect(JSON.stringify(teacher)).not.toContain('家长私密理由');
+    const confirm = 'manage/' + path + '/confirm-offline';
+    const input = { version: h.version, userId: users[0] };
+    await http(users[0], 'post', confirm, input).expect(403);
+    await http(users[3], 'post', confirm, input).expect(403);
+    await http(users[2], 'post', confirm, { ...input, userId: users[1] }).expect(404);
+    const membership = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: users[0] },
+    });
+    await db.client.teamMember.update({
+      where: { id: membership.id },
+      data: { sectionCode: 'OTHER' },
+    });
+    try {
+      await http(users[2], 'post', confirm, input).expect(404);
+      expect((await teacherDetail(h.id)).offlineStudents).toEqual([]);
+    } finally {
+      await db.client.teamMember.update({
+        where: { id: membership.id },
+        data: { sectionCode: section },
+      });
+    }
+    const key = randomUUID();
+    await http(users[2], 'post', confirm, input, key).expect(200);
+    await http(users[2], 'post', confirm, input, key).expect(200);
+    await http(users[2], 'post', confirm, input).expect(422);
+    expect((await studentDetail(h.id)).recordingConsent).toBe('OFFLINE_DONE');
+    expect((await teacherDetail(h.id)).offlineStudents[0].confirmedAt).toEqual(expect.any(String));
+    expect(await db.client.homeworkSubmission.count({ where: { homeworkId: h.id } })).toBe(0);
+    expect(
+      await db.client.notification.count({
+        where: { userId: users[0], key: 'homework_offline', link: '/learn/' + path },
+      }),
+    ).toBe(1);
+  });
+
+  test('recording permission is specific to the live task version, household, membership and request lifetime', async () => {
+    const family = await activeParent();
+    const h = await protectedExercise();
+    const path = 'homework/' + h.id;
+    const other = await protectedExercise();
+    const pending = await recordingRequest(h);
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: users[0] },
+    });
+    await db.client.teamMember.update({ where: { id: member.id }, data: { sectionCode: 'OTHER' } });
+    try {
+      await decision(pending.id, true).expect(404);
+    } finally {
+      await db.client.teamMember.update({
+        where: { id: member.id },
+        data: { sectionCode: section },
+      });
+    }
+    await decision(pending.id, true).expect(200);
+    expect((await studentDetail(h.id)).recordingConsent).toBe('APPROVED');
+    expect((await studentDetail(other.id)).recordingConsent).toBe('REQUIRED');
+    await http(users[0], 'post', 'uploads/policy', policyFor(other.id)).expect(403);
+    const v2 = (
+      await http(users[2], 'patch', path, { version: h.version, title: '改为第六拍' }).expect(200)
+    ).body.data;
+    await http(users[0], 'post', 'me/guardian-requests', consentFor(h)).expect(409);
+    await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
+    const expiring = await recordingRequest(v2);
+    await decision(expiring.id, true).expect(200);
+    await db.client.guardianRequest.update({
+      where: { id: expiring.id },
+      data: { expiresAt: new Date(0) },
+    });
+    expect((await studentDetail(h.id)).recordingConsent).toBe('REQUIRED');
+    await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(403);
+    const approved = await recordingRequest(v2);
+    await decision(approved.id, true).expect(200);
+    await db.client.featureFlag.update({ where: { key: 'schools' }, data: { enabled: false } });
+    try {
+      await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
+    } finally {
+      await db.client.featureFlag.update({ where: { key: 'schools' }, data: { enabled: true } });
+    }
+    const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    await http(users[3], 'delete', 'me/guardian-bindings/' + family.id, {
+      reason: '解除关系',
+    }).expect(200);
+    await http(users[0], 'post', path + '/submissions', { fileId }).expect(403);
+    await activeParent();
+    await http(users[0], 'post', path + '/submissions', { fileId }).expect(403);
+    await decision((await recordingRequest(v2)).id, true).expect(200);
+    const first = (await http(users[0], 'post', path + '/submissions', { fileId }).expect(200)).body
+      .data;
+    await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(422);
+    await http(users[2], 'post', submissionPath(first.id) + '/return', {
+      version: first.version,
+      reason: '再练一次',
+    }).expect(200);
+    const retry = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    expect(
+      (await http(users[0], 'post', path + '/submissions', { fileId: retry }).expect(200)).body.data
+        .attempt,
+    ).toBe(2);
+    await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(422);
+    await http(users[0], 'post', path + '/request-offline', { version: v2.version }).expect(422);
+  });
+
+  test('never starts a new video import for an orphaned private recording', async () => {
+    const id = ulid();
+    const fileId = await recording(users[1]);
+    const imports = jest.spyOn(app.get(Providers).vod, 'importMedia');
+    try {
+      await db.client.homeworkSubmission.create({
+        data: {
+          id,
+          homeworkId: ulid(),
+          userId: users[1],
+          fileId,
+          retainUntil: new Date(Date.now() + 60000),
+          mediaStatus: 'PENDING',
+          vodProvider: 'MOCK',
+        },
+      });
+      await app.get(HomeworkService).processMedia(id);
+      expect(imports).not.toHaveBeenCalled();
+      expect(await db.client.homeworkSubmission.findUniqueOrThrow({ where: { id } })).toMatchObject(
+        {
+          mediaStatus: 'FAILED',
+          vodSourceCipher: null,
+        },
+      );
+    } finally {
+      imports.mockRestore();
+      await db.client.homeworkSubmission.deleteMany({ where: { id } });
+    }
+  });
+  test('scheduled cleanup purges expired orphan rows and continues without inventing an attempt', async () => {
+    const homeworkId = ulid();
+    const expired = new Date(Date.now() - 60000);
+    await db.client.homeworkSubmission.createMany({
+      data: [1, 2].map(() => ({ id: ulid(), homeworkId, userId: ulid(), retainUntil: expired })),
+    });
+    try {
+      await runMaintenance();
+      expect(await db.client.homeworkSubmission.count({ where: { homeworkId } })).toBe(0);
+      expect(await db.client.homeworkExpiredAttempt.count({ where: { homeworkId } })).toBe(0);
+    } finally {
+      await db.client.homeworkSubmission.deleteMany({ where: { homeworkId } });
+    }
   });
   test('keeps uncertain imports reconcilable after expiry and never blindly submits them again', async () => {
     const h = (

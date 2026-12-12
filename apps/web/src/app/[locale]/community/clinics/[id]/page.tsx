@@ -94,12 +94,10 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             {clinic.liveSessionId && (
-              // eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转
               <a href={`/learn/live/${clinic.liveSessionId}`} className="btn btn-ghost btn-sm">
                 {t('watchLive')}
               </a>
             )}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
             <a href={`/learn/clinics/${clinic.id}`} className="btn btn-flag btn-sm">
               {t('submitInAcademy')}
             </a>

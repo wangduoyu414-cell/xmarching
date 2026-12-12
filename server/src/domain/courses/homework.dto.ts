@@ -4,13 +4,31 @@ import {
   ArrayMaxSize,
   IsArray,
   IsIn,
+  IsObject,
+  IsNumber,
+  Min,
+  Max,
+  Matches,
   IsOptional,
   IsString,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  HOMEWORK_FOLLOW_UP,
+  HOMEWORK_OUTCOMES,
+  HomeworkAlignmentDto,
+  HomeworkSubmissionDto,
+  HomeworkTimingDto,
+} from '../ecosystem/learning.dto';
 import { PaginationDto } from '../../common/pagination';
 import { PlanAnchorDto, PlanRecordDto, PlanVersionDto } from '../ecosystem/shared.dto';
+
+export class HomeworkConfirmOfflineInputDto extends PlanVersionDto {
+  @ApiProperty({ type: String })
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  userId!: string;
+}
 
 export class HomeworkQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) campId?: string;
@@ -21,6 +39,13 @@ export class HomeworkQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) teamId?: string;
 }
 export class HomeworkSubmissionQueryDto extends PaginationDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) teamId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) campId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
+  @ApiPropertyOptional({ enum: [...HOMEWORK_FOLLOW_UP] })
+  @IsOptional()
+  @IsIn(HOMEWORK_FOLLOW_UP)
+  followUp?: (typeof HOMEWORK_FOLLOW_UP)[number];
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) homeworkId?: string;
   @ApiPropertyOptional({ enum: ['SUBMITTED', 'GRADED', 'RETURNED'] })
   @IsOptional()
@@ -61,6 +86,47 @@ export class HomeworkMediaDto {
   @ApiPropertyOptional({ format: 'date-time' }) expiresAt?: string;
 }
 
+export class HomeworkComparisonDto {
+  @ApiProperty({ type: HomeworkSubmissionDto }) current!: HomeworkSubmissionDto;
+  @ApiPropertyOptional({ type: HomeworkSubmissionDto }) previous?: HomeworkSubmissionDto;
+  @ApiProperty() previousExpired!: boolean;
+  @ApiPropertyOptional({ type: HomeworkReviewDto }) primaryComment?: HomeworkReviewDto;
+  @ApiPropertyOptional() returnReason?: string;
+  @ApiPropertyOptional({ type: HomeworkTimingDto }) originalTiming?: HomeworkTimingDto;
+  @ApiPropertyOptional({ type: HomeworkAlignmentDto }) alignment?: HomeworkAlignmentDto;
+}
+
+export class HomeworkFollowUpInputDto extends PlanVersionDto {
+  @ApiPropertyOptional({ minimum: 0, maximum: 100 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  grade?: number;
+}
+export class HomeworkRecheckInputDto extends HomeworkFollowUpInputDto {
+  @ApiProperty({ enum: [...HOMEWORK_OUTCOMES] })
+  @IsIn(HOMEWORK_OUTCOMES)
+  outcome!: (typeof HOMEWORK_OUTCOMES)[number];
+  @ApiProperty({ maxLength: 20000 }) @IsString() @MaxLength(20000) feedback!: string;
+  @ApiPropertyOptional({ type: HomeworkAlignmentDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => HomeworkAlignmentDto)
+  alignment?: HomeworkAlignmentDto;
+}
+
 export class HomeworkReturnInputDto extends PlanVersionDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  primaryCommentId?: string;
+  @ApiPropertyOptional({ type: HomeworkTimingDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => HomeworkTimingDto)
+  originalTiming?: HomeworkTimingDto;
   @ApiProperty({ maxLength: 2000 }) @IsString() @MaxLength(2000) reason!: string;
 }

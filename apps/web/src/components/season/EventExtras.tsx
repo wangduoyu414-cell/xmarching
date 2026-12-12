@@ -1,5 +1,6 @@
 import { ExternalLink, Radio, Sparkles } from 'lucide-react';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { SectionRetry } from '@/components/ui/SectionRetry';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { oneOf } from '@/lib/archive';
@@ -18,14 +19,20 @@ const RULES = ['OFF', 'VERIFIED_TRUST_1', 'ADULTS'] as const;
  * 模拟的直播必须写明“模拟”，不能当真实开播。
  */
 export async function EventLive({ eventId, locale }: { eventId: string; locale: string }) {
-  const live = await getEventBroadcast(locale, eventId);
-  if (!live || live.mode === 'OFF') return null;
   const t = await getTranslations('eventExtras');
+  const live = await getEventBroadcast(locale, eventId).catch(() => undefined);
+  if (live === undefined)
+    return (
+      <div className="container-content">
+        <SectionRetry label={t('live')} />
+      </div>
+    );
+  if (!live || live.mode === 'OFF') return null;
   return (
     <section className="container-content mt-10">
       <div className="card flex flex-wrap items-center gap-4 px-5 py-4">
         <Radio aria-hidden="true" className="size-6 text-zhu" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem] [overflow-wrap:anywhere]">
           <p className="font-serif text-lg font-bold text-navy">
             {t('live')} · {t(`phase.${live.phase}`)}
             {live.provider === 'MOCK' && (
@@ -36,7 +43,6 @@ export async function EventLive({ eventId, locale }: { eventId: string; locale: 
         </div>
         {live.mode === 'RTC' && live.liveSessionId ? (
           // 学堂是同一域名下的另一个应用，跨应用要整页跳转
-          // eslint-disable-next-line @next/next/no-html-link-for-pages
           <a href={`/learn/live/${live.liveSessionId}`} className="btn btn-flag">
             {t('watchInAcademy')}
           </a>
@@ -65,9 +71,15 @@ export async function EventLive({ eventId, locale }: { eventId: string; locale: 
 
 /** 赛后 48 小时内容包（WP3.7）：新闻、作品、成绩、参演卡、图集、署名；AI 起草的新闻写明人工审定 */
 export async function EventContentPack({ eventId, locale }: { eventId: string; locale: string }) {
-  const pack = await getContentPack(locale, eventId);
-  if (!pack) return null;
   const t = await getTranslations('eventExtras');
+  const pack = await getContentPack(locale, eventId).catch(() => undefined);
+  if (pack === undefined)
+    return (
+      <div className="container-content">
+        <SectionRetry label={t('pack')} />
+      </div>
+    );
+  if (!pack) return null;
   const items = [...pack.items].sort((a, b) => a.sort - b.sort);
   return (
     <section className="container-content mt-12">

@@ -187,16 +187,41 @@ describe('full plan draft routes through real HTTP, sessions, MySQL and Redis', 
     await api.get('/api/v1/this-route-is-not-in-the-plan').expect(404);
   });
   test('comparison uses the lowercase format values documented in Appendix B', async () => {
-    for (const format of ['xlsx', 'pdf'])
-      await request(app.getHttpServer())
-        .get('/api/v1/requests/fixture/comparison')
-        .set('Cookie', cookies.user)
+    const api = request(app.getHttpServer());
+    const path = '/api/v1/requests/{id}/comparison';
+    const url = path.replace('{id}', ulid());
+    const adminUrl = url.replace('/api/v1/', '/api/admin/v1/');
+    const enabled = (await db.client.featureFlag.findUnique({ where: { key: 'matching' } }))
+      ?.enabled;
+    expect(doc.paths[path].get).toMatchObject({
+      'x-implementation': 'implemented',
+      parameters: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'format',
+          in: 'query',
+          required: true,
+          schema: { type: 'string', enum: ['xlsx', 'pdf'] },
+        }),
+      ]),
+    });
+    for (const format of ['xlsx', 'pdf']) {
+      await api.get(url).query({ format }).expect(401);
+      // This user has no birth date. With matching enabled, the adult check rejects them.
+      const denied = await api.get(url).set('Cookie', cookies.user).query({ format }).expect(403);
+      contract.assert('get', url, denied);
+      expect(denied.body.error.code).toBe(enabled ? 'FORBIDDEN' : 'FEATURE_DISABLED');
+      // A permitted reader reaches the actual lookup. The request ID is deliberately absent.
+      const missing = await api
+        .get(adminUrl)
+        .set('Cookie', cookies.admin)
         .query({ format })
-        .expect(501);
-    await request(app.getHttpServer())
-      .get('/api/v1/requests/fixture/comparison')
-      .set('Cookie', cookies.user)
-      .query({ format: 'XLSX' })
-      .expect(400);
+        .expect(404);
+      contract.assert('get', adminUrl, missing);
+      expect(missing.body.error.code).toBe('NOT_FOUND');
+    }
+    for (const query of [{ format: 'XLSX' }, { format: 'PDF' }, {}]) {
+      const invalid = await api.get(url).set('Cookie', cookies.user).query(query).expect(400);
+      expect(invalid.body.error.code).toBe('VALIDATION_FAILED');
+    }
   });
 });

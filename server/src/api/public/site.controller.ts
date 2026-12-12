@@ -201,6 +201,7 @@ export class SiteService {
             .legalBindingLocales,
         },
         auth: {
+          studentRegistrationEnabled: true,
           minorAgeThreshold: policy.minorAgeThreshold,
           minorPolicy: policy.minorPolicy,
           passwordMinLength: policy.passwordMinLength,

@@ -656,7 +656,7 @@ export class Community {
   }
   private async validatePost(tx: GraphTx, p: Principal, s: Space, input: CommunityPostInputDto) {
     if (input.visibility === 'PUBLIC' && s.tier !== 'PUBLIC')
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { reason: 'SPACE_NOT_PUBLIC' });
     if (input.visibility === 'TEAM' && !(await spaceMembership(tx, s, p.id)))
       throw new BizException('FORBIDDEN');
     if (
@@ -703,7 +703,7 @@ export class Community {
       )
         throw new BizException('FORBIDDEN');
       if (!(await this.access.policies.forDomain(tx, 'community.sponsorship', p.id)).value.boolean)
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'community.sponsorship' });
       await this.orgBilling.access.feature(tx, 'organizations');
       await this.orgBilling.authorize(tx, p, input.sponsorOrgId);
       await this.orgBilling.entitlement(tx, input.sponsorOrgId);
@@ -784,7 +784,7 @@ export class Community {
             },
           })) >= limit
         )
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { key: 'community.orgWeeklyPostLimit' });
       }
       const data = {
         spaceId: space.id,
@@ -942,7 +942,7 @@ export class Community {
             'question_answered',
             '问题已有采纳的回答',
             '可在问题页查看已采纳的回答。',
-            '/learn/community/questions/' + id,
+            '/learn/community/q/' + id,
           );
         await recordActivity(tx, {
           type: 'answer_accepted',

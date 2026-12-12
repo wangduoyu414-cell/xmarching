@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
-import { timelineContent } from '../src/domain/courses/timeline';
+import { Market } from '../src/domain/ecosystem/market';
+import { timelineContent, validMarketTimeline } from '../src/domain/courses/timeline';
 import { MarketDownload } from '../src/domain/ecosystem/market-download';
 import { Files, MARKET_TIMELINE_MAX_BYTES } from '../src/domain/files/files';
 import { MIME_EXT, sniffFile } from '../src/domain/files/sniff';
@@ -154,6 +155,41 @@ test('market JSON upload confirmation reads a valid timeline beyond 64 KiB in fu
 
 test.each([
   ['invalid JSON', Buffer.from('{"bpm":')],
+  ['no beats', Buffer.from(JSON.stringify({ bpm: 120 }))],
+  [
+    'set with no duration',
+    Buffer.from(JSON.stringify({ bpm: 120, sets: [{ id: 'A', count: 0 }] })),
+  ],
+  [
+    'dangling position reference',
+    Buffer.from(JSON.stringify({ ...timeline, sets: [{ id: 'A', count: 8 }] })),
+  ],
+  [
+    'inconsistent counts',
+    Buffer.from(
+      JSON.stringify({
+        ...timeline,
+        segments: [{ type: 'step', from: 0, to: 8, pattern: [{ dir: 'L', counts: 6 }] }],
+      }),
+    ),
+  ],
+  [
+    'fractional beat',
+    Buffer.from(JSON.stringify({ ...timeline, segments: [{ type: 'step', from: 0, to: 7.5 }] })),
+  ],
+  [
+    'over 20,000 beats',
+    Buffer.from(JSON.stringify({ ...timeline, segments: [{ type: 'step', from: 0, to: 20001 }] })),
+  ],
+  [
+    'resale of licensed file',
+    Buffer.from(
+      JSON.stringify({
+        ...timeline,
+        xmarchingLicense: { license: '123', buyer: 'a', team: 'b', season: 'c' },
+      }),
+    ),
+  ],
   ['valid JSON that is not a timeline', Buffer.from(JSON.stringify({ title: 'not a timeline' }))],
 ])('market JSON upload confirmation rejects %s', async (_name, bytes) => {
   const { service, storage, tx } = uploadFixture(bytes);
@@ -165,6 +201,48 @@ test.each([
   expect(tx.file.delete).toHaveBeenCalledWith({ where: { id: 'file' } });
 });
 
+test('market assets admit original private JSON by the owner and recheck existing JSON before publishing', async () => {
+  const bytes = Buffer.from(JSON.stringify(timeline)),
+    { storage } = uploadFixture(bytes);
+  const market = new Market(
+    ...([{}, {}, { storage }, {}, {}, {}] as unknown as ConstructorParameters<typeof Market>),
+  );
+  const file = {
+    id: 'f',
+    objectKey: 'file.json',
+    size: bytes.length,
+    mime: 'application/json',
+    ownerType: 'USER',
+    ownerId: principal.id,
+  };
+  const tx = { file: { findMany: jest.fn().mockResolvedValue([file]) } } as unknown as Parameters<
+    Market['files']
+  >[0];
+  await expect(market.files(tx, ['f'], principal)).resolves.toEqual([file]);
+  await expect(market.files(tx, ['f'], { ...principal, id: 'another' })).rejects.toMatchObject({
+    code: 'FILE_NOT_READY',
+  });
+  await expect(market['reviewFiles'](tx, ['f'])).resolves.toBeUndefined();
+  expect(storage.readRange).toHaveBeenCalledWith(
+    'PRIVATE',
+    'file.json',
+    0,
+    bytes.length - 1,
+    'etag',
+  );
+  const purchased = Buffer.from(
+    JSON.stringify({
+      ...timeline,
+      xmarchingLicense: { license: '123', buyer: 'a', team: 'b', season: 'c' },
+    }),
+  );
+  file.size = purchased.length;
+  storage.headObject.mockResolvedValueOnce({ size: file.size, etag: 'etag2' });
+  storage.readRange.mockResolvedValueOnce(purchased);
+  await expect(market['reviewFiles'](tx, ['f'])).rejects.toMatchObject({
+    code: 'FILE_TYPE_NOT_ALLOWED',
+  });
+});
 test('market JSON upload confirmation rejects files over 2 MiB before reading them', async () => {
   const { service, storage, tx } = uploadFixture(
     Buffer.from(JSON.stringify(timeline)),
@@ -254,6 +332,7 @@ test('purchased JSON download preserves content, adds a strict license and uses 
   expect(xmarchingLicense).toEqual(mark);
   expect(remaining).toEqual(timeline);
   expect(() => timelineContent([], downloaded)).not.toThrow();
+  expect(validMarketTimeline(Buffer.from(JSON.stringify(downloaded)))).toBe(false);
   expect(() =>
     timelineContent([], {
       ...downloaded,

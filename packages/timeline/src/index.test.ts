@@ -58,13 +58,30 @@ describe('expandBeats', () => {
     expect(sheet.beats.map((beat) => beat.index)).toEqual(sheet.beats.map((_, i) => i));
   });
 
-  it('方向的拍数不够时按段的起止补齐', () => {
-    const sheet = expandBeats({
-      bpm: 60,
-      segments: [{ from: 0, to: 10, type: 'exercise', pattern: [{ dir: 'left', counts: 8 }] }],
-    });
-    expect(sheet.beats).toHaveLength(10);
-    expect(sheet.beats[9]).toMatchObject({ index: 9, count: 10 });
+  it('方向总拍数与重复次数须符合本段起止拍', () => {
+    const segment = { from: 0, to: 10, type: 'exercise', pattern: [{ dir: 'left', counts: 5 }] };
+    expect(() => expandBeats({ bpm: 60, segments: [segment] })).toThrow('总拍数');
+    expect(() => expandBeats({ bpm: 60, segments: [{ ...segment, repeat: 1000000000 }] })).toThrow(
+      '重复',
+    );
+    expect(expandBeats({ bpm: 60, segments: [{ ...segment, repeat: 2 }] }).beats).toHaveLength(10);
+    expect(() =>
+      expandBeats({ bpm: 60, segments: [{ ...segment, pattern: [{ dir: 'left', counts: -1 }] }] }),
+    ).toThrow('方向');
+  });
+  it('兼容仅列关键队形的时间轴，保留绝对拍号和 20–300 BPM 边界', () => {
+    const sets = [
+      { id: 'start', count: 0 },
+      { id: 'end', count: 16 },
+    ];
+    expect(parseTimelineV1({ bpm: 20, sets }).totalBeats).toBe(16);
+    expect(parseTimelineV1({ bpm: 300, sets, segments: [] }).totalBeats).toBe(16);
+    expect(() => parseTimelineV1({ bpm: 301, sets })).toThrow('速度');
+    expect(() => parseTimelineV1({ bpm: 60, sets: [{ id: 'A', count: 0 }] })).toThrow('分段');
+    expect(() => parseTimelineV1({ bpm: 60, sets: [{ id: 'A', count: 1.1 }] })).toThrow('拍号');
+    const sheet = expandBeats({ bpm: 60, segments: [{ type: 'exercise', from: 3, to: 6 }] });
+    expect(sheet.beats).toHaveLength(6);
+    expect(sheet.beats[3]).toMatchObject({ index: 3, count: 1 });
   });
 });
 

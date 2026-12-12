@@ -170,7 +170,7 @@ function lensTransform(scene: Scene, lens: Lens): string {
 const segmented = 'flex flex-wrap rounded-btn bg-card shadow-card';
 const segment = (active: boolean) =>
   clsx(
-    'min-h-10 px-3 text-sm transition-colors [&+&]:border-l [&+&]:border-line',
+    'min-h-11 min-w-11 px-3 text-sm transition-colors [&+&]:border-l [&+&]:border-line',
     active
       ? 'font-semibold text-navy shadow-[inset_0_-2px_0_var(--color-navy)]'
       : 'text-muted hover:text-navy',
@@ -185,7 +185,12 @@ const badge =
  * “模拟音效”默认关闭。切换用方形分段控件，选中项底部一道字标蓝粗线。
  */
 export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null }) {
-  const scene = useMemo(() => sceneOf(hero), [hero]);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  // 后台主图失效时一起换回内置图片和标定坐标，避免准星和队形错位。
+  const scene = useMemo(
+    () => sceneOf(hero?.image.url === failedImage ? null : hero),
+    [hero, failedImage],
+  );
   const sets = useMemo(
     () =>
       formations(
@@ -210,7 +215,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
 
   return (
     <section className="container-content grid items-center gap-8 pb-6 pt-8 md:pt-12 lg:grid-cols-[minmax(0,3.3fr)_minmax(0,6.7fr)] lg:gap-10">
-      <div>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         {locale.startsWith('zh') && (
           <p
             lang="en"
@@ -230,7 +235,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
           {t('tagline')
             .split(' · ')
             .map((part, index, parts) => (
-              <span key={part} className="whitespace-nowrap">
+              <span key={part} className="max-w-full">
                 {part}
                 {index < parts.length - 1 && (
                   <span aria-hidden="true" className="ml-2 text-brass">
@@ -256,7 +261,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
         </div>
       </div>
 
-      <figure className="m-0">
+      <figure className="m-0 min-w-0">
         <div
           className={clsx(
             styles.frame,
@@ -272,6 +277,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
               src={scene.src}
               srcSet={scene.srcSet}
               sizes="(min-width: 1024px) 67vw, 100vw"
+              onError={scene === BUILT_IN ? undefined : () => setFailedImage(scene.src)}
               alt={scene.alt ?? t('heroAlt')}
               width={scene.imageWidth}
               height={scene.imageHeight}
@@ -336,7 +342,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
           </span>
         </div>
         <div className="flex items-center justify-between gap-3 border-b border-line py-2 text-xs text-faint">
-          <span className="font-num tracking-wider">
+          <span className="min-w-0 font-num tracking-wider [overflow-wrap:anywhere]">
             {scene.caption ?? t('heroPlate', { year })}
           </span>
           {audioSupported && (
@@ -344,7 +350,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
               type="button"
               aria-pressed={sound}
               onClick={() => setSoundEnabled(!sound)}
-              className="inline-flex items-center gap-2 hover:text-navy"
+              className="-my-2 inline-flex min-h-11 shrink-0 items-center gap-2 hover:text-navy"
             >
               <span
                 aria-hidden="true"
@@ -381,7 +387,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
                 if (drill) setSet(0);
               }}
               className={clsx(
-                'min-h-10 rounded-btn px-3 text-sm shadow-card transition-colors',
+                'min-h-11 rounded-btn px-3 text-sm shadow-card transition-colors',
                 drill ? 'bg-navy font-semibold text-white' : 'bg-card text-ink hover:text-navy',
               )}
             >

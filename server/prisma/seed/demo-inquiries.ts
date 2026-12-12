@@ -31,6 +31,30 @@ export async function seedInquiriesDemo(db: PrismaClient) {
   });
   const registrationId = demoId('inquiry:registration'),
     id = demoId('inquiry:sample');
+  const snapshot = await db.exchangeRateSnapshot.findFirstOrThrow({
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  const memberCount = 30,
+    unitPriceBase = event.priceBase ?? 0,
+    quantity = event.feeUnit === 'PER_PERSON' ? memberCount : 1,
+    subtotalBase = unitPriceBase * quantity;
+  const quote = {
+    feeUnit: event.feeUnit,
+    unitPriceBase,
+    quantity,
+    subtotalBase,
+    discountRate: null,
+    discountSource: 'NONE',
+    finalBase: subtotalBase,
+    display: { currency: 'CNY', amount: subtotalBase },
+    rateSnapshotId: snapshot.id,
+    rateUpdatedAt: snapshot.asOf.toISOString(),
+  };
+  // Older inquiry fixtures used an empty quote. Preserve any edited registration.
+  await db.registration.updateMany({
+    where: { id: registrationId, no: 'DEMO-INQUIRY', quote: { equals: {} } },
+    data: { quote },
+  });
   await db.registration.upsert({
     where: { id: registrationId },
     update: {},
@@ -49,10 +73,10 @@ export async function seedInquiriesDemo(db: PrismaClient) {
       leaderPhoneCountryCode: '+86',
       leaderPhone: '13800000000',
       leaderEmail: 'inquiry@example.test',
-      memberCount: 30,
+      memberCount,
       needInvitationLetter: false,
       attachments: [],
-      quote: {},
+      quote,
       status: 'CONFIRMED',
       locale: 'zh-CN',
       submittedAt: new Date(),

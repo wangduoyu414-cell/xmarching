@@ -6,7 +6,7 @@ import { clsx } from 'clsx';
  */
 export function inputClass(invalid?: boolean, width = 'w-full'): string {
   return clsx(
-    'block rounded border bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-muted/70',
+    'block min-h-11 max-w-full scroll-mt-28 rounded border bg-white px-3 py-2.5 text-base sm:text-[15px] text-ink placeholder:text-muted/70',
     width,
     'transition-colors focus:outline-none focus:ring-2 focus:ring-navy/15',
     'disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted',

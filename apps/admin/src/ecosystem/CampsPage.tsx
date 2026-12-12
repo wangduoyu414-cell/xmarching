@@ -78,7 +78,7 @@ export function CampsPage() {
                   detail: 'challenges/{id}',
                   write: permission,
                   idempotent: true,
-                  columns: ['title', 'kind', 'scopeType', 'startAt', 'endAt', 'status'],
+                  columns: ['title', 'kind', 'bpm', 'scopeType', 'startAt', 'endAt', 'status'],
                   filters: ['kind', 'status'],
                   createPreset: () => ({
                     scopeType: 'PLATFORM',
@@ -89,6 +89,10 @@ export function CampsPage() {
                     kind: ['挑战类型', 'Challenge type'],
                     scopeId: ['范围编号（平台填 PLATFORM）', 'Scope ID (PLATFORM for platform)'],
                     rules: ['挑战规则', 'Challenge rules'],
+                    bpm: [
+                      '合奏速度（每分钟 40–240 拍，默认 80）',
+                      'Tempo (40–240 BPM, default 80)',
+                    ],
                   },
                 }}
                 rowChildren={(c) =>

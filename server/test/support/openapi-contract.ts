@@ -21,7 +21,15 @@ function jsonSchema(value: unknown): unknown {
 export class ResponseContract {
   private readonly ajv = addFormats(new Ajv({ allErrors: true, strict: false }));
   private readonly validators = new Map<string, ValidateFunction>();
-  constructor(private readonly doc: OpenAPIObject) {}
+  private readonly components: unknown;
+  constructor(private readonly doc: OpenAPIObject) {
+    // Thousands of shared DTOs only need conversion once per OpenAPI document.
+    this.components = jsonSchema(doc.components);
+    this.ajv.addFormat('matching-file', {
+      type: 'string',
+      validate: (value: string) => value.length > 0 && value.length <= 64,
+    });
+  }
   assert(
     method: string,
     url: string,
@@ -60,12 +68,17 @@ export class ResponseContract {
     if (!validate) {
       validate = this.ajv.compile({
         ...(jsonSchema(schema) as object),
-        components: jsonSchema(this.doc.components),
+        components: this.components,
       });
       this.validators.set(key, validate);
     }
     if (!validate(response.body))
-      throw new Error(`${key} violates OpenAPI: ${this.ajv.errorsText(validate.errors)}`);
+      throw new Error(
+        `${key} violates OpenAPI: ${this.ajv.errorsText(validate.errors)} ${(validate.errors ?? [])
+          .filter((e) => e.keyword === 'additionalProperties')
+          .map((e) => e.params.additionalProperty)
+          .join(', ')}`,
+      );
   }
 }
 export function contractRequest(app: INestApplication) {

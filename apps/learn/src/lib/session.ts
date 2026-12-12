@@ -21,7 +21,8 @@ async function fetchMe(): Promise<Me | null> {
   try {
     const me = await call(() => api.GET('/api/v1/me'));
     setSignedInHint(true);
-    return me;
+    // 学堂遵循服务端的未满 18 周岁业务规则，官网保留注册声明年龄口径。
+    return { ...me, isMinor: me.policyMinor ?? me.isMinor };
   } catch (error) {
     if (isUnauthenticated(error)) {
       setSignedInHint(false);
@@ -71,6 +72,21 @@ const defaultSiteLocale = () => 'zh-cn';
 /** 当前官网语言前缀（SSR 默认 zh-cn，客户端同步读取 NEXT_LOCALE Cookie） */
 export function useSiteLocale(): string {
   return useSyncExternalStore(noopSubscribe, readSiteLocaleCookie, defaultSiteLocale);
+}
+
+/** 顶栏只保留完成该页操作所需的查询参数，不转发任意 URL 或令牌。 */
+export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'>) {
+  const keys: Record<string, string[]> = {
+    '/children/bind': ['child', 'code'],
+    '/opportunities': ['apply', 'opportunityId', 'tab'],
+    '/messages': ['tab', 'chat'],
+  };
+  const kept = new URLSearchParams();
+  for (const key of keys[path] ?? []) {
+    const value = query.get(key);
+    if (value) kept.set(key, value);
+  }
+  return kept.size ? path + '?' + kept.toString() : path;
 }
 
 /** 登录、注册都在官网；登录后回到学堂当前页 */

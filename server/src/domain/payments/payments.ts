@@ -1,3 +1,4 @@
+import { requireStudentName } from '../auth/account-state';
 import { PlatformFinance } from '../../infra/platform-finance';
 import { funding } from '../../infra/platform-finance-types';
 import { MarketOrders } from '../ecosystem/market-orders';
@@ -222,6 +223,12 @@ export class Payments implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         const b = await this.lockBusiness(tx, type, id, req);
+        requireStudentName(
+          await tx.user.findUniqueOrThrow({
+            where: { id: req.principal!.id },
+            select: { username: true, realName: true },
+          }),
+        );
         if ((await this.consents.pending(req.principal!.id, lang, tx)).length)
           throw new BizException('CONSENT_REQUIRED');
         if (

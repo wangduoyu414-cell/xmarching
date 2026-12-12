@@ -449,7 +449,17 @@ describe('learning access: codes, group seats, consent and payment receipts', ()
       ),
     ).toBe(true);
     await http(users[4], 'get', `learn-orders/${o.id}`).expect(404);
-    await http(users[5], 'post', `learn-orders/${o.id}/pay`, { method: 'MOCK' }, ios).expect(403);
+    const denied = await http(
+      users[5],
+      'post',
+      `learn-orders/${o.id}/pay`,
+      { method: 'MOCK' },
+      ios,
+    ).expect(403);
+    expect(denied.body.error).toMatchObject({
+      code: 'POLICY_DENIED',
+      details: { key: 'pay.iosWechatHidePrice' },
+    });
     const payment = (
       await http(users[5], 'post', `learn-orders/${o.id}/pay`, { method: 'MOCK' }).expect(200)
     ).body.data;
@@ -520,6 +530,27 @@ describe('learning access: codes, group seats, consent and payment receipts', ()
         guardianConsentId: consent.id,
       }).expect(200)
     ).body.data;
+    const approvals = (await http(users[0], 'get', 'me/guardian-requests').expect(200)).body.data;
+    expect(approvals).toContainEqual(expect.objectContaining({ id: consent.id, consumed: true }));
+    const before = await db.client.user.findUniqueOrThrow({
+      where: { id: users[0] },
+      select: { username: true, realName: true },
+    });
+    try {
+      await db.client.user.update({
+        where: { id: users[0] },
+        data: { username: ('student_' + users[0]).toLowerCase(), realName: null },
+      });
+      const incomplete = await http(users[0], 'post', `learn-orders/${o.id}/pay`, {
+        method: 'MOCK',
+      }).expect(422);
+      expect(incomplete.body.error).toMatchObject({
+        code: 'PROFILE_INCOMPLETE',
+        details: { fields: ['realName'] },
+      });
+    } finally {
+      await db.client.user.update({ where: { id: users[0] }, data: before });
+    }
     const paidAt = new Date().toISOString();
     const paid = (
       await http(admin, 'post', `learn-orders/${o.id}/confirm-offline`, {

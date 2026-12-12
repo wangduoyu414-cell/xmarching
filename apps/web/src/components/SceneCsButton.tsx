@@ -24,7 +24,7 @@ export function SceneCsButton({
   const item = items.find((c) => Boolean(c.contactUrl));
   if (!item || !item.contactUrl) return null;
 
-  const showSoftPrompt = Boolean(item.softPromptAllowed && !me?.isMinor);
+  const showSoftPrompt = Boolean(item.softPromptAllowed && !(me?.policyMinor ?? me?.isMinor));
 
   return (
     <div className={`space-y-1.5 ${className}`.trim()}>

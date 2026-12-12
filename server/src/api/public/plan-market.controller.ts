@@ -283,8 +283,7 @@ export class PlanMarketPublicController {
             {
               ...input,
               returnUrl:
-                input.returnUrl ??
-                new URL('/learn/market/licenses', this.env.get('WEB_ORIGIN')).href,
+                input.returnUrl ?? new URL('/learn/market', this.env.get('WEB_ORIGIN')).href,
             },
             this.env,
           ),

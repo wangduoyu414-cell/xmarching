@@ -85,7 +85,7 @@ export class MatchingAccess {
         (await this.policies.forDomain(tx, 'matching.requestCreate', p.id, scope)).value.choice !==
         'VERIFIED_MANAGERS'
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'matching.requestCreate' });
       if (type === 'PERSON' && !(await this.professional(tx, p.id)))
         throw new BizException('FORBIDDEN');
       if (

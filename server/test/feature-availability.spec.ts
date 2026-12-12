@@ -41,8 +41,8 @@ test('hard dependencies: im/companion across flag on/off x provider connected/di
   }
 });
 
-test('soft dependency: market/commercial stay available without PAYMENT, only listed as missing', () => {
-  for (const key of ['market', 'commercial'] as const) {
+test('learning, market and commercial stay available without payment', () => {
+  for (const key of ['market', 'commercial', 'learning'] as const) {
     expect(featureAvailability(key, true, allOff)).toEqual({
       available: true,
       missingProviders: ['PAYMENT'],
@@ -63,7 +63,7 @@ test('soft dependency: market/commercial stay available without PAYMENT, only li
 
 test('features without dependencies (incl. live) depend only on enabled', () => {
   for (const key of Object.keys(FEATURE_DEFAULTS) as FeatureKey[]) {
-    if (['im', 'companion', 'market', 'commercial'].includes(key)) continue;
+    if (['im', 'companion', 'market', 'commercial', 'learning'].includes(key)) continue;
     expect(featureAvailability(key, true, allOff)).toEqual({ available: true });
     expect(featureAvailability(key, false, allOn)).toEqual({
       available: false,

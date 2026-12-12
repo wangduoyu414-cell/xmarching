@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
 import { reportActivityEvent } from '@/lib/activity';
-import { api, call } from '@/lib/client';
-import { useMe } from '@/lib/session';
+import { api, call, errorText } from '@/lib/client';
+import { useMe, useSiteLocale } from '@/lib/session';
+import { notificationHref } from './links';
 
 const TIME = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric',
@@ -18,36 +19,48 @@ const TIME = new Intl.DateTimeFormat('zh-CN', {
 function useNotifications() {
   const { me } = useMe();
   return useQuery({
-    queryKey: ['notifications'],
+    queryKey: ['notifications', me?.id],
     queryFn: () =>
       call(() => api.GET('/api/v1/me/notifications', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
   });
 }
 
-export function ReadAllButton() {
+function useReadNotifications() {
   const queryClient = useQueryClient();
-  const readAll = useMutation({
-    mutationFn: () => call(() => api.POST('/api/v1/me/notifications/read', { body: {} })),
+  return useMutation({
+    mutationFn: (id?: string) =>
+      call(() =>
+        api.POST('/api/v1/me/notifications/read', {
+          keepalive: true,
+          body: id ? { ids: [id] } : { all: true },
+        }),
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['unread'] });
     },
   });
+}
+
+export function ReadAllButton() {
+  const readAll = useReadNotifications();
   return (
     <button
       type="button"
-      onClick={() => readAll.mutate()}
+      onClick={() => readAll.mutate(undefined)}
       disabled={readAll.isPending}
       className="h-11 px-3 text-sm font-semibold text-navy"
     >
-      全部已读
+      {readAll.isError ? '操作失败，重试' : readAll.isPending ? '标记中…' : '全部已读'}
     </button>
   );
 }
 
 export function NotificationList() {
   const list = useNotifications();
+  const read = useReadNotifications();
+  const locale = useSiteLocale();
   if (list.isPending) return <Skeleton />;
   if (list.isError) return <ErrorState error={list.error} retry={() => void list.refetch()} />;
   if (!list.data.items.length)
@@ -60,7 +73,13 @@ export function NotificationList() {
     );
   return (
     <ul className="divide-y divide-line bg-white">
+      {read.isError && (
+        <li className="px-4 py-2 text-sm text-zhu" role="alert">
+          {errorText(read.error)}
+        </li>
+      )}
       {list.data.items.map((item) => {
+        const href = notificationHref(item.link, locale);
         const inner = (
           <>
             <span
@@ -82,6 +101,7 @@ export function NotificationList() {
           </>
         );
         const reportClick = () => {
+          if (!item.readAt) read.mutate(item.id);
           const isDigest = item.key.toLowerCase().includes('digest');
           reportActivityEvent({
             type: isDigest ? 'digest_opened' : 'notification_clicked',
@@ -92,9 +112,9 @@ export function NotificationList() {
         };
         return (
           <li key={item.id}>
-            {item.link ? (
+            {href ? (
               <a
-                href={item.link}
+                href={href}
                 onClick={reportClick}
                 className="flex gap-3 px-4 py-3.5 active:bg-surface"
               >

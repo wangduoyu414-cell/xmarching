@@ -22,6 +22,7 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
     contract: ResponseContract;
   const teacher = ulid(),
     student = ulid(),
+    observer = ulid(),
     outsider = ulid(),
     admin = ulid(),
     role = ulid(),
@@ -90,7 +91,7 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
       },
     });
     await db.client.adminRole.create({ data: { adminId: admin, roleId: role } });
-    for (const id of [teacher, student, outsider])
+    for (const id of [teacher, student, observer, outsider])
       await db.client.user.create({
         data: {
           id,
@@ -115,16 +116,17 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
         status: 'DRAFT',
       },
     });
-    await db.client.teamMember.create({
-      data: {
-        id: ulid(),
-        teamId: team,
-        userId: student,
-        role: 'MEMBER',
-        status: 'CONFIRMED',
-        joinMethod: 'INVITED',
-      },
-    });
+    for (const member of [student, observer])
+      await db.client.teamMember.create({
+        data: {
+          id: ulid(),
+          teamId: team,
+          userId: member,
+          role: 'MEMBER',
+          status: 'CONFIRMED',
+          joinMethod: 'INVITED',
+        },
+      });
     await db.client.scopeRole.create({
       data: {
         id: ulid(),
@@ -142,6 +144,7 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
         title: '云乐团测试',
         kind: 'CLOUD_BAND',
         rules: '私密试奏',
+        bpm: 120,
         scopeType: 'TEAM',
         scopeId: team,
         startAt: new Date(Date.now() - 60000),
@@ -186,7 +189,7 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
     }
     await app.init();
     contract = new ResponseContract(document(app));
-    for (const id of [teacher, student, outsider, admin]) {
+    for (const id of [teacher, student, observer, outsider, admin]) {
       cookies[id] = [];
       await app.get(Sessions).issue(
         id === admin ? 'admin' : 'user',
@@ -216,9 +219,11 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
       await db.client.scopeRole.deleteMany({ where: { scopeId: team } });
       await db.client.team.deleteMany({ where: { id: team } });
       await db.client.userSession.deleteMany({
-        where: { userId: { in: [teacher, student, outsider] } },
+        where: { userId: { in: [teacher, student, observer, outsider] } },
       });
-      await db.client.user.deleteMany({ where: { id: { in: [teacher, student, outsider] } } });
+      await db.client.user.deleteMany({
+        where: { id: { in: [teacher, student, observer, outsider] } },
+      });
       await db.client.auditLog.deleteMany({ where: { ua: run } });
       await db.client.adminSession.deleteMany({ where: { adminId: admin } });
       await db.client.adminRole.deleteMany({ where: { roleId: role } });
@@ -237,6 +242,7 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
         fileId: file,
         rightsConfirmed: true,
         note: '原文，保留。',
+        suggestedOffsetMs: -200,
       },
       idem = randomUUID();
     await http(student, 'get', 'files/' + file + '/url').expect(404);
@@ -244,12 +250,17 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
     await http(student, 'post', 'cloud-band-tracks', { ...input, rightsConfirmed: false }).expect(
       403,
     );
+    for (const suggestedOffsetMs of [5001, -5001, 0.2]) {
+      await http(student, 'post', 'cloud-band-tracks', { ...input, suggestedOffsetMs }).expect(400);
+    }
     const t = (await http(student, 'post', 'cloud-band-tracks', input, idem).expect(200)).body.data;
     expect(
       (await http(student, 'post', 'cloud-band-tracks', input, idem).expect(200)).body.data.id,
     ).toBe(t.id);
     expect(t.displayName).toBe('未**');
     expect(t.note).toBe(input.note);
+    expect(t.suggestedOffsetMs).toBe(-200);
+    expect(t.offsetMs).toBe(0);
     expect(t.fileId).toBeUndefined();
     await http(outsider, 'get', 'cloud-band-tracks/' + t.id + '/media').expect(403);
     await http(student, 'patch', 'cloud-band-tracks/' + t.id, {
@@ -276,7 +287,35 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
     expect(
       (await http(teacher, 'get', 'cloud-band-mixes/' + m.id).expect(200)).body.data.status,
     ).toBe('READY');
-    await http(student, 'get', 'cloud-band-mixes/' + m.id + '/media').expect(403);
+    await http(student, 'post', 'cloud-band-mixes', render).expect(403);
+    const read = 'cloud-band-mixes/' + m.id;
+    for (const [actor, canManage, canViewMixes] of [
+      [teacher, true, true],
+      [student, false, true],
+      [observer, false, false],
+    ] as const) {
+      expect(
+        (await http(actor, 'get', 'cloud-band-access/' + challenge).expect(200)).body.data,
+      ).toMatchObject({
+        canManage,
+        canViewMixes,
+        canSubmit: actor === observer,
+        maxDurationSeconds: expect.any(Number),
+      });
+      const list = (
+        await http(actor, 'get', 'cloud-band-mixes?challengeId=' + challenge).expect(200)
+      ).body.data;
+      expect(list.total).toBe(canViewMixes ? 1 : 0);
+    }
+    for (const actor of [observer, outsider]) {
+      await http(actor, 'get', read).expect(403);
+      await http(actor, 'get', read + '/media').expect(403);
+    }
+    await http(student, 'get', read).expect(200);
+    await http(student, 'get', read + '/media')
+      .set('Range', 'bytes=0-31')
+      .expect(206);
+
     const media = await http(teacher, 'get', 'cloud-band-mixes/' + m.id + '/media')
       .set('Range', 'bytes=0-31')
       .expect(206);
@@ -297,6 +336,7 @@ describe('cloud-band contribution, private real mix and withdrawal', () => {
     await http(student, 'post', 'cloud-band-tracks/' + t.id + '/withdraw', {
       version: selected.version,
     }).expect(200);
+    await http(student, 'get', read + '/media').expect(403);
     await http(admin, 'get', 'cloud-band-mixes/' + m.id + '/media').expect(404);
     await http(student, 'get', 'cloud-band-tracks/' + t.id + '/media').expect(404);
     await db.client.featureFlag.update({ where: { key: 'cloudBand' }, data: { enabled: false } });

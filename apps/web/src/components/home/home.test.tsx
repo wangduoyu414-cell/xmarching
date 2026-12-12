@@ -1,0 +1,150 @@
+import { renderToReadableStream } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import HomePage from '../../app/[locale]/page';
+
+const data = vi.hoisted(() => ({ home: vi.fn(), season: vi.fn() }));
+vi.mock('@/lib/api', () => ({
+  getSite: async () => ({
+    currentSeason: { year: 2027 },
+    features: { eventOnlineRegistration: true },
+  }),
+  getHome: data.home,
+  getCurrentSeason: data.season,
+}));
+vi.mock('next-intl/server', () => ({ setRequestLocale: () => {} }));
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  useLocale: () => 'zh-CN',
+  useFormatter: () => ({}),
+}));
+vi.mock('@/lib/jinbao', () => ({ JINBAO_2026_ID: 'partner' }));
+vi.mock('@/lib/stadium-sound', () => ({
+  useSoundEnabled: () => false,
+  useSoundSupported: () => false,
+}));
+vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
+vi.mock('@/i18n/href', () => ({ localPath: (path: string) => path }));
+vi.mock('@/lib/account-rules', () => ({}));
+vi.mock('@/lib/legal', () => ({}));
+vi.mock('@/components/brand/PageSkeleton', () => ({ PageSkeleton: () => <div>Loading</div> }));
+// Render the real hero, carousel and doors. Isolate only the data-heavy lower sections.
+vi.mock('@/components/home/StandHero', () => import('./StandHero'));
+vi.mock('@/components/home/FocusCarousel', () => import('./FocusCarousel'));
+vi.mock('@/components/home/ContentDoors', () => import('./ContentDoors'));
+vi.mock('@/components/home/UpcomingEvents', () => ({
+  UpcomingEvents: ({ events }: { events: { id: string }[] }) => (
+    <p>{'Events-' + events.map((e) => e.id).join(',')}</p>
+  ),
+}));
+vi.mock('@/components/home/SeasonReview', () => ({ SeasonReview: () => <p>Review</p> }));
+vi.mock('@/components/home/LatestNews', () => ({ LatestNews: () => <p>News</p> }));
+vi.mock('@/components/home/EducationGlimpse', () => ({ EducationGlimpse: () => <p>Education</p> }));
+vi.mock('@/components/home/StoryTimeline', () => ({ StoryTimeline: () => <p>Story</p> }));
+vi.mock('@/components/home/HallGlimpse', () => ({ HallGlimpse: () => <p>Hall</p> }));
+vi.mock('@/components/home/Partners', () => ({ Partners: () => <p>Partners</p> }));
+
+function fixture() {
+  return {
+    banners: ['first', 'second'].map((id) => ({
+      id,
+      title: id,
+      imagePc: { url: '/' + id + '.jpg', alt: id },
+      imageMobile: { url: '/' + id + '-mobile.jpg' },
+      link: { type: 'NONE' },
+    })),
+    featuredExperts: [],
+    upcomingEvents: [{ id: 'upcoming' }],
+    partners: [],
+  };
+}
+
+const render = () =>
+  renderToReadableStream(
+    <html>
+      <body>
+        <main>
+          <HomePage params={Promise.resolve({ locale: 'zh-CN' })} />
+        </main>
+      </body>
+    </html>,
+  );
+async function markup() {
+  const stream = await render();
+  await stream.allReady;
+  return new Response(stream).text();
+}
+
+describe('日场首页', () => {
+  beforeEach(() => {
+    data.home.mockResolvedValue(fixture());
+    data.season.mockResolvedValue(null);
+  });
+  it('看台、轮播、五个门头和后续栏目保持原有顺序，首帧不请求隐藏轮播图', async () => {
+    const html = await markup();
+    const anchors = [
+      '<h1',
+      'XMarching',
+      '/art/scenes/x-field.webp',
+      '/first.jpg',
+      ...['events', 'academy', 'community', 'experts', 'about'].map(
+        (door) => '/art/doors/' + door + '.webp',
+      ),
+      'Events-upcoming',
+      '>Review<',
+      '>News<',
+      '>Education<',
+      '>Story<',
+      '>Hall<',
+      '>Partners<',
+    ];
+    let last = -1;
+    for (const name of anchors) {
+      const current = html.indexOf(name, last + 1);
+      expect(current, name).toBeGreaterThan(last);
+      last = current;
+    }
+    expect(html).toContain('fetchPriority="high"');
+    expect(html).toContain('x-field-800.webp 800w');
+    expect(html).not.toContain('/second.jpg');
+    expect(html).toContain('aria-pressed="true"');
+  });
+  it('季历响应慢时先送出完整看台，拿到数据后再补合作信息', async () => {
+    let finish!: () => void;
+    data.season.mockImplementation(
+      () =>
+        new Promise<null>((resolve) => {
+          finish = () => resolve(null);
+        }),
+    );
+    const stream = await render();
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let first = '';
+    while (!first.includes('XMarching')) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      first += decoder.decode(chunk.value);
+    }
+    finish();
+    await stream.allReady;
+    reader.releaseLock();
+    expect(first).toContain('XMarching');
+  });
+  it('季历失败时仍展示全部入口与其他模块', async () => {
+    data.home.mockResolvedValue({ ...fixture(), upcomingEvents: [] });
+    data.season.mockRejectedValue(new Error('offline'));
+    const html = await markup();
+    expect(html).toContain('eventsAll');
+    expect(html).toContain('>Partners<');
+  });
+  it('只将最近的三场已结束赛事补入无新场次的首页', async () => {
+    data.home.mockResolvedValue({ ...fixture(), upcomingEvents: [] });
+    const events = [1, 5, 3, 2, 4].map((id) => ({
+      id,
+      phase: id === 5 ? 'ONGOING' : 'ENDED',
+      endAt: '2026-12-0' + id,
+    }));
+    data.season.mockResolvedValue({ quarters: [{ events }] });
+    expect(await markup()).toContain('Events-4,3,2');
+  });
+});

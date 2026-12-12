@@ -1,11 +1,11 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Bell, BellRing, CalendarPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { usePathname, useRouter } from '@/i18n/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { googleCalendarUrl, icsFile, type CalendarEntry } from '@/lib/calendar';
 import { api, call } from '@/lib/client';
 import { useMe } from '@/lib/session';
@@ -13,6 +13,24 @@ import { useErrorText } from '../account/errors';
 
 export const followKey = (eventId: string, userId: string | null) =>
   ['event-follow', eventId, userId] as const;
+
+/** Keep the registration number out of the shareable event URL. */
+export function RegistrationReturn({ eventId }: { eventId: string }) {
+  const t = useTranslations('registration');
+  const { me } = useMe();
+  const { data: no } = useQuery<string>({
+    queryKey: ['event-registration-return', me?.id, eventId],
+    queryFn: skipToken,
+  });
+  return me && no ? (
+    <Link
+      className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline"
+      href={`/me/registrations/${no}#schedule-changes`}
+    >
+      {t('scheduleBack')}
+    </Link>
+  ) : null;
+}
 
 /**
  * 关注赛事（11 月调整）：关注后开报、截止前按通知设置提醒。没登录的先去登录，登录后回到原页面。

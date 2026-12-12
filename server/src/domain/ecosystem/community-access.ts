@@ -113,7 +113,7 @@ export class CommunityAccess {
         setting === 'SECTION_REVIEW' &&
         (s.kind !== 'SECTION' || !(await spaceMembership(tx, s, p.id))))
     )
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { key: 'community.publicPost' });
   }
   async unsanctioned(tx: GraphTx, userId: string, spaceId?: string) {
     if (await hasActiveSpaceSanction(tx, userId, spaceId)) throw new BizException('FORBIDDEN');
@@ -130,7 +130,7 @@ export class CommunityAccess {
     const value = (await this.policies.forDomain(tx, 'community.adultReplyToMinor', authorId)).value
       .choice;
     if (value === 'OFF' || (value !== 'ON' && !(await certifiedCommunityUser(tx, p.id))))
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { key: 'community.adultReplyToMinor' });
   }
   async snapshot(tx: GraphTx, p: Principal) {
     const snapshot = await this.identity.snapshot(p, tx);

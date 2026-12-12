@@ -2,18 +2,20 @@ import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { OkDto } from '../../common/response.dto';
 import {
   AdminMeDto,
+  AdminSessionDto,
   AdminLoginResultDto,
   MfaRequiredDto,
   TotpSetupDto,
 } from '../../domain/auth/response.dto';
 import { auditActor, TransactionalAudit } from '../../common/audit';
-import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AdminAuth } from '../../domain/auth/admin-auth';
 import { Sessions } from '../../domain/auth/sessions';
 import { LoginDto, MfaDto, PasswordDto, CodeDto } from '../../domain/auth/dto';
 import { Public, AdminAudience } from '../../common/security';
+import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { RateLimit } from '../../common/redis-tools';
 @ApiTags('Admin authentication')
@@ -62,6 +64,16 @@ export class AdminAuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.sessions.logout(req.principal!, res);
+  }
+  @Public()
+  @Get('session')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiDataResponse(AdminSessionDto)
+  async session(@Req() req: HttpRequest) {
+    if (req.principal) return { admin: await this.auth.me(req.principal.id) };
+    // 仅在存在续期凭据时触发客户端原有的单次刷新流程。
+    if (req.cookies?.xm_admin_rt) throw new BizException('UNAUTHENTICATED');
+    return { admin: null };
   }
   @ApiDataResponse(AdminMeDto)
   @Get('me')

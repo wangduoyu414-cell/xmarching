@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { mediaMs, nextToReview, PLAYBACK_RATES, savedRate, saveRate } from './review-flow';
+import {
+  latestAttempts,
+  mediaMs,
+  nextToReview,
+  PLAYBACK_RATES,
+  savedRate,
+  saveRate,
+} from './review-flow';
 import { anchorActive } from './shapes';
+
+it('分组时每人每个作业只保留最新一版，优先复核重交，不把首交退回重复算入待办', () => {
+  const old = {
+    id: 'a',
+    userId: '1',
+    homeworkId: 'h',
+    status: 'RETURNED',
+    attempt: 1,
+    submittedAt: '01',
+  };
+  const retry = { ...old, id: 'b', status: 'SUBMITTED', attempt: 2, submittedAt: '03' };
+  const first = { ...old, id: 'c', status: 'SUBMITTED', userId: '2', submittedAt: '02' };
+  const another = { ...old, id: 'd', homeworkId: 'other' };
+  const records = latestAttempts([first, retry, old, another]);
+  expect(records.map((row) => row.id)).toEqual(['b', 'c', 'd']);
+  expect(nextToReview(records, old)).toBe('b');
+  expect(nextToReview(records, retry)).toBe('c');
+});
 
 describe('mediaMs：标注时间按媒体时间计，不受倍速影响', () => {
   it('秒换成整数毫秒，异常值记为 0', () => {

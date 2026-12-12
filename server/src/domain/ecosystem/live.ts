@@ -667,7 +667,10 @@ export class Live implements OnApplicationBootstrap {
       const r = await this.host(tx, p, id);
       this.active(r);
       this.version(r, input.version);
-      if (input.kind !== 'NONE') {
+      if (input.kind === 'DEMO' && input.resourceId != null)
+        throw new BizException('VALIDATION_FAILED');
+      const bound = input.kind === 'TIMELINE' || input.kind === 'LESSON';
+      if (bound) {
         const timeline =
           input.kind === 'TIMELINE'
             ? await tx.lessonTimeline.findFirst({
@@ -685,7 +688,7 @@ export class Live implements OnApplicationBootstrap {
       }
       const presentation = {
         kind: input.kind,
-        ...(input.kind !== 'NONE' ? { resourceId: input.resourceId } : {}),
+        ...(bound ? { resourceId: input.resourceId } : {}),
         positionSeconds: input.positionSeconds,
         playing: input.playing,
         serverAt: new Date().toISOString(),

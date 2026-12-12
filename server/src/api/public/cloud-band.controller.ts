@@ -21,6 +21,7 @@ import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { Idempotency } from '../../common/redis-tools';
 import { CloudBand } from '../../domain/courses/cloud-band';
 import {
+  CloudAccessDto,
   CloudMixCreateDto,
   CloudMixDto,
   CloudQueryDto,
@@ -36,6 +37,14 @@ export class CloudBandPublicController {
     private readonly service: CloudBand,
     private readonly idem: Idempotency,
   ) {}
+  @Get('cloud-band-access/:id')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'CloudBandPublicController_access' })
+  @ApiExtension('x-implementation', 'implemented')
+  @ApiDataResponse(CloudAccessDto)
+  access(@Req() req: HttpRequest, @Param('id') id: string) {
+    return this.service.permissions(req.principal!, id);
+  }
   @Get('cloud-band-tracks')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'CloudBandPublicController_tracks' })

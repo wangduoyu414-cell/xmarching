@@ -140,6 +140,7 @@ export const POLICY_DENIED_FALLBACK =
 
 /** 其他“有原因”的错误码：不再一律说“没有权限” */
 const CODE_TEXT: Record<string, string> = {
+  PROFILE_INCOMPLETE: '请先补充真实姓名。',
   CONSENT_REQUIRED: '需要先同意最新版本的用户协议，才能继续。',
   MINOR_CONSENT_REQUIRED: '未成年人需要先绑定家长，并取得家长同意。',
   GUARDIAN_CONSENT_REQUIRED: '这项操作需要家长同意。',

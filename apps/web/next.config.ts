@@ -14,6 +14,7 @@ const config: NextConfig = {
   output: 'standalone',
   transpilePackages: ['@xmarching/api-types', '@xmarching/community-ui', '@xmarching/image-editor'],
   poweredByHeader: false,
+  staticPageGenerationTimeout: 240,
   async rewrites() {
     // afterFiles：先匹配本应用自己的路由（如 /api/revalidate），没有再转发给后端
     return {

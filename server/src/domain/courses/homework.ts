@@ -1,7 +1,8 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
+import { isDeepStrictEqual } from 'node:util';
 import { AuditActor } from '../../common/audit';
-import { decrypt, encrypt } from '../../common/crypto';
+import { decrypt, encrypt, sha256 } from '../../common/crypto';
 import { BizException } from '../../common/errors/biz.exception';
 import { resolveText } from '../../common/i18n';
 import { pageResult, PaginationDto } from '../../common/pagination';
@@ -18,20 +19,46 @@ import {
   HomeworkInputDto,
   HomeworkPatchDto,
   HomeworkSubmissionInputDto,
+  HomeworkTimingDto,
 } from '../ecosystem/learning.dto';
-import { EcosystemPolicies } from '../ecosystem/policies';
+import { HomeworkRecordingAccess, userKey } from './homework-recording-access';
 import { schoolNotice, schoolRecord } from '../ecosystem/school-access';
 import { Files } from '../files/files';
 import { beijingDay } from './checkin-rules';
-import { homeworkAnchor, homeworkExpiry } from './homework-rules';
 import {
+  homeworkAlignment,
+  homeworkAnchor,
+  homeworkExpiry,
+  homeworkFollowUp,
+  homeworkOriginalTiming,
+  homeworkTarget,
+} from './homework-rules';
+import { PlanAnchorDto, PlanVersionDto } from '../ecosystem/shared.dto';
+import {
+  HomeworkConfirmOfflineInputDto,
   HomeworkQueryDto,
   HomeworkReturnInputDto,
+  HomeworkRecheckInputDto,
+  HomeworkFollowUpInputDto,
   HomeworkReviewInputDto,
   HomeworkSubmissionQueryDto,
 } from './homework.dto';
 
-const submissionView = (s: HomeworkSubmission, userName?: string, homeworkTitle?: string) => ({
+const sourceKey = (homeworkId: string, s: { fileId?: string | null; checkInId?: string | null }) =>
+  sha256([homeworkId, s.fileId ?? '', s.checkInId ?? ''].join(':'));
+const duration = (s: HomeworkSubmission) => (s.vodProvider === 'MOCK' ? null : s.durationSec);
+const submissionLink = (h: Homework, s: HomeworkSubmission, commentId?: string | null) =>
+  '/learn/homework/' +
+  h.id +
+  '?submissionId=' +
+  s.id +
+  (commentId ? '&commentId=' + commentId : '');
+const submissionView = (
+  s: HomeworkSubmission,
+  userName?: string,
+  homework?: Pick<Homework, 'scopeId' | 'scopeType' | 'title' | 'sectionCode'>,
+  showReview = true,
+) => ({
   id: s.id,
   homeworkId: s.homeworkId,
   attempt: s.attempt,
@@ -39,7 +66,18 @@ const submissionView = (s: HomeworkSubmission, userName?: string, homeworkTitle?
   ...(s.returnReason ? { returnReason: s.returnReason } : {}),
   userId: s.userId,
   userName,
-  homeworkTitle,
+  homeworkTitle: homework?.title,
+  scopeId: homework?.scopeId,
+  scopeType: homework?.scopeType,
+  ...(homework?.sectionCode ? { sectionCode: homework.sectionCode } : {}),
+  ...(showReview && s.primaryCommentId && s.attempt === 1
+    ? { primaryCommentId: s.primaryCommentId }
+    : {}),
+  ...(showReview && s.originalTiming ? { originalTiming: s.originalTiming } : {}),
+  ...(showReview && s.outcome ? { outcome: s.outcome } : {}),
+  ...(showReview && s.followUp ? { followUp: s.followUp } : {}),
+  ...(showReview && s.recheckedAt ? { recheckedAt: s.recheckedAt.toISOString() } : {}),
+  ...(showReview && s.resolvedAt ? { resolvedAt: s.resolvedAt.toISOString() } : {}),
   version: s.version,
   status: s.status,
   mediaStatus: s.retainUntil <= new Date() ? 'EXPIRED' : s.mediaStatus,
@@ -56,7 +94,7 @@ const submissionView = (s: HomeworkSubmission, userName?: string, homeworkTitle?
 export class HomeworkService implements OnApplicationBootstrap {
   constructor(
     private readonly access: GraphAccess,
-    private readonly policies: EcosystemPolicies,
+    private readonly recording: HomeworkRecordingAccess,
     private readonly files: Files,
     private readonly providers: Providers,
     private readonly jobs: Jobs,
@@ -72,53 +110,134 @@ export class HomeworkService implements OnApplicationBootstrap {
   private run<T>(p: Principal, write: boolean, fn: (tx: GraphTx) => Promise<T>) {
     return this.access.run(p, fn, 'ecosystem_learning', write, 'learning');
   }
-  private async rules(tx: GraphTx, h: Pick<Homework, 'scopeType' | 'scopeId'>) {
-    const policy = await this.policies.forScope(
-      tx,
-      'homework.video',
-      h.scopeType === 'CAMP'
-        ? { scopeType: 'PLATFORM', scopeId: 'PLATFORM' }
-        : { scopeType: 'TEAM', scopeId: h.scopeId },
-    );
-    const values = Object.fromEntries(policy.value.fields!.map((r) => [r.key, r.value]));
-    return {
-      enabled: values.enabled === 'true',
-      retentionDays: Number(values.retentionDays),
-      viewers: String(values.viewers),
-    };
-  }
-  private async managed(tx: GraphTx, p: Principal, h: Pick<Homework, 'scopeType' | 'scopeId'>) {
-    if (h.scopeType === 'CAMP') return this.access.campAllowed(tx, p, h.scopeId);
-    return this.access.teamAllowed(tx, p, h.scopeId);
-  }
   private async requireTeacher(
     tx: GraphTx,
     p: Principal,
     h: Pick<Homework, 'scopeType' | 'scopeId'>,
   ) {
-    if (!(await this.managed(tx, p, h))) throw new BizException('FORBIDDEN');
+    if (!(await this.recording.managed(tx, p, h))) throw new BizException('FORBIDDEN');
   }
-  private async member(tx: GraphTx, userId: string, h: Homework) {
-    if (h.scopeType === 'CAMP') return this.access.campMember(tx, userId, h.scopeId);
-    const team = await this.access.team(tx, h.scopeId);
-    if (
-      team.schoolId &&
-      !(await tx.school.count({ where: { id: team.schoolId, status: 'ACTIVE' } }))
-    )
-      return false;
-    return !!(await tx.teamMember.count({
-      where: {
-        ...currentMemberWhere(userId),
-        teamId: h.scopeId,
-        ...(h.scopeType === 'SECTION' ? { sectionCode: h.sectionCode } : {}),
-      },
-    }));
+  async requestOffline(p: Principal, id: string, input: PlanVersionDto, actor: AuditActor) {
+    return this.run(p, true, async (tx) => {
+      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+      const { h } = await this.recording.recordingTarget(tx, p.id, id, input.version, 'OFFLINE');
+      await this.recording.chooseOffline(tx, h, p.id);
+      await this.access.log(tx, p, actor, 'homework.request_offline', 'homework', id, null, {
+        version: h.version,
+      });
+      return { ok: true };
+    });
   }
-  private async row(tx: GraphTx, id: string) {
-    const h = await tx.homework.findUnique({ where: { id } });
-    if (!h) throw new BizException('NOT_FOUND');
-    return h;
+
+  async confirmOffline(
+    p: Principal,
+    id: string,
+    input: HomeworkConfirmOfflineInputDto,
+    actor: AuditActor,
+  ) {
+    return this.run(p, true, async (tx) => {
+      await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
+      const h = await this.recording.row(tx, id);
+      await this.requireTeacher(tx, p, h);
+      if (h.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (p.id === input.userId) throw new BizException('FORBIDDEN');
+      if (
+        !h.requiresRecordingConsent ||
+        !(await this.recording.member(tx, input.userId, h)) ||
+        !(await tx.user.count({ where: { id: input.userId, status: 'ACTIVE' } }))
+      )
+        throw new BizException('NOT_FOUND');
+      const demo = await this.recording.offlineDemo(tx, id, input.userId);
+      if (!demo) throw new BizException('NOT_FOUND');
+      if (demo.confirmedAt) throw new BizException('INVALID_STATE_TRANSITION');
+      await tx.homeworkOfflineDemo.update({
+        where: { homeworkId_userKey: { homeworkId: id, userKey: demo.userKey } },
+        data: { confirmedAt: new Date() },
+      });
+      await schoolNotice(
+        tx,
+        input.userId,
+        'homework_offline',
+        '线下示范已核对',
+        '本次线下示范已由老师核对，无需上传录音或视频。',
+        '/learn/homework/' + id,
+      );
+      await this.access.log(tx, p, actor, 'homework.confirm_offline', 'homework', id, null, {
+        version: h.version,
+        userKey: demo.userKey,
+      });
+      return { ok: true };
+    });
   }
+
+  private async activeStudents(
+    tx: GraphTx,
+    h: Pick<Homework, 'scopeType' | 'scopeId' | 'sectionCode'>,
+  ) {
+    const members =
+      h.scopeType === 'CAMP'
+        ? await tx.campEnrollment.findMany({
+            where: { campId: h.scopeId, status: { in: ['ENROLLED', 'COMPLETED'] } },
+            select: { userId: true },
+          })
+        : await tx.teamMember.findMany({
+            where: {
+              ...currentMemberWhere(''),
+              userId: { not: null },
+              teamId: h.scopeId,
+              ...(h.scopeType === 'SECTION' ? { sectionCode: h.sectionCode } : {}),
+            },
+            select: { userId: true },
+          });
+    return tx.user.findMany({
+      where: { id: { in: members.flatMap((m) => (m.userId ? [m.userId] : [])) }, status: 'ACTIVE' },
+      select: { id: true, nickname: true },
+      orderBy: [{ nickname: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  private async roster(tx: GraphTx, h: Homework, canView: boolean) {
+    const [students, submitted, expired, demos] = await Promise.all([
+      this.activeStudents(tx, h),
+      tx.homeworkSubmission.findMany({ where: { homeworkId: h.id }, select: { userId: true } }),
+      tx.homeworkExpiredAttempt.findMany({
+        where: { homeworkId: h.id },
+        select: { userKey: true },
+      }),
+      h.requiresRecordingConsent
+        ? tx.homeworkOfflineDemo.findMany({ where: { homeworkId: h.id } })
+        : [],
+    ]);
+    const offline = new Map(demos.map((d) => [d.userKey, d]));
+    const done = new Set([
+      ...offline.keys(),
+      ...expired.map((s) => s.userKey),
+      ...submitted.map((s) => userKey(h.id, s.userId)),
+    ]);
+    const offlineStudents = students.flatMap((s) => {
+      const demo = offline.get(userKey(h.id, s.id));
+      return demo
+        ? [
+            {
+              userId: s.id,
+              userName: s.nickname,
+              ...(demo.confirmedAt ? { confirmedAt: demo.confirmedAt.toISOString() } : {}),
+            },
+          ]
+        : [];
+    });
+    return {
+      ...(canView
+        ? {
+            missingStudents: students
+              .filter((s) => !done.has(userKey(h.id, s.id)))
+              .map((s) => ({ userId: s.id, userName: s.nickname })),
+          }
+        : {}),
+      ...(h.requiresRecordingConsent ? { offlineStudents } : {}),
+    };
+  }
+
   private async view(tx: GraphTx, h: Homework, userId?: string, lang = 'zh-CN') {
     const team =
       h.scopeType === 'CAMP' ? null : await tx.team.findUnique({ where: { id: h.scopeId } });
@@ -143,8 +262,18 @@ export class HomeworkService implements OnApplicationBootstrap {
           orderBy: { attempt: 'desc' },
         })
       : null;
+    const expired =
+      userId && (!s || s.attempt === 1)
+        ? await this.recording.expiredAttempt(tx, h.id, userId)
+        : null;
+    const latest = expired && (!s || expired.attempt > s.attempt) ? expired : s;
     return {
       ...schoolRecord(h),
+      requiresRecordingConsent: h.requiresRecordingConsent,
+      ...(userId && h.requiresRecordingConsent
+        ? { recordingConsent: (await this.recording.recordingChoice(tx, h, userId)).status }
+        : {}),
+      ...(h.practiceTarget ? { practiceTarget: h.practiceTarget } : {}),
       scopeType: h.scopeType,
       scopeId: h.scopeId,
       ...(h.sectionCode ? { sectionCode: h.sectionCode } : {}),
@@ -165,8 +294,13 @@ export class HomeworkService implements OnApplicationBootstrap {
             }
           : null,
       ...(camp ? { campId: camp.id, campTitle: camp.title } : {}),
-      ...(s && s.retainUntil > new Date()
-        ? { submissionId: s.id, submissionStatus: s.status }
+      ...(latest
+        ? {
+            submissionStatus: latest.status,
+            ...(latest === s && s && s.retainUntil > new Date()
+              ? { submissionId: s.id }
+              : { submissionExpired: true }),
+          }
         : {}),
     };
   }
@@ -212,7 +346,7 @@ export class HomeworkService implements OnApplicationBootstrap {
     for (const m of members) {
       const h = { scopeType: 'TEAM', scopeId: m.teamId } as Homework;
       try {
-        if (!(await this.member(tx, p.id, h))) continue;
+        if (!(await this.recording.member(tx, p.id, h))) continue;
       } catch (e) {
         if (e instanceof BizException && e.code === 'NOT_FOUND') continue;
         throw e;
@@ -258,17 +392,27 @@ export class HomeworkService implements OnApplicationBootstrap {
   }
   async get(p: Principal, id: string, lang = 'zh-CN') {
     return this.run(p, false, async (tx) => {
-      const h = await this.row(tx, id);
-      if (
-        !(await this.managed(tx, p, h)) &&
-        !(p.typ === 'user' && (await this.member(tx, p.id, h)))
-      )
+      const h = await this.recording.row(tx, id);
+      const manages = await this.recording.managed(tx, p, h);
+      if (!manages && !(p.typ === 'user' && (await this.recording.member(tx, p.id, h))))
         throw new BizException('NOT_FOUND');
-      return this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang);
+      const rules = await this.recording.rules(tx, h);
+      const canView =
+        p.typ === 'admin' || (manages && rules.enabled && rules.viewers !== 'PRIVATE');
+      return {
+        ...(await this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang)),
+        retentionDays: rules.retentionDays,
+        viewers: rules.viewers,
+        mediaEnabled: rules.enabled,
+        ...(canView || (manages && h.requiresRecordingConsent)
+          ? await this.roster(tx, h, canView)
+          : {}),
+      };
     });
   }
   private async validate(tx: GraphTx, input: HomeworkInputDto, requireFuture = true) {
     if (
+      (input.kind === 'CHECKIN' && input.requiresRecordingConsent) ||
       !input.title.trim() ||
       !input.instructions.trim() ||
       (requireFuture && new Date(input.dueAt) <= new Date())
@@ -301,6 +445,8 @@ export class HomeworkService implements OnApplicationBootstrap {
       const h = await tx.homework.create({
         data: {
           ...input,
+          requiresRecordingConsent: input.requiresRecordingConsent ?? false,
+          practiceTarget: homeworkTarget(input.practiceTarget),
           title: input.title.trim(),
           instructions: input.instructions.trim(),
           id: ulid(),
@@ -319,7 +465,8 @@ export class HomeworkService implements OnApplicationBootstrap {
   }
   async update(p: Principal, id: string, input: HomeworkPatchDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
-      const old = await this.row(tx, id);
+      await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
+      const old = await this.recording.row(tx, id);
       await this.requireTeacher(tx, p, old);
       if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
       const merged = {
@@ -335,20 +482,35 @@ export class HomeworkService implements OnApplicationBootstrap {
         merged,
         input.dueAt !== undefined || (input.status === 'OPEN' && old.status !== 'OPEN'),
       );
+      // This field cannot be switched off after assignment to bypass the family decision.
       if (
-        (await tx.homeworkSubmission.count({ where: { homeworkId: id } })) &&
-        ['scopeType', 'scopeId', 'sectionCode', 'kind', 'lessonId'].some(
-          (key) =>
-            input[key as keyof HomeworkPatchDto] !== undefined &&
-            input[key as keyof HomeworkPatchDto] !== old[key as keyof Homework],
-        )
+        input.requiresRecordingConsent !== undefined &&
+        input.requiresRecordingConsent !== old.requiresRecordingConsent
       )
         throw new BizException('INVALID_STATE_TRANSITION');
+      const practiceTarget = homeworkTarget(input.practiceTarget);
+      if (
+        ((await tx.homeworkSubmission.count({ where: { homeworkId: id } })) ||
+          (await tx.homeworkExpiredAttempt.count({ where: { homeworkId: id } })) ||
+          (old.requiresRecordingConsent &&
+            (await tx.homeworkOfflineDemo.count({ where: { homeworkId: id } })))) &&
+        ((input.practiceTarget !== undefined &&
+          !isDeepStrictEqual(practiceTarget ?? null, old.practiceTarget)) ||
+          ['scopeType', 'scopeId', 'sectionCode', 'kind', 'lessonId'].some(
+            (key) =>
+              input[key as keyof HomeworkPatchDto] !== undefined &&
+              input[key as keyof HomeworkPatchDto] !== old[key as keyof Homework],
+          ))
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      if (old.requiresRecordingConsent) await this.recording.invalidateRecordingRequests(tx, id);
       const { version: _version, ...patch } = input;
       const h = await tx.homework.update({
         where: { id },
         data: {
           ...patch,
+          practiceTarget:
+            input.practiceTarget === undefined ? undefined : (practiceTarget ?? Prisma.DbNull),
           ...(input.dueAt ? { dueAt: new Date(input.dueAt), remindedAt: null } : {}),
           version: { increment: 1 },
         },
@@ -368,20 +530,19 @@ export class HomeworkService implements OnApplicationBootstrap {
   }
   async submit(p: Principal, id: string, input: HomeworkSubmissionInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
-      const h = await this.row(tx, id);
-      if (p.typ !== 'user' || !(await this.member(tx, p.id, h)))
-        throw new BizException('FORBIDDEN');
-      if (h.scopeType === 'CAMP' && !(await this.access.campMember(tx, p.id, h.scopeId, true)))
-        throw new BizException('FORBIDDEN');
-      if (h.status !== 'OPEN' || h.dueAt <= new Date())
-        throw new BizException('INVALID_STATE_TRANSITION');
-      const rules = await this.rules(tx, h);
-      if (!rules.enabled) throw new BizException('FORBIDDEN');
-      await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
+      const { h, rules, choice } = await this.recording.submissionAccess(tx, p, id);
       const prior = await tx.homeworkSubmission.findFirst({
         where: { homeworkId: id, userId: p.id },
         orderBy: { attempt: 'desc' },
       });
+      const expired =
+        !prior || prior.attempt === 1 ? await this.recording.expiredAttempt(tx, id, p.id) : null;
+      if (expired && (!prior || expired.attempt > prior.attempt)) {
+        if (expired.status !== 'RETURNED' || expired.attempt !== 1)
+          throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
+        if (expired.sourceKey === sourceKey(id, input))
+          throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'SAME_AS_RETURNED' });
+      }
       if (prior) {
         if (
           prior.status === 'RETURNED' &&
@@ -392,9 +553,10 @@ export class HomeworkService implements OnApplicationBootstrap {
         if (
           (prior.fileId ?? undefined) === input.fileId &&
           (prior.checkInId ?? undefined) === input.checkInId &&
+          prior.retainUntil > new Date() &&
           (prior.note ?? '') === (input.note?.trim() ?? '')
         )
-          return submissionView(prior, undefined, h.title);
+          return submissionView(prior, undefined, h);
         if (prior.status !== 'RETURNED' || prior.attempt >= 2)
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
       }
@@ -429,8 +591,15 @@ export class HomeworkService implements OnApplicationBootstrap {
           id: ulid(),
           homeworkId: id,
           userId: p.id,
-          attempt: (prior?.attempt ?? 0) + 1,
-          previousSubmissionId: prior?.id,
+          recordingViewers: choice.status === 'APPROVED' ? rules.viewers : null,
+          attempt: (prior?.attempt ?? expired?.attempt ?? 0) + 1,
+          previousSubmissionId: prior?.id ?? expired?.submissionId,
+          ...(prior && prior.retainUntil > now
+            ? {
+                primaryCommentId: prior.primaryCommentId,
+                priorRequirement: prior.returnReason,
+              }
+            : {}),
           fileId: input.fileId,
           checkInId: input.checkInId,
           note: input.note?.trim(),
@@ -452,26 +621,36 @@ export class HomeworkService implements OnApplicationBootstrap {
       await this.access.log(tx, p, actor, 'homework.submit', 'homework_submissions', s.id, null, {
         homeworkId: id,
       });
-      return submissionView(s, undefined, h.title);
+      return submissionView(s, undefined, h);
     });
   }
   async submission(tx: GraphTx, p: Principal, id: string, teacher = false) {
     await tx.$queryRaw`SELECT id FROM homework_submissions WHERE id=${id} FOR UPDATE`;
     const s = await tx.homeworkSubmission.findUnique({ where: { id } });
     if (!s || s.retainUntil <= new Date()) throw new BizException('NOT_FOUND');
-    const h = await this.row(tx, s.homeworkId),
-      rules = await this.rules(tx, h);
+    const h = await this.recording.row(tx, s.homeworkId),
+      rules = await this.recording.rules(tx, h);
     const owns = p.typ === 'user' && s.userId === p.id;
     if (p.typ !== 'admin' && !owns && (rules.viewers === 'PRIVATE' || !rules.enabled))
       throw new BizException('NOT_FOUND');
-    const manages = await this.managed(tx, p, h);
+    const manages = await this.recording.managed(tx, p, h);
+    if (
+      p.typ === 'user' &&
+      !owns &&
+      (!(await this.recording.member(tx, s.userId, h)) ||
+        !(await tx.user.count({ where: { id: s.userId, status: 'ACTIVE' } })))
+    )
+      throw new BizException('NOT_FOUND');
     if (
       teacher
         ? !manages
         : !(
             owns ||
             manages ||
-            (p.typ === 'user' && rules.viewers === 'TEAM' && (await this.member(tx, p.id, h)))
+            (p.typ === 'user' &&
+              rules.viewers === 'TEAM' &&
+              (s.recordingViewers === null || s.recordingViewers === 'TEAM') &&
+              (await this.recording.member(tx, p.id, h)))
           )
     )
       throw new BizException('NOT_FOUND');
@@ -481,41 +660,60 @@ export class HomeworkService implements OnApplicationBootstrap {
   async getSubmission(p: Principal, id: string) {
     return this.run(p, false, async (tx) => {
       const { s, h } = await this.submission(tx, p, id);
-      const named = p.typ === 'admin' || p.id === s.userId || (await this.managed(tx, p, h));
+      const named =
+        p.typ === 'admin' || p.id === s.userId || (await this.recording.managed(tx, p, h));
       return submissionView(
         s,
         named ? (await tx.user.findUnique({ where: { id: s.userId } }))?.nickname : '学员',
-        h.title,
+        h,
+        named,
       );
     });
   }
   async submissions(p: Principal, q: HomeworkSubmissionQueryDto) {
     return this.run(p, false, async (tx) => {
+      if (q.campId && (q.teamId || q.sectionCode)) throw new BizException('VALIDATION_FAILED');
       const homework = await tx.homework.findMany({
-        where: { AND: [await this.where(tx, p, true)], id: q.homeworkId },
-        select: { id: true, scopeType: true, scopeId: true, title: true },
+        where: {
+          AND: [await this.where(tx, p, true)],
+          id: q.homeworkId,
+          ...(q.teamId ? { scopeType: { in: ['TEAM', 'SECTION'] }, scopeId: q.teamId } : {}),
+          ...(q.campId ? { scopeType: 'CAMP', scopeId: q.campId } : {}),
+          ...(q.sectionCode ? { scopeType: 'SECTION', sectionCode: q.sectionCode } : {}),
+        },
+        select: { id: true, scopeType: true, scopeId: true, sectionCode: true, title: true },
       });
-      const ids: string[] = [];
-      const allowed = new Map<string, boolean>();
+      // Apply current membership and visibility before counting or paginating. Group assignments
+      // by scope so a team with many exercises only needs one current roster lookup.
+      const scopes = new Map<string, { homeworkIds: string[]; students?: string[] }>();
       for (const h of homework) {
-        if (p.typ === 'admin') {
-          ids.push(h.id);
-          continue;
+        const key = p.typ === 'admin' ? 'admin' : [h.scopeType, h.scopeId, h.sectionCode].join(':');
+        if (!scopes.has(key)) {
+          if (p.typ === 'admin') scopes.set(key, { homeworkIds: [] });
+          else {
+            const r = await this.recording.rules(tx, h);
+            const students =
+              r.enabled && r.viewers !== 'PRIVATE' ? await this.activeStudents(tx, h) : [];
+            scopes.set(key, { homeworkIds: [], students: students.map((u) => u.id) });
+          }
         }
-        const key = h.scopeType + ':' + h.scopeId;
-        if (!allowed.has(key)) {
-          const r = await this.rules(tx, h);
-          allowed.set(key, r.enabled && r.viewers !== 'PRIVATE');
-        }
-        if (allowed.get(key)) ids.push(h.id);
+        scopes.get(key)!.homeworkIds.push(h.id);
       }
-      const where = { homeworkId: { in: ids }, status: q.status, retainUntil: { gt: new Date() } };
+      const where: Prisma.HomeworkSubmissionWhereInput = {
+        OR: [...scopes.values()].map((scope) => ({
+          homeworkId: { in: scope.homeworkIds },
+          ...(scope.students ? { userId: { in: scope.students, not: p.id } } : {}),
+        })),
+        status: q.status,
+        followUp: q.followUp,
+        retainUntil: { gt: new Date() },
+      };
       const [rows, total] = await Promise.all([
         tx.homeworkSubmission.findMany({
           where,
           take: q.pageSize,
           skip: (q.page - 1) * q.pageSize,
-          orderBy: { submittedAt: 'desc' },
+          orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
         }),
         tx.homeworkSubmission.count({ where }),
       ]);
@@ -528,7 +726,7 @@ export class HomeworkService implements OnApplicationBootstrap {
           submissionView(
             s,
             users.find((u) => u.id === s.userId)?.nickname,
-            homework.find((h) => h.id === s.homeworkId)?.title,
+            homework.find((h) => h.id === s.homeworkId),
           ),
         ),
         total,
@@ -540,7 +738,7 @@ export class HomeworkService implements OnApplicationBootstrap {
     return this.run(p, true, async (tx) => {
       const { s, h } = await this.submission(tx, p, id, true);
       if (s.version !== input.version) throw new BizException('VERSION_CONFLICT');
-      if (s.status === 'RETURNED') throw new BizException('INVALID_STATE_TRANSITION');
+      if (s.status === 'RETURNED' || s.outcome) throw new BizException('INVALID_STATE_TRANSITION');
       const row = await tx.homeworkSubmission.update({
         where: { id },
         data: {
@@ -578,7 +776,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         { version: s.version },
         { version: row.version },
       );
-      return submissionView(row, undefined, h.title);
+      return submissionView(row, undefined, h);
     });
   }
   async returnSubmission(
@@ -598,11 +796,25 @@ export class HomeworkService implements OnApplicationBootstrap {
       )
         throw new BizException('INVALID_STATE_TRANSITION');
       if (!input.reason.trim()) throw new BizException('VALIDATION_FAILED');
+      const comment = input.primaryCommentId
+        ? await this.primary(tx, id, input.primaryCommentId)
+        : null;
+      if (input.primaryCommentId && !comment) throw new BizException('NOT_FOUND');
+      if (input.originalTiming && h.kind === 'CHECKIN') throw new BizException('VALIDATION_FAILED');
+      const originalTiming = input.originalTiming
+        ? homeworkOriginalTiming(
+            comment?.anchor as unknown as PlanAnchorDto | undefined,
+            input.originalTiming,
+            duration(s),
+          )
+        : undefined;
       const row = await tx.homeworkSubmission.update({
         where: { id },
         data: {
           status: 'RETURNED',
           returnReason: input.reason.trim(),
+          primaryCommentId: comment?.id,
+          originalTiming,
           version: { increment: 1 },
         },
       });
@@ -611,8 +823,10 @@ export class HomeworkService implements OnApplicationBootstrap {
         s.userId,
         'homework_feedback',
         '作业需要重交',
-        '老师已退回作业，请在截止前查看反馈并重交一次。',
-        '/learn/homework/' + h.id,
+        comment
+          ? '请先看老师标出的主点评，在截止前重交一次。'
+          : '老师已退回作业，请在截止前查看反馈并重交一次。',
+        submissionLink(h, s, comment?.id),
       );
       await this.access.log(
         tx,
@@ -624,14 +838,185 @@ export class HomeworkService implements OnApplicationBootstrap {
         { version: s.version },
         { version: row.version },
       );
-      return submissionView(row, undefined, h.title);
+      return submissionView(row, undefined, h);
     });
   }
+  private primary(tx: GraphTx, submissionId: string, commentId: string) {
+    return tx.comment.findFirst({
+      where: {
+        id: commentId,
+        targetType: 'HOMEWORK_SUBMISSION',
+        targetId: submissionId,
+        status: 'PUBLISHED',
+      },
+    });
+  }
+
+  private async pair(tx: GraphTx, p: Principal, id: string) {
+    const { s, h } = await this.submission(tx, p, id, true);
+    if (s.attempt !== 2 || !s.previousSubmissionId)
+      throw new BizException('INVALID_STATE_TRANSITION');
+    // Derive both IDs from the locked submission. Never take an arbitrary comparison ID
+    // from the client, even when the teacher manages both classes.
+    const old = await tx.homeworkSubmission.findUnique({ where: { id: s.previousSubmissionId } });
+    if (
+      old &&
+      (old.homeworkId !== s.homeworkId ||
+        old.userId !== s.userId ||
+        old.attempt !== 1 ||
+        old.status !== 'RETURNED')
+    )
+      throw new BizException('NOT_FOUND');
+    const previous =
+      old && old.retainUntil > new Date() ? (await this.submission(tx, p, old.id, true)).s : null;
+    const primary = previous?.primaryCommentId
+      ? await this.primary(tx, previous.id, previous.primaryCommentId)
+      : null;
+    return { s, h, previous, primary };
+  }
+
+  async comparison(p: Principal, id: string) {
+    return this.run(p, false, async (tx) => {
+      const { s, h, previous, primary } = await this.pair(tx, p, id);
+      const name = (await tx.user.findUnique({ where: { id: s.userId } }))?.nickname;
+      const returnReason = previous?.returnReason ?? s.priorRequirement;
+      // Reuse /media per submission for signed playback so each read rechecks membership
+      // and the two independent retention deadlines. Never copy annotations onto the retry.
+      return {
+        current: submissionView(s, name, h),
+        previousExpired: !previous,
+        ...(previous ? { previous: submissionView(previous, name, h) } : {}),
+        ...(primary && previous
+          ? { primaryComment: await this.reviewView(tx, primary, previous.retainUntil) }
+          : {}),
+        ...(returnReason ? { returnReason } : {}),
+        ...(primary && previous?.originalTiming ? { originalTiming: previous.originalTiming } : {}),
+        ...(s.alignment ? { alignment: s.alignment } : {}),
+      };
+    });
+  }
+
+  async recheck(p: Principal, id: string, input: HomeworkRecheckInputDto, actor: AuditActor) {
+    return this.run(p, true, async (tx) => {
+      const { s, h, previous, primary } = await this.pair(tx, p, id);
+      if (s.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (s.outcome || !['SUBMITTED', 'GRADED'].includes(s.status))
+        throw new BizException('INVALID_STATE_TRANSITION');
+      if (input.alignment && (!previous || h.kind === 'CHECKIN'))
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'alignment' });
+      const alignment =
+        input.alignment && previous
+          ? homeworkAlignment(
+              input.alignment,
+              primary?.anchor as unknown as PlanAnchorDto | undefined,
+              previous.originalTiming as unknown as HomeworkTimingDto | undefined,
+              duration(previous),
+              duration(s),
+            )
+          : undefined;
+      if (input.outcome === 'UNDETERMINED' && input.grade != null)
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'grade' });
+      const followUp = homeworkFollowUp(input.outcome);
+      const row = await tx.homeworkSubmission.update({
+        where: { id },
+        data: {
+          status: 'GRADED',
+          gradedBy: p.id,
+          feedback: input.feedback.trim(),
+          outcome: input.outcome,
+          grade: input.grade ?? undefined,
+          recheckedAt: new Date(),
+          followUp,
+          alignment,
+          version: { increment: 1 },
+        },
+      });
+      const message = {
+        IMPROVED: '老师已确认本次改进。',
+        NEEDS_PRACTICE: '老师已将这次练习加入分排待办，无需再重交。',
+        UNDETERMINED: '老师需要当面核对本次练习，无需再重交。',
+      };
+      await schoolNotice(
+        tx,
+        s.userId,
+        'homework_feedback',
+        '重交作业已复核',
+        message[input.outcome],
+        submissionLink(h, s),
+      );
+      if (await analyticsEnabled(tx))
+        await recordActivity(tx, {
+          type: 'homework_graded',
+          userId: p.typ === 'user' ? p.id : undefined,
+          targetType: 'HOMEWORK_SUBMISSION',
+          targetId: id,
+          teamId: h.scopeType === 'CAMP' ? undefined : h.scopeId,
+          dedupeKey: 'homework-grade:' + id + ':' + row.version,
+        });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'homework.recheck',
+        'homework_submissions',
+        id,
+        { version: s.version },
+        {
+          version: row.version,
+          outcome: row.outcome,
+          followUp: row.followUp,
+          primaryCommentId: s.primaryCommentId,
+        },
+      );
+      return submissionView(row, undefined, h);
+    });
+  }
+
+  async resolveFollowUp(
+    p: Principal,
+    id: string,
+    input: HomeworkFollowUpInputDto,
+    actor: AuditActor,
+  ) {
+    return this.run(p, true, async (tx) => {
+      const { s, h } = await this.submission(tx, p, id, true);
+      if (s.version !== input.version) throw new BizException('VERSION_CONFLICT');
+      if (
+        s.status !== 'GRADED' ||
+        s.attempt !== 2 ||
+        (s.followUp !== 'SECTION' && s.followUp !== 'IN_PERSON')
+      )
+        throw new BizException('INVALID_STATE_TRANSITION');
+      if (input.grade != null && (s.outcome !== 'UNDETERMINED' || s.followUp !== 'IN_PERSON'))
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'grade' });
+      const row = await tx.homeworkSubmission.update({
+        where: { id },
+        data: {
+          followUp: 'DONE',
+          resolvedAt: new Date(),
+          ...(input.grade != null ? { grade: input.grade, gradedBy: p.id } : {}),
+          version: { increment: 1 },
+        },
+      });
+      await this.access.log(
+        tx,
+        p,
+        actor,
+        'homework.follow_up.resolve',
+        'homework_submissions',
+        id,
+        { version: s.version, followUp: s.followUp },
+        { version: row.version, followUp: row.followUp },
+      );
+      return submissionView(row, undefined, h);
+    });
+  }
+
   async review(p: Principal, id: string, input: HomeworkReviewInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
       const { s, h } = await this.submission(tx, p, id, true);
       if (!input.body.trim() && !input.audioFileId) throw new BizException('VALIDATION_FAILED');
-      homeworkAnchor(input.anchor, s.vodProvider === 'MOCK' ? null : s.durationSec);
+      homeworkAnchor(input.anchor, duration(s));
       const tags = [...new Set(input.skillTags ?? [])];
       if (tags.length !== (await tx.skillNode.count({ where: { code: { in: tags } } })))
         throw new BizException('VALIDATION_FAILED');
@@ -666,7 +1051,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         'homework_feedback',
         '作业有新点评',
         '老师添加了点评，请在学堂查看。',
-        '/learn/homework/' + h.id,
+        submissionLink(h, s, c.id),
       );
       await this.access.log(tx, p, actor, 'homework.review', 'comments', c.id, null, {
         targetId: id,
@@ -705,7 +1090,7 @@ export class HomeworkService implements OnApplicationBootstrap {
           where,
           take: q.pageSize,
           skip: (q.page - 1) * q.pageSize,
-          orderBy: { createdAt: 'asc' },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         }),
         tx.comment.count({ where }),
       ]);
@@ -758,8 +1143,16 @@ export class HomeworkService implements OnApplicationBootstrap {
           s.mediaStatus !== 'PENDING'
         )
           return null;
+        // Orphaned legacy rows stay subject to cleanup but must never start a new import.
+        if (
+          !s.fileId ||
+          !(await tx.homework.findUnique({ where: { id: s.homeworkId }, select: { id: true } }))
+        ) {
+          await tx.homeworkSubmission.update({ where: { id }, data: { mediaStatus: 'FAILED' } });
+          return null;
+        }
         const file = await tx.file.findFirst({
-          where: { id: s.fileId!, status: 'READY', bucket: 'PRIVATE' },
+          where: { id: s.fileId, status: 'READY', bucket: 'PRIVATE' },
         });
         if (!file) return null;
         const url = await this.providers.storage.signGetUrl('PRIVATE', file.objectKey, 3600);
@@ -845,6 +1238,11 @@ export class HomeworkService implements OnApplicationBootstrap {
       for (const row of rows) {
         await db.$transaction(
           async (tx) => {
+            // Legacy submissions have no FK to homework. Lock the parent first, as for
+            // submission writes. Orphaned media must be purged without an attempt marker.
+            const parent = await tx.$queryRaw<
+              { id: string }[]
+            >`SELECT id FROM homework WHERE id=${row.homeworkId} FOR UPDATE`;
             await tx.$queryRaw`SELECT id FROM homework_submissions WHERE id=${row.id} FOR UPDATE`;
             const s = await tx.homeworkSubmission.findUnique({ where: { id: row.id } });
             if (!s || s.retainUntil > new Date()) return;
@@ -875,6 +1273,19 @@ export class HomeworkService implements OnApplicationBootstrap {
             await tx.comment.deleteMany({
               where: { targetType: 'HOMEWORK_SUBMISSION', targetId: s.id },
             });
+            // Keep only enough information to enforce one retry after a return. The row
+            // disappears with the homework and cannot be used to retrieve expired media.
+            if (parent.length && s.homeworkId === row.homeworkId)
+              await tx.homeworkExpiredAttempt.create({
+                data: {
+                  homeworkId: s.homeworkId,
+                  userKey: userKey(s.homeworkId, s.userId),
+                  submissionId: s.id,
+                  attempt: s.attempt,
+                  status: s.status,
+                  sourceKey: sourceKey(s.homeworkId, s),
+                },
+              });
             await tx.homeworkSubmission.delete({ where: { id: s.id } });
           },
           { timeout: 30000, isolationLevel: 'ReadCommitted' },
@@ -953,8 +1364,11 @@ export class HomeworkService implements OnApplicationBootstrap {
             ...new Set(members.map((r) => r.userId).filter((id): id is string => !!id)),
           ]) {
             if (
-              !(await this.member(tx, userId, current)) ||
-              (await tx.homeworkSubmission.count({ where: { homeworkId: h.id, userId } }))
+              !(await this.recording.member(tx, userId, current)) ||
+              (await tx.homeworkSubmission.count({ where: { homeworkId: h.id, userId } })) ||
+              (await this.recording.expiredAttempt(tx, h.id, userId)) ||
+              (current.requiresRecordingConsent &&
+                (await this.recording.offlineDemo(tx, h.id, userId)))
             )
               continue;
             await schoolNotice(

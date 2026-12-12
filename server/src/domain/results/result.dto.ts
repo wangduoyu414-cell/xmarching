@@ -10,6 +10,8 @@ import {
   IsNumber,
   IsObject,
   IsOptional,
+  IsString,
+  MaxLength,
   Matches,
   Max,
   Min,
@@ -68,12 +70,20 @@ export class ResultInputDto {
   @ApiProperty({ type: [ResultCaptionInputDto] })
   @IsArray()
   @ArrayMaxSize(100)
-  @ArrayUnique((r: ResultCaptionInputDto) => r.code)
+  @ArrayUnique((r: ResultCaptionInputDto) => r?.code)
   @ValidateNested({ each: true })
   @Type(() => ResultCaptionInputDto)
   captions!: ResultCaptionInputDto[];
 }
 export class ReplaceResultsDto {
+  @ApiPropertyOptional({
+    maxLength: 400,
+    description: 'Public correction notice. Never include private inquiry details.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  correctionReason?: string;
   @ApiPropertyOptional({
     description:
       'SHA-256 of the last results list JSON. A concurrent change returns VERSION_CONFLICT.',
@@ -107,7 +117,17 @@ export class AdminResultDto {
   @ApiProperty() published!: boolean;
   @ApiProperty({ type: 'integer' }) sort!: number;
 }
+export class ResultRevisionDto {
+  @ApiProperty() @Matches(/^[a-f0-9]{64}$/) expectedRevision!: string;
+}
+export class ResultWorkspaceDto {
+  @ApiProperty({ type: [AdminResultDto] }) working!: AdminResultDto[];
+  @ApiProperty({ type: [AdminResultDto] }) official!: AdminResultDto[];
+  @ApiProperty() revision!: string;
+  @ApiProperty() hasDraft!: boolean;
+}
 export class ImportResultsDto {
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedRevision?: string;
   @ApiProperty() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) fileId!: string;
 }
 export class ImportResultErrorDto {
@@ -137,7 +157,12 @@ export class ResultDivisionDto {
   @ApiProperty() name!: string;
   @ApiProperty({ type: [ResultEntryDto] }) entries!: ResultEntryDto[];
 }
+export class ResultCorrectionDto {
+  @ApiProperty({ type: String, format: 'date-time' }) publishedAt!: Date;
+  @ApiProperty() reason!: string;
+}
 export class ResultsViewDto {
+  @ApiProperty({ type: [ResultCorrectionDto] }) corrections!: ResultCorrectionDto[];
   @ApiProperty({ type: TeamResultEventDto }) event!: TeamResultEventDto;
   @ApiProperty({ type: [ResultDivisionDto] }) divisions!: ResultDivisionDto[];
 }

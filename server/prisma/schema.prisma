@@ -300,6 +300,10 @@ model CommunityDigest {
 }
 
 model Homework {
+  requiresRecordingConsent Boolean @default(false) @map("requires_recording_consent")
+  offlineDemos HomeworkOfflineDemo[]
+  practiceTarget Json?    @map("practice_target")
+  expiredAttempts HomeworkExpiredAttempt[]
   id           String    @id @db.Char(26)
   scopeType    String    @map("scope_type") @db.VarChar(20)
   scopeId      String    @map("scope_id") @db.Char(26)
@@ -322,6 +326,15 @@ model Homework {
 }
 
 model HomeworkSubmission {
+  recordingViewers String? @map("recording_viewers") @db.VarChar(20)
+  primaryCommentId String?   @map("primary_comment_id") @db.Char(26)
+  originalTiming   Json?     @map("original_timing")
+  priorRequirement String?   @map("prior_requirement") @db.Text
+  alignment        Json?
+  outcome          String?   @db.VarChar(24)
+  followUp         String?   @map("follow_up") @db.VarChar(16)
+  recheckedAt      DateTime? @map("rechecked_at") @db.DateTime(3)
+  resolvedAt       DateTime? @map("resolved_at") @db.DateTime(3)
   attempt              Int     @default(1)
   previousSubmissionId String? @map("previous_submission_id") @db.Char(26)
   returnReason         String? @map("return_reason") @db.Text
@@ -347,9 +360,36 @@ model HomeworkSubmission {
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@unique([homeworkId, userId, attempt])
+  @@index([homeworkId, followUp, submittedAt])
   @@index([userId, submittedAt])
   @@index([retainUntil])
   @@map("homework_submissions")
+}
+
+// This path is separate from a media submission and stores neither family reasons nor recordings.
+model HomeworkOfflineDemo {
+  homeworkId  String    @map("homework_id") @db.Char(26)
+  userKey     String    @map("user_key") @db.Char(64)
+  confirmedAt DateTime? @map("confirmed_at") @db.DateTime(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  homework    Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+
+  @@id([homeworkId, userKey])
+  @@map("homework_offline_demos")
+}
+
+// Preserve attempt limits after retention cleanup without keeping media, comments or student names.
+model HomeworkExpiredAttempt {
+  homeworkId   String   @map("homework_id") @db.Char(26)
+  userKey      String   @map("user_key") @db.Char(64)
+  attempt      Int
+  submissionId String   @map("submission_id") @db.Char(26)
+  status       String   @db.VarChar(20)
+  sourceKey    String   @map("source_key") @db.Char(64)
+  homework     Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+
+  @@id([homeworkId, userKey, attempt])
+  @@map("homework_expired_attempts")
 }
 
 model Comment {
@@ -529,6 +569,8 @@ enum VerificationLogScene {
   VERIFY_CONTACT
   DELETE_ACCOUNT
   BIND
+  GUARDIAN_REGISTER
+  GUARDIAN_RESET
 }
 
 enum VerificationLogResult {
@@ -1106,6 +1148,8 @@ model TranslationTask {
 
 model User {
   communityPosts CommunityPost[]
+  username          String?             @unique @db.VarChar(50)
+  guardianPhoneVerifiedAt DateTime?     @map("guardian_phone_verified_at") @db.DateTime(3)
   id                String              @id @db.Char(26)
   createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
@@ -2317,6 +2361,26 @@ model VoteDailyCounter {
   @@map("vote_daily_counters")
 }
 
+/// Full working copy of published results. Never queried by public ranking or eligibility code.
+model ResultDraft {
+  eventId   String   @id @map("event_id") @db.Char(26)
+  items     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy String   @map("updated_by") @db.Char(26)
+
+  @@map("result_drafts")
+}
+
+model ResultCorrection {
+  id          String   @id @db.Char(26)
+  eventId     String   @map("event_id") @db.Char(26)
+  publishedAt DateTime @default(now()) @map("published_at") @db.DateTime(3)
+  reason      String   @db.VarChar(400)
+
+  @@index([eventId, publishedAt])
+  @@map("result_corrections")
+}
+
 model EventResult {
   showId       String?  @map("show_id") @db.Char(26)
   id           String   @id @db.Char(26)
@@ -2890,6 +2954,39 @@ model GuardianBinding {
   @@unique([childUserId, guardianUserId])
   @@index([guardianUserId, status])
   @@map("guardian_bindings")
+}
+
+/// A team rehearsal keeps its own teaching edition and private assignment history.
+model TeamRehearsal {
+  id        String   @id @db.Char(26)
+  teamId    String   @map("team_id") @db.Char(26)
+  showId    String?  @map("show_id") @db.Char(26)
+  title     String   @db.VarChar(120)
+  venue     String   @db.VarChar(120)
+  edition   String   @db.VarChar(64)
+  startsAt  DateTime @map("starts_at") @db.DateTime(3)
+  version   Int      @default(1)
+  cancelled Boolean  @default(false)
+  createdBy String?  @map("created_by") @db.Char(26)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@index([teamId, startsAt])
+  @@map("team_rehearsals")
+}
+
+model RehearsalSeat {
+  rehearsalId String  @map("rehearsal_id") @db.Char(26)
+  memberId    String  @map("member_id") @db.Char(26)
+  userId      String  @map("user_id") @db.Char(26)
+  position    String  @db.VarChar(160)
+  previous    String? @db.VarChar(160)
+  intent      String? @db.VarChar(12)
+  confirmation String? @db.VarChar(12)
+  attendance  String? @db.VarChar(12)
+  version     Int @default(1)
+  @@id([rehearsalId, memberId])
+  @@unique([rehearsalId, userId])
+  @@index([userId, rehearsalId])
+  @@map("rehearsal_seats")
 }
 
 model TeamMember {
@@ -3670,6 +3767,7 @@ model CampEnrollment {
 }
 
 model Challenge {
+  bpm         Int?
   id          String   @id @db.Char(26)
   title       String   @db.VarChar(200)
   kind        String   @db.VarChar(16)
@@ -4820,6 +4918,7 @@ model CloudBandTrack {
   note String @db.VarChar(200)
   status String @default("SUBMITTED") @db.VarChar(16)
   offsetMs Int @default(0) @map("offset_ms")
+  suggestedOffsetMs Int? @map("suggested_offset_ms")
   gain Float @default(1)
   retainUntil DateTime @map("retain_until") @db.DateTime(3)
   version Int @default(1)
@@ -4936,4 +5035,36 @@ model PlatformSettlement {
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
   @@index([status,updatedAt])
   @@map("platform_settlements")
+}
+
+// Snapshots survive removal or reassignment of a schedule item.
+model EventScheduleChange {
+  id         String                 @id @db.Char(26)
+  eventId    String                 @map("event_id") @db.Char(26)
+  itemId     String                 @map("item_id") @db.Char(26)
+  version    Int
+  timezone   String                 @db.VarChar(40)
+  before     Json?
+  after      Json?
+  createdAt  DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  receipts   EventScheduleReceipt[]
+
+  @@unique([eventId, version])
+  @@index([itemId, version])
+  @@map("event_schedule_changes")
+}
+
+model EventScheduleReceipt {
+  changeId       String              @map("change_id") @db.Char(26)
+  registrationId String              @map("registration_id") @db.Char(26)
+  userId         String              @map("user_id") @db.Char(26)
+  teamId         String?             @map("team_id") @db.Char(26)
+  notifiedAt     DateTime?           @map("notified_at") @db.DateTime(3)
+  acknowledgedAt DateTime?           @map("acknowledged_at") @db.DateTime(3)
+  supersededAt   DateTime?           @map("superseded_at") @db.DateTime(3)
+  change         EventScheduleChange @relation(fields: [changeId], references: [id], onDelete: Restrict)
+
+  @@id([changeId, registrationId])
+  @@index([registrationId, userId])
+  @@map("event_schedule_receipts")
 }

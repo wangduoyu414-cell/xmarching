@@ -450,7 +450,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           resultsMention(target.body, (event.judgeNames ?? []) as string[]) &&
           !(await this.access.policies.forDomain(tx, 'results.minorPosting', user.id)).value.boolean
         )
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { key: 'results.minorPosting' });
         const hours = (
           await this.access.policies.forScope(tx, 'results.cooldownHours', {
             scopeType: 'EVENT',
@@ -486,7 +486,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
             rule === 'OFF' ||
             (rule === 'VERIFIED_TRUST_1' && (trust < 1 || !realName))
           )
-            throw new BizException('POLICY_DENIED');
+            throw new BizException('POLICY_DENIED', 403, { key: 'results.cooldownPosters' });
           trigger = 'RESULTS_COOLDOWN';
         }
       }
@@ -692,7 +692,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         'moderation_result',
         '社区内容审核结果',
         '你的内容已完成审核，可查看结果或提交申诉。',
-        '/learn/community/moderation/' + id,
+        '/learn/me/moderation',
       );
     await this.access.access.log(
       tx,
@@ -1033,7 +1033,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       'moderation_result',
       '社区申诉结果',
       '你的申诉已有处理结果。',
-      '/learn/community/moderation/' + c.id,
+      '/learn/me/moderation',
     );
     if (complete)
       await this.ops.completeFromDomain(tx, 'MODERATION', 'COMMUNITY_APPEAL', id, actor, reason);

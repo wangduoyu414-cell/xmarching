@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { dueText, isPastDue } from './homework';
+import { dueText, isPastDue, recordingAllowed, recordingScope } from './homework';
+
+it('要求授权的作业只有本次通过并且用途明确时允许录制，不用家长绑定或其他授权替代', () => {
+  const rules = {
+    mediaEnabled: true,
+    viewers: 'TEAM_TEACHERS',
+    retentionDays: 30,
+    recordingConsent: 'APPROVED',
+  };
+  expect(recordingAllowed(rules)).toBe(true);
+  expect(recordingScope(rules)).toContain('保存 30 天');
+  for (const recordingConsent of ['REQUIRED', 'PENDING', 'OFFLINE', 'OFFLINE_DONE', 'UNKNOWN'])
+    expect(recordingAllowed({ ...rules, recordingConsent })).toBe(false);
+  for (const invalid of [
+    { viewers: 'PRIVATE' },
+    { viewers: undefined },
+    { retentionDays: 0 },
+    { mediaEnabled: false },
+  ])
+    expect(recordingAllowed({ ...rules, ...invalid })).toBe(false);
+  expect(recordingAllowed({})).toBe(true);
+  expect(recordingAllowed({ mediaEnabled: false })).toBe(false);
+});
 
 // 截止时间统一取 2026-12-01 20:00（北京时间）= 2026-12-01T12:00:00.000Z，now 一律显式传入，不依赖本机时区与真实时间
 const DUE = '2026-12-01T12:00:00.000Z';

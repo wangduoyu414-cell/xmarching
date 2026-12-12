@@ -20,7 +20,7 @@ const AuthContext = createContext<AuthValue | null>(null);
 
 async function fetchMe(): Promise<AdminMe | null> {
   try {
-    return await call(() => client.GET('/api/admin/v1/auth/me'));
+    return (await call(() => client.GET('/api/admin/v1/auth/session'))).admin;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;

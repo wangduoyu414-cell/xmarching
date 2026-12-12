@@ -4,6 +4,7 @@ import { DisclosureBlock } from '@/components/archive/DisclosureBlock';
 import { EditorialLinks } from '@/components/content/EditorialLinks';
 import { SceneCsButton } from '@/components/SceneCsButton';
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { EventContentPack, EventLive } from '@/components/season/EventExtras';
@@ -52,9 +53,17 @@ export default async function EventPage({ params }: Props) {
         event={event}
         hasResults={results?.divisions.some((d) => d.entries.length > 0)}
         online={site.features.eventOnlineRegistration}
+        broadcast={
+          <Suspense fallback={null}>
+            <EventLive eventId={event.id} locale={locale} />
+          </Suspense>
+        }
       />
-      <EventLive eventId={event.id} locale={locale} />
-      {event.phase === 'ENDED' && <EventContentPack eventId={event.id} locale={locale} />}
+      {event.phase === 'ENDED' && (
+        <Suspense fallback={null}>
+          <EventContentPack eventId={event.id} locale={locale} />
+        </Suspense>
+      )}
       {(disclosures.length > 0 || sceneCs.some((c) => Boolean(c.contactUrl))) && (
         <div className="container-content mt-10 space-y-5">
           <SceneCsButton items={sceneCs} />

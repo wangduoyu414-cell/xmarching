@@ -111,6 +111,61 @@ export class CloudBand implements OnApplicationBootstrap {
       await this.access(tx, p, await this.challenge(tx, id), manage);
     });
   }
+  permissions(p: Principal, id: string) {
+    return this.run(p, false, async (tx) => {
+      const c = await this.challenge(tx, id);
+      const canManage = await this.access(tx, p, c);
+      const canViewMixes = canManage || !!(await this.contribution(tx, c.id, p.id));
+      const { maxDurationSeconds, maxTracks } = await this.rules(tx, c);
+      const now = new Date();
+      const canSubmit =
+        p.typ === 'user' &&
+        c.status === 'OPEN' &&
+        c.startAt <= now &&
+        c.endAt > now &&
+        (!canManage || (await this.member(tx, p.id, c))) &&
+        !(await tx.cloudBandTrack.count({
+          where: { challengeId: id, userId: p.id, status: { not: 'WITHDRAWN' } },
+        }));
+      const selectedCount = canManage
+        ? await tx.cloudBandTrack.count({
+            where: { challengeId: id, status: 'SELECTED', retainUntil: { gt: now } },
+          })
+        : undefined;
+      return { canManage, canViewMixes, canSubmit, maxDurationSeconds, maxTracks, selectedCount };
+    });
+  }
+  // Only one non-withdrawn track per member is allowed by submit().
+  private contribution(tx: GraphTx, challengeId: string, userId: string) {
+    return tx.cloudBandTrack.findFirst({
+      where: { challengeId, userId, status: 'SELECTED', retainUntil: { gt: new Date() } },
+      select: { id: true, version: true, fileId: true },
+    });
+  }
+  private async allowedMixes(
+    tx: GraphTx,
+    c: Challenge,
+    userId: string,
+  ): Promise<Prisma.CloudBandMixWhereInput> {
+    const track = await this.contribution(tx, c.id, userId);
+    if (!track) return { id: { in: [] } };
+    // Filter before count and pagination. A re-upload never authorizes old mixes.
+    return {
+      challengeId: c.id,
+      status: 'READY',
+      objectKey: { not: null },
+      retainUntil: { gt: new Date() },
+      inputs: {
+        array_contains: [{ trackId: track.id, version: track.version, fileId: track.fileId }],
+      },
+    };
+  }
+  private async assertMixRead(tx: GraphTx, p: Principal, c: Challenge, id: string) {
+    if (await this.access(tx, p, c)) return;
+    const where = await this.allowedMixes(tx, c, p.id);
+    if (!(await tx.cloudBandMix.count({ where: { AND: [{ id }, where] } })))
+      throw new BizException('FORBIDDEN');
+  }
   private async trackView(tx: GraphTx, p: Principal, t: CloudBandTrack, c: Challenge) {
     const u = await tx.user.findUnique({ where: { id: t.userId } });
     return {
@@ -121,6 +176,7 @@ export class CloudBand implements OnApplicationBootstrap {
       note: t.note,
       status: t.status,
       offsetMs: t.offsetMs,
+      ...(t.suggestedOffsetMs != null ? { suggestedOffsetMs: t.suggestedOffsetMs } : {}),
       gain: t.gain,
       retainUntil: t.retainUntil.toISOString(),
       canWithdraw: p.typ === 'user' && p.id === t.userId && t.status !== 'WITHDRAWN',
@@ -143,7 +199,7 @@ export class CloudBand implements OnApplicationBootstrap {
       if (!q.challengeId && p.typ !== 'admin')
         throw new BizException('VALIDATION_FAILED', 400, { field: 'challengeId' });
       const c = q.challengeId ? await this.challenge(tx, q.challengeId) : null;
-      const manager = c ? await this.access(tx, p, c, kind === 'mixes') : true;
+      const manager = c ? await this.access(tx, p, c) : true;
       const where = {
         challengeId: q.challengeId,
         ...(kind === 'tracks' && !manager ? { userId: p.id } : {}),
@@ -169,9 +225,11 @@ export class CloudBand implements OnApplicationBootstrap {
           q,
         );
       }
+      const mixWhere =
+        !manager && c ? await this.allowedMixes(tx, c, p.id) : { challengeId: q.challengeId };
       const [rows, total] = await Promise.all([
-        tx.cloudBandMix.findMany(page),
-        tx.cloudBandMix.count({ where }),
+        tx.cloudBandMix.findMany({ ...page, where: mixWhere }),
+        tx.cloudBandMix.count({ where: mixWhere }),
       ]);
       return pageResult(
         await Promise.all(
@@ -212,6 +270,7 @@ export class CloudBand implements OnApplicationBootstrap {
           challengeId: id,
           userId: p.id,
           fileId: file.id,
+          suggestedOffsetMs: input.suggestedOffsetMs ?? null,
           note: input.note?.trim() ?? '',
           retainUntil: new Date(+now + limits.retentionDays * 86400000),
         },
@@ -380,7 +439,7 @@ export class CloudBand implements OnApplicationBootstrap {
       const m = await tx.cloudBandMix.findUnique({ where: { id } });
       if (!m) throw new BizException('NOT_FOUND');
       const c = await this.challenge(tx, m.challengeId);
-      await this.access(tx, p, c, true);
+      await this.assertMixRead(tx, p, c, m.id);
       return this.mixView(m, c);
     });
   }
@@ -403,7 +462,7 @@ export class CloudBand implements OnApplicationBootstrap {
       const m = await tx.cloudBandMix.findUnique({ where: { id } });
       if (!m) throw new BizException('NOT_FOUND');
       const c = await this.challenge(tx, m.challengeId);
-      await this.access(tx, p, c, true);
+      await this.assertMixRead(tx, p, c, m.id);
       if (
         m.status !== 'READY' ||
         !m.objectKey ||

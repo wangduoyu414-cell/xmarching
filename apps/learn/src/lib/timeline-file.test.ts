@@ -1,7 +1,14 @@
 import { ApiError } from '@xmarching/api-types';
+import { canPublishTimeline } from './timeline-file';
 import { describe, expect, it } from 'vitest';
 import { UploadError } from './homework';
 import { timelineFileName, timelineFileText, timelineSaveError } from './timeline-file';
+
+it('已有许可的文件可留给课程使用，禁止重新上传为作品', () => {
+  expect(canPublishTimeline({ segments: [] })).toBe(true);
+  expect(canPublishTimeline({ xmarchingLicense: {} })).toBe(false);
+  expect(canPublishTimeline({ xmarchingLicense: null })).toBe(false);
+});
 
 describe('时间轴存为作品文件（B7-F）', () => {
   it('文件名用作品标题，去掉文件名里不能有的字符', () => {

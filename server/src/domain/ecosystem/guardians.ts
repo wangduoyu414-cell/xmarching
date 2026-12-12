@@ -1,4 +1,5 @@
 import { opportunityConsentTarget } from './opportunity-rules';
+import { HomeworkRecordingAccess } from '../courses/homework-recording-access';
 import { LearningOrders, PurchaseConsent } from '../courses/learning-orders';
 import { Prisma } from '../../generated/prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -48,7 +49,9 @@ export const guardianRequestView = (r: GuardianRequest): GuardianRequestDto => (
   ...(r.targetVersion ? { targetVersion: r.targetVersion } : {}),
   summary: r.summary,
   ...(r.purchase ? { purchase: r.purchase as unknown as PurchaseConsent } : {}),
-  status: (r.status === 'PENDING' && r.expiresAt <= new Date()
+  status: ((r.status === 'PENDING' ||
+    (r.kind === 'HOMEWORK_RECORDING' && r.status === 'APPROVED')) &&
+  r.expiresAt <= new Date()
     ? 'EXPIRED'
     : r.status) as GuardianRequestDto['status'],
   expiresAt: r.expiresAt.toISOString(),
@@ -67,11 +70,13 @@ const consentSummaries = {
   ONBOARDING: '同意孩子使用学堂并处理必要的学习信息',
   CAMERA: '同意孩子使用摄像头跟练功能',
   RAW_AUDIO: '同意孩子上传原始练习录音',
+  HOMEWORK_RECORDING: '同意本次作业录音或视频提交',
 };
 @Injectable()
 export class Guardians {
   constructor(
     private readonly learning: LearningOrders,
+    private readonly homework: HomeworkRecordingAccess,
     private readonly access: SchoolAccess,
     private readonly policies: EcosystemPolicies,
   ) {}
@@ -146,7 +151,7 @@ export class Guardians {
         throw new BizException('GUARDIAN_INVITATION_INVALID', 404);
       const relationship = input.relationship.trim();
       if (!relationship || relationship.length > 50) throw new BizException('VALIDATION_FAILED');
-      await this.participants(tx, childId, guardianId);
+      const { child, guardian } = await this.participants(tx, childId, guardianId);
       const config = await this.config(tx);
       const prior = await tx.guardianBinding.findUnique({
         where: { childUserId_guardianUserId: { childUserId: childId, guardianUserId: guardianId } },
@@ -193,7 +198,7 @@ export class Guardians {
           guardianUserId: guardianId,
           responderUserId: invitation.issuerUserId,
           kind: 'BIND',
-          summary: '确认双方的监护绑定关系；绑定后按设置开放学习报告',
+          summary: `孩子${child.nickname}申请与家长${guardian.nickname}（${relationship}）绑定。请当面核对，确认后按设置开放学习报告。`,
           expiresAt: new Date(Date.now() + config.requestHours * 3600000),
         },
       });
@@ -207,7 +212,7 @@ export class Guardians {
         'guardian_consent',
         '监护绑定待确认',
         '请核对对方身份后确认监护关系。',
-        '/learn/kids',
+        row.responderUserId === childId ? '/learn/me#guardian' : '/learn/children',
       );
       await this.access.log(
         tx,
@@ -294,14 +299,26 @@ export class Guardians {
   async requests(p: Principal) {
     return this.access.run(
       p,
-      async (tx) =>
-        (
-          await tx.guardianRequest.findMany({
-            where: { OR: [{ childUserId: p.id }, { guardianUserId: p.id }] },
-            take: 100,
-            orderBy: { createdAt: 'desc' },
-          })
-        ).map(guardianRequestView),
+      async (tx) => {
+        const rows = await tx.guardianRequest.findMany({
+          where: { OR: [{ childUserId: p.id }, { guardianUserId: p.id }] },
+          take: 100,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        });
+        const ids = rows.filter((r) => r.kind === 'PURCHASE').map((r) => r.id);
+        // A cancelled order still consumed its once-only purchase approval.
+        const orders = ids.length
+          ? await tx.learnOrder.findMany({
+              where: { guardianConsentId: { in: ids } },
+              select: { guardianConsentId: true },
+            })
+          : [];
+        const consumed = new Set(orders.map((r) => r.guardianConsentId));
+        return rows.map((r) => ({
+          ...guardianRequestView(r),
+          ...(r.kind === 'PURCHASE' ? { consumed: consumed.has(r.id) } : {}),
+        }));
+      },
       false,
     );
   }
@@ -319,8 +336,20 @@ export class Guardians {
       await this.consentPolicy(tx, p.id, input.kind);
       if ((input.kind === 'PURCHASE') !== !!input.purchase)
         throw new BizException('VALIDATION_FAILED');
-      if (input.kind !== 'OPPORTUNITY' && (input.targetId || input.targetVersion))
+      if (
+        !['OPPORTUNITY', 'HOMEWORK_RECORDING'].includes(input.kind) &&
+        (input.targetId || input.targetVersion)
+      )
         throw new BizException('VALIDATION_FAILED');
+      const recording =
+        input.kind === 'HOMEWORK_RECORDING'
+          ? await this.homework.recordingTarget(tx, p.id, input.targetId, input.targetVersion)
+          : null;
+      if (recording?.existing) {
+        if (recording.existing.bindingId !== binding.id)
+          throw new BizException('INVALID_STATE_TRANSITION');
+        return guardianRequestView(recording.existing);
+      }
       const opportunity =
         input.kind === 'OPPORTUNITY'
           ? await opportunityConsentTarget(tx, p.id, input.targetId, input.targetVersion)
@@ -329,7 +358,7 @@ export class Guardians {
         opportunity &&
         (await this.policies.forDomain(tx, 'opportunity.apply', p.id)).value.choice === 'OFF'
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'opportunity.apply' });
       const purchase = input.purchase
         ? await this.learning.purchaseContext(tx, input.purchase)
         : undefined;
@@ -339,6 +368,7 @@ export class Guardians {
           bindingId: binding.id,
           kind: input.kind,
           ...(opportunity ? { targetId: opportunity.id, targetVersion: opportunity.version } : {}),
+          ...(recording ? { targetId: recording.h.id, targetVersion: recording.h.version } : {}),
           ...(purchase
             ? {
                 targetId: purchase.packageId,
@@ -362,15 +392,22 @@ export class Guardians {
           guardianUserId: input.guardianUserId,
           responderUserId: input.guardianUserId,
           kind: input.kind,
-          targetId: opportunity?.id ?? purchase?.packageId,
-          targetVersion: opportunity?.version,
+          targetId: recording?.h.id ?? opportunity?.id ?? purchase?.packageId,
+          targetVersion: recording?.h.version ?? opportunity?.version,
           purchase: purchase as unknown as Prisma.InputJsonValue | undefined,
-          summary: purchase
-            ? `确认开通「${purchase.packageName.slice(0, 60)}」${purchase.months} 个月，${purchase.currency} ${(purchase.amount / 10 ** currency!.exponent).toFixed(currency!.exponent)}`
-            : opportunity
-              ? `同意投递「${opportunity.title.slice(0, 65)}」，向发布方提供本次履历、留言和附件`
-              : consentSummaries[input.kind],
-          expiresAt: new Date(Date.now() + config.requestHours * 3600000),
+          summary: recording
+            ? recording.summary
+            : purchase
+              ? `确认开通「${purchase.packageName.slice(0, 60)}」${purchase.months} 个月，${purchase.currency} ${(purchase.amount / 10 ** currency!.exponent).toFixed(currency!.exponent)}`
+              : opportunity
+                ? `同意投递「${opportunity.title.slice(0, 65)}」，向发布方提供本次履历、留言和附件`
+                : consentSummaries[input.kind],
+          expiresAt: new Date(
+            Math.min(
+              recording?.h.dueAt.getTime() ?? Infinity,
+              Date.now() + config.requestHours * 3600000,
+            ),
+          ),
         },
       });
       await schoolNotice(
@@ -379,7 +416,7 @@ export class Guardians {
         'guardian_consent',
         '孩子的同意请求',
         row.summary,
-        '/learn/kids',
+        '/learn/children',
       );
       return guardianRequestView(row);
     });
@@ -403,6 +440,19 @@ export class Guardians {
       if (binding.status !== (old.kind === 'BIND' ? 'PENDING' : 'APPROVED'))
         throw new BizException('INVALID_STATE_TRANSITION');
       if (!approve && !reason.trim()) throw new BizException('VALIDATION_FAILED');
+      const recording =
+        old.kind === 'HOMEWORK_RECORDING'
+          ? await this.homework.recordingTarget(
+              tx,
+              old.childUserId,
+              old.targetId ?? undefined,
+              old.targetVersion ?? undefined,
+              approve ? 'APPROVE' : 'REJECT',
+              old.id,
+            )
+          : null;
+      if (recording && !approve)
+        await this.homework.chooseOffline(tx, recording.h, old.childUserId);
       if (approve) {
         if (old.kind === 'OPPORTUNITY') {
           await opportunityConsentTarget(
@@ -415,7 +465,7 @@ export class Guardians {
             (await this.policies.forDomain(tx, 'opportunity.apply', old.childUserId)).value
               .choice === 'OFF'
           )
-            throw new BizException('POLICY_DENIED');
+            throw new BizException('POLICY_DENIED', 403, { key: 'opportunity.apply' });
         }
         if (old.kind === 'BIND') {
           const config = await this.config(tx);
@@ -465,8 +515,18 @@ export class Guardians {
           userId,
           'guardian_consent_result',
           '监护请求已处理',
-          approve ? '请求已同意。' : '请求已拒绝。',
-          '/learn/kids',
+          recording
+            ? approve
+              ? '本次作业录制已同意，请在有效期内提交。'
+              : '本次作业已改为线下示范，可以继续跟练，无需上传。'
+            : approve
+              ? '请求已同意。'
+              : '请求已拒绝。',
+          userId === old.childUserId
+            ? recording
+              ? '/learn/homework/' + recording.h.id
+              : '/learn/me#guardian'
+            : '/learn/children',
         );
       await this.access.log(
         tx,
@@ -524,7 +584,7 @@ export class Guardians {
           'guardian_binding_revoked',
           '监护绑定已解除',
           '学习报告和该绑定下的同意权限已收回。',
-          '/learn/kids',
+          userId === row.childUserId ? '/learn/me#guardian' : '/learn/children',
         );
       await this.access.log(
         tx,
@@ -589,12 +649,12 @@ export class Guardians {
                       WHEN NOT EXISTS (
                         SELECT 1 FROM audit_logs later
                         WHERE later.resource_type='homework_submissions' AND later.resource_id=s.id
-                          AND later.action='homework.grade' AND later.created_at>=${end}
+                          AND later.action IN ('homework.grade','homework.recheck') AND later.created_at>=${end}
                       ) THEN s.feedback ELSE NULL END AS body
                   FROM homework_submissions s JOIN audit_logs a
                     ON a.resource_type='homework_submissions' AND a.resource_id=s.id
                   WHERE s.user_id=${childId} AND s.retain_until>${now}
-                    AND a.action IN ('homework.grade','homework.return')
+                    AND a.action IN ('homework.grade','homework.return','homework.recheck')
                     AND a.created_at>=${start} AND a.created_at<${end}
                 )
                 SELECT COUNT(DISTINCT homework_id) AS reviewed,
@@ -646,6 +706,8 @@ export class Guardians {
   }
   /** Domain-only authorization hook for later purchase/camera/opportunity modules. */
   async hasConsent(tx: SchoolTx, childUserId: string, kind: string, targetId?: string) {
+    // Recording access is checked against live scope, policy, target version and deadline by HomeworkService.
+    if (kind === 'HOMEWORK_RECORDING') return false;
     const requests = await tx.guardianRequest.findMany({
       where: { childUserId, kind, status: 'APPROVED', targetId: targetId ?? null },
     });

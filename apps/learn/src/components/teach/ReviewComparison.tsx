@@ -1,0 +1,612 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { useRouter } from 'next/navigation';
+import { type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
+import type { ResponseData } from '@xmarching/api-types';
+import { ErrorState, Skeleton } from '@/components/States';
+import { ShapeLayer } from '@/components/review/ShapeLayer';
+import { useMediaSource } from '@/components/review/useMediaSource';
+import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import type { Homework, Submission } from '@/lib/homework';
+import { mediaMs } from '@/lib/review-flow';
+import { anchorActive } from '@/lib/shapes';
+import {
+  comparisonPoints,
+  emptyTiming,
+  followUpLabels,
+  inClip,
+  outcomeLabels,
+  pointText,
+  seconds,
+  timedPoint,
+} from '@/lib/review-timing';
+import { FollowUpAction, ScoreInput } from './FollowUpAction';
+import { PointInput, TimingInputs } from './TimingInputs';
+
+type Comparison = ResponseData<'/api/v1/homework-submissions/{id}/comparison', 'get'>;
+type Alignment = NonNullable<Comparison['alignment']>;
+type Outcome = NonNullable<Submission['outcome']>;
+type Props = {
+  submission: Submission;
+  homework: Homework;
+  current: HTMLMediaElement | null;
+  currentDuration?: number;
+  children: ReactNode;
+  notes: ReactNode;
+  drafting: boolean;
+  flow: { nextId: string | null; listHref: string } | null;
+};
+
+/** 首交、重交各自求签名和定位，不能用重交的权限延长首交的可见期。 */
+export function ReviewComparison(props: Props) {
+  const { id } = props.submission;
+  const pair = useQuery({
+    queryKey: ['submission-comparison', id],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}/comparison', {
+          params: { path: { id } },
+          signal,
+        }),
+      ),
+    refetchInterval: (query) => {
+      const until = query.state.data?.previous?.retainUntil;
+      return until
+        ? Math.min(2147483647, Math.max(1000, Date.parse(until) - Date.now() + 100))
+        : false;
+    },
+    gcTime: 0,
+  });
+  if (pair.isError) return <ErrorState error={pair.error} retry={() => void pair.refetch()} />;
+  if (pair.isPending) return <Skeleton rows={3} />;
+  return <Compare {...props} pair={pair.data} />;
+}
+
+function pauseAt(player: HTMLMediaElement | null, at?: number) {
+  if (!player) return;
+  player.pause();
+  if (at != null && inClip(at, player.duration * 1000)) player.currentTime = at / 1000;
+}
+
+function playAtSpeed(player: HTMLMediaElement | null, speed: number) {
+  if (player) player.playbackRate = speed;
+}
+
+function Compare({
+  pair,
+  submission,
+  homework,
+  current,
+  currentDuration,
+  children,
+  notes,
+  drafting,
+  flow,
+}: Props & { pair: Comparison }) {
+  const previous = pair.previousExpired ? undefined : pair.previous;
+  const oldId = previous?.id;
+  const primary = previous ? pair.primaryComment : undefined;
+  const point = primary?.anchor;
+  const canAlign = Boolean(previous && homework.kind !== 'CHECKIN');
+  const steady = timedPoint(point, pair.originalTiming);
+  const priorMedia = useQuery({
+    queryKey: ['submission-media', oldId],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}/media', {
+          params: { path: { id: oldId! } },
+          signal,
+        }),
+      ),
+    enabled: canAlign && previous?.mediaStatus === 'READY',
+    staleTime: 4 * 60000,
+  });
+  const [prior, setPrior] = useState<HTMLMediaElement | null>(null);
+  const [oldDuration, setOldDuration] = useState<number>();
+  const [oldMs, setOldMs] = useState(0);
+  const [oldFailed, setOldFailed] = useState(false);
+  const [aspect, setAspect] = useState(16 / 9);
+  const oldReady =
+    previous?.mediaStatus === 'READY' &&
+    priorMedia.isSuccess &&
+    Boolean(priorMedia.data.url || priorMedia.data.hlsUrl);
+  useMediaSource(prior, oldReady ? priorMedia.data : undefined);
+  const [oldSide, setOldSide] = useState(false);
+  const [mode, setMode] = useState<Alignment['mode']>(steady ? 'BEAT' : 'MANUAL');
+  const [timing, setTiming] = useState(emptyTiming);
+  const [sameSection, setSameSection] = useState(false);
+  const [originalSeconds, setOriginalSeconds] = useState(point ? seconds(point.startMs) : '');
+  const [currentSeconds, setCurrentSeconds] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [skip, setSkip] = useState(false);
+  const both =
+    canAlign && oldReady && !oldFailed && inClip(0, oldDuration) && inClip(0, currentDuration);
+  const candidate =
+    both && !skip
+      ? comparisonPoints({
+          mode,
+          point,
+          originalTiming: pair.originalTiming,
+          timing,
+          sameSection,
+          originalSeconds,
+          currentSeconds,
+          oldDuration,
+          newDuration: currentDuration,
+        })
+      : null;
+  const saved = submission.outcome ? pair.alignment : undefined;
+  const points = both ? (submission.outcome ? saved : candidate) : undefined;
+  const first = points?.originalMs ?? point?.startMs;
+  const second = points?.currentMs;
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current || !both || !prior || !current) return;
+    loaded.current = true;
+    if (prior.paused) pauseAt(prior, saved?.originalMs ?? point?.startMs);
+    if (saved && current.paused) pauseAt(current, saved.currentMs);
+  }, [both, prior, current, saved, point]);
+
+  const locate = () => {
+    pauseAt(prior, first);
+    pauseAt(current, second);
+    setConfirmed(true);
+  };
+  const switchSide = (old: boolean) => {
+    pauseAt(prior, confirmed || saved ? first : undefined);
+    pauseAt(current, confirmed || saved ? second : undefined);
+    setOldSide(old);
+  };
+  const oldProps = {
+    controls: true,
+    preload: 'metadata',
+    onDurationChange: () => setOldDuration((prior?.duration ?? Number.NaN) * 1000),
+    onLoadedMetadata: () => {
+      setOldFailed(false);
+      setOldDuration((prior?.duration ?? Number.NaN) * 1000);
+      if (prior instanceof HTMLVideoElement && prior.videoHeight)
+        setAspect(prior.videoWidth / prior.videoHeight);
+    },
+    onError: () => setOldFailed(true),
+    onSeeked: () => setOldMs(mediaMs(prior?.currentTime ?? 0)),
+    onTimeUpdate: () => setOldMs(mediaMs(prior?.currentTime ?? 0)),
+  };
+  const previousPanel = canAlign && (
+    <div className={clsx('min-w-0', !oldSide && 'hidden lg:block')}>
+      <p className="mb-2 hidden text-sm font-semibold text-muted lg:block">首交</p>
+      {previous?.mediaStatus !== 'READY' ? (
+        <p className="mx-4 text-sm text-muted lg:mx-0">首交素材暂时无法播放。</p>
+      ) : priorMedia.isError ? (
+        <ErrorState error={priorMedia.error} retry={() => void priorMedia.refetch()} />
+      ) : priorMedia.isPending ? (
+        <Skeleton rows={1} />
+      ) : !oldReady ? (
+        <p className="mx-4 text-sm text-muted lg:mx-0">首交素材不可用。</p>
+      ) : homework.kind === 'VIDEO' ? (
+        <div className="relative w-full bg-navy-deep" style={{ aspectRatio: aspect }}>
+          <video
+            ref={setPrior}
+            playsInline
+            {...oldProps}
+            aria-label="首交录像"
+            className="absolute inset-0 size-full"
+          />
+          {point && anchorActive(point, oldMs) && (
+            <ShapeLayer shapes={point.shapes ?? []} aspect={aspect} />
+          )}
+        </div>
+      ) : (
+        <div className="px-4 lg:px-0">
+          <audio ref={setPrior} {...oldProps} aria-label="首交录音" className="w-full" />
+        </div>
+      )}
+      {oldFailed || oldDuration === 0 ? (
+        <button
+          type="button"
+          className="mx-4 min-h-11 text-sm font-semibold text-navy underline lg:mx-0"
+          onClick={() => void priorMedia.refetch()}
+        >
+          首交无法播放，重新获取
+        </button>
+      ) : (
+        <div className="mx-4 mt-2 flex flex-wrap items-center gap-3 text-sm text-muted lg:mx-0">
+          <span className="font-num">{seconds(oldMs)} 秒</span>
+          {point && inClip(point.startMs, oldDuration) && (
+            <button
+              type="button"
+              onClick={() => pauseAt(prior, point.startMs)}
+              className="h-10 font-semibold text-navy underline"
+            >
+              回到主点评
+            </button>
+          )}
+          <button
+            type="button"
+            className="h-10 font-semibold text-navy underline"
+            onClick={() => {
+              playAtSpeed(prior, 0.5);
+            }}
+          >
+            半速
+          </button>
+          <button
+            type="button"
+            className="h-10 font-semibold text-navy underline"
+            onClick={() => {
+              playAtSpeed(prior, 1);
+            }}
+          >
+            原速
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  const manual = mode === 'MANUAL';
+  const locked = Boolean(submission.outcome);
+  const modeButton = (active: boolean) =>
+    clsx(
+      'min-h-11 rounded-[3px] px-3 text-sm font-semibold disabled:opacity-50',
+      active ? 'bg-navy text-white' : 'bg-surface text-navy',
+    );
+  return (
+    <div className="mt-4 space-y-4 lg:px-4">
+      <section className="card-flat mx-4 break-words px-4 py-3 lg:mx-0">
+        <h2 className="title text-base">上次先改{point && ' · ' + pointText(point)}</h2>
+        {primary?.body && <p className="mt-1 whitespace-pre-line text-sm">{primary.body}</p>}
+        {primary?.audioUrl && (
+          <audio controls src={primary.audioUrl} preload="none" className="mt-2 h-10 w-full" />
+        )}
+        {pair.returnReason && pair.returnReason !== primary?.body && (
+          <p className="mt-1 whitespace-pre-line text-sm">退回说明 · {pair.returnReason}</p>
+        )}
+        {pair.previousExpired ? (
+          <p className="mt-1 text-sm text-muted">
+            首交已过保存期，无法直接比较。可参考退回说明，必要时当面核对。
+          </p>
+        ) : (
+          !primary && (
+            <p className="mt-1 text-sm text-muted">
+              没有可用的主点评。{canAlign && '请手动选两版的同一个动作。'}
+            </p>
+          )
+        )}
+        {steady && pair.originalTiming && (
+          <p className="mt-1 text-sm text-muted">
+            首交第 1 拍在 {seconds(pair.originalTiming.firstBeatMs)} 秒 · {pair.originalTiming.bpm}{' '}
+            BPM
+          </p>
+        )}
+      </section>
+      {canAlign && (
+        <div
+          className="mx-4 grid grid-cols-2 gap-2 lg:hidden"
+          role="group"
+          aria-label="切换提交版本"
+        >
+          {(['首交', '重交'] as const).map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => switchSide(i === 0)}
+              disabled={drafting && i === 0}
+              aria-pressed={oldSide === (i === 0)}
+              className={modeButton(oldSide === (i === 0))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className={clsx('grid gap-4', canAlign && 'lg:grid-cols-2')}>
+        {previousPanel}
+        <div className={clsx('min-w-0', canAlign && oldSide && 'hidden lg:block')}>
+          {canAlign && <p className="mb-2 hidden text-sm font-semibold text-navy lg:block">重交</p>}
+          {children}
+        </div>
+      </div>
+      {canAlign && (
+        <section className="card-flat mx-4 px-4 py-4 lg:mx-0">
+          {!locked && (
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="两版定位方式"
+            >
+              {steady && (
+                <button
+                  type="button"
+                  className={modeButton(!skip && !manual)}
+                  aria-pressed={!skip && !manual}
+                  onClick={() => {
+                    setMode('BEAT');
+                    setConfirmed(false);
+                    setSkip(false);
+                  }}
+                >
+                  按拍定位
+                </button>
+              )}
+              <button
+                type="button"
+                className={modeButton(!skip && manual)}
+                aria-pressed={!skip && manual}
+                onClick={() => {
+                  setMode('MANUAL');
+                  setConfirmed(false);
+                  setSkip(false);
+                }}
+              >
+                手动定位
+              </button>
+              <button
+                type="button"
+                className={modeButton(skip)}
+                aria-pressed={skip}
+                onClick={() => {
+                  setSkip(true);
+                  setConfirmed(false);
+                }}
+              >
+                不记录位置
+              </button>
+            </div>
+          )}
+          {!locked &&
+            !skip &&
+            (manual ? (
+              <>
+                <p className="mt-3 text-sm text-muted">
+                  变速、删节或起拍不清时，分别暂停在同一动作。首交的标注只留在首交画面。
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <PointInput
+                    label="首交位置"
+                    player={() => prior}
+                    value={originalSeconds}
+                    disabled={!inClip(0, oldDuration)}
+                    onChange={(value) => {
+                      setOriginalSeconds(value);
+                      setConfirmed(false);
+                    }}
+                  />
+                  <PointInput
+                    label="重交位置"
+                    player={() => current}
+                    value={currentSeconds}
+                    disabled={!inClip(0, currentDuration)}
+                    onChange={(value) => {
+                      setCurrentSeconds(value);
+                      setConfirmed(false);
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <label className="mt-3 flex items-start gap-2 break-words text-sm">
+                  <input
+                    type="checkbox"
+                    checked={sameSection}
+                    className="mt-0.5 size-5 shrink-0"
+                    onChange={(event) => {
+                      setSameSection(event.target.checked);
+                      setConfirmed(false);
+                    }}
+                  />
+                  <span>
+                    确认两次都是「{point?.set}」的第 {point?.count} 拍，段落完整且各自匀速。
+                  </span>
+                </label>
+                <TimingInputs
+                  value={timing}
+                  version="重交"
+                  player={() => current}
+                  disabled={!inClip(0, currentDuration)}
+                  onChange={(value) => {
+                    setTiming(value);
+                    setConfirmed(false);
+                  }}
+                />
+                <p className="mt-2 text-sm text-muted">
+                  填重交的实际速度（20–300 BPM）。落点改善与整段达速需分开判断。
+                </p>
+              </>
+            ))}
+          {points && first != null && second != null ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-navy">
+                {points.mode === 'BEAT' ? '按拍' : '手动'} · 首交 {seconds(first)} 秒 → 重交{' '}
+                {seconds(second)} 秒
+                {points.mode === 'BEAT' &&
+                  points.bpm != null &&
+                  points.firstBeatMs != null &&
+                  '（第 1 拍在 ' + seconds(points.firstBeatMs) + ' 秒 · ' + points.bpm + ' BPM）'}
+              </p>
+              <button
+                type="button"
+                disabled={drafting}
+                className="btn btn-ghost disabled:opacity-50"
+                onClick={locate}
+              >
+                {locked || confirmed ? '回到两版位置' : '定位并确认两版'}
+              </button>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-muted">
+              {locked
+                ? saved
+                  ? '载入素材后可回看已存位置。'
+                  : '本次没有记录对照位置。'
+                : skip
+                  ? '本次只记录复核结论。'
+                  : !both
+                    ? '两段素材都能播放且有明确时长后，才可记录位置。'
+                    : '请核对输入，两处位置都应在各自的素材时长内。'}
+            </p>
+          )}
+        </section>
+      )}
+      <div className="grid gap-5 lg:grid-cols-2">
+        {notes}
+        <Recheck
+          submission={submission}
+          flow={flow}
+          drafting={drafting}
+          alignment={confirmed && candidate ? candidate : undefined}
+          needsDecision={both && !skip && !(confirmed && candidate)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Recheck({
+  submission,
+  flow,
+  alignment,
+  drafting,
+  needsDecision,
+}: Pick<Props, 'submission' | 'flow' | 'drafting'> & {
+  alignment?: Alignment;
+  needsDecision: boolean;
+}) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [leaving, startLeaving] = useTransition();
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [feedback, setFeedback] = useState(submission.feedback ?? '');
+  const [score, setScore] = useState(submission.grade != null ? String(submission.grade) : '');
+  const scoreAllowed = outcome && outcome !== 'UNDETERMINED';
+  const recheck = useMutation({
+    mutationFn: (_action: 'stay' | 'next') =>
+      call(() =>
+        api.POST('/api/v1/homework-submissions/{id}/recheck', {
+          params: { path: { id: submission.id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: {
+            version: submission.version,
+            outcome: outcome!,
+            feedback: feedback.trim(),
+            ...(scoreAllowed && score ? { grade: Number(score) } : {}),
+            ...(alignment ? { alignment } : {}),
+          },
+        }),
+      ),
+    onSuccess: (record, action) => {
+      queryClient.setQueryData(['submission', submission.id], { ...submission, ...record });
+      for (const key of [
+        'submission',
+        'submissions',
+        'submission-comparison',
+        'homework',
+        'my-homework',
+      ])
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      if (action === 'next' && flow)
+        startLeaving(() =>
+          router.replace(
+            flow.nextId ? '/teach/submissions/' + flow.nextId : flow.listHref + '?done=1',
+          ),
+        );
+    },
+  });
+  const disabled =
+    !outcome ||
+    !feedback.trim() ||
+    (scoreAllowed && Number(score) > 100) ||
+    drafting ||
+    recheck.isPending ||
+    leaving ||
+    needsDecision;
+  return (
+    <section className="card mx-4 h-fit min-w-0 break-words px-4 py-4 lg:mx-0">
+      <h2 className="title text-base">重交复核</h2>
+      <p className="mt-1 text-sm text-muted">已用完重交机会。复核不会再退回给学生。</p>
+      {submission.outcome ? (
+        <>
+          <p className="mt-3 font-semibold text-navy">
+            {outcomeLabels[submission.outcome]}
+            {submission.followUp && ' · ' + followUpLabels[submission.followUp]}
+            {submission.grade != null && ' · ' + submission.grade + ' 分'}
+          </p>
+          {submission.feedback && (
+            <p className="mt-2 whitespace-pre-line text-sm">{submission.feedback}</p>
+          )}
+          <FollowUpAction submission={submission} />
+        </>
+      ) : (
+        <>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="复核结论">
+            {(['IMPROVED', 'NEEDS_PRACTICE', 'UNDETERMINED'] as const).map((item) => (
+              <button
+                type="button"
+                key={item}
+                aria-pressed={outcome === item}
+                onClick={() => setOutcome(item)}
+                className={clsx(
+                  'min-h-11 rounded-[3px] px-3 text-sm font-semibold',
+                  outcome === item ? 'bg-navy text-white' : 'bg-surface text-navy',
+                )}
+              >
+                {outcomeLabels[item]}
+              </button>
+            ))}
+          </div>
+          {outcome && (
+            <p className="mt-2 text-sm text-muted">
+              {outcome === 'IMPROVED'
+                ? '记录本次改善。'
+                : outcome === 'NEEDS_PRACTICE'
+                  ? '保存后加入待分排清单。'
+                  : '保存后加入当面核对清单，现场确认后再评分。'}
+            </p>
+          )}
+          {scoreAllowed && <ScoreInput score={score} onChange={setScore} />}
+          <label className="mt-3 block text-sm font-semibold">
+            复核反馈（学生可见）
+            <textarea
+              maxLength={2000}
+              rows={3}
+              value={feedback}
+              onChange={(event) => setFeedback(event.target.value)}
+              placeholder="这次有什么变化，下一步练什么"
+              className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
+            />
+          </label>
+          {drafting && <p className="mt-2 text-sm text-muted">先保存或取消正在写的点评。</p>}
+          {needsDecision && (
+            <p className="mt-2 text-sm text-muted">请先确认两版位置，或选择“不记录位置”。</p>
+          )}
+          {recheck.isError && (
+            <p role="alert" className="mt-2 text-sm text-zhu">
+              {errorText(recheck.error)}
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            {flow && (
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn btn-ghost disabled:opacity-50"
+                onClick={() => recheck.mutate('next')}
+              >
+                {flow.nextId ? '保存并批下一份' : '保存并回到列表'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={disabled}
+              className="btn btn-flag disabled:opacity-50"
+              onClick={() => recheck.mutate('stay')}
+            >
+              {recheck.isPending ? '保存中…' : '保存复核'}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

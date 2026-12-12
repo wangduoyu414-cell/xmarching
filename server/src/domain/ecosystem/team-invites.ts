@@ -212,123 +212,137 @@ export class TeamInvites {
     });
   }
   async join(p: Principal, code: string, input: TeamJoinInputDto, actor: AuditActor) {
-    return this.access.run(p, async (tx) => {
-      const invite = await tx.teamInvite.findUnique({ where: { code } });
-      if (!invite) throw new BizException('NOT_FOUND');
-      const team = await tx.team.findFirst({ where: { id: invite.teamId, deletedAt: null } });
-      if (!team) throw new BizException('NOT_FOUND');
-      if (input.sectionCode && input.sectionCode.length > 64)
-        throw new BizException('VALIDATION_FAILED');
-      const old = await tx.teamMember.findFirst({
-        where: { teamId: team.id, userId: p.id },
-        orderBy: { createdAt: 'desc' },
-      });
-      if (old && ['CONFIRMED', 'PENDING'].includes(old.status) && !old.graduatedAt)
-        return memberView(old);
-      if (!inviteUsable(invite) || !(await this.issuerValid(tx, invite, true)))
-        throw new BizException('INVITE_UNAVAILABLE', 409);
-      const used = await tx.teamInviteUse.findUnique({
-        where: { inviteId_userId: { inviteId: invite.id, userId: p.id } },
-      });
-      if (used) throw new BizException('INVITE_ALREADY_USED', 409);
-      const auto = !old?.rejoinRequiresApproval && (await this.automatic(tx, invite, p.id));
-      const data = {
-        status: auto ? 'CONFIRMED' : 'PENDING',
-        role: 'MEMBER',
-        joinMethod: 'INVITE',
-        sectionCode: input.sectionCode ?? null,
-        fromYear: new Date(Date.now() + 8 * 3600000).getUTCFullYear(),
-        toYear: null,
-        graduatedAt: null,
-        lastShowId: null,
-        preGraduationRejoin: null,
-        preGraduationRole: null,
-        preGraduationToYear: null,
-        graduatedBy: null,
-        confirmedBy: auto ? invite.createdBy : null,
-      };
-      const member = old
-        ? await tx.teamMember.update({
-            where: { id: old.id },
-            data: { ...data, version: { increment: 1 } },
-          })
-        : await tx.teamMember.create({
-            data: { id: ulid(), teamId: team.id, userId: p.id, ...data },
-          });
-      await tx.teamInviteUse.create({
-        data: { inviteId: invite.id, userId: p.id, memberId: member.id },
-      });
-      await tx.teamInvite.update({
-        where: { id: invite.id },
-        data: { usedCount: { increment: 1 }, version: { increment: 1 } },
-      });
-      if (team.schoolId) {
-        const school = await this.access.school(tx, team.schoolId);
-        const prev = await tx.schoolAffiliation.findUnique({
-          where: { userId_schoolId: { userId: p.id, schoolId: school.id } },
-        });
-        if (prev?.status !== 'APPROVED') {
-          const affiliation = await tx.schoolAffiliation.upsert({
-            where: { userId_schoolId: { userId: p.id, schoolId: school.id } },
-            create: {
-              id: ulid(),
-              userId: p.id,
-              schoolId: school.id,
-              enrollYear: data.fromYear,
-              via: 'INVITE',
-              status: 'APPROVED',
-              reviewedBy: invite.createdBy,
-              reviewedAt: new Date(),
-            },
-            update: {
-              status: 'APPROVED',
-              via: 'INVITE',
-              reviewedBy: invite.createdBy,
-              reviewedAt: new Date(),
-              version: { increment: 1 },
-            },
-          });
-          await this.ops.completeFromDomain(
-            tx,
-            'SCHOOL',
-            'SCHOOL_AFFILIATION',
-            affiliation.id,
-            actor,
-            '通过有效乐团邀请码确认学校归属',
-          );
-          if (await analyticsEnabled(tx))
-            await recordActivity(tx, {
-              type: 'school_affiliated',
-              userId: p.id,
-              targetType: 'SCHOOL',
-              targetId: school.id,
-              dedupeKey: affiliation.id + ':' + affiliation.version,
-            });
-        }
-      }
-      if (await analyticsEnabled(tx))
-        await recordActivity(tx, {
-          type: 'team_joined',
-          userId: p.id,
-          targetType: 'TEAM',
-          targetId: team.id,
-          teamId: team.id,
-          dedupeKey: member.id + ':' + member.version,
-        });
-      if (auto) await this.confirmedFacts(tx, member.id, p.id, team.id, member.version);
-      await this.notifyManagers(
-        tx,
-        team.id,
-        '有新成员加入',
-        auto ? '有一名新成员通过邀请码加入乐团。' : '有一名新成员等待入团确认。',
-      );
-      await this.access.log(tx, p, actor, 'team_invite.join', 'team_members', member.id, old, {
-        ...member,
-        inviteId: invite.id,
-      });
-      await syncUserGroups(tx, p.id);
-      return memberView(member);
+    return this.access.run(p, (tx) => this.joinInTransaction(tx, p, code, input, actor));
+  }
+  // Registration creates the account and its membership atomically. It already
+  // holds the configuration lock, but cannot have a pre-existing user session.
+  async joinNewStudent(tx: SchoolTx, userId: string, code: string, actor: AuditActor) {
+    if (!(await tx.featureFlag.findUnique({ where: { key: 'schools' } }))?.enabled)
+      throw new BizException('FEATURE_DISABLED', 403, { feature: 'schools' });
+    return this.joinInTransaction(tx, { id: userId, typ: 'user' }, code, {}, actor);
+  }
+  private async joinInTransaction(
+    tx: SchoolTx,
+    p: Pick<Principal, 'id' | 'typ'>,
+    code: string,
+    input: TeamJoinInputDto,
+    actor: AuditActor,
+  ) {
+    const invite = await tx.teamInvite.findUnique({ where: { code } });
+    if (!invite) throw new BizException('NOT_FOUND');
+    const team = await tx.team.findFirst({ where: { id: invite.teamId, deletedAt: null } });
+    if (!team) throw new BizException('NOT_FOUND');
+    if (input.sectionCode && input.sectionCode.length > 64)
+      throw new BizException('VALIDATION_FAILED');
+    const old = await tx.teamMember.findFirst({
+      where: { teamId: team.id, userId: p.id },
+      orderBy: { createdAt: 'desc' },
     });
+    if (old && ['CONFIRMED', 'PENDING'].includes(old.status) && !old.graduatedAt)
+      return memberView(old);
+    if (!inviteUsable(invite) || !(await this.issuerValid(tx, invite, true)))
+      throw new BizException('INVITE_UNAVAILABLE', 409);
+    const used = await tx.teamInviteUse.findUnique({
+      where: { inviteId_userId: { inviteId: invite.id, userId: p.id } },
+    });
+    if (used) throw new BizException('INVITE_ALREADY_USED', 409);
+    const auto = !old?.rejoinRequiresApproval && (await this.automatic(tx, invite, p.id));
+    const data = {
+      status: auto ? 'CONFIRMED' : 'PENDING',
+      role: 'MEMBER',
+      joinMethod: 'INVITE',
+      sectionCode: input.sectionCode ?? null,
+      fromYear: new Date(Date.now() + 8 * 3600000).getUTCFullYear(),
+      toYear: null,
+      graduatedAt: null,
+      lastShowId: null,
+      preGraduationRejoin: null,
+      preGraduationRole: null,
+      preGraduationToYear: null,
+      graduatedBy: null,
+      confirmedBy: auto ? invite.createdBy : null,
+    };
+    const member = old
+      ? await tx.teamMember.update({
+          where: { id: old.id },
+          data: { ...data, version: { increment: 1 } },
+        })
+      : await tx.teamMember.create({
+          data: { id: ulid(), teamId: team.id, userId: p.id, ...data },
+        });
+    await tx.teamInviteUse.create({
+      data: { inviteId: invite.id, userId: p.id, memberId: member.id },
+    });
+    await tx.teamInvite.update({
+      where: { id: invite.id },
+      data: { usedCount: { increment: 1 }, version: { increment: 1 } },
+    });
+    if (team.schoolId) {
+      const school = await this.access.school(tx, team.schoolId);
+      const prev = await tx.schoolAffiliation.findUnique({
+        where: { userId_schoolId: { userId: p.id, schoolId: school.id } },
+      });
+      if (prev?.status !== 'APPROVED') {
+        const affiliation = await tx.schoolAffiliation.upsert({
+          where: { userId_schoolId: { userId: p.id, schoolId: school.id } },
+          create: {
+            id: ulid(),
+            userId: p.id,
+            schoolId: school.id,
+            enrollYear: data.fromYear,
+            via: 'INVITE',
+            status: 'APPROVED',
+            reviewedBy: invite.createdBy,
+            reviewedAt: new Date(),
+          },
+          update: {
+            status: 'APPROVED',
+            via: 'INVITE',
+            reviewedBy: invite.createdBy,
+            reviewedAt: new Date(),
+            version: { increment: 1 },
+          },
+        });
+        await this.ops.completeFromDomain(
+          tx,
+          'SCHOOL',
+          'SCHOOL_AFFILIATION',
+          affiliation.id,
+          actor,
+          '通过有效乐团邀请码确认学校归属',
+        );
+        if (await analyticsEnabled(tx))
+          await recordActivity(tx, {
+            type: 'school_affiliated',
+            userId: p.id,
+            targetType: 'SCHOOL',
+            targetId: school.id,
+            dedupeKey: affiliation.id + ':' + affiliation.version,
+          });
+      }
+    }
+    if (await analyticsEnabled(tx))
+      await recordActivity(tx, {
+        type: 'team_joined',
+        userId: p.id,
+        targetType: 'TEAM',
+        targetId: team.id,
+        teamId: team.id,
+        dedupeKey: member.id + ':' + member.version,
+      });
+    if (auto) await this.confirmedFacts(tx, member.id, p.id, team.id, member.version);
+    await this.notifyManagers(
+      tx,
+      team.id,
+      '有新成员加入',
+      auto ? '有一名新成员通过邀请码加入乐团。' : '有一名新成员等待入团确认。',
+    );
+    await this.access.log(tx, p, actor, 'team_invite.join', 'team_members', member.id, old, {
+      ...member,
+      inviteId: invite.id,
+    });
+    await syncUserGroups(tx, p.id);
+    return memberView(member);
   }
   private async notifyManagers(tx: SchoolTx, teamId: string, title: string, body: string) {
     const team = await tx.team.findUniqueOrThrow({ where: { id: teamId } });

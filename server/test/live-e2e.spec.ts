@@ -473,7 +473,24 @@ describe('live session attendance, moderation and private replay', () => {
     }).expect(200);
     await http(teacher, 'post', `live/${id}/end`, { version: live.version }).expect(409);
     const updated = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
-    await http(teacher, 'post', `live/${id}/end`, { version: updated.version }).expect(200);
+    const demo = { kind: 'DEMO', positionSeconds: 1, playing: true, version: updated.version };
+    await http(teacher, 'patch', `live/${id}/presentation`, { ...demo, resourceId: lesson }).expect(
+      400,
+    );
+    await http(teacher, 'patch', `live/${id}/presentation`, demo).expect(200);
+    const shown = (await http(member, 'get', `live/${id}`).expect(200)).body.data;
+    expect(shown.presentation).toMatchObject({ kind: 'DEMO', positionSeconds: 1, playing: true });
+    expect(shown.presentation.resourceId).toBeUndefined();
+    await http(teacher, 'patch', `live/${id}/presentation`, {
+      ...demo,
+      kind: 'NONE',
+      positionSeconds: 0,
+      playing: false,
+      version: shown.version,
+    }).expect(200);
+    const stopped = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
+    expect(stopped.presentation.kind).toBe('NONE');
+    await http(teacher, 'post', `live/${id}/end`, { version: stopped.version }).expect(200);
     await app.get(Live).reconcile();
     const replay = (await http(member, 'get', `live/${id}`).expect(200)).body.data;
     expect(replay.status).toBe('REPLAY_READY');

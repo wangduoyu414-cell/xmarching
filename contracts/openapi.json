@@ -56480,6 +56480,128 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/cloud-band-access/{id}": {
+      "get": {
+        "operationId": "CloudBandPublicController_access",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudAccessDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Cloud band"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/cloud-band-tracks": {
       "get": {
         "operationId": "CloudBandPublicController_tracks",
@@ -71965,6 +72087,330 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/homework/{id}/request-offline": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postHomeworkRequestOffline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/homework/{id}/request-offline",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/manage/homework/{id}/confirm-offline": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postHomeworkConfirmOffline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeworkConfirmOfflineInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/manage/homework/{id}/confirm-offline",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/homework/{id}/submissions": {
       "post": {
         "operationId": "PlanLearningPublicController_postHomeworkIdSubmissions",
@@ -74467,6 +74913,43 @@
             }
           },
           {
+            "name": "teamId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "campId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SECTION",
+                "IN_PERSON",
+                "DONE"
+              ]
+            }
+          },
+          {
             "name": "homeworkId",
             "required": false,
             "in": "query",
@@ -74915,6 +75398,452 @@
           }
         },
         "summary": "POST /api/v1/homework-submissions/{id}/return",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/homework-submissions/{id}/comparison": {
+      "get": {
+        "operationId": "PlanLearningPublicController_getHomeworkComparison",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkComparisonDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/homework-submissions/{id}/comparison",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/homework-submissions/{id}/recheck": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postHomeworkRecheck",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeworkRecheckInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkSubmissionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/homework-submissions/{id}/recheck",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/homework-submissions/{id}/resolve-follow-up": {
+      "post": {
+        "operationId": "PlanLearningPublicController_postHomeworkResolveFollowUp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeworkFollowUpInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkSubmissionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/homework-submissions/{id}/resolve-follow-up",
         "tags": [
           "Plan · learning · public"
         ],
@@ -78876,6 +79805,43 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "teamId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "campId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SECTION",
+                "IN_PERSON",
+                "DONE"
+              ]
             }
           },
           {
@@ -152727,6 +153693,763 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/v1/teams/{id}/rehearsals": {
+      "get": {
+        "description": "Team-specific access. Participants can only read and reply to their own current assignments.",
+        "operationId": "PlanSchoolsPublicController_myRehearsals",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "focus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RehearsalBoardDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/teams/:id/rehearsals",
+        "tags": [
+          "Plan · schools · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/manage/teams/{id}/rehearsals": {
+      "get": {
+        "description": "Team-specific access. Participants can only read and reply to their own current assignments.",
+        "operationId": "PlanSchoolsPublicController_manageRehearsals",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RehearsalBoardDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/manage/teams/:id/rehearsals",
+        "tags": [
+          "Plan · schools · public"
+        ],
+        "x-implementation": "implemented"
+      },
+      "post": {
+        "description": "Team-specific access. Participants can only read and reply to their own current assignments.",
+        "operationId": "PlanSchoolsPublicController_saveRehearsal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RehearsalPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/manage/teams/:id/rehearsals",
+        "tags": [
+          "Plan · schools · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/teams/{id}/rehearsals/{session}/reply": {
+      "post": {
+        "description": "Team-specific access. Participants can only read and reply to their own current assignments.",
+        "operationId": "PlanSchoolsPublicController_replyRehearsal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RehearsalReplyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/teams/:id/rehearsals/:session/reply",
+        "tags": [
+          "Plan · schools · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/manage/teams/{id}/rehearsals/{session}/roll-call": {
+      "post": {
+        "description": "Team-specific access. Participants can only read and reply to their own current assignments.",
+        "operationId": "PlanSchoolsPublicController_rollCall",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollCallDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOkDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "POST /api/v1/manage/teams/:id/rehearsals/:session/roll-call",
+        "tags": [
+          "Plan · schools · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
     "/api/v1/schools": {
       "get": {
         "description": "School scope authorization, atomic state transitions and feature defaults are enforced.",
@@ -169927,6 +171650,292 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminResultDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Event results"
+        ]
+      }
+    },
+    "/api/admin/v1/events/{id}/results/workspace": {
+      "get": {
+        "operationId": "AdminResultsController_workspace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultWorkspaceDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Event results"
+        ]
+      }
+    },
+    "/api/admin/v1/events/{id}/results/discard": {
+      "post": {
+        "operationId": "AdminResultsController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultRevisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultWorkspaceDtoResponse"
                 }
               }
             }
@@ -193008,6 +195017,319 @@
         ],
         "tags": [
           "Event administration"
+        ]
+      }
+    },
+    "/api/admin/v1/events/{eventId}/schedule-changes": {
+      "get": {
+        "operationId": "AdminEventChildrenController_scheduleChanges",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScheduleChangeDtoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Event schedule and media"
+        ]
+      }
+    },
+    "/api/admin/v1/events/{eventId}/schedule-changes/{id}/notify": {
+      "post": {
+        "operationId": "AdminEventChildrenController_notifySchedule",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventNotifyResultDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Event schedule and media"
         ]
       }
     },
@@ -218004,6 +220326,119 @@
         ]
       }
     },
+    "/api/admin/v1/auth/session": {
+      "get": {
+        "operationId": "AdminAuthController_session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "",
+        "tags": [
+          "Admin authentication"
+        ]
+      }
+    },
     "/api/admin/v1/auth/me": {
       "get": {
         "operationId": "AdminAuthController_me",
@@ -221124,6 +223559,150 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserLoginResultDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "",
+        "tags": [
+          "User authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/register-student": {
+      "post": {
+        "operationId": "UserSessionController_registerStudent",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentRegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentLoginResultDtoResponse"
                 }
               }
             }
@@ -232474,6 +235053,267 @@
         ],
         "tags": [
           "File library"
+        ]
+      }
+    },
+    "/api/v1/registrations/{no}/schedule-changes": {
+      "get": {
+        "operationId": "RegistrationsController_scheduleChanges",
+        "parameters": [
+          {
+            "name": "no",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationScheduleChangeDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Registrations"
+        ]
+      }
+    },
+    "/api/v1/registrations/{no}/schedule-changes/{id}/acknowledge": {
+      "post": {
+        "operationId": "RegistrationsController_acknowledgeSchedule",
+        "parameters": [
+          {
+            "name": "no",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-web"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Registrations"
         ]
       }
     },
@@ -252955,6 +255795,55 @@
           "data"
         ]
       },
+      "CloudAccessDto": {
+        "type": "object",
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "canSubmit": {
+            "type": "boolean"
+          },
+          "maxDurationSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "maxTracks": {
+            "type": "integer"
+          },
+          "selectedCount": {
+            "type": "integer"
+          },
+          "canViewMixes": {
+            "type": "boolean",
+            "description": "Can open the private mix list. Contributors only receive their own completed mixes."
+          }
+        },
+        "required": [
+          "canManage",
+          "canSubmit",
+          "maxDurationSeconds",
+          "maxTracks",
+          "canViewMixes"
+        ]
+      },
+      "CloudAccessDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CloudAccessDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CloudTrackDto": {
         "type": "object",
         "properties": {
@@ -252975,6 +255864,11 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "suggestedOffsetMs": {
+            "type": "integer",
+            "minimum": -5000,
+            "maximum": 5000
           },
           "challengeId": {
             "type": "string"
@@ -253266,6 +256160,11 @@
       "CloudTrackCreateDto": {
         "type": "object",
         "properties": {
+          "suggestedOffsetMs": {
+            "type": "integer",
+            "minimum": -5000,
+            "maximum": 5000
+          },
           "challengeId": {
             "type": "string"
           },
@@ -255921,6 +258820,75 @@
           "data"
         ]
       },
+      "HomeworkOfflineStudentDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "userId",
+          "userName"
+        ]
+      },
+      "HomeworkPracticeTargetDto": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "fromCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "toCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "targetCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 300
+          }
+        },
+        "required": [
+          "set",
+          "fromCount",
+          "toCount",
+          "targetCount"
+        ]
+      },
+      "HomeworkMissingStudentDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "userName"
+        ]
+      },
       "HomeworkLessonDto": {
         "type": "object",
         "properties": {
@@ -255960,6 +258928,46 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "requiresRecordingConsent": {
+            "type": "boolean"
+          },
+          "recordingConsent": {
+            "type": "string",
+            "enum": [
+              "REQUIRED",
+              "PENDING",
+              "APPROVED",
+              "OFFLINE",
+              "OFFLINE_DONE"
+            ]
+          },
+          "offlineStudents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkOfflineStudentDto"
+            }
+          },
+          "practiceTarget": {
+            "$ref": "#/components/schemas/HomeworkPracticeTargetDto"
+          },
+          "missingStudents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkMissingStudentDto"
+            }
+          },
+          "retentionDays": {
+            "type": "integer"
+          },
+          "viewers": {
+            "type": "string"
+          },
+          "mediaEnabled": {
+            "type": "boolean"
+          },
+          "submissionExpired": {
+            "type": "boolean"
           },
           "campId": {
             "type": "string"
@@ -256064,6 +259072,13 @@
       "HomeworkInputDto": {
         "type": "object",
         "properties": {
+          "requiresRecordingConsent": {
+            "type": "boolean",
+            "description": "Require assignment-specific permission for minors to submit audio/video."
+          },
+          "practiceTarget": {
+            "$ref": "#/components/schemas/HomeworkPracticeTargetDto"
+          },
           "sectionCode": {
             "type": "string",
             "description": "SECTION uses the team ID as scopeId and this section code."
@@ -256563,6 +259578,11 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "bpm": {
+            "type": "integer",
+            "minimum": 40,
+            "maximum": 240
+          },
           "sponsor": {
             "nullable": true,
             "type": "object",
@@ -256649,9 +259669,72 @@
           "data"
         ]
       },
+      "HomeworkTimingDto": {
+        "type": "object",
+        "properties": {
+          "firstBeatMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "该段第 1 拍在本次素材中的毫秒位置。"
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 300
+          }
+        },
+        "required": [
+          "firstBeatMs",
+          "bpm"
+        ]
+      },
       "HomeworkSubmissionDto": {
         "type": "object",
         "properties": {
+          "scopeType": {
+            "type": "string",
+            "enum": [
+              "TEAM",
+              "SECTION",
+              "CAMP"
+            ]
+          },
+          "scopeId": {
+            "type": "string"
+          },
+          "sectionCode": {
+            "type": "string"
+          },
+          "primaryCommentId": {
+            "type": "string"
+          },
+          "originalTiming": {
+            "$ref": "#/components/schemas/HomeworkTimingDto"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "IMPROVED",
+              "NEEDS_PRACTICE",
+              "UNDETERMINED"
+            ]
+          },
+          "followUp": {
+            "type": "string",
+            "enum": [
+              "SECTION",
+              "IN_PERSON",
+              "DONE"
+            ]
+          },
+          "recheckedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "attempt": {
             "type": "integer",
             "minimum": 1,
@@ -256952,6 +260035,22 @@
           "data"
         ]
       },
+      "HomeworkConfirmOfflineInputDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "userId"
+        ]
+      },
       "HomeworkSubmissionInputDto": {
         "type": "object",
         "properties": {
@@ -257247,9 +260346,9 @@
                           "maxLength": 200
                         },
                         "count": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         }
                       },
                       "required": [
@@ -257266,14 +260365,14 @@
                       "type": "object",
                       "properties": {
                         "from": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         },
                         "to": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         },
                         "type": {
                           "type": "string",
@@ -257311,8 +260410,8 @@
                                 "maxLength": 200
                               },
                               "counts": {
-                                "type": "number",
-                                "minimum": 0.01,
+                                "type": "integer",
+                                "minimum": 1,
                                 "maximum": 1000
                               }
                             },
@@ -258302,6 +261401,13 @@
       "HomeworkPatchDto": {
         "type": "object",
         "properties": {
+          "requiresRecordingConsent": {
+            "type": "boolean",
+            "description": "Require assignment-specific permission for minors to submit audio/video."
+          },
+          "practiceTarget": {
+            "$ref": "#/components/schemas/HomeworkPracticeTargetDto"
+          },
           "sectionCode": {
             "type": "string",
             "description": "SECTION uses the team ID as scopeId and this section code."
@@ -258389,6 +261495,12 @@
             "type": "integer",
             "minimum": 0
           },
+          "primaryCommentId": {
+            "type": "string"
+          },
+          "originalTiming": {
+            "$ref": "#/components/schemas/HomeworkTimingDto"
+          },
           "reason": {
             "type": "string",
             "maxLength": 2000
@@ -258454,6 +261566,136 @@
           "body",
           "authorName",
           "skillTags"
+        ]
+      },
+      "HomeworkAlignmentDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "BEAT"
+            ]
+          },
+          "currentMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "originalMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "firstBeatMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 300
+          }
+        },
+        "required": [
+          "mode",
+          "currentMs"
+        ]
+      },
+      "HomeworkComparisonDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/HomeworkSubmissionDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/HomeworkSubmissionDto"
+          },
+          "previousExpired": {
+            "type": "boolean"
+          },
+          "primaryComment": {
+            "$ref": "#/components/schemas/HomeworkReviewDto"
+          },
+          "returnReason": {
+            "type": "string"
+          },
+          "originalTiming": {
+            "$ref": "#/components/schemas/HomeworkTimingDto"
+          },
+          "alignment": {
+            "$ref": "#/components/schemas/HomeworkAlignmentDto"
+          }
+        },
+        "required": [
+          "current",
+          "previousExpired"
+        ]
+      },
+      "HomeworkComparisonDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeworkComparisonDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "HomeworkRecheckInputDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "grade": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "IMPROVED",
+              "NEEDS_PRACTICE",
+              "UNDETERMINED"
+            ]
+          },
+          "feedback": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "alignment": {
+            "$ref": "#/components/schemas/HomeworkAlignmentDto"
+          }
+        },
+        "required": [
+          "version",
+          "outcome",
+          "feedback"
+        ]
+      },
+      "HomeworkFollowUpInputDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "grade": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "version"
         ]
       },
       "HomeworkReviewDtoPageDto": {
@@ -258961,6 +262203,12 @@
       "ChallengeInputDto": {
         "type": "object",
         "properties": {
+          "bpm": {
+            "type": "integer",
+            "minimum": 40,
+            "maximum": 240,
+            "nullable": true
+          },
           "title": {
             "type": "string",
             "maxLength": 200
@@ -259938,9 +263186,9 @@
                           "maxLength": 200
                         },
                         "count": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         }
                       },
                       "required": [
@@ -259957,14 +263205,14 @@
                       "type": "object",
                       "properties": {
                         "from": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         },
                         "to": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         },
                         "type": {
                           "type": "string",
@@ -260002,8 +263250,8 @@
                                 "maxLength": 200
                               },
                               "counts": {
-                                "type": "number",
-                                "minimum": 0.01,
+                                "type": "integer",
+                                "minimum": 1,
                                 "maximum": 1000
                               }
                             },
@@ -260400,6 +263648,12 @@
       "ChallengePatchDto": {
         "type": "object",
         "properties": {
+          "bpm": {
+            "type": "integer",
+            "minimum": 40,
+            "maximum": 240,
+            "nullable": true
+          },
           "title": {
             "type": "string",
             "maxLength": 200
@@ -260806,9 +264060,9 @@
                           "maxLength": 200
                         },
                         "count": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         }
                       },
                       "required": [
@@ -260825,14 +264079,14 @@
                       "type": "object",
                       "properties": {
                         "from": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         },
                         "to": {
-                          "type": "number",
+                          "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000
+                          "maximum": 20000
                         },
                         "type": {
                           "type": "string",
@@ -260870,8 +264124,8 @@
                                 "maxLength": 200
                               },
                               "counts": {
-                                "type": "number",
-                                "minimum": 0.01,
+                                "type": "integer",
+                                "minimum": 1,
                                 "maximum": 1000
                               }
                             },
@@ -261886,6 +265140,7 @@
             "type": "string",
             "enum": [
               "NONE",
+              "DEMO",
               "TIMELINE",
               "LESSON"
             ]
@@ -262555,6 +265810,7 @@
             "type": "string",
             "enum": [
               "NONE",
+              "DEMO",
               "TIMELINE",
               "LESSON"
             ]
@@ -264839,6 +268095,9 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "itemVersion": {
+            "type": "integer"
+          },
           "childUserId": {
             "type": "string"
           },
@@ -264882,6 +268141,7 @@
           "version",
           "createdAt",
           "updatedAt",
+          "itemVersion",
           "childUserId",
           "guardianUserId",
           "itemId",
@@ -273113,6 +276373,283 @@
           "reason"
         ]
       },
+      "RehearsalMemberDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sectionCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "memberId",
+          "name",
+          "sectionCode"
+        ]
+      },
+      "RehearsalSeatDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sectionCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          },
+          "position": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "string",
+            "nullable": true
+          },
+          "intent": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmation": {
+            "type": "string",
+            "nullable": true
+          },
+          "attendance": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "memberId",
+          "name",
+          "sectionCode",
+          "version",
+          "position",
+          "previous",
+          "intent",
+          "confirmation",
+          "attendance"
+        ]
+      },
+      "RehearsalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "showId": {
+            "type": "string",
+            "nullable": true
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RehearsalSeatDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "title",
+          "venue",
+          "edition",
+          "showId",
+          "startsAt",
+          "cancelled",
+          "seats"
+        ]
+      },
+      "RehearsalBoardDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RehearsalMemberDto"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RehearsalDto"
+            }
+          }
+        },
+        "required": [
+          "members",
+          "sessions"
+        ]
+      },
+      "RehearsalBoardDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RehearsalBoardDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SeatInputDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "memberId",
+          "position"
+        ]
+      },
+      "RehearsalPlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "showId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "venue": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "edition": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "seats": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatInputDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "venue",
+          "edition",
+          "startsAt",
+          "seats"
+        ]
+      },
+      "RehearsalReplyDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "seatVersion": {
+            "type": "number"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NO",
+              "UNSURE"
+            ]
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "HELP"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "seatVersion",
+          "intent",
+          "confirmation"
+        ]
+      },
+      "RollCallDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "seatVersion": {
+            "type": "number"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "attendance": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "ABSENT",
+              "UNMARKED"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "seatVersion",
+          "memberId",
+          "attendance"
+        ]
+      },
       "SchoolDto": {
         "type": "object",
         "properties": {
@@ -273976,6 +277513,10 @@
       "GuardianRequestDto": {
         "type": "object",
         "properties": {
+          "consumed": {
+            "type": "boolean",
+            "description": "PURCHASE approvals can be used for only one order, including orders later cancelled."
+          },
           "purchase": {
             "$ref": "#/components/schemas/LearningPurchaseQuoteDto"
           },
@@ -274008,7 +277549,8 @@
               "PURCHASE",
               "CAMERA",
               "OPPORTUNITY",
-              "RAW_AUDIO"
+              "RAW_AUDIO",
+              "HOMEWORK_RECORDING"
             ]
           },
           "targetId": {
@@ -274298,7 +277840,8 @@
               "CAMERA",
               "RAW_AUDIO",
               "PURCHASE",
-              "OPPORTUNITY"
+              "OPPORTUNITY",
+              "HOMEWORK_RECORDING"
             ]
           },
           "targetId": {
@@ -277024,6 +280567,62 @@
           "data"
         ]
       },
+      "ResultWorkspaceDto": {
+        "type": "object",
+        "properties": {
+          "working": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminResultDto"
+            }
+          },
+          "official": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminResultDto"
+            }
+          },
+          "revision": {
+            "type": "string"
+          },
+          "hasDraft": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "working",
+          "official",
+          "revision",
+          "hasDraft"
+        ]
+      },
+      "ResultWorkspaceDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResultWorkspaceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ResultRevisionDto": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision"
+        ]
+      },
       "ResultInputDto": {
         "type": "object",
         "properties": {
@@ -277085,6 +280684,11 @@
       "ReplaceResultsDto": {
         "type": "object",
         "properties": {
+          "correctionReason": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Public correction notice. Never include private inquiry details."
+          },
           "expectedRevision": {
             "type": "string",
             "description": "SHA-256 of the last results list JSON. A concurrent change returns VERSION_CONFLICT."
@@ -277140,6 +280744,9 @@
       "ImportResultsDto": {
         "type": "object",
         "properties": {
+          "expectedRevision": {
+            "type": "string"
+          },
           "fileId": {
             "type": "string"
           }
@@ -277388,6 +280995,22 @@
           "data"
         ]
       },
+      "ResultCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "publishedAt",
+          "reason"
+        ]
+      },
       "TeamResultEventDto": {
         "type": "object",
         "properties": {
@@ -277501,6 +281124,12 @@
       "ResultsViewDto": {
         "type": "object",
         "properties": {
+          "corrections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultCorrectionDto"
+            }
+          },
           "event": {
             "$ref": "#/components/schemas/TeamResultEventDto"
           },
@@ -277512,6 +281141,7 @@
           }
         },
         "required": [
+          "corrections",
           "event",
           "divisions"
         ]
@@ -287290,6 +290920,155 @@
           "data"
         ]
       },
+      "ScheduleSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "ScheduleRecipientDto": {
+        "type": "object",
+        "properties": {
+          "no": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          },
+          "notifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "no",
+          "teamName",
+          "notifiedAt",
+          "acknowledgedAt"
+        ]
+      },
+      "AdminScheduleChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSnapshotDto"
+              }
+            ]
+          },
+          "after": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSnapshotDto"
+              }
+            ]
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRecipientDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "itemId",
+          "timezone",
+          "createdAt",
+          "before",
+          "after",
+          "recipients"
+        ]
+      },
+      "AdminScheduleChangeDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminScheduleChangeDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "AdminScheduleChangeDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminScheduleChangeDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "AdminScheduleDto": {
         "type": "object",
         "properties": {
@@ -287836,6 +291615,10 @@
           "isFallback": {
             "type": "boolean"
           },
+          "catalogReady": {
+            "type": "boolean",
+            "description": "仅课程目录返回。当前课程的封面、简介、级别、视频与已发布的 3D 示意均达标。"
+          },
           "sponsor": {
             "nullable": true,
             "type": "object",
@@ -288094,6 +291877,10 @@
           },
           "isFallback": {
             "type": "boolean"
+          },
+          "catalogReady": {
+            "type": "boolean",
+            "description": "仅课程目录返回。当前课程的封面、简介、级别、视频与已发布的 3D 示意均达标。"
           },
           "sponsor": {
             "nullable": true,
@@ -289929,6 +293716,13 @@
       "EventScheduleViewDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "startAt": {
             "type": "string",
             "format": "date-time"
@@ -289955,6 +293749,8 @@
           }
         },
         "required": [
+          "id",
+          "updatedAt",
           "startAt",
           "endAt",
           "title",
@@ -295691,6 +299487,9 @@
       "SiteAuthDto": {
         "type": "object",
         "properties": {
+          "studentRegistrationEnabled": {
+            "type": "boolean"
+          },
           "minorAgeThreshold": {
             "type": "integer"
           },
@@ -295722,6 +299521,7 @@
           }
         },
         "required": [
+          "studentRegistrationEnabled",
           "minorAgeThreshold",
           "minorPolicy",
           "passwordMinLength",
@@ -296159,6 +299959,39 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/OkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminSessionDto": {
+        "type": "object",
+        "properties": {
+          "admin": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminMeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "admin"
+        ]
+      },
+      "AdminSessionDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminSessionDto"
               }
             ]
           }
@@ -296849,6 +300682,10 @@
           "email": {
             "type": "string"
           },
+          "username": {
+            "type": "string",
+            "description": "Required for GUARDIAN_REGISTER and GUARDIAN_RESET. Codes are bound to this student login name."
+          },
           "scene": {
             "type": "string",
             "enum": [
@@ -296859,7 +300696,9 @@
               "VERIFY_NEW",
               "VERIFY_CONTACT",
               "DELETE_ACCOUNT",
-              "BIND"
+              "BIND",
+              "GUARDIAN_REGISTER",
+              "GUARDIAN_RESET"
             ]
           },
           "captchaTicket": {
@@ -296931,6 +300770,13 @@
       "MeDto": {
         "type": "object",
         "properties": {
+          "username": {
+            "type": "string"
+          },
+          "policyMinor": {
+            "type": "boolean",
+            "description": "Age status for learning and community policies. Individual capabilities and permissions are checked separately."
+          },
           "id": {
             "type": "string"
           },
@@ -297032,6 +300878,7 @@
           }
         },
         "required": [
+          "policyMinor",
           "id",
           "nickname",
           "avatar",
@@ -297320,6 +301167,127 @@
           "data"
         ]
       },
+      "StudentLoginResultDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/MeDto"
+          },
+          "pendingConsents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentReqDto"
+            }
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "joinStatus": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "PENDING"
+            ]
+          }
+        },
+        "required": [
+          "user",
+          "pendingConsents"
+        ]
+      },
+      "StudentGuardianDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "$ref": "#/components/schemas/PhoneDto"
+          },
+          "consentVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "phone",
+          "consentVersion"
+        ]
+      },
+      "StudentRegisterDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "registerTicket": {
+            "type": "string"
+          },
+          "verify": {
+            "$ref": "#/components/schemas/VerifyDto"
+          },
+          "password": {
+            "type": "string"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentInputDto"
+            }
+          },
+          "username": {
+            "type": "string",
+            "pattern": "^(?![0-9]+$)[A-Za-z0-9_.-]{2,50}$"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "occupation": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/PhoneDto"
+          },
+          "guardian": {
+            "description": "Required below max(14, minorAgeThreshold). Use a GUARDIAN_REGISTER SMS code in verify.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudentGuardianDto"
+              }
+            ]
+          },
+          "inviteCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname",
+          "birthDate",
+          "password",
+          "consents",
+          "username"
+        ]
+      },
+      "StudentLoginResultDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudentLoginResultDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ResetPasswordDto": {
         "type": "object",
         "properties": {
@@ -297335,6 +301303,10 @@
           },
           "email": {
             "type": "string"
+          },
+          "username": {
+            "type": "string",
+            "description": "With username, require GUARDIAN_RESET SMS for the verified guardian phone."
           },
           "code": {
             "type": "string"
@@ -299483,6 +303455,10 @@
             "type": "integer",
             "minimum": 1
           },
+          "homeworkId": {
+            "type": "string",
+            "description": "Current assignment for private HOMEWORK_MEDIA preflight. Final submission always revalidates access."
+          },
           "purpose": {
             "type": "string",
             "enum": [
@@ -299769,6 +303745,77 @@
                 "$ref": "#/components/schemas/AdminFileViewDto"
               }
             ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RegistrationScheduleChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSnapshotDto"
+              }
+            ]
+          },
+          "after": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSnapshotDto"
+              }
+            ]
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "supersededAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "itemId",
+          "timezone",
+          "createdAt",
+          "before",
+          "after",
+          "acknowledgedAt",
+          "supersededAt"
+        ]
+      },
+      "RegistrationScheduleChangeDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistrationScheduleChangeDto"
+            }
           }
         },
         "required": [
@@ -302700,6 +306747,8 @@
               "PLAYBACK_TAKEN_OVER",
               "CONSENT_OUTDATED",
               "MINOR_CONSENT_REQUIRED",
+              "USERNAME_TAKEN",
+              "PROFILE_INCOMPLETE",
               "MINOR_NOT_ALLOWED",
               "CONTACT_NOT_VERIFIED",
               "REGISTRATION_CLOSED",

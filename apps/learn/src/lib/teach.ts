@@ -73,7 +73,10 @@ export function useScopes(me: Me | null | undefined) {
 export function workScopes(roles: ScopeRole[]): WorkScope[] {
   const seen = new Set<string>();
   const out: WorkScope[] = [];
-  for (const r of roles) {
+  // 同一乐团兼任声部长和教练时，优先保留可布置作业的角色。
+  for (const r of [...roles].sort(
+    (a, b) => Number(a.role === 'SECTION_LEADER') - Number(b.role === 'SECTION_LEADER'),
+  )) {
     const type =
       r.scopeType === 'TEAM' && TEAM_ROLES.includes(r.role)
         ? 'TEAM'
@@ -85,6 +88,12 @@ export function workScopes(roles: ScopeRole[]): WorkScope[] {
     out.push({ type, id: r.scopeId, name: r.name || r.label || '未命名', role: r.role });
   }
   return out;
+}
+
+export function canAssign(scope: Pick<WorkScope, 'type' | 'role'>) {
+  return scope.type === 'TEAM'
+    ? scope.role === 'TEAM_ADMIN' || scope.role === 'TEAM_COACH'
+    : scope.role === 'CAMP_HEAD';
 }
 
 /** 有学校、乐团或区域的管理角色（含教练）时，工作台给出“学校与乐团管理”的入口 */

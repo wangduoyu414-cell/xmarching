@@ -20,9 +20,28 @@ import { useAuth } from '../auth';
 import { pickText, uploadFile } from '../content/content';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
+import { ReferenceSelect } from '../management/Fields';
+import { ScheduleReceipts } from './ScheduleReceipts';
 import { eventTime, utcTime, TextField, LanguageSelect, FieldGrid } from './EventFields';
 type Event = Schemas['AdminEventDto'];
 type Slot = Schemas['AdminScheduleDto'];
+function ScheduleTeam({
+  value,
+  onChange,
+}: {
+  value?: string | null;
+  onChange?: (id: string | null) => void;
+}) {
+  const { pick } = useI18n();
+  return (
+    <ReferenceSelect
+      resource="teams"
+      labelText={pick(['选择乐团', 'Choose a team'])}
+      value={value ?? undefined}
+      onChange={(v) => onChange?.(typeof v === 'string' ? v : null)}
+    />
+  );
+}
 export function EventProgram({ event, onClose }: { event: Event; onClose: () => void }) {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
@@ -181,6 +200,27 @@ export function EventProgram({ event, onClose }: { event: Event; onClose: () => 
           />
           {slot && (
             <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
+              {event.status === 'PUBLISHED' && (
+                <Alert
+                  type="info"
+                  showIcon
+                  message={pick([
+                    '保存后立即更新官网。未关联乐团的场次面向本赛事全部有效报名，关联乐团时只需相关报名账号确认。站内信需另行发送。',
+                    'Saving updates the public schedule. Shared sessions affect all active registrations. Team sessions require acknowledgement only from affected registrations. Send inbox notices separately.',
+                  ])}
+                />
+              )}
+              {can('team:read') && (
+                <Form.Item
+                  name="teamId"
+                  label={pick([
+                    '关联乐团（留空为公共场次）',
+                    'Team (leave empty for a shared session)',
+                  ])}
+                >
+                  <ScheduleTeam />
+                </Form.Item>
+              )}
               <TextField
                 path={['title']}
                 required
@@ -215,6 +255,7 @@ export function EventProgram({ event, onClose }: { event: Event; onClose: () => 
             </Form>
           )}
         </Card>
+        {can('event:read') && can('registration:read') && <ScheduleReceipts event={event} />}
         <Card title={pick(['相册与资料', 'Photos and documents'])}>
           {crop.dialog}
           {media.isError && <Alert type="error" message={media.error.message} />}

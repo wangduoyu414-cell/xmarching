@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { AccountNotices } from '@/components/account/AccountNotices';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { CustomerService } from '@/components/CustomerService';
@@ -50,10 +50,8 @@ export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const [site, customerServices, legalNotice, t] = await Promise.all([
+  const [site, t] = await Promise.all([
     getSite(locale),
-    getCustomerServices(locale),
-    getPage(locale, 'LEGAL_NOTICE'),
     getTranslations({ locale, namespace: 'nav' }),
   ]);
 
@@ -95,13 +93,33 @@ export default async function LocaleLayout({ children, params }: Props) {
               <main id="main" className="flex-1">
                 {children}
               </main>
-              <SiteFooter site={site} services={customerServices} hasLegalNotice={!!legalNotice} />
-              <SocialRail />
-              <CustomerService items={customerServices} />
+              <Suspense fallback={null}>
+                <FooterResources site={site} locale={locale} />
+              </Suspense>
             </SocialHub>
           </AppProviders>
         </NextIntlClientProvider>
       </body>
     </html>
+  );
+}
+
+async function FooterResources({
+  site,
+  locale,
+}: {
+  site: Awaited<ReturnType<typeof getSite>>;
+  locale: string;
+}) {
+  const [customerServices, legalNotice] = await Promise.all([
+    getCustomerServices(locale),
+    getPage(locale, 'LEGAL_NOTICE').catch(() => null),
+  ]);
+  return (
+    <>
+      <SiteFooter site={site} services={customerServices} hasLegalNotice={!!legalNotice} />
+      <SocialRail />
+      <CustomerService items={customerServices} />
+    </>
   );
 }

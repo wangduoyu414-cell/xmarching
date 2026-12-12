@@ -9,6 +9,16 @@ import { UploadError } from './homework';
 /** 和服务端 MARKET_TIMELINE_MAX_BYTES 一致：时间轴作品文件最大 2 MB */
 export const TIMELINE_FILE_MAX_BYTES = 2 * 1024 * 1024;
 
+/** 许可标记只限制创作中心重新上架。已购时间轴仍可在课程中使用。 */
+export function canPublishTimeline(json: unknown) {
+  return (
+    typeof json === 'object' &&
+    json !== null &&
+    !Array.isArray(json) &&
+    !Object.hasOwn(json, 'xmarchingLicense')
+  );
+}
+
 /** 文件名用作品标题：去掉文件名里不能有的字符，最多 60 个字，没填标题就叫“时间轴” */
 export function timelineFileName(title: string): string {
   const base = Array.from(

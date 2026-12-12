@@ -234,6 +234,8 @@ export class PublicEvents {
               })
             : null;
           return {
+            id: s.id,
+            updatedAt: s.updatedAt,
             startAt: s.startAt,
             endAt: s.endAt,
             title: resolveText(s.title, lang, locales).value,

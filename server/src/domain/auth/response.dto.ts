@@ -15,6 +15,10 @@ export class AdminMeDto {
   @ApiProperty() totpEnabled!: boolean;
   @ApiProperty() mustChangePassword!: boolean;
 }
+export class AdminSessionDto {
+  @ApiProperty({ type: AdminMeDto, nullable: true }) admin!: AdminMeDto | null;
+}
+
 export class AdminLoginResultDto {
   @ApiProperty({ type: AdminMeDto }) admin!: AdminMeDto;
 }

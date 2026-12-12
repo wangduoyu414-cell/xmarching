@@ -106,6 +106,7 @@ export class SecurityGuard implements CanActivate {
     if (p?.typ === 'admin') {
       const allowed = [
         'GET /api/admin/v1/auth/me',
+        'GET /api/admin/v1/auth/session',
         'PUT /api/admin/v1/auth/password',
         'POST /api/admin/v1/auth/logout',
       ];

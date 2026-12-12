@@ -13,6 +13,7 @@ export type LatencyRecord = {
   capture: CaptureMode | null;
   sampleRate: number;
   measuredAt: string;
+  loopback?: 'GOOD' | 'FAIR' | 'POOR';
 };
 
 type LatencyDatabase = Record<string, Partial<Record<OutputRoute, LatencyRecord>>>;
@@ -68,7 +69,31 @@ function validLatencyRecord(value: unknown): LatencyRecord | null {
     capture: value.capture,
     sampleRate: value.sampleRate,
     measuredAt: value.measuredAt,
+    ...(value.loopback === 'GOOD' || value.loopback === 'FAIR' || value.loopback === 'POOR'
+      ? { loopback: value.loopback }
+      : {}),
   };
+}
+
+/** 仅对通过同一收音路径回环自测的有线耳机显示早晚和评分。 */
+export function verifiedLatency(
+  record: LatencyRecord | null,
+  route: OutputRoute,
+  capture?: CaptureMode,
+  sampleRate?: number,
+) {
+  if (
+    route !== 'WIRED' ||
+    record?.method !== 'ECHO' ||
+    record.loopback !== 'GOOD' ||
+    !record.capture ||
+    record.latencyMs > 500 ||
+    record.count < LOOPBACK_THRESHOLDS.minHits ||
+    (capture && capture !== record.capture) ||
+    (sampleRate && sampleRate !== record.sampleRate)
+  )
+    return null;
+  return record.latencyMs / 1000;
 }
 
 function readDatabase(store: LatencyStorage): LatencyDatabase {

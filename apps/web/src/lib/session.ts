@@ -134,6 +134,8 @@ export type CodeScene =
   | 'BIND'
   | 'LOGIN'
   | 'REGISTER'
+  | 'GUARDIAN_REGISTER'
+  | 'GUARDIAN_RESET'
   | 'RESET_PASSWORD'
   | 'VERIFY_OLD'
   | 'VERIFY_NEW'
@@ -149,6 +151,7 @@ export interface PhoneValue {
 export async function sendCode(input: {
   channel: 'SMS' | 'EMAIL';
   scene: CodeScene;
+  username?: string;
   phone?: PhoneValue;
   email?: string;
 }): Promise<number> {

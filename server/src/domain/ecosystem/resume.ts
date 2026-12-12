@@ -63,11 +63,11 @@ export class Resumes {
       if (!item) throw new BizException('NOT_FOUND');
       if (item.version !== input.version) throw new BizException('VERSION_CONFLICT');
       if (resumeScope(input.visibility, resume.maxVisibility) !== input.visibility)
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'resume.visibility' });
       if (input.visibility === 'PUBLIC') {
         const person = await tx.person.findFirst({ where: { userId: p.id } });
         if (!person || !(await this.graph.personPublic(tx, person)))
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { reason: 'PERSON_NOT_PUBLIC' });
       }
       if (item.kind === 'PARTICIPATION_CARD')
         await tx.participationCard.update({
@@ -129,11 +129,11 @@ export class Resumes {
         resumeScope(input.visibility, resume.maxVisibility) !== input.visibility ||
         items.some((i) => resumeScope(input.visibility, i!.visibility) !== input.visibility)
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'resume.visibility' });
       if (input.visibility === 'PUBLIC') {
         const person = await tx.person.findFirst({ where: { userId: p.id } });
         if (!person || !(await this.graph.personPublic(tx, person)))
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { reason: 'PERSON_NOT_PUBLIC' });
       }
       const id = ulid(),
         verifyCode = randomBytes(18).toString('base64url');

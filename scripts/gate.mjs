@@ -6,7 +6,7 @@
  *   node scripts/gate.mjs --scope=front      只跑前端（apps/、packages/）与守卫
  *   node scripts/gate.mjs --scope=server     只跑后端（lint、格式、单测）与守卫
  *   node scripts/gate.mjs --only=guards,front.eslint   只跑指定检查（调试用，不能代替全量）
- *   node scripts/gate.mjs --e2e="live cloud-band"     追加后端 e2e（需 Docker 与 server/.env 的 TEST_DATABASE_URL）
+ *   node scripts/gate.mjs --e2e="live cloud-band"     追加后端 e2e（需本地测试服务、TEST_DATABASE_URL 和 TEST_REDIS_URL）
  *   node scripts/gate.mjs --contract         追加契约同步检查（会重新导出 contracts/openapi.json 并重新生成 api-types）
  *   node scripts/gate.mjs --write-baseline   全部不差于基线时，把变好的结果写回基线（收紧棘轮）
  *   node scripts/gate.mjs --force-baseline   仅限负责人：无条件用当前结果覆盖基线
@@ -31,7 +31,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { delimiter, dirname, join, relative as nativeRelative, sep } from 'node:path';
+
+// 报告、匹配表达式与跨平台基线都使用 Git 风格的斜杠。
+const relative = (from, to) => nativeRelative(from, to).split(sep).join('/');
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -323,7 +326,17 @@ function serverEslint() {
 }
 
 function prettierList(cwd, targets) {
-  const r = run('pnpm', ['exec', 'prettier', '--list-different', ...targets], { cwd });
+  const r = run(
+    'pnpm',
+    [
+      'exec',
+      'prettier',
+      '--list-different',
+      ...(process.platform === 'win32' ? ['--end-of-line', 'auto'] : []),
+      ...targets,
+    ],
+    { cwd },
+  );
   if (r.code > 1) throw new Error('prettier 运行失败：\n' + tail(r.out, 30));
   // 只认真实存在的文件路径，pnpm 的“Done in …”之类提示行会被过滤掉
   const files = r.out
@@ -435,12 +448,15 @@ function serverUnit() {
 }
 
 function serverE2e(pattern) {
-  const docker = run('docker', ['info']);
   const env = existsSync(join(SERVER, '.env')) ? readFileSync(join(SERVER, '.env'), 'utf8') : '';
-  if (docker.code !== 0 || !/^TEST_DATABASE_URL=/m.test(env))
+  // 允许本机服务。测试入口仍核对专用数据库名称和 Redis 15，连接失败按失败处理。
+  if (
+    !(process.env.TEST_DATABASE_URL || /^TEST_DATABASE_URL=.+/m.test(env)) ||
+    !(process.env.TEST_REDIS_URL || /^TEST_REDIS_URL=.+/m.test(env))
+  )
     return {
       unavailable: true,
-      note: 'Docker 未运行或 server/.env 缺 TEST_DATABASE_URL；按 server/README.md 启动依赖后重跑',
+      note: '环境变量或 server/.env 缺 TEST_DATABASE_URL 或 TEST_REDIS_URL；按 server/README.md 启动依赖后重跑',
     };
   const patterns = pattern === 'all' ? [] : pattern.split(/[\s,]+/).filter(Boolean);
   const first = jestJson(SERVER, ['scripts/e2e.cjs', ...patterns], 'server-e2e.json');
@@ -809,7 +825,7 @@ function parseArgs(argv) {
 }
 
 function buildPath() {
-  const parts = (process.env.PATH ?? '').split(':').filter(Boolean);
+  const parts = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
   const extra = [
     dirname(process.execPath),
     join(homedir(), '.local', 'bin'),
@@ -819,10 +835,29 @@ function buildPath() {
   for (const dir of extra.reverse()) {
     if (existsSync(dir) && !parts.includes(dir)) parts.unshift(dir);
   }
-  return parts.join(':');
+  return parts.join(delimiter);
 }
 
 function run(cmd, cmdArgs, opts = {}) {
+  // Windows 的 .cmd 包装器无法直接 spawn。优先运行已安装的 pnpm 入口，
+  // 将文件名和测试模式始终作为单独的 argv 传递，不拼接 shell 命令。
+  if (process.platform === 'win32' && cmd === 'pnpm') {
+    const paths = GATE_PATH.split(delimiter);
+    const own = process.env.npm_execpath;
+    const cli = [
+      ...(own && /[\\/]pnpm\.[cm]?js$/i.test(own) ? [own] : []),
+      ...paths.flatMap((dir) => [
+        join(dir, 'node_modules/pnpm/bin/pnpm.cjs'),
+        join(dir, 'node_modules/pnpm/bin/pnpm.mjs'),
+        join(dir, 'node_modules/corepack/dist/pnpm.js'),
+        join(dir, '../../node/node_modules/pnpm/bin/pnpm.mjs'),
+      ]),
+    ].find((file) => existsSync(file));
+    if (cli) {
+      cmd = process.execPath;
+      cmdArgs = [cli, ...cmdArgs];
+    }
+  }
   const r = spawnSync(cmd, cmdArgs, {
     cwd: opts.cwd ?? ROOT,
     encoding: 'utf8',
@@ -845,7 +880,7 @@ function run(cmd, cmdArgs, opts = {}) {
 }
 
 function git(a) {
-  return run('git', a).out.trim();
+  return run('git', a).out.trimEnd();
 }
 
 function* walk(dir, exts) {

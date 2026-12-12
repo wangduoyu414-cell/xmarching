@@ -13,7 +13,8 @@ import { CourseTable } from '@/components/learning/CourseTable';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getArticleCategories, getArticles, getCourseCatalog } from '@/lib/api';
+import { academyTrialHref } from '@/lib/academy-catalog';
+import { getArticleCategories, getArticles, getCourseCatalog, getHome } from '@/lib/api';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
 type Props = {
@@ -59,10 +60,11 @@ async function PageContent({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const query = await searchParams;
-  const [t, categories, catalog] = await Promise.all([
+  const [t, categories, catalog, home] = await Promise.all([
     getTranslations('learning'),
     getArticleCategories(locale),
     getCourseCatalog(locale).catch(() => null),
+    getHome(locale).catch(() => null),
   ]);
   const learning = categories.filter((item) => item.channel === 'LEARNING');
   const category = learning.some((item) => item.code === query.category)
@@ -86,7 +88,9 @@ async function PageContent({ params, searchParams }: Props) {
 
   return (
     <>
-      <AcademyShowcase />
+      <AcademyShowcase
+        trialHref={academyTrialHref(catalog?.courses, home?.contentDoors?.recommendedLesson)}
+      />
       <CourseTable catalog={catalog} />
       <section id="activities" className="scroll-mt-20 bg-surface py-12 md:py-16">
         <div className="container-content">

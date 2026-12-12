@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { canPay, useFeatures } from '@/lib/features';
+import { CompleteProfile } from './CompleteProfile';
 import { isPastDue } from '@/lib/homework';
 import { useCourses } from '@/lib/learn';
 import { payMethod, runPayment, yuan } from '@/lib/pay';
@@ -34,6 +36,7 @@ export function EntitlementsView() {
   const { me, loading } = useMe();
   const queryClient = useQueryClient();
   const courses = useCourses();
+  const paymentAvailable = canPay(useFeatures().data, 'learning');
   const entitlements = useQuery({
     queryKey: ['entitlements'],
     queryFn: () => call(() => api.GET('/api/v1/me/entitlements')),
@@ -41,6 +44,8 @@ export function EntitlementsView() {
   });
   const orders = useQuery({
     queryKey: ['learn-orders'],
+    refetchInterval: (q) =>
+      q.state.data?.items.some((item) => item.status === 'PENDING_PAYMENT') ? 5000 : false,
     queryFn: () =>
       call(() => api.GET('/api/v1/me/learn-orders', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
@@ -188,14 +193,18 @@ export function EntitlementsView() {
                         >
                           取消
                         </button>
-                        <button
-                          type="button"
-                          disabled={pay.isPending}
-                          onClick={() => pay.mutate(o.id)}
-                          className="btn btn-ghost btn-sm"
-                        >
-                          继续付款
-                        </button>
+                        {paymentAvailable ? (
+                          <button
+                            type="button"
+                            disabled={pay.isPending || cancel.isPending}
+                            onClick={() => pay.mutate(o.id)}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            继续付款
+                          </button>
+                        ) : (
+                          <span className="text-sm text-muted">在线付款暂不可用</span>
+                        )}
                       </div>
                     )}
                   </li>
@@ -208,6 +217,13 @@ export function EntitlementsView() {
                   <p className="mt-1 text-sm text-muted">用微信扫一扫付款。</p>
                 </div>
               )}
+              <CompleteProfile
+                error={pay.error}
+                resume={() => {
+                  if (pay.variables) pay.mutate(pay.variables);
+                }}
+                cancel={pay.reset}
+              />
               {(pay.isError || cancel.isError) && (
                 <p className="mt-2 text-sm text-zhu">{errorText(pay.error ?? cancel.error)}</p>
               )}

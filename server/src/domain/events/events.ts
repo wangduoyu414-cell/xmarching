@@ -127,8 +127,15 @@ export class Events implements OnApplicationBootstrap {
   }
   private async view(row: Event, occupied?: number) {
     const state = eventState(row, occupied ?? (await this.occupied([row.id])).get(row.id) ?? 0);
+    // 裁判名单、评分说明和成绩发布时间由成绩问询接口管理，不随活动编辑接口返回。
+    const {
+      judgeNames: _names,
+      scoringExplanation: _explanation,
+      resultsPublishedAt: _publishedAt,
+      ...event
+    } = row;
     return {
-      ...row,
+      ...event,
       coverFileId: await this.presentation.fileRef(row.coverFileId),
       memberDiscountRate: row.memberDiscountRate === null ? null : Number(row.memberDiscountRate),
       phase: state.phase,

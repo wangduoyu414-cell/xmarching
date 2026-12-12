@@ -490,11 +490,11 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
           (await this.policies.forDomain(tx, 'resume.visibility', p.id)).value.choice ?? 'PRIVATE',
         levels = ['PRIVATE', 'TEAM', 'PUBLIC'];
       if (levels.indexOf(input.visibility) > levels.indexOf(allowed))
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'resume.visibility' });
       if (input.visibility === 'PUBLIC') {
         const person = await tx.person.findFirst({ where: { userId: p.id } });
         if (!person || !(await this.graph.personPublic(tx, person)))
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { reason: 'PERSON_NOT_PUBLIC' });
       }
       await tx.participationCard.update({
         where: { id },

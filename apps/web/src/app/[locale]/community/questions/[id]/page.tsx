@@ -96,7 +96,6 @@ export default async function QuestionPage({ params }: Props) {
             <span className="font-num text-base text-muted">{q.answerCount}</span>
           </h2>
           {/* 学堂是同一域名下的另一个应用，跨应用要整页跳转 */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 同上 */}
           <a href={`/learn/community/q/${q.id}`} className="btn btn-ghost btn-sm">
             {t('answer')}
           </a>

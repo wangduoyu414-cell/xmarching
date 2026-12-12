@@ -14,6 +14,12 @@ import {
 import { PaginationDto } from '../../common/pagination';
 import { PlanRecordDto } from '../ecosystem/shared.dto';
 export class CloudTrackCreateDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: -5000, maximum: 5000 })
+  @IsOptional()
+  @IsInt()
+  @Min(-5000)
+  @Max(5000)
+  suggestedOffsetMs?: number;
   @ApiProperty() @IsString() @Matches(/^[A-Z0-9]{26}$/) challengeId!: string;
   @ApiProperty() @IsString() @Matches(/^[A-Z0-9]{26}$/) fileId!: string;
   @ApiProperty({
@@ -69,6 +75,8 @@ export class CloudQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) lang?: string;
 }
 export class CloudTrackDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: -5000, maximum: 5000 })
+  suggestedOffsetMs?: number;
   @ApiProperty() challengeId!: string;
   @ApiProperty() challengeTitle!: string;
   @ApiProperty() displayName!: string;
@@ -87,4 +95,16 @@ export class CloudMixDto extends PlanRecordDto {
   @ApiProperty({ type: 'integer' }) durationSeconds!: number;
   @ApiProperty({ type: String, nullable: true }) errorCode!: string | null;
   @ApiProperty({ format: 'date-time' }) retainUntil!: string;
+}
+export class CloudAccessDto {
+  @ApiProperty() canManage!: boolean;
+  @ApiProperty() canSubmit!: boolean;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 120 }) maxDurationSeconds!: number;
+  @ApiProperty({ type: 'integer' }) maxTracks!: number;
+  @ApiPropertyOptional({ type: 'integer' }) selectedCount?: number;
+  @ApiProperty({
+    description:
+      'Can open the private mix list. Contributors only receive their own completed mixes.',
+  })
+  canViewMixes!: boolean;
 }

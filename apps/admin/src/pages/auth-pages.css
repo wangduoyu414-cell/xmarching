@@ -37,11 +37,14 @@
 
 .auth-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px 16px;
 }
 
 .auth-card {
+  box-sizing: border-box;
+  min-width: 0;
   width: 100%;
   max-width: 400px;
   padding: 40px 32px;
@@ -65,7 +68,7 @@
 
 @media (max-width: 768px) {
   .auth-page {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .auth-brand {

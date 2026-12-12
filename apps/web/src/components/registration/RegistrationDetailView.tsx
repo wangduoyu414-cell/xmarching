@@ -24,6 +24,7 @@ import { Alert, Button, inputClass } from '../ui/form';
 import { Modal } from '../ui/Modal';
 import { canCancelEntry, canEditEntry, ENTRY_STAMP, ENTRY_STEPS } from './entry-status';
 import { QuoteLines } from './QuoteLines';
+import { ScheduleChanges } from './ScheduleChanges';
 
 /** 进度记录里认识的动作；其他动作显示状态名 */
 const ACTIONS = [
@@ -53,6 +54,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 /** 报名详情：进度步骤条、审核与缴费说明、报名信息、费用、进度记录；待审核或未通过可修改，待审核或待缴费可取消 */
 export function RegistrationDetailView({ no }: { no: string }) {
   const t = useTranslations('registration');
+  const pages = useTranslations('pages');
   const locale = useLocale();
   const errorText = useErrorText();
   const queryClient = useQueryClient();
@@ -69,14 +71,26 @@ export function RegistrationDetailView({ no }: { no: string }) {
 
   if (entry.isLoading)
     return (
-      <div className="flex justify-center py-16 text-navy/50">
+      <div role="status" className="flex justify-center py-16 text-navy/50">
+        <span className="sr-only">{pages('loading')}</span>
         <Loader2 className="size-8 animate-spin" aria-hidden="true" />
       </div>
     );
   if (!entry.data)
-    return <EmptyState text={entry.error ? errorText(entry.error) : t('notFound')} />;
+    return (
+      <div className="text-center">
+        <EmptyState text={entry.error ? errorText(entry.error) : t('notFound')} />
+        <Button loading={entry.isFetching} onClick={() => void entry.refetch()}>
+          {pages('retry')}
+        </Button>
+      </div>
+    );
 
   const data = entry.data;
+  const steps =
+    data.quote.finalBase === 0
+      ? ENTRY_STEPS.filter((step) => step !== 'AWAITING_PAYMENT')
+      : ENTRY_STEPS;
   const date = (iso: string) => zonedTime(iso, locale);
   const money = (value: { amount: number; currency: string }) =>
     formatMoney(
@@ -128,8 +142,8 @@ export function RegistrationDetailView({ no }: { no: string }) {
       >
         {ENTRY_STEPS.includes(data.status) && (
           <StepBar
-            steps={ENTRY_STEPS.map((step) => t(`status.${step}`))}
-            current={ENTRY_STEPS.indexOf(data.status)}
+            steps={steps.map((step) => t(`status.${step}`))}
+            current={steps.indexOf(data.status)}
           />
         )}
         <div className={clsx('text-sm', ENTRY_STEPS.includes(data.status) && 'mt-6')}>
@@ -169,11 +183,19 @@ export function RegistrationDetailView({ no }: { no: string }) {
             </div>
           )}
           {data.status === 'CANCELLED' && (
-            <p className="text-muted">
-              {data.cancelReason === TIMEOUT
-                ? t('timeoutNote')
-                : t('cancelledNote', { reason: data.cancelReason || '—' })}
-            </p>
+            <>
+              <p className="text-muted">
+                {data.cancelReason === TIMEOUT
+                  ? t('timeoutNote')
+                  : t('cancelledNote', { reason: data.cancelReason || '—' })}
+              </p>
+              <PaymentPanel
+                business="REGISTRATION"
+                no={no}
+                amountBase={data.quote.finalBase}
+                readOnly
+              />
+            </>
           )}
           {data.status === 'REFUNDED' && (
             <p className="text-muted">
@@ -207,6 +229,9 @@ export function RegistrationDetailView({ no }: { no: string }) {
         )}
       </MePanel>
 
+      {['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'].includes(data.status) && (
+        <ScheduleChanges no={no} event={data.event} />
+      )}
       <MePanel title={t('info')}>
         <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
           <Item label={t('event')}>

@@ -16,7 +16,7 @@
  *   - 新建后台管理员首次登录须改密；脚本所有输出都不打印口令。
  *
  * 安全约束：
- *   - 默认拒绝在非本机库运行，必须显式传入 --allow-acceptance；
+ *   - 本机只允许独立 xmarching_showcase、模拟点播和本机对象存储。默认拒绝在非本机库运行，必须显式传入 --allow-acceptance；
  *   - 严禁修改或清空已有业务订单/交易/审计记录，全部采用幂等 upsert / updateMany；
  *   - 仅开启展示/社区/学堂/互动类非付费特性开关，不开启外部付费支付、真实 OAuth 或第三方推送通道。
  */
@@ -45,6 +45,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--allow-acceptance') out.allowAcceptance = true;
+    else if(a==='--keep-bucket-policy') out.keepBucketPolicy=true;
     else if (a === '--reset-admin-password') out.resetAdminPassword = true;
     else if (a === '--art-dir') out.artDir = argv[++i] ?? '';
     else if (a === '--video-dir') out.videoDir = argv[++i] ?? '';
@@ -131,10 +132,14 @@ if (existsSync(join(SERVER_DIR, '.env'))) {
 }
 
 const dbUrl = process.env.DATABASE_URL ?? '';
-const isLocalDb = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1');
-if (!dbUrl || dbUrl.includes('_test') || (!isLocalDb && !args.allowAcceptance)) {
+const target = URL.canParse(dbUrl) ? new URL(dbUrl) : null;
+const isLocalDb = ['localhost','127.0.0.1','[::1]'].includes(target?.hostname);
+if (target?.protocol!=='mysql:' || target.pathname.includes('_test') ||
+    (isLocalDb ? target.pathname !== '/xmarching_showcase' : !args.allowAcceptance) ||
+    process.env.NODE_ENV==='production' || process.env.SEED_DEMO==='true' ||
+    process.env.SEED_PUBLIC_CONTENT==='true') {
   console.error(
-    'Refusing to run: DATABASE_URL missing, test DB, or non-local DB without --allow-acceptance.',
+    'Refusing to run: use a dedicated local xmarching_showcase database, or an approved acceptance host with --allow-acceptance. Do not combine with other seeds or production.',
   );
   process.exit(1);
 }
@@ -147,6 +152,17 @@ const distTimeline = join(SERVER_DIR, 'dist/src/domain/courses/timeline.js');
 const { createPrisma } = await import(pathToFileURL(distPrisma).href);
 const { Env } = await import(pathToFileURL(distEnv).href);
 const { Providers } = await import(pathToFileURL(distProviders).href);
+const {cloudCommand,cloudBinary}=await import(pathToFileURL(join(SERVER_DIR,'dist/src/infra/cloud-band-renderer.js')).href);
+async function probeDuration(filename) {
+  const {stdout}=await cloudCommand('ffprobe',[
+    '-v','error','-select_streams','v:0','-show_entries','stream=codec_type:format=duration','-of','json',filename
+  ]);
+  const metadata=JSON.parse(stdout);
+  const seconds= Math.round(Number(metadata.format?.duration));
+  if(metadata.streams?.[0]?.codec_type!=='video'|| !Number.isSafeInteger(seconds)||seconds<=0) throw new Error('无法读取视频时长 '+filename);
+  return seconds;
+}
+
 const { timelineContent } = await import(pathToFileURL(distTimeline).href);
 
 // Deterministic Crockford-Base32-safe 26-char IDs (matches /^[0-9A-HJKMNP-TV-Z]{26}$/)
@@ -164,6 +180,9 @@ const ltext = (zh, en) => ({ 'zh-CN': zh, en });
 
 async function main() {
   const env = new Env();
+  if(isLocalDb && (!['localhost','127.0.0.1','[::1]'].includes(new URL(env.get('STORAGE_ENDPOINT')).hostname)||env.get('STORAGE_PROVIDER')!=='MOCK'||env.get('VOD_PROVIDER')!=='MOCK')) throw new Error('本机展示库只允许本机测试存储和模拟点播');
+  if(args.videoDir&&!existsSync(VIDEO_DIR)) throw new Error('指定的视频目录不存在');
+  const durations = new Map();
   const db = createPrisma(dbUrl);
   const providers = new Providers(env);
   const publicBucket = env.get('STORAGE_PUBLIC_BUCKET');
@@ -414,16 +433,11 @@ async function main() {
       },
     });
 
-    // Ensure StandHero uses the new built-in photorealistic Day-Field hero scene
-    await db.siteSetting.deleteMany({
-      where: { key: { in: ['home_hero', 'home.hero', 'homeHero'] } },
-    });
-
     // -------------------------------------------------------------------------
     // 3. Helper to upload public WebP photos and showcase MP4 videos to MinIO
     // -------------------------------------------------------------------------
     // Ensure public bucket policy allows anonymous GET for showcase-videos/* as well as standard prefixes
-    if (env.get('STORAGE_PROVIDER') === 'MOCK') {
+    if (env.get('STORAGE_PROVIDER') === 'MOCK' && !args.keepBucketPolicy) {
       const publicPrefixes = [
         'avatar',
         'content_image',
@@ -511,6 +525,7 @@ async function main() {
       if (!existsSync(full)) return null;
       const bytes = await readFile(full);
       const videoId = scId(`vod:${vodKey}`);
+      durations.set(videoId,await probeDuration(full));
       const objectKey = `showcase-videos/${videoId}.mp4`;
       await providers.s3.send(
         new PutObjectCommand({
@@ -733,7 +748,6 @@ async function main() {
           scheduleNote: ltext('具体赛程按各分站官方章程公布。', 'Schedules follow each stop charter.'),
           isCurrent: true,
           status: 'PUBLISHED',
-          publishedAt: nowDate,
           createdBy: adminUser.id,
         },
       });
@@ -1478,7 +1492,7 @@ async function main() {
 
       const workId = scId('work:' + w.key);
       const videoObj = w.vod
-        ? { provider: vodProvider, videoId: w.vod, status: 'READY', durationSec: 10 }
+        ? { provider: vodProvider, videoId: w.vod, status: 'READY', durationSec: durations.get(w.vod) }
         : { status: 'EMPTY' };
 
       await db.work.upsert({
@@ -1746,7 +1760,7 @@ async function main() {
       for (const [lIdx, l] of c.lessons.entries()) {
         const lId = scId('lesson:' + l.key);
         const videoPayload = l.vod
-          ? { provider: vodProvider, videoId: l.vod, status: 'READY', durationSec: 10 }
+          ? { provider: vodProvider, videoId: l.vod, status: 'READY', durationSec: durations.get(l.vod) }
           : { status: 'EMPTY' };
         await db.lesson.upsert({
           where: { id: lId },
@@ -1755,7 +1769,7 @@ async function main() {
             stageId: stId,
             title: ltext(l.zh, l.en),
             summary: ltext(c.summaryZh, c.summaryEn),
-            durationSec: 10,
+            durationSec: videoPayload.durationSec ?? null,
             freePreview: true,
             tips: l.tips,
             mistakes: l.mistakes,
@@ -1771,7 +1785,7 @@ async function main() {
             kind: 'VIDEO',
             title: ltext(l.zh, l.en),
             summary: ltext(c.summaryZh, c.summaryEn),
-            durationSec: 10,
+            durationSec: videoPayload.durationSec ?? null,
             freePreview: true,
             tips: l.tips,
             mistakes: l.mistakes,
@@ -1909,7 +1923,7 @@ async function main() {
           durationSec: packed.durationSec,
           freePreview: true,
           timelineId: tlId,
-          tips: ['可拖动 3D 场景旋转观察步幅与队形间距', '点击下方倍速按钮切换 0.5x 慢速跟练'],
+          tips: ['可拖动 3D 场景旋转观察步幅与队形间距', '点击下方倍速按钮切换慢速跟练'],
           mistakes: ['起步第 1 拍重心后仰或间距不均'],
           deletedAt: null,
         },
@@ -1925,7 +1939,7 @@ async function main() {
           durationSec: packed.durationSec,
           freePreview: true,
           timelineId: tlId,
-          tips: ['可拖动 3D 场景旋转观察步幅与队形间距', '点击下方倍速按钮切换 0.5x 慢速跟练'],
+          tips: ['可拖动 3D 场景旋转观察步幅与队形间距', '点击下方倍速按钮切换慢速跟练'],
           mistakes: ['起步第 1 拍重心后仰或间距不均'],
           createdBy: adminUser.id,
         },
@@ -2141,7 +2155,7 @@ async function main() {
           videoId: vod.V15,
           vodProvider,
           mediaStatus: 'READY',
-          durationSec: 10,
+          durationSec: durations.get(vod.V15),
           retainUntil,
           status: 'GRADED',
           grade: 94,
@@ -2162,7 +2176,7 @@ async function main() {
           mediaStatus: 'READY',
           vodProvider,
           videoId: vod.V15,
-          durationSec: 10,
+          durationSec: durations.get(vod.V15),
           retainUntil,
         },
       });
@@ -2246,7 +2260,7 @@ async function main() {
       tmpDir = await mkdtemp(join(tmpdir(), 'xm-cloudband-'));
       const mixOut = join(tmpDir, 'duet-mix.mp4');
       try {
-        await execFileAsync('ffmpeg', [
+        await execFileAsync(cloudBinary('ffmpeg'), [
           '-y',
           '-v',
           'error',
@@ -2275,12 +2289,14 @@ async function main() {
           '128k',
           '-movflags',
           '+faststart',
+          '-shortest',
           '-t',
-          '10',
+          '60',
           mixOut,
         ]);
         const mixBytes = await readFile(mixOut);
         const mixInfo = await stat(mixOut);
+        const mixDuration = await probeDuration(mixOut);
         const mixId = scId('cb-mix:duet-v16');
         const mixKey = `cloud-band/mixes/${mixId}.mp4`;
         await providers.s3.send(
@@ -2302,7 +2318,7 @@ async function main() {
             objectKey: mixKey,
             size: mixInfo.size,
             inputs: mixInputs,
-            durationSeconds: 10,
+            durationSeconds: mixDuration,
             retainUntil,
           },
           create: {
@@ -2310,7 +2326,7 @@ async function main() {
             challengeId: cbChallengeId,
             createdBy: primaryUser.id,
             creatorType: 'user',
-            durationSeconds: 10,
+            durationSeconds: mixDuration,
             inputs: mixInputs,
             status: 'READY',
             objectKey: mixKey,
@@ -2328,18 +2344,18 @@ async function main() {
     // 11. Live Sessions (V17 REPLAY_READY + Upcoming SCHEDULED Masterclass)
     // -------------------------------------------------------------------------
     const replayLiveId = scId('live:masterclass-replay-v17');
-    const replayLessonId = lessonIdMap['live-replay-v17'] ?? null;
+    const replayLessonId = vod.V17 ? lessonIdMap['live-replay-v17'] ?? null : null;
     await db.liveSession.upsert({
       where: { id: replayLiveId },
       update: {
-        title: '大师公开课回放：15 分钟统一全团起拍与呼吸合奏',
-        status: 'REPLAY_READY',
+        title: '大师公开课 · 统一全团起拍与呼吸合奏',
+        status: replayLessonId ? 'REPLAY_READY' : 'ENDED',
         replayLessonId,
         replayVideoId: vod.V17 ?? null,
       },
       create: {
         id: replayLiveId,
-        title: '大师公开课回放：15 分钟统一全团起拍与呼吸合奏',
+        title: '大师公开课 · 统一全团起拍与呼吸合奏',
         hostUserId: primaryUser.id,
         assistantIds: [],
         scopeType: 'PLATFORM',
@@ -2349,7 +2365,7 @@ async function main() {
         endAt: new Date(now - 3 * 86_400_000 + 3600_000),
         startedAt: new Date(now - 3 * 86_400_000),
         endedAt: new Date(now - 3 * 86_400_000 + 3600_000),
-        status: 'REPLAY_READY',
+        status: replayLessonId ? 'REPLAY_READY' : 'ENDED',
         replayLessonId,
         replayVideoId: vod.V17 ?? null,
         presentation: { kind: 'NONE', positionSeconds: 0, playing: false },

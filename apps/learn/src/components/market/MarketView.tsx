@@ -8,6 +8,10 @@ import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
+import { CompleteProfile } from '@/components/me/CompleteProfile';
+import { GuardianStatus, useGuardianAuthorization } from '@/components/me/GuardianAuthorization';
+import { canPay, useFeatures } from '@/lib/features';
+import { isCurrentConsent, matchesMarketConsent } from '@/lib/guardians';
 import { KIND, type License, LICENSE_STATUS, type MarketItem } from '@/lib/market';
 import { money } from '@/lib/matching';
 import { payMethod, runPayment } from '@/lib/pay';
@@ -98,19 +102,71 @@ export function MarketView() {
 function Buy({ item, me }: { item: MarketItem; me: Me }) {
   const queryClient = useQueryClient();
   const scopes = useScopes(me);
-  const teams = workScopes(scopes.data ?? []).filter((s) => s.type === 'TEAM');
+  const paymentAvailable = canPay(useFeatures().data, 'market');
+  const memberships = useQuery({
+    queryKey: ['my-teams'],
+    queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
+  });
+  // 普通在团成员也可以购买本团授权，工作台仅返回管理和教学角色。
+  const teams = new Map(
+    workScopes(scopes.data ?? [])
+      .filter((s) => s.type === 'TEAM')
+      .map((s) => [s.id, s.name]),
+  );
+  const [year] = useState(() => new Date(Date.now() + 8 * 3_600_000).getUTCFullYear());
+  for (const m of memberships.data?.items ?? []) {
+    if (
+      m.team &&
+      m.status === 'CONFIRMED' &&
+      !m.graduatedAt &&
+      (m.fromYear ?? year) <= year &&
+      (m.toYear ?? year) >= year
+    )
+      teams.set(m.teamId, m.team.name);
+  }
   const season = useQuery({
     queryKey: ['season-current'],
     queryFn: () => call(() => api.GET('/api/v1/seasons/current')),
     staleTime: 60 * 60_000,
   });
-  const bindings = useQuery({
-    queryKey: ['guardian-bindings'],
-    queryFn: () => call(() => api.GET('/api/v1/me/guardian-bindings')),
+  const authorization = useGuardianAuthorization(me, true);
+  const { guardian, bindings } = authorization;
+  const consents = useQuery({
+    queryKey: ['market-consents', me.id],
+    queryFn: () =>
+      call(() => api.GET('/api/v1/me/market-consents', { params: { query: { pageSize: 100 } } })),
     enabled: me.isMinor,
+    refetchOnWindowFocus: 'always',
+    refetchInterval: (q) =>
+      q.state.data?.items.some(
+        (r) => r.childUserId === me.id && r.status === 'PENDING' && isCurrentConsent(r),
+      )
+        ? 5000
+        : false,
   });
   const [teamId, setTeamId] = useState('');
-  const team = teamId || teams[0]?.id || '';
+  const team = teams.has(teamId) ? teamId : (teams.keys().next().value ?? '');
+  const matching = consents.data?.items.filter(
+    (r) =>
+      r.childUserId === me.id &&
+      isCurrentConsent(r) &&
+      bindings.data?.items.some(
+        (b) =>
+          b.status === 'APPROVED' &&
+          b.guardianUserId === r.guardianUserId &&
+          b.childUserId === me.id,
+      ) &&
+      matchesMarketConsent(r, {
+        itemId: item.id,
+        itemVersion: item.version,
+        teamId: team,
+        seasonId: season.data?.id ?? '',
+        amount: item.price,
+        currency: item.currency,
+      }),
+  );
+  const consent = matching?.find((r) => r.status === 'APPROVED');
+  const waiting = matching?.some((r) => r.status === 'PENDING');
   const body = () => ({
     itemVersion: item.version,
     teamId: team,
@@ -122,14 +178,11 @@ function Buy({ item, me }: { item: MarketItem; me: Me }) {
       call(() =>
         api.POST('/api/v1/market/items/{id}/purchase', {
           params: { path: { id: item.id }, header: { 'Idempotency-Key': idempotencyKey() } },
-          body: body(),
+          body: { ...body(), ...(consent ? { guardianConsentId: consent.id } : {}) },
         }),
       ),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['my-licenses'] }),
   });
-  const guardian = (Array.isArray(bindings.data) ? bindings.data : []).find(
-    (b) => b.status === 'APPROVED',
-  );
   const ask = useMutation({
     mutationFn: () =>
       call(() =>
@@ -138,37 +191,67 @@ function Buy({ item, me }: { item: MarketItem; me: Me }) {
           body: { ...body(), guardianUserId: guardian!.guardianUserId },
         }),
       ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['market-consents'] }),
   });
   return (
     <div className="mt-3 space-y-3 border-t border-line pt-3">
       <p className="whitespace-pre-line leading-relaxed">{item.description}</p>
-      {!teams.length ? (
-        <p className="text-muted">
-          授权按乐团和赛季购买：需要你在一支乐团担任管理员、教练或声部长。
-        </p>
+      {!paymentAvailable ? (
+        <p className="text-muted">在线付款暂不可用，已购授权仍可下载。</p>
+      ) : memberships.isPending || scopes.isPending || season.isPending ? (
+        <Skeleton rows={1} />
+      ) : season.error || (teams.size === 0 && (memberships.error || scopes.error)) ? (
+        <ErrorState
+          error={season.error ?? memberships.error ?? scopes.error}
+          retry={() => {
+            void season.refetch();
+            void memberships.refetch();
+            void scopes.refetch();
+          }}
+        />
+      ) : !season.data ? (
+        <p className="text-muted">暂时没有可授权的赛季。</p>
+      ) : !teams.size ? (
+        <p className="text-muted">作品授权按乐团和赛季购买，请先加入一支乐团。</p>
       ) : (
         <>
-          {teams.length > 1 && (
+          {teams.size > 1 && (
             <select
               value={team}
-              onChange={(e) => setTeamId(e.target.value)}
+              disabled={buy.isPending || ask.isPending}
+              onChange={(e) => {
+                setTeamId(e.target.value);
+                ask.reset();
+                buy.reset();
+              }}
               aria-label="给哪支乐团买"
               className="h-10 w-full rounded-[3px] bg-surface px-2"
             >
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              {Array.from(teams, ([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
                 </option>
               ))}
             </select>
           )}
           <p className="text-xs text-muted">
-            授权给 {teams.find((t) => t.id === team)?.name} · {season.data?.name ?? '本赛季'}
+            授权给 {teams.get(team)} · {season.data?.name ?? '本赛季'}
             ；下载的文件带水印码，只限这支乐团本赛季使用。
           </p>
-          {me.isMinor ? (
-            ask.data ? (
-              <p className="text-teng-deep">已请家长同意，同意后回来购买。</p>
+          {me.isMinor && !consent ? (
+            authorization.pending || authorization.error || consents.isPending || consents.error ? (
+              <GuardianStatus
+                pending={authorization.pending || consents.isPending}
+                error={authorization.error || consents.error}
+                retry={() => {
+                  authorization.retry();
+                  void consents.refetch();
+                }}
+              />
+            ) : waiting ? (
+              <p className="text-teng-deep" role="status">
+                正在等待家长同意，确认后即可购买。
+              </p>
             ) : guardian ? (
               <button
                 type="button"
@@ -179,7 +262,7 @@ function Buy({ item, me }: { item: MarketItem; me: Me }) {
                 请家长同意购买
               </button>
             ) : (
-              <p className="text-muted">未成年人购买要家长同意，先请家长在学堂里绑定你。</p>
+              <GuardianStatus {...authorization} />
             )
           ) : buy.data ? (
             <p className="text-lv-deep">已下单，在下面“我的授权”里付款。</p>
@@ -216,12 +299,15 @@ function Buy({ item, me }: { item: MarketItem; me: Me }) {
 function Licenses() {
   const list = useQuery({
     queryKey: ['my-licenses'],
+    refetchInterval: (q) =>
+      q.state.data?.items.some((l) => l.status === 'PENDING_PAYMENT') ? 5000 : false,
     queryFn: () =>
       call(() => api.GET('/api/v1/me/licenses', { params: { query: { pageSize: 50 } } })),
   });
+  if (list.isError) return <ErrorState error={list.error} retry={() => void list.refetch()} />;
   if (!list.data?.items.length) return null;
   return (
-    <section className="px-4 pt-6">
+    <section id="licenses" className="scroll-mt-16 px-4 pt-6">
       <h2 className="title text-[1.0625rem]">我的授权</h2>
       <ul className="mt-2 space-y-2">
         {list.data.items.map((l) => (
@@ -234,6 +320,7 @@ function Licenses() {
 
 function LicenseRow({ l }: { l: License }) {
   const queryClient = useQueryClient();
+  const paymentAvailable = canPay(useFeatures().data, 'market');
   const [qr, setQr] = useState<string | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['my-licenses'] });
   const pay = useMutation({
@@ -286,17 +373,21 @@ function LicenseRow({ l }: { l: License }) {
       <div className="mt-2 flex flex-wrap gap-3">
         {l.status === 'PENDING_PAYMENT' && (
           <>
+            {paymentAvailable ? (
+              <button
+                type="button"
+                disabled={pay.isPending || cancel.isPending}
+                onClick={() => pay.mutate()}
+                className="btn btn-flag btn-sm"
+              >
+                付款
+              </button>
+            ) : (
+              <span className="text-muted">在线付款暂不可用</span>
+            )}
             <button
               type="button"
-              disabled={pay.isPending}
-              onClick={() => pay.mutate()}
-              className="btn btn-flag btn-sm"
-            >
-              付款
-            </button>
-            <button
-              type="button"
-              disabled={cancel.isPending}
+              disabled={cancel.isPending || pay.isPending}
               onClick={() => cancel.mutate()}
               className="h-9 px-2 text-muted"
             >
@@ -316,7 +407,8 @@ function LicenseRow({ l }: { l: License }) {
           </button>
         )}
       </div>
-      {qr && (
+      <CompleteProfile error={pay.error} resume={() => pay.mutate()} cancel={pay.reset} />
+      {qr && l.status === 'PENDING_PAYMENT' && paymentAvailable && (
         // eslint-disable-next-line @next/next/no-img-element -- 付款二维码是本地生成的 data URL
         <img src={qr} alt="付款二维码" className="mt-2 size-48" />
       )}

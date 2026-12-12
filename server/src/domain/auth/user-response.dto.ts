@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class ConsentReqDto {
   @ApiProperty() key!: string;
   @ApiProperty({ type: 'integer' }) version!: number;
@@ -30,6 +30,12 @@ export class ScheduledDeletionDto {
   @ApiProperty({ type: String, format: 'date-time' }) scheduledAt!: Date;
 }
 export class MeDto {
+  @ApiPropertyOptional() username?: string;
+  @ApiProperty({
+    description:
+      'Age status for learning and community policies. Individual capabilities and permissions are checked separately.',
+  })
+  policyMinor!: boolean;
   @ApiProperty() id!: string;
   @ApiProperty() nickname!: string;
   @ApiProperty({ type: ImageDto, nullable: true }) avatar!: ImageDto | null;
@@ -54,6 +60,10 @@ export class MeDto {
 export class UserLoginResultDto {
   @ApiProperty({ type: MeDto }) user!: MeDto;
   @ApiProperty({ type: [ConsentReqDto] }) pendingConsents!: ConsentReqDto[];
+}
+export class StudentLoginResultDto extends UserLoginResultDto {
+  @ApiPropertyOptional() teamId?: string;
+  @ApiPropertyOptional({ enum: ['CONFIRMED', 'PENDING'] }) joinStatus?: 'CONFIRMED' | 'PENDING';
 }
 export class NeedRegisterDto {
   @ApiProperty({ enum: [true] }) needRegister!: true;

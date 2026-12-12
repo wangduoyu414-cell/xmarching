@@ -18,6 +18,7 @@ import { useMe } from '@/lib/session';
 import type { EventDetail, RegistrationView } from '@/lib/types';
 import { uploadFile } from '@/lib/upload';
 import { useErrorText } from '../account/errors';
+import { useCompleteProfile } from '../account/CompleteProfile';
 import { CountrySelect, defaultCallingCode, PhoneFields, TextField } from '../account/fields';
 import { EmptyState } from '../brand/EmptyState';
 import { StepBar } from '../brand/StepBar';
@@ -149,6 +150,7 @@ function WizardForm({
 }) {
   const t = useTranslations('registration');
   const th = useTranslations('home');
+  const pages = useTranslations('pages');
   const tf = useTranslations('form');
   const locale = useLocale();
   const crop = useImageCrop(locale, 'web');
@@ -158,6 +160,8 @@ function WizardForm({
   const { currency } = useCurrency();
   const top = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState(0);
+  const [checkingStep, setCheckingStep] = useState(false);
+  const profile = useCompleteProfile();
   const [files, setFiles] = useState<Attachment[]>(
     () => entry?.attachments.map(({ id, name, size }) => ({ id, name, size })) ?? [],
   );
@@ -316,26 +320,38 @@ function WizardForm({
   const go = (to: number) => {
     setStep(to);
     const node = top.current;
-    if (node && node.getBoundingClientRect().top < 0)
-      node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    node?.focus({ preventScroll: true });
+    if (node && node.getBoundingClientRect().top < 88)
+      node.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+        block: 'start',
+      });
   };
 
   const next = async () => {
+    if (checkingStep || uploading || photoUploading || step >= 3) return;
     setFormError(null);
-    if (!(await form.trigger(STEP_FIELDS[step]))) return;
-    // 会员编号在第一步就核对，免得到最后一步才发现填错
-    if (step === 0 && memberNo.trim()) {
-      try {
-        await queryClient.fetchQuery({ queryKey: quoteKey, queryFn: fetchQuote });
-      } catch (error) {
-        if (error instanceof ApiError && error.code === 'MEMBER_NO_INVALID') {
-          form.setError('memberNo', { message: errorText(error) });
-          return;
+    setCheckingStep(true);
+    try {
+      if (!(await form.trigger(STEP_FIELDS[step], { shouldFocus: true }))) return;
+      // 会员编号在第一步就核对，免得到最后一步才发现填错。
+      if (step === 0 && memberNo.trim()) {
+        try {
+          await queryClient.fetchQuery({ queryKey: quoteKey, queryFn: fetchQuote });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'MEMBER_NO_INVALID') {
+            form.setError('memberNo', { message: errorText(error) }, { shouldFocus: true });
+            return;
+          }
+          // 其他问题（如名额已满）在核对页统一显示。
         }
-        // 其他问题（如名额已满）在核对页统一显示
       }
+      go(step + 1);
+    } finally {
+      setCheckingStep(false);
     }
-    go(step + 1);
   };
 
   const addFiles = async (list: FileList | null) => {
@@ -379,7 +395,15 @@ function WizardForm({
     }
   };
 
+  const canSubmit =
+    step === 3 &&
+    quote.isSuccess &&
+    !!quote.data &&
+    !quote.isFetching &&
+    !uploading &&
+    !photoUploading;
   const onSubmit = form.handleSubmit(async (values) => {
+    if (!canSubmit) return;
     setFormError(null);
     // 表单值已经过 schema 去除首尾空格；可选项留空就不传，后端存为空
     const body = {
@@ -421,6 +445,7 @@ function WizardForm({
       setResult(saved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
+      if (profile.request(error, () => void onSubmit())) return;
       setFormError(errorText(error));
     }
   });
@@ -433,7 +458,19 @@ function WizardForm({
   return (
     <FormProvider {...form}>
       {crop.dialog}
-      <form ref={top} onSubmit={onSubmit} noValidate className="scroll-mt-24 space-y-8">
+      {profile.dialog}
+      <form
+        ref={top}
+        tabIndex={-1}
+        aria-label={t('title')}
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          if (step < 3) return void next();
+          if (canSubmit && !form.formState.isSubmitting) void onSubmit(ev);
+        }}
+        noValidate
+        className="scroll-mt-24 space-y-8 [overflow-wrap:anywhere]"
+      >
         <StepBar steps={[t('step1'), t('step2'), t('step3'), t('step4')]} current={step} />
 
         {step === 0 && (
@@ -708,15 +745,27 @@ function WizardForm({
             </div>
             <div className="p-5">
               {quote.isFetching && !quote.data ? (
-                <p className="flex items-center gap-2 text-sm text-muted">
+                <p role="status" className="flex items-center gap-2 text-sm text-muted">
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   {t('quoting')}
                 </p>
+              ) : quote.isError ? (
+                <div className="space-y-3">
+                  <Alert tone="error">{errorText(quote.error)}</Alert>
+                  <Button
+                    variant="outline"
+                    loading={quote.isFetching}
+                    onClick={() => void quote.refetch()}
+                  >
+                    {pages('retry')}
+                  </Button>
+                </div>
               ) : quote.data ? (
-                <QuoteLines quote={quote.data} note={t('paymentNote')} />
-              ) : (
-                quote.error && <Alert tone="error">{errorText(quote.error)}</Alert>
-              )}
+                <QuoteLines
+                  quote={quote.data}
+                  note={quote.data.finalBase ? t('paymentNote') : t('freeNote')}
+                />
+              ) : null}
             </div>
           </section>
         )}
@@ -725,14 +774,18 @@ function WizardForm({
 
         <div className="flex flex-wrap justify-between gap-3">
           {step > 0 ? (
-            <Button variant="outline" onClick={() => go(step - 1)}>
+            <Button
+              variant="outline"
+              disabled={checkingStep || uploading || photoUploading || form.formState.isSubmitting}
+              onClick={() => go(step - 1)}
+            >
               {t('back')}
             </Button>
           ) : (
             <span />
           )}
           {step < 3 ? (
-            <Button onClick={next} disabled={uploading}>
+            <Button onClick={next} disabled={uploading || photoUploading} loading={checkingStep}>
               {t('next')}
             </Button>
           ) : (
@@ -740,7 +793,7 @@ function WizardForm({
               type="submit"
               variant="accent"
               loading={form.formState.isSubmitting}
-              disabled={quote.isFetching}
+              disabled={!canSubmit}
             >
               {!entry
                 ? t('submit')

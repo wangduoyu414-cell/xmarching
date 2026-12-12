@@ -1,6 +1,6 @@
 /**
  * 作业（10 号计划 WP2.11、09 §4.2）：录像或录音，老师按拍点评，和看片会共用同一套点评层。
- * 一份作业每人交一次；录像私有保存，默认 180 天后删除。
+ * 作业允许教师退回一次，录音录像遵循本次作业的范围和保存期限。
  */
 import type { ResponseData } from '@xmarching/api-types';
 import { api, call } from './client';
@@ -12,6 +12,39 @@ export type Review = ResponseData<
   'get'
 >['items'][number];
 export type SubmissionMedia = ResponseData<'/api/v1/homework-submissions/{id}/media', 'get'>;
+
+type RecordingRules = {
+  recordingConsent?: string;
+  viewers?: string;
+  retentionDays?: number;
+  mediaEnabled?: boolean;
+};
+
+export function recordingTermsKnown(task: RecordingRules) {
+  return (
+    task.mediaEnabled === true &&
+    (task.viewers === 'TEAM' || task.viewers === 'TEAM_TEACHERS') &&
+    Boolean(task.retentionDays && task.retentionDays > 0)
+  );
+}
+
+export function recordingAllowed(task: RecordingRules) {
+  if (task.mediaEnabled === false) return false;
+  if (task.recordingConsent == null) return true;
+  return task.recordingConsent === 'APPROVED' && recordingTermsKnown(task);
+}
+
+export function recordingScope(task: RecordingRules) {
+  const viewers =
+    task.viewers === 'TEAM'
+      ? '本次作业范围内的成员和老师也能查看。'
+      : task.viewers === 'TEAM_TEACHERS'
+        ? '有权点评作业的老师能查看。'
+        : task.viewers === 'PRIVATE'
+          ? '仅本人可见，老师无法在线点评。'
+          : '可见范围以当前作业设置为准。';
+  return viewers + (task.retentionDays ? '保存 ' + task.retentionDays + ' 天。' : '');
+}
 
 export const HOMEWORK_KIND: Record<Homework['kind'], string> = {
   VIDEO: '录像',
@@ -90,11 +123,18 @@ export async function uploadMedia(
     | 'MARKET_ASSET'
     | 'CLOUD_BAND_MEDIA'
     | 'ASSESSMENT_AUDIO' = 'HOMEWORK_MEDIA',
+  homeworkId?: string,
 ): Promise<string> {
   const contentType = baseType(file.type) || 'application/octet-stream';
   const policy = await call(() =>
     api.POST('/api/v1/uploads/policy', {
-      body: { fileName, contentType, size: file.size, purpose },
+      body: {
+        fileName,
+        contentType,
+        size: file.size,
+        purpose,
+        ...(purpose === 'HOMEWORK_MEDIA' && homeworkId ? { homeworkId } : {}),
+      },
     }),
   );
   const form = new FormData();

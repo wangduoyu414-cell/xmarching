@@ -7,7 +7,17 @@ import Link from 'next/link';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { beijingToday, dayLabel, useRecentCheckIns } from '@/lib/checkin';
-import { baseType, type Homework, isPastDue, UploadError, uploadMedia } from '@/lib/homework';
+import {
+  baseType,
+  type Homework,
+  isPastDue,
+  recordingAllowed,
+  recordingScope,
+  UploadError,
+  uploadMedia,
+} from '@/lib/homework';
+import { RecordingDecision } from './RecordingDecision';
+import { targetText } from '@/lib/review-timing';
 import { AudioRecorder } from './AudioRecorder';
 
 /** 和后台“上传限制”的默认值一致（作业录像、录音 200 MB） */
@@ -15,8 +25,10 @@ const MAX_BYTES = 200 * 1024 * 1024;
 
 /** 重交的内容和被退回的那份一样（后端按同一请求返回了旧的那份） */
 class SameAsReturned extends Error {}
+class ConsentChanged extends Error {}
 
 function submitError(error: unknown): string {
+  if (error instanceof ConsentChanged) return '作业或授权状态已变化，请核对后重新选择素材。';
   if (error instanceof UploadError) return '上传断了，网络好一点再交一次。';
   if (error instanceof SameAsReturned) return '重交要用一次新的练习，和上次一样的交不了。';
   if (error instanceof ApiError) {
@@ -40,14 +52,25 @@ export function SubmitPanel({
   again?: boolean;
 }) {
   const closed = homework.status !== 'OPEN' || isPastDue(homework.dueAt);
+  if (homework.recordingConsent === 'OFFLINE' || homework.recordingConsent === 'OFFLINE_DONE') {
+    return <RecordingDecision homework={homework} me={me} />;
+  }
   if (closed)
     return (
       <div className="card-flat mx-4 mt-5 px-4 py-5 text-sm text-muted">
-        作业已经截止，没有交上。有问题可以找老师。
+        作业已截止或关闭，无法{again ? '重交' : '提交'}。有问题可以找老师。
       </div>
     );
   if (homework.kind === 'CHECKIN')
     return <CheckInSubmit me={me} homework={homework} again={again} />;
+  if (homework.recordingConsent && !recordingAllowed(homework))
+    return <RecordingDecision homework={homework} me={me} />;
+  if (!recordingAllowed(homework))
+    return (
+      <p className="card-flat mx-4 mt-4 px-4 py-3 text-sm text-muted">
+        当前未开放作业录音录像。请联系老师安排当面练习。
+      </p>
+    );
   return <MediaSubmit homework={homework} again={again} />;
 }
 
@@ -66,7 +89,7 @@ function useSubmit(homework: Homework) {
       return result;
     },
     onSuccess: () => {
-      for (const k of ['homework', 'my-homework'])
+      for (const k of ['homework', 'my-homework', 'submissions'])
         void queryClient.invalidateQueries({ queryKey: [k] });
     },
   });
@@ -74,6 +97,7 @@ function useSubmit(homework: Homework) {
 
 /** 录像、录音：先拿到文件，自己看一遍或听一遍，再交 */
 function MediaSubmit({ homework, again }: { homework: Homework; again: boolean }) {
+  const queryClient = useQueryClient();
   const video = homework.kind === 'VIDEO';
   const [media, setMedia] = useState<{ blob: Blob; name: string } | null>(null);
   const [note, setNote] = useState('');
@@ -85,7 +109,32 @@ function MediaSubmit({ homework, again }: { homework: Homework; again: boolean }
   const upload = useMutation({
     mutationFn: async () => {
       if (!media) throw new Error('no media');
-      const fileId = await uploadMedia(media.blob, media.name, setProgress);
+      // 选择本地素材期间，家长可能解绑、授权可能已过期。上传任何字节前重读本作业状态。
+      if (homework.recordingConsent || homework.requiresRecordingConsent) {
+        const fresh = await call(() =>
+          api.GET('/api/v1/homework/{id}', { params: { path: { id: homework.id } } }),
+        );
+        if (
+          fresh.version !== homework.version ||
+          fresh.status !== 'OPEN' ||
+          isPastDue(fresh.dueAt) ||
+          fresh.submissionId !== homework.submissionId ||
+          fresh.recordingConsent !== homework.recordingConsent ||
+          fresh.viewers !== homework.viewers ||
+          fresh.retentionDays !== homework.retentionDays ||
+          !recordingAllowed(fresh)
+        ) {
+          queryClient.setQueryData(['homework', homework.id], fresh);
+          throw new ConsentChanged();
+        }
+      }
+      const fileId = await uploadMedia(
+        media.blob,
+        media.name,
+        setProgress,
+        'HOMEWORK_MEDIA',
+        homework.id,
+      );
       return submit.mutateAsync({ fileId, ...(note.trim() ? { note: note.trim() } : {}) });
     },
     onSettled: () => setProgress(null),
@@ -111,14 +160,32 @@ function MediaSubmit({ homework, again }: { homework: Homework; again: boolean }
   };
 
   return (
-    <section className="mx-4 mt-5">
+    <section id="submit-practice" className="mx-4 mt-5 scroll-mt-20">
       <div className="card px-4 py-5">
         <h2 className="title text-[1.0625rem]">{again ? '重交作业' : '交作业'}</h2>
+        {again && (
+          <p className="mt-1 text-sm font-semibold text-navy">
+            可以先试练多次。选好再交，重交机会只有一次。
+          </p>
+        )}
+        {homework.practiceTarget && (
+          <p className="mt-2 break-words text-sm">
+            {targetText(homework.practiceTarget)}
+            {homework.practiceTarget.bpm &&
+              (media ? ' · 速度待老师确认' : '。慢练后按要求的速度录制。')}
+          </p>
+        )}
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          这份{video ? '录像' : '录音'}用于作业练习。
+          {homework.recordingConsent === 'APPROVED' && '家长已同意这份作业。'}
+          {recordingScope(homework)}
+          不便录制时可联系老师。
+        </p>
         {!media ? (
           video ? (
             <>
               <p className="mt-1 text-sm leading-relaxed text-muted">
-                手机横着拍，全身入镜；录完先看一遍再交。录像只给你、家长和老师看，到期自动删除。
+                手机横着拍，全身入镜。录完先看一遍再交。
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
@@ -281,8 +348,19 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
     <section className="mx-4 mt-5">
       <div className="card px-4 py-5">
         <h2 className="title text-[1.0625rem]">{again ? '重交作业' : '交作业'}</h2>
-        {recent.isPending ? (
+        {recent.isPending || (again && homework.submissionId && previous.isPending) ? (
           <div className="mt-3 h-12 animate-pulse rounded-[4px] bg-surface" />
+        ) : recent.isError || previous.isError ? (
+          <button
+            type="button"
+            className="mt-3 h-10 text-sm font-semibold text-navy underline"
+            onClick={() => {
+              void recent.refetch();
+              if (previous.isError) void previous.refetch();
+            }}
+          >
+            打卡记录无法读取，重试
+          </button>
         ) : match ? (
           <>
             <p className="mt-1 text-sm text-muted">
@@ -309,7 +387,7 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
             <Link
               href={
                 homework.lesson
-                  ? `/lessons/${homework.lesson.id}?course=${encodeURIComponent(homework.lesson.courseSlug)}`
+                  ? `/lessons/${homework.lesson.id}?course=${encodeURIComponent(homework.lesson.courseSlug)}&homework=${encodeURIComponent(homework.id)}`
                   : homework.scopeType === 'CAMP'
                     ? `/checkin?camp=${homework.scopeId}`
                     : `/checkin?team=${homework.teamId ?? homework.scopeId}`

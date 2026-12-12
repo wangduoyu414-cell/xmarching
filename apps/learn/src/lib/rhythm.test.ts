@@ -1,5 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { beatSchedule, detectOnsets, mad, meanSd, median, pairHits } from './rhythm';
+import {
+  beatSchedule,
+  detectOnsets,
+  mad,
+  meanSd,
+  median,
+  pairHits,
+  gradeBeat,
+  rhythmScore,
+  rhythmReport,
+  stability,
+  practiceBeats,
+  playingHits,
+} from './rhythm';
+
+describe('八拍自测', () => {
+  it('阈值含边界，按每拍平均计分，没有保底', () => {
+    expect([-81, -80, -31, -30, 0, 30, 31, 80, 81, null].map((x) => gradeBeat(x).points)).toEqual([
+      20, 60, 60, 100, 100, 100, 60, 60, 20, 0,
+    ]);
+    expect(rhythmScore(Array(8).fill(null))).toBe(0);
+    expect(rhythmScore(Array(8).fill(-50))).toBe(60);
+    expect(rhythmScore(Array(8).fill(0))).toBe(100);
+  });
+  it('平均偏差带符号，最大偏差取绝对值，漏拍计入分母，指标遵守白名单', () => {
+    const r = rhythmReport([-90, 30, null, null, null, null, null, null], 120);
+    expect(r.score).toBe(15);
+    expect(r.completion).toBe(25);
+    expect(Object.fromEntries(r.metrics.map((m) => [m.key, m.value]))).toEqual({
+      bpm: '120',
+      beatCount: '8',
+      durationSeconds: '4',
+      meanOffsetMs: '-30',
+      meanAbsoluteErrorMs: '60',
+      maxErrorMs: '90',
+    });
+  });
+  it('静音拍只响预备拍，去掉回声，给出间隔波动和速度快慢', () => {
+    const { clicks, beats, all, interval } = practiceBeats(1, 120, false);
+    expect(clicks).toHaveLength(4);
+    expect(beats).toHaveLength(8);
+    expect(practiceBeats(1, 120, true).clicks).toHaveLength(12);
+    expect(playingHits(all, beats, interval, 0)).toEqual(beats);
+    expect(stability(beats, 120)?.sdMs).toBeCloseTo(0);
+    expect(stability([0, 1, 2], 120)?.deltaBpm).toBe(-60);
+    expect(stability([0, 0.25, 0.5], 120)?.deltaBpm).toBe(120);
+    expect(stability([0, 1], 120)).toBeNull();
+  });
+});
 
 function randomSource(seed: number) {
   let state = seed >>> 0;

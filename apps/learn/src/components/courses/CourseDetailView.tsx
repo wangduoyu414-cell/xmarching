@@ -28,6 +28,7 @@ import {
   minutes,
   TRACK_TONE,
 } from '@/lib/learn';
+import { lessonOpen } from '@/lib/lesson-nav';
 import { loginHref, siteHref, useMe } from '@/lib/session';
 
 export const LESSON_KIND: Record<
@@ -191,7 +192,7 @@ function LessonRow({
   slug: string;
 }) {
   const kind = LESSON_KIND[lesson.kind ?? 'VIDEO'];
-  const open = lesson.ready && !locked && lesson.accessAllowed !== false;
+  const open = lessonOpen(lesson) && !locked;
   const inner = (
     <>
       <span className="w-6 shrink-0 text-center font-num text-sm text-faint">{n}</span>
@@ -201,27 +202,36 @@ function LessonRow({
       />
       <span className="min-w-0 flex-1">
         <span
-          className={clsx('block truncate text-[0.9375rem] font-semibold', !open && 'text-faint')}
+          className={clsx(
+            'line-clamp-2 text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere]',
+            !open && 'text-faint',
+          )}
         >
           {lesson.title}
         </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-faint">
           {kind.label}
           {lesson.durationSec ? <span>{minutes(lesson.durationSec)}</span> : null}
-          {lesson.freePreview && <span className="font-semibold text-lv">可试看</span>}
-          {!lesson.ready && <span>准备中</span>}
+          {!lesson.ready ? (
+            <span>准备中</span>
+          ) : !open ? (
+            <span className="inline-flex items-center gap-1">
+              <Lock aria-hidden="true" className="size-3" />
+              未解锁
+            </span>
+          ) : lesson.freePreview ? (
+            <span className="font-semibold text-lv">可试看</span>
+          ) : null}
         </span>
       </span>
-      {lesson.completed ? (
+      {open && lesson.completed && (
         <span
-          className="grid size-6 place-items-center rounded-full bg-lv text-white"
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-lv text-white"
           aria-label="已学完"
         >
           <Check aria-hidden="true" className="size-4" />
         </span>
-      ) : !open ? (
-        <Lock aria-label="未解锁" className="size-4 text-faint" />
-      ) : null}
+      )}
     </>
   );
   return open ? (

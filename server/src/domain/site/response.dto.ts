@@ -60,6 +60,7 @@ export class SiteLegalDto {
   @ApiProperty({ type: [String] }) bindingLocales!: string[];
 }
 export class SiteAuthDto {
+  @ApiProperty() studentRegistrationEnabled!: boolean;
   @ApiProperty({ type: 'integer' }) minorAgeThreshold!: number;
   @ApiProperty({ enum: ['BLOCK', 'GUARDIAN_DECLARATION'] }) minorPolicy!: string;
   @ApiProperty({ type: 'integer' }) passwordMinLength!: number;

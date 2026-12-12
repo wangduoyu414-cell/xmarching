@@ -7,7 +7,12 @@ export function ArchiveFace({ name, image }: { name: string; image: Image | null
     <div className="card grid aspect-square w-40 place-items-center overflow-hidden sm:w-48 lg:w-full">
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element -- 档案图片来自 CDN
-        <img src={image.url} alt={image.alt || ''} className="size-3/4 object-contain" />
+        <img
+          src={image.url}
+          alt={image.alt || ''}
+          decoding="async"
+          className="size-3/4 object-contain"
+        />
       ) : (
         <span aria-hidden="true" className="font-serif text-7xl font-bold text-navy/25">
           {[...name][0]}
@@ -20,9 +25,9 @@ export function ArchiveFace({ name, image }: { name: string; image: Image | null
 /** 左栏的一行事实：标签在左，值在右 */
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-3">
-      <dt className="shrink-0 text-muted">{label}</dt>
-      <dd className="text-right">{children}</dd>
+    <div className="flex flex-wrap justify-between gap-3 [overflow-wrap:anywhere]">
+      <dt className="max-w-full text-muted">{label}</dt>
+      <dd className="min-w-0 text-right">{children}</dd>
     </div>
   );
 }

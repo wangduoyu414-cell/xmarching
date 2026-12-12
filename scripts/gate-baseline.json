@@ -1,9 +1,9 @@
 {
   "meta": {
-    "date": "2026-12-10",
-    "head": "3a4507d",
-    "node": "v26.8.1",
-    "note": "A0-8 由 --write-baseline 收紧（Claude）。本次未跑 e2e（本机无 Docker）：server.e2e 仍沿用 2026-12-09 @ fa7efbf 的结果（8 组模式、10 个测试文件；curriculum 4 个失败为契约不同步，A0-7 已修服务端，待有 Docker 时复验后再收紧）；im-preview 为负载下的不稳定用例，已从已知失败中剔除。"
+    "date": "2026-12-11",
+    "head": "baf9980",
+    "node": "v24.21.0",
+    "note": "由 --write-baseline 收紧"
   },
   "results": {
     "front.typecheck": {
@@ -11,7 +11,7 @@
     },
     "front.eslint": {
       "errors": {},
-      "warnings": 9
+      "warnings": 0
     },
     "front.prettier": {
       "unformatted": []
@@ -19,24 +19,24 @@
     "front.tests": {
       "perPackage": {
         "@xmarching/web": {
-          "passed": 46,
+          "passed": 58,
           "failed": 0,
-          "files": 9
+          "files": 12
         },
         "@xmarching/learn": {
-          "passed": 56,
+          "passed": 341,
           "failed": 0,
-          "files": 5
+          "files": 36
         },
         "@xmarching/admin": {
-          "passed": 17,
+          "passed": 43,
           "failed": 0,
-          "files": 4
+          "files": 8
         },
         "@xmarching/timeline": {
-          "passed": 6,
+          "passed": 23,
           "failed": 0,
-          "files": 1
+          "files": 2
         },
         "@xmarching/api-types": {
           "passed": 5,
@@ -44,28 +44,28 @@
           "files": 1
         },
         "@xmarching/community-ui": {
-          "passed": 4,
+          "passed": 14,
           "failed": 0,
-          "files": 1
+          "files": 2
         }
       },
       "failures": []
     },
     "guards": {
       "counts": {
-        "G01": 20,
+        "G01": 0,
         "G02": 0,
         "G03": 0,
         "G04": 0,
         "G05": 0,
-        "G06": 1,
-        "G07": 1,
+        "G06": 0,
+        "G07": 0,
         "G08": 0,
         "G09": 0,
         "G10": 0,
-        "G11": 90,
+        "G11": 81,
         "G12": 0,
-        "G13": 5
+        "G13": 36
       }
     },
     "server.eslint": {
@@ -76,21 +76,16 @@
       "unformatted": []
     },
     "server.unit": {
-      "passed": 291,
+      "passed": 407,
       "failed": 0,
-      "suites": 88,
+      "suites": 96,
       "failures": []
     },
     "server.e2e": {
-      "passed": 25,
-      "failed": 4,
+      "passed": 29,
+      "failed": 0,
       "suites": 10,
-      "failures": [
-        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress free, paid, flag and stage gates govern both timeline reads and playback progress",
-        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress legacy lesson editing cannot move a paid video into a legacy free-to-login course",
-        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress teacher unlock stays within the current roster and deletion removes private learning facts",
-        "test/curriculum-e2e.spec.ts › curriculum, reviewed timelines and learning progress workshop creates stages, rejects skill cycles and publishes versioned timelines"
-      ],
+      "failures": [],
       "pattern": "assessments checkins cloud-band companion curriculum homework live market"
     }
   }

@@ -17,8 +17,14 @@ export default async function LessonPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ course?: string }>;
+  searchParams: Promise<{ course?: string; homework?: string }>;
 }) {
-  const [{ id }, { course }] = await Promise.all([params, searchParams]);
-  return <LessonView id={id} courseSlug={course} />;
+  const [{ id }, { course, homework }] = await Promise.all([params, searchParams]);
+  return (
+    <LessonView
+      id={id}
+      courseSlug={course}
+      homeworkId={typeof homework === 'string' ? homework : undefined}
+    />
+  );
 }

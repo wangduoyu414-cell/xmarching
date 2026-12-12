@@ -31,7 +31,7 @@ const FEATURE_BY_ME_KEY: Partial<Record<MeLinkKey, string>> = {
   org: 'organizations',
   market: 'market',
   studio: 'market',
-  entitlements: 'commercial',
+  entitlements: 'learning',
 };
 
 /**
@@ -141,12 +141,14 @@ export function MeView() {
     </section>
   );
 
-  // 显示条件和原来一样：未成年人或主身份是学员
-  const guardian = (me.isMinor || primary?.persona === 'STUDENT') && (
+  const guardian = me.isMinor && isAvailable(features.data, 'schools') && (
     <GuardianInvite userId={me.id} />
   );
 
   const workbenchLinks = [
+    !me.isMinor && isAvailable(features.data, 'schools')
+      ? { label: '孩子与监护授权', href: '/children' }
+      : null,
     hasTeach ? { label: '教师工作台', href: '/teach' } : null,
     hasManage ? { label: '学校与乐团管理', href: '/manage' } : null,
     hasOrg && isAvailable(features.data, 'organizations')
@@ -154,7 +156,7 @@ export function MeView() {
       : null,
   ].filter((x): x is MeLink => x !== null);
   const workbench = workbenchLinks.length > 0 && (
-    <section className="mt-6 px-4 lg:hidden">
+    <section className="mt-6 px-4">
       <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
       <LinkList links={workbenchLinks} />
     </section>

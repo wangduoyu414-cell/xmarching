@@ -30,6 +30,8 @@ export default {
   IDEMPOTENCY_IN_PROGRESS: 'Idempotency in progress',
   CONSENT_OUTDATED: 'Consent outdated',
   MINOR_CONSENT_REQUIRED: 'Minor consent required',
+  USERNAME_TAKEN: 'That login name is already in use',
+  PROFILE_INCOMPLETE: 'Complete the required profile fields to continue',
   MINOR_NOT_ALLOWED: 'Minor not allowed',
   CONTACT_NOT_VERIFIED: 'Contact not verified',
   REGISTRATION_CLOSED: 'Registration closed',

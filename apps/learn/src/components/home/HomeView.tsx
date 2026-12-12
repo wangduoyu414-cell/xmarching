@@ -23,6 +23,8 @@ import { ErrorState, Section, Skeleton } from '@/components/States';
 import { beijingToday, useDayCheckIns, useMemberships } from '@/lib/checkin';
 import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/client';
 import { isAvailable, useFeatures } from '@/lib/features';
+import { actionableTasks, myTasks, taskLabel } from '@/lib/homework-pages';
+import { awaitingMyDecision } from '@/lib/guardians';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import {
   PERSONA_LABEL,
@@ -235,7 +237,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         <div>
           {latest?.lastLessonId && <ContinueCard item={latest} />}
           {persona === 'STUDENT' && <StudentToday me={me} />}
-          {persona === 'PARENT' && <ParentToday />}
+          {persona === 'PARENT' && <ParentToday me={me} />}
           {isTeaching(persona) && <TeacherToday me={me} />}
           {persona === 'PERFORMER' && <PerformerToday me={me} />}
           {persona === 'ORG_MEMBER' && <OrgToday me={me} />}
@@ -326,12 +328,15 @@ function StudentToday({ me }: { me: Me }) {
   const memberships = useMemberships(me);
   const homework = useQuery({
     queryKey: ['my-homework', 'OPEN'],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/me/homework', { params: { query: { status: 'OPEN', pageSize: 10 } } }),
-      ),
+    queryFn: ({ signal }) => myTasks(undefined, signal),
   });
-  const items = (homework.data?.items ?? []).filter((h) => h.submissionStatus !== 'GRADED');
+  const requests = useQuery({
+    queryKey: ['guardian-requests'],
+    queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
+    enabled: me.isMinor,
+  });
+  const pending = awaitingMyDecision(requests.data, me.id).filter((r) => r.kind === 'BIND');
+  const items = actionableTasks(homework.data?.items ?? []);
   const checked = (day.data?.items.length ?? 0) > 0;
   return (
     <Section
@@ -355,7 +360,13 @@ function StudentToday({ me }: { me: Me }) {
         )}
         <span className="min-w-0 flex-1">
           <span className="block text-[0.9375rem] font-semibold">
-            {day.isPending ? '　' : checked ? '今天已打卡' : '今天还没打卡'}
+            {day.isError
+              ? '打卡状态读取失败'
+              : day.isPending
+                ? '　'
+                : checked
+                  ? '今天已打卡'
+                  : '今天还没打卡'}
           </span>
           <span className="block text-sm text-muted">
             {checked ? '看看本团打卡墙和印章册' : '学完一节课会自动打卡'}
@@ -363,7 +374,14 @@ function StudentToday({ me }: { me: Me }) {
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
       </Link>
-      {homework.isPending ? (
+      {pending.length > 0 && (
+        <Link className="card-flat mt-3 flex p-4 text-navy" href="/me#guardian">
+          有 {pending.length} 个家长绑定请求待你确认
+        </Link>
+      )}
+      {homework.isError ? (
+        <ErrorState error={homework.error} retry={() => void homework.refetch()} />
+      ) : homework.isPending ? (
         <div className="mt-3">
           <Skeleton rows={1} />
         </div>
@@ -389,18 +407,23 @@ function StudentToday({ me }: { me: Me }) {
                   className="tag shrink-0"
                   style={
                     {
-                      '--tag': item.submissionStatus ? 'var(--color-lv-deep)' : 'var(--color-navy)',
+                      '--tag':
+                        item.submissionStatus === 'RETURNED'
+                          ? 'var(--color-zhu)'
+                          : item.submissionStatus
+                            ? 'var(--color-lv-deep)'
+                            : 'var(--color-navy)',
                     } as CSSProperties
                   }
                 >
-                  {item.submissionStatus ? '已交' : '待交'}
+                  {taskLabel(item.submissionStatus, item.recordingConsent)}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-sm text-muted">老师还没布置作业。先从下面的课程里挑一节跟着练。</p>
+        <p className="mt-3 text-sm text-muted">暂无进行中的作业。可从下面的课程里挑一节跟着练。</p>
       )}
       {memberships.isSuccess && memberships.data.length === 0 && (
         <Link href="/teams" className="card-flat mt-3 flex items-center gap-3 px-4 py-4">
@@ -417,7 +440,7 @@ function StudentToday({ me }: { me: Me }) {
 }
 
 /** 家长：孩子和待处理的同意（09 §4.9） */
-function ParentToday() {
+function ParentToday({ me }: { me: Me }) {
   const children = useQuery({
     queryKey: ['children'],
     queryFn: () => call(() => api.GET('/api/v1/me/children')),
@@ -427,7 +450,7 @@ function ParentToday() {
     queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
   });
   const list = children.data ?? [];
-  const pending = requests.data?.filter((r) => r.status === 'PENDING').length ?? 0;
+  const pending = awaitingMyDecision(requests.data, me.id).length;
   return (
     <Section title="孩子">
       {pending > 0 && (

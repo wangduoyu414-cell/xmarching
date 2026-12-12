@@ -4,10 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Bell, ChevronDown, LogOut, Search, ShieldCheck, User, UserRound } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { api, call } from '@/lib/client';
-import { loginHref, siteHref, useLogout, useMe, useSiteLocale } from '@/lib/session';
+import {
+  loginHref,
+  loginReturnPath,
+  siteHref,
+  useLogout,
+  useMe,
+  useSiteLocale,
+} from '@/lib/session';
 
 const SITE_NAV = [
   { path: '/', label: '首页', active: false },
@@ -26,7 +33,6 @@ const SITE_NAV = [
  * 字标这一格和左侧栏同宽、同样左边距，竖着对齐；页头连底沿正好 4rem，和侧栏、正文的预留一致（B12）。
  */
 export function GlobalHeader() {
-  const pathname = usePathname();
   const { me } = useMe();
   const logout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -212,12 +218,9 @@ export function GlobalHeader() {
               )}
             </div>
           ) : (
-            <a
-              href={loginHref(pathname, siteLocale)}
-              className="ml-2 whitespace-nowrap rounded-[3px] border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white"
-            >
-              登录
-            </a>
+            <Suspense fallback={<span className="ml-2 text-sm text-muted">登录</span>}>
+              <HeaderLogin locale={siteLocale} />
+            </Suspense>
           )}
         </div>
       </div>
@@ -227,5 +230,17 @@ export function GlobalHeader() {
         className="absolute -bottom-px left-0 h-[2px] w-[17rem] bg-[linear-gradient(90deg,var(--color-navy)_calc(100%_-_3rem),var(--color-teng)_calc(100%_-_3rem))] opacity-80 xl:w-[18rem]"
       />
     </header>
+  );
+}
+
+function HeaderLogin({ locale }: { locale: string }) {
+  const path = loginReturnPath(usePathname(), useSearchParams());
+  return (
+    <a
+      href={loginHref(path, locale)}
+      className="ml-2 whitespace-nowrap rounded-[3px] border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white"
+    >
+      登录
+    </a>
   );
 }

@@ -191,6 +191,48 @@ describe('俯视图坐标换算', () => {
 });
 
 describe('提示：相撞与步子太大', () => {
+  it('16 拍中的第 9 拍和两拍之间的碰撞都能检出', () => {
+    for (const [x, expected] of [
+      [4.5, 9],
+      [4.75, 9.5],
+    ] as const) {
+      const timeline = parseTimelineV1({
+        bpm: 120,
+        sets: [
+          { id: 'A', count: 0 },
+          { id: 'B', count: 16 },
+        ],
+        tracks: {
+          performers: [
+            { id: 'p1', positions: { A: [-x, 0], B: [8 - x, 0] } },
+            { id: 'p2', positions: { A: [x, 0], B: [x - 8, 0] } },
+          ],
+        },
+      });
+      expect(drillWarnings(timeline)).toContainEqual(
+        expect.objectContaining({ kind: 'collision', atBeat: expected, distanceM: 0 }),
+      );
+    }
+  });
+  it('平行移动的码数转换成米后判断', () => {
+    const timeline = parseTimelineV1({
+      bpm: 100,
+      field: { unit: 'yard' },
+      sets: [
+        { id: 'A', count: 0 },
+        { id: 'B', count: 8 },
+      ],
+      tracks: {
+        performers: [
+          { id: 'p1', positions: { A: [0, 0], B: [8, 0] } },
+          { id: 'p2', positions: { A: [0, 0.5], B: [8, 0.5] } },
+        ],
+      },
+    });
+    expect(drillWarnings(timeline)).toContainEqual(
+      expect.objectContaining({ kind: 'collision', atBeat: 0, distanceM: 0.46 }),
+    );
+  });
   it('交叉走位中途相撞时报相撞（端点不撞也能检出）', () => {
     const raw = rawWith({
       tracks: {

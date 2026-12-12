@@ -157,7 +157,7 @@ export class Settlements implements OnModuleInit {
       (await this.access.policies.forScopes(tx, 'matching.dealMode', scopes)).value.choice !==
       'PLATFORM_PAY'
     )
-      throw new BizException('POLICY_DENIED');
+      throw new BizException('POLICY_DENIED', 403, { key: 'matching.dealMode' });
     if ((receipt?.channelMode ?? this.env.get('PAYMENT_MODE')) === 'MOCK')
       await this.accountReady(tx, providerId);
     const rate =

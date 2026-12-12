@@ -13,11 +13,13 @@ import {
   SendCodeDto,
   UserLoginDto,
   RegisterDto,
+  StudentRegisterDto,
   ResetPasswordDto,
 } from '../../domain/auth/user.dto';
 import {
   CodeCooldownDto,
   UserLoginResultDto,
+  StudentLoginResultDto,
   NeedRegisterDto,
 } from '../../domain/auth/user-response.dto';
 @ApiTags('User authentication')
@@ -56,6 +58,20 @@ export class UserSessionController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.users.register(input, req, res, await this.settings.language(req));
+  }
+  @Public()
+  @Post('register-student')
+  @ApiOperation({
+    summary:
+      'Register a student under 18, optionally joining a team in the same transaction. Guardian verification uses a dedicated SMS code and does not claim the phone as the student’s own.',
+  })
+  @ApiDataResponse(StudentLoginResultDto, { status: 201 })
+  async registerStudent(
+    @Body() input: StudentRegisterDto,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.users.registerStudent(input, req, res, await this.settings.language(req));
   }
   @Public()
   @Post('password/reset')

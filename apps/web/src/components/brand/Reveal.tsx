@@ -22,6 +22,13 @@ export function Reveal({
 
   useEffect(() => {
     if (!node) return;
+    if (
+      typeof IntersectionObserver === 'undefined' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      node.setAttribute('data-in', '');
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
@@ -29,7 +36,7 @@ export function Reveal({
           observer.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+      { threshold: 0, rootMargin: '0px 0px -40px 0px' },
     );
     observer.observe(node);
     return () => observer.disconnect();

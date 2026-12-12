@@ -19,6 +19,26 @@ export interface CodeTarget {
   channel: Channel;
   value: string;
   phone?: PhoneDto;
+  // A parent's number can also belong to a separate account or several children.
+  proofUserId?: string;
+}
+export function guardianCodeScope(scene: CodeScene, channel: Channel, username?: string) {
+  if (scene !== 'GUARDIAN_REGISTER' && scene !== 'GUARDIAN_RESET') return '';
+  if (channel !== 'SMS' || !username || !/^(?![0-9]+$)[A-Za-z0-9_.-]{2,50}$/.test(username))
+    throw new BizException('VALIDATION_FAILED');
+  // One parent may confirm multiple siblings. The code is tied to one login and
+  // one purpose. Phone, device and IP rate limits remain shared across logins.
+  return ':' + sha256(username.toLowerCase());
+}
+
+export function canRecoverStudent(user: User | null, target: CodeTarget, username: string) {
+  return (
+    target.channel === 'SMS' &&
+    user?.status === 'ACTIVE' &&
+    user.username === username.toLowerCase() &&
+    !!user.guardianPhoneVerifiedAt &&
+    user.guardianPhone === target.value
+  );
 }
 interface SendLimits {
   perTargetIntervalSec: number;
@@ -59,6 +79,17 @@ export class Verification {
     return { channel, value: phone.countryCode + phone.number, phone };
   }
   own(user: User, channel: Channel, verified = true): CodeTarget {
+    if (
+      verified &&
+      channel === 'SMS' &&
+      !user.verifiedPhoneKey &&
+      !user.verifiedEmailKey &&
+      user.username &&
+      user.guardianPhoneVerifiedAt &&
+      user.guardianPhone
+    ) {
+      return { channel, value: user.guardianPhone, proofUserId: user.id };
+    }
     const value =
       channel === 'SMS'
         ? verified
@@ -106,8 +137,30 @@ export class Verification {
       },
     });
   }
+  private async sendTarget(input: SendCodeDto, req: HttpRequest): Promise<CodeTarget> {
+    if (
+      input.channel !== 'SMS' ||
+      input.phone ||
+      !['VERIFY_OLD', 'DELETE_ACCOUNT'].includes(input.scene)
+    )
+      return this.target(input.channel, input.phone, input.email);
+    // Students with no personal contact never need to read their guardian's phone
+    // from /me. Only these two authenticated operations may use it implicitly.
+    if (req.principal?.typ !== 'user') throw new BizException('UNAUTHENTICATED');
+    const user = await this.db.client.user.findUniqueOrThrow({ where: { id: req.principal.id } });
+    const proof = this.own(user, 'SMS');
+    if (!proof.proofUserId) throw new BizException('VALIDATION_FAILED');
+    const countries = await this.db.client.country.findMany({
+      where: { callingCode: { in: [2, 3, 4, 5].map((n) => proof.value.slice(0, n)) } },
+      select: { callingCode: true },
+    });
+    const countryCode = countries.map((c) => c.callingCode).sort((a, b) => b.length - a.length)[0];
+    if (!countryCode) throw new BizException('VALIDATION_FAILED');
+    return { ...proof, phone: { countryCode, number: proof.value.slice(countryCode.length) } };
+  }
   async send(input: SendCodeDto, req: HttpRequest, lang: string) {
-    const t = await this.target(input.channel, input.phone, input.email);
+    guardianCodeScope(input.scene, input.channel, input.username);
+    const t = await this.sendTarget(input, req);
     const policy = await this.settings.get<AuthPolicy>('auth.policy');
     if (
       t.channel === 'SMS' &&
@@ -149,10 +202,18 @@ export class Verification {
       const user = await this.db.client.user.findUniqueOrThrow({ where: { id: req.principal.id } });
       if (user.status !== 'ACTIVE') throw new BizException('ACCOUNT_DELETION_PENDING');
       if (input.scene === 'VERIFY_NEW') {
+        if (
+          (user.guardianPhoneVerifiedAt && user.guardianPhone === t.value) ||
+          t.value.endsWith('@xmarching.local')
+        )
+          throw new BizException('VALIDATION_FAILED');
         if (await this.lookup(t))
           throw new BizException(t.channel === 'SMS' ? 'PHONE_TAKEN' : 'EMAIL_TAKEN');
-      } else if (this.own(user, t.channel, input.scene !== 'VERIFY_CONTACT').value !== t.value)
-        throw new BizException('VALIDATION_FAILED');
+      } else {
+        const expected = this.own(user, t.channel, input.scene !== 'VERIFY_CONTACT');
+        if (expected.value !== t.value || expected.proofUserId !== t.proofUserId)
+          throw new BizException('VALIDATION_FAILED');
+      }
     }
     const limits = await this.settings.get<SendLimits>(
       input.channel === 'SMS' ? 'sms.limits' : 'email.limits',
@@ -162,9 +223,18 @@ export class Verification {
       return { cooldownSeconds: limits.perTargetIntervalSec };
     }
     await this.limit(t, input.scene, req, limits);
+    if (input.scene === 'GUARDIAN_RESET') {
+      const student = await this.db.client.user.findUnique({
+        where: { username: input.username!.toLowerCase() },
+      });
+      if (!canRecoverStudent(student, t, input.username!)) {
+        await this.log(t, input.scene, req, 'BLOCKED', 'NOT_REGISTERED');
+        return { cooldownSeconds: limits.perTargetIntervalSec };
+      }
+    }
     const code =
       this.env.get('DEV_FIXED_VERIFY_CODE') || String(randomInt(0, 1000000)).padStart(6, '0');
-    const key = this.key(t, input.scene);
+    const key = this.key(t, input.scene, input.username);
     await this.redis.client.set(
       key,
       JSON.stringify({ hash: sha256(code + this.env.get('HASH_PEPPER')), attempts: 0 }),
@@ -254,11 +324,14 @@ export class Verification {
       }
     }
   }
-  private key(t: CodeTarget, scene: CodeScene) {
-    return `vcode:${t.channel}:${scene}:${t.value}`;
+  private key(t: CodeTarget, scene: CodeScene, username?: string) {
+    const scope = t.proofUserId
+      ? ':student:' + t.proofUserId
+      : guardianCodeScope(scene, t.channel, username);
+    return `vcode:${t.channel}:${scene}:${t.value}${scope}`;
   }
-  async consume(t: CodeTarget, scene: CodeScene, code: string) {
-    const key = this.key(t, scene);
+  async consume(t: CodeTarget, scene: CodeScene, code: string, username?: string) {
+    const key = this.key(t, scene, username);
     for (let attempt = 0; attempt < 10; attempt++) {
       const raw = await this.redis.client.get(key);
       if (!raw) throw new BizException('VERIFY_CODE_INVALID');

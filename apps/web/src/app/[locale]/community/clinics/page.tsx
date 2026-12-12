@@ -86,7 +86,6 @@ export default async function ClinicsPage({ params }: Props) {
                     {t('submissions')} →
                   </Link>
                   {clinic.liveSessionId && (
-                    // eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转
                     <a
                       href={`/learn/live/${clinic.liveSessionId}`}
                       className="text-xs font-semibold text-navy hover:underline"

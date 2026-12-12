@@ -59,6 +59,8 @@ export class EventTeamRefDto {
   @ApiProperty() countryCode!: string;
 }
 export class EventScheduleViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) startAt!: Date;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) endAt!: Date | null;
   @ApiProperty() title!: string;

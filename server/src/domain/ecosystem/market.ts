@@ -11,6 +11,7 @@ import { PlatformFinance } from '../../infra/platform-finance';
 import { SettlementProviders } from '../../infra/settlement-provider';
 import { Principal } from '../auth/sessions';
 import { Curriculum } from '../courses/curriculum';
+import { MARKET_TIMELINE_MAX_BYTES, validMarketTimeline } from '../courses/timeline';
 import { GraphTx } from './graph-access';
 import { MarketAccess } from './market-access';
 import { communityText } from './community-rules';
@@ -70,7 +71,7 @@ export class Market {
       rows.reduce((n, f) => n + f.size, 0) > 50 * 1024 * 1024 ||
       rows.some(
         (f) =>
-          !['application/pdf', 'model/gltf-binary'].includes(f.mime) ||
+          !['application/pdf', 'model/gltf-binary', 'application/json'].includes(f.mime) ||
           (p?.typ === 'user' &&
             !oldIds.includes(f.id) &&
             (f.ownerType !== 'USER' || f.ownerId !== p.id)),
@@ -78,6 +79,23 @@ export class Market {
     )
       throw new BizException('FILE_NOT_READY');
     return rows;
+  }
+  private async reviewFiles(tx: GraphTx, ids: string[]) {
+    const files = await this.files(tx, ids);
+    for (const file of files) {
+      if (file.mime !== 'application/json') continue;
+      if (file.size > MARKET_TIMELINE_MAX_BYTES) throw new BizException('FILE_TOO_LARGE');
+      const head = await this.providers.storage.headObject('PRIVATE', file.objectKey);
+      if (!head?.etag || head.size !== file.size) throw new BizException('FILE_NOT_READY');
+      const bytes = await this.providers.storage.readRange(
+        'PRIVATE',
+        file.objectKey,
+        0,
+        head.size - 1,
+        head.etag,
+      );
+      if (!validMarketTimeline(bytes)) throw new BizException('FILE_TYPE_NOT_ALLOWED');
+    }
   }
   async previewLesson(tx: GraphTx, id: string) {
     const t = await tx.lessonTimeline.findFirst({ where: { id, status: 'PUBLISHED' } }),
@@ -223,7 +241,7 @@ export class Market {
       if (old.version !== input.version) throw new BizException('VERSION_CONFLICT');
       if (!['DRAFT', 'OFFLINE'].includes(old.status))
         throw new BizException('INVALID_STATE_TRANSITION');
-      await this.files(tx, old.fileIds as string[]);
+      await this.reviewFiles(tx, old.fileIds as string[]);
       const row = await tx.marketItem.update({
         where: { id },
         data: { status: 'PENDING_REVIEW', version: { increment: 1 }, reason: null },
@@ -249,7 +267,7 @@ export class Market {
       if (input.decision === 'APPROVE') {
         if (old.status !== 'PENDING_REVIEW') throw new BizException('INVALID_STATE_TRANSITION');
         await this.access.profile(tx, old.creatorId, undefined, true);
-        await this.files(tx, old.fileIds as string[]);
+        await this.reviewFiles(tx, old.fileIds as string[]);
         if (old.previewTimelineId) await this.previewLesson(tx, old.previewTimelineId);
       }
       const reason = communityText(input.reason ?? '', 500);
@@ -336,7 +354,7 @@ export class Market {
           this.env.get('PAYMENT_MODE') !== 'MOCK' ||
           !(await this.access.verified(tx, old.ownerType, old.ownerId))
         )
-          throw new BizException('POLICY_DENIED');
+          throw new BizException('POLICY_DENIED', 403, { reason: 'CREATOR_PAYOUT_NOT_READY' });
         payoutRefCipher = encrypt((await this.settlements.adapter.open(id)).accountRef, this.env);
       } else if (input.payoutReady === false) payoutRefCipher = null;
       const row = await tx.creatorProfile.update({

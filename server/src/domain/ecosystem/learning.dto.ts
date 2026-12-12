@@ -285,7 +285,106 @@ export class LeaveRequestDto extends PlanRecordDto {
   status!: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
+export class HomeworkPracticeTargetDto {
+  @ApiProperty({ maxLength: 200 }) @IsString() @MaxLength(200) set!: string;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100000 })
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  fromCount!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100000 })
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  toCount!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100000 })
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  targetCount!: number;
+  @ApiPropertyOptional({ minimum: 20, maximum: 300 })
+  @IsOptional()
+  @IsNumber()
+  @Min(20)
+  @Max(300)
+  bpm?: number;
+}
+
+export class HomeworkMissingStudentDto {
+  @ApiProperty() userId!: string;
+  @ApiProperty() userName!: string;
+}
+
+export class HomeworkOfflineStudentDto extends HomeworkMissingStudentDto {
+  @ApiPropertyOptional({ format: 'date-time' }) confirmedAt?: string;
+}
+
+export const RECORDING_CONSENT_STATES = [
+  'REQUIRED',
+  'PENDING',
+  'APPROVED',
+  'OFFLINE',
+  'OFFLINE_DONE',
+] as const;
+
+export class HomeworkTimingDto {
+  @ApiProperty({ type: 'integer', minimum: 0, description: '该段第 1 拍在本次素材中的毫秒位置。' })
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  firstBeatMs!: number;
+  @ApiProperty({ minimum: 20, maximum: 300 })
+  @IsNumber()
+  @Min(20)
+  @Max(300)
+  bpm!: number;
+}
+
+export class HomeworkAlignmentDto {
+  @ApiProperty({ enum: ['MANUAL', 'BEAT'] })
+  @IsIn(['MANUAL', 'BEAT'])
+  mode!: 'MANUAL' | 'BEAT';
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  currentMs!: number;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  originalMs?: number;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  firstBeatMs?: number;
+  @ApiPropertyOptional({ minimum: 20, maximum: 300 })
+  @IsOptional()
+  @IsNumber()
+  @Min(20)
+  @Max(300)
+  bpm?: number;
+}
+
+export const HOMEWORK_OUTCOMES = ['IMPROVED', 'NEEDS_PRACTICE', 'UNDETERMINED'] as const;
+export const HOMEWORK_FOLLOW_UP = ['SECTION', 'IN_PERSON', 'DONE'] as const;
+
 export class HomeworkInputDto {
+  @ApiPropertyOptional({
+    description: 'Require assignment-specific permission for minors to submit audio/video.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requiresRecordingConsent?: boolean;
+  @ApiPropertyOptional({ type: HomeworkPracticeTargetDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => HomeworkPracticeTargetDto)
+  practiceTarget?: HomeworkPracticeTargetDto;
   @ApiPropertyOptional({
     description: 'SECTION uses the team ID as scopeId and this section code.',
   })
@@ -335,6 +434,19 @@ export class HomeworkLessonDto {
   @ApiProperty() courseSlug!: string;
 }
 export class HomeworkDto extends PlanRecordDto {
+  @ApiPropertyOptional() requiresRecordingConsent?: boolean;
+  @ApiPropertyOptional({ enum: RECORDING_CONSENT_STATES })
+  recordingConsent?: (typeof RECORDING_CONSENT_STATES)[number];
+  @ApiPropertyOptional({ type: [HomeworkOfflineStudentDto] })
+  offlineStudents?: HomeworkOfflineStudentDto[];
+  @ApiPropertyOptional({ type: HomeworkPracticeTargetDto })
+  practiceTarget?: HomeworkPracticeTargetDto;
+  @ApiPropertyOptional({ type: [HomeworkMissingStudentDto] })
+  missingStudents?: HomeworkMissingStudentDto[];
+  @ApiPropertyOptional({ type: 'integer' }) retentionDays?: number;
+  @ApiPropertyOptional() viewers?: string;
+  @ApiPropertyOptional() mediaEnabled?: boolean;
+  @ApiPropertyOptional() submissionExpired?: boolean;
   @ApiPropertyOptional() campId?: string;
   @ApiPropertyOptional() campTitle?: string;
   @ApiPropertyOptional() sectionCode?: string;
@@ -382,6 +494,17 @@ export class HomeworkSubmissionInputDto {
 }
 
 export class HomeworkSubmissionDto {
+  @ApiPropertyOptional({ enum: ['TEAM', 'SECTION', 'CAMP'] }) scopeType?: string;
+  @ApiPropertyOptional() scopeId?: string;
+  @ApiPropertyOptional() sectionCode?: string;
+  @ApiPropertyOptional() primaryCommentId?: string;
+  @ApiPropertyOptional({ type: HomeworkTimingDto }) originalTiming?: HomeworkTimingDto;
+  @ApiPropertyOptional({ enum: [...HOMEWORK_OUTCOMES] })
+  outcome?: (typeof HOMEWORK_OUTCOMES)[number];
+  @ApiPropertyOptional({ enum: [...HOMEWORK_FOLLOW_UP] })
+  followUp?: (typeof HOMEWORK_FOLLOW_UP)[number];
+  @ApiPropertyOptional({ format: 'date-time' }) recheckedAt?: string;
+  @ApiPropertyOptional({ format: 'date-time' }) resolvedAt?: string;
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 2 }) attempt!: number;
   @ApiPropertyOptional() previousSubmissionId?: string;
   @ApiPropertyOptional() returnReason?: string;
@@ -515,6 +638,12 @@ export class CampEnrollmentDto extends PlanRecordDto {
 }
 
 export class ChallengeInputDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: 40, maximum: 240, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(40)
+  @Max(240)
+  bpm?: number | null;
   @ApiProperty({ type: 'string', maxLength: 200 })
   @IsString()
   @MaxLength(200)
@@ -551,6 +680,7 @@ export class ChallengePatchDto extends PartialType(ChallengeInputDto) {
 }
 
 export class ChallengeDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: 40, maximum: 240 }) bpm?: number;
   @ApiPropertyOptional({ type: SponsorDto, nullable: true }) sponsor?: SponsorDto | null;
   @ApiPropertyOptional() sectionCode?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })

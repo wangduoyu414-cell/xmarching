@@ -1,4 +1,6 @@
 'use client';
+import { RehearsalPanel } from '@/components/teams/RehearsalPanel';
+import { canAssign } from '@/lib/teach';
 
 import { clsx } from 'clsx';
 import { ChevronRight, Settings2 } from 'lucide-react';
@@ -220,6 +222,7 @@ function ScopeBoard({
             {scope.type === 'TEAM' ? (
               <>
                 <AttendancePanel teamId={scope.id} />
+                {canAssign(scope) && <RehearsalPanel key={scope.id} teamId={scope.id} manage />}
                 {canApproveLeave && <LeaveInbox teamId={scope.id} />}
               </>
             ) : (
@@ -227,8 +230,16 @@ function ScopeBoard({
             )}
           </div>
           <div>
-            <ReviewQueue scope={scope} />
-            <HomeworkPanel scope={scope} />
+            {canAssign(scope) ? (
+              <>
+                <ReviewQueue scope={scope} />
+                <HomeworkPanel scope={scope} />
+              </>
+            ) : (
+              <p className="mt-5 text-sm text-muted">
+                声部长可以提醒练习，布置和批改作业请联系乐团管理员或教练。
+              </p>
+            )}
           </div>
         </div>
       )}

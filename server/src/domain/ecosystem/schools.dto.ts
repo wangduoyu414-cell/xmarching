@@ -252,6 +252,11 @@ export class GuardianBindInputDto {
 }
 
 export class GuardianRequestDto {
+  @ApiPropertyOptional({
+    description:
+      'PURCHASE approvals can be used for only one order, including orders later cancelled.',
+  })
+  consumed?: boolean;
   @ApiPropertyOptional({ type: LearningPurchaseQuoteDto }) purchase?: LearningPurchaseQuoteDto;
   @ApiProperty({ type: String }) responderUserId!: string;
   @ApiProperty({ type: String }) bindingId!: string;
@@ -262,8 +267,25 @@ export class GuardianRequestDto {
   childUserId!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   guardianUserId!: string;
-  @ApiProperty({ enum: ['BIND', 'ONBOARDING', 'PURCHASE', 'CAMERA', 'OPPORTUNITY', 'RAW_AUDIO'] })
-  kind!: 'BIND' | 'ONBOARDING' | 'PURCHASE' | 'CAMERA' | 'OPPORTUNITY' | 'RAW_AUDIO';
+  @ApiProperty({
+    enum: [
+      'BIND',
+      'ONBOARDING',
+      'PURCHASE',
+      'CAMERA',
+      'OPPORTUNITY',
+      'RAW_AUDIO',
+      'HOMEWORK_RECORDING',
+    ],
+  })
+  kind!:
+    | 'BIND'
+    | 'ONBOARDING'
+    | 'PURCHASE'
+    | 'CAMERA'
+    | 'OPPORTUNITY'
+    | 'RAW_AUDIO'
+    | 'HOMEWORK_RECORDING';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   targetId?: string;
   @ApiPropertyOptional({ type: Number }) targetVersion?: number;
@@ -395,9 +417,11 @@ export class GuardianConsentInputDto {
   @ValidateNested()
   @Type(() => LearnPurchaseApprovalInputDto)
   purchase?: LearnPurchaseApprovalInputDto;
-  @ApiProperty({ enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE', 'OPPORTUNITY'] })
-  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE', 'OPPORTUNITY'])
-  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO' | 'PURCHASE' | 'OPPORTUNITY';
+  @ApiProperty({
+    enum: ['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE', 'OPPORTUNITY', 'HOMEWORK_RECORDING'],
+  })
+  @IsIn(['ONBOARDING', 'CAMERA', 'RAW_AUDIO', 'PURCHASE', 'OPPORTUNITY', 'HOMEWORK_RECORDING'])
+  kind!: 'ONBOARDING' | 'CAMERA' | 'RAW_AUDIO' | 'PURCHASE' | 'OPPORTUNITY' | 'HOMEWORK_RECORDING';
   @ApiPropertyOptional({ type: String })
   @IsOptional()
   @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)

@@ -131,7 +131,6 @@ export default async function KnowledgeCardPage({ params }: Props) {
               {courses.map((c) => (
                 <li key={c.slug}>
                   {/* 学堂是同一域名下的另一个应用，跨应用要整页跳转 */}
-                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 同上 */}
                   <a
                     href={`/learn/courses/${c.slug}`}
                     className="font-semibold text-navy hover:underline"

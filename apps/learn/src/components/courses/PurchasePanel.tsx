@@ -3,6 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CompleteProfile } from '@/components/me/CompleteProfile';
+import { GuardianStatus, useGuardianAuthorization } from '@/components/me/GuardianAuthorization';
+import { canPay, useFeatures } from '@/lib/features';
+import { matchesPurchase } from '@/lib/guardians';
 import { api, call, type CourseDetail, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { payMethod, runPayment, yuan } from '@/lib/pay';
 import { useMe } from '@/lib/session';
@@ -47,7 +51,9 @@ export function PurchasePanel({ course }: { course: CourseDetail }) {
     },
   });
   const list = packages.data?.items ?? [];
-  const buyable = list.filter((p) => p.purchaseAllowed && !p.priceHidden && p.monthlyPrice != null);
+  const payment = canPay(useFeatures().data, 'learning');
+  const offers = list.filter((p) => p.purchaseAllowed && !p.priceHidden && p.monthlyPrice != null);
+  const buyable = offers.filter((pkg) => pkg.monthlyPrice === 0 || payment);
   const hidden = list.some((p) => p.priceHidden);
 
   return (
@@ -85,6 +91,9 @@ export function PurchasePanel({ course }: { course: CourseDetail }) {
 
       {me && buyable.map((pkg) => <BuyRow key={pkg.id} pkg={pkg} me={me} />)}
 
+      {buyable.length < offers.length && (
+        <p className="text-sm text-muted">在线付款暂不可用，仍可使用兑换码。</p>
+      )}
       {hidden && (
         <p className="rounded-[4px] bg-surface px-4 py-3 text-sm text-muted">
           在 iOS 微信里不能直接购买。可以用兑换码，或者在电脑、安卓手机上购买。
@@ -101,30 +110,22 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
   const [qr, setQr] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const amount = (pkg.monthlyPrice ?? 0) * months;
-  const minor = Boolean((me as { isMinor?: boolean }).isMinor);
-
-  const bindings = useQuery({
-    queryKey: ['guardian-bindings'],
-    queryFn: () => call(() => api.GET('/api/v1/me/guardian-bindings')),
-    enabled: minor,
-  });
-  const requests = useQuery({
-    queryKey: ['guardian-requests'],
-    queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
-    enabled: minor,
-  });
-  const same = (r: NonNullable<typeof requests.data>[number]) =>
-    r.kind === 'PURCHASE' &&
-    r.childUserId === me.id &&
-    r.purchase?.packageId === pkg.id &&
-    r.purchase.months === months &&
-    r.purchase.amount === amount;
-  const consent = (requests.data ?? []).find((r) => same(r) && r.status === 'APPROVED');
-  const waiting = (requests.data ?? []).find((r) => same(r) && r.status === 'PENDING');
-  const guardian = (Array.isArray(bindings.data) ? bindings.data : []).find(
-    (b) => b.status === 'APPROVED',
+  const authorization = useGuardianAuthorization(me);
+  const { guardian, eligible } = authorization;
+  const matching = eligible?.filter(
+    (r) =>
+      r.kind === 'PURCHASE' &&
+      !r.consumed &&
+      matchesPurchase(r.purchase, {
+        packageId: pkg.id,
+        packageVersion: pkg.version,
+        months,
+        amount,
+        currency: pkg.currency,
+      }),
   );
-
+  const consent = matching?.find((r) => r.status === 'APPROVED');
+  const waiting = matching?.some((r) => r.status === 'PENDING');
   const ask = useMutation({
     mutationFn: () =>
       call(() =>
@@ -137,7 +138,23 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
           },
         }),
       ),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['guardian-requests'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['guardian-requests'] }),
+  });
+  const pay = useMutation({
+    mutationFn: async (id: string) => {
+      const payment = await call(() =>
+        api.POST('/api/v1/learn-orders/{id}/pay', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { method: payMethod(), returnUrl: window.location.href },
+        }),
+      );
+      setQr(
+        await runPayment(
+          payment,
+          () => void queryClient.invalidateQueries({ queryKey: ['learn-order'] }),
+        ),
+      );
+    },
   });
   const buy = useMutation({
     mutationFn: async () => {
@@ -153,18 +170,9 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
         }),
       );
       setOrderId(order.id);
-      const payment = await call(() =>
-        api.POST('/api/v1/learn-orders/{id}/pay', {
-          params: { path: { id: order.id }, header: { 'Idempotency-Key': idempotencyKey() } },
-          body: { method: payMethod(), returnUrl: window.location.href },
-        }),
-      );
-      setQr(
-        await runPayment(
-          payment,
-          () => void queryClient.invalidateQueries({ queryKey: ['learn-order'] }),
-        ),
-      );
+      void queryClient.invalidateQueries({ queryKey: ['guardian-requests'] });
+      void queryClient.invalidateQueries({ queryKey: ['learn-orders'] });
+      if (order.status === 'PENDING_PAYMENT') pay.mutate(order.id);
     },
   });
   const order = useQuery({
@@ -175,6 +183,7 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
     refetchInterval: (q) => (q.state.data?.status === 'PENDING_PAYMENT' ? 3000 : false),
   });
   const paid = order.data?.status === 'PAID';
+  const awaitingPayment = orderId && (!order.data || order.data.status === 'PENDING_PAYMENT');
   useEffect(() => {
     if (paid)
       for (const key of ['course', 'courses', 'entitlements'])
@@ -197,7 +206,12 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
           开通
           <select
             value={months}
-            onChange={(event) => setMonths(Number(event.target.value))}
+            disabled={ask.isPending || buy.isPending || !!awaitingPayment || paid}
+            onChange={(event) => {
+              setMonths(Number(event.target.value));
+              ask.reset();
+              buy.reset();
+            }}
             className="mx-2 h-10 rounded-[3px] bg-surface px-2 font-num text-base"
           >
             {Array.from({ length: Math.max(1, pkg.maxMonths) }, (_, i) => i + 1).map((m) => (
@@ -214,8 +228,24 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
       </div>
       {order.data?.status === 'PAID' ? (
         <p className="mt-3 text-sm text-lv-deep">已开通，可以开始学习了。</p>
-      ) : minor && !consent ? (
-        guardian ? (
+      ) : awaitingPayment ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          {!qr && (
+            <button
+              type="button"
+              className="btn btn-flag btn-sm"
+              disabled={pay.isPending || !order.data}
+              onClick={() => pay.mutate(orderId!)}
+            >
+              {pay.isPending ? '等待付款…' : '继续付款'}
+            </button>
+          )}
+          <Link href="/me/entitlements" className="underline">
+            查看或取消订单
+          </Link>
+        </div>
+      ) : me.isMinor && !consent ? (
+        guardian && !authorization.pending && !authorization.error ? (
           <button
             type="button"
             disabled={Boolean(waiting) || ask.isPending}
@@ -225,33 +255,36 @@ function BuyRow({ pkg, me }: { pkg: Package; me: Me }) {
             {waiting ? '等家长确认…' : '请家长确认这一单'}
           </button>
         ) : (
-          <p className="mt-3 text-sm text-muted">
-            未成年人买课要家长确认。先在
-            <Link href="/me" className="mx-1 font-semibold text-navy underline underline-offset-4">
-              我的
-            </Link>
-            里让家长扫码绑定。
-          </p>
+          <GuardianStatus {...authorization} />
         )
       ) : (
         <button
           type="button"
-          disabled={buy.isPending || order.data?.status === 'PENDING_PAYMENT'}
+          disabled={buy.isPending}
           onClick={() => buy.mutate()}
           className="btn btn-flag btn-sm mt-3 disabled:opacity-60"
         >
-          {buy.isPending || order.data?.status === 'PENDING_PAYMENT' ? '等待付款…' : '付款开通'}
+          {buy.isPending ? '正在开通…' : amount === 0 ? '免费开通' : '付款开通'}
         </button>
       )}
-      {qr && order.data?.status !== 'PAID' && (
+      {qr && awaitingPayment && (
         <div className="mt-3 flex flex-col items-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- 本地生成的付款二维码 */}
           <img src={qr} alt="微信扫码付款" width={240} height={240} className="size-48" />
           <p className="mt-1 text-sm text-muted">用微信扫一扫付款，付完这里会自动更新。</p>
         </div>
       )}
-      {(ask.isError || buy.isError) && (
-        <p className="mt-2 text-sm text-zhu">{errorText(ask.error ?? buy.error)}</p>
+      <CompleteProfile
+        error={pay.error}
+        resume={() => {
+          if (orderId) pay.mutate(orderId);
+        }}
+        cancel={pay.reset}
+      />
+      {(ask.isError || buy.isError || pay.isError || order.isError) && (
+        <p className="mt-2 text-sm text-zhu">
+          {errorText(ask.error ?? buy.error ?? pay.error ?? order.error)}
+        </p>
       )}
     </div>
   );

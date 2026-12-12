@@ -11,8 +11,8 @@ export function AssessmentsPage() {
           showIcon
           type="info"
           message={pick([
-            '结果由学员设备计算，仅作练习反馈，不作为专业测评或认证。完成度达到打卡规则才计入出勤；后台只查看结果，原始录音由本人保管。',
-            'Results are calculated on learner devices for practice feedback, not certification. Attendance follows the completion threshold; raw audio is only accessible to its owner.',
+            '新 POSE 记录来自跟练镜。完成度按摄像头与示范同时播放的秒数除以示范时长计算，不采集图像或评判姿态。旧记录保留原值。结果由学员设备计算，仅作练习反馈，达到打卡规则才计入出勤。',
+            'New POSE entries show follow-along time with both camera and demo playing as a percentage of demo duration. No images are collected or posture graded. Older entries keep their original values. Attendance follows the completion threshold.',
           ])}
         />
         <ResourceTable
@@ -33,7 +33,7 @@ export function AssessmentsPage() {
               userId: ['学员编号', 'Learner ID'],
               lessonId: ['课时编号', 'Lesson ID'],
               kind: ['类型', 'Kind'],
-              score: ['分数', 'Score'],
+              score: ['分数 / 跟练完成度', 'Score / Follow-along'],
               completion: ['完成度', 'Completion'],
               checkInIds: ['打卡记录', 'Check-ins'],
               metrics: ['数值指标', 'Metrics'],

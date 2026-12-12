@@ -1,7 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { RequireConsents } from '../../common/security';
-import { ApiDataResponse } from '../../common/openapi';
+import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
+import { EventScheduleChanges } from '../../domain/events/schedule-changes';
+import { RegistrationScheduleChangeDto } from '../../domain/events/schedule-changes.dto';
 import { HttpRequest } from '../../common/http';
 import { Idempotency } from '../../common/redis-tools';
 import { Settings } from '../../domain/site/settings';
@@ -29,7 +31,22 @@ export class RegistrationsController {
     private readonly settings: Settings,
     private readonly idem: Idempotency,
     private readonly documents: RegistrationDocuments,
+    private readonly changes: EventScheduleChanges,
   ) {}
+
+  @Get('registrations/:no/schedule-changes')
+  @ApiDataResponse(RegistrationScheduleChangeDto, { array: true })
+  async scheduleChanges(@Param('no') no: string, @Req() req: HttpRequest) {
+    return this.changes.mine(no, req.principal!.id, await this.settings.language(req));
+  }
+
+  @Post('registrations/:no/schedule-changes/:id/acknowledge')
+  @RequireConsents()
+  @HttpCode(204)
+  @ApiEmptyResponse()
+  acknowledgeSchedule(@Param('no') no: string, @Param('id') id: string, @Req() req: HttpRequest) {
+    return this.changes.acknowledge(no, id, req.principal!);
+  }
   @Get('registrations/:no/documents/:id/url')
   @ApiDataResponse(FileUrlDto)
   documentUrl(@Param('no') no: string, @Param('id') id: string, @Req() req: HttpRequest) {

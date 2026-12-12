@@ -285,6 +285,50 @@ describe('opportunities, private applications and confirmed resumes', () => {
       await app?.close();
     }
   });
+  async function checkPerformerVerification(opportunityId: string, applicationId: string) {
+    const persona = await db.client.userPersona.findFirstOrThrow({
+      where: { userId: adult, primary: true },
+      select: { id: true, persona: true, status: true, verificationId: true },
+    });
+    const proof = await db.client.verification.create({
+      data: {
+        id: ulid(),
+        subjectType: 'USER',
+        subjectId: adult,
+        applicantId: adult,
+        type: 'PERFORMER',
+        status: 'APPROVED',
+        validTo: new Date(future(1)),
+        evidenceFileIds: [],
+      },
+    });
+    try {
+      await db.client.userPersona.update({
+        where: { id: persona.id },
+        data: { persona: 'PERFORMER', status: 'VERIFIED', verificationId: proof.id },
+      });
+      const named = (
+        await http(teacher, 'get', `opportunities/${opportunityId}/applications`).expect(200)
+      ).body.data.items[0];
+      expect(named.applicant).toEqual({
+        displayName: '招募参与者',
+        persona: 'PERFORMER',
+        verified: true,
+      });
+      await db.client.verification.update({
+        where: { id: proof.id },
+        data: { validTo: new Date(Date.now() - 1) },
+      });
+      const expired = (await http(teacher, 'get', 'applications/' + applicationId).expect(200)).body
+        .data;
+      // Expiry hides only the badge, not the user's chosen primary persona.
+      expect(expired.applicant).toMatchObject({ persona: 'PERFORMER', verified: false });
+    } finally {
+      const { id, ...before } = persona;
+      await db.client.userPersona.update({ where: { id }, data: before });
+      await db.client.verification.delete({ where: { id: proof.id } });
+    }
+  }
   test('used and rental reuse moderated contact and RFQ flows without personal resumes', async () => {
     const snapshot = jest
       .spyOn(app.get(Opportunities), 'snapshot')
@@ -315,37 +359,7 @@ describe('opportunities, private applications and confirmed resumes', () => {
           persona: 'ENTHUSIAST',
           verified: false,
         });
-        const proof = await db.client.verification.create({
-          data: {
-            id: ulid(),
-            subjectType: 'USER',
-            subjectId: adult,
-            applicantId: adult,
-            type: 'PERFORMER',
-            status: 'APPROVED',
-            validTo: new Date(future(1)),
-            evidenceFileIds: [],
-          },
-        });
-        await db.client.userPersona.updateMany({
-          where: { userId: adult },
-          data: { persona: 'PERFORMER', status: 'VERIFIED', verificationId: proof.id },
-        });
-        const named = (await http(teacher, 'get', `opportunities/${o.id}/applications`).expect(200))
-          .body.data.items[0];
-        expect(named.applicant).toEqual({
-          displayName: '招募参与者',
-          persona: 'PERFORMER',
-          verified: true,
-        });
-        await db.client.verification.update({
-          where: { id: proof.id },
-          data: { validTo: new Date(Date.now() - 1) },
-        });
-        expect(
-          (await http(teacher, 'get', 'applications/' + a.id).expect(200)).body.data.applicant
-            .verified,
-        ).toBe(false);
+        await checkPerformerVerification(o.id, a.id);
         await http(null, 'get', `opportunities/${o.id}/applications`).expect(401);
         await http(stranger, 'get', 'applications/' + a.id).expect(403);
         await http(teacher, 'patch', 'opportunities/' + o.id, {
@@ -479,36 +493,7 @@ describe('opportunities, private applications and confirmed resumes', () => {
       persona: 'ENTHUSIAST',
       verified: false,
     });
-    const proof = await db.client.verification.create({
-      data: {
-        id: ulid(),
-        subjectType: 'USER',
-        subjectId: adult,
-        applicantId: adult,
-        type: 'PERFORMER',
-        status: 'APPROVED',
-        validTo: new Date(future(1)),
-        evidenceFileIds: [],
-      },
-    });
-    await db.client.userPersona.updateMany({
-      where: { userId: adult },
-      data: { persona: 'PERFORMER', status: 'VERIFIED', verificationId: proof.id },
-    });
-    const named = (await http(teacher, 'get', `opportunities/${o.id}/applications`).expect(200))
-      .body.data.items[0];
-    expect(named.applicant).toEqual({
-      displayName: '招募参与者',
-      persona: 'PERFORMER',
-      verified: true,
-    });
-    await db.client.verification.update({
-      where: { id: proof.id },
-      data: { validTo: new Date(Date.now() - 1) },
-    });
-    expect(
-      (await http(teacher, 'get', 'applications/' + a.id).expect(200)).body.data.applicant.verified,
-    ).toBe(false);
+    await checkPerformerVerification(o.id, a.id);
     await http(null, 'get', `opportunities/${o.id}/applications`).expect(401);
     await http(stranger, 'get', 'applications/' + a.id).expect(403);
     await http(stranger, 'get', `applications/${a.id}/files/${file}`).expect(403);

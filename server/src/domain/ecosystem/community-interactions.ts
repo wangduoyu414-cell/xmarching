@@ -375,7 +375,7 @@ export class CommunityInteractions {
             !['HOMEWORK_SUBMISSION', 'QUOTE', 'APPLICATION'].includes(merged.targetType) &&
             !merged.clinicSessionId
           )
-            throw new BizException('POLICY_DENIED');
+            throw new BizException('POLICY_DENIED', 403, { key: 'community.publicPost' });
         }
         if (target.authorUserId)
           await this.access.replyTo(tx, p, target.authorUserId, target.space);

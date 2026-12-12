@@ -1047,7 +1047,19 @@ export function Field({
       />
     );
   return (
-    <Form.Item label={l} htmlFor={id} required={required}>
+    <Form.Item
+      label={l}
+      htmlFor={id}
+      required={required}
+      extra={
+        name === 'kind' && (value === 'AVATAR_3D' || value === 'DRILL_3D')
+          ? pick([
+              '3D 仅示意节拍、步伐和站位。乐器、旗舞和指挥的技术动作请用真人视频课时。',
+              '3D shows beats, steps and positions. Use instructor videos for instrument, guard and conducting technique.',
+            ])
+          : undefined
+      }
+    >
       {control}
     </Form.Item>
   );

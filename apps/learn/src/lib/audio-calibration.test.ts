@@ -7,6 +7,7 @@ import {
   readLatency,
   saveLatency,
   tapTimestampSec,
+  verifiedLatency,
   type LatencyRecord,
   type LatencyStorage,
 } from './audio-calibration';
@@ -32,6 +33,19 @@ const record = (overrides: Partial<LatencyRecord> = {}): LatencyRecord => ({
   sampleRate: 48000,
   measuredAt: '2026-12-01T00:00:00.000Z',
   ...overrides,
+});
+
+it('逐拍评分只使用同一有线设备、采样率及收音方式的通过记录，重新校准后需再测', () => {
+  const store = memoryStore();
+  saveLatency(store, 'id', 'WIRED', record({ loopback: 'GOOD' }));
+  const saved = readLatency(store, 'id', 'WIRED');
+  expect(verifiedLatency(saved, 'WIRED', 'WORKLET', 48000)).toBe(0.042);
+  expect(verifiedLatency(saved, 'BLUETOOTH')).toBeNull();
+  expect(verifiedLatency(saved, 'WIRED', 'SCRIPT')).toBeNull();
+  expect(verifiedLatency(saved, 'WIRED', 'WORKLET', 44100)).toBeNull();
+  expect(verifiedLatency(record({ loopback: 'FAIR' }), 'WIRED')).toBeNull();
+  saveLatency(store, 'id', 'WIRED', record());
+  expect(verifiedLatency(readLatency(store, 'id', 'WIRED'), 'WIRED')).toBeNull();
 });
 
 describe('deviceKey', () => {

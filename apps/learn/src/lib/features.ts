@@ -41,3 +41,12 @@ export function isAvailable(
 export function useFeatureAvailable(key: string): boolean {
   return isAvailable(useFeatures().data, key);
 }
+
+/** 支付渠道未连接时仍可浏览或使用免费内容。 */
+export function canPay(
+  list: readonly Pick<FeatureFlag, 'key' | 'available' | 'missingProviders'>[] | undefined,
+  key: 'learning' | 'market',
+): boolean {
+  const flag = list?.find((f) => f.key === key);
+  return Boolean(flag?.available && !flag.missingProviders?.includes('PAYMENT'));
+}

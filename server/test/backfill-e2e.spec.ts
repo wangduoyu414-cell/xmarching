@@ -18,6 +18,12 @@ describe('archive import and merge', () => {
     roleId = ulid(),
     seasonId = ulid(),
     targetId = ulid(),
+    sessionId = ulid(),
+    seatMemberId = ulid(),
+    participant = ulid(),
+    notificationId = ulid(),
+    cardId = ulid(),
+    draftId = ulid(),
     suffix = ulid().toLowerCase();
   const cookies: string[] = [],
     fileIds: string[] = [],
@@ -159,6 +165,15 @@ describe('archive import and merge', () => {
       const shows = await db.client.show.findMany({ where: { seasonId } });
       await db.client.credit.deleteMany({ where: { showId: { in: shows.map((s) => s.id) } } });
       const events = await db.client.event.findMany({ where: { seasonId }, select: { id: true } });
+      await db.client.notification.deleteMany({ where: { id: notificationId } });
+      await db.client.rehearsalSeat.deleteMany({ where: { rehearsalId: sessionId } });
+      await db.client.teamRehearsal.deleteMany({ where: { id: sessionId } });
+      await db.client.teamMember.deleteMany({ where: { id: seatMemberId } });
+      await db.client.participationCard.deleteMany({ where: { id: cardId } });
+      await db.client.resumePrivacy.deleteMany({ where: { userId: participant } });
+      await db.client.resultDraft.deleteMany({
+        where: { eventId: { in: events.map((e) => e.id) } },
+      });
       await db.client.eventResult.deleteMany({
         where: { eventId: { in: events.map((e) => e.id) } },
       });
@@ -242,6 +257,65 @@ describe('archive import and merge', () => {
     await http('get', 'completeness?targetType=TEAM').expect(200);
   });
 
+  async function expectLinkedRecords(
+    canonicalTeam: string,
+    canonicalShow: string,
+    version: number,
+  ) {
+    const h = await db.client.teamRehearsal.findUniqueOrThrow({ where: { id: sessionId } });
+    expect(h).toMatchObject({
+      teamId: canonicalTeam,
+      showId: canonicalShow,
+      version,
+      edition: '7',
+    });
+    expect(
+      await db.client.rehearsalSeat.findFirst({ where: { rehearsalId: sessionId } }),
+    ).toMatchObject({
+      memberId: seatMemberId,
+      userId: participant,
+      version: 5,
+      intent: 'NO',
+      confirmation: 'READY',
+      attendance: null,
+      position: '07',
+    });
+    expect(
+      await db.client.notification.findUnique({ where: { id: notificationId } }),
+    ).toMatchObject({
+      userId: participant,
+      link: '/learn/teams?teamId=' + canonicalTeam + '&rehearsal=' + sessionId,
+    });
+    expect(await db.client.participationCard.findUnique({ where: { id: cardId } })).toMatchObject({
+      userId: participant,
+      visibility: 'PRIVATE',
+      teamId: canonicalTeam,
+      showId: canonicalShow,
+      version,
+    });
+    expect(
+      await db.client.resumePrivacy.findFirst({ where: { userId: participant } }),
+    ).toMatchObject({
+      itemKey: 'PARTICIPATION_CARD:' + cardId,
+      visibility: 'PRIVATE',
+      version: 6,
+    });
+    const draft = await db.client.resultDraft.findUniqueOrThrow({ where: { eventId } });
+    expect(draft.updatedBy).toBe(adminId);
+    expect(draft.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: draftId,
+          teamId: canonicalTeam,
+          showId: canonicalShow,
+          divisionCode: null,
+          totalScore: 91.3,
+          published: false,
+        }),
+      ]),
+    );
+  }
+
   test('team merge moves references and verification, preserves follow preference, redirects and blocks restore', async () => {
     await db.client.follow.createMany({
       data: [
@@ -252,6 +326,79 @@ describe('archive import and merge', () => {
     await db.client.verifyCode.create({
       data: { code: suffix, targetType: 'TEAM', targetId: teamId },
     });
+    await db.client.teamMember.create({
+      data: {
+        id: seatMemberId,
+        teamId,
+        userId: participant,
+        role: 'MEMBER',
+        joinMethod: 'INVITE',
+        status: 'CONFIRMED',
+      },
+    });
+    await db.client.teamRehearsal.create({
+      data: {
+        id: sessionId,
+        teamId,
+        showId,
+        createdBy: adminId,
+        title: '集训',
+        venue: '东门',
+        edition: '7',
+        startsAt: new Date(Date.now() + 86400000),
+      },
+    });
+    await db.client.rehearsalSeat.create({
+      data: {
+        rehearsalId: sessionId,
+        memberId: seatMemberId,
+        userId: participant,
+        version: 5,
+        intent: 'NO',
+        confirmation: 'READY',
+        position: '07',
+      },
+    });
+    await db.client.notification.create({
+      data: {
+        id: notificationId,
+        userId: participant,
+        key: 'team_notice',
+        title: '排练',
+        body: '安排已更新',
+        link: '/learn/teams?teamId=' + teamId + '&rehearsal=' + sessionId,
+      },
+    });
+    const credit = await db.client.credit.findFirstOrThrow({ where: { showId } });
+    await db.client.participationCard.create({
+      data: {
+        id: cardId,
+        userId: participant,
+        eventId,
+        showId,
+        teamId,
+        creditId: credit.id,
+        visibility: 'PRIVATE',
+      },
+    });
+    await db.client.resumePrivacy.create({
+      data: {
+        userId: participant,
+        itemKey: 'PARTICIPATION_CARD:' + cardId,
+        visibility: 'PRIVATE',
+        version: 6,
+      },
+    });
+    const first = {
+      id: draftId,
+      eventId,
+      teamId,
+      showId,
+      divisionCode: null,
+      totalScore: 91.3,
+      published: false,
+    };
+    await db.client.resultDraft.create({ data: { eventId, items: [first], updatedBy: adminId } });
     const conflictingResult = ulid();
     await db.client.eventResult.create({
       data: {
@@ -269,9 +416,27 @@ describe('archive import and merge', () => {
     expect(
       (await db.client.team.findUniqueOrThrow({ where: { id: teamId } })).mergedIntoId,
     ).toBeNull();
+    await expectLinkedRecords(teamId, showId, 1);
     await db.client.eventResult.delete({ where: { id: conflictingResult } });
+    const other = {
+      ...first,
+      id: ulid(),
+      teamId: targetId,
+      showId: null,
+      divisionCode: '',
+      totalScore: 88.2,
+    };
+    await db.client.resultDraft.update({ where: { eventId }, data: { items: [first, other] } });
+    expect((await merge('TEAM', [teamId], targetId)).status).toBe(422);
+    await expectLinkedRecords(teamId, showId, 1);
+    const distinct = { ...other, divisionCode: 'OPEN' };
+    await db.client.resultDraft.update({ where: { eventId }, data: { items: [first, distinct] } });
     const response = await merge('TEAM', [teamId], targetId);
     expect(response.status).toBe(200);
+    await expectLinkedRecords(targetId, showId, 2);
+    expect(
+      (await db.client.resultDraft.findUniqueOrThrow({ where: { eventId } })).items,
+    ).toContainEqual(distinct);
     expect((await db.client.show.findUniqueOrThrow({ where: { id: showId } })).teamId).toBe(
       targetId,
     );
@@ -352,6 +517,7 @@ describe('archive import and merge', () => {
       },
     });
     expect((await merge('SHOW', [showId], targetShowId)).status).toBe(200);
+    await expectLinkedRecords(targetId, targetShowId, 3);
     expect((await db.client.eventResult.findFirstOrThrow({ where: { eventId } })).showId).toBe(
       targetShowId,
     );

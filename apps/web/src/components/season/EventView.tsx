@@ -1,6 +1,7 @@
 import { SponsorBadge } from '@xmarching/community-ui';
 import { CalendarDays, Download, ExternalLink, Landmark, MapPin, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { eventWhen, scheduleWhen } from '@/lib/event-dates';
 import { zonedTime } from '@/lib/format';
@@ -16,7 +17,7 @@ import { ServiceContact } from '../ServiceContact';
 import { SectionTitle } from '../ui/SectionTitle';
 import { JINBAO_2026_ID } from '@/lib/jinbao';
 import { JinbaoRules, JinbaoFees } from './JinbaoRules';
-import { AddToCalendar, FollowEventButton } from './EventActions';
+import { AddToCalendar, FollowEventButton, RegistrationReturn } from './EventActions';
 import { eventStatus, isAllianceEvent, modeKey } from './EventTicket';
 
 /** 右栏报名卡：像一张票，费用和项目之间有撕口（docs/04 §5.3“费用与办理”） */
@@ -41,7 +42,10 @@ function EntryCard({
   const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
-    <section className="relative overflow-hidden card">
+    <section
+      id="event-entry"
+      className="relative scroll-mt-24 overflow-hidden card [overflow-wrap:anywhere]"
+    >
       <div className="p-5">
         <h2 className="font-serif text-lg font-bold text-navy">{t('entry')}</h2>
         {!charterFees && (
@@ -120,11 +124,11 @@ function EntryCard({
             </dd>
           </div>
         )}
-        {event.quota !== null && (
+        {event.quota !== null && event.remainingQuota !== null && (
           <div className="flex justify-between gap-3">
             <dt className="text-muted">{t('quotaLabel')}</dt>
             <dd className="text-right font-num">
-              {t('quota', { remaining: event.remainingQuota ?? event.quota, quota: event.quota })}
+              {t('quota', { remaining: event.remainingQuota, quota: event.quota })}
             </dd>
           </div>
         )}
@@ -177,10 +181,12 @@ export function EventView({
   event,
   online = false,
   hasResults = false,
+  broadcast,
 }: {
   event: EventDetail;
   online?: boolean;
   hasResults?: boolean;
+  broadcast?: ReactNode;
 }) {
   const t = useTranslations('event');
   const tAll = useTranslations();
@@ -195,10 +201,13 @@ export function EventView({
     t('dateTbd');
   const place = [event.venue.name, event.city, event.country.name].filter(Boolean).join(' · ');
   const calendar = event.datePrecision === 'DAY' && event.phase !== 'ENDED';
+  const ended = event.phase === 'ENDED';
+  const canRegister =
+    online && !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
 
   return (
     <>
-      <section className="bg-card text-navy">
+      <section className="bg-card text-navy [overflow-wrap:anywhere]">
         <div
           className={
             event.cover
@@ -275,6 +284,25 @@ export function EventView({
               />
             )}
             <div className="mt-6 flex flex-wrap items-start gap-3">
+              {hasResults && ended ? (
+                <Link href={`/events/${event.slug}/results`} className="btn btn-navy">
+                  {t('viewResults')}
+                </Link>
+              ) : canRegister ? (
+                <Link href={`/events/${event.slug}/register`} className="btn btn-flag lg:hidden">
+                  {t('registerOnline')}
+                </Link>
+              ) : null}
+              {event.scheduleItems.length > 0 && (
+                <a href="#event-schedule" className="btn btn-ghost">
+                  {t('schedule')}
+                </a>
+              )}
+              {!ended && (
+                <a href="#event-entry" className="btn btn-ghost lg:hidden">
+                  {t('entry')}
+                </a>
+              )}
               <FollowEventButton eventId={event.id} />
               {calendar && (
                 <AddToCalendar
@@ -320,7 +348,8 @@ export function EventView({
         <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>
 
-      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+      {broadcast}
+      <div className="container-content grid gap-10 py-12 [overflow-wrap:anywhere] md:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
         <div className="min-w-0 space-y-14">
           {event.summary && (
             <p className="font-serif text-lg font-bold leading-relaxed text-navy md:text-xl">
@@ -328,33 +357,60 @@ export function EventView({
             </p>
           )}
 
-          {event.scheduleItems.length > 0 && (
-            <Reveal as="section">
-              <SectionTitle title={t('schedule')} en="Schedule" />
-              <ol className="ml-2.5 border-l-2 border-navy pl-7">
-                {event.scheduleItems.map((item, index) => (
-                  <li key={`${item.startAt}-${index}`} className="relative pb-7 last:pb-0">
-                    <span
-                      aria-hidden="true"
-                      className="absolute -left-[38px] top-0.5 size-5 rounded-full border-2 border-navy bg-paper"
-                    />
-                    <p className="font-num text-xs tracking-[0.2em] text-faint">SET {index + 1}</p>
-                    <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="font-num text-lg text-navy">
-                        {scheduleWhen(item.startAt, item.endAt, event.timezone, locale)}
-                      </span>
-                      <span className="font-serif text-lg font-bold text-navy">{item.title}</span>
-                    </p>
-                    {item.description && (
-                      <p className="mt-1 text-sm leading-relaxed text-muted">{item.description}</p>
-                    )}
-                    {item.team && <p className="mt-1 text-sm text-ink">{item.team.name}</p>}
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-4 text-xs text-muted">{t('localTime', { zone: event.timezone })}</p>
-            </Reveal>
-          )}
+          <div id="event-schedule" className="scroll-mt-24 empty:hidden">
+            <RegistrationReturn eventId={event.id} />
+            {event.scheduleItems.length > 0 && (
+              <Reveal as="section">
+                <SectionTitle title={t('schedule')} en="Schedule" />
+                <ol className="ml-2.5 border-l-2 border-navy pl-7">
+                  {event.scheduleItems.map((item, index) => (
+                    <li
+                      id={item.id ? `slot-${item.id}` : undefined}
+                      key={item.id ?? `${item.startAt}-${index}`}
+                      className="relative scroll-mt-24 pb-7 last:pb-0"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute -left-[38px] top-0.5 size-5 rounded-full border-2 border-navy bg-paper"
+                      />
+                      <p className="font-num text-xs tracking-[0.2em] text-faint">
+                        SET {index + 1}
+                      </p>
+                      <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <time dateTime={item.startAt} className="font-num text-lg text-navy">
+                          {scheduleWhen(item.startAt, item.endAt, event.timezone, locale)}
+                        </time>
+                        <span className="font-serif text-lg font-bold text-navy">{item.title}</span>
+                      </p>
+                      {item.description && (
+                        <p className="mt-1 text-sm leading-relaxed text-muted">
+                          {item.description}
+                        </p>
+                      )}
+                      {item.updatedAt && (
+                        <time dateTime={item.updatedAt} className="mt-1 block text-xs text-muted">
+                          {tAll('registration.scheduleChangedAt', {
+                            time: zonedTime(item.updatedAt, locale, event.timezone),
+                          })}
+                        </time>
+                      )}
+                      {item.team && (
+                        <Link
+                          href={`/teams/${item.team.slug}`}
+                          className="inline-flex min-h-11 items-center text-sm font-medium text-navy underline underline-offset-4"
+                        >
+                          {item.team.name}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-4 text-xs text-muted">
+                  {t('localTime', { zone: event.timezone })}
+                </p>
+              </Reveal>
+            )}
+          </div>
 
           {event.description && (
             <section>
@@ -417,7 +473,7 @@ export function EventView({
                     >
                       <Download className="size-5 shrink-0 text-navy" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">
+                        <span className="block break-words font-medium">
                           {doc.caption || doc.name}
                         </span>
                         <span className="block text-xs text-muted">
@@ -481,7 +537,7 @@ export function EventView({
           )}
         </div>
 
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <aside className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
           <EntryCard event={event} online={online} hasResults={hasResults} />
           {event.customerServices.length > 0 && (
             <section id="contacts" className="scroll-mt-24 card p-5">

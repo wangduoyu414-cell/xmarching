@@ -49,11 +49,12 @@ export function Partners({ partners, event }: { partners: PartnerItem[]; event?:
       </div>
       {partners.length > 0 && (
         <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-          <ul className="flex w-max animate-marquee gap-6 hover:[animation-play-state:paused] motion-reduce:w-auto motion-reduce:flex-wrap motion-reduce:justify-center">
+          <ul className="flex w-max animate-marquee gap-6 hover:[animation-play-state:paused] focus-within:[animation-play-state:paused] motion-reduce:w-auto motion-reduce:flex-wrap motion-reduce:justify-center">
             {[...partners, ...partners].map((partner, index) => (
               <li
                 key={`${partner.id}-${index}`}
                 aria-hidden={index >= partners.length}
+                inert={index >= partners.length}
                 className={index >= partners.length ? 'motion-reduce:hidden' : undefined}
               >
                 <PartnerLogo partner={partner} />

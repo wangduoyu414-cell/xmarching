@@ -391,29 +391,30 @@ export interface StepWarning {
 
 export type DrillWarning = CollisionWarning | StepWarning;
 
-function positionAt(
-  positionsA: Point | undefined,
-  positionsB: Point | undefined,
-  u: number,
-): Point | null {
-  if (positionsA && positionsB)
-    return [
-      positionsA[0] + (positionsB[0] - positionsA[0]) * u,
-      positionsA[1] + (positionsB[1] - positionsA[1]) * u,
-    ];
-  const only = positionsA ?? positionsB;
-  return only ? [...only] : null;
+/** 两人相对位置是 r + u·v，将原点投影到这条线段，取得整段最小间距。 */
+function closestApproach(a: Point, b: Point, c: Point, d: Point) {
+  const rx = a[0] - c[0],
+    ry = a[1] - c[1];
+  const vx = b[0] - d[0] - rx,
+    vy = b[1] - d[1] - ry;
+  const lengthSquared = vx * vx + vy * vy;
+  const u =
+    lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, -(rx * vx + ry * vy) / lengthSquared));
+  return { u, distance: Math.hypot(rx + u * vx, ry + u * vy) };
 }
 
 /**
  * 只提示不阻止：
- * - 每段内采样（最多 9 个时刻）检查任意两人距离，小于阈值报相撞，同一对同一段只报最近的一次；
+ * - 每段内按线性插值检查任意两人距离，小于阈值报相撞，同一对同一段只报最近的一次；
  * - 每段步幅除以本段拍数，超过阈值报步子太大。
  * 只对两端都有点位的队员算（缺一端 set 的点位时行进路径不确定，不猜）。
  */
 export function drillWarnings(timeline: TimelineV1): DrillWarning[] {
   const warnings: DrillWarning[] = [];
   const sets = timeline.sets;
+  const metersPerUnit = ['yard', 'yd', 'yards'].includes(timeline.field.unit.toLowerCase())
+    ? 0.9144
+    : 1;
   for (let i = 1; i < sets.length; i += 1) {
     const from = sets[i - 1]!;
     const to = sets[i]!;
@@ -424,7 +425,7 @@ export function drillWarnings(timeline: TimelineV1): DrillWarning[] {
       const a = performer.positions[from.id];
       const b = performer.positions[to.id];
       if (!a || !b) continue;
-      const perBeat = Math.hypot(b[0] - a[0], b[1] - a[1]) / beats;
+      const perBeat = (metersPerUnit * Math.hypot(b[0] - a[0], b[1] - a[1])) / beats;
       if (perBeat > DRILL_LIMITS.maxStepMPerBeat)
         warnings.push({
           kind: 'step',
@@ -435,7 +436,6 @@ export function drillWarnings(timeline: TimelineV1): DrillWarning[] {
         });
     }
 
-    const samples = Math.min(beats + 1, 9);
     const people = timeline.performers
       .map((p) => ({
         id: p.id,
@@ -445,24 +445,22 @@ export function drillWarnings(timeline: TimelineV1): DrillWarning[] {
       .filter((p) => p.from && p.to);
     for (let x = 0; x < people.length; x += 1) {
       for (let y = x + 1; y < people.length; y += 1) {
-        let worst: { atBeat: number; distanceM: number } | null = null;
-        for (let s = 0; s < samples; s += 1) {
-          const u = samples === 1 ? 0 : s / (samples - 1);
-          const pa = positionAt(people[x]!.from, people[x]!.to, u)!;
-          const pb = positionAt(people[y]!.from, people[y]!.to, u)!;
-          const distance = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
-          if (distance < DRILL_LIMITS.collisionM && (!worst || distance < worst.distanceM))
-            worst = { atBeat: from.count + u * beats, distanceM: distance };
-        }
-        if (worst)
+        const { u, distance } = closestApproach(
+          people[x]!.from!,
+          people[x]!.to!,
+          people[y]!.from!,
+          people[y]!.to!,
+        );
+        const distanceM = distance * metersPerUnit;
+        if (distanceM < DRILL_LIMITS.collisionM)
           warnings.push({
             kind: 'collision',
             a: people[x]!.id,
             b: people[y]!.id,
             fromSetId: from.id,
             toSetId: to.id,
-            atBeat: Number(worst.atBeat.toFixed(1)),
-            distanceM: Number(worst.distanceM.toFixed(2)),
+            atBeat: Number((from.count + u * beats).toFixed(1)),
+            distanceM: Number(distanceM.toFixed(2)),
           });
       }
     }

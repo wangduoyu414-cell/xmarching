@@ -1,13 +1,18 @@
 'use client';
+import { submissionsFor } from '@/lib/homework-pages';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@xmarching/community-ui';
 import { CheckCircle2 } from 'lucide-react';
-import { type CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
+import clsx from 'clsx';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
 import { sectionLabel } from '@/lib/learn';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
-import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
+import { dueText, HOMEWORK_KIND, isPastDue, localText } from '@/lib/homework';
+import { latestAttempts } from '@/lib/review-flow';
+import { followUpLabels, outcomeLabels, targetText } from '@/lib/review-timing';
 import { useMe } from '@/lib/session';
 import { ClassNoticeButton } from './ClassNoticeSheet';
 import { RowLink } from './TeachHome';
@@ -41,6 +46,8 @@ export function HomeworkDetail({
   created?: boolean;
 }) {
   const { me, loading } = useMe();
+  const [bucket, setBucket] = useState('全部');
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const homework = useQuery({
     queryKey: ['homework', id],
@@ -49,12 +56,7 @@ export function HomeworkDetail({
   });
   const submissions = useQuery({
     queryKey: ['submissions', 'manage', 'homework', id],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/manage/homework-submissions', {
-          params: { query: { homeworkId: id, pageSize: 100 } },
-        }),
-      ),
+    queryFn: ({ signal }) => submissionsFor(id, false, signal),
     enabled: Boolean(me),
   });
   const close = useMutation({
@@ -69,14 +71,40 @@ export function HomeworkDetail({
   });
 
   const h = homework.data;
-  const items = [...(submissions.data?.items ?? [])].sort((a, b) =>
-    a.submittedAt.localeCompare(b.submittedAt),
+  const offline = useMutation({
+    mutationFn: (userId: string) =>
+      call(() =>
+        api.POST('/api/v1/manage/homework/{id}/confirm-offline', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          body: { userId, version: h!.version },
+        }),
+      ),
+    onSuccess: async () => {
+      await Promise.all(
+        ['homework', 'my-homework'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    },
+  });
+  const offsite = h?.offlineStudents ?? [];
+  const waiting = offsite.filter((s) => !s.confirmedAt);
+  const offlineIds = new Set(offsite.map((s) => s.userId));
+  const items = latestAttempts(submissions.data?.items ?? []).filter(
+    (s) => s.status !== 'RETURNED' || !offlineIds.has(s.userId),
   );
+  const retryOpen = h?.status === 'OPEN' && !isPastDue(h.dueAt);
+  const groups = [
+    { label: '全部', rows: items },
+    { label: '重交待看', rows: items.filter((s) => s.status === 'SUBMITTED' && s.attempt === 2) },
+    { label: '首交待评', rows: items.filter((s) => s.status === 'SUBMITTED' && s.attempt === 1) },
+    { label: retryOpen ? '待重交' : '未重交', rows: items.filter((s) => s.status === 'RETURNED') },
+    { label: '已点评', rows: items.filter((s) => s.status === 'GRADED') },
+  ].filter((g) => g.rows.length);
+  const selected = groups.find((g) => g.label === bucket) ?? groups[0];
   const pendingCount = items.filter((s) => s.status === 'SUBMITTED').length;
-  // 刚评完回来时缓存里那份可能还是“待点评”，列表重新取回之前先照点评页的判断显示；
-  // 取回之后以列表为准（期间又有人交了就不再说“全部批完”）
   const showAllDone =
-    allDone && (pendingCount === 0 || (submissions.isFetching && !submissions.isFetchedAfterMount));
+    allDone && submissions.isSuccess && !submissions.isFetching && pendingCount === 0;
   const group = h
     ? [
         h.campTitle ?? localText(h.teamName),
@@ -106,10 +134,10 @@ export function HomeworkDetail({
           className="mx-4 mt-4 flex items-center gap-2 rounded-[4px] bg-lv-soft px-3 py-2.5 text-sm font-semibold text-lv-deep"
         >
           <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
-          本作业已全部批完
+          当前可见的提交已全部批完
         </p>
       )}
-      {loading || homework.isPending ? (
+      {loading || (me && homework.isPending) ? (
         <Skeleton rows={3} />
       ) : !me ? (
         <LoginCard />
@@ -145,6 +173,16 @@ export function HomeworkDetail({
                   {h.instructions}
                 </p>
               )}
+              {h.practiceTarget && (
+                <p className="mt-2 break-words text-sm font-semibold text-navy">
+                  {targetText(h.practiceTarget)}
+                </p>
+              )}
+              {h.requiresRecordingConsent && (
+                <p className="mt-2 text-sm text-muted">
+                  未成年学员需家长同意后录制，也可线下示范。
+                </p>
+              )}
               {h.status === 'OPEN' && (
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                   {!created && notice}
@@ -160,38 +198,136 @@ export function HomeworkDetail({
               )}
               {close.isError && <p className="mt-2 text-sm text-zhu">{errorText(close.error)}</p>}
             </section>
+            {offsite.length > 0 && (
+              <Section
+                title={'线下示范 · ' + offsite.length}
+                more={<span className="text-sm text-muted">待确认 {waiting.length}</span>}
+              >
+                <ul className="grid gap-2 lg:grid-cols-2">
+                  {[...waiting, ...offsite.filter((s) => s.confirmedAt)].map((s) => (
+                    <li
+                      key={s.userId}
+                      className="card-flat flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                    >
+                      <span className="break-words font-semibold">{s.userName}</span>
+                      {s.confirmedAt ? (
+                        <span className="text-sm text-lv-deep">
+                          已确认 · {TIME.format(new Date(s.confirmedAt))}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm disabled:opacity-50"
+                          disabled={offline.isPending}
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: '确认已看过这次示范？',
+                                body:
+                                  s.userName +
+                                  ' · ' +
+                                  h.title +
+                                  '。仅记录当面完成，不生成录音、录像或线上提交。',
+                                confirmText: '确认已示范',
+                              })
+                            )
+                              offline.mutate(s.userId);
+                          }}
+                        >
+                          确认已示范
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {offline.isError && (
+                  <p role="alert" className="mt-2 text-sm text-zhu">
+                    {errorText(offline.error)}
+                  </p>
+                )}
+              </Section>
+            )}
+            {h.missingStudents && h.missingStudents.length > 0 && (
+              <Section title={'未交 · ' + h.missingStudents.length}>
+                <details className="card-flat px-4 py-3 text-sm">
+                  <summary className="cursor-pointer font-semibold text-navy">查看当前名单</summary>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {h.missingStudents.map((s) => (
+                      <li key={s.userId} className="tag">
+                        {s.userName}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </Section>
+            )}
             <Section
-              title={`已交 ${items.length} 份`}
+              title={`可见提交 · ${items.length} 人`}
               more={<span className="text-sm text-muted">待点评 {pendingCount}</span>}
             >
               {submissions.isPending ? (
                 <Skeleton rows={2} />
               ) : submissions.isError ? (
                 <ErrorState error={submissions.error} retry={() => void submissions.refetch()} />
-              ) : items.length ? (
-                <ul className="grid gap-2 lg:grid-cols-2">
-                  {items.map((s) => (
-                    <li key={s.id}>
-                      <RowLink
-                        href={`/teach/submissions/${s.id}`}
-                        title={s.userName ?? '学员'}
-                        meta={`${TIME.format(new Date(s.submittedAt))} 交的${s.attempt > 1 ? ' · 重交' : ''}${
-                          s.grade != null ? ` · ${s.grade} 分` : ''
-                        }`}
-                        tag={
-                          <span
-                            className="tag shrink-0"
-                            style={{ '--tag': STATUS[s.status].tone } as CSSProperties}
-                          >
-                            {STATUS[s.status].label}
-                          </span>
-                        }
-                      />
-                    </li>
-                  ))}
-                </ul>
+              ) : selected ? (
+                <>
+                  <div
+                    className="mb-3 flex flex-wrap gap-2"
+                    role="group"
+                    aria-label="按提交状态查看学员"
+                  >
+                    {groups.map((g) => (
+                      <button
+                        type="button"
+                        key={g.label}
+                        onClick={() => setBucket(g.label)}
+                        aria-pressed={g.label === selected.label}
+                        className={clsx(
+                          'min-h-10 rounded-[3px] px-3 text-sm font-semibold',
+                          g.label === selected.label
+                            ? 'bg-navy text-white'
+                            : 'bg-surface text-navy',
+                        )}
+                      >
+                        {g.label} {g.rows.length}
+                      </button>
+                    ))}
+                  </div>
+                  <ul className="grid gap-2 lg:grid-cols-2">
+                    {selected.rows.map((s) => (
+                      <li key={s.id}>
+                        <RowLink
+                          href={`/teach/submissions/${s.id}`}
+                          title={
+                            (s.userName ?? '学员') +
+                            (s.outcome ? ' · ' + outcomeLabels[s.outcome] : '')
+                          }
+                          meta={`${TIME.format(new Date(s.submittedAt))} 交的${s.attempt > 1 ? ' · 重交' : ''}${
+                            s.grade != null ? ` · ${s.grade} 分` : ''
+                          }`}
+                          tag={
+                            <span
+                              className="tag shrink-0"
+                              style={{ '--tag': STATUS[s.status].tone } as CSSProperties}
+                            >
+                              {s.followUp
+                                ? followUpLabels[s.followUp]
+                                : s.attempt === 2 && s.status === 'SUBMITTED'
+                                  ? '重交待看'
+                                  : s.status === 'RETURNED' && retryOpen
+                                    ? '待重交'
+                                    : STATUS[s.status].label}
+                            </span>
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ) : (
-                <p className="text-sm text-muted">还没有人交。</p>
+                <p className="text-sm text-muted">
+                  目前没有可查看的提交。到期或受权限限制的素材不会列出。
+                </p>
               )}
             </Section>
           </>

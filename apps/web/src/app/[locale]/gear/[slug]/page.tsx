@@ -132,7 +132,6 @@ export default async function GearDetailPage({ params }: Props) {
               <p className="text-muted">{t('teamsEmpty')}</p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转 */}
               <a
                 href={`/learn/manage?gearId=${encodeURIComponent(gear.id)}`}
                 className="btn btn-ghost btn-sm"

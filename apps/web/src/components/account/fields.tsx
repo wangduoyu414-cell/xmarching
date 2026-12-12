@@ -77,7 +77,7 @@ export function PhoneFields({
               shouldDirty: true,
             });
           }}
-          className={clsx(inputClass(false, 'w-28 sm:w-36'), 'shrink-0 truncate pr-2')}
+          className={clsx(inputClass(false, 'w-[40%] max-w-36'), 'shrink-0 truncate pr-2')}
         >
           {countries.length === 0 && <option value="">{countryCode}</option>}
           {countries.map((item) => (
@@ -93,6 +93,7 @@ export function PhoneFields({
           autoComplete="tel-national"
           disabled={disabled}
           aria-invalid={Boolean(error)}
+          aria-describedby={hint || error ? id + '-help' : undefined}
           {...register(`${name}.number`)}
           className={clsx(inputClass(Boolean(error)), 'min-w-0')}
         />
@@ -132,7 +133,7 @@ export function SendCodeButton({
           setSending(false);
         }
       }}
-      className="shrink-0 whitespace-nowrap rounded border border-navy px-3 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white disabled:cursor-not-allowed disabled:border-line disabled:text-muted disabled:hover:bg-transparent"
+      className="min-h-11 max-w-full shrink-0 rounded border border-navy px-3 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white disabled:cursor-not-allowed disabled:border-line disabled:text-muted disabled:hover:bg-transparent"
     >
       {left > 0 ? t('resendIn', { seconds: left }) : t('sendCode')}
     </button>
@@ -162,15 +163,16 @@ export function CodeField({
   const error: string | undefined = fieldError(errors, name);
   return (
     <Field label={label ?? t('code')} htmlFor={id} error={error} hint={hint}>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
           id={id}
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
           aria-invalid={Boolean(error)}
+          aria-describedby={hint || error ? id + '-help' : undefined}
           {...register(name)}
-          className={clsx(inputClass(Boolean(error)), 'tracking-[0.3em]')}
+          className={clsx(inputClass(Boolean(error)), 'min-w-0 flex-[1_0_7.5rem] tracking-[0.3em]')}
         />
         <SendCodeButton onSend={onSend} disabled={sendDisabled} />
       </div>
@@ -216,6 +218,7 @@ export function TextField({
         disabled={disabled}
         max={max}
         aria-invalid={Boolean(error)}
+        aria-describedby={hint || error ? id + '-help' : undefined}
         {...register(name)}
         className={inputClass(Boolean(error))}
       />
@@ -250,6 +253,7 @@ export function PasswordField({
         id={id}
         autoComplete={autoComplete}
         invalid={Boolean(error)}
+        aria-describedby={hint || error ? id + '-help' : undefined}
         {...register(name)}
       />
     </Field>

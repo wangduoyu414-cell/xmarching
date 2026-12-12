@@ -90,7 +90,7 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
       cursor = rows.at(-1)!.id;
     }
   }
-  // New claim data uses the same versioned envelope and compare-and-swap rule.
+  // These columns use the same versioned envelope and compare-and-swap rule.
   for (const [kind, table, column] of [
     ['claim', 'claims', 'evidence_text_cipher'],
     ['verification', 'verifications', 'evidence_text_cipher'],
@@ -102,6 +102,8 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
   ] as const) {
     const stats = { checked: 0, outdated: 0, updated: 0 };
     summary[kind] = stats;
+    // Redeem codes record creation and redemption only. Rotation must leave both intact.
+    const timestamp = table === 'redeem_codes' ? Prisma.empty : Prisma.sql`, updated_at = NOW(3)`;
     let after = '';
     for (;;) {
       const rows = await db.$queryRaw<{ id: string; cipher: string }[]>`
@@ -116,7 +118,7 @@ export async function reencrypt(db: PrismaClient, env: Env, apply = false) {
         stats.outdated++;
         if (apply)
           stats.updated += await db.$executeRaw`
-          UPDATE ${Prisma.raw(table)} SET ${Prisma.raw(column)} = ${encrypt(plain, env)}, updated_at = NOW(3)
+          UPDATE ${Prisma.raw(table)} SET ${Prisma.raw(column)} = ${encrypt(plain, env)}${timestamp}
           WHERE id = ${row.id} AND BINARY ${Prisma.raw(column)} = BINARY ${row.cipher}
         `;
       }

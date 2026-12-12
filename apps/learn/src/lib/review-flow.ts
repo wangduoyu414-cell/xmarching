@@ -32,7 +32,31 @@ export function saveRate(storage: Pick<Storage, 'setItem'> | undefined, rate: nu
   }
 }
 
-type Pending = { id: string; status: string; submittedAt: string };
+type Pending = { id: string; status: string; submittedAt: string; attempt?: number };
+
+/** 保留每个学生在同一作业的最后一次提交，避免把已重交的学生再次列入“待重交”。 */
+export function latestAttempts<T extends Pending & { userId: string; homeworkId: string }>(
+  items: readonly T[],
+) {
+  const people = new Map<string, T>();
+  for (const row of items) {
+    const key = row.homeworkId + ':' + row.userId;
+    const seen = people.get(key);
+    if (
+      !seen ||
+      (seen.attempt ?? 1) < (row.attempt ?? 1) ||
+      (seen.attempt === row.attempt && before(seen, row))
+    )
+      people.set(key, row);
+  }
+  return [...people.values()].sort(pendingOrder);
+}
+
+export function pendingOrder(a: Pending, b: Pending) {
+  const rank = (item: Pending) =>
+    item.status === 'SUBMITTED' ? (item.attempt === 2 ? 0 : 1) : item.status === 'RETURNED' ? 2 : 3;
+  return rank(a) - rank(b) || (before(a, b) ? -1 : before(b, a) ? 1 : 0);
+}
 
 const before = (a: Pick<Pending, 'id' | 'submittedAt'>, b: Pick<Pending, 'id' | 'submittedAt'>) =>
   a.submittedAt < b.submittedAt || (a.submittedAt === b.submittedAt && a.id < b.id);
@@ -47,6 +71,8 @@ export function nextToReview(
 ): string | null {
   const pending = items
     .filter((s) => s.status === 'SUBMITTED' && s.id !== current.id)
-    .sort((a, b) => (before(a, b) ? -1 : before(b, a) ? 1 : 0));
-  return (pending.find((s) => before(current, s)) ?? pending[0])?.id ?? null;
+    .sort(pendingOrder);
+  const priority = pending.filter((row) => row.attempt === 2);
+  const group = priority.length ? priority : pending;
+  return (group.find((s) => before(current, s)) ?? group[0])?.id ?? null;
 }

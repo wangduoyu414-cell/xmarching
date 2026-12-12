@@ -100,7 +100,6 @@ export default async function TopicPage({ params }: Props) {
                       <span className={className}>{label}</span>
                     ) : to.learn ? (
                       // 学堂是同一域名下的另一个应用，跨应用要整页跳转
-                      // eslint-disable-next-line @next/next/no-html-link-for-pages
                       <a href={to.href} className={className}>
                         {label}
                       </a>

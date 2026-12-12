@@ -3,11 +3,11 @@ import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulid';
 import { Env } from '../src/config/env';
 import { createPrisma } from '../src/infra/prisma';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { Prisma, PrismaClient } from '../src/generated/prisma/client';
 import { decrypt, encrypt } from '../src/common/crypto';
 import { reencrypt } from '../scripts/reencrypt';
 
-test('P5-4 rotation preserves all five ciphertext categories in MySQL', async () => {
+test('P5-4 rotation preserves all twelve ciphertext categories in MySQL', async () => {
   const env = new Env();
   if (!/^\/xmarching_test(?:_[a-z0-9]+)?$/.test(new URL(env.get('DATABASE_URL')).pathname))
     throw new Error('Dedicated test database required');
@@ -19,6 +19,7 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
     deliveryId = ulid(),
     identityId = ulid(),
     enrollmentId = ulid(),
+    rawId = ulid(),
     source = ['synthetic-id', 'synthetic-totp', 'synthetic-delivery', 'synthetic-token'].map((p) =>
       encrypt(p, env),
     ),
@@ -114,6 +115,67 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
             tokenCipher: source[3],
           },
         });
+        // The six raw SQL tables share a synthetic ID, never a production or seed row.
+        const updatedAt = new Date('2001-01-01T00:00:00Z');
+        const fixture = { id: rawId, updatedAt };
+        const evidence = {
+          ...fixture,
+          subjectType: 'TEAM',
+          subjectId: ulid(),
+          evidenceFileIds: [],
+        };
+        await tx.claim.create({
+          data: {
+            ...evidence,
+            claimantId: ulid(),
+            evidenceTextCipher: encrypt('synthetic-claim', env),
+          },
+        });
+        await tx.verification.create({
+          data: {
+            ...evidence,
+            applicantId: ulid(),
+            type: 'TEAM',
+            evidenceTextCipher: encrypt('synthetic-verification', env),
+          },
+        });
+        await tx.claimIntent.create({
+          data: {
+            ...fixture,
+            teamName: 'Rotation team',
+            contactName: 'Rotation test',
+            persona: 'TEACHER',
+            contactPhoneCipher: encrypt('synthetic-claimIntent', env),
+          },
+        });
+        await tx.homeworkSubmission.create({
+          data: {
+            ...fixture,
+            homeworkId: ulid(),
+            userId: ulid(),
+            retainUntil: new Date(),
+            vodSourceCipher: encrypt('synthetic-homeworkSubmission', env),
+          },
+        });
+        await tx.redeemCode.create({
+          data: {
+            id: rawId,
+            batchId: ulid(),
+            codeHash: randomBytes(32).toString('hex'),
+            codeCipher: encrypt('synthetic-redeemCode', env),
+            createdAt: updatedAt,
+          },
+        });
+        await tx.creatorProfile.create({
+          data: {
+            ...fixture,
+            ownerId: ulid(),
+            ownerType: 'USER',
+            displayName: 'Rotation test',
+            payoutRefCipher: encrypt('synthetic-creatorPayout', env),
+            taxInfoCipher: encrypt('synthetic-creatorTax', env),
+          },
+        });
         env.values.ID_ENCRYPTION_KEYS = JSON.stringify({
           ...originalKeys,
           [nextVersion]: randomBytes(32).toString('base64'),
@@ -150,7 +212,25 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
             submittedAt: new Date(),
           },
         });
-        const client = tx as unknown as PrismaClient;
+        const client = {
+          membership: tx.membership,
+          admin: tx.admin,
+          notificationDelivery: tx.notificationDelivery,
+          userIdentity: tx.userIdentity,
+          enrollment: tx.enrollment,
+          // Prisma model extensions do not filter raw SQL. Scope the source before pagination.
+          $queryRaw(
+            strings: TemplateStringsArray,
+            column: Prisma.Sql,
+            table: Prisma.Sql,
+            cursor: string,
+            nonNullColumn: Prisma.Sql,
+          ) {
+            const source = Prisma.sql`(SELECT id, ${column} FROM ${table} WHERE id = ${rawId}) AS fixture`;
+            return tx.$queryRaw(Prisma.sql(strings, column, source, cursor, nonNullColumn));
+          },
+          $executeRaw: tx.$executeRaw.bind(tx),
+        } as unknown as PrismaClient;
         const summary = (outdated: number, updated: number) => {
           const stats = { checked: 1, outdated, updated };
           return {
@@ -159,6 +239,13 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
             notificationDelivery: stats,
             userIdentity: stats,
             enrollment: stats,
+            claim: stats,
+            verification: stats,
+            claimIntent: stats,
+            homeworkSubmission: stats,
+            redeemCode: stats,
+            creatorPayout: stats,
+            creatorTax: stats,
           };
         };
         expect(await reencrypt(client, env)).toEqual(summary(1, 0));
@@ -189,6 +276,33 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
           idCipher: expect.stringMatching(nextVersion + ':'),
         });
         expect(decrypt(rotated[1].idCipher!, env)).toBe('synthetic-id');
+        const where = { id: rawId };
+        const claim = await tx.claim.findUniqueOrThrow({ where });
+        const verification = await tx.verification.findUniqueOrThrow({ where });
+        const intent = await tx.claimIntent.findUniqueOrThrow({ where });
+        const homework = await tx.homeworkSubmission.findUniqueOrThrow({ where });
+        const redeem = await tx.redeemCode.findUniqueOrThrow({ where });
+        const creator = await tx.creatorProfile.findUniqueOrThrow({ where });
+        for (const row of [claim, verification, intent, homework, creator])
+          expect(row.updatedAt.getTime()).toBeGreaterThan(updatedAt.getTime());
+        expect(redeem).toMatchObject({
+          createdAt: updatedAt,
+          usedAt: null,
+          usedBy: null,
+          status: 'ACTIVE',
+        });
+        for (const [kind, cipher] of Object.entries({
+          claim: claim.evidenceTextCipher,
+          verification: verification.evidenceTextCipher,
+          claimIntent: intent.contactPhoneCipher,
+          homeworkSubmission: homework.vodSourceCipher,
+          redeemCode: redeem.codeCipher,
+          creatorPayout: creator.payoutRefCipher,
+          creatorTax: creator.taxInfoCipher,
+        })) {
+          expect(cipher!.split(':')[0]).toBe(nextVersion);
+          expect(decrypt(cipher!, env)).toBe('synthetic-' + kind);
+        }
         expect(await reencrypt(client, env, true)).toEqual(summary(0, 0));
         // Native MySQL JSON equality must reject a reordered or duplicated list.
         for (const concurrent of [
@@ -198,10 +312,7 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
           await tx.enrollment.update({ where: { id: enrollmentId }, data: { participants } });
           let changed = false;
           const racing = {
-            membership: tx.membership,
-            admin: tx.admin,
-            notificationDelivery: tx.notificationDelivery,
-            userIdentity: tx.userIdentity,
+            ...client,
             enrollment: {
               findMany: async (args: Parameters<typeof tx.enrollment.findMany>[0]) => {
                 const rows = await tx.enrollment.findMany(args);
@@ -215,7 +326,6 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
                 return rows;
               },
             },
-            $executeRaw: tx.$executeRaw.bind(tx),
           } as unknown as PrismaClient;
           expect((await reencrypt(racing, env, true)).enrollment).toEqual({
             checked: 1,
@@ -230,6 +340,7 @@ test('P5-4 rotation preserves all five ciphertext categories in MySQL', async ()
       }),
     ).rejects.toBe(rollback);
     expect(await db.membership.count({ where: { id: memberId } })).toBe(0);
+    expect(await db.redeemCode.count({ where: { id: rawId } })).toBe(0);
   } finally {
     await db.$disconnect();
   }

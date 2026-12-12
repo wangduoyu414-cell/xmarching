@@ -312,7 +312,7 @@ export class Opportunities implements OnApplicationBootstrap {
         v.acceptsMinors &&
         (!educationalOpportunity(v.type) || v.posterType !== 'TEAM' || !v.needsGuardianConsent)
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { reason: 'MINOR_OPPORTUNITY_RESTRICTED' });
       const startsAt = new Date(v.startsAt),
         endsAt = new Date(v.endsAt),
         deadline = new Date(v.deadline);
@@ -481,7 +481,7 @@ export class Opportunities implements OnApplicationBootstrap {
       const applyPolicy = (await this.access.policies.forDomain(tx, 'opportunity.apply', p.id))
         .value.choice;
       if (applyPolicy === 'OFF' || (!policyMinor(user) && applyPolicy !== 'ALL'))
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'opportunity.apply' });
       if (policyMinor(user)) {
         await minorOpportunity(tx, p.id, o);
         await validOpportunityConsent(tx, p.id, o.id, o.version, input.guardianConsentId, true);
@@ -640,7 +640,7 @@ export class Opportunities implements OnApplicationBootstrap {
               ? '对方已接受联系，请在详情协商验收、交付和付款安排。'
               : '你已被录用，请在投递详情确认是否加入履历。'
             : '请登录查看投递处理结果。',
-          `/learn/applications/${id}`,
+          '/learn/opportunities?tab=applied',
         );
       if (status === 'ACCEPTED')
         await recordActivity(tx, {
@@ -679,7 +679,7 @@ export class Opportunities implements OnApplicationBootstrap {
         ['PRIVATE', 'TEAM', 'PUBLIC'].indexOf(input.visibility) >
         ['PRIVATE', 'TEAM', 'PUBLIC'].indexOf(max)
       )
-        throw new BizException('POLICY_DENIED');
+        throw new BizException('POLICY_DENIED', 403, { key: 'resume.visibility' });
       const row = await tx.opportunityApplication.update({
         where: { id },
         data: {

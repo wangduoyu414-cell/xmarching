@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { GuardianStatus, useGuardianAuthorization } from '@/components/me/GuardianAuthorization';
 import { EvidencePicker, type Uploaded } from '@/components/records/Evidence';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import {
@@ -50,10 +51,15 @@ export function OpportunitiesView({ applyId, tab }: { applyId?: string; tab: Tab
       {loading ? (
         <Skeleton />
       ) : !me ? (
-        <LoginCard body="登录后投递演出、招募、教练岗位等机会，看投递进度。" />
+        <LoginCard
+          returnPath={
+            '/opportunities?' + new URLSearchParams(applyId ? { apply: applyId, tab } : { tab })
+          }
+          body="登录后投递演出、招募、教练岗位等机会，看投递进度。"
+        />
       ) : (
         <>
-          {applyId && <ApplyPanel id={applyId} me={me} />}
+          {applyId && <ApplyPanel key={applyId} id={applyId} me={me} />}
           <div role="tablist" className="flex gap-2 px-4 pt-4">
             {(
               [
@@ -102,24 +108,14 @@ function ApplyPanel({ id, me }: { id: string; me: Me }) {
   const [message, setMessage] = useState('');
   const [files, setFiles] = useState<Uploaded[]>([]);
   const minor = me.isMinor;
-  const bindings = useQuery({
-    queryKey: ['guardian-bindings'],
-    queryFn: () => call(() => api.GET('/api/v1/me/guardian-bindings')),
-    enabled: minor,
-  });
-  const requests = useQuery({
-    queryKey: ['guardian-requests'],
-    queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
-    enabled: minor,
-  });
+  const authorization = useGuardianAuthorization(me);
+  const { guardian, eligible } = authorization;
   const o = opportunity.data;
-  const same = (r: NonNullable<typeof requests.data>[number]) =>
-    r.kind === 'OPPORTUNITY' && r.targetId === id && r.targetVersion === o?.version;
-  const consent = (requests.data ?? []).find((r) => same(r) && r.status === 'APPROVED');
-  const waiting = (requests.data ?? []).find((r) => same(r) && r.status === 'PENDING');
-  const guardian = (Array.isArray(bindings.data) ? bindings.data : []).find(
-    (b) => b.status === 'APPROVED',
+  const matching = eligible?.filter(
+    (r) => r.kind === 'OPPORTUNITY' && r.targetId === id && r.targetVersion === o?.version,
   );
+  const consent = matching?.find((r) => r.status === 'APPROVED');
+  const waiting = matching?.some((r) => r.status === 'PENDING');
   const ask = useMutation({
     mutationFn: () =>
       call(() =>
@@ -133,7 +129,7 @@ function ApplyPanel({ id, me }: { id: string; me: Me }) {
           },
         }),
       ),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['guardian-requests'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['guardian-requests'] }),
   });
   const apply = useMutation({
     mutationFn: () =>
@@ -211,7 +207,9 @@ function ApplyPanel({ id, me }: { id: string; me: Me }) {
           )}
           {minor && !consent && (
             <div className="rounded-[3px] bg-teng-soft px-3 py-2.5 text-sm">
-              {waiting ? (
+              {authorization.pending || authorization.error ? (
+                <GuardianStatus {...authorization} />
+              ) : waiting ? (
                 <p>已经请家长同意，家长同意后就能投递。</p>
               ) : guardian ? (
                 <>
@@ -226,7 +224,7 @@ function ApplyPanel({ id, me }: { id: string; me: Me }) {
                   </button>
                 </>
               ) : (
-                <p>未成年人投递要家长同意。先请家长在学堂里绑定你（“我的 → 让家长绑定我”）。</p>
+                <GuardianStatus {...authorization} />
               )}
               {ask.isError && <p className="mt-1 text-zhu">{errorText(ask.error)}</p>}
             </div>

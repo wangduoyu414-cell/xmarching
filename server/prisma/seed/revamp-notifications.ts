@@ -18,6 +18,12 @@ const copy: Record<string, [string, string, string, string]> = {
     '{{eventName}} 的报名将于 {{closesAt}} 截止。报名方式：{{mode}}。',
     'Registration for {{eventName}} closes on {{closesAt}}. How to register: {{mode}}.',
   ],
+  EVENT_SCHEDULE_CHANGED: [
+    '请确认赛事日程变更',
+    'Please acknowledge a schedule change',
+    '{{eventName}} · {{title}}。请用报名账号进入“我的报名”核对时间并确认。报名号 {{no}}。',
+    '{{eventName}} · {{title}}. Sign in with the registering account to review and acknowledge the change in My registrations. Registration {{no}}.',
+  ],
   EVENT_UPDATE: [
     '你关注的赛事有更新',
     'Update for an event you follow',

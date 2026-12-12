@@ -1,67 +1,37 @@
-# xmarching 官网与管理后台
+# XMarching
 
-xmarching 国际行进艺术联盟的官方网站（8 种语言，PC 与手机自适应）、管理后台和后端服务。
+XMarching 把行进艺术赛季、乐团档案和日常训练连在一起。访客通过八语官网发现活动和课程，学生、家长和老师在中文学堂完成入团与练习，运营团队使用独立后台。
 
-| 目录 | 内容 | 负责 |
+**当前交付为本地验收版。** 从[工作流验收](docs/handoff/workflows-2026-12-11.md)查看官网、作业、排练、赛程和成绩修订，从[前一轮交付](docs/handoff/local-acceptance-2026-12-11.md)查基础回归，从[设计与体验计划](docs/14-设计与体验推进计划.md)看下一轮原型、试教和验收。正式开放前逐项核对[外部验收清单](docs/handoff/release-checklist.md)。
+
+| 工作区 | 入口 | 用途 |
 |---|---|---|
-| `docs/` | 项目规划、协作文档、后端执行计划；`docs/handoff/` 是双方的交接单和问题清单 | Claude |
-| `contracts/` | `openapi.json`（后端导出的接口契约）、`CHANGELOG.md`（规格变更记录） | 后端导出 / Claude 记录 |
-| `apps/web/` | 官网：Next.js 16 + next-intl + Tailwind CSS 4 | Claude |
-| `apps/admin/` | 管理后台：React 19 + Vite + Ant Design ProComponents | Claude |
-| `packages/api-types/` | 从 `contracts/openapi.json` 生成的接口类型和请求封装 | Claude |
-| `server/`、`deploy/` | 后端：NestJS + Prisma + MySQL + Redis + Meilisearch，本地 Docker 环境 | GPT |
+| [官网](apps/web/) | [3001](http://localhost:3001/zh-cn) | Next.js、八语内容、账号、活动与交易 |
+| [学堂](apps/learn/) | [3081/learn](http://localhost:3081/learn) | Next.js、入团、课程、作业、社区与创作 |
+| [后台](apps/admin/) | [3002](http://localhost:3002) | React、Vite、Ant Design，独立账号与角色授权 |
+| [服务端](server/) | [3000/api/docs](http://localhost:3000/api/docs) | NestJS、Prisma、MySQL、Redis、搜索、对象存储和异步作业 |
+| [共享包](packages/) | [接口规格](contracts/CHANGELOG.md) | API 类型、社区组件、图片编辑器、3D 时间轴 |
+| [文档](docs/README.md) | [任务表](docs/handoff/agent-plan/README.md#7-卡片索引) | 设计依据、交接、当前任务和历史资料 |
 
-## 本地运行
+## 本地启动
 
-需要 Node.js 22.12 以上、pnpm 11（`npm install -g pnpm@11`）和 Docker Desktop。跑门禁（`node scripts/gate.mjs`）要用 Node.js 24.9 以上，原因见 [docs/handoff/agent-plan/README.md](docs/handoff/agent-plan/README.md) §4.1。
+建议使用 Node.js 24 LTS 和仓库固定的 pnpm 11。根目录与 `server/` 分别有锁文件。以下命令从仓库根目录运行。
 
-1. **启动后端和依赖服务**：按 [server/README.md](server/README.md) 操作。启动后接口在 http://localhost:3000，接口文档在 http://localhost:3000/api/docs ，测试邮箱在 http://localhost:8025 。
-2. **安装前端依赖**（在项目根目录）：
-
-   ```bash
-   pnpm install
-   ```
-
-3. **启动管理后台**（http://localhost:3002）：
-
-   ```bash
-   pnpm dev:admin
-   ```
-
-4. **启动官网**（http://localhost:3001，会自动跳到 `/zh-cn`）：
-
-   ```bash
-   pnpm dev:web
-   ```
-
-两个前端都把 `/api` 转发给 http://localhost:3000，浏览器看到的是同源请求，与生产环境的 Nginx 转发一致。环境变量见 `apps/web/.env.example`、`apps/admin/.env.example`。
-
-本地管理员账号见 `.local/dev-credentials.md`（不进 Git）。
-
-资料版官网使用独立数据与本地地址 [127.0.0.1:3011](http://127.0.0.1:3011/zh-cn)。[3001 演示站](http://localhost:3001/zh-cn) 连接开发库，可继续使用既有测试账号。开发库含演示内容时以 `SITE_DEMO=true` 运行官网。启动方法、已核实的页面和待补资料见[官网完成度走查](docs/handoff/public-web-completion-audit.md)。
-
-## 检查
-
-```bash
-pnpm lint
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir server install --frozen-lockfile
+pnpm --dir server exec prisma generate
 ```
 
-```bash
-pnpm typecheck
-```
+1. 按[服务端说明](server/README.md)初始化本机环境和依赖。已由 Compose 启动 API 时无需再启动宿主机 API。宿主机方式先运行 `pnpm --dir server db:migrate` 和 `pnpm --dir server db:seed`，再运行 `pnpm --dir server dev`。
+2. 分别在三个终端运行 `pnpm dev:web`、`pnpm dev:learn`、`pnpm dev:admin`。浏览器使用同一主机名，避免混用 localhost 和 127.0.0.1 导致登录态不一致。
+3. 官网和学堂的 `API_ORIGIN`、后台的 `API_PROXY_TARGET` 默认指向本机 3000。学堂的 `SITE_ORIGIN` 指向官网。正式环境由网关统一转发 `/learn`、`/api` 和官网路径。
 
-```bash
-pnpm test
-```
+开发种子、来源资料、客户展示和自动测试分别使用独立库。展示库的准备和检查见[本机展示库](deploy/beijing-acceptance/README.md#本机展示库)。演示账号和测试素材只用于本机。保留管理员首次登录改密，使用独立随机密码，不在浏览器脚本或仓库中记录明文。
 
-后端契约更新后，重新生成前端类型：
+## 改动与验证
 
-```bash
-pnpm api:types
-```
-
-## Git 约定
-
-- 日常提交在 `dev` 分支；每期验收后合并到 `main`。
-- 两边在同一个目录工作，提交时只 `git add` 自己负责的目录，不用 `git add -A`。
-- 不提交 `.env`、`.env.local`、`.local/`。
+- API 先改服务端 DTO 和实现。运行 `pnpm --dir server openapi:export`、`pnpm api:types`，同步[变更记录](contracts/CHANGELOG.md)。生成物随功能一起交付。
+- `node scripts/gate.mjs` 检查类型、格式、静态规则和测试。涉及接口再加 `--contract`，涉及数据库可加 `--e2e=cloud-band` 等过滤条件。完整接口测试用 `pnpm --dir server test:e2e`，需要专用测试库和 Redis 15。
+- `node --test deploy/beijing-acceptance/checks.test.mjs` 检查数据准入逻辑。三个前端分别运行 `pnpm --filter @xmarching/web build`、`pnpm --filter @xmarching/learn build`、`pnpm --filter @xmarching/admin build`。构建官网时需可访问的 API。
+- 日常开发在 `dev`，验收后合并到 `main`。只暂存本次负责的文件，不提交 `.env`、`.local/`、测试数据、证件、手机号或访问凭证。

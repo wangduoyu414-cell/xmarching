@@ -9,6 +9,8 @@ import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
 import { Results } from '../../domain/results/results';
 import {
   AdminResultDto,
+  ResultRevisionDto,
+  ResultWorkspaceDto,
   ReplaceResultsDto,
   ImportResultsDto,
   ImportResultsResultDto,
@@ -40,6 +42,19 @@ export class AdminResultsController {
   list(@Param('id') id: string) {
     return this.results.list(id);
   }
+  @Get(':id/results/workspace')
+  @RequirePermissions('event:read')
+  @ApiDataResponse(ResultWorkspaceDto)
+  workspace(@Param('id') id: string) {
+    return this.results.workspace(id);
+  }
+  @Post(':id/results/discard')
+  @HttpCode(200)
+  @RequirePermissions('result:write')
+  @ApiDataResponse(ResultWorkspaceDto)
+  discard(@Param('id') id: string, @Body() input: ResultRevisionDto, @Req() req: HttpRequest) {
+    return this.results.discard(id, input.expectedRevision, auditActor(req));
+  }
   @Put(':id/results')
   @RequirePermissions('result:write')
   @ApiDataResponse(AdminResultDto, { array: true })
@@ -51,6 +66,12 @@ export class AdminResultsController {
   @RequirePermissions('result:write')
   @ApiDataResponse(ImportResultsResultDto)
   import(@Param('id') id: string, @Body() input: ImportResultsDto, @Req() req: HttpRequest) {
-    return this.results.import(id, input.fileId, req.principal!, auditActor(req));
+    return this.results.import(
+      id,
+      input.fileId,
+      req.principal!,
+      auditActor(req),
+      input.expectedRevision,
+    );
   }
 }
