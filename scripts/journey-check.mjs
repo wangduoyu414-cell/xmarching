@@ -369,6 +369,16 @@ async function adminLinks({ page, visit, check }) {
 }
 
 try {
+  // 先走登录回跳，覆盖活动列表尚未缓存、页面骨架先到的情况。
+  if (user)
+    await journey(
+      '测试会员登录 → 原活动分类 → 中英文个人进度 → 同源学堂进度',
+      390,
+      (args) => activities(args, true),
+      {
+        signIn: true,
+      },
+    );
   for (const width of [390, 1440]) {
     await journey('看台镜头与队形 → 赛季 → 赛事详情', width, hero);
     await journey('培训筛选 → 登录入口 → 返回原分类', width, activities);
@@ -385,15 +395,6 @@ try {
   }
   if (sample)
     await journey('公开样片 → 课时 → 实际解码播放', 390, previewLesson, { playback: true });
-  if (user)
-    await journey(
-      '测试会员登录 → 原活动分类 → 中英文个人进度 → 同源学堂进度',
-      390,
-      (args) => activities(args, true),
-      {
-        signIn: true,
-      },
-    );
 } finally {
   await browser.close();
 }

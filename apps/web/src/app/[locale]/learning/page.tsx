@@ -8,6 +8,7 @@ import { categoryTone } from '@/components/brand/category-tone';
 import { EmptyState } from '@/components/brand/EmptyState';
 import { flagTone } from '@/components/brand/FlagTag';
 import { AcademyShowcase } from '@/components/learning/AcademyShowcase';
+import { ActivitiesSection } from '@/components/learning/ActivitiesSection';
 import { ArticleTile } from '@/components/learning/ArticleTile';
 import { CourseTable } from '@/components/learning/CourseTable';
 import { SectionTitle } from '@/components/ui/SectionTitle';
@@ -91,7 +92,7 @@ async function PageContent({ params, searchParams }: Props) {
         trialHref={academyTrialHref(catalog?.courses, home?.contentDoors?.recommendedLesson)}
       />
       <CourseTable catalog={catalog} />
-      <section id="activities" className="scroll-mt-20 bg-surface py-8 md:py-12">
+      <ActivitiesSection>
         <div className="container-content">
           <SectionTitle title={t('activitiesTitle')} en="Training and study tours" />
           {learning.length > 1 && (
@@ -168,7 +169,7 @@ async function PageContent({ params, searchParams }: Props) {
             </nav>
           )}
         </div>
-      </section>
+      </ActivitiesSection>
       <section className="container-content py-12 md:py-16">
         <Link
           href="/education"
