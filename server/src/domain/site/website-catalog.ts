@@ -32,6 +32,7 @@ const artwork: Record<string, [string, string, string]> = {
   'accountMobile.logo': ['登录页 · 手机标志', '/brand/logo.png', '720 / 247'],
   'membership.logo': ['会员卡 · 联盟标志', '/brand/logo.png', '720 / 247'],
   'meta.share': ['分享 · 默认封面', '/editions/2a84f70/brand/share-card.jpg', '1200 / 630'],
+  'meta.favicon': ['浏览器 · 网站图标', '/icon.svg', '1 / 1'],
 };
 for (const [name, label, file, aspect] of [
   ['Entrance', '入口', 'entrance', '1200 / 674'],
@@ -101,10 +102,12 @@ display(
 for (const name of ['exchange', 'performance', 'platform', 'training'])
   display('about.business.' + name, 'title text');
 for (const page of ['home', 'about']) {
+  display(page, 'storyNodes');
   display(page + '.story.origin', 'title text');
   for (const year of ['2008', '2015', '2024', '2025'])
     display(page + '.story.y' + year, 'year title text');
 }
+display('home', 'partnerEvent');
 for (const [name] of doors) display('home', 'tile.' + name + ' tileEn.' + name);
 display(
   'education',
@@ -357,6 +360,9 @@ export function websiteCatalog(locale: string): ReadonlyMap<string, WebsiteField
   }
   for (const [key, [label, src, aspect]] of Object.entries(artwork))
     field('image.' + key, label, src, aspect);
+  for (const page of ['home', 'about'])
+    field(page + '.storyNodes', '联盟故事 · 节点与顺序', originals['home.storyTitle'][locale]);
+  field('home.partnerEvent', '合作与交流 · 关联赛事', '01M6VFPS1MEVTE4K8NN3WN46BN');
   for (const [name, label, nav, en] of doors) {
     field('home.tile.' + name, '栏目入口 · ' + label + '标题', originals['nav.' + nav][locale]);
     field('home.tileEn.' + name, '栏目入口 · ' + label + '副标', en);

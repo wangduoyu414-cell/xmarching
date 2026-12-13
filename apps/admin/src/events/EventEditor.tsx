@@ -1,8 +1,8 @@
+import { useDialogGuard, type ReportDialogStatus } from '../content/useDialogLeave';
 import { TranslationReadiness } from '../content/TranslationReadiness';
 import { useState } from 'react';
 import {
   Alert,
-  App,
   Button,
   Card,
   Checkbox,
@@ -65,12 +65,14 @@ function defaults(row: Event | null): Fields {
 }
 export function EventEditor({
   row,
+  reportStatus,
   onClose,
   onSaved,
   onReload,
   onRevise,
 }: {
   row: Event | null;
+  reportStatus: ReportDialogStatus;
   onClose: () => void;
   onSaved: (row: Event) => void;
   onReload: (row: Event) => void;
@@ -80,12 +82,12 @@ export function EventEditor({
     { can } = useAuth(),
     error = useApiErrorHandler(),
     write = can('event:write') && !row?.deletedAt;
-  const { modal } = App.useApp();
   const { defaultLocale } = useContentLocales();
   const publicEvent = usesEventRevision(row?.status);
   const [form] = Form.useForm<Fields>(),
     [language, setLang] = useState(defaultLocale),
     [uploading, setUploading] = useState(false),
+    [reloading, setReloading] = useState(false),
     [conflict, setConflict] = useState(false),
     [seasonPage, setSeasonPage] = useState(1),
     [problem, setProblem] = useState('');
@@ -152,12 +154,8 @@ export function EventEditor({
     },
   });
   const label = (zh: string, en: string) => pick([zh, en]);
-  const leave = (next: () => void) => {
-    if (save.isPending) return;
-    if (form.isFieldsTouched())
-      modal.confirm({ title: label('放弃未保存修改？', 'Discard unsaved changes?'), onOk: next });
-    else next();
-  };
+  const busy = save.isPending || uploading || reloading;
+  const leave = useDialogGuard(reportStatus, form.isFieldsTouched(), busy);
   const localized = (
     key: string,
     zh: string,
@@ -169,7 +167,8 @@ export function EventEditor({
       language={language}
       label={label(zh, en)}
       kind={kind}
-      readOnly={!write}
+      readOnly={!write || busy}
+      onBusy={setUploading}
       required={key === 'name'}
     />
   );
@@ -194,7 +193,7 @@ export function EventEditor({
           <Button
             type="primary"
             loading={save.isPending}
-            disabled={uploading || conflict || (publicEvent && !form.isFieldsTouched())}
+            disabled={busy || conflict || (publicEvent && !form.isFieldsTouched())}
             onClick={() => form.submit()}
           >
             {publicEvent ? label('保存业务设置', 'Save settings') : label('保存草稿', 'Save draft')}
@@ -203,9 +202,10 @@ export function EventEditor({
       }
     >
       {problem && <Alert type="error" message={problem} />}
-      {row && conflict && (
+      {row && conflict && !busy && (
         <EditorVersionNotice
           reload={async () => {
+            setReloading(true);
             try {
               onReload(
                 await call(() =>
@@ -214,6 +214,8 @@ export function EventEditor({
               );
             } catch (e) {
               error(e);
+            } finally {
+              setReloading(false);
             }
           }}
         />
@@ -259,7 +261,7 @@ export function EventEditor({
       )}
       <Space style={{ marginBottom: 12 }}>
         {label('内容语言', 'Content language')}{' '}
-        <LanguageSelect value={language} onChange={setLang} />
+        <LanguageSelect disabled={busy} value={language} onChange={setLang} />
       </Space>
       {scheduleChanged && (
         <Alert
@@ -278,21 +280,15 @@ export function EventEditor({
         language={language}
         draft={currentDraft}
         dirty={form.isFieldsTouched()}
-        onSelectLanguage={setLang}
+        onSelectLanguage={busy ? undefined : setLang}
       />
       <Form
         form={form}
         layout="vertical"
         initialValues={defaults(row)}
-        disabled={!write}
+        disabled={!write || busy}
         onFinish={() => {
-          if (
-            write &&
-            !uploading &&
-            !conflict &&
-            !save.isPending &&
-            (!publicEvent || form.isFieldsTouched())
-          )
+          if (write && !busy && !conflict && (!publicEvent || form.isFieldsTouched()))
             save.mutate();
         }}
       >

@@ -17,6 +17,21 @@ import {
 } from './dto';
 import { PERMISSIONS } from './permissions';
 import { PaginationDto, pageResult, parseSort } from '../../common/pagination';
+
+// Historical enrollment snapshots can contain raw notes and payment references.
+// Return only structured reconciliation facts, leaving the stored audit unchanged.
+function enrollmentAuditFacts(value: Prisma.JsonValue) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const facts: Prisma.JsonObject = {};
+  for (const key of ['status', 'refundStatus', 'action', 'currency', 'refundedAt', 'updatedAt']) {
+    const field = value[key];
+    if (field === null || typeof field === 'string') facts[key] = field;
+  }
+  if (typeof value.refundAmountBase === 'number') facts.refundAmountBase = value.refundAmountBase;
+  if (typeof value.hasAdminRemark === 'boolean') facts.hasAdminRemark = value.hasAdminRemark;
+  return Object.keys(facts).length ? facts : null;
+}
+
 const adminSelect = {
   id: true,
   username: true,
@@ -283,13 +298,29 @@ export class AdminManagement {
     }
   }
   async updateRole(id: string, input: RoleUpdateDto, actor: AuditActor) {
-    if (input.permissions) this.validPermissions(input.permissions);
     return this.db.client.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM roles WHERE id=${id} FOR UPDATE`;
       const before = await tx.role.findUnique({ where: { id } });
       if (!before) throw new BizException('NOT_FOUND');
-      if (before.code === 'SUPER_ADMIN' && input.permissions) throw new BizException('FORBIDDEN');
-      const after = await tx.role.update({ where: { id }, data: input });
+      const { expectedPermissions, permissions, ...metadata } = input;
+      const data: Prisma.RoleUpdateInput = metadata;
+      if (permissions != null) {
+        if (before.code === 'SUPER_ADMIN') throw new BizException('FORBIDDEN');
+        const previous = Array.isArray(before.permissions)
+          ? before.permissions.filter((code): code is string => typeof code === 'string')
+          : [];
+        if (
+          expectedPermissions &&
+          (previous.length !== expectedPermissions.length ||
+            previous.some((code) => !expectedPermissions.includes(code)))
+        )
+          throw new BizException('VERSION_CONFLICT');
+        const known = new Set<string>(PERMISSIONS);
+        const preserved = previous.filter((code) => !known.has(code));
+        this.validPermissions(permissions.filter((code) => !preserved.includes(code)));
+        data.permissions = [...new Set([...permissions, ...preserved])];
+      }
+      const after = await tx.role.update({ where: { id }, data });
       await this.audit.write(
         { ...actor, action: 'role.update', resourceType: 'role', resourceId: id, before, after },
         tx,
@@ -330,6 +361,19 @@ export class AdminManagement {
       }),
       this.db.client.auditLog.count({ where }),
     ]);
-    return pageResult(items, total, q);
+    return pageResult(
+      items.map((item) =>
+        item.resourceType === 'enrollments'
+          ? {
+              ...item,
+              before: enrollmentAuditFacts(item.before),
+              after: enrollmentAuditFacts(item.after),
+              reason: null,
+            }
+          : item,
+      ),
+      total,
+      q,
+    );
   }
 }

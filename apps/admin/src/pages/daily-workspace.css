@@ -1,0 +1,182 @@
+.daily-workspace {
+  --daily-ink: #183b5e;
+  --daily-rule: #e1e7ee;
+  --daily-soft: #eef4fa;
+  color: var(--daily-ink);
+  min-width: 0;
+}
+.daily-nav,
+.daily-options,
+.daily-tools,
+.daily-display-row,
+.daily-service {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.daily-nav {
+  background: #fff;
+  border-bottom: 1px solid var(--daily-rule);
+  padding: 0 16px;
+  gap: clamp(12px, 3vw, 36px);
+}
+.daily-nav a {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  border-bottom: 3px solid transparent;
+  color: #546478;
+  font-size: 15px;
+}
+.daily-nav [aria-current] {
+  color: var(--daily-ink);
+  font-weight: 650;
+  border-bottom-color: #b77930;
+}
+.daily-hint {
+  color: #53657b;
+  font-size: 13px;
+  margin: 16px 0 10px;
+}
+.daily-options {
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.daily-options a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  border: 1px solid var(--daily-rule);
+  border-radius: 5px;
+  padding: 6px 13px;
+  background: #fff;
+  color: #2d4969;
+}
+.daily-options a:hover,
+.daily-nav a:hover {
+  background: var(--daily-soft);
+}
+.daily-options a[aria-current] {
+  background: var(--daily-ink);
+  border-color: var(--daily-ink);
+  color: white;
+}
+.daily-workspace a:focus-visible {
+  outline: 3px solid #ba7729;
+  outline-offset: 2px;
+}
+.daily-count {
+  font-variant-numeric: tabular-nums;
+  color: #345a85;
+  background: var(--daily-soft);
+  padding-inline: 5px;
+  border-radius: 4px;
+}
+.daily-body {
+  background: white;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--daily-rule);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.daily-tools {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.daily-tools h2 {
+  font-size: 17px;
+  margin: 0;
+  color: var(--daily-ink);
+}
+.daily-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.daily-steps li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 34px minmax(140px, 1fr) minmax(180px, 42%);
+  gap: 12px;
+  border-top: 1px solid var(--daily-rule);
+  padding: 13px 6px;
+}
+.daily-steps li > span {
+  font-weight: 600;
+  color: #9b611f;
+  font-variant-numeric: tabular-nums;
+}
+.daily-steps small,
+.daily-display-row small {
+  display: block;
+  color: #586b7d;
+  font-size: 13px;
+}
+.daily-steps li > .ant-space {
+  justify-content: flex-end;
+}
+.daily-display-row img {
+  width: 72px;
+  height: 52px;
+  object-fit: contain;
+  background: #f5f7fa;
+}
+.daily-service {
+  padding-block: 12px;
+  border-top: 1px solid var(--daily-rule);
+  margin-top: 12px;
+}
+.daily-workspace .ant-table-wrapper,
+.daily-workspace .ant-space,
+.daily-workspace .ant-space-item {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .daily-workspace .ant-pro-page-container-children-container {
+    padding-inline: 10px;
+  }
+  .daily-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+    padding: 0 8px;
+  }
+  .daily-nav a {
+    justify-content: center;
+    height: 44px;
+    font-size: 14px;
+  }
+  .daily-options a {
+    min-height: 42px;
+    padding: 6px 10px;
+  }
+  .daily-steps li {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .daily-steps li > .ant-space {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .daily-steps li a {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+  }
+  .daily-workspace .ant-card-body {
+    padding: 12px;
+  }
+  .daily-workspace .ant-card-head {
+    padding-inline: 12px;
+  }
+  .daily-workspace .ant-table-cell {
+    padding: 9px !important;
+  }
+  .daily-workspace .ant-alert {
+    padding: 10px;
+  }
+}

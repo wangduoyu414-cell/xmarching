@@ -179,6 +179,7 @@ describe('P03 domain write boundary', () => {
     const lock = jest.fn();
     const tx = {
       $queryRaw: lock,
+      articleCategory: { findUnique: async () => ({ channel: 'NEWS' }) },
       article: { findUnique: async () => old, update },
       articleVersion: { createMany: jest.fn() },
       editorialReview: { count: async () => 0, deleteMany: jest.fn() },
@@ -198,7 +199,7 @@ describe('P03 domain write boundary', () => {
       service.publish('article', undefined, actor, principal(publisherPermissions), 1),
     ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
     expect(update).not.toHaveBeenCalled();
-    expect(lock).toHaveBeenCalledTimes(2);
+    expect(lock).toHaveBeenCalledTimes(4);
     await service.publish('article', undefined, actor, principal(publisherPermissions), 2);
     expect(update).toHaveBeenCalledTimes(1);
     await service.publish(

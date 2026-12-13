@@ -5,12 +5,18 @@ import {
   websiteLocales,
 } from '../src/domain/site/website-catalog';
 import { WebsiteContent } from '../src/domain/site/website';
+import { TranslationStore } from '../src/domain/content/translation-store';
 import { Files } from '../src/domain/files/files';
 import type { Principal } from '../src/domain/auth/sessions';
 
 const catalog = websiteCatalog('zh-CN');
 const field = (slot: string) => catalog.get(slot)!;
 const daily = [
+  'meta.title',
+  'meta.description',
+  'home.storyNodes',
+  'about.storyNodes',
+  'home.partnerEvent',
   'home.tagline',
   'footer.quick.experts',
   'captions.home.upcoming',
@@ -28,6 +34,7 @@ const daily = [
   'learning.featureCheckinTitle',
 ];
 const restricted = [
+  'image.meta.favicon',
   'home.register',
   'home.fee',
   'home.voteNow',
@@ -196,11 +203,12 @@ describe('website commands recheck access under the configuration lock', () => {
   const actor = { adminId: editor.id, ip: '', ua: 'unit' };
   const fileId = '01JWWFQ9VFXY1CYZQ16ZERHBN1';
   const slot = 'image.home.baseHall';
-  function setup(enabled: boolean, draft: { fileId: string } | null) {
+  function setup(enabled: boolean, draft: { fileId: string } | { eventId: string } | null) {
     const tx = {
       $executeRaw: jest.fn(),
       $queryRaw: jest.fn(),
       locale: { findUnique: jest.fn().mockResolvedValue({ code: 'en', enabled }) },
+      event: { findFirst: jest.fn() },
       websiteEntry: {
         upsert: jest.fn().mockResolvedValue({ version: 2, live: null, draft }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -230,6 +238,108 @@ describe('website commands recheck access under the configuration lock', () => {
     }) as WebsiteContent;
     return { service, tx, jobs };
   }
+
+  it('saves ordered story nodes as one draft, independently of the old positions', async () => {
+    const { service, tx } = setup(true, null);
+    const nodes = [
+      { year: '2027', title: 'A', text: 'First' },
+      { year: '', title: 'Origin', text: 'Second' },
+    ];
+    await service.write(
+      'en',
+      'about.storyNodes',
+      { action: 'save', version: 2, nodes },
+      editor,
+      actor,
+    );
+    expect(tx.websiteEntry.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { locale: 'en', slot: 'about.storyNodes', version: 2 },
+        data: expect.objectContaining({ draft: { nodes } }),
+      }),
+    );
+    for (const bad of [
+      [],
+      [{ ...nodes[0], year: '2' }],
+      [{ ...nodes[0], title: ' ' }],
+      [{ ...nodes[0], text: '<script>' }],
+      Array(31).fill(nodes[0]),
+    ]) {
+      await expect(
+        service.write(
+          'en',
+          'home.storyNodes',
+          { action: 'save', version: 2, nodes: bad },
+          editor,
+          actor,
+        ),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+    await expect(
+      service.write(
+        'en',
+        'home.tagline',
+        { action: 'save', version: 2, nodes, text: 'x' },
+        editor,
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(tx.websiteEntry.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts existing French titles and limits the UTF-8 size of the whole timeline', async () => {
+    const { service, tx } = setup(true, null);
+    const node = { year: '2024', title: 'é'.repeat(132), text: '文'.repeat(1200) };
+    validateWebsiteText(websiteCatalog('fr').get('home.story.y2024.title')!, node.title);
+    const save = (nodes: (typeof node)[]) =>
+      service.write('fr', 'about.storyNodes', { version: 2, action: 'save', nodes }, editor, actor);
+    await save([node]);
+    await expect(save(Array(30).fill(node))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(save([{ ...node, title: 'é'.repeat(161) }])).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+    expect(tx.websiteEntry.updateMany).toHaveBeenCalledTimes(1);
+  });
+  it('only refreshes dictionaries in linked languages after event URL or availability changes', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ locale: 'fr' }]);
+    const jobs = { revalidate: jest.fn(), kick: jest.fn() };
+    const store = Object.assign(Object.create(TranslationStore.prototype), {
+      db: { client: { websiteEntry: { findMany } } },
+      jobs,
+    }) as TranslationStore;
+    const row = { id: 'e', slug: 'test', updatedAt: new Date(), translationMeta: null };
+    await store.changed('EVENT', row);
+    expect(findMany).not.toHaveBeenCalled();
+    expect(jobs.revalidate.mock.calls[0][0]).not.toContain('website:fr');
+    await store.changed('EVENT', row, { eventTargetChanged: true });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { slot: 'home.partnerEvent', live: { path: '$.eventId', equals: 'e' } },
+      }),
+    );
+    expect(jobs.revalidate.mock.calls[1][0]).toContain('website:fr');
+    expect(jobs.revalidate.mock.calls[1][0]).not.toContain('website:en');
+  });
+
+  it('rechecks the event on publication and only exposes an available public target', async () => {
+    const eventId = field('home.partnerEvent').original;
+    const { service, tx } = setup(true, { eventId });
+    await expect(
+      service.write('en', 'home.partnerEvent', { action: 'publish', version: 2 }, publisher, actor),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(tx.websiteRevision.create).not.toHaveBeenCalled();
+    expect(tx.event.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: eventId, status: { in: ['PUBLISHED', 'ARCHIVED'] }, deletedAt: null },
+      }),
+    );
+    tx.websiteEntry.findMany.mockResolvedValue([{ slot: 'home.partnerEvent', live: { eventId } }]);
+    expect(await service.live('en')).toEqual([]);
+    tx.event.findFirst.mockResolvedValue({ id: eventId, slug: 'new-slug' });
+    expect(await service.live('en')).toEqual([
+      { slot: 'home.partnerEvent', value: { eventId, eventSlug: 'new-slug' } },
+    ]);
+  });
 
   it('refuses an old publisher window after language deactivation', async () => {
     const { service, tx, jobs } = setup(false, { fileId });

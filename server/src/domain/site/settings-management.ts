@@ -49,10 +49,19 @@ export class SettingsManagement {
     return this.db.client.siteSetting.findMany({ select, orderBy: { key: 'asc' } });
   }
   private async present<T extends { key: string; value: Prisma.JsonValue }>(row: T) {
-    if (row.key === 'homeHero') {
-      const { imageFileId } = row.value as unknown as HomeHeroSettingDto;
-      const file = await this.presentation.fileRef(imageFileId);
-      return { ...row, imageUrls: file?.url ? { [file.id]: file.url } : {} };
+    if (row.key === 'homeHero' || row.key === 'site.basic') {
+      const value = row.value as Record<string, string | null>;
+      const ids =
+        row.key === 'homeHero' ? [value.imageFileId] : [value.logoFileId, value.faviconFileId];
+      const refs = await Promise.all(
+        ids.filter(Boolean).map((id) => this.presentation.fileRef(id)),
+      );
+      return {
+        ...row,
+        imageUrls: Object.fromEntries(
+          refs.flatMap((file) => (file?.url ? [[file.id, file.url]] : [])),
+        ),
+      };
     }
     if (row.key !== 'site.social') return row;
     return {

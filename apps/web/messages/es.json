@@ -1327,6 +1327,7 @@
     },
     "tabEvents": "Eventos",
     "tabActivities": "Actividades",
+    "refundPending": "Reembolso manual pendiente. Consulta el estado con atención al cliente.",
     "myEmpty": "Todavía no tienes inscripciones a actividades. Cuando una formación o un viaje de estudio abra la inscripción en línea, podrás inscribirte en su página.",
     "browse": "Ver formación y viajes de estudio",
     "people": "{count, plural, one {# persona} other {# personas}}",

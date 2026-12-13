@@ -1,4 +1,5 @@
-import { SocialDesk } from './SocialDesk';
+import { Link } from 'react-router';
+import { ContactEditor } from '../content/DailyContact';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Descriptions, Select, Space, Table, Tabs } from 'antd';
@@ -53,13 +54,37 @@ export function SettingsDesk({ only }: { only?: string }) {
     cache = useQueryClient();
   const [key, select] = useState(only ?? 'site.basic'),
     [editor, edit] = useState<Row | null>(null);
+  const target =
+    !only && key === 'site.social'
+      ? can('editor:access') && (can('setting:write') || can('setting:content'))
+        ? '/content/daily?tab=social'
+        : '/settings/social'
+      : !only && key === 'fx.config'
+        ? '/settings/currencies'
+        : !only &&
+            key === 'site.contact' &&
+            can('editor:access') &&
+            (can('setting:write') || can('setting:content'))
+          ? '/content/daily?tab=contact'
+          : undefined;
+  const contact = !target && key === 'site.contact' && can('setting:write');
   const q = useQuery({
     queryKey: ['desk', 'settings', key],
-    enabled: key !== 'site.social',
+    enabled: !target && !contact,
     queryFn: () => request<Row>('get', 'settings/{key}', { keys: { key } }),
   });
   const shape = contract.schemas[settings[key][0]];
   const value = q.data?.value;
+  const presentSetting = (row: Row) => {
+    const fields = { ...(row.value as Row) };
+    if (key === 'site.basic' && isRow(row.imageUrls)) {
+      for (const name of ['logoFileId', 'faviconFileId']) {
+        const id = fields[name];
+        if (typeof id === 'string') fields[name] = { id, url: row.imageUrls[id] ?? null };
+      }
+    }
+    return fields;
+  };
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {!only && (
@@ -74,9 +99,16 @@ export function SettingsDesk({ only }: { only?: string }) {
           }))}
         />
       )}
-      {key === 'site.social' && <SocialDesk />}
-      {key !== 'site.social' && q.isError && <Alert type="error" message={q.error.message} />}
-      {key !== 'site.social' && q.data && (
+      {target && (
+        <Card title={pick(settings[key][1])}>
+          <Link to={target}>
+            {pick(['打开', 'Open'])} {pick(settings[key][1])} →
+          </Link>
+        </Card>
+      )}
+      {contact && <ContactEditor />}
+      {!target && !contact && q.isError && <Alert type="error" message={q.error.message} />}
+      {!target && !contact && q.data && (
         <Card
           title={pick(settings[key][1])}
           extra={
@@ -85,7 +117,30 @@ export function SettingsDesk({ only }: { only?: string }) {
             )
           }
         >
-          <Descriptions column={1} items={describe(isRow(value) ? value : {}, locale)} />
+          {(key === 'site.basic' || key === 'site.seo') && (
+            <Alert
+              type="info"
+              showIcon
+              message={
+                key === 'site.basic'
+                  ? pick([
+                      '标志默认用于页头、页脚、登录页和会员卡，网站图标用于浏览器标签页。官网图文中已发布的单个位置设置优先，清空默认图片后沿用官网原图。',
+                      'Logo defaults apply to the header, footer, sign-in page and membership card. The icon appears in browser tabs. Individual published overrides take priority. Clearing a default restores the original asset.',
+                    ])
+                  : pick([
+                      '搜索标题和摘要作为站点默认值。页面专属内容及官网图文中已发布的标题和摘要优先。留空时使用原稿。',
+                      'These search defaults apply when no page-specific or published website text takes priority. Blank defaults use the original copy.',
+                    ])
+              }
+            />
+          )}
+          <Descriptions
+            column={1}
+            items={describe(
+              key === 'site.basic' ? presentSetting(q.data) : isRow(value) ? value : {},
+              locale,
+            )}
+          />
         </Card>
       )}
       {key === 'features' && <ChannelStatus />}
@@ -94,14 +149,14 @@ export function SettingsDesk({ only }: { only?: string }) {
           title={pick(settings[key][1])}
           schema={shape}
           initial={{
-            ...(editor.value as Row),
+            ...presentSetting(editor),
             version: editor.version,
           }}
           close={() => edit(null)}
           latest={async () => {
             const fresh = await request<Row>('get', 'settings/{key}', { keys: { key } });
             return {
-              ...(fresh.value as Row),
+              ...presentSetting(fresh),
               version: fresh.version,
             };
           }}
@@ -112,6 +167,8 @@ export function SettingsDesk({ only }: { only?: string }) {
               body: { value: clean, version: baseline.version },
             });
             await cache.invalidateQueries({ queryKey: ['desk', 'settings'] });
+            if (key === 'site.basic' || key === 'site.seo')
+              await cache.invalidateQueries({ queryKey: ['website-site'] });
           }}
         >
           {key === 'features' && (

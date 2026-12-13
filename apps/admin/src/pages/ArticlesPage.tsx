@@ -1,6 +1,9 @@
 import { useListReturn, useReturnRow } from '../useListReturn';
 import { TranslationReadiness } from '../content/TranslationReadiness';
 import { ArticleDraftDialog, ArticleDraftTag } from '../content/ArticleDraftDialog';
+import { useDialogLeave } from '../content/useDialogLeave';
+import { articleAccess, withdrawalRevisionHint } from '../content/articleAccess';
+import { useArticleCategories } from '../content/articleCategories';
 import { hasArticleRevision } from './dailyContent';
 import { PlusOutlined, PushpinFilled } from '@ant-design/icons';
 import {
@@ -10,11 +13,10 @@ import {
   type ProColumns,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { useQuery } from '@tanstack/react-query';
-import { App, Button, Space, Tooltip, theme } from 'antd';
+import { Alert, App, Button, Space, Tooltip, theme } from 'antd';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { call, client, MAX_PAGE_SIZE } from '../api';
+import { call, client } from '../api';
 import { useAuth } from '../auth';
 import {
   openPreview,
@@ -45,19 +47,6 @@ interface Filters {
   tab: 'active' | 'deleted';
 }
 
-export function useArticleCategories() {
-  return useQuery({
-    queryKey: ['article-categories', 'all'],
-    queryFn: () =>
-      call(() =>
-        client.GET('/api/admin/v1/article-categories', {
-          params: { query: { page: 1, pageSize: MAX_PAGE_SIZE } },
-        }),
-      ),
-    select: (data) => data.items,
-  });
-}
-
 /** 文章列表：新闻、公告、培训、研学（03 文档 D8） */
 export function ArticlesPage() {
   const { token } = theme.useToken();
@@ -67,7 +56,7 @@ export function ArticlesPage() {
   const navigate = useNavigate();
   const handleError = useApiErrorHandler();
   const { defaultLocale } = useContentLocales();
-  const categories = useArticleCategories();
+  const categories = useArticleCategories('all');
   const actionRef = useRef<ActionType>(null);
   const formRef = useRef<ProFormInstance | undefined>(undefined);
   const [context, setContext, owner] = useListReturn('articles:list', {
@@ -80,10 +69,10 @@ export function ArticlesPage() {
   const { tab, page, pageSize, filters } = context;
   const [ready, setReady] = useState(false);
   const [revisionId, setRevisionId] = useState<string>();
+  const reportStatus = useDialogLeave();
   const returnRef = useReturnRow(owner + ':articles:list', context.anchor, ready);
   const rememberRow = (id: string) => setContext((state) => ({ ...state, anchor: id }));
   const canWrite = can('article:write');
-  const canPublish = can('article:publish');
 
   const categoryName = (code: string) => {
     const category = categories.data?.find((item) => item.code === code);
@@ -195,6 +184,10 @@ export function ArticlesPage() {
       render: (_, row) => {
         const title = pickText(row.title as LText, defaultLocale);
         const path = { params: { path: { id: row.id } } };
+        const { canPublish, canRevise } = articleAccess(
+          can,
+          categories.data?.find((item) => item.code === row.categoryCode)?.channel,
+        );
         if (tab === 'deleted')
           return canWrite
             ? [
@@ -221,7 +214,7 @@ export function ArticlesPage() {
           >
             {t('common.preview')}
           </a>,
-          hasArticleRevision(row) && (canPublish || canWrite || can('article:content')) && (
+          hasArticleRevision(row) && (canPublish || canRevise) && (
             <a key="revision" onClick={() => setRevisionId(row.id)}>
               {canPublish
                 ? pick(['审核改稿', 'Review revision'])
@@ -255,8 +248,15 @@ export function ArticlesPage() {
               onClick={() =>
                 confirmAct(
                   t('content.offline'),
-                  t('articles.offlineConfirm', { title }),
-                  () => call(() => client.POST('/api/admin/v1/articles/{id}/offline', path)),
+                  t('articles.offlineConfirm', { title }) +
+                    (row.hasDraft ? ' ' + pick(withdrawalRevisionHint) : ''),
+                  () =>
+                    call(() =>
+                      client.POST('/api/admin/v1/articles/{id}/offline', {
+                        ...path,
+                        body: { expectedVersion: row.version },
+                      }),
+                    ),
                   t('content.offlined'),
                 )
               }
@@ -304,6 +304,7 @@ export function ArticlesPage() {
       }
     >
       <div ref={returnRef}>
+        {categories.isError && <Alert type="error" showIcon message={categories.error.message} />}
         <ProTable<ArticleListItem, Filters>
           rowKey="id"
           actionRef={actionRef}
@@ -389,6 +390,7 @@ export function ArticlesPage() {
       {revisionId && (
         <ArticleDraftDialog
           id={revisionId}
+          reportStatus={reportStatus}
           close={() => {
             setRevisionId(undefined);
             void actionRef.current?.reload();

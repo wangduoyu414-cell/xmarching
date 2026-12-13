@@ -362,6 +362,7 @@ export class Events implements OnApplicationBootstrap {
     const range = businessRange(q);
     const def = await this.db.client.locale.findFirstOrThrow({ where: { isDefault: true } });
     const where: Prisma.EventWhereInput = {
+      ...(q.queue === 'REVIEW' ? { editorialDraft: { is: { baseVersion: { not: null } } } } : {}),
       deletedAt: q.deleted ? { not: null } : null,
       status: q.status,
       seasonId: q.seasonId,
@@ -579,7 +580,9 @@ export class Events implements OnApplicationBootstrap {
       throw e;
     }
     if (result.old) await this.changes.changed('EVENT', result.old);
-    await this.changes.changed('EVENT', result.saved);
+    await this.changes.changed('EVENT', result.saved, {
+      eventTargetChanged: !!result.old && result.old.slug !== result.saved.slug,
+    });
     return this.view(result.saved);
   }
   async action(
@@ -636,7 +639,9 @@ export class Events implements OnApplicationBootstrap {
       },
       { isolationLevel: 'ReadCommitted' },
     );
-    await this.changes.changed('EVENT', row);
+    await this.changes.changed('EVENT', row, {
+      eventTargetChanged: action === 'delete' || action === 'restore',
+    });
     await this.translations.wake();
     return this.view(row);
   }

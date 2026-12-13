@@ -1,9 +1,97 @@
 import type { Schemas } from '@xmarching/api-types';
 import type { CropOptions } from '@xmarching/image-editor';
 
-export type Field = Schemas['WebsiteFieldDto'];
 export type Value = Schemas['WebsiteValueDto'];
-export type Draft = { text: string; image: { id: string; url: string | null } | null; alt: string };
+export type Field = Schemas['WebsiteFieldDto'] & {
+  fallback?: Value;
+  events?: Schemas['WebsiteEventDto'][];
+  legacy?: boolean;
+  overridden?: boolean;
+};
+export type Draft = {
+  text: string;
+  image: { id: string; url: string | null } | null;
+  alt: string;
+  nodes?: Value['nodes'];
+  eventId?: string;
+};
+export const storyLimitBytes = 96 * 1024;
+export function storyBytes(nodes: NonNullable<Value['nodes']>) {
+  return new TextEncoder().encode(JSON.stringify(nodes)).byteLength;
+}
+export function publicationMatches(previous: Field, saved: Field) {
+  const { draft } = previous;
+  if (
+    !draft ||
+    saved.slot !== previous.slot ||
+    saved.version !== previous.version + 1 ||
+    saved.draft
+  )
+    return false;
+  if (draft.reset) return !saved.live;
+  const live = saved.live;
+  if (!live) return false;
+  if (draft.fileId) return live.fileId === draft.fileId && live.alt === draft.alt && !!live.url;
+  if (draft.nodes) return JSON.stringify(live.nodes) === JSON.stringify(draft.nodes);
+  if (draft.eventId) return live.eventId === draft.eventId;
+  return !!draft.text && live.text === draft.text;
+}
+export type WebsiteDeskProps = {
+  focus?: 'story' | 'partners' | 'drafts';
+  initialGroup?: string;
+  initialQuery?: string;
+};
+export function websiteScope(fields: Field[], focus: WebsiteDeskProps['focus']) {
+  if (focus === 'story')
+    return fields.filter(({ slot }) =>
+      /^(home|about)\.story(Nodes|Title)$|^captions\.(home|about)\.our_story$/.test(slot),
+    );
+  if (focus === 'partners')
+    return fields.filter(({ slot }) =>
+      [
+        'home.partnerEvent',
+        'home.partnersTitle',
+        'captions.home.collaborations',
+        'home.jinbaoRole',
+      ].includes(slot),
+    );
+  return fields.filter((f) => !f.legacy || f.version > 0);
+}
+
+export function websiteDefaults(
+  fields: Field[],
+  site?: Pick<Schemas['SiteConfigDto'], 'logo' | 'favicon' | 'seo'>,
+  events?: Field['events'],
+): Field[] {
+  const bySlot = new Map(fields.map((f) => [f.slot, f]));
+  return fields.map((field) => {
+    const { slot, group } = field;
+    if (slot === 'home.partnerEvent') return { ...field, events, fallback: { reset: true } };
+    if (slot.endsWith('.storyNodes')) {
+      const nodes = ['origin', 'y2008', 'y2015', 'y2024', 'y2025'].map((key) => {
+        const read = (part: string) => {
+          const entry = bySlot.get(group + '.story.' + key + '.' + part);
+          return entry?.live?.text ?? entry?.original ?? '';
+        };
+        return { year: read('year'), title: read('title'), text: read('text') };
+      });
+      return { ...field, fallback: { nodes } };
+    }
+    if (/^(home|about)\.story\./.test(slot))
+      return { ...field, legacy: true, overridden: !!bySlot.get(group + '.storyNodes')?.live };
+    if (!site) return field;
+    const asset =
+      slot === 'image.meta.favicon' ? site.favicon : slot.endsWith('.logo') ? site.logo : null;
+    if (asset?.url) return { ...field, fallback: { url: asset.url, alt: asset.alt } };
+    const text =
+      slot === 'meta.title'
+        ? site.seo.title.trim()
+        : slot === 'meta.description'
+          ? site.seo.description.trim()
+          : '';
+    return text ? { ...field, fallback: { text } } : field;
+  });
+}
 
 export const sections: Record<string, string> = {
   home: '首页',
@@ -92,6 +180,9 @@ export function matchesContent(f: Field, query: string, kind: string) {
   const content = [
     sections[f.group],
     f.slot,
+    /^(image\.home|home\.tile(?:En)?)\.(events|academy|community|experts|about)$/.test(f.slot)
+      ? '栏目入口'
+      : '',
     fieldLabel(f),
     f.original,
     f.draft?.text,
@@ -100,6 +191,12 @@ export function matchesContent(f: Field, query: string, kind: string) {
     f.live?.alt,
     f.draft?.fileId,
     f.live?.fileId,
+    f.fallback?.text,
+    ...[f.draft, f.live, f.fallback].map(
+      (value) =>
+        value?.nodes?.map((n) => [n.year, n.title, n.text].join(' ')).join(' ') ||
+        (value?.eventId && f.events?.find((e) => e.id === value.eventId)?.name),
+    ),
   ]
     .join(' ')
     .toLowerCase();
@@ -134,8 +231,12 @@ export function pictureLayout(field: Field) {
 }
 
 export function websiteDraft(field: Field): Draft {
-  const current = field.draft ?? field.live;
+  const current = field.draft?.reset
+    ? field.fallback
+    : (field.draft ?? field.live ?? field.fallback);
   return {
+    nodes: current?.nodes,
+    eventId: current?.eventId,
     text: current?.text ?? field.original,
     image: current?.fileId ? { id: current.fileId, url: current.url ?? null } : null,
     alt: current?.alt ?? '',
@@ -144,6 +245,8 @@ export function websiteDraft(field: Field): Draft {
 
 export function changedField(field: Field, draft: Draft) {
   const baseline = websiteDraft(field);
+  if (draft.nodes) return JSON.stringify(draft.nodes) !== JSON.stringify(baseline.nodes);
+  if (draft.eventId) return draft.eventId !== baseline.eventId;
   return field.aspect
     ? draft.image?.id !== baseline.image?.id || draft.alt !== baseline.alt
     : draft.text !== baseline.text;
@@ -153,6 +256,12 @@ export function websitePayload(field: Field, draft: Draft): Schemas['WebsiteWrit
   return {
     action: 'save',
     version: field.version,
-    ...(field.aspect ? { fileId: draft.image?.id, alt: draft.alt } : { text: draft.text }),
+    ...(draft.nodes
+      ? { nodes: draft.nodes }
+      : draft.eventId
+        ? { eventId: draft.eventId }
+        : field.aspect
+          ? { fileId: draft.image?.id, alt: draft.alt }
+          : { text: draft.text }),
   };
 }

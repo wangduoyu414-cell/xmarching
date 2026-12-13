@@ -11,6 +11,8 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { getPathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
+import { websiteReader } from '@/i18n/website-reader';
+import { websiteMetadata } from '@/i18n/website';
 import { getCustomerServices, getPage, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
 import { alternateLanguages, shareCard } from '@/lib/seo';
@@ -34,15 +36,19 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Omit<Props, 'children'>): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({
-    locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale,
-    namespace: 'meta',
+  const language = hasLocale(routing.locales, locale) ? locale : routing.defaultLocale;
+  const [t, site] = await Promise.all([getTranslations({ locale: language }), getSite(language)]);
+  const { title, description, keywords, icon } = websiteMetadata(websiteReader(t).raw, site, {
+    title: t('meta.title'),
+    description: t('meta.description'),
   });
   return {
     metadataBase: new URL(SITE_ORIGIN),
-    title: { default: t('title'), template: `%s | ${t('title')}` },
-    description: t('description'),
-    ...(await shareCard(locale, t('title'), t('description'))),
+    title: { default: title, template: `%s | ${title}` },
+    description,
+    keywords,
+    icons: { icon },
+    ...(await shareCard(language, title, description)),
     alternates: { languages: alternateLanguages('/') },
   };
 }

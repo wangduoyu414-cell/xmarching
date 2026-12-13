@@ -1,7 +1,11 @@
 import { BizException } from '../../common/errors/biz.exception';
 import { Principal } from '../auth/sessions';
 
-export const CONTENT_FILE_PURPOSES = ['CONTENT_IMAGE', 'QR_CODE'];
+export const contentFilePurposes = (p: Principal) => [
+  'CONTENT_IMAGE',
+  'QR_CODE',
+  ...(p.permissions.includes('catalog:content') ? ['BANNER_IMAGE'] : []),
+];
 export const contentFileOnly = (p: Principal) =>
   p.typ === 'admin' &&
   p.permissions.includes('file:content') &&
@@ -10,7 +14,7 @@ export const contentFileOnly = (p: Principal) =>
 export function assertContentUpload(p: Principal, purpose: string, bucket: string, mime: string) {
   if (
     contentFileOnly(p) &&
-    (!CONTENT_FILE_PURPOSES.includes(purpose) || bucket !== 'PUBLIC' || !mime.startsWith('image/'))
+    (!contentFilePurposes(p).includes(purpose) || bucket !== 'PUBLIC' || !mime.startsWith('image/'))
   )
     throw new BizException('FORBIDDEN');
 }

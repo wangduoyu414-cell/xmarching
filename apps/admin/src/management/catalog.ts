@@ -123,8 +123,20 @@ export const resources: Record<string, Resource> = {
     list: 'enrollments',
     detail: 'enrollments/{id}',
     write: 'registration:process',
-    columns: ['no', 'contactName', 'participantCount', 'status', 'submittedAt'],
-    filters: ['q', 'status', 'articleId'],
+    columns: [
+      'no',
+      'contactName',
+      'participantCount',
+      'status',
+      'refundStatus',
+      'refundAmountBase',
+      'submittedAt',
+    ],
+    labels: {
+      refundAmountBase: ['退款金额', 'Refund amount'],
+      refundReference: ['线下退款流水号', 'Offline receipt number'],
+    },
+    filters: ['q', 'status', 'refundStatus', 'articleId'],
     actions: [
       enrollmentAction('APPROVE', ['审核通过', 'Approve'], ['SUBMITTED'], []),
       enrollmentAction('REJECT', ['驳回', 'Reject'], ['SUBMITTED', 'AWAITING_PAYMENT'], ['reason']),
@@ -140,6 +152,16 @@ export const resources: Record<string, Resource> = {
         ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'],
         ['reason'],
       ),
+      {
+        title: ['核销线下退款', 'Record offline refund'],
+        method: 'post',
+        route: 'enrollments/{id}/refund',
+        permission: 'registration:process',
+        allowed: (row) =>
+          row.status === 'CANCELLED' &&
+          row.refundStatus === 'REFUND_PENDING' &&
+          Number(row.refundAmountBase) > 0,
+      },
     ],
   },
   '/settings/customer-services': catalog('customer-services', 'cs:write', [

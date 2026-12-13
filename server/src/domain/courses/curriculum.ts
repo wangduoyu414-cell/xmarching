@@ -6,7 +6,7 @@ import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
 import { TaggedCache } from '../../common/redis-tools';
 import { Env } from '../../config/env';
-import { Prisma } from '../../generated/prisma/client';
+import { LessonTimeline, Prisma } from '../../generated/prisma/client';
 import { Principal } from '../auth/sessions';
 import { resolveText } from '../../common/i18n';
 import { GraphAccess, GraphTx, graphText } from '../ecosystem/graph-access';
@@ -33,6 +33,20 @@ const clean = (value: string) => {
   return s;
 };
 type Kind = 'stages' | 'skills' | 'timelines';
+type TimelineDraft = Pick<
+  LessonTimeline,
+  'format' | 'cues' | 'data' | 'checksum' | 'durationSec' | 'version'
+> & {
+  updatedAt: string;
+};
+
+// Only the workshop reads this overlay. The original columns, including the
+// public revision and timestamp, stay intact until approval.
+function workshopTimeline(row: LessonTimeline) {
+  if (!row.draft) return row;
+  const draft = row.draft as unknown as TimelineDraft;
+  return { ...row, ...draft, status: 'DRAFT', updatedAt: new Date(draft.updatedAt) };
+}
 @Injectable()
 export class Curriculum {
   constructor(
@@ -220,7 +234,7 @@ export class Curriculum {
       prerequisites: r.prerequisites,
     };
   }
-  private timelineView(r: Awaited<ReturnType<GraphTx['lessonTimeline']['findUniqueOrThrow']>>) {
+  private timelineView(r: Omit<LessonTimeline, 'draft'>) {
     return {
       ...schoolRecord(r),
       lessonId: r.lessonId,
@@ -230,6 +244,12 @@ export class Curriculum {
       durationSec: r.durationSec,
       checksum: r.checksum,
       status: r.status,
+    };
+  }
+  private workshopView(row: LessonTimeline) {
+    return {
+      ...this.timelineView(workshopTimeline(row)),
+      ...(row.status === 'PUBLISHED' ? { publishedVersion: row.version } : {}),
     };
   }
   async list(p: Principal, kind: Kind, q: PlanListQueryDto) {
@@ -265,16 +285,20 @@ export class Curriculum {
           q,
         );
       }
-      const where = {
+      const where: Prisma.LessonTimelineWhereInput = {
         ...(q.targetId ? { lessonId: q.targetId } : {}),
-        ...(q.status ? { status: q.status } : {}),
+        ...(q.status === 'DRAFT'
+          ? { OR: [{ status: 'DRAFT' }, { draft: { not: Prisma.DbNull } }] }
+          : q.status
+            ? { status: q.status, draft: { equals: Prisma.DbNull } }
+            : {}),
       };
       const [r, n] = await Promise.all([
         tx.lessonTimeline.findMany({ where, ...page, orderBy: { updatedAt: 'desc' } }),
         tx.lessonTimeline.count({ where }),
       ]);
       return pageResult(
-        r.map((x) => this.timelineView(x)),
+        r.map((x) => this.workshopView(x)),
         n,
         q,
       );
@@ -294,7 +318,7 @@ export class Curriculum {
       }
       const r = await tx.lessonTimeline.findUnique({ where: { id } });
       if (!r) throw new BizException('NOT_FOUND');
-      return this.timelineView(r);
+      return this.workshopView(r);
     });
   }
   async stage(
@@ -368,6 +392,14 @@ export class Curriculum {
       return this.skillView(row);
     });
   }
+  private async lockTimeline(tx: GraphTx, id: string, version: number) {
+    await tx.$queryRaw`SELECT id FROM lesson_timelines WHERE id=${id} FOR UPDATE`;
+    const row = await tx.lessonTimeline.findUnique({ where: { id } });
+    if (!row) throw new BizException('NOT_FOUND');
+    const current = workshopTimeline(row);
+    this.version(current, version);
+    return { row, current };
+  }
   async timeline(
     p: Principal,
     input: LessonTimelineInputDto | LessonTimelinePatchDto,
@@ -375,8 +407,10 @@ export class Curriculum {
     id?: string,
   ) {
     const result = await this.run(p, true, async (tx) => {
-      const old = id ? await tx.lessonTimeline.findUnique({ where: { id } }) : null;
-      if (id) this.version(old, (input as LessonTimelinePatchDto).version);
+      const locked = id
+        ? await this.lockTimeline(tx, id, (input as LessonTimelinePatchDto).version)
+        : null;
+      const old = locked?.current;
       const lessonId = input.lessonId ?? old!.lessonId;
       if (old && old.lessonId !== lessonId)
         throw new BizException('VALIDATION_FAILED', 400, { field: 'lessonId' });
@@ -385,7 +419,10 @@ export class Curriculum {
       if (!old && (await tx.lessonTimeline.findUnique({ where: { lessonId } })))
         throw new BizException('INVALID_STATE_TRANSITION');
       const cues = input.cues ?? (old!.cues as unknown as TimelineCueDto[]),
-        data = input.data ?? (old?.data as Record<string, unknown> | undefined);
+        data =
+          input.data !== undefined
+            ? input.data
+            : (old?.data as Record<string, unknown> | undefined);
       const meta = timelineContent(cues, data);
       const files = [...new Set(cues.flatMap((c) => (c.fileId ? [c.fileId] : [])))];
       if (
@@ -401,20 +438,35 @@ export class Curriculum {
         }))
       )
         throw new BizException('VALIDATION_FAILED', 400, { field: 'fileId' });
-      const values = {
-        lessonId,
+      const content = {
         format: input.format ?? old!.format,
         cues: json(cues),
-        data: data ? json(data) : Prisma.DbNull,
         ...meta,
+      };
+      const values = {
+        ...content,
+        lessonId,
+        data: data ? json(data) : Prisma.DbNull,
         status: 'DRAFT',
       };
       const row = old
         ? await tx.lessonTimeline.update({
             where: { id },
-            data: { ...values, version: { increment: 1 } },
+            data:
+              locked?.row.status === 'PUBLISHED'
+                ? {
+                    draft: json({
+                      ...content,
+                      data: data ?? null,
+                      version: old.version + 1,
+                      updatedAt: new Date(),
+                    }),
+                    updatedAt: locked.row.updatedAt,
+                  }
+                : { ...values, version: { increment: 1 } },
           })
         : await tx.lessonTimeline.create({ data: { id: ulid(), ...values } });
+      const saved = this.workshopView(row);
       await this.access.log(
         tx,
         p,
@@ -423,27 +475,36 @@ export class Curriculum {
         'lesson_timelines',
         row.id,
         old ? { version: old.version, checksum: old.checksum } : null,
-        { version: row.version, checksum: row.checksum },
+        { version: saved.version, checksum: saved.checksum },
       );
-      return this.timelineView(row);
+      return saved;
     });
     await this.cache.invalidate(['courses']);
     return result;
   }
   async publishTimeline(p: Principal, id: string, version: number, actor: AuditActor) {
     const result = await this.run(p, true, async (tx) => {
-      const old = await tx.lessonTimeline.findUnique({ where: { id } });
-      this.version(old, version);
-      if (!old!.durationSec)
+      const { current: old } = await this.lockTimeline(tx, id, version);
+      if (old.status !== 'DRAFT') throw new BizException('INVALID_STATE_TRANSITION');
+      if (!old.durationSec)
         throw new BizException('VALIDATION_FAILED', 400, {
           field: 'timeline',
           message: 'A non-empty timeline is required',
         });
-      const l = await this.lesson(tx, old!.lessonId, true);
+      const l = await this.lesson(tx, old.lessonId, true);
       await this.configured(tx, l.courseId);
       const row = await tx.lessonTimeline.update({
         where: { id },
-        data: { status: 'PUBLISHED', version: { increment: 1 } },
+        data: {
+          format: old.format,
+          cues: json(old.cues),
+          data: old.data === null ? Prisma.DbNull : json(old.data),
+          checksum: old.checksum,
+          durationSec: old.durationSec,
+          draft: Prisma.DbNull,
+          status: 'PUBLISHED',
+          version: old.version + 1,
+        },
       });
       await tx.lesson.update({
         where: { id: l.id },
@@ -456,10 +517,10 @@ export class Curriculum {
         'timeline.publish',
         'lesson_timelines',
         id,
-        { version: old!.version, status: old!.status },
-        { version: row.version, status: row.status },
+        { version: old.version, status: old.status },
+        { version: row.version, status: row.status, checksum: row.checksum },
       );
-      return this.timelineView(row);
+      return this.workshopView(row);
     });
     await this.cache.invalidate(['courses']);
     return result;
@@ -487,6 +548,7 @@ export class Curriculum {
         const t = l.timelineId
           ? await tx.lessonTimeline.findFirst({
               where: { id: l.timelineId, lessonId: l.id, status: 'PUBLISHED' },
+              omit: { draft: true },
             })
           : null;
         if (!t) throw new BizException('NOT_FOUND');

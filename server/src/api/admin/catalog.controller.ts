@@ -1,3 +1,4 @@
+import { displayQuery } from '../../domain/content/catalog-editor';
 import {
   Body,
   Controller,
@@ -12,7 +13,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { AdminAudience, RequirePermissions } from '../../common/security';
+import { AdminAudience, RequireAnyPermissions, RequirePermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
@@ -55,10 +56,10 @@ import {
 export class AdminBannerController {
   constructor(private readonly catalog: ContentCatalog) {}
   @Get()
-  @RequirePermissions('banner:read')
+  @RequireAnyPermissions('banner:read', 'catalog:content')
   @ApiDataResponse(AdminBannerDto, { page: true })
-  list(@Query() q: BannerQueryDto) {
-    return this.catalog.list('BANNER', q);
+  list(@Query() q: BannerQueryDto, @Req() req: HttpRequest) {
+    return this.catalog.list('BANNER', displayQuery('BANNER', q, req.principal!));
   }
   @Put('sort')
   @HttpCode(204)
@@ -80,7 +81,7 @@ export class AdminBannerController {
     return this.catalog.save('BANNER', input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('banner:write')
+  @RequireAnyPermissions('banner:write', 'catalog:content')
   @ApiDataResponse(AdminBannerDto)
   update(@Param('id') id: string, @Body() input: BannerPatchDto, @Req() req: HttpRequest) {
     return this.catalog.save('BANNER', input, req.principal!, auditActor(req), id);
@@ -108,10 +109,10 @@ export class AdminBannerController {
 export class AdminPartnerController {
   constructor(private readonly catalog: ContentCatalog) {}
   @Get()
-  @RequirePermissions('partner:read')
+  @RequireAnyPermissions('partner:read', 'catalog:content')
   @ApiDataResponse(AdminPartnerDto, { page: true })
-  list(@Query() q: EnabledCatalogQueryDto) {
-    return this.catalog.list('PARTNER', q);
+  list(@Query() q: EnabledCatalogQueryDto, @Req() req: HttpRequest) {
+    return this.catalog.list('PARTNER', displayQuery('PARTNER', q, req.principal!));
   }
   @Put('sort')
   @HttpCode(204)
@@ -133,7 +134,7 @@ export class AdminPartnerController {
     return this.catalog.save('PARTNER', input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('partner:write')
+  @RequireAnyPermissions('partner:write', 'catalog:content')
   @ApiDataResponse(AdminPartnerDto)
   update(@Param('id') id: string, @Body() input: PartnerPatchDto, @Req() req: HttpRequest) {
     return this.catalog.save('PARTNER', input, req.principal!, auditActor(req), id);
@@ -161,10 +162,10 @@ export class AdminPartnerController {
 export class AdminAboutStatController {
   constructor(private readonly catalog: ContentCatalog) {}
   @Get()
-  @RequirePermissions('about:read')
+  @RequireAnyPermissions('about:read', 'catalog:content')
   @ApiDataResponse(AdminAboutStatDto, { page: true })
-  list(@Query() q: EnabledCatalogQueryDto) {
-    return this.catalog.list('ABOUT_STAT', q);
+  list(@Query() q: EnabledCatalogQueryDto, @Req() req: HttpRequest) {
+    return this.catalog.list('ABOUT_STAT', displayQuery('ABOUT_STAT', q, req.principal!));
   }
   @Put('sort')
   @HttpCode(204)
@@ -186,7 +187,7 @@ export class AdminAboutStatController {
     return this.catalog.save('ABOUT_STAT', input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('about:write')
+  @RequireAnyPermissions('about:write', 'catalog:content')
   @ApiDataResponse(AdminAboutStatDto)
   update(@Param('id') id: string, @Body() input: AboutStatPatchDto, @Req() req: HttpRequest) {
     return this.catalog.save('ABOUT_STAT', input, req.principal!, auditActor(req), id);
@@ -214,10 +215,10 @@ export class AdminAboutStatController {
 export class AdminBaseController {
   constructor(private readonly catalog: ContentCatalog) {}
   @Get()
-  @RequirePermissions('about:read')
+  @RequireAnyPermissions('about:read', 'catalog:content')
   @ApiDataResponse(AdminBaseDto, { page: true })
-  list(@Query() q: PublishedCatalogQueryDto) {
-    return this.catalog.list('BASE', q);
+  list(@Query() q: PublishedCatalogQueryDto, @Req() req: HttpRequest) {
+    return this.catalog.list('BASE', displayQuery('BASE', q, req.principal!));
   }
   @Put('sort')
   @HttpCode(204)
@@ -239,7 +240,7 @@ export class AdminBaseController {
     return this.catalog.save('BASE', input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('about:write')
+  @RequireAnyPermissions('about:write', 'catalog:content')
   @ApiDataResponse(AdminBaseDto)
   update(@Param('id') id: string, @Body() input: BasePatchDto, @Req() req: HttpRequest) {
     return this.catalog.save('BASE', input, req.principal!, auditActor(req), id);
@@ -281,10 +282,10 @@ export class AdminBaseController {
 export class AdminLeaderController {
   constructor(private readonly catalog: ContentCatalog) {}
   @Get()
-  @RequirePermissions('about:read')
+  @RequireAnyPermissions('about:read', 'catalog:content')
   @ApiDataResponse(AdminLeaderDto, { page: true })
-  list(@Query() q: LeaderQueryDto) {
-    return this.catalog.list('LEADER', q);
+  list(@Query() q: LeaderQueryDto, @Req() req: HttpRequest) {
+    return this.catalog.list('LEADER', displayQuery('LEADER', q, req.principal!));
   }
   @Put('sort')
   @HttpCode(204)
@@ -306,7 +307,7 @@ export class AdminLeaderController {
     return this.catalog.save('LEADER', input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('about:write')
+  @RequireAnyPermissions('about:write', 'catalog:content')
   @ApiDataResponse(AdminLeaderDto)
   update(@Param('id') id: string, @Body() input: LeaderPatchDto, @Req() req: HttpRequest) {
     return this.catalog.save('LEADER', input, req.principal!, auditActor(req), id);
@@ -334,10 +335,10 @@ export class AdminLeaderController {
 export class AdminExpertController {
   constructor(private readonly catalog: ContentCatalog) {}
   @Get()
-  @RequirePermissions('expert:read')
+  @RequireAnyPermissions('expert:read', 'catalog:content')
   @ApiDataResponse(AdminExpertDto, { page: true })
-  list(@Query() q: ExpertQueryDto) {
-    return this.catalog.list('EXPERT', q);
+  list(@Query() q: ExpertQueryDto, @Req() req: HttpRequest) {
+    return this.catalog.list('EXPERT', displayQuery('EXPERT', q, req.principal!));
   }
   @Put('sort')
   @HttpCode(204)
@@ -359,7 +360,7 @@ export class AdminExpertController {
     return this.catalog.save('EXPERT', input, req.principal!, auditActor(req));
   }
   @Patch(':id')
-  @RequirePermissions('expert:write')
+  @RequireAnyPermissions('expert:write', 'catalog:content')
   @ApiDataResponse(AdminExpertDto)
   update(@Param('id') id: string, @Body() input: ExpertPatchDto, @Req() req: HttpRequest) {
     return this.catalog.save('EXPERT', input, req.principal!, auditActor(req), id);

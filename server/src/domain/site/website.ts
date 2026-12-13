@@ -16,7 +16,43 @@ import {
 } from './website-catalog';
 import type { WebsiteFileReferenceDto, WebsiteValueDto, WebsiteWriteDto } from './website.dto';
 import { lockConfiguration } from './configuration';
-type Value = { text?: string; fileId?: string; alt?: string; reset?: true };
+import { resolveText } from '../../common/i18n';
+type Node = { year: string; title: string; text: string };
+type Value = {
+  text?: string;
+  fileId?: string;
+  alt?: string;
+  reset?: true;
+  nodes?: Node[];
+  eventId?: string;
+};
+const publicEvent = {
+  status: { in: ['PUBLISHED', 'ARCHIVED'] },
+  deletedAt: null,
+} satisfies Prisma.EventWhereInput;
+const story = (slot: string) => slot === 'home.storyNodes' || slot === 'about.storyNodes';
+function storyNodes(nodes?: Node[]): Node[] {
+  if (!Array.isArray(nodes) || !nodes.length || nodes.length > 30)
+    return invalid('nodes', '请保留 1 至 30 个故事节点');
+  // Reserve space for the write envelope within the default 100 KiB JSON parser.
+  if (Buffer.byteLength(JSON.stringify(nodes)) > 96 * 1024)
+    return invalid('nodes', '故事节点合计不能超过 96 KiB，请缩短部分文案');
+  const valid = (text: string, limit: number) =>
+    typeof text === 'string' &&
+    text.trim() &&
+    text.length <= limit &&
+    !/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(text);
+  return nodes.map((node, i) => {
+    if (
+      typeof node?.year !== 'string' ||
+      !/^(?:\d{4})?$/.test(node.year) ||
+      !valid(node.title, 160) ||
+      !valid(node.text, 1200)
+    )
+      return invalid('nodes.' + i, '请检查第 ' + (i + 1) + ' 个节点的年份、标题与正文');
+    return { year: node.year, title: node.title, text: node.text };
+  });
+}
 type Row = { slot: string; version: number; live: Prisma.JsonValue; draft: Prisma.JsonValue };
 const allow = (p: Principal, field: WebsiteField) =>
   !field.restricted || p.permissions.includes('setting:write');
@@ -67,6 +103,22 @@ export class WebsiteContent {
       return v.fileId ? { fileId: v.fileId, alt: v.alt, url: urls.get(v.fileId) } : v;
     };
   }
+  async partnerEvents(locale: string) {
+    websiteCatalog(locale);
+    const [events, locales] = await Promise.all([
+      this.db.client.event.findMany({
+        where: publicEvent,
+        select: { id: true, name: true, slug: true },
+        orderBy: [{ startAt: 'desc' }, { id: 'asc' }],
+      }),
+      this.db.client.locale.findMany(),
+    ]);
+    return events.map(({ id, name, slug }) => ({
+      id,
+      slug,
+      name: resolveText(name, locale, locales).value || slug,
+    }));
+  }
   async live(locale: string) {
     const catalog = websiteCatalog(locale);
     const rows = await this.db.client.websiteEntry.findMany({
@@ -74,8 +126,18 @@ export class WebsiteContent {
       select: { slot: true, live: true },
     });
     const render = await this.render(rows.map((x) => x.live));
+    const partnerId = (rows.find((r) => r.slot === 'home.partnerEvent')?.live as Value | undefined)
+      ?.eventId;
+    const partner =
+      partnerId &&
+      (await this.db.client.event.findFirst({
+        where: { ...publicEvent, id: partnerId },
+        select: { slug: true },
+      }));
     return rows.flatMap(({ slot, live }) => {
       const value = render(live);
+      if (slot === 'home.partnerEvent')
+        return partner ? [{ slot, value: { eventId: partnerId, eventSlug: partner.slug } }] : [];
       return catalog.has(slot) && value && (!value.fileId || value.url) ? [{ slot, value }] : [];
     });
   }
@@ -185,7 +247,16 @@ export class WebsiteContent {
         let live = old.live as Value | null;
         switch (input.action) {
           case 'save':
-            if (field.aspect) {
+            if (
+              (input.nodes != null && !story(slot)) ||
+              (input.eventId != null && slot !== 'home.partnerEvent')
+            )
+              return invalid('slot', '此位置不支持这种内容');
+            if (story(slot) || slot === 'home.partnerEvent') {
+              if (input.text != null || input.fileId != null || input.alt != null)
+                return invalid('slot', '请只提交此位置的内容');
+              draft = story(slot) ? { nodes: input.nodes } : { eventId: input.eventId };
+            } else if (field.aspect) {
               if (!input.fileId || input.text != null)
                 return invalid('fileId', '请上传此位置的图片');
               draft = { fileId: input.fileId, alt: input.alt?.trim() ?? '' };
@@ -216,7 +287,20 @@ export class WebsiteContent {
           default:
             throw new BizException('FORBIDDEN');
         }
-        if (draft && !draft.reset && !field.aspect) validateWebsiteText(field, draft.text ?? '');
+        if (draft && !draft.reset && !field.aspect) {
+          if (story(slot)) draft = { nodes: storyNodes(draft.nodes) };
+          else if (slot === 'home.partnerEvent') {
+            const { eventId } = draft;
+            if (!eventId || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(eventId))
+              return invalid('eventId', '请选择公开赛事');
+            const event = await tx.event.findFirst({
+              where: { ...publicEvent, id: eventId },
+              select: { id: true },
+            });
+            if (!event) return invalid('eventId', '赛事已不可用，请重新选择公开赛事');
+            draft = { eventId };
+          } else validateWebsiteText(field, draft.text ?? '');
+        }
         if (draft && !draft.reset && field.aspect) {
           const { fileId } = draft;
           if (!fileId) return invalid('fileId', '请上传此位置的图片');

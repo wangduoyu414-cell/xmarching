@@ -36,11 +36,11 @@
 
 <a id="t16"></a>
 
-### T16　研学认款备注仅后台可见
+### T16　研学核款隐私与线下退款登记
 
-在[研学报名服务](../server/src/domain/enrollments/enrollments.ts)按动作挑选可公开的原因，统一过滤历史日志与新记录，保留核款岗查账。
+在[研学报名服务](../server/src/domain/enrollments/enrollments.ts)按动作挑选可公开的原因，统一过滤历史日志与新记录，保留核款岗查账。已收款的正价报名取消后列为待退款，按原报价全额和唯一凭据记录线下退款。
 
-**验收**　[用标记串复验](../server/test/learning-season-e2e.spec.ts)。报名人详情、时间线与通知均不含内部备注，公开的驳回和取消原因仍可读。
+**验收**　[用标记串复验](../server/test/learning-season-e2e.spec.ts)。报名人详情、时间线与通知均不含内部备注，公开的驳回和取消原因仍可读。只读岗不得看到核款备注、退款凭据和办理人。金额不符或凭据复用不得重复登记。
 
 [D04](catalog.md#d04) · [外验 X06](release.md#x06)
 
@@ -48,21 +48,23 @@
 
 <a id="t04"></a>
 
-### T04　官网发布时复核语言与素材
+### T04　按岗位合并日常入口，复核版本、语言与素材
+
+[日常入口](button-map.md#daily)按四组组织，专业工作区保留原路由。角色授权以[服务端权限表](../server/src/domain/auth/permissions.ts)为准。核对资讯频道、协议齐备情况和展示资料允许写入的字段。直接更新与送审发布的边界见[复验步骤](plan.md#p03)。
 
 在[官网发布命令](../server/src/domain/site/website.ts)提交前重查[当前语言](../server/src/domain/site/configuration.ts)和[文件授权](../server/src/domain/files/files.ts)。按文件编号查位置引用，历史恢复也要重验。
 
-**验收**　[旧窗口或直调](../server/test/restricted-content-e2e.spec.ts)不能发布已停用语言或失权图片。同图两处只撤一处，另一处、原图、刘新波老师资料与二维码保持原样。
+**验收**　[旧窗口或直调](../server/test/restricted-content-e2e.spec.ts)不能发布已停用语言或失权图片。同图两处只撤一处，另一处、原图、刘新波老师资料与二维码保持原样。按官网十区检查桌面和手机入口。切账号后旧确认不能继续提交，并发修改时保留当前输入。
 
 [B03](catalog.md#b03) · [B09](catalog.md#b09) · [外验 X02](release.md#x02)
 
 <a id="t06"></a>
 
-### T06　教学入口统一选择团或营
+### T06　教学目标、课件发布与课堂入场
 
-[新作业](../apps/learn/src/components/teach/HomeworkNew.tsx)和[新排课](../apps/learn/src/components/teach/LiveScheduleForm.tsx)复用[工作台目标解析](../apps/learn/src/lib/teach.ts)。明确目标无效或冲突时先重选。
+[新作业](../apps/learn/src/components/teach/HomeworkNew.tsx)和[新排课](../apps/learn/src/components/teach/LiveScheduleForm.tsx)复用[工作台目标解析](../apps/learn/src/lib/teach.ts)。明确目标无效或冲突时先重选。[课程工坊](../server/src/domain/courses/curriculum.ts)分开保存时间轴草稿和学员可见版本。[同步课堂](../server/src/domain/ecosystem/live.ts)分别判断课件与音视频入场条件。
 
-**验收**　团营同传、重复参数、撤权和切账号均不能读错名单或提交到其他团。合法链接在三个入口指向同一范围。
+**验收**　团营同传、重复参数、撤权和切账号均不能读错名单或提交到其他团。合法链接在三个入口指向同一范围。已发布课件改稿期间保持旧版可读，审核后切换。音视频关闭时可按授权进入课件课堂，明确申请音视频须提示不可用。
 
 [C06](catalog.md#c06) · [外验 X05](release.md#x05)
 
@@ -78,6 +80,6 @@
 
 ## 集中联调
 
-先在隔离库应用[作业绑定迁移](../server/prisma/migrations/20261213140000_homework_media_binding/migration.sql)，再更新 API 和调用端。回退保留新增列和已有收件，参照[升级及回退步骤](../deploy/beijing-acceptance/README.md)。
+先在隔离库按顺序应用[作业绑定](../server/prisma/migrations/20261213140000_homework_media_binding/migration.sql)、[时间轴与退款](../server/prisma/migrations/20261213150000_timeline_draft_enrollment_refund/migration.sql)、[日常资料权限](../server/prisma/migrations/20261213160000_daily_catalog/migration.sql)迁移，再更新 API 和调用端。回退保留新增列和已有收件，参照[升级及回退步骤](../deploy/beijing-acceptance/README.md)。
 
 只复跑改动涉及的[场景](plan.md)，同一结果跨页面复用。真机、素材和渠道按[发布清单](release.md#external)另签。单次撤回规则未定、[撤回和设备验证](plan.md#o08)未通过前，不收真人录制。收费、同步课堂等按需能力在选定开放范围后再评估。

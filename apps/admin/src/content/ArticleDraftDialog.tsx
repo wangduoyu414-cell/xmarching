@@ -1,4 +1,5 @@
 import { EditorialActions } from './EditorialActions';
+import { useDialogGuard, type ReportDialogStatus } from './useDialogLeave';
 import { focusEditorialError } from './editorial-errors';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,7 +39,13 @@ export function ArticleDraftTag() {
   return <Tag color="orange">{useI18n().pick(['改稿待审', 'Revision pending'])}</Tag>;
 }
 
-export function ArticleDraftDialog({ id, close }: { id: string; close: () => void }) {
+interface DialogProps {
+  id: string;
+  close: () => void;
+  reportStatus: ReportDialogStatus;
+}
+
+export function ArticleDraftDialog({ id, close, reportStatus }: DialogProps) {
   const { pick } = useI18n();
   const q = useQuery({
     queryKey: ['article-editorial-draft', id],
@@ -49,9 +56,12 @@ export function ArticleDraftDialog({ id, close }: { id: string; close: () => voi
   });
   return q.data ? (
     <DraftEditor
-      key={`${q.data.articleVersion}:${q.data.draftVersion}`}
+      key={q.dataUpdatedAt}
       id={id}
       initial={q.data}
+      loading={q.isFetching}
+      loadError={q.error?.message}
+      reportStatus={reportStatus}
       close={close}
     />
   ) : (
@@ -64,10 +74,13 @@ function DraftEditor({
   id,
   initial,
   close,
-}: {
-  id: string;
+  reportStatus,
+  loading,
+  loadError,
+}: DialogProps & {
   initial: DraftView;
-  close: () => void;
+  loading: boolean;
+  loadError?: string;
 }) {
   const { can } = useAuth(),
     { pick } = useI18n(),
@@ -91,20 +104,24 @@ function DraftEditor({
       )
     : undefined;
   const [form] = Form.useForm();
-  const [language, setLanguage] = useState(defaultLocale),
-    [busy, setBusy] = useState(false);
+  const [language, setLanguage] = useState(defaultLocale);
+  const [pending, setPending] = useState<'save' | 'apply' | 'discard'>();
+  const [uploading, setUploading] = useState(false);
+  const busy = !!pending || uploading || loading;
   const [dirty, setDirty] = useState(false),
     [preview, setPreview] = useState(false);
   const canEdit = can('article:content') || can('article:write');
   const stale = initial.hasDraft && initial.baseVersion !== initial.articleVersion;
+  const locked = !canEdit || stale || busy;
+  const leave = useDialogGuard(reportStatus, dirty, busy);
   const versions = { baseVersion: initial.articleVersion, draftVersion: initial.draftVersion };
   const refresh = async (data: DraftView) => {
     cache.setQueryData(['article-editorial-draft', id], data);
     await cache.invalidateQueries({ queryKey: ['daily-content', 'article'] });
   };
   const save = async () => {
-    if (!languagesReady) return;
-    setBusy(true);
+    if (locked || !languagesReady) return;
+    setPending('save');
     try {
       const values = await form.validateFields();
       const data = await request<DraftView>('put', 'articles/{id}/editorial-draft', {
@@ -137,12 +154,12 @@ function DraftEditor({
     } catch (error) {
       if (!focusEditorialError(form, error, locales, setLanguage)) errors(error);
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   };
   const apply = async () => {
-    if (!reviewReady || !preview || dirty || stale || !initial.hasDraft) return;
-    setBusy(true);
+    if (busy || !reviewReady || !preview || dirty || stale || !initial.hasDraft) return;
+    setPending('apply');
     try {
       await request('post', 'articles/{id}/editorial-draft/apply', {
         keys: { id },
@@ -157,7 +174,7 @@ function DraftEditor({
     } catch (error) {
       errors(error);
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   };
   const discard = () =>
@@ -167,6 +184,7 @@ function DraftEditor({
         'Discard the saved revision and restart from the live article?',
       ]),
       onOk: async () => {
+        setPending('discard');
         try {
           await refresh(
             await request<DraftView>('post', 'articles/{id}/editorial-draft/discard', {
@@ -177,24 +195,14 @@ function DraftEditor({
         } catch (error) {
           errors(error);
           throw error;
+        } finally {
+          setPending(undefined);
         }
       },
     });
-  const attemptClose = () =>
-    dirty
-      ? modal.confirm({
-          title: pick(['放弃未保存修改？', 'Discard unsaved changes?']),
-          onOk: close,
-        })
-      : close();
+  const attemptClose = () => leave(close);
   const reload = () =>
-    modal.confirm({
-      title: pick([
-        '重新读取最新版本？未保存内容会丢失。',
-        'Reload the latest versions? Unsaved edits will be lost.',
-      ]),
-      onOk: () => cache.invalidateQueries({ queryKey: ['article-editorial-draft', id] }),
-    });
+    leave(() => cache.invalidateQueries({ queryKey: ['article-editorial-draft', id] }), 'reload');
   return (
     <Modal
       open
@@ -203,7 +211,9 @@ function DraftEditor({
       onCancel={attemptClose}
       footer={
         <Space wrap>
-          <Button onClick={attemptClose}>{pick(['关闭', 'Close'])}</Button>
+          <Button disabled={busy} onClick={attemptClose}>
+            {pick(['关闭', 'Close'])}
+          </Button>
           <Button disabled={busy} onClick={reload}>
             {pick(['重新读取', 'Reload'])}
           </Button>
@@ -224,7 +234,11 @@ function DraftEditor({
             </Button>
           )}
           {canEdit && !preview && (
-            <Button disabled={stale || !languagesReady} loading={busy} onClick={() => void save()}>
+            <Button
+              disabled={locked || !languagesReady}
+              loading={pending === 'save'}
+              onClick={() => void save()}
+            >
               {pick(['另存改稿', 'Save revision'])}
             </Button>
           )}
@@ -237,8 +251,8 @@ function DraftEditor({
           {can('article:publish') && (
             <Button
               type="primary"
-              loading={busy}
-              disabled={!preview || dirty || stale || !initial.hasDraft || !reviewReady}
+              loading={pending === 'apply'}
+              disabled={busy || !preview || dirty || stale || !initial.hasDraft || !reviewReady}
               onClick={() => void apply()}
             >
               {pick(['确认发布此改稿', 'Publish this reviewed revision'])}
@@ -247,6 +261,7 @@ function DraftEditor({
         </Space>
       }
     >
+      {loadError && <Alert type="error" message={loadError} />}
       <Alert
         showIcon
         type={stale ? 'warning' : 'info'}
@@ -312,7 +327,7 @@ function DraftEditor({
       </Typography.Paragraph>
       {preview ? (
         <>
-          <Button onClick={() => setPreview(false)}>
+          <Button disabled={busy} onClick={() => setPreview(false)}>
             {pick(['返回编辑', 'Return to editing'])}
           </Button>
           {initial.cover && <PlacementPreview placement="article" value={initial.cover} />}
@@ -343,7 +358,7 @@ function DraftEditor({
         <Form
           form={form}
           layout="vertical"
-          disabled={!canEdit || stale}
+          disabled={locked}
           initialValues={{
             ...initial.fields,
             cover: initial.cover,
@@ -381,7 +396,7 @@ function DraftEditor({
                   }
                 >
                   {field === 'content' ? (
-                    <RichTextEditor disabled={!canEdit || stale} minHeight={250} />
+                    <RichTextEditor disabled={locked} onBusy={setUploading} minHeight={250} />
                   ) : (
                     <Input.TextArea autoSize />
                   )}
@@ -409,7 +424,7 @@ function DraftEditor({
               <ImageUpload
                 placement="article"
                 savedId={initial.cover?.id ?? null}
-                onBusy={setBusy}
+                onBusy={setUploading}
               />
             ) : initial.cover ? (
               <PlacementPreview placement="article" value={initial.cover} />

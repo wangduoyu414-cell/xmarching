@@ -1327,6 +1327,7 @@
     },
     "tabEvents": "Événements",
     "tabActivities": "Activités",
+    "refundPending": "Remboursement manuel en attente. Contactez le service client pour en savoir plus.",
     "myEmpty": "Aucune inscription à une activité pour l’instant. Quand une formation ou un voyage d’études ouvre l’inscription en ligne, vous pouvez vous inscrire sur sa page.",
     "browse": "Voir les formations et voyages d’études",
     "people": "{count, plural, one {# personne} other {# personnes}}",

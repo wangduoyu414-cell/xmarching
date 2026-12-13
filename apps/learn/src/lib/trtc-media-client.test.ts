@@ -57,6 +57,7 @@ it('passes numeric app id, string room id and scoped key to official v5 live mod
   vi.stubGlobal('window', { isSecureContext: true, RTCPeerConnection: function FakePeer() {} });
   const client = await loadTrtcMediaClient();
   const ticket = {
+    provider: 'TRTC',
     sdkAppId: '1400000001',
     userId: 'user',
     userSig: 'fake-sig',
@@ -64,6 +65,8 @@ it('passes numeric app id, string room id and scoped key to official v5 live mod
     roomId: 'string-room',
     role: 'VIEWER',
   } as LiveJoin;
+  await expect(client.enter({ ...ticket, provider: 'OFF' })).rejects.toThrow();
+  expect(sdk.client.enterRoom).not.toHaveBeenCalled();
   await client.enter(ticket);
   expect(sdk.client.enterRoom).toHaveBeenCalledWith({
     sdkAppId: 1400000001,

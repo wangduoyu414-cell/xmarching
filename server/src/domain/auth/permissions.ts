@@ -37,6 +37,7 @@ export const PERMISSIONS = [
   'file:content',
   'editor:access',
   'article:content',
+  'catalog:content',
   'event:content',
   'product:content',
   'setting:content',

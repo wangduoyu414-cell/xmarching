@@ -29,6 +29,7 @@ interface Props {
   version: number;
   draftVersion?: number;
   disabled?: boolean;
+  readOnly?: boolean;
   onChanged: () => unknown;
 }
 interface Fields {
@@ -87,6 +88,7 @@ function EditorialDialog({
   version,
   draftVersion,
   disabled,
+  readOnly,
   onChanged,
   close,
 }: Props & { close: () => void }) {
@@ -155,10 +157,10 @@ function EditorialDialog({
     !!fields?.coverFileId &&
     cover.data?.id !== fields.coverFileId;
   const canPublish = article
-    ? can('article:publish')
+    ? !readOnly && can('article:publish')
     : can('page:publish') || (id === 'ABOUT_INTRO' && can('page:ABOUT_INTRO:publish'));
   const canWrite = article
-    ? can('article:write') || can('article:content')
+    ? !readOnly && (can('article:write') || can('article:content'))
     : can('page:write') || (id === 'ABOUT_INTRO' && can('page:ABOUT_INTRO:write'));
   const stale =
     state?.stale ||

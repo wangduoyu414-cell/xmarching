@@ -221,17 +221,28 @@ export class LiveSessionDto extends PlanRecordDto {
   replayLessonId?: string;
 }
 
+export class LiveJoinQueryDto {
+  @ApiPropertyOptional({
+    enum: ['COURSEWARE', 'RTC'],
+    description:
+      'COURSEWARE skips media credentials. RTC requires an available provider. Omit to use the configured provider, including OFF.',
+  })
+  @IsOptional()
+  @IsIn(['COURSEWARE', 'RTC'])
+  mode?: 'COURSEWARE' | 'RTC';
+}
+
 export class LiveJoinDto {
   @ApiProperty({ type: 'string', maxLength: 64 })
   sessionId!: string;
-  @ApiProperty({ enum: ['MOCK', 'TRTC'] })
-  provider!: 'MOCK' | 'TRTC';
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  sdkAppId!: string;
+  @ApiProperty({ enum: ['OFF', 'MOCK', 'TRTC'] })
+  provider!: 'OFF' | 'MOCK' | 'TRTC';
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  sdkAppId?: string;
   @ApiProperty({ type: 'string', maxLength: 200 })
   userId!: string;
-  @ApiProperty({ type: 'string', maxLength: 1024 })
-  userSig!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 1024 })
+  userSig?: string;
   @ApiPropertyOptional({
     type: 'string',
     maxLength: 1024,
@@ -239,10 +250,10 @@ export class LiveJoinDto {
       'TRTC room-scoped permission ticket; pass with string roomId when joining or changing SDK role.',
   })
   privateMapKey?: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
-  roomId!: string;
-  @ApiProperty({ type: 'string', maxLength: 200, format: 'date-time' })
-  expiresAt!: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200 })
+  roomId?: string;
+  @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
+  expiresAt?: string;
   @ApiProperty({ enum: ['HOST', 'ASSISTANT', 'GUEST', 'VIEWER'] })
   role!: 'HOST' | 'ASSISTANT' | 'GUEST' | 'VIEWER';
   @ApiPropertyOptional() cdnUrl?: string;

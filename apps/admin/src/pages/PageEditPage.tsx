@@ -90,7 +90,14 @@ function PageEditPageWorkspace() {
   const [activeLocale, setActiveLocale] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publishSnapshot, setPublishSnapshot] = useState<ContentPage | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, showBusy] = useState(false);
+  const saving = useRef(false);
+  const setBusy = (value: boolean) => {
+    saving.current = value;
+    showBusy(value);
+  };
+  const [uploading, setUploading] = useState(false);
+  const locked = busy || uploading;
   const dirtyRef = useRef(false);
   const [dirty, setDirtyState] = useState(false);
   const setDirty = useCallback((value: boolean) => {
@@ -109,7 +116,7 @@ function PageEditPageWorkspace() {
     queryFn: () =>
       call(() => client.GET('/api/admin/v1/pages/{key}', { params: { path: { key } } })),
   });
-  const [page, acceptSnapshot] = useEditorSnapshot(editorScope, pageQuery.data, dirty);
+  const [page, acceptSnapshot] = useEditorSnapshot(editorScope, pageQuery.data, dirty || locked);
   const versions = useQuery({
     queryKey: ['content-page', key, 'versions'],
     queryFn: () =>
@@ -133,24 +140,31 @@ function PageEditPageWorkspace() {
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirtyRef.current && currentLocation.pathname !== nextLocation.pathname,
+      (dirtyRef.current || uploading || saving.current) &&
+      currentLocation.pathname !== nextLocation.pathname,
   );
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    modal.confirm({
+    if (locked) {
+      message.info(pick(['操作进行中，请稍后再离开。', 'Wait for this operation to finish.']));
+      blocker.reset();
+      return;
+    }
+    const confirm = modal.confirm({
       title: t('content.leaveTitle'),
       content: t('content.leaveConfirm'),
       okText: t('content.leave'),
       onOk: () => blocker.proceed(),
       onCancel: () => blocker.reset(),
     });
-  }, [blocker, modal, t]);
+    return () => confirm.destroy();
+  }, [blocker, locked, message, modal, pick, t]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !locked) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, locked]);
 
   const currentDraft = Form.useWatch([], form) as unknown as Record<string, unknown> | undefined;
   const requiresConsent = Form.useWatch('requiresConsent', form);
@@ -183,7 +197,7 @@ function PageEditPageWorkspace() {
   };
 
   const save = async (): Promise<ContentPage | null> => {
-    if (!page || !canWrite) return null;
+    if (!page || !canWrite || locked) return null;
     try {
       await form.validateFields();
     } catch (failure) {
@@ -218,7 +232,7 @@ function PageEditPageWorkspace() {
     }
   };
 
-  const saved = async () => (dirty ? save() : page);
+  const saved = async () => (locked ? null : dirty ? save() : page);
   const saveDraft = async () => {
     if (await save()) {
       if (fromDaily) back();
@@ -291,7 +305,7 @@ function PageEditPageWorkspace() {
       onBack={back}
       backIcon={<ArrowLeftOutlined />}
     >
-      {dirty && page && pageQuery.data && pageQuery.data.version > page.version && (
+      {!locked && dirty && page && pageQuery.data && pageQuery.data.version > page.version && (
         <EditorVersionNotice reload={reloadLatest} />
       )}
       <Row gutter={24}>
@@ -306,7 +320,7 @@ function PageEditPageWorkspace() {
               <LocaleTabs
                 locales={locales}
                 value={locale}
-                onChange={setActiveLocale}
+                onChange={locked ? () => {} : setActiveLocale}
                 status={page.translationStatus as Record<string, TranslationStatus>}
               />
               {locales.map((item) => (
@@ -329,7 +343,15 @@ function PageEditPageWorkspace() {
                       item.isDefault ? [{ required: true, message: t('common.required') }] : []
                     }
                   >
-                    <RichTextEditor disabled={!canWrite || busy} minHeight={480} />
+                    {item.code === locale ? (
+                      <RichTextEditor
+                        onBusy={setUploading}
+                        disabled={!canWrite || busy}
+                        minHeight={480}
+                      />
+                    ) : (
+                      <Input.TextArea />
+                    )}
                   </Form.Item>
                 </div>
               ))}
@@ -342,7 +364,7 @@ function PageEditPageWorkspace() {
                 extra={t('pages.requiresConsentHint')}
                 style={{ marginBottom: 0 }}
               >
-                <Switch disabled={!can('page:write')} />
+                <Switch disabled={!can('page:write') || busy} />
               </Form.Item>
             </Card>
           </Form>
@@ -363,29 +385,34 @@ function PageEditPageWorkspace() {
                   <Alert type="warning" showIcon message={t('pages.unpublishedHint')} />
                 )}
                 {canWrite && (
-                  <Button block loading={busy} onClick={() => void saveDraft()}>
+                  <Button block disabled={locked} loading={busy} onClick={() => void saveDraft()}>
                     {fromDaily
                       ? pick(['保存草稿并返回', 'Save draft and return'])
                       : t('pages.saveDraft')}
                   </Button>
                 )}
                 {fromDaily && (
-                  <Button block disabled={busy} onClick={back}>
+                  <Button block disabled={locked} onClick={back}>
                     {dirty ? t('common.cancel') : pick(['返回日常编辑', 'Back to daily editing'])}
                   </Button>
                 )}
-                <Button block disabled={busy} onClick={() => void preview()}>
+                <Button block disabled={locked} onClick={() => void preview()}>
                   {t('common.preview')}
                 </Button>
                 <EditorialActions
                   kind="page"
                   id={key}
                   version={page.version}
-                  disabled={dirty || busy}
+                  disabled={dirty || locked}
                   onChanged={() => Promise.all([reloadLatest(), versions.refetch()])}
                 />
                 {canPublish && (
-                  <Button type="primary" block disabled={busy} onClick={() => void startPublish()}>
+                  <Button
+                    type="primary"
+                    block
+                    disabled={locked}
+                    onClick={() => void startPublish()}
+                  >
                     {t('pages.publish')}
                   </Button>
                 )}
@@ -408,7 +435,7 @@ function PageEditPageWorkspace() {
               language={locale}
               draft={currentDraft}
               dirty={dirty}
-              onSelectLanguage={setActiveLocale}
+              onSelectLanguage={locked ? undefined : setActiveLocale}
               onRefresh={pageQuery.refetch}
             />
             <Card title={t('pages.history')} size="small">

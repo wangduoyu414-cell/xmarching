@@ -199,6 +199,9 @@ function ActivityEnrollments() {
               {item.rejectReason && (
                 <span className="mt-1 block text-sm text-accent">{item.rejectReason}</span>
               )}
+              {item.refundStatus === 'REFUND_PENDING' && (
+                <span className="mt-1 block text-sm text-accent">{te('refundPending')}</span>
+              )}
             </span>
             <span className="flex items-center justify-between gap-3 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
               <StatusStamp tone={ENTRY_STAMP[item.status]}>

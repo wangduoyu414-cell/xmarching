@@ -1,0 +1,39 @@
+.admin-header-link,
+.admin-header-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.admin-header-link {
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 40px;
+}
+
+.admin-header-account {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-header-name {
+  max-width: 16vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 767px) {
+  .admin-header-link,
+  .admin-header-account {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 18px;
+  }
+}

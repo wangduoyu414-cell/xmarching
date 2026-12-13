@@ -1,6 +1,6 @@
 /**
  * 学堂直播（09 §4.2、WP2.9 / FR-56）：直播课表与场次详情。
- * 时间一律按北京时间（Asia/Shanghai）展示。服务端入场票据有 MOCK 与 TRTC 两种结构，
+ * 时间一律按北京时间（Asia/Shanghai）展示。课件课堂用 OFF 入场回执，音视频票据有 MOCK 与 TRTC 两种结构，
  * 音视频适配层默认关闭，见 LIVE_AV_ENABLED。
  */
 import { useQuery } from '@tanstack/react-query';
@@ -34,7 +34,7 @@ export function liveModeLabel(
   provider: LiveJoin['provider'],
   avEnabled: boolean = LIVE_AV_ENABLED,
 ): string {
-  if (!avEnabled) return '同步课堂（无音视频）';
+  if (!avEnabled || provider === 'OFF') return '同步课堂（无音视频）';
   return provider === 'MOCK' ? '演练互动通道' : '实时音视频';
 }
 

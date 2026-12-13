@@ -1,3 +1,5 @@
+import { useDailyLeave } from '../content/useDailyLeave';
+import { useContentLocales } from '../content/content';
 import { useRef, useState, type PointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,13 +34,17 @@ const path = { key: 'homeHero' };
 const read = () => call(() => client.GET('/api/admin/v1/settings/{key}', { params: { path } }));
 
 export function HomeHeroPage() {
-  const { pick, locale } = useI18n(),
+  const { pick } = useI18n(),
     { can } = useAuth(),
     { message, modal } = App.useApp();
   const { token } = theme.useToken(),
     cache = useQueryClient(),
     error = useApiErrorHandler();
   const q = useQuery({ queryKey: ['homeHero'], queryFn: read });
+  const { locales, defaultLocale } = useContentLocales();
+  const [selectedLang, selectLang] = useState(''),
+    [advanced, toggleAdvanced] = useState(false);
+  const locale = locales.some((l) => l.code === selectedLang) ? selectedLang : defaultLocale;
   const [draft, setDraft] = useState<Hero>(),
     [version, setVersion] = useState(0);
   const [imageUrl, setImageUrl] = useState<string>(),
@@ -52,6 +58,8 @@ export function HomeHeroPage() {
     dragging = useRef<number | undefined>(undefined);
   const stored = q.data?.value as Hero | undefined;
   const value = draft ?? stored;
+  const changed = !!draft && JSON.stringify(stored) !== JSON.stringify(draft);
+  const leave = useDailyLeave(changed, busy);
   const url = draft
     ? imageUrl
     : stored?.imageFileId
@@ -98,6 +106,7 @@ export function HomeHeroPage() {
   };
   const begin = () => {
     if (!q.data || !stored) return;
+    toggleAdvanced(false);
     setDraft(structuredClone(stored));
     setVersion(q.data.version);
     setImageUrl(stored.imageFileId ? q.data.imageUrls?.[stored.imageFileId] : undefined);
@@ -148,6 +157,7 @@ export function HomeHeroPage() {
           guard: { ...center },
         },
       });
+      toggleAdvanced(true);
       setImageUrl(uploaded.url ?? undefined);
       select(undefined);
       setRemoved(undefined);
@@ -207,7 +217,7 @@ export function HomeHeroPage() {
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Typography.Paragraph type="secondary">
           {pick([
-            '换图后重新标定。选择操作后在图上点选；队员点可拖动，也可用方向键或下方数字调整。未配置图片时官网使用内置插画。',
+            '换图后重新标定。选择操作后在图上点选；队员点可拖动，也可用方向键或下方数字调整。未配置主图时，优先使用官网图文的看台默认背景，再回退到内置插画。',
             'Recalibrate after replacing the image. Click to add points; drag performers or use arrow keys and numeric fields. Without an image, the website uses its built-in illustration.',
           ])}
         </Typography.Paragraph>
@@ -222,11 +232,24 @@ export function HomeHeroPage() {
               <Button loading={busy}>{pick(['上传主图', 'Upload illustration'])}</Button>
             </Upload>
             <Button disabled={busy} onClick={() => update({ imageFileId: null })}>
-              {pick(['使用内置插画', 'Use built-in illustration'])}
+              {pick(['改用备用背景', 'Use fallback background'])}
             </Button>
           </Space>
         )}
-        {value.imageFileId && url ? (
+        {value.imageFileId && url && (
+          <Button onClick={() => toggleAdvanced(!advanced)} aria-expanded={advanced}>
+            {advanced
+              ? pick(['收起标定', 'Hide calibration'])
+              : pick(['人物与镜头标定', 'Calibrate performers and cameras'])}
+          </Button>
+        )}
+        {value.imageFileId && url && !advanced ? (
+          <img
+            src={url}
+            alt={value.caption[locale] || pick(['当前主图', 'Current image'])}
+            style={{ width: '100%', maxHeight: 420, objectFit: 'contain' }}
+          />
+        ) : value.imageFileId && url ? (
           <Row gutter={[token.marginLG, token.marginLG]}>
             <Col xs={24} lg={15}>
               <Space wrap style={{ marginBottom: token.marginSM }}>
@@ -495,9 +518,18 @@ export function HomeHeroPage() {
             </Col>
           </Row>
         ) : (
-          <Empty description={pick(['使用官网内置插画', 'Using the built-in illustration'])} />
+          <Empty
+            description={pick(['使用官网备用背景或内置插画', 'Using the built-in illustration'])}
+          />
         )}
         <Form layout="vertical">
+          <Select
+            aria-label={pick(['内容语言', 'Language'])}
+            style={{ minWidth: 160, marginBottom: 10 }}
+            value={locale}
+            onChange={selectLang}
+            options={locales.map((l) => ({ value: l.code, label: l.name }))}
+          />
           <Form.Item label={pick(['画面说明（当前语言）', 'Caption (current language)'])}>
             <Input
               maxLength={500}
@@ -509,10 +541,27 @@ export function HomeHeroPage() {
         </Form>
         {draft && (
           <Space>
-            <Button type="primary" loading={busy} onClick={save}>
-              {pick(['保存主图配置', 'Save hero settings'])}
+            <Button
+              type="primary"
+              loading={busy}
+              disabled={!changed || !locales.length}
+              onClick={() =>
+                modal.confirm({
+                  title: pick([
+                    '确认更新官网主图与标定？',
+                    'Update the live image and calibration?',
+                  ]),
+                  content: pick([
+                    '当前图片、队员坐标和镜头将一起生效。',
+                    'The image, performers and camera positions change together.',
+                  ]),
+                  onOk: save,
+                })
+              }
+            >
+              {pick(['核对并更新主图', 'Save hero settings'])}
             </Button>
-            <Button disabled={busy} onClick={() => setDraft(undefined)}>
+            <Button disabled={busy} onClick={() => leave(() => setDraft(undefined))}>
               {pick(['放弃修改', 'Discard changes'])}
             </Button>
           </Space>

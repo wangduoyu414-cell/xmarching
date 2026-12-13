@@ -237,6 +237,10 @@ export class EventDraftViewDto extends EventDraftVersionDto {
   @ApiProperty({ type: ContentFileRefDto, nullable: true }) cover!: ContentFileRefDto | null;
 }
 export class AdminEventQueryDto extends CatalogQueryDto {
+  @ApiPropertyOptional({ enum: ['REVIEW'], description: 'Pending editorial review' })
+  @IsOptional()
+  @IsIn(['REVIEW'])
+  queue?: 'REVIEW';
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
   @ApiPropertyOptional({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] })
   @IsOptional()

@@ -31,4 +31,14 @@ export function useDailyLeave(dirty: boolean, busy: boolean) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [blocked]);
+  return (leave: () => void) => {
+    if (busy) return;
+    if (!dirty) return leave();
+    modal.confirm({
+      title: pick(['放弃未保存的修改？', 'Discard unsaved changes?']),
+      okText: pick(['放弃修改', 'Discard']),
+      cancelText: pick(['继续编辑', 'Keep editing']),
+      onOk: leave,
+    });
+  };
 }

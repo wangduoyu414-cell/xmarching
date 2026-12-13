@@ -9,7 +9,7 @@ import { ViewCounter } from '@/components/learning/ViewCounter';
 import { SceneCsButton } from '@/components/SceneCsButton';
 import type { AppLocale } from '@/i18n/routing';
 import { getArticle, getCustomerServices, getSite } from '@/lib/api';
-import { alternateLanguages, shareCard } from '@/lib/seo';
+import { alternateLanguages, detailMetadata } from '@/lib/seo';
 
 type Props = {
   params: Promise<{ locale: AppLocale; slug: string }>;
@@ -27,13 +27,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ),
   );
   return {
-    title: article.seo.title || article.title,
-    description: article.seo.description || article.summary || undefined,
     alternates: { languages },
-    ...(await shareCard(
+    ...(await detailMetadata(
       locale,
       article.seo.title || article.title,
-      article.seo.description || article.summary || undefined,
+      article.seo.description,
+      article.summary,
       article.cover?.url,
       'article',
     )),

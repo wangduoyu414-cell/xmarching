@@ -579,6 +579,130 @@ test('first publication stages unapproved language, SEO and activity location ou
   expect(f.row().activity).toEqual({ location: { en: 'Here', fr: 'Hidden' }, quota: 10 });
 });
 
+test.each(['DRAFT', 'OFFLINE', 'SCHEDULED', 'PUBLISHED'] as const)(
+  'learning %s blocks daily publication, review, edits, restore, withdrawal and sorting',
+  async (status) => {
+    const f = fixture();
+    f.row().status = status;
+    f.category.channel = 'LEARNING';
+    const pair = { expectedVersion: 7, draftVersion: 0 };
+    const language = { ...pair, locale: 'en', token: 'x'.repeat(64) };
+    const denied = { code: 'FORBIDDEN' };
+    for (const time of [undefined, new Date(Date.now() + 60000).toISOString()])
+      await expect(f.service.publish('article', time, actor, publisher, 7)).rejects.toMatchObject(
+        denied,
+      );
+    await expect(f.service.action('article', 'offline', actor, publisher, 7)).rejects.toMatchObject(
+      denied,
+    );
+    await expect(
+      f.service.review('article', { ...language, approved: true }, publisher, actor),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      f.service.publishLocale('article', language, publisher, actor),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      f.service.restoreVersion('article', 'history', pair, editor, actor),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      f.service.save({ version: 7, title: { en: 'Edited' } }, editor, actor, 'article'),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      f.service.sort([{ id: 'article', sort: 1 }], actor, publisher),
+    ).rejects.toMatchObject(denied);
+    expect(f.article.update).not.toHaveBeenCalled();
+    expect(f.audit.write).not.toHaveBeenCalled();
+  },
+);
+
+test('withdrawal requires the reviewed news version and a full editor retains learning publication', async () => {
+  const f = fixture();
+  await expect(f.service.action('article', 'offline', actor, publisher)).rejects.toMatchObject({
+    code: 'VALIDATION_FAILED',
+  });
+  await expect(f.service.action('article', 'offline', actor, publisher, 6)).rejects.toMatchObject({
+    code: 'VERSION_CONFLICT',
+  });
+  await f.service.action('article', 'offline', actor, publisher, 7);
+  expect(f.row().status).toBe('OFFLINE');
+  f.category.channel = 'LEARNING';
+  const full = { ...publisher, permissions: [...publisher.permissions, 'article:write'] };
+  await f.service.publish('article', undefined, actor, full, 8);
+  expect(f.row().status).toBe('PUBLISHED');
+});
+
+test('withdrawing pending news archives the revision, resets approval and permits safe republication', async () => {
+  const f = fixture();
+  const draft = await f.service.saveDraft(
+    'article',
+    { baseVersion: 7, draftVersion: 0, fields: freshFields() },
+    editor,
+    actor,
+  );
+  await f.service.review(
+    'article',
+    { ...(await command(f, 'en')), approved: true },
+    publisher,
+    actor,
+  );
+  const withdrawn = await f.service.action('article', 'offline', actor, publisher, 7);
+  expect(withdrawn).toMatchObject({
+    status: 'OFFLINE',
+    hasDraft: false,
+    title: { en: 'Live title' },
+  });
+  const current = await f.service.editorial('article');
+  expect(current.stale).toBe(false);
+  expect(current.draftVersion).toBe(draft.draftVersion + 1);
+  expect(current.languages.find((l) => l.locale === 'en')?.status).toBe('PENDING');
+  const history = await f.service.versions('article');
+  const revision = history.find((entry) => entry.revision)!;
+  expect(revision.fields.title.en).toBe('Revised title');
+  const published = await f.service.publish(
+    'article',
+    undefined,
+    actor,
+    publisher,
+    withdrawn.version,
+  );
+  expect(published).toMatchObject({
+    status: 'PUBLISHED',
+    hasDraft: false,
+    title: { en: 'Live title' },
+  });
+  await expect(f.service.applyDraft('article', draft, publisher, actor)).rejects.toMatchObject({
+    code: 'VERSION_CONFLICT',
+  });
+  await f.service.restoreVersion(
+    'article',
+    revision.id,
+    { expectedVersion: published.version, draftVersion: current.draftVersion },
+    editor,
+    actor,
+  );
+  expect((await f.service.draft('article')).fields.title.en).toBe('Revised title');
+  expect(f.row().title).toEqual({ en: 'Live title' });
+});
+
+test('combined daily permissions cannot patch scheduled news until it is withdrawn', async () => {
+  const f = fixture();
+  f.row().status = 'SCHEDULED';
+  const combined = { ...editor, permissions: [...editor.permissions, ...publisher.permissions] };
+  await expect(
+    f.service.save({ version: 7, title: { en: 'Bypass' } }, combined, actor, 'article'),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  expect(f.article.update).not.toHaveBeenCalled();
+  const withdrawn = await f.service.action('article', 'offline', actor, combined, 7);
+  expect(withdrawn).toMatchObject({ status: 'OFFLINE', scheduledAt: null });
+  const saved = await f.service.save(
+    { version: withdrawn.version, title: { en: 'Reviewed' } },
+    combined,
+    actor,
+    'article',
+  );
+  expect(saved.title).toEqual({ en: 'Reviewed' });
+});
+
 test('daily publishers cannot approve or release a restricted learning revision', async () => {
   const f = fixture();
   await f.service.saveDraft(
@@ -589,6 +713,13 @@ test('daily publishers cannot approve or release a restricted learning revision'
   );
   f.category.channel = 'LEARNING';
   const input = await command(f, 'en');
+  const versions = { baseVersion: 7, draftVersion: 1 };
+  await expect(f.service.applyDraft('article', versions, publisher, actor)).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await expect(f.service.discardDraft('article', versions, editor, actor)).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
   await expect(
     f.service.review('article', { ...input, approved: true }, publisher, actor),
   ).rejects.toMatchObject({ code: 'FORBIDDEN' });

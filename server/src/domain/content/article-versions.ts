@@ -36,7 +36,8 @@ export function readSnapshot(version: ArticleVersion) {
   const { snapshot: _snapshot, articleId: _articleId, ...metadata } = version;
   const draft = readArticleDraft(row).fields;
   const revision =
-    !!draft && ['draft.save', 'draft.restore', 'translation.draft'].includes(version.action);
+    !!draft &&
+    ['baseline', 'draft.save', 'draft.restore', 'translation.draft'].includes(version.action);
   return {
     ...metadata,
     status: row.status,

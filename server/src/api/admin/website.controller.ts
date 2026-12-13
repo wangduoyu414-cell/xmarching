@@ -7,6 +7,7 @@ import type { HttpRequest } from '../../common/http';
 import { WebsiteContent } from '../../domain/site/website';
 import {
   WebsiteFieldDto,
+  WebsiteEventDto,
   WebsiteFileReferenceDto,
   WebsiteRevisionDto,
   WebsiteWriteDto,
@@ -22,6 +23,12 @@ export class AdminWebsiteController {
   @ApiDataResponse(WebsiteFieldDto, { array: true })
   list(@Param('locale') locale: string, @Req() req: HttpRequest) {
     return this.website.list(locale, req.principal!);
+  }
+  @Get(':locale/partner-events')
+  @RequireAnyPermissions('setting:write', 'setting:content', 'website:publish')
+  @ApiDataResponse(WebsiteEventDto, { array: true })
+  partnerEvents(@Param('locale') locale: string) {
+    return this.website.partnerEvents(locale);
   }
   @Get('files/:fileId/references')
   @RequireAnyPermissions('setting:write', 'setting:content', 'website:publish')

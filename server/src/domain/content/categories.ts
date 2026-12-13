@@ -57,7 +57,7 @@ export class ArticleCategories {
     const [rows, total] = await Promise.all([
       this.db.client.articleCategory.findMany({
         where,
-        orderBy: parseSort(q.sort, ['sort'], 'sort'),
+        orderBy: [...parseSort(q.sort, ['sort'], 'sort'), { code: 'asc' }],
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
       }),

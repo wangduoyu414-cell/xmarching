@@ -1,4 +1,6 @@
 import { ArticleDraftDialog } from '../content/ArticleDraftDialog';
+import type { DialogStatus } from '../content/useDialogLeave';
+import { articleAccess, withdrawalRevisionHint } from '../content/articleAccess';
 import { EditorialActions } from '../content/EditorialActions';
 import { focusEditorialError } from '../content/editorial-errors';
 import { EditorVersionNotice } from '../content/EditorVersionNotice';
@@ -33,7 +35,7 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, client, MAX_PAGE_SIZE } from '../api';
 import { useAuth } from '../auth';
 import {
@@ -52,7 +54,8 @@ import { StatusTag } from '../content/StatusTag';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { formatDateTime } from '../utils';
-import { useArticleCategories } from './ArticlesPage';
+import { useArticleCategories } from '../content/articleCategories';
+import { articleReturnPath } from '../content/articleNavigation';
 
 interface FormValues {
   title: LText;
@@ -164,10 +167,16 @@ function ArticleEditPageWorkspace() {
   const { can, me } = useAuth();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const returnPath = articleReturnPath(search.get('from'), can);
+  const fromDaily = returnPath !== '/articles/list';
+  const back = () => void navigate(returnPath, { replace: fromDaily });
+  const backLabel = fromDaily
+    ? pick(['返回日常编辑', 'Back to daily editing'])
+    : t('articles.backToList');
   const queryClient = useQueryClient();
   const handleError = useApiErrorHandler();
   const { locales, defaultLocale, loading: localesLoading } = useContentLocales();
-  const categories = useArticleCategories();
   const [form] = Form.useForm<FormValues>();
   const [activeLocale, setActiveLocale] = useState<string | null>(null);
   // 是否有没保存的修改。离开页面的拦截在导航那一刻读取，要用 ref 拿到最新值
@@ -177,13 +186,16 @@ function ArticleEditPageWorkspace() {
     dirtyRef.current = value;
     setDirtyState(value);
   }, []);
-  const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const busy = submitting || uploading;
+  const savedPath = useRef<string | null>(null);
   const [seoOpen, setSeoOpen] = useState<string | undefined>();
   const [revisionOpen, setRevisionOpen] = useState(false);
+  const [revisionStatus, reportStatus] = useState<DialogStatus>('idle');
   const [scheduling, setScheduling] = useState(false);
   const [scheduleAt, setScheduleAt] = useState<Dayjs | null>(null);
   const hasWrite = can('article:write');
-  const canPublish = can('article:publish');
   const locale = activeLocale ?? defaultLocale;
   const owner = navigationOwner(me);
   const editorScope = owner + ':' + (id ?? 'new');
@@ -194,7 +206,20 @@ function ArticleEditPageWorkspace() {
       call(() => client.GET('/api/admin/v1/articles/{id}', { params: { path: { id: id! } } })),
     enabled: !!id,
   });
-  const [article, acceptSnapshot] = useEditorSnapshot(editorScope, articleQuery.data, dirty);
+  const [article, acceptSnapshot] = useEditorSnapshot(
+    editorScope,
+    articleQuery.data,
+    dirty || busy || revisionStatus !== 'idle',
+  );
+  const categories = useArticleCategories(
+    hasWrite ? 'all' : article ? { code: article.categoryCode } : undefined,
+  );
+  const { canPublish, canRevise } = articleAccess(
+    can,
+    categories.data?.find((item) => item.code === article?.categoryCode)?.channel,
+  );
+  const canOpenRevision =
+    article?.status === 'PUBLISHED' && (canRevise || (canPublish && article.hasDraft));
   const canWrite =
     !article?.hasDraft &&
     hasWrite &&
@@ -229,26 +254,38 @@ function ArticleEditPageWorkspace() {
   }, [id, form]);
 
   // 有没保存的修改时，离开页面先确认
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirtyRef.current && currentLocation.pathname !== nextLocation.pathname,
-  );
+  const leaveLocked = busy || revisionStatus === 'busy';
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    // Creating a new article replaces this route with the saved article's editor.
+    if (savedPath.current === nextLocation.pathname) return false;
+    return (
+      leaveLocked ||
+      revisionStatus === 'dirty' ||
+      (dirtyRef.current && currentLocation.pathname !== nextLocation.pathname)
+    );
+  });
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    modal.confirm({
+    if (leaveLocked) {
+      message.info(pick(['操作进行中，请稍后再离开。', 'Wait for this operation to finish.']));
+      blocker.reset();
+      return;
+    }
+    const confirmation = modal.confirm({
       title: t('content.leaveTitle'),
       content: t('content.leaveConfirm'),
       okText: t('content.leave'),
       onOk: () => blocker.proceed(),
       onCancel: () => blocker.reset(),
     });
-  }, [blocker, modal, t]);
+    return () => confirmation.destroy();
+  }, [blocker, modal, t, leaveLocked, message, pick]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !busy && revisionStatus === 'idle') return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, busy, revisionStatus]);
 
   const currentDraft = Form.useWatch([], form) as unknown as Record<string, unknown> | undefined;
   const categoryCode = Form.useWatch('categoryCode', form);
@@ -280,9 +317,12 @@ function ArticleEditPageWorkspace() {
 
   /** 校验并保存；校验不通过时切到出错的语言。返回保存后的文章，失败返回 null */
   const save = async (): Promise<Article | null> => {
+    if (busy || !canWrite) return null;
+    setSubmitting(true);
     try {
       await form.validateFields();
     } catch (failure) {
+      setSubmitting(false);
       focusEditorialError(form, failure, locales, setActiveLocale, setSeoOpen);
       message.error(t('content.fixErrors'));
       return null;
@@ -322,7 +362,6 @@ function ArticleEditPageWorkspace() {
       // 列表排序由置顶和发布时间决定，这里保持原值
       sort: article?.sort ?? 0,
     };
-    setBusy(true);
     try {
       const saved = article
         ? await call(() =>
@@ -336,23 +375,29 @@ function ArticleEditPageWorkspace() {
       acceptSnapshot(saved);
       setDirty(false);
       message.success(t('common.saved'));
-      if (!article) navigate(`/articles/list/${saved.id}`, { replace: true });
+      if (!article) {
+        savedPath.current = `/articles/list/${saved.id}`;
+        void navigate(savedPath.current, { replace: true });
+      }
       return saved;
     } catch (error) {
       showError(error);
       return null;
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
   /** 预览、发布前先保存未保存的修改 */
-  const saved = async (): Promise<Article | null> => (dirty || !article ? save() : article);
+  const saved = async (): Promise<Article | null> => {
+    if (busy) return null;
+    return dirty || !article ? save() : article;
+  };
 
   const runAction = async (action: (current: Article) => Promise<unknown>, done: string) => {
     const current = await saved();
     if (!current) return;
-    setBusy(true);
+    setSubmitting(true);
     try {
       await action(current);
       message.success(done);
@@ -360,7 +405,7 @@ function ArticleEditPageWorkspace() {
     } catch (error) {
       showError(error);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -372,7 +417,7 @@ function ArticleEditPageWorkspace() {
       width: 760,
       content: <TranslationReadiness kind="ARTICLE" record={current} publication />,
       onOk: async () => {
-        setBusy(true);
+        setSubmitting(true);
         try {
           await call(() =>
             client.POST('/api/admin/v1/articles/{id}/publish', {
@@ -389,7 +434,7 @@ function ArticleEditPageWorkspace() {
           showError(error);
           throw error;
         } finally {
-          setBusy(false);
+          setSubmitting(false);
         }
       },
     });
@@ -398,13 +443,16 @@ function ArticleEditPageWorkspace() {
   const offline = () =>
     modal.confirm({
       title: t('content.offline'),
-      content: t('articles.offlineConfirm', { title: pickText(article?.title, defaultLocale) }),
+      content:
+        t('articles.offlineConfirm', { title: pickText(article?.title, defaultLocale) }) +
+        (article?.hasDraft ? ' ' + pick(withdrawalRevisionHint) : ''),
       onOk: () =>
         runAction(
           (current) =>
             call(() =>
               client.POST('/api/admin/v1/articles/{id}/offline', {
                 params: { path: { id: current.id } },
+                body: { expectedVersion: current.version },
               }),
             ),
           t('content.offlined'),
@@ -421,9 +469,7 @@ function ArticleEditPageWorkspace() {
       <Result
         status="404"
         title={t('articles.notFound')}
-        extra={
-          <Button onClick={() => navigate('/articles/list')}>{t('articles.backToList')}</Button>
-        }
+        extra={<Button onClick={back}>{backLabel}</Button>}
       />
     );
   if (localesLoading || (id && !article)) return <Skeleton active style={{ padding: 24 }} />;
@@ -434,12 +480,17 @@ function ArticleEditPageWorkspace() {
   return (
     <PageContainer
       title={article ? pickText(article.title, defaultLocale) : t('articles.create')}
-      onBack={() => navigate('/articles/list')}
+      onBack={back}
       backIcon={<ArrowLeftOutlined />}
     >
-      {dirty && article && articleQuery.data && articleQuery.data.version > article.version && (
-        <EditorVersionNotice reload={reloadLatest} />
-      )}
+      {categories.isError && <Alert type="error" showIcon message={categories.error.message} />}
+      {!busy &&
+        dirty &&
+        article &&
+        articleQuery.data &&
+        articleQuery.data.version > article.version && (
+          <EditorVersionNotice reload={reloadLatest} />
+        )}
       {hasWrite && !canWrite && (
         <Alert
           type="info"
@@ -507,7 +558,7 @@ function ArticleEditPageWorkspace() {
                       item.isDefault ? [{ required: true, message: t('common.required') }] : []
                     }
                   >
-                    <RichTextEditor disabled={!canWrite || busy} />
+                    <RichTextEditor disabled={!canWrite || busy} onBusy={setUploading} />
                   </Form.Item>
                   {hasActivity && (
                     <Form.Item
@@ -573,7 +624,13 @@ function ArticleEditPageWorkspace() {
                       <Alert type="info" showIcon message={t('articles.liveHint')} />
                     )}
                     {canWrite && (
-                      <Button type="primary" block loading={busy} onClick={() => void save()}>
+                      <Button
+                        type="primary"
+                        block
+                        disabled={busy}
+                        loading={submitting}
+                        onClick={() => void save()}
+                      >
                         {t('common.save')}
                       </Button>
                     )}
@@ -587,22 +644,24 @@ function ArticleEditPageWorkspace() {
                     {article && (
                       <EditorialActions
                         kind="article"
+                        readOnly={!canPublish && !canRevise}
                         id={article.id}
                         version={article.version}
                         disabled={dirty || busy}
                         onChanged={reloadLatest}
                       />
                     )}
-                    {article && status === 'PUBLISHED' && (
+                    {article && canOpenRevision && (
                       <Button block disabled={dirty || busy} onClick={() => setRevisionOpen(true)}>
                         {article.hasDraft
                           ? pick(['打开待审改稿', 'Open revision'])
                           : pick(['另存改稿', 'Edit revision'])}
                       </Button>
                     )}
-                    {article && revisionOpen && (
+                    {article && canOpenRevision && revisionOpen && (
                       <ArticleDraftDialog
                         id={article.id}
+                        reportStatus={reportStatus}
                         close={() => {
                           setRevisionOpen(false);
                           void reloadLatest();
@@ -624,6 +683,11 @@ function ArticleEditPageWorkspace() {
                         {t('content.offline')}
                       </Button>
                     )}
+                    {fromDaily && (
+                      <Button block disabled={busy} onClick={back}>
+                        {backLabel}
+                      </Button>
+                    )}
                     {article && (
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         {t('content.lastUpdated', {
@@ -640,8 +704,8 @@ function ArticleEditPageWorkspace() {
                   language={locale}
                   draft={currentDraft}
                   dirty={dirty}
-                  onSelectLanguage={setActiveLocale}
-                  onRefresh={articleQuery.refetch}
+                  onSelectLanguage={busy ? undefined : setActiveLocale}
+                  onRefresh={busy ? undefined : articleQuery.refetch}
                 />
               </ConfigProvider>
               <Card title={t('articles.settings')} size="small">
@@ -675,7 +739,7 @@ function ArticleEditPageWorkspace() {
                     placement="article"
                     savedId={article?.coverFileId?.id ?? null}
                     hint={t('articles.coverHint')}
-                    onBusy={setBusy}
+                    onBusy={setUploading}
                   />
                 </Form.Item>
                 <Form.Item name="tags" label={t('articles.tags')} extra={t('articles.tagsHint')}>
@@ -794,7 +858,7 @@ function ArticleEditPageWorkspace() {
       <Modal
         title={t('content.schedule')}
         open={scheduling}
-        okButtonProps={{ disabled: !scheduleAt }}
+        okButtonProps={{ disabled: busy || !scheduleAt }}
         onCancel={() => setScheduling(false)}
         onOk={() => {
           setScheduling(false);

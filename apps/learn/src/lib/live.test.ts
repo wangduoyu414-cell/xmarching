@@ -33,6 +33,7 @@ describe('B11：学堂没有音视频能力时，直播间如实说明', () => {
 
   it('接入音视频后（开关打开）恢复原来的通道名称', () => {
     expect(liveModeLabel('MOCK', true)).toBe('演练互动通道');
+    expect(liveModeLabel('OFF', true)).toBe('同步课堂（无音视频）');
     expect(liveModeLabel('TRTC', true)).toBe('实时音视频');
   });
 

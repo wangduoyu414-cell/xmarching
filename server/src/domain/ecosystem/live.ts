@@ -29,6 +29,7 @@ import {
   LiveQueryDto,
   LiveListQueryDto,
   LiveAttendanceInputDto,
+  LiveJoinQueryDto,
   LiveMicInputDto,
   LivePresentationInputDto,
   LiveModerationDto,
@@ -451,7 +452,7 @@ export class Live implements OnApplicationBootstrap {
     if (action !== 'start') await this.applyRtc({ sessionId: id });
     return result;
   }
-  async join(p: Principal, id: string) {
+  async join(p: Principal, id: string, mode?: LiveJoinQueryDto['mode']) {
     return this.run(p, true, async (tx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
       const r = await this.readable(tx, p, id);
@@ -460,6 +461,8 @@ export class Live implements OnApplicationBootstrap {
         where: { sessionId_userId: { sessionId: id, userId: p.id } },
       });
       if (old?.micStatus === 'REMOVED') throw new BizException('FORBIDDEN');
+      if (mode === 'RTC' && this.providers.rtc.provider === 'OFF')
+        throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_OFF' });
       const limits = await this.limits(tx, id);
       const staff = await this.staff(tx, p, r);
       if (
@@ -470,7 +473,33 @@ export class Live implements OnApplicationBootstrap {
         })) >= limits.capacity
       )
         throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_CAPACITY' });
-      const a = await tx.liveAttendance.upsert({
+      const media = mode !== 'COURSEWARE' && this.providers.rtc.provider !== 'OFF';
+      const role: LiveRole = staff
+        ? r.hostUserId === p.id
+          ? 'HOST'
+          : 'ASSISTANT'
+        : media && old?.micStatus === 'ON'
+          ? 'GUEST'
+          : 'VIEWER';
+      const admission = { sessionId: id, userId: p.id, role };
+      const ticket = media
+        ? await this.providers.rtc.credentials({
+            ...admission,
+            ttlSeconds: Math.max(1, Math.min(300, Math.floor((+r.endAt - Date.now()) / 1000))),
+          })
+        : null;
+      if (
+        media &&
+        (!ticket ||
+          !ticket.sdkAppId ||
+          !ticket.userSig ||
+          ticket.roomId !== id ||
+          !(Date.parse(ticket.expiresAt) > Date.now()) ||
+          (ticket.provider === 'TRTC' && !ticket.privateMapKey) ||
+          (this.providers.rtc.provider === 'TRTC' && ticket.provider !== 'TRTC'))
+      )
+        throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_CREDENTIALS_INVALID' });
+      await tx.liveAttendance.upsert({
         where: { sessionId_userId: { sessionId: id, userId: p.id } },
         create: {
           id: ulid(),
@@ -482,24 +511,7 @@ export class Live implements OnApplicationBootstrap {
         },
         update: { lastSeenAt: new Date(), leftAt: null },
       });
-      const role: LiveRole = staff
-        ? r.hostUserId === p.id
-          ? 'HOST'
-          : 'ASSISTANT'
-        : a.micStatus === 'ON'
-          ? 'GUEST'
-          : 'VIEWER';
-      return {
-        sessionId: id,
-        userId: p.id,
-        role,
-        ...(await this.providers.rtc.credentials({
-          sessionId: id,
-          userId: p.id,
-          role,
-          ttlSeconds: Math.max(1, Math.min(300, Math.floor((+r.endAt - Date.now()) / 1000))),
-        })),
-      };
+      return { ...admission, ...(ticket ?? { provider: 'OFF' as const }) };
     });
   }
   private async limits(tx: GraphTx, id: string) {
@@ -602,6 +614,11 @@ export class Live implements OnApplicationBootstrap {
     const result = await this.run(p, true, async (tx) => {
       const r = await this.readable(tx, p, id);
       this.active(r);
+      if (
+        this.providers.rtc.provider === 'OFF' &&
+        ['REQUEST', 'INVITE', 'ACCEPT'].includes(input.action)
+      )
+        throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'RTC_OFF' });
       const who = input.userId ?? p.id,
         staff = await this.staff(tx, p, r);
       if ((who !== p.id || ['INVITE', 'REMOVE', 'RESTORE'].includes(input.action)) && !staff)
@@ -853,7 +870,9 @@ export class Live implements OnApplicationBootstrap {
           ...(cursor ? { id: { gt: cursor } } : {}),
           OR: [
             { status: 'LIVE', endAt: { lte: new Date() } },
-            { status: 'ENDED', courseId: { not: null }, replayLessonId: null },
+            ...(this.providers.rtc.provider === 'OFF'
+              ? []
+              : [{ status: 'ENDED', courseId: { not: null }, replayLessonId: null }]),
           ],
         },
         orderBy: { id: 'asc' },
@@ -870,6 +889,7 @@ export class Live implements OnApplicationBootstrap {
           info: Awaited<ReturnType<Providers['vod']['getVideoInfo']>>;
         }[] = [];
         if (
+          this.providers.rtc.provider !== 'OFF' &&
           snapshot?.status === 'ENDED' &&
           snapshot.courseId &&
           !snapshot.replayLessonId &&

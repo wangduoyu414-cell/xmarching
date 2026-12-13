@@ -8,6 +8,7 @@ import { webUrl } from '../config';
 import { openPreview, pickText, useContentLocales } from '../content/content';
 import { ImageUpload, PlacementPreview } from '../content/ImageUpload';
 import { TranslationReadiness } from '../content/TranslationReadiness';
+import { useDialogGuard, type ReportDialogStatus } from '../content/useDialogLeave';
 import { revisionTranslationRecord, translationFields } from '../content/translation-readiness';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
@@ -23,7 +24,13 @@ export function EventDraftTag() {
   return <Tag color="orange">{pick(['图文待审', 'Revision pending'])}</Tag>;
 }
 
-export function EventDraftDialog({ id, close }: { id: string; close: () => void }) {
+interface DialogProps {
+  id: string;
+  close: () => void;
+  reportStatus: ReportDialogStatus;
+}
+
+export function EventDraftDialog({ id, close, reportStatus }: DialogProps) {
   const { pick } = useI18n();
   const cache = useQueryClient();
   const queryKey = ['event-editorial-draft', id];
@@ -66,6 +73,7 @@ export function EventDraftDialog({ id, close }: { id: string; close: () => void 
       {...q.data}
       loading={q.isFetching}
       loadError={q.error?.message}
+      reportStatus={reportStatus}
       close={close}
       reload={reload}
       saved={(draft) => cache.setQueryData(queryKey, { live: q.data.live, draft })}
@@ -77,12 +85,14 @@ function Editor({
   draft,
   live,
   close,
+  reportStatus,
   reload,
   saved,
   loading,
   loadError,
 }: Snapshot & {
   close: () => void;
+  reportStatus: ReportDialogStatus;
   reload: () => Promise<void>;
   saved: (draft: Draft) => void;
   loading: boolean;
@@ -102,6 +112,7 @@ function Editor({
   const [uploading, setUploading] = useState(false);
   const [versionConflict, setVersionConflict] = useState(false);
   const busy = !!pending || uploading || loading;
+  const leave = useDialogGuard(reportStatus, dirty, busy);
   const conflict = versionConflict || live.version !== draft.eventVersion || !!loadError;
   const access = eventDraftAccess(can, draft, live, locales, { dirty, reviewing, conflict, busy });
   const edit = access.editable && !access.stale && !reviewing;
@@ -177,11 +188,6 @@ function Editor({
       okButtonProps: { danger: action === 'discard' },
       onOk: () => update(action),
     });
-  const leave = (next: () => void) => {
-    if (busy) return;
-    if (!dirty) return next();
-    modal.confirm({ title: pick(['放弃未保存修改？', 'Discard unsaved changes?']), onOk: next });
-  };
   const cover = draft.cover ? (
     <PlacementPreview placement="event" value={draft.cover} />
   ) : (
@@ -204,7 +210,7 @@ function Editor({
           <Button disabled={busy} onClick={() => leave(close)}>
             {pick(['关闭', 'Close'])}
           </Button>
-          <Button disabled={busy} onClick={() => leave(reload)}>
+          <Button disabled={busy} onClick={() => leave(reload, 'reload')}>
             {pick(['重新读取', 'Reload'])}
           </Button>
           {edit && (

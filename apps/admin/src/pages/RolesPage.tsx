@@ -16,7 +16,13 @@ import { useRef, useState } from 'react';
 import { call, client, type Role } from '../api';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
-import { PERMISSION_GROUPS } from '../permissions';
+import {
+  PERMISSION_GROUPS,
+  PERMISSIONS,
+  replacePermissions,
+  rolePermissionChange,
+  unknownPermissions,
+} from '../permissions';
 import { formatDateTime } from '../utils';
 import './roles.css';
 
@@ -38,23 +44,38 @@ function PermissionPicker({
   disabled?: boolean;
 }) {
   const { t, pick } = useI18n();
-  const selected = new Set(value);
-  const replaceGroup = (codes: string[], next: string[]) =>
-    onChange?.([...value.filter((code) => !codes.includes(code)), ...next]);
-  const allCodes = PERMISSION_GROUPS.flatMap((group) => group.items.map((item) => item.code));
+  const selected = new Set(disabled ? PERMISSIONS : value);
+  const replaceGroup = (codes: readonly string[], next: readonly string[]) =>
+    onChange?.(replacePermissions(value, codes, next));
+  const checkedCount = PERMISSIONS.filter((code) => selected.has(code)).length;
+  const unknown = unknownPermissions(value);
 
   return (
     <div className="permission-picker">
       <div className="permission-row permission-row-all">
         <Checkbox
           disabled={disabled}
-          checked={allCodes.every((code) => selected.has(code))}
-          indeterminate={value.length > 0 && !allCodes.every((code) => selected.has(code))}
-          onChange={(e) => onChange?.(e.target.checked ? allCodes : [])}
+          checked={checkedCount === PERMISSIONS.length}
+          indeterminate={checkedCount > 0 && checkedCount < PERMISSIONS.length}
+          onChange={(e) => replaceGroup(PERMISSIONS, e.target.checked ? PERMISSIONS : [])}
         >
           {t('roles.selectAll')}
         </Checkbox>
+        <span>
+          {checkedCount} / {PERMISSIONS.length}
+        </span>
       </div>
+      {unknown.length > 0 && !disabled && (
+        <Alert
+          type="warning"
+          showIcon
+          message={pick([
+            '以下权限在当前版本中不可编辑，保存时将保留',
+            'Unrecognized permissions will be preserved',
+          ])}
+          description={unknown.join(' · ')}
+        />
+      )}
       {PERMISSION_GROUPS.map((group) => {
         const codes = group.items.map((item) => item.code);
         const checked = codes.filter((code) => selected.has(code));
@@ -84,7 +105,7 @@ function PermissionPicker({
 
 export function RolesPage() {
   const { token } = theme.useToken();
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const { message, modal } = App.useApp();
   const handleError = useApiErrorHandler();
   const queryClient = useQueryClient();
@@ -112,7 +133,10 @@ export function RolesPage() {
     {
       title: t('roles.permissions'),
       dataIndex: 'permissions',
-      render: (_, row) => t('roles.permissionCount', { count: row.permissions.length }),
+      render: (_, row) =>
+        t('roles.permissionCount', {
+          count: row.code === 'SUPER_ADMIN' ? PERMISSIONS.length : row.permissions.length,
+        }),
     },
     {
       title: t('common.updatedAt'),
@@ -210,8 +234,36 @@ export function RolesPage() {
             : { permissions: [] }
         }
         onFinish={async (values) => {
+          if (!editing) return false;
           try {
             const description = values.description?.trim() || undefined;
+            const { permissions, removed } = rolePermissionChange(editing, values.permissions);
+            if (removed.length) {
+              const confirmed = await modal.confirm({
+                title: pick([
+                  `确认撤销 ${removed.length} 项权限？`,
+                  `Remove ${removed.length} permissions?`,
+                ]),
+                content: (
+                  <div>
+                    <strong>{editing !== 'new' && editing.name}</strong>
+                    <ul style={{ maxHeight: 300, overflowY: 'auto' }}>
+                      {PERMISSION_GROUPS.flatMap((group) =>
+                        group.items
+                          .filter((item) => removed.includes(item.code))
+                          .map((item) => (
+                            <li key={item.code}>
+                              {pick(group.name)} · {pick(item.name)} <code>{item.code}</code>
+                            </li>
+                          )),
+                      )}
+                    </ul>
+                  </div>
+                ),
+                okButtonProps: { danger: true },
+              });
+              if (!confirmed) return false;
+            }
             if (editing === 'new') {
               await call(() =>
                 client.POST('/api/admin/v1/roles', {
@@ -219,11 +271,11 @@ export function RolesPage() {
                     code: values.code ?? '',
                     name: values.name,
                     description,
-                    permissions: values.permissions,
+                    permissions: permissions ?? [],
                   },
                 }),
               );
-            } else if (editing) {
+            } else {
               const id = editing.id;
               await call(() =>
                 client.PATCH('/api/admin/v1/roles/{id}', {
@@ -231,8 +283,8 @@ export function RolesPage() {
                   body: {
                     name: values.name,
                     description,
-                    // 超级管理员的权限不能修改，不提交
-                    permissions: isSuperAdmin ? undefined : values.permissions,
+                    permissions,
+                    expectedPermissions: permissions ? editing.permissions : undefined,
                   },
                 }),
               );

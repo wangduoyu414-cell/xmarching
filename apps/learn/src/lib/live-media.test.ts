@@ -68,6 +68,8 @@ describe('E16 media lifecycle without SDK, room, device or network access', () =
     for (const [value, enabled] of [
       [ticket(), false],
       [ticket({ provider: 'MOCK' }), true],
+      [ticket({ provider: 'OFF' }), true],
+      [ticket({ roomId: undefined }), true],
       [ticket({ expiresAt: new Date(0).toISOString() }), true],
       [ticket({ privateMapKey: undefined }), true],
       [ticket({ sdkAppId: 'not-numeric' }), true],
@@ -89,6 +91,18 @@ describe('E16 media lifecycle without SDK, room, device or network access', () =
     expect(f.client.startAudio).not.toHaveBeenCalled();
     expect(f.client.startVideo).not.toHaveBeenCalled();
     await f.session.dispose();
+  });
+  it('reports failed SDK entry without exposing credentials or starting any local media', async () => {
+    const f = fixture();
+    vi.mocked(f.client.enter).mockRejectedValue(new Error('secret-userSig'));
+    await expect(f.session.connect()).rejects.toThrow('音视频连接失败');
+    expect(f.view.state).toHaveBeenLastCalledWith('error');
+    expect(f.view.state).not.toHaveBeenCalledWith('connected');
+    expect(JSON.stringify(vi.mocked(f.view.error).mock.calls)).not.toContain('secret-userSig');
+    expect(f.client.startAudio).not.toHaveBeenCalled();
+    expect(f.client.startVideo).not.toHaveBeenCalled();
+    await f.session.dispose();
+    expect(f.client.destroy).toHaveBeenCalledTimes(1);
   });
   it('captures only explicit requests, stops on permission downgrade and does not automatically restart', async () => {
     const f = fixture();

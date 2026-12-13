@@ -11,7 +11,7 @@ import { EventContentPack, EventLive } from '@/components/season/EventExtras';
 import { EventView } from '@/components/season/EventView';
 import type { AppLocale } from '@/i18n/routing';
 import { getCustomerServices, getDisclosures, getEvent, getEventResults, getSite } from '@/lib/api';
-import { alternateLanguages, shareCard } from '@/lib/seo';
+import { alternateLanguages, detailMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -26,12 +26,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ),
   );
   const title = event.seo.title || event.name;
-  const description = event.seo.description || event.summary || undefined;
   return {
-    title,
-    description,
+    ...(await detailMetadata(
+      locale,
+      title,
+      event.seo.description,
+      event.summary,
+      event.cover?.url,
+    )),
     alternates: { languages },
-    ...(await shareCard(locale, title, description, event.cover?.url)),
     robots: event.isFallback ? { index: false } : undefined,
   };
 }

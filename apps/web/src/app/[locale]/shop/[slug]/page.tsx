@@ -14,7 +14,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getCustomerServices, getProduct } from '@/lib/api';
-import { alternateLanguages, shareCard } from '@/lib/seo';
+import { alternateLanguages, detailMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
 
@@ -29,10 +29,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   const title = product.seo.title || product.name;
   return {
-    title,
-    description: product.seo.description || product.subtitle || undefined,
+    ...(await detailMetadata(
+      locale,
+      title,
+      product.seo.description,
+      product.subtitle,
+      product.cover?.url,
+    )),
     alternates: { languages },
-    ...(await shareCard(locale, title, product.subtitle || undefined, product.cover?.url)),
     robots: product.isFallback ? { index: false } : undefined,
   };
 }

@@ -6,6 +6,11 @@ import {
   matchesContent,
   pictureLayout,
   websiteDraft,
+  websiteDefaults,
+  websiteScope,
+  storyBytes,
+  storyLimitBytes,
+  publicationMatches,
   websitePayload,
   type Field,
 } from './website-fields';
@@ -22,6 +27,82 @@ const field: Field = {
 };
 
 describe('website content positions', () => {
+  it('seeds the timeline from the published legacy values of its own page', () => {
+    const source = [
+      { ...field, group: 'home', slot: 'home.storyNodes', live: undefined, draft: undefined },
+      { ...field, group: 'home', slot: 'home.story.y2008.year', live: { text: '2011' } },
+      { ...field, group: 'home', slot: 'home.story.y2008.title' },
+      { ...field, group: 'about', slot: 'about.story.y2008.title', live: { text: 'About' } },
+    ];
+    const timeline = websiteScope(websiteDefaults(source), 'story');
+    expect(timeline).toHaveLength(1);
+    const draft = websiteDraft(timeline[0]);
+    expect(draft.nodes?.[1]).toMatchObject({ year: '2011', title: 'Published' });
+    expect(changedField(timeline[0], draft)).toBe(false);
+    const sorted = { ...draft, nodes: [...draft.nodes!].reverse() };
+    expect(changedField(timeline[0], sorted)).toBe(true);
+    expect(websitePayload(timeline[0], sorted)).toEqual({
+      action: 'save',
+      version: 8,
+      nodes: sorted.nodes,
+    });
+    expect(matchesContent(timeline[0], '2011', 'text')).toBe(true);
+  });
+  it('keeps event targets separate from text and resets to the original selection', () => {
+    const [event] = websiteDefaults([
+      {
+        ...field,
+        slot: 'home.partnerEvent',
+        original: 'default',
+        live: { eventId: 'other' },
+        draft: { reset: true },
+      },
+    ]);
+    const draft = websiteDraft(event);
+    expect(draft.eventId).toBeUndefined();
+    const unbound = { ...event, live: undefined, draft: undefined };
+    const preselected = websiteDraft(unbound);
+    expect(preselected.eventId).toBeUndefined();
+    const jinbao = { ...preselected, eventId: unbound.original };
+    expect(changedField(unbound, jinbao)).toBe(true);
+    expect(websitePayload(unbound, jinbao)).toEqual({
+      action: 'save',
+      version: 8,
+      eventId: 'default',
+    });
+    expect(websitePayload(event, { ...draft, eventId: 'next' })).toEqual({
+      action: 'save',
+      version: 8,
+      eventId: 'next',
+    });
+  });
+  it('measures serialized UTF-8, including non-ASCII text and JSON escapes', () => {
+    const node = { year: '2027', title: '题'.repeat(132), text: '文'.repeat(1200) };
+    expect(storyBytes([node])).toBe(new Blob([JSON.stringify([node])]).size);
+    expect(storyBytes(Array(30).fill(node))).toBeGreaterThan(storyLimitBytes);
+    expect(storyBytes(Array(30).fill({ ...node, text: '"'.repeat(1200) }))).toBeLessThan(
+      storyLimitBytes,
+    );
+  });
+  it('matches all five entrance images, titles and captions without unrelated homepage slots', () => {
+    for (const prefix of ['image.home', 'home.tile', 'home.tileEn'])
+      for (const name of ['events', 'academy', 'community', 'experts', 'about'])
+        expect(matchesContent({ ...field, slot: prefix + '.' + name }, '栏目入口', 'all')).toBe(
+          true,
+        );
+    expect(matchesContent({ ...field, slot: 'image.home.baseHall' }, '栏目入口', 'all')).toBe(
+      false,
+    );
+  });
+  it('checks the published value and expected version after reloading', () => {
+    const live = { ...field, draft: undefined, live: field.draft, version: field.version + 1 };
+    expect(publicationMatches(field, live)).toBe(true);
+    expect(publicationMatches(field, { ...live, version: live.version + 1 })).toBe(false);
+    expect(publicationMatches(field, { ...live, live: field.live })).toBe(false);
+    expect(
+      publicationMatches({ ...field, draft: { reset: true } }, { ...live, live: undefined }),
+    ).toBe(true);
+  });
   it('can find the original independently of published and draft text and includes section labels', () => {
     for (const search of [
       'Our Story',

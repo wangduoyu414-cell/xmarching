@@ -1,84 +1,37 @@
 import type { Bilingual } from './i18n';
 
-/** 03 文档的原有权限，加已交付生态模块的权限。 */
-export const PERMISSIONS = [
-  'file:content',
-  'editor:access',
-  'article:content',
-  'event:content',
-  'product:content',
-  'setting:content',
-  'website:publish',
-  'page:ABOUT_INTRO:write',
-  'page:ABOUT_INTRO:publish',
-  'dashboard:view',
-  'banner:read',
-  'banner:write',
-  'partner:read',
-  'partner:write',
-  'article:read',
-  'article:write',
-  'article:publish',
-  'page:read',
-  'page:write',
-  'page:publish',
-  'about:read',
-  'about:write',
-  'expert:read',
-  'expert:write',
-  'season:read',
-  'season:write',
-  'event:read',
-  'event:write',
-  'event:publish',
-  'registration:read',
-  'registration:process',
-  'registration:export',
-  'result:write',
-  'team:read',
-  'team:write',
-  'work:read',
-  'work:write',
-  'vote:read',
-  'vote:write',
-  'vote:moderate',
-  'product:read',
-  'product:write',
-  'inventory:adjust',
-  'order:read',
-  'order:process',
-  'order:export',
-  'revenue:read',
-  'revenue:export',
-  'user:read',
-  'user:view_contact',
-  'user:manage',
-  'user:export',
-  'membership:read',
-  'membership:review',
-  'membership:reveal_id',
-  'membership:export',
-  'message:read',
-  'message:reply',
-  'newsletter:read',
-  'newsletter:export',
-  'cs:read',
-  'cs:write',
-  'notification_template:read',
-  'notification_template:write',
-  'setting:read',
-  'setting:write',
-  'translation:run',
-  'search:manage',
-  'file:read',
-  'file:write',
-  'admin:manage',
-  'audit:read',
-  'ecosystem_foundation:read',
-  'ecosystem_foundation:write',
-] as const;
+import { PERMISSIONS } from './permission-codes';
+export { PERMISSIONS };
 
 export type Permission = (typeof PERMISSIONS)[number];
+
+const known = new Set<string>(PERMISSIONS);
+export const unknownPermissions = (codes: string[]) => codes.filter((code) => !known.has(code));
+
+export function replacePermissions(
+  value: string[],
+  scope: readonly string[],
+  next: readonly string[],
+) {
+  return [...new Set([...value.filter((code) => !scope.includes(code)), ...next])];
+}
+
+export function rolePermissionChange(
+  role: { code: string; permissions: string[] } | 'new',
+  selected: string[],
+) {
+  if (role === 'new')
+    return { permissions: selected.filter((code) => known.has(code)), removed: [] };
+  if (role.code === 'SUPER_ADMIN') return { permissions: undefined, removed: [] };
+  const next = replacePermissions(
+    role.permissions,
+    PERMISSIONS,
+    selected.filter((code) => known.has(code)),
+  );
+  const removed = role.permissions.filter((code) => !next.includes(code));
+  const changed = removed.length || next.some((code) => !role.permissions.includes(code));
+  return { permissions: changed ? next : undefined, removed };
+}
 
 const RESOURCE_NAMES: Record<string, Bilingual> = {
   dashboard: ['工作台', 'Dashboard'],
@@ -86,6 +39,8 @@ const RESOURCE_NAMES: Record<string, Bilingual> = {
   banner: ['轮播图', 'Banners'],
   partner: ['合作方 Logo', 'Partners'],
   article: ['文章与分类', 'Articles'],
+  course: ['在线课程', 'Online courses'],
+  catalog: ['展示资料图文', 'Display content'],
   page: ['单页与协议', 'Pages & policies'],
   about: ['联盟信息', 'About'],
   expert: ['专家团队', 'Experts'],
@@ -114,6 +69,22 @@ const RESOURCE_NAMES: Record<string, Bilingual> = {
   admin: ['管理员与角色', 'Admins & roles'],
   audit: ['操作日志', 'Audit log'],
   ecosystem_foundation: ['生态身份、范围与配置', 'Identity, scopes & configuration'],
+  ecosystem_companion: ['AI 陪练与转老师', 'AI coaching and handoffs'],
+  ecosystem_im: ['频道与聊天', 'Channels and chat'],
+  ecosystem_claims: ['认证与认领', 'Verification and claims'],
+  ecosystem_community: ['社区与问答', 'Community and questions'],
+  ecosystem_gear: ['装备库与装备墙', 'Equipment library and team gear'],
+  ecosystem_graph: ['人物与节目档案', 'People and shows'],
+  ecosystem_knowledge: ['知识卡与专题', 'Knowledge and topics'],
+  ecosystem_learning: ['学堂教学与订单', 'Learning and orders'],
+  ecosystem_live: ['直播与出勤', 'Live sessions and attendance'],
+  ecosystem_market: ['创作者市场', 'Creator market'],
+  ecosystem_matching: ['需求对接与结算', 'Matching and settlements'],
+  ecosystem_moderation: ['审核与治理', 'Moderation and governance'],
+  ecosystem_operations: ['生态运营台', 'Ecosystem operations'],
+  ecosystem_organizations: ['机构与会员', 'Organizations and memberships'],
+  ecosystem_schools: ['学校与监护', 'Schools and guardians'],
+  ecosystem_season: ['赛期值守与赛后内容', 'Event operations and content'],
 };
 
 const ACTION_NAMES: Record<string, Bilingual> = {
@@ -153,7 +124,14 @@ export const PERMISSION_GROUPS: PermissionGroup[] = PERMISSIONS.reduce<Permissio
       group = { resource, name: RESOURCE_NAMES[resource] ?? [resource, resource], items: [] };
       groups.push(group);
     }
-    group.items.push({ code, name: ACTION_NAMES[action] ?? [action, action] });
+    const name: Bilingual =
+      code === 'article:publish'
+        ? [
+            '发布资讯（发布学堂文章还需编辑权限）',
+            'Publish news (learning articles also require Edit)',
+          ]
+        : (ACTION_NAMES[action] ?? [action, action]);
+    group.items.push({ code, name });
     return groups;
   },
   [],

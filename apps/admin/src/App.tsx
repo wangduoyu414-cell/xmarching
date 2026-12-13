@@ -1,10 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { createBrowserRouter, Outlet } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { queryClient } from './api';
-import { AuthProvider, RequireAuth, RequirePermission } from './auth';
+import { createAdminQueryClient, queryClient } from './api';
+import { AuthProvider, RequireAuth, RequirePermission, useAuth, useSessionErrors } from './auth';
+import { navigationOwner } from './navigation-memory';
 import { I18nProvider, useI18n } from './i18n';
 import { menuLeaves, type MenuNode } from './menu';
 import { lazyPage, RouteScroll } from './LazyPage';
@@ -203,9 +204,28 @@ function pageFor(node: MenuNode) {
 function Root() {
   return (
     <AuthProvider>
-      <RouteScroll />
-      <Outlet />
+      <SessionRoutes />
     </AuthProvider>
+  );
+}
+
+function SessionRoutes() {
+  const { me } = useAuth();
+  return <Workspace key={navigationOwner(me)} />;
+}
+
+// Modal content needs the router, auth and this account's query cache.
+// Switching accounts also discards pending confirmations and editor state.
+function Workspace() {
+  const [cache] = useState(createAdminQueryClient);
+  useSessionErrors(cache);
+  return (
+    <QueryClientProvider client={cache}>
+      <AntdApp>
+        <RouteScroll />
+        <Outlet />
+      </AntdApp>
+    </QueryClientProvider>
   );
 }
 
@@ -287,11 +307,9 @@ function ThemedApp() {
   const { antdLocale } = useI18n();
   return (
     <ConfigProvider locale={antdLocale} theme={theme}>
-      <AntdApp>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>
-      </AntdApp>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
     </ConfigProvider>
   );
 }

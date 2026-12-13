@@ -92519,6 +92519,19 @@
             }
           },
           {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "description": "COURSEWARE skips media credentials. RTC requires an available provider. Omit to use the configured provider, including OFF.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COURSEWARE",
+                "RTC"
+              ]
+            }
+          },
+          {
             "name": "Idempotency-Key",
             "in": "header",
             "description": "UUID v4; reuse only for retrying the same actor, operation and payload.",
@@ -187726,6 +187739,134 @@
         ]
       }
     },
+    "/api/admin/v1/website-content/{locale}/partner-events": {
+      "get": {
+        "operationId": "AdminWebsiteController_partnerEvents",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteEventDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Website content"
+        ]
+      }
+    },
     "/api/admin/v1/website-content/files/{fileId}/references": {
       "get": {
         "operationId": "AdminWebsiteController_references",
@@ -194458,6 +194599,18 @@
             }
           },
           {
+            "name": "queue",
+            "required": false,
+            "in": "query",
+            "description": "Pending editorial review",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REVIEW"
+              ]
+            }
+          },
+          {
             "name": "seasonId",
             "required": false,
             "in": "query",
@@ -201169,6 +201322,18 @@
             }
           },
           {
+            "name": "refundStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REFUND_PENDING",
+                "REFUNDED"
+              ]
+            }
+          },
+          {
             "name": "articleId",
             "required": false,
             "in": "query",
@@ -201191,7 +201356,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminEnrollmentDtoPageResponse"
+                  "$ref": "#/components/schemas/AdminEnrollmentSummaryDtoPageResponse"
                 }
               }
             }
@@ -201465,6 +201630,164 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EnrollmentAdminPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminEnrollmentDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Activity sign-up administration"
+        ]
+      }
+    },
+    "/api/admin/v1/enrollments/{id}/refund": {
+      "post": {
+        "operationId": "AdminEnrollmentsController_refund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentRefundDto"
               }
             }
           }
@@ -216722,6 +217045,18 @@
             }
           },
           {
+            "name": "queue",
+            "required": false,
+            "in": "query",
+            "description": "Pending editorial review",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REVIEW"
+              ]
+            }
+          },
+          {
             "name": "seasonId",
             "required": false,
             "in": "query",
@@ -219165,6 +219500,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleOfflineDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -264014,6 +264359,11 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "publishedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Workshop only: revision currently available to learners."
+          },
           "data": {
             "additionalProperties": true,
             "allOf": [
@@ -267320,6 +267670,7 @@
                 "additionalProperties": false
               }
             ],
+            "nullable": true,
             "description": "按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。"
           },
           "lessonId": {
@@ -268194,6 +268545,7 @@
                 "additionalProperties": false
               }
             ],
+            "nullable": true,
             "description": "按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。"
           },
           "lessonId": {
@@ -269731,6 +270083,7 @@
           "provider": {
             "type": "string",
             "enum": [
+              "OFF",
               "MOCK",
               "TRTC"
             ]
@@ -269777,11 +270130,7 @@
         "required": [
           "sessionId",
           "provider",
-          "sdkAppId",
           "userId",
-          "userSig",
-          "roomId",
-          "expiresAt",
           "role"
         ]
       },
@@ -291892,9 +292241,41 @@
           "value"
         ]
       },
+      "StoryNodeDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "string",
+            "description": "Four digits or empty for the network illustration"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "year",
+          "title",
+          "text"
+        ]
+      },
       "WebsiteValueDto": {
         "type": "object",
         "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoryNodeDto"
+            }
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "eventSlug": {
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
@@ -291960,6 +292341,40 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WebsiteFieldDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WebsiteEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ]
+      },
+      "WebsiteEventDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebsiteEventDto"
             }
           }
         },
@@ -292058,6 +292473,15 @@
       "WebsiteWriteDto": {
         "type": "object",
         "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoryNodeDto"
+            }
+          },
+          "eventId": {
+            "type": "string"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -296746,6 +297170,23 @@
             "format": "date-time",
             "nullable": true
           },
+          "refundStatus": {
+            "type": "string",
+            "enum": [
+              "REFUND_PENDING",
+              "REFUNDED"
+            ],
+            "nullable": true
+          },
+          "refundAmountBase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "refundedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "timeline": {
             "type": "array",
             "items": {
@@ -296777,6 +297218,9 @@
           "submittedAt",
           "approvedAt",
           "paidAt",
+          "refundStatus",
+          "refundAmountBase",
+          "refundedAt",
           "timeline",
           "customerServices"
         ]
@@ -296950,6 +297394,190 @@
           "nickname"
         ]
       },
+      "AdminEnrollmentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "no": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "AWAITING_PAYMENT",
+              "CONFIRMED",
+              "REJECTED",
+              "CANCELLED",
+              "REFUNDED"
+            ]
+          },
+          "activity": {
+            "$ref": "#/components/schemas/EnrollmentActivityDto"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactPhone": {
+            "$ref": "#/components/schemas/PhoneDto"
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true
+          },
+          "participantCount": {
+            "type": "integer"
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentParticipantDto"
+            }
+          },
+          "remark": {
+            "type": "string",
+            "nullable": true
+          },
+          "quote": {
+            "$ref": "#/components/schemas/EnrollmentQuoteDto"
+          },
+          "paymentInstructions": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "refundStatus": {
+            "type": "string",
+            "enum": [
+              "REFUND_PENDING",
+              "REFUNDED"
+            ],
+            "nullable": true
+          },
+          "refundAmountBase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "refundedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineDto"
+            }
+          },
+          "customerServices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerServiceItemDto"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/MemberUserDto"
+          }
+        },
+        "required": [
+          "no",
+          "status",
+          "activity",
+          "contactName",
+          "contactPhone",
+          "contactEmail",
+          "organization",
+          "participantCount",
+          "participants",
+          "remark",
+          "quote",
+          "paymentInstructions",
+          "rejectReason",
+          "cancelReason",
+          "submittedAt",
+          "approvedAt",
+          "paidAt",
+          "refundStatus",
+          "refundAmountBase",
+          "refundedAt",
+          "timeline",
+          "customerServices",
+          "id",
+          "user"
+        ]
+      },
+      "AdminEnrollmentSummaryDtoPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminEnrollmentSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ]
+      },
+      "AdminEnrollmentSummaryDtoPageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminEnrollmentSummaryDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "AdminEnrollmentDto": {
         "type": "object",
         "properties": {
@@ -297026,6 +297654,23 @@
             "format": "date-time",
             "nullable": true
           },
+          "refundStatus": {
+            "type": "string",
+            "enum": [
+              "REFUND_PENDING",
+              "REFUNDED"
+            ],
+            "nullable": true
+          },
+          "refundAmountBase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "refundedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "timeline": {
             "type": "array",
             "items": {
@@ -297055,6 +297700,12 @@
           "paymentRemark": {
             "type": "string",
             "nullable": true
+          },
+          "refundReference": {
+            "type": "string"
+          },
+          "refundedBy": {
+            "type": "string"
           }
         },
         "required": [
@@ -297075,58 +297726,13 @@
           "submittedAt",
           "approvedAt",
           "paidAt",
+          "refundStatus",
+          "refundAmountBase",
+          "refundedAt",
           "timeline",
           "customerServices",
           "id",
-          "user",
-          "adminRemark",
-          "paymentMethod",
-          "paymentRemark"
-        ]
-      },
-      "AdminEnrollmentDtoPageDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdminEnrollmentDto"
-            }
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "pageSize",
-          "items"
-        ]
-      },
-      "AdminEnrollmentDtoPageResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "nullable": false,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AdminEnrollmentDtoPageDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "data"
+          "user"
         ]
       },
       "AdminEnrollmentDtoResponse": {
@@ -297143,6 +297749,26 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "EnrollmentRefundDto": {
+        "type": "object",
+        "properties": {
+          "refundAmountBase": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Full amount already returned offline, in CNY fen."
+          },
+          "refundReference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "Unique offline refund receipt or transaction number."
+          }
+        },
+        "required": [
+          "refundAmountBase",
+          "refundReference"
         ]
       },
       "EnrollmentAdminPatchDto": {
@@ -302865,6 +303491,16 @@
           }
         }
       },
+      "ArticleOfflineDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Version reviewed by the publisher; required for restricted daily publishers."
+          }
+        }
+      },
       "AdminArticleCategoryDto": {
         "type": "object",
         "properties": {
@@ -303099,6 +303735,10 @@
       "AdminPageDto": {
         "type": "object",
         "properties": {
+          "hasPublishedSnapshot": {
+            "type": "boolean",
+            "description": "List only. The current version has a published snapshot."
+          },
           "key": {
             "type": "string"
           },
@@ -305373,6 +306013,13 @@
       "RoleUpdateDto": {
         "type": "object",
         "properties": {
+          "expectedPermissions": {
+            "description": "Original grants when confirming a permission change",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "name": {
             "type": "string"
           },

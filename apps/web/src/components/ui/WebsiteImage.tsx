@@ -1,6 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
 import { websiteReader } from '@/i18n/website-reader';
+import { websiteImageSource } from '@/i18n/website';
 import { useState, useSyncExternalStore, type ComponentProps } from 'react';
 import Image from 'next/image';
 
@@ -24,6 +25,7 @@ type Props = Omit<ComponentProps<'img'>, 'src' | 'alt' | 'width' | 'height'> & {
   fill?: boolean;
   mobileKey?: string;
   mobileSrc?: string;
+  siteImage?: { url: string; alt?: string };
 };
 
 /** Only replace this occurrence. Leave the original URL, size and styles as a local fallback. */
@@ -35,10 +37,11 @@ export function WebsiteImage({
   fill,
   mobileKey,
   mobileSrc,
+  siteImage,
   ...props
 }: Props) {
   const { raw: read } = websiteReader(useTranslations());
-  const [failed, setFailed] = useState<string>();
+  const [failed, setFailed] = useState<string[]>([]);
   const [mobileFailed, setMobileFailed] = useState<string>();
   const small = useSyncExternalStore(
     mobileSrc ? watchMobile : noop,
@@ -47,16 +50,18 @@ export function WebsiteImage({
   );
   const replacement = read('image.' + slotKey + '.src');
   const mobile = mobileKey && read('image.' + mobileKey + '.src');
-  const image = replacement && failed !== replacement ? replacement : src;
+  const image = websiteImageSource(replacement, siteImage?.url, src, failed);
   const smallImage = mobile && mobileFailed !== mobile ? mobile : mobileSrc;
   const description =
     small && mobileSrc
       ? (smallImage !== mobileSrc && read('image.' + mobileKey + '.alt')) || alt
-      : (image !== src && read('image.' + slotKey + '.alt')) || alt;
+      : (image === replacement && read('image.' + slotKey + '.alt')) ||
+        (image === siteImage?.url && siteImage.alt) ||
+        alt;
   const onError = () => {
     if (mobileSrc && matchMobile()) {
       if (smallImage !== mobileSrc) setMobileFailed(mobile);
-    } else if (image !== src) setFailed(replacement);
+    } else if (image !== src) setFailed((current) => [...current, image]);
   };
   if (optimized && image === src) {
     return (

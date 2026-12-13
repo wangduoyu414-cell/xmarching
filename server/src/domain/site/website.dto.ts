@@ -1,8 +1,43 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export class StoryNodeDto {
+  @ApiProperty({ description: 'Four digits or empty for the network illustration' })
+  @Matches(/^(?:\d{4})?$/)
+  year!: string;
+  @ApiProperty() @IsString() @MaxLength(160) title!: string;
+  @ApiProperty() @IsString() @MaxLength(1200) text!: string;
+}
+export class WebsiteEventDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() slug!: string;
+}
 
 const actions = ['save', 'reset', 'discard', 'publish', 'restore'] as const;
 export class WebsiteWriteDto {
+  @ApiPropertyOptional({ type: [StoryNodeDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => StoryNodeDto)
+  nodes?: StoryNodeDto[];
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) eventId?: string;
   @ApiProperty({ enum: actions }) @IsIn(actions) action!: (typeof actions)[number];
   @ApiProperty() @IsInt() @Min(0) version!: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(3000) text?: string;
@@ -19,6 +54,9 @@ export class WebsiteWriteDto {
   revisionId?: string;
 }
 export class WebsiteValueDto {
+  @ApiPropertyOptional({ type: [StoryNodeDto] }) nodes?: StoryNodeDto[];
+  @ApiPropertyOptional() eventId?: string;
+  @ApiPropertyOptional() eventSlug?: string;
   @ApiPropertyOptional() text?: string;
   @ApiPropertyOptional() fileId?: string;
   @ApiPropertyOptional() alt?: string;

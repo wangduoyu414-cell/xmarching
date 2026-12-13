@@ -120,6 +120,7 @@ export class EnrollmentQuoteDto {
   @ApiProperty({ type: 'integer' }) finalBase!: number;
   @ApiProperty({ type: MoneyDto }) display!: MoneyDto;
 }
+const REFUND_STATUSES = ['REFUND_PENDING', 'REFUNDED'] as const;
 export class EnrollmentViewDto {
   @ApiProperty() no!: string;
   @ApiProperty({ enum: REGISTRATION_STATUSES }) status!: string;
@@ -138,15 +139,23 @@ export class EnrollmentViewDto {
   @ApiProperty({ type: String, format: 'date-time' }) submittedAt!: Date;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) approvedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) paidAt!: Date | null;
+  @ApiProperty({ enum: REFUND_STATUSES, nullable: true })
+  refundStatus!: (typeof REFUND_STATUSES)[number] | null;
+  @ApiProperty({ type: 'integer', nullable: true }) refundAmountBase!: number | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) refundedAt!: Date | null;
   @ApiProperty({ type: [TimelineDto] }) timeline!: TimelineDto[];
   @ApiProperty({ type: [CustomerServiceItemDto] }) customerServices!: CustomerServiceItemDto[];
 }
-export class AdminEnrollmentDto extends EnrollmentViewDto {
+export class AdminEnrollmentSummaryDto extends EnrollmentViewDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: MemberUserDto }) user!: MemberUserDto;
-  @ApiProperty({ type: String, nullable: true }) adminRemark!: string | null;
-  @ApiProperty({ type: String, nullable: true }) paymentMethod!: string | null;
-  @ApiProperty({ type: String, nullable: true }) paymentRemark!: string | null;
+}
+export class AdminEnrollmentDto extends AdminEnrollmentSummaryDto {
+  @ApiPropertyOptional({ type: String, nullable: true }) adminRemark?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) paymentMethod?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) paymentRemark?: string | null;
+  @ApiPropertyOptional() refundReference?: string;
+  @ApiPropertyOptional() refundedBy?: string;
 }
 export class MyEnrollmentQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(10) lang?: string;
@@ -156,8 +165,33 @@ export class MyEnrollmentQueryDto extends PaginationDto {
   status?: string;
 }
 export class AdminEnrollmentQueryDto extends MyEnrollmentQueryDto {
+  @ApiPropertyOptional({ enum: REFUND_STATUSES })
+  @IsOptional()
+  @IsIn(REFUND_STATUSES)
+  refundStatus?: (typeof REFUND_STATUSES)[number];
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) articleId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+}
+export const REFUND_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._/-]{2,99}$/;
+export class EnrollmentRefundDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'Full amount already returned offline, in CNY fen.',
+  })
+  @IsInt()
+  @Min(1)
+  refundAmountBase!: number;
+
+  @ApiProperty({
+    minLength: 3,
+    maxLength: 100,
+    description: 'Unique offline refund receipt or transaction number.',
+  })
+  @IsString()
+  @Length(3, 100)
+  @Matches(REFUND_REFERENCE)
+  refundReference!: string;
 }
 export class EnrollmentTransitionDto {
   @ApiProperty({ enum: ['APPROVE', 'REJECT', 'CONFIRM_PAYMENT', 'CANCEL'] })

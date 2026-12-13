@@ -23,6 +23,7 @@ import { useListReturn, useReturnRow } from '../useListReturn';
 import { ImageUpload } from './ImageUpload';
 import { useContentLocales } from './content';
 import { useDailyLeave } from './useDailyLeave';
+import { StoryEditor, EventEditor, SectionPreview } from './WebsiteSections';
 import {
   fieldLabel,
   groupCounts,
@@ -32,6 +33,12 @@ import {
   websiteDraft,
   changedField,
   websitePayload,
+  websiteScope,
+  websiteDefaults,
+  storyLimitBytes,
+  storyBytes,
+  publicationMatches,
+  type WebsiteDeskProps,
   type Field,
   type Value,
 } from './website-fields';
@@ -114,6 +121,9 @@ function Preview({
 }) {
   const { pick } = useI18n();
   const [failed, setFailed] = useState<string>();
+  if (!value || value.reset) value = field.fallback;
+  if (value && (value.nodes || field.slot === 'home.partnerEvent'))
+    return <SectionPreview field={field} compact={compact} value={value} />;
   if (compact && !field.aspect && !value && fieldLabel(field).endsWith(field.original)) return null;
   if (!field.aspect) return <div className="wc-copy">{value?.text ?? field.original}</div>;
   const image = value && !value.reset ? value.url : WEB_ORIGIN + field.original;
@@ -149,11 +159,22 @@ function Preview({
   );
 }
 
-export function WebsiteDesk() {
+export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskProps) {
   const { pick, locale: ui } = useI18n();
+  const { message } = App.useApp();
   const cache = useQueryClient();
   const { locales, defaultLocale, loading } = useContentLocales();
-  const [filter, update, owner] = useListReturn('daily:website', initialFilter);
+  const preset = focus || initialGroup !== undefined || initialQuery !== undefined;
+  const [filter, update, owner] = useListReturn(
+    'daily:website',
+    {
+      ...initialFilter,
+      group: focus ? '' : (initialGroup ?? initialFilter.group),
+      kind: focus === 'drafts' ? 'draft' : 'all',
+      q: focus ? '' : (initialQuery ?? ''),
+    },
+    !preset,
+  );
   const [selected, select] = useState<Selection>();
   // Keep both reads and writes on the language the editor actually opened.
   const locale =
@@ -170,7 +191,29 @@ export function WebsiteDesk() {
         client.GET('/api/admin/v1/website-content/{locale}', { params: { path: { locale } } }),
       ),
   });
-  const fields = list.data ?? [];
+  const site = useQuery({
+    queryKey: ['website-site', owner, locale],
+    enabled:
+      ready &&
+      focus !== 'story' &&
+      focus !== 'partners' &&
+      !!list.data?.some((f) => f.slot === 'meta.title'),
+    gcTime: 0,
+    queryFn: () => call(() => client.GET('/api/v1/site', { params: { query: { lang: locale } } })),
+  });
+  const events = useQuery({
+    queryKey: ['website-partner-events', owner, locale],
+    enabled: ready && focus !== 'story',
+    gcTime: 0,
+    queryFn: () =>
+      call(() =>
+        client.GET('/api/admin/v1/website-content/{locale}/partner-events', {
+          params: { path: { locale } },
+        }),
+      ),
+  });
+  const decorate = (rows: Field[]) => websiteDefaults(rows, site.data, events.data);
+  const fields = websiteScope(decorate(list.data ?? []), focus);
   const groups = groupCounts(fields);
   const section = (key: string) => (ui === 'zh-CN' ? (sections[key] ?? key) : key);
   const matches = fields.filter((f) => matchesContent(f, filter.q, filter.kind));
@@ -186,7 +229,7 @@ export function WebsiteDesk() {
   const drafts = fields.filter((f) => f.draft).length;
   const reload = async () => {
     const { data } = await list.refetch({ throwOnError: true });
-    const next = data?.find((f) => f.slot === selected?.field.slot);
+    const next = decorate(data ?? []).find((f) => f.slot === selected?.field.slot);
     if (!next)
       throw new Error(
         pick([
@@ -200,7 +243,13 @@ export function WebsiteDesk() {
     <Card
       className="wc-desk"
       loading={loading || (ready && list.isPending)}
-      title={pick(['官网图文', 'Website content'])}
+      title={
+        focus === 'story'
+          ? pick(['联盟故事', 'Alliance story'])
+          : focus === 'partners'
+            ? pick(['合作与交流', 'Collaborations'])
+            : pick(['官网图文', 'Website content'])
+      }
       extra={
         <a href={webUrl(locale, paths[filter.group] ?? '')} target="_blank" rel="noreferrer">
           {pick(['查看官网 ↗', 'View website ↗'])}
@@ -208,11 +257,43 @@ export function WebsiteDesk() {
       }
     >
       <p className="wc-note">
-        {pick([
-          '按页面和语言查找文案或图片。保存草稿后，发布人员可逐项核对并发布。首页主图、轮播和赛事资料在各自的编辑页维护。',
-          'Find text or images by page and language. Publishers review and publish saved drafts individually. Use the dedicated editors for hero images, carousels and events.',
-        ])}
+        {focus === 'drafts'
+          ? pick([
+              '按内容语言核对待发布位置。语言切换后，数量和列表随之更新。',
+              'Review pending positions by language. Switch the language to refresh the list and count.',
+            ])
+          : focus === 'story'
+            ? pick([
+                '首页和关于页分别发布。选择「节点与顺序」新增节点、调整顺序，或单独修改主标题和英文副标。',
+                'Publish each page separately. Open a timeline to add or reorder nodes, or edit a heading or caption.',
+              ])
+            : focus === 'partners'
+              ? pick([
+                  '选择关联赛事可更换合作区的赛事卡片。合作伙伴的标志与链接在合作伙伴列表维护。',
+                  'Select a linked event for the homepage. Manage partner logos and links in the partner list.',
+                ])
+              : pick([
+                  '按页面和语言查找文案或图片。保存草稿后，发布人员可逐项核对并发布。首页主图、轮播和赛事资料在各自的编辑页维护。',
+                  'Find text or images by page and language. Publishers review and publish saved drafts individually. Use the dedicated editors for hero images, carousels and events.',
+                ])}
       </p>
+      {site.isError && (
+        <Alert
+          type="warning"
+          message={pick([
+            '站点默认值加载失败，当前预览仅含位置设置与原稿。',
+            'Site defaults unavailable. Showing overrides and originals only.',
+          ])}
+          action={<Button onClick={() => void site.refetch()}>{pick(['重试', 'Retry'])}</Button>}
+        />
+      )}
+      {events.isError && (
+        <Alert
+          type="warning"
+          message={pick(['关联赛事列表加载失败', 'Could not load linked events'])}
+          action={<Button onClick={() => void events.refetch()}>{pick(['重试', 'Retry'])}</Button>}
+        />
+      )}
       {(!ready || list.isError) && (
         <Alert
           type="error"
@@ -295,7 +376,10 @@ export function WebsiteDesk() {
           </Button>
         )}
         <Button type="link" onClick={() => set({ kind: 'draft', group: '', q: '' })}>
-          {pick(['全部待发布', 'All drafts'])} · {drafts}
+          {focus === 'story' || focus === 'partners'
+            ? pick(['待发布', 'Drafts'])
+            : pick(['全部待发布', 'All drafts'])}{' '}
+          · {drafts}
         </Button>
       </div>
       {list.data && shown.length === 0 ? (
@@ -308,7 +392,13 @@ export function WebsiteDesk() {
               className="wc-slot"
               key={f.slot}
               data-row-key={f.slot}
-              disabled={!ready}
+              disabled={
+                !ready ||
+                (site.isPending &&
+                  site.isFetching &&
+                  (f.group === 'meta' || f.slot.endsWith('.logo'))) ||
+                (events.isFetching && f.slot === 'home.partnerEvent')
+              }
               onClick={() => {
                 set({ page, anchor: f.slot });
                 select({ field: f, locale });
@@ -321,12 +411,17 @@ export function WebsiteDesk() {
                     ? pick(['待发布', 'Draft'])
                     : f.live
                       ? pick(['已自定义', 'Published'])
-                      : pick(['原稿', 'Original'])}
+                      : f.fallback
+                        ? pick(['默认', 'Default'])
+                        : pick(['原稿', 'Original'])}
                 </Tag>
               </div>
               <strong title={fieldLabel(f)}>{fieldLabel(f)}</strong>
               <Preview field={f} value={f.draft ?? f.live} compact />
-              <small>{f.slot}</small>
+              <small>
+                {f.legacy && pick(['旧版节点 · ', 'Legacy node · '])}
+                {f.slot}
+              </small>
             </button>
           ))}
         </div>
@@ -353,12 +448,52 @@ export function WebsiteDesk() {
           available={ready}
           close={() => select(undefined)}
           reload={reload}
-          updated={(next) => {
-            select({ field: next, locale: selected.locale });
+          updated={(next, published) => {
+            const decorated = decorate(
+              (list.data ?? []).map((f) => (f.slot === next.slot ? next : f)),
+            ).find((f) => f.slot === next.slot);
+            select({ field: decorated ?? next, locale: selected.locale });
             cache.setQueryData<Field[]>(queryKey, (current) =>
               current?.map((f) => (f.slot === next.slot ? next : f)),
             );
-            void list.refetch();
+            void list.refetch().then(({ data, isError }) => {
+              if (!published) return;
+              const saved = data?.find((row) => row.slot === next.slot);
+              const label =
+                selected.locale + ' · ' + fieldLabel(next) + ' · v' + (selected.field.version + 1);
+              if (isError || !saved)
+                message.warning(
+                  label +
+                    pick([
+                      ' 已发布，暂无法回读，请稍后刷新。',
+                      ' published. Reload later to verify.',
+                    ]),
+                );
+              else if (!publicationMatches(selected.field, saved))
+                message.warning(
+                  label +
+                    pick([
+                      ' 回读内容与发布时不一致，请重新载入核对。',
+                      ' differs from the latest record. Reload to verify.',
+                    ]),
+                );
+              else if (selected.field.overridden)
+                message.success(
+                  label +
+                    pick([
+                      ' 旧版已发布，当前页面仍使用整组故事节点。',
+                      ' legacy text published. The timeline takes priority.',
+                    ]),
+                );
+              else
+                message.success(
+                  label +
+                    pick([
+                      ' 已回读发布版本，请打开官网查看。',
+                      ' publication verified. Open the website to check it.',
+                    ]),
+                );
+            });
           }}
         />
       )}
@@ -378,7 +513,7 @@ function WebsiteEditor({
   owner: string;
   available: boolean;
   close: () => void;
-  updated: (next: Field) => void;
+  updated: (next: Field, published: boolean) => void;
   reload: () => Promise<void>;
 }) {
   const { pick } = useI18n(),
@@ -388,12 +523,17 @@ function WebsiteEditor({
   const editable = can('setting:write') || can('setting:content');
   const publish = can('setting:write') || can('website:publish');
   const [draft, change] = useState(() => websiteDraft(field));
-  const { text, image, alt } = draft;
+  const { text, image, alt, nodes, eventId } = draft;
+  const partner = field.slot === 'home.partnerEvent';
+  const oversized = !!nodes && storyBytes(nodes) > storyLimitBytes;
+  const fallbackLabel = field.fallback ? pick(['默认内容', 'Default']) : pick(['原稿', 'Original']);
   const [uploading, setUploading] = useState(false),
     [busy, setBusy] = useState(false),
     [fault, setFault] = useState(''),
     [stale, setStale] = useState(false);
   const dirty = changedField(field, draft);
+  const missingEvent =
+    !!field.draft?.eventId && !field.events?.some((e) => e.id === field.draft?.eventId);
   const blocked = busy || uploading;
   const locked = blocked || stale || !available;
   useDailyLeave(dirty, blocked);
@@ -427,9 +567,22 @@ function WebsiteEditor({
     }
   };
   const save = async (action: Payload['action'], revisionId?: string) => {
+    if (action === 'save' && oversized) return;
     if (locked || (action === 'publish' ? !publish || dirty || !field.draft : !editable)) return;
     if (action === 'save' && field.aspect && !image?.id) {
       setFault(pick(['请上传图片，或选择恢复原稿。', 'Choose an image or restore the original.']));
+      return;
+    }
+    if (
+      action === 'save' &&
+      nodes?.some((n) => !/^(?:\d{4})?$/.test(n.year) || !n.title.trim() || !n.text.trim())
+    ) {
+      setFault(
+        pick([
+          '请填写每个节点的标题和正文。年份为四位数字或留空。',
+          'Enter a title and body for each node. Use four digits for years or leave blank.',
+        ]),
+      );
       return;
     }
     const body: Payload =
@@ -441,14 +594,13 @@ function WebsiteEditor({
       const next = await call(() =>
         client.PUT('/api/admin/v1/website-content/{locale}/{slot}', { params: { path }, body }),
       );
-      message.success(
-        action === 'publish'
-          ? pick(['本位置已发布', 'Position published'])
-          : action === 'discard'
+      if (action !== 'publish')
+        message.success(
+          action === 'discard'
             ? pick(['草稿已放弃', 'Draft discarded'])
             : pick(['已保存草稿，官网内容未变', 'Draft saved. The website is unchanged.']),
-      );
-      updated(next);
+        );
+      updated(next, action === 'publish');
     } catch (error) {
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') setStale(true);
       else {
@@ -494,9 +646,13 @@ function WebsiteEditor({
     });
   const layout = pictureLayout(field);
   const current = dirty
-    ? field.aspect
-      ? { url: image?.url ?? undefined, alt }
-      : { text }
+    ? nodes
+      ? { nodes }
+      : eventId
+        ? { eventId }
+        : field.aspect
+          ? { url: image?.url ?? undefined, alt }
+          : { text }
     : field.draft;
   return (
     <Drawer
@@ -516,7 +672,7 @@ function WebsiteEditor({
             <Button
               type="primary"
               loading={busy}
-              disabled={!dirty || locked}
+              disabled={!dirty || locked || oversized}
               onClick={() => void save('save')}
             >
               {pick(['保存草稿', 'Save draft'])}
@@ -526,7 +682,11 @@ function WebsiteEditor({
             <Button
               type="primary"
               disabled={
-                !field.draft || dirty || locked || !!(field.draft.fileId && !field.draft.url)
+                !field.draft ||
+                dirty ||
+                locked ||
+                missingEvent ||
+                !!(field.draft.fileId && !field.draft.url)
               }
               onClick={() =>
                 confirm(
@@ -557,10 +717,16 @@ function WebsiteEditor({
           <Button
             disabled={locked}
             onClick={() =>
-              confirm('reset', pick(['用原稿替换当前草稿？', 'Replace draft with original?']))
+              confirm(
+                'reset',
+                pick([
+                  '将草稿恢复为' + fallbackLabel + '？',
+                  'Restore draft to ' + fallbackLabel + '?',
+                ]),
+              )
             }
           >
-            {pick(['恢复原稿为草稿', 'Use original as draft'])}
+            {pick(['恢复' + fallbackLabel + '为草稿', 'Use ' + fallbackLabel + ' as draft'])}
           </Button>
         )}
       </div>
@@ -585,7 +751,11 @@ function WebsiteEditor({
             <Space wrap>
               {dirty && (
                 <Typography.Text
-                  copyable={{ text: field.aspect ? [image?.id, alt].join('\n') : text }}
+                  copyable={{
+                    text: nodes
+                      ? JSON.stringify(nodes)
+                      : eventId || (field.aspect ? [image?.id, alt].join('\n') : text),
+                  }}
                 >
                   {field.aspect
                     ? pick(['复制图片编号和说明', 'Copy image ID and description'])
@@ -613,6 +783,77 @@ function WebsiteEditor({
         />
       )}
       {fault && <Alert type="error" message={fault} />}
+      {oversized && (
+        <Alert
+          type="error"
+          message={pick([
+            '故事节点合计超过 96 KiB，请缩短部分文案后再保存。',
+            'Story nodes exceed 96 KiB. Shorten the text before saving.',
+          ])}
+        />
+      )}
+      {missingEvent && !dirty && (
+        <Alert
+          type="warning"
+          message={pick([
+            '无法确认草稿中的赛事仍可公开查看，暂不能发布。请更换赛事或关闭窗口后重试。',
+            'The draft event could not be verified. Select another event or reopen this editor before publishing.',
+          ])}
+        />
+      )}
+      {nodes && (
+        <Alert
+          type="info"
+          message={pick([
+            '按列表顺序展示，整组发布只影响本页当前语言。恢复默认内容将使用旧版五个节点及其已发布文案。',
+            'Publish this ordered list for this page and language. Reset to reuse the five original positions and their published edits.',
+          ])}
+        />
+      )}
+      {field.legacy && (
+        <Alert
+          type="warning"
+          message={
+            field.overridden
+              ? pick([
+                  '整组故事节点已发布，此旧版文案暂不显示。请编辑「节点与顺序」。',
+                  'A published timeline hides this legacy text. Edit the timeline instead.',
+                ])
+              : pick([
+                  '旧版节点将随整组故事发布而隐藏。',
+                  'This legacy position is hidden once a timeline is published.',
+                ])
+          }
+        />
+      )}
+      {partner && (
+        <Alert
+          type="info"
+          message={pick([
+            '指定公开赛事后可跨赛季展示，包括津宝 2026。津宝使用专属协办说明，其他赛事使用赛事摘要。未指定或赛事失效时仅在当季或近期赛事中查找津宝 2026。',
+            'Select any public event, including Jinbao 2026, to show it across seasons. Jinbao uses its own credit. Other events use their summary. The default or an unavailable selection only looks for Jinbao in the current season or upcoming events.',
+          ])}
+        />
+      )}
+      {field.slot === 'home.jinbaoRole' && (
+        <Alert
+          type="info"
+          message={pick([
+            '仅在合作与交流展示津宝 2026 时生效。',
+            'Shown only for Jinbao 2026 in Collaborations.',
+          ])}
+        />
+      )}
+      {(field.slot.endsWith('.logo') ||
+        ['meta.title', 'meta.description', 'image.meta.favicon'].includes(field.slot)) && (
+        <Alert
+          type="info"
+          message={pick([
+            '当前位置自定义内容优先。未自定义时沿用站点设置，站点设置为空则使用官网原稿。',
+            'An override takes priority here, followed by site settings and the original.',
+          ])}
+        />
+      )}
       {field.slot === 'image.home.defaultScene' && (
         <Alert
           type="info"
@@ -643,7 +884,7 @@ function WebsiteEditor({
                 ? pick(['未保存预览', 'Unsaved preview'])
                 : field.draft
                   ? pick(['待发布', 'Draft'])
-                  : pick(['原稿', 'Original'])}
+                  : fallbackLabel}
             </h3>
             <Preview field={field} value={current} owner={owner} />
           </div>
@@ -651,14 +892,28 @@ function WebsiteEditor({
       </div>
       {field.live && (dirty || field.draft) && (
         <details className="wc-revision">
-          <summary>{pick(['查看原稿', 'View original'])}</summary>
+          <summary>{pick(['查看' + fallbackLabel, 'View ' + fallbackLabel])}</summary>
           <Preview field={field} />
         </details>
       )}
       {editable && (
         <fieldset className="wc-input" disabled={locked}>
           <legend>{pick(['编辑内容', 'Edit content'])}</legend>
-          {field.aspect ? (
+          {nodes ? (
+            <StoryEditor
+              nodes={nodes}
+              disabled={locked}
+              change={(nodes) => change({ ...draft, nodes })}
+            />
+          ) : partner ? (
+            <EventEditor
+              field={field}
+              locale={locale}
+              disabled={locked}
+              eventId={eventId}
+              change={(eventId) => change({ ...draft, eventId })}
+            />
+          ) : field.aspect ? (
             <>
               <ImageUpload
                 value={image}
@@ -715,7 +970,7 @@ function WebsiteEditor({
         <details key={r.id} className="wc-revision">
           <summary>
             v{r.version} · {new Date(r.publishedAt).toLocaleString()}{' '}
-            {r.value.reset ? pick(['原稿', 'Original']) : ''}
+            {r.value.reset ? fallbackLabel : ''}
           </summary>
           <Preview field={field} value={r.value} owner={owner} />
           {editable && (

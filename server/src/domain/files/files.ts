@@ -2,7 +2,7 @@ import {
   assertContentFile,
   assertContentUpload,
   contentFileOnly,
-  CONTENT_FILE_PURPOSES,
+  contentFilePurposes,
 } from './content-file-policy';
 import { Env } from '../../config/env';
 import { communityWrites } from '../../config/intake';
@@ -592,7 +592,7 @@ export class Files implements OnApplicationBootstrap {
             bucket: 'PUBLIC' as const,
             mime: { startsWith: 'image/' },
             purpose: {
-              in: CONTENT_FILE_PURPOSES.filter(
+              in: contentFilePurposes(p).filter(
                 (purpose) => !q.purpose || purpose === q.purpose,
               ) as FilePurpose[],
             },

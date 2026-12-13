@@ -53,6 +53,8 @@ export class PageViewDto extends I18nInfoDto {
 }
 @ApiExtraModels(TranslationMetaDto)
 export class AdminPageDto {
+  @ApiPropertyOptional({ description: 'List only. The current version has a published snapshot.' })
+  hasPublishedSnapshot?: boolean;
   @ApiProperty() key!: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;

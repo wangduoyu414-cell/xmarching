@@ -2,7 +2,12 @@ import { renderToReadableStream } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HomePage from '../../app/[locale]/page';
 
-const data = vi.hoisted(() => ({ home: vi.fn(), season: vi.fn(), event: vi.fn() }));
+const data = vi.hoisted(() => ({
+  home: vi.fn(),
+  season: vi.fn(),
+  event: vi.fn(),
+  partner: {} as Record<string, string>,
+}));
 vi.mock('@/lib/api', () => ({
   getSite: async () => ({
     currentSeason: { year: 2027 },
@@ -12,7 +17,13 @@ vi.mock('@/lib/api', () => ({
   getEvent: data.event,
   getCurrentSeason: data.season,
 }));
-vi.mock('next-intl/server', () => ({ setRequestLocale: () => {} }));
+vi.mock('next-intl/server', () => ({
+  setRequestLocale: () => {},
+  getTranslations: async () => ({
+    has: (key: string) => Object.hasOwn(data.partner, key),
+    raw: (key: string) => data.partner[key],
+  }),
+}));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useLocale: () => 'zh-CN',
@@ -42,7 +53,9 @@ vi.mock('@/components/home/LatestNews', () => ({ LatestNews: () => <p>News</p> }
 vi.mock('@/components/home/EducationGlimpse', () => ({ EducationGlimpse: () => <p>Education</p> }));
 vi.mock('@/components/home/StoryTimeline', () => ({ StoryTimeline: () => <p>Story</p> }));
 vi.mock('@/components/home/HallGlimpse', () => ({ HallGlimpse: () => <p>Hall</p> }));
-vi.mock('@/components/home/Partners', () => ({ Partners: () => <p>Partners</p> }));
+vi.mock('@/components/home/Partners', () => ({
+  Partners: ({ event }: { event?: { id: string } }) => <p data-partner={event?.id}>Partners</p>,
+}));
 
 function fixture() {
   return {
@@ -77,6 +90,7 @@ async function markup() {
 
 describe('日场首页', () => {
   beforeEach(() => {
+    data.partner = {};
     data.home.mockResolvedValue(fixture());
     data.season.mockResolvedValue(null);
     data.event.mockReset();
@@ -148,6 +162,15 @@ describe('日场首页', () => {
     expect(html).toContain('status.ENDED');
     expect(html).toContain('href="/events/archived"');
     expect(html).not.toContain('/events/removed');
+  });
+  it('允许跨季指定合作赛事，链接被其他记录复用时回到当季默认赛事', async () => {
+    data.partner = { 'partnerEvent.slug': 'past-season', 'partnerEvent.id': 'archived' };
+    data.season.mockResolvedValue({ quarters: [{ events: [{ id: 'partner' }] }] });
+    data.event
+      .mockResolvedValueOnce({ id: 'archived', slug: 'past-season' })
+      .mockResolvedValueOnce({ id: 'replacement', slug: 'past-season' });
+    expect(await markup()).toContain('data-partner="archived"');
+    expect(await markup()).toContain('data-partner="partner"');
   });
   it('季历响应慢时先送出完整看台，拿到数据后再补合作信息', async () => {
     let finish!: () => void;

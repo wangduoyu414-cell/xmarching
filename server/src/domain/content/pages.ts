@@ -61,7 +61,27 @@ export class Pages {
       }),
       this.db.client.page.count({ where }),
     ]);
-    return pageResult(await Promise.all(rows.map((r) => this.adminView(r))), total, q);
+    const published = rows.filter((row) => row.currentVersion > 0 && row.publishedAt);
+    const snapshots = published.length
+      ? await this.db.client.pageVersion.findMany({
+          where: {
+            OR: published.map((row) => ({ pageKey: row.key, versionNo: row.currentVersion })),
+          },
+          select: { pageKey: true, versionNo: true },
+        })
+      : [];
+    return pageResult(
+      await Promise.all(
+        rows.map(async (row) => ({
+          ...(await this.adminView(row)),
+          hasPublishedSnapshot: snapshots.some(
+            (s) => s.pageKey === row.key && s.versionNo === row.currentVersion,
+          ),
+        })),
+      ),
+      total,
+      q,
+    );
   }
   async editorial(key: string) {
     return this.db.client.$transaction(async (tx) => {

@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import { call, client } from '../api';
 import { WEB_ORIGIN } from '../config';
 import { useAuth } from '../auth';
+export const DisplayUpload = createContext(false);
 export const UploadActivity = createContext<((busy: boolean) => void) | undefined>(undefined);
 import { uploadFile, useContentLocales } from '../content/content';
 import {
@@ -392,6 +393,7 @@ export function FileInput({
         ? 'QR_CODE'
         : 'CONTENT_IMAGE';
   // A daily editor can upload these two public images without browsing the file library.
+  const displayUpload = useContext(DisplayUpload) && can('catalog:content') && can('file:content');
   const socialUpload =
     scope === 'site.social' &&
     (name === 'iconFileId' || name === 'qrFileId') &&
@@ -423,7 +425,7 @@ export function FileInput({
   };
   const files = useQuery({
     queryKey: ['desk-asset-options', purpose, search, page],
-    enabled: open && can('file:read'),
+    enabled: open && (can('file:read') || displayUpload),
     queryFn: () => request('get', 'files', { query: { purpose, q: search, page, pageSize: 50 } }),
   });
   const entry: ImageValue | null =
@@ -445,7 +447,7 @@ export function FileInput({
           />
         </div>
       )}
-      {can('file:write') || socialUpload ? (
+      {can('file:write') || socialUpload || displayUpload ? (
         <ImageUpload
           value={entry}
           onChange={onChange}
@@ -465,10 +467,14 @@ export function FileInput({
           language={language}
         />
       ) : null}
-      {can('file:read') && (
+      {(can('file:read') || displayUpload) && (
         <Select
           aria-label={pick(['选择已有素材', 'Choose existing asset'])}
-          placeholder={pick(['从素材库选择', 'Select from library'])}
+          placeholder={
+            can('file:read')
+              ? pick(['从素材库选择', 'Select from library'])
+              : pick(['复用我上传的图片', 'Reuse my uploads'])
+          }
           value={undefined}
           showSearch
           filterOption={false}
@@ -657,6 +663,7 @@ export function Field({
                   : label(name, locale),
     id = useId();
   const { can, me } = useAuth();
+  const onRichUpload = useContext(UploadActivity);
   const { locales } = useContentLocales();
   let control;
   const options = (items: readonly (string | number)[]) =>
@@ -1084,7 +1091,7 @@ export function Field({
       current = typeof map[language] === 'string' ? (map[language] as string) : '';
     const update = (v: string) => onChange({ ...map, [language]: v });
     control = isRich(name) ? (
-      <RichTextEditor value={current} onChange={update} />
+      <RichTextEditor key={language} value={current} onChange={update} onBusy={onRichUpload} />
     ) : (
       <Input.TextArea
         id={id}

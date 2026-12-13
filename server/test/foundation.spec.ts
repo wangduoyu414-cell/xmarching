@@ -140,6 +140,7 @@ describe('P0 foundation', () => {
       'editor:access',
       'article:read',
       'article:content',
+      'catalog:content',
       'page:read',
       'page:ABOUT_INTRO:write',
       'event:read',

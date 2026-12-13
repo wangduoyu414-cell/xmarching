@@ -304,6 +304,26 @@ describe('live session attendance, moderation and private replay', () => {
       .spyOn(app.get(LiveProviders).rtc, 'credentials')
       .mockImplementation(real.credentials.bind(real));
     try {
+      const noMedia = { provider: 'OFF', role: 'VIEWER', userId: member, sessionId: id };
+      expect(
+        (await http(member, 'post', `live/${id}/join?mode=COURSEWARE`).expect(200)).body.data,
+      ).toEqual(noMedia);
+      const off = jest.replaceProperty(app.get(LiveProviders).rtc, 'provider', 'OFF');
+      try {
+        await http(member, 'post', `live/${id}/join?mode=RTC`).expect(503);
+        expect(
+          (await http(member, 'post', `live/${id}/join?mode=COURSEWARE`).expect(200)).body.data,
+        ).toEqual(noMedia);
+        expect((await http(member, 'post', `live/${id}/join`).expect(200)).body.data).toEqual(
+          noMedia,
+        );
+        await http(stranger, 'post', `live/${id}/join?mode=COURSEWARE`).expect(403);
+        await http(member, 'post', `live/${id}/heartbeat`, {}).expect(200);
+        await http(member, 'post', `live/${id}/mic`, { action: 'REQUEST' }).expect(409);
+        expect(credentials).not.toHaveBeenCalled();
+      } finally {
+        off.restore();
+      }
       const joined = (await http(member, 'post', `live/${id}/join`).expect(200)).body.data;
       expect(joined).toMatchObject({
         provider: 'TRTC',
@@ -331,6 +351,10 @@ describe('live session attendance, moderation and private replay', () => {
     );
     const rtc = app.get(LiveProviders).rtc;
     const provider = jest.replaceProperty(rtc, 'provider', 'TRTC');
+    // Rejoin after RESTORE needs a matching signed room ticket, too.
+    const rejoinCredentials = jest
+      .spyOn(rtc, 'credentials')
+      .mockImplementation(real.credentials.bind(real));
     const control = jest.spyOn(rtc, 'control').mockResolvedValue();
     const settings = app.get(Env),
       get = settings.get.bind(settings);
@@ -354,6 +378,7 @@ describe('live session attendance, moderation and private replay', () => {
       );
       expect(control).toHaveBeenLastCalledWith({ sessionId: id, userId: member, mode: 'REMOVE' });
       await http(member, 'post', `live/${id}/join`).expect(403);
+      await http(member, 'post', `live/${id}/join?mode=COURSEWARE`).expect(403);
       await http(member, 'post', `live/${id}/mic`, { action: 'REQUEST' }).expect(422);
       const kick = jest.spyOn(app.get(Jobs), 'kick').mockResolvedValue({ jobId: 'test' });
       try {
@@ -384,7 +409,16 @@ describe('live session attendance, moderation and private replay', () => {
       await http(teacher, 'post', `live/${id}/mic`, { action: 'RESTORE', userId: member }).expect(
         200,
       );
-      await http(member, 'post', `live/${id}/join`).expect(200);
+      const rejoined = (await http(member, 'post', `live/${id}/join`).expect(200)).body.data;
+      expect(rejoined).toMatchObject({
+        provider: 'TRTC',
+        role: 'VIEWER',
+        roomId: id,
+        userId: member,
+        privateMapKey: expect.any(String),
+      });
+      expect(Date.parse(rejoined.expiresAt)).toBeGreaterThan(Date.now());
+      expect(Date.parse(rejoined.expiresAt)).toBeLessThanOrEqual(Date.now() + 300000);
       await db.client.teamMember.updateMany({
         where: { teamId: team, userId: member },
         data: { status: 'REMOVED' },
@@ -396,6 +430,7 @@ describe('live session attendance, moderation and private replay', () => {
         data: { status: 'CONFIRMED' },
       });
     } finally {
+      rejoinCredentials.mockRestore();
       provider.restore();
       control.mockRestore();
       env.mockRestore();

@@ -3,7 +3,8 @@ import { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { BannerItem, EventCard, PartnerItem } from '@/lib/types';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { websiteReader } from '@/i18n/website-reader';
 import { EducationGlimpse } from '@/components/home/EducationGlimpse';
 import { ContentDoors } from '@/components/home/ContentDoors';
 import { FocusCarousel, HomeOpening } from '@/components/home/FocusCarousel';
@@ -63,7 +64,12 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
       <StoryTimeline />
       <HallGlimpse experts={home.featuredExperts} />
       <Suspense fallback={null}>
-        <SeasonPartners partners={home.partners} season={season} partnerEvent={partnerEvent} />
+        <SeasonPartners
+          locale={locale}
+          partners={home.partners}
+          season={season}
+          partnerEvent={partnerEvent}
+        />
       </Suspense>
     </>
   );
@@ -119,14 +125,23 @@ function HomeBanners({
 }
 
 async function SeasonPartners({
+  locale,
   season,
   partners,
   partnerEvent,
 }: {
+  locale: AppLocale;
   season: SeasonEvents;
   partners: PartnerItem[];
   partnerEvent?: EventCard;
 }) {
+  const read = websiteReader(await getTranslations({ locale, namespace: 'home' }));
+  const slug = read.raw('partnerEvent.slug');
+  if (slug) {
+    const linked = await getEvent(locale, slug).catch(() => null);
+    if (linked && linked.id === read.raw('partnerEvent.id'))
+      return <Partners partners={partners} event={linked} />;
+  }
   const event = partnerEvent ?? (await season)?.find((item) => item.id === JINBAO_2026_ID);
   return <Partners partners={partners} event={event} />;
 }

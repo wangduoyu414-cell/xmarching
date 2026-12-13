@@ -81,7 +81,7 @@ export function EventTicket({
           src={event.cover.url}
           alt={event.cover.alt}
           loading="lazy"
-          className="ticket-cover w-full object-contain sm:col-span-2"
+          className="ticket-cover w-full min-w-0 object-contain sm:col-span-2"
         />
       )}
       <div className="flex min-w-0 flex-col p-5 md:p-6">

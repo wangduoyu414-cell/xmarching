@@ -1327,6 +1327,7 @@
     },
     "tabEvents": "赛事报名",
     "tabActivities": "活动报名",
+    "refundPending": "待线下退款。如需查询进度，请联系客服。",
     "myEmpty": "还没有活动报名。培训、研学开放在线报名时，可以在活动页直接报名。",
     "browse": "看培训与研学",
     "people": "{count} 人",

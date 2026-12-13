@@ -1,5 +1,7 @@
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
-import { Space, Tag, Tooltip } from 'antd';
+import { Alert, Space, Tag, Tooltip } from 'antd';
+import { useState } from 'react';
+import { consentReadiness } from '../content/consentReadiness';
 import { Link } from 'react-router';
 import { call, client, MAX_PAGE_SIZE } from '../api';
 import { useAuth } from '../auth';
@@ -32,11 +34,14 @@ export function hasUnpublishedChanges(page: Pick<ContentPage, 'updatedAt' | 'pub
 
 /** 单页与协议：用户协议、隐私政策、各类须知、联盟介绍（03 文档 §3.3） */
 export function PagesPage() {
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const { can } = useAuth();
   const handleError = useApiErrorHandler();
   const { defaultLocale } = useContentLocales();
   const canWrite = can('page:write');
+  const [pages, setPages] = useState<ContentPage[]>();
+  const groups = pages && consentReadiness(pages);
+  const blocked = groups?.some((group) => group.blocked);
 
   const columns: ProColumns<ContentPage>[] = [
     {
@@ -91,7 +96,7 @@ export function PagesPage() {
         <Link key="edit" to={`/pages/${row.key}`}>
           {canWrite ? t('common.edit') : t('common.view')}
         </Link>,
-        PAGE_PATHS[row.key] && row.currentVersion > 0 && (
+        PAGE_PATHS[row.key] && row.hasPublishedSnapshot && (
           <a
             key="site"
             href={webUrl(defaultLocale, PAGE_PATHS[row.key]!)}
@@ -107,6 +112,46 @@ export function PagesPage() {
 
   return (
     <PageContainer title={t('pages.title')} content={t('pages.intro')}>
+      {groups && (
+        <Alert
+          style={{ marginBottom: 16 }}
+          type={blocked ? 'warning' : 'success'}
+          showIcon
+          message={pick(['协议发布检查', 'Consent publication check'])}
+          description={
+            <Space direction="vertical">
+              {groups.map((group) => (
+                <Space key={group.name[1]} wrap>
+                  <strong>{pick(group.name)}</strong>
+                  <Tag color={group.blocked ? 'red' : 'green'}>
+                    {group.blocked ? pick(['已阻断', 'Blocked']) : pick(['已齐备', 'Ready'])}
+                  </Tag>
+                  {group.items.map(({ key, name, page, problem }) => (
+                    <Space key={key} size={4}>
+                      {page ? (
+                        <Link to={`/pages/${key}`}>{pick(name)}</Link>
+                      ) : (
+                        <span>
+                          {pick(name)} · {key}
+                        </span>
+                      )}
+                      {page &&
+                        page.currentVersion > 0 &&
+                        t('pages.versionNo', { no: page.currentVersion })}
+                      {problem && <Tag color="orange">{pick(problem)}</Tag>}
+                    </Space>
+                  ))}
+                </Space>
+              ))}
+              {blocked &&
+                pick([
+                  '点击协议名称核对版本，由有发布权限的管理员审核并发布正式文本。缺少页面时请联系运维补建。',
+                  'Open each document to check its version. A publisher must review and publish approved text. Contact operations for missing pages.',
+                ])}
+            </Space>
+          }
+        />
+      )}
       <ProTable<ContentPage>
         rowKey="key"
         columns={columns}
@@ -119,8 +164,10 @@ export function PagesPage() {
                 params: { query: { page: 1, pageSize: MAX_PAGE_SIZE } },
               }),
             );
+            setPages(result.items);
             return { data: result.items, total: result.total, success: true };
           } catch (error) {
+            setPages(undefined);
             handleError(error);
             return { data: [], total: 0, success: false };
           }

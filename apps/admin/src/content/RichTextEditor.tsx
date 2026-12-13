@@ -153,7 +153,28 @@ export function RichTextEditor(props: EditorProps) {
   }
   return <VisualEditor {...props} />;
 }
-function VisualEditor({ value, onChange, onBusy, disabled = false, minHeight = 320 }: EditorProps) {
+function VisualEditor(props: EditorProps) {
+  const editor = useEditor({
+    // 等 React 提交后再创建实例，避免并发渲染暂停时 Tiptap 提前回收未挂载的编辑器。
+    immediatelyRender: false,
+    extensions,
+    content: props.value ?? '',
+    editable: !props.disabled,
+    onUpdate: ({ editor: current }) => {
+      if (!current.isDestroyed) props.onChange?.(current.isEmpty ? '' : current.getHTML());
+    },
+  });
+  if (!editor || editor.isDestroyed) return null;
+  return <EditorSurface {...props} editor={editor} />;
+}
+
+function EditorSurface({
+  editor,
+  value,
+  onBusy,
+  disabled = false,
+  minHeight = 320,
+}: EditorProps & { editor: Editor }) {
   const { t, pick, locale } = useI18n();
   const crop = useImageCrop(locale, 'admin');
   const { can } = useAuth();
@@ -161,12 +182,6 @@ function VisualEditor({ value, onChange, onBusy, disabled = false, minHeight = 3
   const handleError = useApiErrorHandler();
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const editor = useEditor({
-    extensions,
-    content: value ?? '',
-    editable: !disabled,
-    onUpdate: ({ editor: current }) => onChange?.(current.isEmpty ? '' : current.getHTML()),
-  });
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -189,11 +204,12 @@ function VisualEditor({ value, onChange, onBusy, disabled = false, minHeight = 3
 
   useEffect(() => {
     // 不触发 update：切换可编辑状态不算内容修改
-    editor.setEditable(!disabled, false);
+    if (!editor.isDestroyed) editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   // 表单重置或载入数据时同步进编辑器；编辑器自己产生的变化不再写回
   useEffect(() => {
+    if (editor.isDestroyed) return;
     const html = value ?? '';
     if (editor.isEmpty ? html !== '' : editor.getHTML() !== html)
       editor.commands.setContent(html, { emitUpdate: false });

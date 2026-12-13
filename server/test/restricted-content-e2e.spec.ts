@@ -8,6 +8,7 @@ import { Env } from '../src/config/env';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Page, Prisma } from '../src/generated/prisma/client';
+import { PERMISSIONS } from '../src/domain/auth/permissions';
 import { seed } from '../prisma/seed';
 import { contractRequest } from './support/openapi-contract';
 
@@ -20,11 +21,24 @@ describe('restricted editors hand saved content to a different publishing accoun
   const password = 'RestrictedContent123';
   const headers = { Origin: 'http://localhost:3002', 'X-Requested-With': 'xmarching-admin' };
   const category = 'DAILY_' + run.toUpperCase();
+  const learningCategory = 'STUDY_' + run.toUpperCase();
   const articleIds: string[] = [],
     eventIds: string[] = [],
+    displayIds: string[] = [],
+    fileIds: string[] = [],
+    roleIds: string[] = [],
     adminIds: string[] = [];
   const get = (path: string, cookies: string[]) =>
     api.get('/api/admin/v1/' + path).set('Cookie', cookies);
+  const inReview = async (kind: 'articles' | 'events', id: string) => {
+    const article = kind === 'articles';
+    const filter = article ? 'channel=NEWS&categoryCode=' + category : 'seasonId=' + seasonId;
+    const result = await get(
+      kind + '?queue=REVIEW&pageSize=100&' + filter,
+      article ? publisher : operator,
+    ).expect(200);
+    return result.body.data.items.some((item: { id: string }) => item.id === id);
+  };
   const putWebsite = (locale: string, slot: string, cookies: string[], body: object) =>
     api
       .put('/api/admin/v1/website-content/' + locale + '/' + slot)
@@ -139,8 +153,18 @@ describe('restricted editors hand saved content to a different publishing accoun
   afterAll(async () => {
     try {
       if (db) {
+        const where = { id: { in: displayIds } };
+        await db.client.banner.deleteMany({ where });
+        await db.client.partner.deleteMany({ where });
+        await db.client.base.deleteMany({ where });
+        await db.client.expert.deleteMany({ where });
+        await db.client.leader.deleteMany({ where });
+        await db.client.aboutStat.deleteMany({ where });
+        await db.client.file.deleteMany({ where: { id: { in: fileIds } } });
         await db.client.article.deleteMany({ where: { id: { in: articleIds } } });
-        await db.client.articleCategory.deleteMany({ where: { code: category } });
+        await db.client.articleCategory.deleteMany({
+          where: { code: { in: [category, learningCategory] } },
+        });
         await db.client.event.deleteMany({ where: { id: { in: eventIds } } });
         if (seasonId) await db.client.season.delete({ where: { id: seasonId } });
         if (pageBefore) {
@@ -159,6 +183,7 @@ describe('restricted editors hand saved content to a different publishing accoun
         }
         await db.client.adminSession.deleteMany({ where: { adminId: { in: adminIds } } });
         await db.client.adminRole.deleteMany({ where: { adminId: { in: adminIds } } });
+        await db.client.role.deleteMany({ where: { id: { in: roleIds }, builtIn: false } });
         await db.client.admin.deleteMany({ where: { id: { in: adminIds } } });
       }
     } finally {
@@ -391,14 +416,18 @@ describe('restricted editors hand saved content to a different publishing accoun
       .expect((r) => expect(r.body.data.title).toBe('预览后更新'));
     await post(path + '/offline', editor).expect(403);
     await post(path + '/offline', viewer).expect(403);
-    await post(path + '/offline', publisher).expect(200);
+    await post(path + '/offline', publisher).expect(400);
+    await post(path + '/offline', publisher, { expectedVersion: next.version }).expect(409);
+    await post(path + '/offline', publisher, { expectedVersion: live.version }).expect(200);
     await api.get('/api/v1/articles/' + row.slug).expect(404);
   });
 
   test('published news revisions stay private and applying another editor save requires both reviewed versions', async () => {
     const row = await createArticle('revision');
     const path = 'articles/' + row.id;
+    expect(await inReview('articles', row.id)).toBe(true);
     await post(path + '/publish', publisher, { expectedVersion: row.version }).expect(200);
+    expect(await inReview('articles', row.id)).toBe(false);
     const draftPath = path + '/editorial-draft';
     const initial = (await get(draftPath, editor).expect(200)).body.data;
     const save = (draft: typeof initial, title: string, cookies = editor) =>
@@ -411,6 +440,7 @@ describe('restricted editors hand saved content to a different publishing accoun
           fields: { ...draft.fields, title: { ...draft.fields.title, 'zh-CN': title } },
         });
     const first = (await save(initial, '待审一稿').expect(200)).body.data;
+    expect(await inReview('articles', row.id)).toBe(true);
     const reviewed = (await get(draftPath, publisher).expect(200)).body.data;
     expect(reviewed.fields.title['zh-CN']).toBe('待审一稿');
     await save(first, '发布员不应修改', publisher).expect(403);
@@ -445,6 +475,7 @@ describe('restricted editors hand saved content to a different publishing accoun
       .body.data;
     expect(applied.translationStatus.en).toBe('OUTDATED');
     expect(applied.hasDraft).toBe(false);
+    expect(await inReview('articles', row.id)).toBe(false);
     await api
       .get('/api/v1/articles/' + row.slug)
       .expect(200)
@@ -457,11 +488,153 @@ describe('restricted editors hand saved content to a different publishing accoun
     await save(second, '已应用稿重放').expect(409);
     const current = (await get(draftPath, editor).expect(200)).body.data;
     const discarded = (await save(current, '永不公开稿').expect(200)).body.data;
+    expect(await inReview('articles', row.id)).toBe(true);
     await post(draftPath + '/discard', editor, versions(discarded)).expect(200);
+    expect(await inReview('articles', row.id)).toBe(false);
     expect((await get(draftPath, publisher).expect(200)).body.data.hasDraft).toBe(false);
     expect((await get(path, publisher).expect(200)).body.data.hasDraft).toBe(false);
-    await post(path + '/offline', publisher).expect(200);
+    await post(path + '/offline', publisher, { expectedVersion: applied.version }).expect(200);
     await api.get('/api/v1/articles/' + row.slug).expect(404);
+  });
+
+  test('emergency withdrawal preserves pending history and republication keeps the last public text', async () => {
+    const row = await createArticle('emergency');
+    const path = 'articles/' + row.id;
+    const live = (
+      await post(path + '/publish', publisher, { expectedVersion: row.version }).expect(200)
+    ).body.data;
+    const draftPath = path + '/editorial-draft';
+    const initial = (await get(draftPath, editor).expect(200)).body.data;
+    const draft = (
+      await api
+        .put('/api/admin/v1/' + draftPath)
+        .set(headers)
+        .set('Cookie', editor)
+        .send({
+          ...versions(initial),
+          fields: {
+            ...initial.fields,
+            title: { ...initial.fields.title, 'zh-CN': '紧急撤回前的改稿' },
+          },
+        })
+        .expect(200)
+    ).body.data;
+    await post(path + '/offline', publisher).expect(400);
+    await post(path + '/offline', publisher, { expectedVersion: row.version }).expect(409);
+    expect((await get(draftPath, editor).expect(200)).body.data.hasDraft).toBe(true);
+    const withdrawn = (
+      await post(path + '/offline', publisher, { expectedVersion: live.version }).expect(200)
+    ).body.data;
+    expect(withdrawn).toMatchObject({
+      status: 'OFFLINE',
+      hasDraft: false,
+      title: { 'zh-CN': '上线标题' },
+    });
+    await api.get('/api/v1/articles/' + row.slug).expect(404);
+    const history = (await get(path + '/versions', editor).expect(200)).body.data;
+    const revision = history.find((item: { revision: boolean }) => item.revision);
+    expect(revision.fields.title['zh-CN']).toBe('紧急撤回前的改稿');
+    const published = (
+      await post(path + '/publish', publisher, { expectedVersion: withdrawn.version }).expect(200)
+    ).body.data;
+    expect(published.hasDraft).toBe(false);
+    await post(draftPath + '/apply', publisher, versions(draft)).expect(409);
+    const current = (await get(path + '/editorial', editor).expect(200)).body.data;
+    expect(current.stale).toBe(false);
+    await post(path + '/versions/' + revision.id + '/restore', editor, {
+      expectedVersion: published.version,
+      draftVersion: current.draftVersion,
+    }).expect(200);
+    expect((await get(draftPath, editor).expect(200)).body.data.fields.title['zh-CN']).toBe(
+      '紧急撤回前的改稿',
+    );
+    expect((await api.get('/api/v1/articles/' + row.slug).expect(200)).body.data.title).toBe(
+      '上线标题',
+    );
+  });
+
+  test('combined daily roles must withdraw a scheduled article before editing', async () => {
+    const roles = await db.client.role.findMany({
+      where: { code: { in: ['DAILY_EDITOR', 'DAILY_PUBLISHER'] } },
+    });
+    const username = 'daily_both_' + run;
+    await post('admins', root, {
+      username,
+      displayName: '编发协作',
+      password,
+      roleIds: roles.map((role) => role.id),
+    }).expect(201);
+    const both = await login(username);
+    const row = await createArticle('scheduled');
+    const path = 'articles/' + row.id;
+    const scheduled = (
+      await post(path + '/publish', both, {
+        expectedVersion: row.version,
+        scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+      }).expect(200)
+    ).body.data;
+    await patch(path, both, {
+      version: scheduled.version,
+      title: { 'zh-CN': '定时稿越权覆盖' },
+    }).expect(403);
+    await post(path + '/offline', both, { expectedVersion: row.version }).expect(409);
+    expect((await get(path, both).expect(200)).body.data).toMatchObject({
+      status: 'SCHEDULED',
+      title: { 'zh-CN': '上线标题' },
+    });
+    const withdrawn = (
+      await post(path + '/offline', both, { expectedVersion: scheduled.version }).expect(200)
+    ).body.data;
+    expect(withdrawn).toMatchObject({ status: 'OFFLINE', scheduledAt: null });
+    await patch(path, both, {
+      version: withdrawn.version,
+      title: { 'zh-CN': '撤回后重新编辑' },
+    }).expect(200);
+  });
+
+  test('learning articles reject daily roles regardless of the version or route used', async () => {
+    await post('article-categories', root, {
+      code: learningCategory,
+      channel: 'LEARNING',
+      name: { 'zh-CN': '培训栏目权限验收' },
+      customerServiceScene: 'TRAINING',
+      showAutoReply: false,
+      enabled: true,
+    }).expect(201);
+    const input = { ...articleBody('learning'), categoryCode: learningCategory };
+    await post('articles', editor, input).expect(403);
+    const row = (await post('articles', root, input).expect(201)).body.data;
+    articleIds.push(row.id);
+    const path = 'articles/' + row.id;
+    const { expectedVersion, draftVersion, languages } = (
+      await get(path + '/editorial', root).expect(200)
+    ).body.data;
+    const command = {
+      expectedVersion,
+      draftVersion,
+      locale: 'zh-CN',
+      token: languages.find((l: { locale: string }) => l.locale === 'zh-CN').token,
+    };
+    await patch(path, editor, { version: row.version, title: { 'zh-CN': '改稿越权' } }).expect(403);
+    await post(path + '/editorial/review', publisher, { ...command, approved: true }).expect(403);
+    await post(path + '/editorial/publish', publisher, command).expect(403);
+    await post(path + '/publish', publisher, { expectedVersion }).expect(403);
+    await post(path + '/publish', publisher, {
+      expectedVersion,
+      scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+    }).expect(403);
+    const live = (await post(path + '/publish', root, { expectedVersion }).expect(200)).body.data;
+    const draftPath = path + '/editorial-draft';
+    const draft = (await get(draftPath, root).expect(200)).body.data;
+    await api
+      .put('/api/admin/v1/' + draftPath)
+      .set(headers)
+      .set('Cookie', editor)
+      .send({ ...versions(draft), fields: draft.fields })
+      .expect(403);
+    await post(draftPath + '/apply', publisher, versions(draft)).expect(403);
+    await post(path + '/offline', publisher, { expectedVersion: live.version }).expect(403);
+    await post(path + '/offline', root, { expectedVersion: live.version }).expect(200);
   });
 
   test('simultaneous revision saves and apply/discard serialize to one accepted command', async () => {
@@ -669,6 +842,7 @@ describe('restricted editors hand saved content to a different publishing accoun
     const path = 'events/' + row.id,
       draftPath = path + '/editorial-draft';
     await get(draftPath, editor).expect(422);
+    expect(await inReview('events', row.id)).toBe(false);
     const live = (
       await post(path + '/publish', operator, { expectedVersion: row.version }).expect(200)
     ).body.data;
@@ -701,6 +875,7 @@ describe('restricted editors hand saved content to a different publishing accoun
     await save(base, '业务越权', editor, { quota: 50 }).expect(400);
     await save(base, '越权上线', operator, { status: 'ARCHIVED' }).expect(400);
     const first = (await save(base, '首稿').expect(200)).body.data;
+    expect(await inReview('events', row.id)).toBe(true);
     expect(first.fields.description['zh-CN']).toBe('<p>改稿正文</p>');
     const previewInput = (revision: typeof base) => ({
       type: 'event',
@@ -756,16 +931,19 @@ describe('restricted editors hand saved content to a different publishing accoun
     await post(draftPath + '/apply', operator, stale).expect(409);
     await save({ ...second, ...stale }, '强制覆盖').expect(409);
     const reset = (await post(draftPath + '/discard', operator, stale).expect(200)).body.data;
+    expect(await inReview('events', row.id)).toBe(false);
     expect(reset).toMatchObject({
       hasDraft: false,
       draftVersion: second.draftVersion + 1,
       baseVersion: changed.version,
     });
     const race = await Promise.all([save(reset, '并发一'), save(reset, '并发二')]);
+    expect(await inReview('events', row.id)).toBe(true);
     expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
     const reviewed = (await get(draftPath, operator).expect(200)).body.data;
     const applied = (await post(draftPath + '/apply', operator, versions(reviewed)).expect(200))
       .body.data;
+    expect(await inReview('events', row.id)).toBe(false);
     expect(applied).toMatchObject({
       hasDraft: false,
       status: 'PUBLISHED',
@@ -787,6 +965,7 @@ describe('restricted editors hand saved content to a different publishing accoun
     }).expect(403);
     const archiveBase = (await get(draftPath, operator).expect(200)).body.data;
     const archiveDraft = (await save(archiveBase, '归档改稿').expect(200)).body.data;
+    expect(await inReview('events', row.id)).toBe(true);
     const publicUrl = '/api/v1/events/' + row.slug;
     const archiveToken = (
       await post('preview-tokens', operator, previewInput(archiveDraft)).expect(200)
@@ -803,6 +982,7 @@ describe('restricted editors hand saved content to a different publishing accoun
     await post(draftPath + '/discard', operator, versions(archiveBase)).expect(409);
     const revised = (await post(draftPath + '/apply', operator, versions(archiveDraft)).expect(200))
       .body.data;
+    expect(await inReview('events', row.id)).toBe(false);
     expect(revised).toMatchObject({
       status: 'ARCHIVED',
       slug: row.slug,
@@ -828,5 +1008,343 @@ describe('restricted editors hand saved content to a different publishing accoun
     await post(draftPath + '/discard', operator, versions(archiveDraft)).expect(409);
     await post(path + '/publish', operator, { expectedVersion: archived.version }).expect(409);
     await post(path + '/publish', operator, { expectedVersion: revised.version }).expect(200);
+  });
+
+  const displayRecord = async (resource: string, input: object) => {
+    const created = (await post(resource, root, input).expect(201)).body.data;
+    displayIds.push(created.id);
+    return {
+      id: created.id as string,
+      version: created.version as number,
+      path: resource + '/' + created.id,
+    };
+  };
+  const displayImage = async (
+    ownerId: string,
+    purpose: 'BANNER_IMAGE' | 'CONTENT_IMAGE' = 'CONTENT_IMAGE',
+  ) => {
+    const id = ulid();
+    fileIds.push(id);
+    const objectKey = 'catalog/' + run + '/' + id + '.png';
+    await db.client.file.create({
+      data: {
+        id,
+        objectKey,
+        bucket: 'PUBLIC',
+        purpose,
+        originalName: run + '.png',
+        mime: 'image/png',
+        size: 128,
+        width: 16,
+        height: 16,
+        ownerType: 'ADMIN',
+        ownerId,
+        status: 'READY',
+        readyAt: new Date(),
+      },
+    });
+    return { id, url: app.get(Env).get('CDN_BASE_URL').replace(/\/$/, '') + '/' + objectKey };
+  };
+  const displayList = async (resource: string, query = '') => {
+    const { body } = await get(resource + '?q=' + run + query, editor).expect(200);
+    return body.data.items.map((row: { id: string }) => row.id) as string[];
+  };
+
+  test('role catalog matches effective grants and rejects new unknown codes and stale replacements', async () => {
+    await get('roles', editor).expect(403);
+    const roles = (await get('roles?pageSize=100', root).expect(200)).body.data.items;
+    const builtin = (code: string) => roles.find((role: { code: string }) => role.code === code);
+    const permissions = async (cookies: string[]) =>
+      (await get('auth/me', cookies).expect(200)).body.data.permissions as string[];
+    expect((await permissions(root)).sort()).toEqual([...PERMISSIONS].sort());
+    expect(await permissions(editor)).toEqual([...builtin('DAILY_EDITOR').permissions].sort());
+    expect(await permissions(editor)).toEqual(
+      expect.arrayContaining(['catalog:content', 'file:content']),
+    );
+    expect(await permissions(publisher)).not.toContain('catalog:content');
+    await patch('roles/' + builtin('SUPER_ADMIN').id, root, { permissions: [] }).expect(403);
+    const body = { name: '展示校对', code: 'CHECK_' + run.toUpperCase() };
+    await post('roles', root, { ...body, permissions: ['future:read'] }).expect(400);
+    const first = (
+      await post('roles', root, { ...body, permissions: [...PERMISSIONS] }).expect(201)
+    ).body.data;
+    roleIds.push(first.id);
+    expect(first.permissions).toEqual([...PERMISSIONS]);
+    const path = 'roles/' + first.id;
+    await patch(path, root, {
+      permissions: ['catalog:content'],
+      expectedPermissions: first.permissions,
+    }).expect(200);
+    await patch(path, root, { permissions: [], expectedPermissions: first.permissions }).expect(
+      409,
+    );
+    await patch(path, root, { permissions: ['future:write'] }).expect(400);
+    // Simulate an older client editing a role which already has a grant it cannot display.
+    await db.client.role.update({
+      where: { id: first.id },
+      data: { permissions: ['catalog:content', 'future:read'] },
+    });
+    const current = (await get(path, root).expect(200)).body.data;
+    const changed = (
+      await patch(path, root, {
+        permissions: ['course:read'],
+        expectedPermissions: current.permissions,
+      }).expect(200)
+    ).body.data;
+    expect(changed.permissions.sort()).toEqual(['course:read', 'future:read']);
+  });
+
+  test('daily banner edits respect the effective time window, linked event title and image purpose', async () => {
+    const old = await displayImage(adminIds[0], 'BANNER_IMAGE');
+    const image = await displayImage(adminIds[1], 'BANNER_IMAGE');
+    const wrong = await displayImage(adminIds[1]);
+    const other = await displayImage(adminIds[0], 'BANNER_IMAGE');
+    const upload = {
+      purpose: 'BANNER_IMAGE',
+      fileName: 'banner.jpg',
+      contentType: 'image/jpeg',
+      size: 512,
+    };
+    await post('uploads/policy', publisher, upload).expect(403);
+    const policy = (await post('uploads/policy', editor, upload).expect(200)).body.data;
+    fileIds.push(policy.fileId);
+    const body = {
+      position: 'HOME_HERO',
+      title: { 'zh-CN': '轮播' + run },
+      subtitle: { 'zh-CN': '原副标题' },
+      imagePc: { 'zh-CN': old.id, en: old.id },
+      imageMobile: { 'zh-CN': old.id },
+      linkType: 'NONE',
+      openInNewTab: false,
+      enabled: true,
+    };
+    const row = await displayRecord('banners', body);
+    const future = await displayRecord('banners', { ...body, startAt: date(1) });
+    const ended = await displayRecord('banners', { ...body, endAt: date(-1) });
+    const hidden = await displayRecord('banners', { ...body, enabled: false });
+    expect(await displayList('banners', '&enabled=false&active=false')).toEqual([row.id]);
+    for (const excluded of [future, ended, hidden])
+      await patch(excluded.path, editor, { version: excluded.version, sort: 2 }).expect(403);
+    await get('banners?deleted=true', editor).expect(403);
+    await get(row.path, editor).expect(403);
+    await get('banners', publisher).expect(403);
+    await post('banners', editor, body).expect(403);
+    const update = (input: object) => patch(row.path, editor, { version: row.version, ...input });
+    for (const field of [
+      { startAt: date(1) },
+      { enabled: false },
+      { linkType: 'URL', linkTarget: 'https://example.org' },
+      { openInNewTab: true },
+    ])
+      await update(field).expect(403);
+    await update({ imagePc: { 'zh-CN': other.id } }).expect(403);
+    await update({ imagePc: { 'zh-CN': wrong.id } }).expect(422);
+    await update({ imagePc: { 'zh-CN': policy.fileId } }).expect(422);
+    const revised = (
+      await update({
+        imagePc: { 'zh-CN': image.id, en: old.id },
+        sort: 9,
+        title: { 'zh-CN': '更新轮播' + run },
+      }).expect(200)
+    ).body.data;
+    expect(revised).toMatchObject({
+      sort: 9,
+      enabled: true,
+      linkType: 'NONE',
+      imagePc: { 'zh-CN': { id: image.id }, en: { id: old.id } },
+      imageMobile: { 'zh-CN': { id: old.id } },
+    });
+    await update({ sort: 10 }).expect(409);
+    const event = await createEvent('linked');
+    const linked = await displayRecord('banners', {
+      ...body,
+      linkType: 'EVENT',
+      linkTarget: event.id,
+    });
+    for (const field of ['title', 'subtitle'])
+      await patch(linked.path, editor, {
+        version: linked.version,
+        [field]: { 'zh-CN': '覆盖赛事标题' },
+      }).expect(403);
+    await patch(linked.path, editor, {
+      version: linked.version,
+      imageMobile: { 'zh-CN': image.id },
+    }).expect(200);
+  });
+
+  test('published profiles and bases permit copy and artwork without identity, coordinates or publishing rights', async () => {
+    const old = await displayImage(adminIds[0]);
+    const image = await displayImage(adminIds[1]);
+    const other = await displayImage(adminIds[0]);
+    const name = { 'zh-CN': '展示' + run };
+    const leader = await displayRecord('leaders', {
+      name,
+      country: 'CN',
+      position: 'COUNCIL',
+      enabled: true,
+      avatarFileId: old.id,
+    });
+    const stat = await displayRecord('about-stats', { label: name, value: '4', enabled: true });
+    const expert = await displayRecord('experts', {
+      name,
+      photoFileId: old.id,
+      country: 'CN',
+      city: { 'zh-CN': '北京' },
+      specialties: [],
+      title: name,
+      featured: false,
+    });
+    const base = await displayRecord('bases', {
+      slug: 'daily-base-' + run,
+      name,
+      region: name,
+      coverFileId: old.id,
+      gallery: [old.id],
+      summary: name,
+      content: { 'zh-CN': '<p>基地</p>' },
+      address: name,
+      lat: 39,
+      lng: 116,
+    });
+    const bio = { 'zh-CN': '<p>新介绍</p>' };
+    for (const [resource, row, update] of [
+      ['experts', expert, { bio }],
+      ['bases', base, { summary: name }],
+    ] as const) {
+      expect(await displayList(resource, '&status=DRAFT')).not.toContain(row.id);
+      await patch(row.path, editor, { version: row.version, ...update }).expect(403);
+      await post(row.path + '/publish', editor).expect(403);
+      const published = (await post(row.path + '/publish', root).expect(200)).body.data;
+      row.version = published.version;
+      expect(await displayList(resource)).toContain(row.id);
+      await post(row.path + '/offline', editor).expect(403);
+    }
+    for (const [row, protectedFields] of [
+      [expert, [{ name }, { featured: true }, { specialties: ['PERCUSSION'] }, { country: 'US' }]],
+      [leader, [{ name }, { position: 'PRESIDENT' }, { positionLabel: name }, { enabled: false }]],
+      [base, [{ region: name }, { lat: 22, lng: 113 }, { slug: 'redirect-' + run }]],
+      [stat, [{ enabled: false }, { sort: 2 }]],
+    ] as const)
+      for (const field of protectedFields)
+        await patch(row.path, editor, { version: row.version, ...field }).expect(403);
+    expect(await displayList('leaders')).toContain(leader.id);
+    expect(await displayList('about-stats')).toContain(stat.id);
+    await patch(stat.path, editor, { version: stat.version, value: '5' }).expect(200);
+    await patch(leader.path, editor, { version: leader.version, bio, avatarFileId: image.id })
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data).toMatchObject({
+          position: 'COUNCIL',
+          avatarFileId: { id: image.id },
+          bio,
+        }),
+      );
+    await patch(expert.path, editor, {
+      version: expert.version,
+      bio: { 'zh-CN': '<img src="' + other.url + '">' },
+    }).expect(403);
+    await patch(expert.path, editor, {
+      version: expert.version,
+      bio,
+      photoFileId: image.id,
+      title: { 'zh-CN': '教练' },
+    })
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data).toMatchObject({
+          featured: false,
+          name,
+          status: 'PUBLISHED',
+          photoFileId: { id: image.id },
+          bio,
+        }),
+      );
+    await patch(base.path, editor, { version: base.version, gallery: [other.id] }).expect(403);
+    await patch(base.path, editor, {
+      version: base.version,
+      coverFileId: image.id,
+      gallery: [old.id, image.id],
+      content: { 'zh-CN': '<p>更新基地</p><img src="' + image.url + '">' },
+    })
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data).toMatchObject({
+          status: 'PUBLISHED',
+          lat: 39,
+          lng: 116,
+          coverFileId: { id: image.id },
+          gallery: [{ id: old.id }, { id: image.id }],
+        }),
+      );
+    await api
+      .get('/api/v1/bases/daily-base-' + run + '?lang=zh-CN')
+      .expect(200)
+      .expect((r) => expect(r.body.data.content).toContain(image.url));
+  });
+
+  test('a second editor can retain a partner logo but cannot attach another account’s unrelated or removed images', async () => {
+    const old = await displayImage(adminIds[0]);
+    const own = await displayImage(adminIds[1]);
+    const body = {
+      name: { 'zh-CN': '合作' + run },
+      logoFileId: old.id,
+      url: 'https://example.org',
+      enabled: true,
+    };
+    const partner = await displayRecord('partners', body);
+    const disabled = await displayRecord('partners', { ...body, enabled: false });
+    expect(await displayList('partners', '&enabled=false')).toEqual([partner.id]);
+    await patch(disabled.path, editor, { version: disabled.version, sort: 8 }).expect(403);
+    const role = (
+      await post('roles', root, {
+        code: 'COPY_' + run.toUpperCase(),
+        name: '展示资料编辑',
+        permissions: ['catalog:content'],
+      }).expect(201)
+    ).body.data;
+    roleIds.push(role.id);
+    const second = await roleAccount(role.code);
+    const logo = { version: partner.version, logoFileId: own.id };
+    await patch(partner.path, second, logo).expect(403);
+    await patch(partner.path, publisher, logo).expect(403);
+    await patch(partner.path, editor, {
+      version: partner.version,
+      url: 'https://example.net',
+    }).expect(403);
+    const changed = (await patch(partner.path, editor, logo).expect(200)).body.data;
+    expect(changed.logoFileId.id).toEqual(own.id);
+    await patch(partner.path, second, { version: changed.version, logoFileId: own.id }).expect(403);
+    const copy = (
+      await patch(partner.path, second, {
+        version: changed.version,
+        name: { 'zh-CN': '交接' + run },
+      }).expect(200)
+    ).body.data;
+    expect(copy).toMatchObject({ logoFileId: { id: own.id }, url: body.url });
+    await patch('roles/' + role.id, root, {
+      permissions: ['catalog:content', 'file:content'],
+    }).expect(200);
+    await patch(partner.path, second, { version: copy.version, logoFileId: old.id }).expect(403);
+    const other = await displayImage(adminIds[1]);
+    await patch(partner.path, second, { version: copy.version, logoFileId: other.id }).expect(403);
+    await patch(partner.path, second, {
+      version: copy.version,
+      logoFileId: own.id,
+      sort: 7,
+    }).expect(200);
+    await patch('roles/' + role.id, root, { permissions: ['file:content'] }).expect(200);
+    await get('partners', second).expect(403);
+    await post('uploads/policy', second, {
+      purpose: 'BANNER_IMAGE',
+      fileName: 'banner.jpg',
+      contentType: 'image/jpeg',
+      size: 512,
+    }).expect(403);
+    await patch('files/' + own.id, editor, { alt: { 'zh-CN': '全局替换' } }).expect(403);
+    expect(
+      await db.client.file.count({
+        where: { id: { in: [old.id, own.id, other.id] }, status: 'READY' },
+      }),
+    ).toBe(3);
   });
 });

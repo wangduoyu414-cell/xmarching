@@ -6,19 +6,25 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { ProLayout, type MenuDataItem } from '@ant-design/pro-components';
-import { Dropdown } from 'antd';
+import { Avatar, Dropdown, Grid } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from './auth';
 import { LogoMark } from './components/Logo';
 import { WEB_ORIGIN } from './config';
 import { ADMIN_EN_ENABLED, useI18n } from './i18n';
-import { MENU, visibleMenu, type MenuNode } from './menu';
+import type { MenuNode } from './menu';
+import { workspaceNavigation } from './workspaces/navigation';
+import { WorkspaceNav } from './workspaces/WorkspaceNav';
+import './admin-header.css';
 
 export function AdminLayout() {
   const { me, can, logout } = useAuth();
   const { t, pick, locale, setLocale } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
+  const compact = !Grid.useBreakpoint().md;
+  const accountLabel = pick(['账号菜单', 'Account menu']);
+  const { sidebar, workspace, active } = workspaceNavigation(can, location.pathname);
 
   const toMenuData = (nodes: MenuNode[]): MenuDataItem[] =>
     nodes.map((node) => ({
@@ -36,8 +42,8 @@ export function AdminLayout() {
       fixSiderbar
       fixedHeader
       siderWidth={224}
-      location={{ pathname: location.pathname }}
-      route={{ path: '/', children: toMenuData(visibleMenu(MENU, can)) }}
+      location={{ pathname: workspace?.items[0]?.path ?? location.pathname }}
+      route={{ path: '/', children: toMenuData(sidebar) }}
       menuItemRender={(item, dom) => (item.path ? <Link to={item.path}>{dom}</Link> : dom)}
       onMenuHeaderClick={() => navigate('/')}
       token={{
@@ -48,18 +54,22 @@ export function AdminLayout() {
         <a
           key="site"
           href={`${WEB_ORIGIN}/zh-cn`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
+          className="admin-header-link"
+          aria-label={t('common.viewSite')}
+          title={t('common.viewSite')}
         >
           <GlobalOutlined />
-          <span>{t('common.viewSite')}</span>
+          {!compact && <span>{t('common.viewSite')}</span>}
         </a>,
         <a
           key="learn"
           href={`${WEB_ORIGIN}/learn`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
+          className="admin-header-link"
+          aria-label={t('common.viewAcademy')}
+          title={t('common.viewAcademy')}
         >
           <ReadOutlined />
-          <span>{t('common.viewAcademy')}</span>
+          {!compact && <span>{t('common.viewAcademy')}</span>}
         </a>,
         ...(ADMIN_EN_ENABLED
           ? [
@@ -74,13 +84,14 @@ export function AdminLayout() {
           : []),
       ]}
       avatarProps={{
-        icon: <UserOutlined />,
-        size: 'small',
-        title: me?.displayName,
-        render: (_, dom) => (
+        render: () => (
           <Dropdown
+            trigger={compact ? ['click'] : ['hover', 'click']}
             menu={{
               items: [
+                ...(compact && me
+                  ? [{ key: 'identity', label: me.displayName, disabled: true }]
+                  : []),
                 {
                   key: 'site',
                   icon: <GlobalOutlined />,
@@ -111,11 +122,20 @@ export function AdminLayout() {
               },
             }}
           >
-            {dom}
+            <button
+              type="button"
+              className="admin-header-account"
+              aria-haspopup="menu"
+              aria-label={me ? `${accountLabel} · ${me.displayName}` : accountLabel}
+            >
+              <Avatar size={28} icon={<UserOutlined />} />
+              {!compact && <span className="admin-header-name">{me?.displayName}</span>}
+            </button>
           </Dropdown>
         ),
       }}
     >
+      {workspace && active && <WorkspaceNav workspace={workspace} active={active.path} />}
       <Outlet />
     </ProLayout>
   );

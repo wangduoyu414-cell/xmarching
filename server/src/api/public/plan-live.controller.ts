@@ -39,6 +39,7 @@ import {
   LiveSessionPatchDto,
   LiveSessionDto,
   LiveJoinDto,
+  LiveJoinQueryDto,
   LiveAttendanceInputDto,
   LiveAttendanceDto,
   LiveQueryDto,
@@ -245,8 +246,12 @@ export class PlanLivePublicController {
   })
   @ApiExtension('x-implementation', 'implemented')
   @ApiDataResponse(LiveJoinDto)
-  postLiveIdJoin(@Req() req: HttpRequest, @Param('id') id: string) {
-    return planWrite(this.idem, req, () => this.live.join(req.principal!, id));
+  postLiveIdJoin(
+    @Req() req: HttpRequest,
+    @Param('id') id: string,
+    @Query() query: LiveJoinQueryDto,
+  ) {
+    return planWrite(this.idem, req, () => this.live.join(req.principal!, id, query.mode));
   }
   @Post('live/:id/check-in')
   @Header('Cache-Control', 'no-store')

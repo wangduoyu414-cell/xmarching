@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { PartnerItem, EventCard } from '@/lib/types';
 import { SectionTitle } from '../ui/SectionTitle';
+import { JINBAO_2026_ID } from '@/lib/jinbao';
 
 function PartnerLogo({ partner }: { partner: PartnerItem }) {
   const body = (
@@ -29,9 +30,16 @@ function PartnerLogo({ partner }: { partner: PartnerItem }) {
 }
 
 /** 合作与交流：标志单色滚动，移入显示原色。合作关系以后台维护的为准 */
-export function Partners({ partners, event }: { partners: PartnerItem[]; event?: EventCard }) {
+export function Partners({
+  partners,
+  event,
+}: {
+  partners: PartnerItem[];
+  event?: Pick<EventCard, 'id' | 'slug' | 'name' | 'summary'>;
+}) {
   const t = useTranslations('home');
   if (!partners.length && !event) return null;
+  const description = event?.id === JINBAO_2026_ID ? t('jinbaoRole') : event?.summary;
   return (
     <section className="py-14">
       <div className="container-content">
@@ -47,7 +55,7 @@ export function Partners({ partners, event }: { partners: PartnerItem[]; event?:
                 {event.name}
               </Link>
             </h3>
-            <p className="mt-2 leading-relaxed text-muted">{t('jinbaoRole')}</p>
+            {description && <p className="mt-2 leading-relaxed text-muted">{description}</p>}
           </article>
         )}
       </div>

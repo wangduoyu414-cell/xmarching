@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -9,7 +20,9 @@ import { Enrollments } from '../../domain/enrollments/enrollments';
 import {
   AdminEnrollmentDto,
   AdminEnrollmentQueryDto,
+  AdminEnrollmentSummaryDto,
   EnrollmentAdminPatchDto,
+  EnrollmentRefundDto,
   EnrollmentTransitionDto,
 } from '../../domain/enrollments/enrollment.dto';
 @ApiTags('Activity sign-up administration')
@@ -23,17 +36,42 @@ export class AdminEnrollmentsController {
   ) {}
   @Get()
   @RequirePermissions('registration:read')
-  @ApiDataResponse(AdminEnrollmentDto, { page: true })
+  @ApiDataResponse(AdminEnrollmentSummaryDto, { page: true })
   async list(@Query() q: AdminEnrollmentQueryDto, @Req() req: HttpRequest) {
     return this.enrollments.list(q, await this.settings.language(req));
   }
   @Get(':id')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('registration:read')
   @ApiDataResponse(AdminEnrollmentDto)
   async detail(@Param('id') id: string, @Req() req: HttpRequest) {
-    return this.enrollments.detail(id, await this.settings.language(req));
+    return this.enrollments.detail(
+      id,
+      await this.settings.language(req),
+      undefined,
+      req.principal!.permissions.includes('registration:process'),
+    );
+  }
+  @Post(':id/refund')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @RequirePermissions('registration:process')
+  @ApiDataResponse(AdminEnrollmentDto)
+  async refund(
+    @Param('id') id: string,
+    @Body() input: EnrollmentRefundDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.enrollments.recordRefund(
+      id,
+      input,
+      req.principal!,
+      auditActor(req),
+      await this.settings.language(req),
+    );
   }
   @Patch(':id')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions('registration:process')
   @ApiDataResponse(AdminEnrollmentDto)
   async patch(
@@ -49,6 +87,7 @@ export class AdminEnrollmentsController {
     );
   }
   @Post(':id/transition')
+  @Header('Cache-Control', 'no-store')
   @HttpCode(200)
   @RequirePermissions('registration:process')
   @ApiDataResponse(AdminEnrollmentDto)

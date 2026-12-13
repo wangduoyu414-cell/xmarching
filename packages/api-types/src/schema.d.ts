@@ -14795,6 +14795,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/v1/website-content/{locale}/partner-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminWebsiteController_partnerEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/v1/website-content/files/{fileId}/references": {
         parameters: {
             query?: never;
@@ -15898,6 +15914,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["AdminEnrollmentsController_patch"];
+        trace?: never;
+    };
+    "/api/admin/v1/enrollments/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminEnrollmentsController_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/v1/enrollments/{id}/transition": {
@@ -24023,6 +24055,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Workshop only: revision currently available to learners. */
+            publishedVersion?: number;
             data?: {
                 [key: string]: unknown;
             } & {
@@ -24655,7 +24689,7 @@ export interface components {
         };
         LessonTimelineInputDto: {
             /** @description 按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。 */
-            data?: {
+            data?: ({
                 [key: string]: unknown;
             } & {
                 lesson?: string;
@@ -24746,7 +24780,7 @@ export interface components {
                         skill?: string;
                     }[];
                 };
-            };
+            }) | null;
             lessonId: string;
             /** @enum {string} */
             format: "XM_TIMELINE_V1";
@@ -24855,7 +24889,7 @@ export interface components {
         };
         LessonTimelinePatchDto: {
             /** @description 按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。 */
-            data?: {
+            data?: ({
                 [key: string]: unknown;
             } & {
                 lesson?: string;
@@ -24946,7 +24980,7 @@ export interface components {
                         skill?: string;
                     }[];
                 };
-            };
+            }) | null;
             lessonId?: string;
             /** @enum {string} */
             format?: "XM_TIMELINE_V1";
@@ -25299,15 +25333,15 @@ export interface components {
         LiveJoinDto: {
             sessionId: string;
             /** @enum {string} */
-            provider: "MOCK" | "TRTC";
-            sdkAppId: string;
+            provider: "OFF" | "MOCK" | "TRTC";
+            sdkAppId?: string;
             userId: string;
-            userSig: string;
+            userSig?: string;
             /** @description TRTC room-scoped permission ticket; pass with string roomId when joining or changing SDK role. */
             privateMapKey?: string;
-            roomId: string;
+            roomId?: string;
             /** Format: date-time */
-            expiresAt: string;
+            expiresAt?: string;
             /** @enum {string} */
             role: "HOST" | "ASSISTANT" | "GUEST" | "VIEWER";
             cdnUrl?: string;
@@ -30514,7 +30548,16 @@ export interface components {
             version: number;
             value: components["schemas"]["HomeHeroSettingDto"] | components["schemas"]["AppBasicSettingDto"] | components["schemas"]["SiteBasicSettingDto"] | components["schemas"]["SiteContactSettingDto"] | components["schemas"]["SiteIcpSettingDto"] | components["schemas"]["SiteSeoSettingDto"] | components["schemas"]["FeaturesSettingDto"] | components["schemas"]["AuthPolicySettingDto"] | components["schemas"]["SmsLimitsSettingDto"] | components["schemas"]["EmailLimitsSettingDto"] | components["schemas"]["CaptchaSettingDto"] | components["schemas"]["I18nSettingDto"] | components["schemas"]["FxSettingDto"] | components["schemas"]["OrderSettingDto"] | components["schemas"]["RegistrationSettingDto"] | components["schemas"]["MembershipSettingDto"] | components["schemas"]["MessageSettingDto"] | components["schemas"]["VoteSettingDto"] | components["schemas"]["RankingSettingDto"] | components["schemas"]["UploadLimitsSettingDto"] | components["schemas"]["NotificationSettingDto"] | components["schemas"]["RetentionSettingDto"] | components["schemas"]["ModerationSettingDto"] | components["schemas"]["SocialSettingItemDto"][];
         };
+        StoryNodeDto: {
+            /** @description Four digits or empty for the network illustration */
+            year: string;
+            title: string;
+            text: string;
+        };
         WebsiteValueDto: {
+            nodes?: components["schemas"]["StoryNodeDto"][];
+            eventId?: string;
+            eventSlug?: string;
             text?: string;
             fileId?: string;
             alt?: string;
@@ -30534,6 +30577,14 @@ export interface components {
         };
         WebsiteFieldDtoListResponse: {
             data: components["schemas"]["WebsiteFieldDto"][];
+        };
+        WebsiteEventDto: {
+            id: string;
+            name: string;
+            slug: string;
+        };
+        WebsiteEventDtoListResponse: {
+            data: components["schemas"]["WebsiteEventDto"][];
         };
         WebsiteFileReferenceDto: {
             locale: string;
@@ -30557,6 +30608,8 @@ export interface components {
             data: components["schemas"]["WebsiteRevisionDto"][];
         };
         WebsiteWriteDto: {
+            nodes?: components["schemas"]["StoryNodeDto"][];
+            eventId?: string;
             /** @enum {string} */
             action: "save" | "reset" | "discard" | "publish" | "restore";
             version: number;
@@ -31845,6 +31898,11 @@ export interface components {
             approvedAt: string | null;
             /** Format: date-time */
             paidAt: string | null;
+            /** @enum {string|null} */
+            refundStatus: "REFUND_PENDING" | "REFUNDED" | null;
+            refundAmountBase: number | null;
+            /** Format: date-time */
+            refundedAt: string | null;
             timeline: components["schemas"]["TimelineDto"][];
             customerServices: components["schemas"]["CustomerServiceItemDto"][];
         };
@@ -31894,6 +31952,47 @@ export interface components {
             id: string;
             nickname: string;
         };
+        AdminEnrollmentSummaryDto: {
+            no: string;
+            /** @enum {string} */
+            status: "SUBMITTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "REFUNDED";
+            activity: components["schemas"]["EnrollmentActivityDto"];
+            contactName: string;
+            contactPhone: components["schemas"]["PhoneDto"];
+            contactEmail: string | null;
+            organization: string | null;
+            participantCount: number;
+            participants: components["schemas"]["EnrollmentParticipantDto"][];
+            remark: string | null;
+            quote: components["schemas"]["EnrollmentQuoteDto"];
+            paymentInstructions: string | null;
+            rejectReason: string | null;
+            cancelReason: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** @enum {string|null} */
+            refundStatus: "REFUND_PENDING" | "REFUNDED" | null;
+            refundAmountBase: number | null;
+            /** Format: date-time */
+            refundedAt: string | null;
+            timeline: components["schemas"]["TimelineDto"][];
+            customerServices: components["schemas"]["CustomerServiceItemDto"][];
+            id: string;
+            user: components["schemas"]["MemberUserDto"];
+        };
+        AdminEnrollmentSummaryDtoPageDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+            items: components["schemas"]["AdminEnrollmentSummaryDto"][];
+        };
+        AdminEnrollmentSummaryDtoPageResponse: {
+            data: components["schemas"]["AdminEnrollmentSummaryDtoPageDto"];
+        };
         AdminEnrollmentDto: {
             no: string;
             /** @enum {string} */
@@ -31916,25 +32015,29 @@ export interface components {
             approvedAt: string | null;
             /** Format: date-time */
             paidAt: string | null;
+            /** @enum {string|null} */
+            refundStatus: "REFUND_PENDING" | "REFUNDED" | null;
+            refundAmountBase: number | null;
+            /** Format: date-time */
+            refundedAt: string | null;
             timeline: components["schemas"]["TimelineDto"][];
             customerServices: components["schemas"]["CustomerServiceItemDto"][];
             id: string;
             user: components["schemas"]["MemberUserDto"];
-            adminRemark: string | null;
-            paymentMethod: string | null;
-            paymentRemark: string | null;
-        };
-        AdminEnrollmentDtoPageDto: {
-            total: number;
-            page: number;
-            pageSize: number;
-            items: components["schemas"]["AdminEnrollmentDto"][];
-        };
-        AdminEnrollmentDtoPageResponse: {
-            data: components["schemas"]["AdminEnrollmentDtoPageDto"];
+            adminRemark?: string | null;
+            paymentMethod?: string | null;
+            paymentRemark?: string | null;
+            refundReference?: string;
+            refundedBy?: string;
         };
         AdminEnrollmentDtoResponse: {
             data: components["schemas"]["AdminEnrollmentDto"];
+        };
+        EnrollmentRefundDto: {
+            /** @description Full amount already returned offline, in CNY fen. */
+            refundAmountBase: number;
+            /** @description Unique offline refund receipt or transaction number. */
+            refundReference: string;
         };
         EnrollmentAdminPatchDto: {
             adminRemark?: string;
@@ -33471,6 +33574,10 @@ export interface components {
             /** Format: date-time */
             scheduledAt?: string;
         };
+        ArticleOfflineDto: {
+            /** @description Version reviewed by the publisher; required for restricted daily publishers. */
+            expectedVersion?: number;
+        };
         AdminArticleCategoryDto: {
             code: string;
             /** @enum {string} */
@@ -33536,6 +33643,8 @@ export interface components {
             sort: number;
         };
         AdminPageDto: {
+            /** @description List only. The current version has a published snapshot. */
+            hasPublishedSnapshot?: boolean;
             key: string;
             /** Format: date-time */
             createdAt: string;
@@ -34054,6 +34163,8 @@ export interface components {
             permissions: string[];
         };
         RoleUpdateDto: {
+            /** @description Original grants when confirming a permission change */
+            expectedPermissions?: string[];
             name?: string;
             description?: string;
             permissions?: string[];
@@ -92239,7 +92350,10 @@ export interface operations {
     };
     PlanLivePublicController_postLiveIdJoin: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description COURSEWARE skips media credentials. RTC requires an available provider. Omit to use the configured provider, including OFF. */
+                mode?: "COURSEWARE" | "RTC";
+            };
             header: {
                 /** @description UUID v4; reuse only for retrying the same actor, operation and payload. */
                 "Idempotency-Key": string;
@@ -151890,6 +152004,108 @@ export interface operations {
             };
         };
     };
+    AdminWebsiteController_partnerEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteEventDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AdminWebsiteController_references: {
         parameters: {
             query?: never;
@@ -156566,6 +156782,8 @@ export interface operations {
                 sort?: string;
                 deleted?: boolean;
                 q?: string;
+                /** @description Pending editorial review */
+                queue?: "REVIEW";
                 seasonId?: string;
                 status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
                 registrationMode?: "CONTACT" | "ONLINE" | "EXTERNAL";
@@ -161266,6 +161484,7 @@ export interface operations {
                 sort?: string;
                 lang?: string;
                 status?: "SUBMITTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "REFUNDED";
+                refundStatus?: "REFUND_PENDING" | "REFUNDED";
                 articleId?: string;
                 q?: string;
             };
@@ -161280,7 +161499,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminEnrollmentDtoPageResponse"];
+                    "application/json": components["schemas"]["AdminEnrollmentSummaryDtoPageResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -161480,6 +161699,112 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EnrollmentAdminPatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEnrollmentDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminEnrollmentsController_refund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentRefundDto"];
             };
         };
         responses: {
@@ -172156,6 +172481,8 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                /** @description Pending editorial review */
+                queue?: "REVIEW";
                 seasonId?: string;
                 channel?: "NEWS" | "LEARNING";
                 categoryCode?: string;
@@ -173839,7 +174166,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleOfflineDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

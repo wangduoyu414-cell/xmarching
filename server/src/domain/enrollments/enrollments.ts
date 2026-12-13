@@ -12,6 +12,7 @@ import { resolveText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { RateLimit } from '../../common/redis-tools';
 import { lockAccount } from '../auth/account-state';
+import { Principal } from '../auth/sessions';
 import { Consents } from '../auth/consents';
 import { Verification } from '../auth/verification';
 import { ActivityInputDto } from '../content/article.dto';
@@ -23,8 +24,10 @@ import { Settings } from '../site/settings';
 import {
   AdminEnrollmentQueryDto,
   EnrollmentInputDto,
+  EnrollmentRefundDto,
   EnrollmentTransitionDto,
   MyEnrollmentQueryDto,
+  REFUND_REFERENCE,
 } from './enrollment.dto';
 
 const ACTIVE = ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] as const;
@@ -45,7 +48,7 @@ interface StoredQuote {
 const mask = (value: string) =>
   value.length <= 4 ? '*'.repeat(value.length) : value.slice(0, 2) + '****' + value.slice(-2);
 type Actor = { type: StatusLogActorType; id: string | null; audit?: AuditActor };
-type EnrollmentAction = 'SUBMIT' | EnrollmentTransitionDto['action'];
+type EnrollmentAction = 'SUBMIT' | 'REFUND' | EnrollmentTransitionDto['action'];
 
 // Historical log remarks can contain private payment notes, even for cancellations.
 function publicReason(row: Enrollment, action: string) {
@@ -75,7 +78,7 @@ export class Enrollments {
   private activityOf(article: Article) {
     return article.activity as unknown as ActivityInputDto | null;
   }
-  async view(row: Enrollment, lang: string, admin = false) {
+  async view(row: Enrollment, lang: string, access: 'USER' | 'ADMIN' | 'PROCESSOR' = 'USER') {
     const [article, locales, logs, config, customerServices] = await Promise.all([
       this.db.client.article.findUniqueOrThrow({ where: { id: row.articleId } }),
       this.db.client.locale.findMany(),
@@ -132,26 +135,32 @@ export class Enrollments {
       submittedAt: row.submittedAt,
       approvedAt: row.approvedAt,
       paidAt: row.paidAt,
+      refundStatus: row.refundStatus,
+      refundAmountBase: row.refundStatus ? quote.finalBase : null,
+      refundedAt: row.refundedAt,
       timeline: logs.map((l) => ({
         status: l.toStatus,
         action: l.action,
         at: l.createdAt,
-        remark: admin ? l.remark : publicReason(row, l.action),
+        remark: access === 'PROCESSOR' ? l.remark : publicReason(row, l.action),
       })),
       customerServices,
     };
-    if (!admin) return value;
+    if (access === 'USER') return value;
     const user = await this.db.client.user.findUniqueOrThrow({
       where: { id: row.userId },
       select: { id: true, nickname: true },
     });
+    const summary = { ...value, id: row.id, user };
+    if (access !== 'PROCESSOR') return summary;
     return {
-      ...value,
-      id: row.id,
-      user,
+      ...summary,
       adminRemark: row.adminRemark,
       paymentMethod: row.paymentMethod,
       paymentRemark: row.paymentRemark,
+      ...(row.refundReference && row.refundedBy
+        ? { refundReference: row.refundReference, refundedBy: row.refundedBy }
+        : {}),
     };
   }
   private async log(
@@ -334,6 +343,7 @@ export class Enrollments {
     return {
       userId,
       articleId: admin.articleId,
+      refundStatus: admin.refundStatus,
       status: q.status as Prisma.EnrollmentWhereInput['status'],
       ...(admin.q
         ? {
@@ -355,14 +365,18 @@ export class Enrollments {
       }),
       this.db.client.enrollment.count({ where }),
     ]);
-    return pageResult(await Promise.all(rows.map((r) => this.view(r, lang, !userId))), total, q);
+    return pageResult(
+      await Promise.all(rows.map((r) => this.view(r, lang, userId ? 'USER' : 'ADMIN'))),
+      total,
+      q,
+    );
   }
-  async detail(key: string, lang: string, userId?: string) {
+  async detail(key: string, lang: string, userId?: string, canProcess = false) {
     const row = await this.db.client.enrollment.findFirst({
       where: userId ? { no: key, userId } : { id: key },
     });
     if (!row) throw new BizException('NOT_FOUND');
-    return this.view(row, lang, !userId);
+    return this.view(row, lang, userId ? 'USER' : canProcess ? 'PROCESSOR' : 'ADMIN');
   }
   async transition(id: string, input: EnrollmentTransitionDto, actor: Actor, lang: string) {
     const saved = await this.db.client.$transaction(
@@ -413,6 +427,10 @@ export class Enrollments {
             );
             data = {
               status: 'CANCELLED',
+              refundStatus:
+                row.paidAt && (row.quote as unknown as StoredQuote).finalBase > 0
+                  ? 'REFUND_PENDING'
+                  : null,
               cancelReason: actor.type === 'USER' ? (input.reason?.trim() ?? null) : reason(),
               cancelledBy: actor.type,
               activeKey: null,
@@ -429,8 +447,12 @@ export class Enrollments {
               action: 'enrollment.transition',
               resourceType: 'enrollments',
               resourceId: row.id,
-              before: { status: row.status },
-              after: { status: saved.status, action: input.action },
+              before: { status: row.status, refundStatus: row.refundStatus },
+              after: {
+                status: saved.status,
+                refundStatus: saved.refundStatus,
+                action: input.action,
+              },
             },
             tx,
           );
@@ -440,7 +462,92 @@ export class Enrollments {
       { isolationLevel: 'ReadCommitted', timeout: 15000 },
     );
     await this.changed(saved.articleId);
-    return this.view(saved, lang, actor.type === 'ADMIN');
+    return this.view(saved, lang, actor.type === 'ADMIN' ? 'PROCESSOR' : 'USER');
+  }
+  // Reconcile an existing offline payment. This never calls a payment gateway.
+  async recordRefund(
+    id: string,
+    input: EnrollmentRefundDto,
+    p: Principal,
+    actor: AuditActor,
+    lang: string,
+  ) {
+    if (
+      p.typ !== 'admin' ||
+      p.id !== actor.adminId ||
+      !p.permissions.includes('registration:process')
+    )
+      throw new BizException('FORBIDDEN');
+    if (typeof input.refundReference !== 'string' || !REFUND_REFERENCE.test(input.refundReference))
+      throw new BizException('VALIDATION_FAILED', 400, [
+        { field: 'refundReference', message: 'Receipt number required' },
+      ]);
+    const saved = await this.db.client.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM enrollments WHERE id=${id} FOR UPDATE`;
+        const row = await tx.enrollment.findUnique({ where: { id } });
+        if (!row) throw new BizException('NOT_FOUND');
+        if (
+          row.status !== 'CANCELLED' ||
+          row.refundStatus !== 'REFUND_PENDING' ||
+          !row.paidAt ||
+          row.refundedAt ||
+          row.refundReference
+        )
+          throw new BizException('INVALID_STATE_TRANSITION');
+        const { finalBase, currency } = row.quote as unknown as StoredQuote;
+        if (
+          !Number.isSafeInteger(finalBase) ||
+          finalBase <= 0 ||
+          finalBase !== input.refundAmountBase ||
+          currency !== 'CNY'
+        )
+          throw new BizException('VALIDATION_FAILED', 400, [
+            { field: 'refundAmountBase', message: 'Full paid amount required' },
+          ]);
+        let result: Enrollment;
+        try {
+          result = await tx.enrollment.update({
+            where: { id },
+            data: {
+              status: 'REFUNDED',
+              refundStatus: 'REFUNDED',
+              refundReference: input.refundReference,
+              refundedBy: p.id,
+              refundedAt: new Date(),
+            },
+          });
+        } catch (error) {
+          if ((error as { code?: string }).code === 'P2002')
+            throw new BizException('INVALID_STATE_TRANSITION', 409, {
+              reason: 'REFUND_REFERENCE_USED',
+            });
+          throw error;
+        }
+        await this.log(tx, result, row.status, 'REFUND', { type: 'ADMIN', id: p.id });
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'enrollment.refund',
+            resourceType: 'enrollments',
+            resourceId: id,
+            before: { status: row.status, refundStatus: row.refundStatus },
+            after: {
+              status: result.status,
+              refundStatus: result.refundStatus,
+              refundAmountBase: finalBase,
+              currency,
+              refundedBy: p.id,
+              refundedAt: result.refundedAt,
+            },
+          },
+          tx,
+        );
+        return result;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.view(saved, lang, 'PROCESSOR');
   }
   async cancelMine(no: string, req: HttpRequest, reason: string | undefined, lang: string) {
     const row = await this.db.client.enrollment.findFirst({
@@ -466,9 +573,9 @@ export class Enrollments {
       action: 'enrollment.update',
       resourceType: 'enrollments',
       resourceId: id,
-      before: { adminRemark: row.adminRemark },
-      after: { adminRemark: saved.adminRemark },
+      before: { hasAdminRemark: !!row.adminRemark, updatedAt: row.updatedAt },
+      after: { hasAdminRemark: !!saved.adminRemark, updatedAt: saved.updatedAt },
     });
-    return this.view(saved, lang, true);
+    return this.view(saved, lang, 'PROCESSOR');
   }
 }

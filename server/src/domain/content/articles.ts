@@ -40,6 +40,7 @@ import { CustomerServices } from './customer-services';
 import { manualTranslationMeta } from './translation-meta';
 import {
   articleDraftFields,
+  assertArticleChannel,
   assertDraftArticle,
   assertDraftVersions,
   normalizeDraftFields,
@@ -327,8 +328,7 @@ export class Articles implements OnApplicationBootstrap {
     return this.db.client.$transaction(
       async (tx) => {
         const row = await this.lockedArticle(tx, id);
-        if (row.status === 'PUBLISHED')
-          await assertDraftArticle(tx, row, p.permissions.includes('article:write'));
+        await assertArticleChannel(tx, row, p.permissions.includes('article:write'));
         return recordDecision(tx, row, input, actor, this.audit);
       },
       { isolationLevel: 'ReadCommitted' },
@@ -345,13 +345,12 @@ export class Articles implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         const old = await this.lockedArticle(tx, id);
+        await assertArticleChannel(tx, old, p.permissions.includes('article:write'));
         requireVersion(old, input);
         if (old.status === 'SCHEDULED') throw new BizException('INVALID_STATE_TRANSITION');
         const draft = readArticleDraft(old);
         if (draft.fields && draft.baseVersion !== old.version)
           throw new BizException('VERSION_CONFLICT', 409, { reason: 'DISCARD_DRAFT_FIRST' });
-        if (old.status === 'PUBLISHED')
-          await assertDraftArticle(tx, old, p.permissions.includes('article:write'));
         const target = await tx.articleVersion.findFirst({
           where: { id: versionId, articleId: id },
         });
@@ -424,8 +423,7 @@ export class Articles implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         const old = await this.lockedArticle(tx, id);
-        if (old.status === 'PUBLISHED')
-          await assertDraftArticle(tx, old, p.permissions.includes('article:write'));
+        await assertArticleChannel(tx, old, p.permissions.includes('article:write'));
         const review = await editorialState(tx, old);
         const locale = checkLanguage(review, input, true);
         const draft = readArticleDraft(old);
@@ -524,9 +522,25 @@ export class Articles implements OnApplicationBootstrap {
       deletedAt: q.deleted ? { not: null } : null,
       status: q.status,
       pinned: q.pinned,
+      ...(q.queue === 'REVIEW'
+        ? {
+            AND: [
+              {
+                OR: [
+                  { status: 'DRAFT' as const },
+                  {
+                    status: 'PUBLISHED' as const,
+                    editorialDraft: { path: '$.fields', not: Prisma.AnyNull },
+                  },
+                ],
+              },
+            ],
+          }
+        : {}),
       seasonId: q.seasonId,
-      categoryCode:
-        q.categoryCode ?? (categories ? { in: categories.map((c) => c.code) } : undefined),
+      categoryCode: categories
+        ? { in: categories.map((c) => c.code), equals: q.categoryCode }
+        : q.categoryCode,
       ...(q.from || q.to ? { publishedAt: range } : {}),
       ...(q.q
         ? {
@@ -592,8 +606,12 @@ export class Articles implements OnApplicationBootstrap {
             if (!old) throw new BizException('NOT_FOUND');
             if (old.deletedAt) throw new BizException('INVALID_STATE_TRANSITION');
             assertArticleEditable(old.status, p.permissions);
-            if (old.status === 'PUBLISHED' && !p.permissions.includes('article:write'))
-              throw new BizException('FORBIDDEN', 403, { reason: 'USE_EDITORIAL_DRAFT' });
+            if (!p.permissions.includes('article:write')) {
+              if (old.status === 'PUBLISHED')
+                throw new BizException('FORBIDDEN', 403, { reason: 'USE_EDITORIAL_DRAFT' });
+              if (old.status === 'SCHEDULED')
+                throw new BizException('FORBIDDEN', 403, { reason: 'WITHDRAW_BEFORE_EDITING' });
+            }
             if (old.status === 'PUBLISHED' && readArticleDraft(old).fields)
               throw new BizException('VERSION_CONFLICT', 409, {
                 reason: 'PENDING_DRAFT',
@@ -607,9 +625,8 @@ export class Articles implements OnApplicationBootstrap {
           await tx.$queryRaw`SELECT code FROM article_categories WHERE code=${categoryCode} FOR UPDATE`;
           const category = await tx.articleCategory.findUnique({ where: { code: categoryCode } });
           if (
-            !id &&
             !p.permissions.includes('article:write') &&
-            (category?.channel !== 'NEWS' || !category.enabled)
+            (category?.channel !== 'NEWS' || (!id && !category.enabled))
           )
             throw new BizException('FORBIDDEN');
           if (!category)
@@ -739,6 +756,7 @@ export class Articles implements OnApplicationBootstrap {
     principal: Principal,
     expectedVersion?: number,
   ) {
+    if (!principal.permissions.includes('article:publish')) throw new BizException('FORBIDDEN');
     const at = scheduledAt ? new Date(scheduledAt) : null;
     if (at && at <= new Date()) throw new BizException('VALIDATION_FAILED');
     const row = await this.db.client.$transaction(
@@ -746,6 +764,7 @@ export class Articles implements OnApplicationBootstrap {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
         const old = await tx.article.findUnique({ where: { id } });
         if (!old || old.deletedAt) throw new BizException('NOT_FOUND');
+        await assertArticleChannel(tx, old, principal.permissions.includes('article:write'));
         assertContentPublishVersion(principal, 'article', old.version, expectedVersion);
         if (readArticleDraft(old).fields && old.status === 'PUBLISHED')
           throw new BizException('INVALID_STATE_TRANSITION');
@@ -790,7 +809,10 @@ export class Articles implements OnApplicationBootstrap {
     action: 'offline' | 'delete' | 'restore',
     actor: AuditActor,
     p: Principal,
+    expectedVersion?: number,
   ) {
+    if (!p.permissions.includes(action === 'offline' ? 'article:publish' : 'article:write'))
+      throw new BizException('FORBIDDEN');
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
@@ -799,9 +821,29 @@ export class Articles implements OnApplicationBootstrap {
         assertArticleEditable(old.status, p.permissions);
         if (action === 'restore' ? !old.deletedAt : !!old.deletedAt)
           throw new BizException('INVALID_STATE_TRANSITION');
+        if (action === 'offline') {
+          await assertArticleChannel(tx, old, p.permissions.includes('article:write'));
+          assertContentPublishVersion(p, 'article', old.version, expectedVersion);
+          if (!['PUBLISHED', 'SCHEDULED'].includes(old.status))
+            throw new BizException('INVALID_STATE_TRANSITION');
+        }
+        const draft = readArticleDraft(old);
         const data: Prisma.ArticleUpdateInput =
           action === 'offline'
-            ? { status: 'OFFLINE', scheduledAt: null }
+            ? {
+                status: 'OFFLINE',
+                scheduledAt: null,
+                // Keep the public text. rememberArticle snapshots the locked pre-withdrawal row.
+                ...(draft.fields
+                  ? {
+                      editorialDraft: {
+                        baseVersion: old.version + 1,
+                        draftVersion: draft.draftVersion + 1,
+                        fields: null,
+                      },
+                    }
+                  : {}),
+              }
             : action === 'delete'
               ? { deletedAt: new Date() }
               : { deletedAt: null };
@@ -809,6 +851,7 @@ export class Articles implements OnApplicationBootstrap {
           where: { id },
           data: { ...data, version: { increment: 1 }, updatedBy: actor.adminId },
         });
+        if (action === 'offline') await clearDecisions(tx, saved);
         await rememberArticle(tx, old, saved, action, actor.adminId);
         await this.audit.write(
           {
@@ -829,6 +872,7 @@ export class Articles implements OnApplicationBootstrap {
     return this.adminView(row);
   }
   async sort(items: { id: string; sort: number }[], actor: AuditActor, p: Principal) {
+    if (!p.permissions.includes('article:write')) throw new BizException('FORBIDDEN');
     const rows = await this.db.client.$transaction(
       async (tx) => {
         const changed: Article[] = [];

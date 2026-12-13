@@ -1609,6 +1609,11 @@ model RegistrationDocument {
   @@map("registration_documents")
 }
 
+enum EnrollmentRefundStatus {
+  REFUND_PENDING
+  REFUNDED
+}
+
 model Enrollment {
   id                  String                     @id @db.Char(26)
   createdAt           DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
@@ -1631,6 +1636,10 @@ model Enrollment {
   paidAt              DateTime?                  @map("paid_at") @db.DateTime(3)
   paymentMethod       RegistrationPaymentMethod? @map("payment_method")
   paymentRemark       String?                    @map("payment_remark") @db.VarChar(200)
+  refundStatus        EnrollmentRefundStatus?    @map("refund_status")
+  refundReference     String?                    @unique @map("refund_reference") @db.VarChar(100)
+  refundedBy          String?                    @map("refunded_by") @db.Char(26)
+  refundedAt          DateTime?                  @map("refunded_at") @db.DateTime(3)
   rejectReason        String?                    @map("reject_reason") @db.VarChar(200)
   cancelReason        String?                    @map("cancel_reason") @db.VarChar(200)
   cancelledBy         RegistrationCancelledBy?   @map("cancelled_by")
@@ -1639,6 +1648,7 @@ model Enrollment {
   submittedAt         DateTime                   @map("submitted_at") @db.DateTime(3)
 
   @@index([articleId, status])
+  @@index([refundStatus, createdAt])
   @@index([userId, createdAt])
   @@map("enrollments")
 }
@@ -3666,6 +3676,7 @@ model LessonTimeline {
   format      String   @db.VarChar(24)
   cues        Json
   data        Json?
+  draft       Json?
   durationSec Int      @map("duration_sec")
   checksum    String   @db.Char(64)
   status      String   @default("DRAFT") @db.VarChar(16)

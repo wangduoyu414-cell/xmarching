@@ -343,7 +343,11 @@ export class TranslationStore {
       after = String(rows.at(-1)![key]);
     }
   }
-  async changed(type: TranslatableType, row: ContentRow) {
+  async changed(
+    type: TranslatableType,
+    row: ContentRow,
+    options?: { eventTargetChanged: boolean },
+  ) {
     const tags: Record<TranslatableType, string[]> = {
       ARTICLE: ['articles', 'articles:' + row.categoryCode, 'article:' + row.slug, 'home'],
       ARTICLE_CATEGORY: ['articles', 'home'],
@@ -372,6 +376,15 @@ export class TranslationStore {
     if (type === 'EVENT' && typeof row.seasonId === 'string') {
       const season = await this.db.client.season.findUnique({ where: { id: row.seasonId } });
       if (season) tags.EVENT.push('season:' + season.year);
+    }
+    // The locale catalogue stores only the partner link. Registrations and
+    // time changes update event cards without changing that link.
+    if (type === 'EVENT' && options?.eventTargetChanged && typeof row.id === 'string') {
+      const locales = await this.db.client.websiteEntry.findMany({
+        where: { slot: 'home.partnerEvent', live: { path: '$.eventId', equals: row.id } },
+        select: { locale: true },
+      });
+      tags.EVENT.push(...locales.map(({ locale }) => 'website:' + locale));
     }
     await this.jobs.revalidate(tags[type]);
     if (

@@ -52,8 +52,9 @@ export function LiveMediaPanel({ ticket, canPublish }: { ticket: LiveJoin; canPu
     try {
       await session.connect();
     } catch {
-      setError('音视频未开放或票据已失效。请刷新入场票据，继续使用同步课件。');
-      await session.dispose();
+      setError('音视频连接失败，可继续使用同步课件。请刷新票据后重试。');
+      setState('error');
+      await session.dispose(false);
     }
   };
   if (!LIVE_AV_ENABLED || ticket.provider !== 'TRTC') return null;

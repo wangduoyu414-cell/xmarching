@@ -65,14 +65,18 @@ export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHENTICATED';
 }
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
-      refetchOnWindowFocus: false,
+export const createAdminQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+        refetchOnWindowFocus: false,
+      },
     },
-  },
-});
+  });
+
+// Only the session lives outside the account-specific business cache.
+export const queryClient = createAdminQueryClient();
 
 /** 列表接口一页最多 100 条（协作文档 §5.2）；角色、管理员下拉框都在这个范围内 */
 export const MAX_PAGE_SIZE = 100;

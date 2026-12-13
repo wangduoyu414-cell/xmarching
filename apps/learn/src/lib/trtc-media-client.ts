@@ -14,8 +14,16 @@ export async function loadTrtcMediaClient(): Promise<LiveMediaClient> {
       video.streamType === 'main' ? TRTC.TYPE.STREAM_TYPE_MAIN : TRTC.TYPE.STREAM_TYPE_SUB,
   });
   return {
-    enter: (ticket) =>
-      trtc.enterRoom({
+    enter: async (ticket) => {
+      if (
+        ticket.provider !== 'TRTC' ||
+        !ticket.userSig ||
+        !ticket.roomId ||
+        !ticket.sdkAppId ||
+        !ticket.privateMapKey
+      )
+        throw new Error('缺少音视频入场凭据。');
+      await trtc.enterRoom({
         sdkAppId: Number(ticket.sdkAppId),
         userId: ticket.userId,
         userSig: ticket.userSig,
@@ -24,7 +32,8 @@ export async function loadTrtcMediaClient(): Promise<LiveMediaClient> {
         scene: TRTC.TYPE.SCENE_LIVE,
         role: ticket.role === 'VIEWER' ? TRTC.TYPE.ROLE_AUDIENCE : TRTC.TYPE.ROLE_ANCHOR,
         enableAutoPlayDialog: false,
-      }),
+      });
+    },
     subscribe: (events: MediaEvents) => {
       const autoplay = ({ resume }: { resume: () => Promise<void> }) => events.autoplay(resume);
       trtc.on(TRTC.EVENT.REMOTE_VIDEO_AVAILABLE, events.available);

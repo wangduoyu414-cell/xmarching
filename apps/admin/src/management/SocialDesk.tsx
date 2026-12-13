@@ -1,3 +1,4 @@
+import { useDailyLeave } from '../content/useDailyLeave';
 import { useRef, useState } from 'react';
 import { ArrowDownOutlined, ArrowUpOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -98,8 +99,10 @@ export function SocialDesk() {
     [conflict, setConflict] = useState(false);
   const savingRef = useRef(false);
   const entries = (Array.isArray(q.data?.value) ? q.data.value : []) as Item[];
+  const [baseline, setBaseline] = useState('');
   const begin = (items: Item[], v: number, urls: Record<string, string> = {}) => {
     const rows = items.map((e) => editEntry(e, urls));
+    setBaseline(JSON.stringify(rows.map(serialize)));
     setDraft(rows);
     setVersion(v);
     activate(rows[0]?.id);
@@ -108,6 +111,8 @@ export function SocialDesk() {
   };
   const row = draft?.find((e) => e.id === active),
     locked = saving || uploads > 0;
+  const leave = useDailyLeave(!!draft && JSON.stringify(draft.map(serialize)) !== baseline, locked);
+  const cancel = () => leave(() => setDraft(null));
   const update = (change: Partial<Draft>) =>
     setDraft((current) => current?.map((e) => (e.id === active ? { ...e, ...change } : e)) ?? null);
   const move = (id: string, by: number) =>
@@ -183,7 +188,12 @@ export function SocialDesk() {
       <Logo entry={a} />
       <div>
         <strong>{platformLabel(a.platform, locale, a.label)}</strong>
-        <small>{a.accountName || a.url || pick(['未填写账号名', 'No account name'])}</small>
+        <small>
+          {a.accountName || a.url || pick(['未填写账号名', 'No account name'])} ·{' '}
+          {[a.url && pick(['可跳转', 'Link']), a.qr && pick(['可扫码', 'QR'])]
+            .filter(Boolean)
+            .join(' / ') || pick(['仅账号名', 'Name only'])}
+        </small>
       </div>
       <Tag color={a.enabled ? 'green' : undefined}>
         {a.enabled ? pick(['展示', 'Visible']) : pick(['隐藏', 'Hidden'])}
@@ -235,12 +245,10 @@ export function SocialDesk() {
         width="min(720px, 100vw)"
         rootClassName="event-sheet"
         title={pick(['管理官方社媒账号', 'Manage official social accounts'])}
-        onClose={() => {
-          if (!locked) setDraft(null);
-        }}
+        onClose={cancel}
         footer={
           <Space>
-            <Button disabled={locked} onClick={() => setDraft(null)}>
+            <Button disabled={locked} onClick={cancel}>
               {pick(['取消', 'Cancel'])}
             </Button>
             <Button

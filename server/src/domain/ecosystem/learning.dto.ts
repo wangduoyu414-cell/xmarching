@@ -100,11 +100,12 @@ export class LessonTimelineInputDto {
     type: 'object',
     additionalProperties: true,
     allOf: [TIMELINE_SCHEMA],
+    nullable: true,
     description: '按拍时间轴：06 附录 B / 07 §6.6；最大 1 MiB。cues 可为空数组。',
   })
   @IsOptional()
   @IsObject()
-  data?: Record<string, unknown>;
+  data?: Record<string, unknown> | null;
 
   @ApiProperty({ type: 'string', maxLength: 64 })
   @IsString()
@@ -127,6 +128,12 @@ export class LessonTimelinePatchDto extends PartialType(LessonTimelineInputDto) 
 }
 
 export class LessonTimelineDto extends PlanRecordDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description: 'Workshop only: revision currently available to learners.',
+  })
+  publishedVersion?: number;
   @ApiPropertyOptional({ type: 'object', additionalProperties: true, allOf: [TIMELINE_SCHEMA] })
   data?: Record<string, unknown>;
   @ApiProperty({ type: 'integer', minimum: 0 }) durationSec!: number;

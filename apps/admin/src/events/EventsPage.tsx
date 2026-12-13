@@ -13,6 +13,7 @@ import { useI18n } from '../i18n';
 import { useReturnTable, useTableReturn } from '../useListReturn';
 import { EventEditor } from './EventEditor';
 import { EventDraftDialog, EventDraftTag } from './EventDraftDialog';
+import { useDialogLeave } from '../content/useDialogLeave';
 import { usesEventRevision } from './eventDraft';
 import { EventProgram } from './EventProgram';
 import { eventTime } from './EventFields';
@@ -26,12 +27,14 @@ export function EventsPage() {
     [revisionId, revise] = useState<string>(),
     [program, setProgram] = useState<Event | null>(null);
   const scope = 'events:list';
+  const reportStatus = useDialogLeave();
   const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn(scope, {
+    pending: false,
     deleted: false,
     status: undefined as Event['status'] | undefined,
     q: '',
   });
-  const { deleted, status, q } = filters;
+  const { deleted, status, q, pending } = filters;
   const { defaultLocale } = useContentLocales();
   const refreshLists = () =>
     Promise.all([
@@ -39,11 +42,20 @@ export function EventsPage() {
       cache.invalidateQueries({ queryKey: ['daily-content', 'event'] }),
     ]);
   const list = useQuery({
-    queryKey: ['events', page, q, status, locale, deleted, owner],
+    queryKey: ['events', page, q, status, locale, deleted, pending, owner],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/events', {
-          params: { query: { page, pageSize: 20, status, deleted, q: q || undefined } },
+          params: {
+            query: {
+              page,
+              pageSize: 20,
+              status,
+              deleted,
+              queue: pending ? 'REVIEW' : undefined,
+              q: q || undefined,
+            },
+          },
         }),
       ),
   });
@@ -101,7 +113,18 @@ export function EventsPage() {
       }
     >
       <Space wrap style={{ marginBottom: 16 }}>
-        <Checkbox checked={deleted} onChange={(e) => setFilters({ deleted: e.target.checked })}>
+        <Checkbox
+          checked={pending}
+          onChange={(e) =>
+            setFilters({ pending: e.target.checked, deleted: false, status: undefined })
+          }
+        >
+          {pick(['仅看待审图文', 'Pending revisions only'])}
+        </Checkbox>
+        <Checkbox
+          checked={deleted}
+          onChange={(e) => setFilters({ deleted: e.target.checked, pending: false })}
+        >
           {pick(['回收站', 'Recycle bin'])}
         </Checkbox>
         <Input.Search
@@ -265,6 +288,7 @@ export function EventsPage() {
       />
       {editor && (
         <EventEditor
+          reportStatus={reportStatus}
           key={editor === 'new' ? 'new' : editor.id + ':' + editor.version}
           row={editor === 'new' ? null : editor}
           onClose={() => edit(null)}
@@ -279,7 +303,13 @@ export function EventsPage() {
           }}
         />
       )}
-      {revisionId && <EventDraftDialog id={revisionId} close={() => revise(undefined)} />}
+      {revisionId && (
+        <EventDraftDialog
+          id={revisionId}
+          reportStatus={reportStatus}
+          close={() => revise(undefined)}
+        />
+      )}
       {program && <EventProgram event={program} onClose={() => setProgram(null)} />}
     </PageContainer>
   );

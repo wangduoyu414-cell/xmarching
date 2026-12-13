@@ -1,5 +1,5 @@
 import { navigationMemory, navigationOwner } from './navigation-memory';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { Result, Spin } from 'antd';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
@@ -29,26 +29,54 @@ async function fetchMe(): Promise<AdminMe | null> {
 }
 
 // 任何接口在刷新后仍返回 401，说明登录已失效：清掉当前管理员，路由守卫会跳到登录页
-queryClient.getQueryCache().subscribe((event) => {
-  if (
-    event.type === 'updated' &&
-    isUnauthenticated(event.action.type === 'error' && event.action.error)
-  )
-    queryClient.setQueryData(ME_KEY, null);
-});
+export function useSessionErrors(cache: QueryClient) {
+  useEffect(
+    () =>
+      cache.getQueryCache().subscribe((event) => {
+        if (
+          event.type === 'updated' &&
+          isUnauthenticated(event.action.type === 'error' && event.action.error)
+        )
+          queryClient.setQueryData(ME_KEY, null);
+      }),
+    [cache],
+  );
+}
+
+const SESSION_CHANNEL = 'xmarching:admin-session';
+function announceChange() {
+  if (typeof BroadcastChannel === 'undefined') return;
+  const channel = new BroadcastChannel(SESSION_CHANNEL);
+  channel.postMessage('session-changed');
+  channel.close();
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const meQuery = useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000 });
+  const meQuery = useQuery({
+    queryKey: ME_KEY,
+    queryFn: fetchMe,
+    staleTime: 60_000,
+    refetchOnWindowFocus: 'always',
+  });
   const me = meQuery.data ?? null;
   const owner = navigationOwner(me);
   useEffect(() => navigationMemory.clear(), [owner]);
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(SESSION_CHANNEL);
+    channel.onmessage = () => {
+      void qc.invalidateQueries({ queryKey: ME_KEY });
+    };
+    return () => channel.close();
+  }, [qc]);
   const setMe = useCallback(
     (value: AdminMe | null) => {
       navigationMemory.clear();
-      qc.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+      void qc.cancelQueries({ queryKey: ME_KEY });
       qc.setQueryData(ME_KEY, value);
+      announceChange();
     },
     [qc],
   );
@@ -56,12 +84,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await call(() => client.POST('/api/admin/v1/auth/logout'));
     } finally {
-      navigationMemory.clear();
-      // 不能用 qc.clear()：它会删掉正在被订阅的 me 查询，页面仍拿着旧的登录态
-      qc.setQueryData(ME_KEY, null);
-      qc.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+      setMe(null);
     }
-  }, [qc]);
+  }, [setMe]);
 
   const value = useMemo<AuthValue>(
     () => ({

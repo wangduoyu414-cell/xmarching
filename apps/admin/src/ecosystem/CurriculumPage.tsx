@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@xmarching/api-types';
 import { useAuth } from '../auth';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
@@ -43,11 +44,19 @@ function TimelineEditor({
     { can } = useAuth(),
     { message } = App.useApp(),
     error = useApiErrorHandler();
-  const [text, setText] = useState(source(row)),
+  const [edit, setEdit] = useState<{ text: string; version: unknown }>(),
     [busy, setBusy] = useState(false),
     [second, setSecond] = useState(0);
-  const upload = useRef<HTMLInputElement>(null),
-    dirty = text !== source(row);
+  const upload = useRef<HTMLInputElement>(null);
+  const savedText = useMemo(() => source(row), [row]);
+  const text = edit?.text ?? savedText;
+  const conflict = !!edit && edit.version !== row?.version;
+  const setText = (value: string) =>
+    setEdit(
+      value === savedText
+        ? undefined
+        : { text: value, version: edit ? edit.version : row?.version },
+    );
   const parsed = useMemo(() => {
     try {
       const v: unknown = JSON.parse(text);
@@ -89,14 +98,24 @@ function TimelineEditor({
         if (!parsed) throw new Error(pick(['请输入有效的 JSON', 'Enter valid JSON']));
         await request(row ? 'patch' : 'post', row ? 'timelines/{id}' : 'timelines', {
           keys: row ? { id: String(row.id) } : {},
-          body: { ...parsed, lessonId, ...(row ? { version: row.version } : {}) },
+          body: {
+            ...parsed,
+            lessonId,
+            ...(row ? { version: row.version, data: parsed.data ?? null } : {}),
+          },
           idempotencyKey: crypto.randomUUID(),
         });
       }
       message.success(pick(['已保存', 'Saved']));
       await changed();
+      setEdit(undefined);
     } catch (e) {
       error(e);
+      if (
+        e instanceof ApiError &&
+        (e.code === 'VERSION_CONFLICT' || (!row && e.code === 'INVALID_STATE_TRANSITION'))
+      )
+        await changed();
     } finally {
       setBusy(false);
     }
@@ -107,10 +126,25 @@ function TimelineEditor({
         type="info"
         showIcon
         message={pick([
-          '导入时间轴 JSON 后先保存草稿，再预览和发布。修改已发布内容后，学员暂时无法读取，重新发布后恢复。',
-          'Save imported JSON as a draft, preview it, then publish. Editing published content pauses access until it is published again.',
+          '先保存草稿，再预览和审核。学员会继续使用已发布版本，直到新稿审核发布。',
+          'Save a draft, then preview and review it. Learners keep the published version until you approve and publish the draft.',
         ])}
       />
+      {conflict && (
+        <Alert
+          type="warning"
+          showIcon
+          message={pick([
+            '服务器已有新版本。下方保留了你的编辑，请先复制要保留的内容，再加载最新版核对。',
+            'A newer version is available. Copy any edits you want to keep before loading the latest version.',
+          ])}
+          action={
+            <Button onClick={() => setEdit(undefined)}>
+              {pick(['放弃本地改动并加载最新版', 'Discard edits and reload'])}
+            </Button>
+          }
+        />
+      )}
       <Descriptions
         items={[
           {
@@ -120,8 +154,13 @@ function TimelineEditor({
           },
           {
             key: 'version',
-            label: pick(['版本', 'Version']),
+            label: pick(['服务器版本', 'Saved version']),
             children: String(row?.version ?? '—'),
+          },
+          {
+            key: 'publishedVersion',
+            label: pick(['学员可见版本', 'Published version']),
+            children: String(row?.publishedVersion ?? pick(['尚未发布', 'Unpublished'])),
           },
           {
             key: 'duration',
@@ -154,12 +193,17 @@ function TimelineEditor({
               }
             }}
           />
-          <Button type="primary" loading={busy} disabled={!parsed} onClick={() => void run()}>
+          <Button
+            type="primary"
+            loading={busy}
+            disabled={!parsed || conflict}
+            onClick={() => void run()}
+          >
             {pick(['保存草稿', 'Save draft'])}
           </Button>
           <Button
             loading={busy}
-            disabled={!row || dirty || row.status === 'PUBLISHED'}
+            disabled={!row || !!edit || row.status === 'PUBLISHED'}
             onClick={() => void run(true)}
           >
             {pick(['审核并发布', 'Approve and publish'])}
@@ -172,7 +216,7 @@ function TimelineEditor({
             aria-label={pick(['时间轴 JSON', 'Timeline JSON'])}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            readOnly={!can('ecosystem_learning:write')}
+            readOnly={busy || !can('ecosystem_learning:write')}
             autoSize={{ minRows: 10, maxRows: 24 }}
             spellCheck={false}
           />
@@ -314,9 +358,9 @@ function Workshop({ courseId }: { courseId: string }) {
                   </Space>
                 )}
                 {timelines.isError && <Alert type="error" message={timelines.error.message} />}
-                {lessonId && !timelines.isPending && !timelines.isError && (
+                {lessonId && timelines.data !== undefined && (
                   <TimelineEditor
-                    key={`${lessonId}:${timeline?.version ?? 0}`}
+                    key={lessonId}
                     lessonId={lessonId}
                     row={timeline}
                     changed={changed}

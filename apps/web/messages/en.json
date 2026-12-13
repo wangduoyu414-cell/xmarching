@@ -1327,6 +1327,7 @@
     },
     "tabEvents": "Events",
     "tabActivities": "Activities",
+    "refundPending": "Offline refund pending. Contact support for an update.",
     "myEmpty": "No activity registrations yet. When training or a study tour opens online registration, you can sign up on its page.",
     "browse": "Browse training and study tours",
     "people": "{count, plural, one {# person} other {# people}}",

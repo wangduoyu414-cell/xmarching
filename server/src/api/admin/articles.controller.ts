@@ -32,6 +32,7 @@ import {
   ArticleInputDto,
   ArticlePatchDto,
   ArticlePublishDto,
+  ArticleOfflineDto,
   AdminArticleCategoryDto,
   ArticleCategoryInputDto,
   ArticleCategoryPatchDto,
@@ -171,8 +172,14 @@ export class AdminArticlesController {
   @HttpCode(200)
   @RequirePermissions('article:publish')
   @ApiDataResponse(AdminArticleDto)
-  offline(@Param('id') id: string, @Req() req: HttpRequest) {
-    return this.articles.action(id, 'offline', auditActor(req), req.principal!);
+  offline(@Param('id') id: string, @Body() input: ArticleOfflineDto, @Req() req: HttpRequest) {
+    return this.articles.action(
+      id,
+      'offline',
+      auditActor(req),
+      req.principal!,
+      input?.expectedVersion,
+    );
   }
   @Delete(':id')
   @HttpCode(204)

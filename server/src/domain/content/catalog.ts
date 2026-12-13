@@ -1,3 +1,5 @@
+import { validateDraftFiles } from './display-files';
+import { assertDisplayPatch, displayImages } from './catalog-editor';
 import { validateServiceLink } from './customer-service-links';
 import { courseLearning } from '../courses/curriculum-access';
 import { Course } from '../../generated/prisma/client';
@@ -423,11 +425,12 @@ export class ContentCatalog {
     row: Record<string, unknown>,
     p: Principal,
     tx: Prisma.TransactionClient,
+    retained: readonly string[] = [],
   ) {
     const locales = await tx.locale.findMany(),
       defaultLocale = locales.find((l) => l.isDefault)!.code;
     const image = async (id: string, purpose: FilePurpose) => {
-      const file = await this.files.reference(tx, p, id, [purpose]);
+      const file = await this.files.reference(tx, p, id, [purpose], retained);
       if (file.bucket !== 'PUBLIC' || !file.mime.startsWith('image/'))
         throw new BizException('FILE_NOT_READY');
     };
@@ -641,6 +644,7 @@ export class ContentCatalog {
         async (tx) => {
           const old = id ? await this.row(type, id, tx, true) : null;
           previous.row = old;
+          const restricted = assertDisplayPatch(type, input, p, old);
           if (old?.deletedAt) throw new BizException('INVALID_STATE_TRANSITION');
           if (old && old.version !== (input as { version?: number }).version)
             throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
@@ -666,8 +670,31 @@ export class ContentCatalog {
               (patch[field] === undefined && def.nullable.includes(field) && old?.[field] == null)
                 ? null
                 : { ...((old?.[field] ?? {}) as LText), ...((patch[field] ?? {}) as LText) };
-            if (next[field] && this.changes.definition(type).rich?.includes(field))
-              next[field] = this.rich.localized(next[field] as LText);
+            if (
+              next[field] &&
+              this.changes.definition(type).rich?.includes(field) &&
+              (!restricted || patch[field] !== undefined)
+            ) {
+              const content = this.rich.localized(next[field] as LText);
+              if (restricted && old) {
+                const prior = (old[field] ?? {}) as LText;
+                const keep = new Set(this.rich.imageKeys(prior));
+                if (
+                  !p.permissions.some((grant) => ['file:write', 'file:content'].includes(grant)) &&
+                  this.rich.imageKeys(content).some((key) => !keep.has(key))
+                )
+                  throw new BizException('FORBIDDEN');
+                await validateDraftFiles(
+                  tx,
+                  p,
+                  { content },
+                  [{ content: prior }],
+                  this.files,
+                  this.rich,
+                );
+              }
+              next[field] = content;
+            }
           }
           for (const field of text.required) validateLText(next[field], locales, true, field);
           for (const field of def.dates ?? [])
@@ -694,7 +721,7 @@ export class ContentCatalog {
             (next.teamId !== old.teamId || next.seasonId !== old.seasonId)
           )
             throw new BizException('INVALID_STATE_TRANSITION');
-          await this.references(type, next, p, tx);
+          await this.references(type, next, p, tx, displayImages(type, old));
           const data = Object.fromEntries(
             def.fields
               .filter((field) => next[field] !== undefined)

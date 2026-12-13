@@ -174,6 +174,18 @@
 .wc-comparison > :only-child .wc-picture {
   max-width: 360px;
 }
+.wc-story-preview {
+  max-height: 32dvh;
+  overflow: auto;
+}
+.wc-story-preview > div + div {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid #d9e1e8;
+}
+.wc-input .wc-revision .ant-space {
+  max-width: 100%;
+}
 .wc-input {
   padding: 15px 0 24px;
   margin-bottom: 20px;
@@ -258,5 +270,9 @@
   }
   .wc-editor .ant-input {
     font-size: 16px;
+  }
+  .wc-editor .wc-input .wc-revision .ant-btn {
+    min-height: 36px;
+    padding-inline: 10px;
   }
 }

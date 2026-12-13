@@ -53,14 +53,17 @@ async function settleCleanup(action: () => Promise<unknown>) {
 export function usableMediaTicket(ticket: LiveJoin, now = Date.now()) {
   return (
     ticket.provider === 'TRTC' &&
+    !!ticket.sdkAppId &&
     /^\d+$/.test(ticket.sdkAppId) &&
     Number(ticket.sdkAppId) > 0 &&
     Number.isSafeInteger(Number(ticket.sdkAppId)) &&
+    !!ticket.roomId &&
     /^[A-Za-z0-9_-]{1,64}$/.test(ticket.roomId) &&
     /^[A-Za-z0-9_-]{1,32}$/.test(ticket.userId) &&
     !!ticket.userSig &&
     !!ticket.privateMapKey &&
     ['HOST', 'ASSISTANT', 'GUEST', 'VIEWER'].includes(ticket.role) &&
+    !!ticket.expiresAt &&
     Date.parse(ticket.expiresAt) > now
   );
 }
@@ -139,10 +142,12 @@ export class LiveMediaSession {
       this.view.state('connected');
       this.expiry = setTimeout(
         () => this.fail('入场票据已到期，音视频已停止。请刷新票据重新连接。'),
-        Math.max(0, Date.parse(this.ticket.expiresAt) - Date.now()),
+        Math.max(0, Date.parse(this.ticket.expiresAt!) - Date.now()),
       );
     }).catch(() => {
-      this.fail('音视频连接失败，可继续使用同步课件；请刷新票据后重试。');
+      const message = '音视频连接失败，可继续使用同步课件。请刷新票据后重试。';
+      this.fail(message);
+      throw new Error(message);
     });
   }
   private run(action: () => Promise<void>) {

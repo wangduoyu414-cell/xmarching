@@ -392,6 +392,12 @@ describe('learning, season and team revamp', () => {
     await transition(stored.id, { action: 'CANCEL', reason: cancelReason });
     await legacyRemarks(stored.id);
     const cancelled = await read('enrollments/' + first.no);
+    expect(cancelled).toMatchObject({
+      status: 'CANCELLED',
+      refundStatus: 'REFUND_PENDING',
+      refundAmountBase: 240000,
+      refundedAt: null,
+    });
     expect(cancelled.cancelReason).toBe(cancelReason);
     expect(cancelled.timeline).toMatchObject([
       { remark: null },
@@ -407,6 +413,65 @@ describe('learning, season and team revamp', () => {
       paymentMethod: 'BANK_TRANSFER',
       paymentRemark: marker,
     });
+    const refund = { refundReference: marker + '-refund', refundAmountBase: 240000 };
+    const path = `enrollments/${stored.id}/refund`;
+    await adminPost(path)
+      .send({ ...refund, refundReference: '   ' })
+      .expect(400);
+    await adminPost(path)
+      .send({ ...refund, refundAmountBase: 1 })
+      .expect(400);
+    const queue = (
+      await api
+        .get('/api/admin/v1/enrollments?refundStatus=REFUND_PENDING&articleId=' + article.id)
+        .set('Cookie', admin)
+        .expect(200)
+    ).body.data;
+    expect(queue.items.map((r: { id: string }) => r.id)).toEqual([stored.id]);
+    expect(JSON.stringify(queue)).not.toContain(marker);
+    expect(queue.items[0]).not.toHaveProperty('paymentRemark');
+    expect(queue.items[0]).not.toHaveProperty('adminRemark');
+    const attempts = await Promise.all([
+      adminPost(path).send(refund),
+      adminPost(path).send(refund),
+    ]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 422]);
+    const recorded = attempts.find((r) => r.status === 200)!.body.data;
+    expect(recorded).toMatchObject({
+      ...refund,
+      paymentRemark: marker,
+      status: 'REFUNDED',
+      refundStatus: 'REFUNDED',
+      refundedAt: expect.any(String),
+      refundedBy: expect.any(String),
+    });
+    const completeLedger = (
+      await api
+        .get('/api/admin/v1/enrollments/' + stored.id)
+        .set('Cookie', admin)
+        .expect(200)
+    ).body.data;
+    expect(completeLedger).toMatchObject({
+      ...refund,
+      paymentRemark: marker,
+      refundedBy: recorded.refundedBy,
+    });
+    expect(completeLedger.timeline[0].remark).toBe(marker);
+    const refunded = await read('enrollments/' + first.no);
+    expect(refunded).toMatchObject({
+      status: 'REFUNDED',
+      refundStatus: 'REFUNDED',
+      refundAmountBase: 240000,
+    });
+    expect(refunded).not.toHaveProperty('refundedBy');
+    expect(refunded).not.toHaveProperty('refundReference');
+    expect(refunded.timeline.at(-1)).toMatchObject({ action: 'REFUND', remark: null });
+    const audits = await db.client.auditLog.findMany({
+      where: { action: 'enrollment.refund', resourceId: stored.id },
+    });
+    expect(audits).toHaveLength(1);
+    expect(audits[0].adminId).toBe(recorded.refundedBy);
+    expect(JSON.stringify(audits)).not.toContain(marker);
     const reapply = async () => {
       const result = await userPost('enrollments')
         .set('Idempotency-Key', crypto.randomUUID())
@@ -427,6 +492,8 @@ describe('learning, season and team revamp', () => {
       .expect(200);
     await legacyRemarks(third.id);
     const withdrawn = await read('enrollments/' + third.no);
+    expect(withdrawn.refundStatus).toBeNull();
+    await adminPost(`enrollments/${third.id}/refund`).send(refund).expect(422);
     expect(withdrawn.timeline.at(-1)).toMatchObject({ action: 'CANCEL', remark: null });
     expect((await read('me/enrollments')).items).toHaveLength(3);
     const inbox = await read('me/notifications');

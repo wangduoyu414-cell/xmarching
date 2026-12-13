@@ -195,6 +195,7 @@ export class ArticlePublishDto {
   @IsISO8601({ strict: true })
   scheduledAt?: string;
 }
+export class ArticleOfflineDto extends PickType(ArticlePublishDto, ['expectedVersion'] as const) {}
 export class ArticleDraftFieldsDto extends PickType(ArticleInputDto, [
   'title',
   'summary',
@@ -238,6 +239,10 @@ export class ArticleQueryDto extends PublicContentQueryDto {
   season?: number;
 }
 export class AdminArticleQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: ['REVIEW'], description: 'Pending editorial review' })
+  @IsOptional()
+  @IsIn(['REVIEW'])
+  queue?: 'REVIEW';
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) seasonId?: string;
   @ApiPropertyOptional({ enum: CHANNELS }) @IsOptional() @IsIn(CHANNELS) channel?:
     'NEWS' | 'LEARNING';

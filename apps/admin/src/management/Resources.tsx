@@ -444,8 +444,9 @@ function ResourceWorkspace({
       me?.id,
       owner,
       can('user:view_contact'),
+      list === 'enrollments' && can('registration:process'),
     ],
-    gcTime: list === 'users' ? 0 : undefined,
+    gcTime: list === 'users' || list === 'enrollments' ? 0 : undefined,
     enabled: wantsDetail,
     queryFn: () => request<Row>('get', detail!, { keys: keyOf(sheet!.row) }),
   });
@@ -727,6 +728,16 @@ function ResourceWorkspace({
                   locale,
                 )}
               </p>
+              {action.route === 'enrollments/{id}/refund' && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={pick([
+                    `应退 ${money(Number(active.refundAmountBase), 'CNY', locale)}。请先核对线下退款凭据，确认已全额退回后再登记。此操作不会转账。`,
+                    `Refund due: ${money(Number(active.refundAmountBase), 'CNY', locale)}. Verify the offline receipt and enter the full amount in CNY fen. This action does not transfer funds.`,
+                  ])}
+                />
+              )}
               {list === 'orders' && (
                 <Descriptions
                   size="small"

@@ -323,16 +323,53 @@ describe('curriculum, reviewed timelines and learning progress', () => {
     expect(detail.lessonCount).toBe(2);
     await http(null, 'get', `lessons/${lessonIds[0]}/timeline`).expect(401);
     const old = (await http(admin, 'get', `timelines/${timelineIds[0]}`).expect(200)).body.data;
+    const readTimeline = async () =>
+      (await http(users[0], 'get', `lessons/${lessonIds[0]}/timeline`).expect(200)).body.data;
+    const published = await readTimeline();
     const draft = (
       await http(admin, 'patch', `timelines/${old.id}`, {
         version: old.version,
         cues: [{ atMs: 0, durationMs: 1000, kind: 'TEXT', label: '准备' }],
       }).expect(200)
     ).body.data;
-    await http(users[0], 'get', `lessons/${lessonIds[0]}/timeline`).expect(404);
-    await http(admin, 'post', `timelines/${old.id}/publish`, { version: draft.version }).expect(
-      200,
+    expect(draft).toMatchObject({
+      status: 'DRAFT',
+      publishedVersion: old.version,
+      version: old.version + 1,
+    });
+    expect(draft.checksum).not.toBe(published.checksum);
+    expect(await readTimeline()).toEqual(published);
+    const drafts = (
+      await http(admin, 'get', `timelines?targetId=${lessonIds[0]}&status=DRAFT`).expect(200)
+    ).body.data;
+    expect(drafts.items).toEqual([draft]);
+    await http(admin, 'patch', `timelines/${old.id}`, { version: old.version, cues: [] }).expect(
+      409,
     );
+    await http(admin, 'post', `timelines/${old.id}/publish`, { version: old.version }).expect(409);
+    const revised = (
+      await http(admin, 'patch', `timelines/${old.id}`, {
+        version: draft.version,
+        data,
+      }).expect(200)
+    ).body.data;
+    expect(revised.cues).toEqual(draft.cues);
+    expect(await readTimeline()).toEqual(published);
+    const approved = (
+      await http(admin, 'post', `timelines/${old.id}/publish`, { version: revised.version }).expect(
+        200,
+      )
+    ).body.data;
+    expect(await readTimeline()).toMatchObject({
+      status: 'PUBLISHED',
+      version: revised.version + 1,
+      checksum: revised.checksum,
+      cues: draft.cues,
+    });
+    expect(approved.publishedVersion).toBe(approved.version);
+    expect(
+      (await db.client.lessonTimeline.findUniqueOrThrow({ where: { id: old.id } })).draft,
+    ).toBeNull();
   });
   test('free, paid, flag and stage gates govern both timeline reads and playback progress', async () => {
     await http(users[0], 'get', `lessons/${lessonIds[1]}/timeline`).expect(403);

@@ -76,6 +76,14 @@ export class RoleCreateDto {
   permissions!: string[];
 }
 export class RoleUpdateDto {
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Original grants when confirming a permission change',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  expectedPermissions?: string[];
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 50) name?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) description?: string;
   @ApiPropertyOptional({ type: [String] })

@@ -1327,6 +1327,7 @@
     },
     "tabEvents": "Events",
     "tabActivities": "Aktivitäten",
+    "refundPending": "Die manuelle Rückerstattung steht noch aus. Bei Fragen hilft der Kundendienst.",
     "myEmpty": "Noch keine Anmeldungen zu Aktivitäten. Wenn eine Fortbildung oder Studienreise online offen ist, meldest du dich direkt auf ihrer Seite an.",
     "browse": "Fortbildungen und Studienreisen",
     "people": "{count, plural, one {# Person} other {# Personen}}",

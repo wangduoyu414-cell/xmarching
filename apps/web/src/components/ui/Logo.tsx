@@ -1,3 +1,5 @@
+'use client';
+import { useSite } from '../providers/AppProviders';
 import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { clsx } from 'clsx';
 
@@ -14,8 +16,10 @@ export function Logo({
   tone?: 'navy' | 'light';
   className?: string;
 }) {
+  const { logo } = useSite();
   return (
     <WebsiteImage
+      siteImage={logo ?? undefined}
       slotKey={position + '.logo'}
       src="/brand/logo.png"
       alt=""
